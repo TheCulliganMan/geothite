@@ -379,6 +379,8 @@ with the right. In each case the shoulder turns forward before the
 hand opens. Norek keeps a crossed guard through the same beat. The
 photographer raises both hands together.
 
+The throw starts from the command the player is holding when the last
+line closes. Its first five ticks take over the chest, arms and wrist.
 The hips start the throw and the elbow leads the wrist through the
 release. [Hirashima and colleagues](https://www.sciencedirect.com/science/article/pii/S0021929008003102)
 describe how rotation transfers down the arm. Apply that sequence

@@ -126,7 +126,7 @@ impl Sequence {
             Self::Travel(change) => change.sample(kind),
             // Include the two native frames that straddle the release.
             Self::Throw => [0., 4., 8., 12., 15., 16., 20., 26.]
-                .map(|i| pose(i * tick, TrainerPose::throwing(i / 26.))),
+                .map(|i| pose(1.8 + i * tick, TrainerPose::throwing(i / 26.))),
             Self::Challenge => [0., 11., 21., 30., 39., 51., 69., 98.]
                 .map(|i| pose(i * tick, TrainerPose::battle(VisualBattleSide::Enemy))),
         }

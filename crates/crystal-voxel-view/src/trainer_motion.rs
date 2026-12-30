@@ -13,7 +13,6 @@ use crate::human_locomotion::footwork::{Footwork, Frame, Tracker};
 #[path = "trainer_motion/delivery.rs"]
 mod delivery;
 pub(crate) use delivery::THROW_RELEASE;
-use delivery::throw_gesture;
 #[path = "trainer_motion/secondary.rs"]
 mod secondary;
 use secondary::{SecondaryMotion, Swing};
@@ -537,7 +536,9 @@ impl TrainerPose {
     /// observation, leaving the hands free for any authored town activity.
     pub(crate) fn gesture(self, seconds: f32, period: f32, phase: f32, glance: f32) -> Gesture {
         if let Some(progress) = self.throw_progress {
-            return throw_gesture(progress);
+            return delivery::from_command(progress, || {
+                battle_gesture(VisualBattleSide::Player, seconds, period, phase)
+            });
         }
         if let Some(side) = self.battle {
             return battle_gesture(side, seconds, period, phase);

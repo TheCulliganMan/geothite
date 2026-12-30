@@ -12,6 +12,7 @@ pub(crate) const THROW_RELEASE: f32 = 16. / 26.;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Delivery {
+    pub(crate) entry: f32,
     pub(crate) hip_turn: f32,
     pub(crate) forward: f32,
     pub(crate) lean: f32,
@@ -33,6 +34,7 @@ impl TrainerPose {
         let roll = 0.32 * pulse(p, 0.155, 0.427, 0.609) - 0.46 * snap;
         let flex = 0.38 * snap - 0.23 * pulse(p, 0.20, 0.488, 0.63);
         Some(Delivery {
+            entry: entry(p),
             hip_turn: -0.193 * load + 0.268 * stride,
             forward: -0.041 * load + 0.083 * stride + 0.037 * follow,
             lean: -0.061 * load + 0.124 * follow,
@@ -48,7 +50,33 @@ fn pulse(p: f32, start: f32, peak: f32, end: f32) -> f32 {
     ease((p - start) / (peak - start)) * ease((end - p) / (end - peak))
 }
 
-pub(super) fn throw_gesture(p: f32) -> Gesture {
+fn entry(progress: f32) -> f32 {
+    ease(progress * 26. / 5.)
+}
+
+/// Dialogue can release the throw during the first command or after it
+/// settles. Use the current incoming pose through the first five ticks.
+pub(super) fn from_command(p: f32, ready: impl FnOnce() -> Gesture) -> Gesture {
+    let mut cast = throw_gesture(p);
+    let weight = entry(p);
+    if weight == 1. {
+        return cast;
+    }
+    let start = ready();
+    let mix = |a: f32, b: f32| a + (b - a) * weight;
+    cast.shift = mix(start.shift, cast.shift);
+    cast.dip = mix(start.dip, cast.dip);
+    cast.shoulder = mix(start.shoulder, cast.shoulder);
+    cast.look = mix(start.look, cast.look);
+    cast.nod = mix(start.nod, cast.nod);
+    for side in 0..2 {
+        cast.reach[side] = mix(start.reach[side], cast.reach[side]);
+        cast.signal[side] = mix(start.signal[side], cast.signal[side]);
+    }
+    cast
+}
+
+fn throw_gesture(p: f32) -> Gesture {
     let gather = pulse(p, 0., 0.255, 0.54);
     let wind = pulse(p, 0.033, 0.322, 0.572);
     let drive = pulse(p, 0.311, 0.654, 0.99);
@@ -112,6 +140,22 @@ fn swing(progress: f32) -> [Vec3; 2] {
 #[cfg(test)]
 mod tests {
     use super::{THROW_RELEASE, TrainerPose, swing, throw_gesture};
+    use crystal_render_api::VisualBattleSide;
+
+    #[test]
+    fn entry_inherits_the_live_command_until_the_backswing() {
+        for seconds in [0., 0.27, 0.54, 1.8, 3.7] {
+            let sample = |t: TrainerPose| t.gesture(seconds, 5.2, 0.79, 0.1);
+            let incoming = sample(TrainerPose::battle(VisualBattleSide::Player));
+            let first = sample(TrainerPose::throwing(0.));
+            assert_eq!(first.shift, incoming.shift);
+            assert_eq!(first.shoulder, incoming.shoulder);
+            assert_eq!(first.reach, incoming.reach);
+            assert_eq!(first.signal, incoming.signal);
+            let loaded = sample(TrainerPose::throwing(6. / 26.));
+            assert_eq!(loaded.shoulder, throw_gesture(6. / 26.).shoulder);
+        }
+    }
 
     #[test]
     fn native_throw_clock_has_anticipation_release_and_recovery() {

@@ -451,13 +451,6 @@ impl HumanIdle {
                 aim(rig, pose, lower, wrist, forearm);
                 continue;
             }
-            if side == 1 && let Some(action) = delivery {
-                let [arm, forearm] = action.arm;
-                aim(rig, pose, upper, lower, arm);
-                aim(rig, pose, lower, wrist, forearm);
-                rotate_world(rig, pose, wrist, action.wrist);
-                continue;
-            }
             let sign = if side == 0 { 1. } else { -1. };
             let drift = release * (0.012 + side as f32 * 0.002) + shift * 0.008;
             let reach = gesture.reach[side];
@@ -475,42 +468,33 @@ impl HumanIdle {
             let opening = relaxed * m.stance.open[side];
             // Elbows hang below the shoulders and open hands rest beside the
             // thighs. Slight asymmetry conveys personality without a guard.
-            aim(
-                rig,
-                pose,
-                upper,
-                lower,
-                Vec3::new(
-                    sign * (m.arm_space + opening + clearance + sleeve + 0.08 * reach + 0.14 * signal),
-                    -1. + 0.44 * signal,
-                    m.arm_forward + drift - 0.38 * elbow - 0.086 * loose + 0.07 * reach + 0.55 * signal,
-                ),
+            let arm = Vec3::new(
+                sign * (m.arm_space + opening + clearance + sleeve + 0.08 * reach + 0.14 * signal),
+                -1. + 0.44 * signal,
+                m.arm_forward + drift - 0.38 * elbow - 0.086 * loose + 0.07 * reach + 0.55 * signal,
             );
-            aim(
-                rig,
-                pose,
-                lower,
-                wrist,
-                Vec3::new(
-                    sign * (m.forearm_space - 0.46 * opening - 0.12 * signal + 0.062 * hanging),
-                    -1. + 1.31 * signal,
-                    bend + elbow + drift + 0.38 * reach + 0.73 * signal,
-                ),
+            let forearm = Vec3::new(
+                sign * (m.forearm_space - 0.46 * opening - 0.12 * signal + 0.062 * hanging),
+                -1. + 1.31 * signal,
+                bend + elbow + drift + 0.38 * reach + 0.73 * signal,
             );
+            let casting = delivery.filter(|_| side == 1);
+            let direction = |index: usize, from: Vec3| {
+                casting.map_or(from, |cast| from.normalize().lerp(cast.arm[index], cast.entry))
+            };
+            aim(rig, pose, upper, lower, direction(0, arm));
+            aim(rig, pose, lower, wrist, direction(1, forearm));
             if relaxed > 0. {
                 let turn = 0.06 + 0.024 * (breathing_phase - 0.82).sin() - 0.016 * weight;
                 let twist = sign * (relaxed * turn + 0.20 * hanging - 0.092 * loose);
                 let fall = 0.095 * carry + 0.14 * loose + 0.022 * carry * settle;
                 rotate_world(rig, pose, wrist, Quat::from_rotation_y(twist) * Quat::from_rotation_x(fall));
             }
-            if reach > 0. || signal > 0. {
-                rotate_world(
-                    rig,
-                    pose,
-                    wrist,
-                    Quat::from_rotation_y(sign * (reach * 0.16 + signal * 0.28))
-                        * Quat::from_rotation_x(signal * 0.24),
-                );
+            if reach > 0. || signal > 0. || casting.is_some() {
+                let ready = Quat::from_rotation_y(sign * (reach * 0.16 + signal * 0.28))
+                    * Quat::from_rotation_x(signal * 0.24);
+                let hand = casting.map_or(ready, |cast| ready.slerp(cast.wrist, cast.entry));
+                rotate_world(rig, pose, wrist, hand);
             }
             #[cfg(any(test, all(feature = "people-review", not(target_arch = "wasm32"))))]
             tuck_elbow(rig, pose, upper, lower, wrist, m.elbow_tuck);
