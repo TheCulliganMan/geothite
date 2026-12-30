@@ -84,8 +84,10 @@ impl Bluff {
             Self::Northwind if (68..=72).contains(&p.x) && (24..28).contains(&p.y) => {
                 rise((z - 24.) * 0.25)
             }
-            Self::Northwind if (68..=72).contains(&p.x) && (36..40).contains(&p.y) => {
-                rise((40. - z) * 0.25)
+            Self::Northwind if (68..=72).contains(&p.x) && (36..=40).contains(&p.y) => {
+                // These pines stand beside the upper flight. Follow it
+                // down to the middle landing before falling to the lake.
+                rise((72. - x) * 0.25)
             }
             Self::Northwind if (24..=44).contains(&p.x) && (40..=48).contains(&p.y) => {
                 rise((x - 24.) * 0.25) * rise((z - 40.) * 0.25)
@@ -137,6 +139,19 @@ impl Bluff {
             Self::Northwind => edge(66, 38) || edge(54, 54) || edge(94, 66),
             Self::Palisade => edge(82, 22),
             Self::EaglePoint => edge(86, 66),
+        }
+    }
+
+    /// At the upper Northwind flight the lower bench is itself raised.
+    /// Keep the rock beneath the stringer at full height and let the
+    /// normal slope return over the next two columns west of the rail.
+    pub(super) fn retaining_face(self, p: IVec2) -> f32 {
+        if matches!(self, Self::Northwind)
+            && (65..=66).contains(&p.x) && (38..=40).contains(&p.y)
+        {
+            (p.x - 64) as f32 * 0.5
+        } else {
+            0.
         }
     }
 

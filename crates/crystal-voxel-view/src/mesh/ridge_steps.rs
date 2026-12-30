@@ -337,7 +337,14 @@ pub(super) fn finish(
             + IVec2::new(head.column as i32 + 1, head.row as i32 + 1);
         let area = Habitat::at(owner, at.as_vec2().to_array());
         let snow = minnesota::frame_snow_cover(frame, owner, at.as_vec2().to_array());
-        let (oak, names, bed) = treatment(area);
+        let preserve = minnesota::chunk(owner) == Some("MnBoundarySafari");
+        let (oak, names, bed) = if preserve {
+            // The portage steps are cross timbers with oak handrails.
+            // Reuse the bolted sleepers from the Range on a gravel bed.
+            (true, ["Sleeper"; 2], [0.184, 0.115, 0.064])
+        } else {
+            treatment(area)
+        };
         let rows = (flight.south - flight.north) as f32;
         for j in flight.cells(g.width) {
             let t = ((j / g.width - flight.north) as f32 + 0.5) / rows;
@@ -380,7 +387,9 @@ pub(super) fn finish(
                     let edge = (p.x.abs() / g.tile_width - 0.51).max(0.);
                     let cover = normal.y.max(0.).powi(2) * snow * (0.23 + 1.22 * edge);
                     let color = rgb.lerp(Vec3::new(0.78, 0.871, 0.954), cover);
-                    let uv = if area != Habitat::Iron {
+                    let uv = if preserve {
+                        ATLAS_PAINT_UV
+                    } else if area != Habitat::Iron {
                         ATLAS_STONE_UV
                     } else if snow > 0. {
                         ATLAS_PAINT_UV
@@ -398,6 +407,15 @@ pub(super) fn finish(
             // sideways approach and every junction with another stair open.
             let closed = (flight.north..flight.south).rev().take_while(|&row| {
                 let other = &cells[row * g.width + col].source;
+                // On Northwind's upper stair the entire lake side is
+                // closed by a pine instead of a second rock drawing.
+                if owner == "MnBoundarySafariC01R00" && at == IVec2::new(67, 39)
+                    && col == x + 2 && other.tileset_id.as_ref() == "johto"
+                    && other.metatile_id == 0x05
+                    && mesh.authored_cells[row * g.width + col] == Some("johto/tree")
+                {
+                    return true;
+                }
                 // Two ore blocks form the west cheek of the quarry
                 // stair. They have the same closed side as a bank.
                 other.tileset_id.as_ref() == "johto"

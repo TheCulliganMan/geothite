@@ -608,8 +608,11 @@ pub(super) fn rim_height<'a>(
         remaining.min(4.) * slope * t * (0.68 + 0.32 * t)
     };
     let ceiling = (roof - lift * grid.tile_height).max(0.);
-    let cap = (remaining + lip + relief - shoulder) * grid.tile_height;
-    Some(cap.max(ceiling))
+    let mut cap = remaining + lip + relief - shoulder;
+    if let Hill::Preserve(bluff) = hill {
+        cap += (remaining + 0.012 - cap) * bluff.retaining_face(p);
+    }
+    Some((cap * grid.tile_height).max(ceiling))
 }
 
 /// Shave the outer shoulders most deeply where two exposed planes meet.
