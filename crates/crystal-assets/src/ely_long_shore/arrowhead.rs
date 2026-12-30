@@ -1,8 +1,8 @@
 //! East banks between the portage, Wind Tor and Ely. The pack keeps its
 //! map IDs, encounters, door indices and original west-side coordinates.
 use super::{BANK, MAP, dry, kind, occupied};
+use crate::minnesota_talk::street_homes::resident;
 use crate::runtime_script_authoring::{command, refresh_event_section};
-use crate::street_homes::resident;
 use crate::{GameDataSet, MapModule, encode_base64_bytes};
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::BackgroundEvent;
