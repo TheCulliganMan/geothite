@@ -53,6 +53,8 @@ for both versions. These production references set specific visual goals.
 | [Thom Roberts on hand posing](https://blog.animschool.edu/2025/05/09/hand-posing-basics/) | Does the free hand still look relaxed beside the thigh? | Each fitted hand has a shared finger chain. The knuckle arc and skin weights let the little finger curl first and keep the index slightly open. The thumb has its own joint. |
 | [Jasper Corcoran on shoulder rigging](https://www.jaspercorcoran.com/blog/rigginganatomy-human-arm) | Can an arm reach across the chest without trapping the sleeve inside the collar or a pack strap? | The two shoulder joints turn around the chest before the upper arms move. The motion is small on a walk and reaches its largest arc at the canoe catch. |
 | [Dynamic Skinning, 2026](https://velocityskinning.com/) | When the body stops, do loose parts continue and settle according to their weight? | Changes in gait speed and turning rate drive separate damped responses at the pack yoke and hair tie. The rig applies those rotations through existing attachment weights. |
+| [Pejsa et al. on directed gaze](https://graphics.cs.wisc.edu/Papers/2016/PRMG16/) and [stylized proportions](https://graphics.cs.wisc.edu/Papers/2013/PMG13/) | Can you tell which animal the trainer noticed from the tilt of the cap? | Both actors use the same sight line. The eyes lead a smaller turn of the head and upper body. Limit iris travel on a wide face and use head pitch to acknowledge a small animal. |
+| [Zhang et al. on quadruped motion](https://www.pure.ed.ac.uk/ws/portalfiles/portal/60838109/dog2.pdf#page=2) | Does the timing of the paws still make sense when a small partner has to hurry through a bend? | The paper learns different patterns of support from captured motion. Geothite has an authored travel cycle for each studio creature. Distance advances that cycle, body size and cadence bound the rate, and the animal's gait sets how quickly it can turn. |
 
 Geothite keeps control of travel in the field simulation. [Ubisoft's motion
 matching system](https://www.ubisoft.com/en-us/studio/laforge/news/6xXL85Q3bF2vEj76xmnmIu/introducing-learned-motion-matching)
@@ -110,8 +112,8 @@ wingbeat or swimming stroke. Only the animation spends the distance from
 the last update. The actor stays on its published tile path. Use map
 squares to distinguish a step from a warp and body size to calculate
 stride. A small partner can travel several body lengths between
-positions while the player runs. A paw can
-turn more tightly than a wing or a swimming tail. The head leads the
+positions while the player runs. A runner on paws can turn more
+tightly than a flier or a swimmer. The head leads the
 turn before the studio rig settles back onto its feet on land. Reduced
 motion and the seated surf mount keep the original sampled phase.
 
