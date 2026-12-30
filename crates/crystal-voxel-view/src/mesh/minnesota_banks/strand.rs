@@ -245,6 +245,7 @@ fn spring_rim(
 // Smaller stones and pockets of sedge follow both sides into the elbows.
 fn spring_head(
     mesh: &mut SurfaceMeshData,
+    spring: north_shore::Headwater,
     edge: &Edge,
     cell: IVec2,
     grid: &GridGeometry,
@@ -254,12 +255,16 @@ fn spring_head(
     let [x, z] = cell.as_vec2().to_array();
     let grain = meadow_noise(x - 36., z + 11.) + 0.5;
     let fold = meadow_noise(0.33 * z + 8., 0.23 * x - 3.) + 0.5;
-    let head = edge.out.z > 0. && z < 16.;
+    let head = edge.out.z > 0. && spring.row <= 1;
     let corner = if head {
-        ((x - 37.5).abs() - 0.5).max(0.)
+        (1. - 0.64 * spring.from_edge).max(0.)
     } else {
-        (1. - (z - 16.) * 0.41).clamp(0., 1.)
+        (1. - spring.row as f32 * 0.38).max(0.)
     };
+    // Water emerges through a low break among the slabs. Vary the
+    // distance between immersed tips across the broad upper pools.
+    let shelter = (0.16 + 0.58 * fold + 0.47 * grain).min(1.);
+    let shelf = if head { 0.26 + 0.91 * shelter } else { 1. };
     let stone = granite(Habitat::Superior, 0.26 + 0.55 * grain);
     let crown = if snow {
         Vec3::new(0.76, 0.853, 0.92)
@@ -271,17 +276,17 @@ fn spring_head(
     edge.stone(
         mesh,
         [0.38 * (grain - 0.5), -0.14 - 0.23 * fold],
-        [shoulder + 0.41 * corner, 0.39 + 0.44 * grain + 0.36 * corner],
-        edge.lip + 0.13 + 0.21 * fold + 0.39 * corner,
+        [shoulder + 0.41 * corner, (0.39 + 0.44 * grain) * shelf + 0.57 * corner],
+        edge.lip + (0.13 + 0.21 * fold) * shelf + 0.39 * corner,
         grain,
         [stone, crown],
     );
-    if head || fold > 0.46 {
+    if (head && shelter > 0.48) || fold > 0.46 {
         edge.stone(
             mesh,
             [0.26 - 0.63 * fold, -0.65],
             [0.38 + 0.63 * grain, 0.71 + 0.28 * fold],
-            edge.lip + 0.48 * shoulder + if head { 0.42 + 0.31 * corner } else { 0.11 },
+            edge.lip + 0.48 * shoulder + if head { 0.44 * shelf + 0.49 * corner } else { 0.11 },
             1. - grain,
             [stone * 0.84, crown * 0.88],
         );
@@ -299,7 +304,7 @@ fn spring_head(
     for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
         *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
     }
-    if !head && (grain < 0.34 || fold < 0.29) {
+    if !head && edge.rise < 0.94 && (grain < 0.34 || fold < 0.29) {
         edge.sedge(mesh, 0.36 - 0.77 * fold, grain, snow);
     }
 }
@@ -1266,11 +1271,13 @@ pub(in crate::mesh) fn finish(
             // A tree drawing can end directly on open water. Only the
             // earth under the tree meets the river, never its canopy.
             let same_bank = frame.scenery_map_at(cells[i].column, cells[i].row) == map;
-            let wet_cell = cell - IVec2::new(dx as i32, dz as i32);
-            let row = north_shore::baptism_row(map, wet_cell).filter(|_| same_bank);
-            let headwater = row.is_some();
-            let bend = !rapids && !ledge && same_bank
-                && (headwater || wooded_edge(map, cell));
+            let wet = cells[i];
+            let owner = frame.scenery_map_at(wet.column, wet.row);
+            let wet_cell = frame.scenery_grid_origin_at(wet.column, wet.row)
+                + IVec2::new(wet.column as i32, wet.row as i32);
+            let source = north_shore::headwater(owner, wet_cell);
+            let headwater = source.is_some();
+            let bend = !rapids && !ledge && (headwater || same_bank && wooded_edge(map, cell));
             if frozen && !bend {
                 continue;
             }
@@ -1285,7 +1292,7 @@ pub(in crate::mesh) fn finish(
                 && minnesota::chunk(map) == Some("MnR11")
                 && frame.scenery_map_at(cells[i].column, cells[i].row) == map
                 && north_shore::gravel(map, cell);
-            if ledge && !spring {
+            if ledge && !spring && !headwater {
                 continue;
             }
             // Liquid lies one native half-pixel below actor support. The
@@ -1389,9 +1396,12 @@ pub(in crate::mesh) fn finish(
                 }
                 continue;
             }
-            if !ledge && row.is_some_and(|step| step < 8 || shapes[j] != CellShape::ShoreBand) {
+            if let Some(bank) = source
+                && (bank.row <= 1 || (!ledge && (bank.row < bank.length / 3
+                    || shapes[j] != CellShape::ShoreBand)))
+            {
                 let snow = minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array()) > 0.45;
-                spring_head(&mut mesh.solid, &edge, cell, grid, origin, snow);
+                spring_head(&mut mesh.solid, bank, &edge, cell, grid, origin, snow);
                 continue;
             }
             if spring {

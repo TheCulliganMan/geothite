@@ -423,7 +423,14 @@ fn clear_foreground_terrain(
                 heights.get(cell.y as usize * frame.grid_size.x as usize + cell.x as usize)
             && height > foot.y + frame.tile_size.y * 0.25
         {
-            needed = needed.max((height + frame.tile_size.y * 0.5 - foot.y).atan2(d));
+            // A half-cell sample on a continuous grade can be just
+            // above ankle height. Switching on the full safety margin
+            // there tipped a low river view almost straight down.
+            let tile = frame.tile_size.y;
+            let rise = (height - foot.y) / tile;
+            let t = ((rise - 0.25) / 1.26).min(1.);
+            let clearance = rise - 0.25 + 0.75 * t * t * (3. - 2. * t);
+            needed = needed.max((clearance * tile).atan2(d));
         }
         d += stride;
     }

@@ -1,5 +1,6 @@
 //! North Shore cascades and the St. Anthony spillway. Heights are in visual cells above
-//! the receiving pool. Short shelves stay level between successive falls.
+//! the receiving pool. Springs run down a slight grade to the first lip.
+//! Shelves between successive drops and their receiving pools stay level.
 //! Banks, trees and actor supports share the same grade as the stream.
 
 use std::sync::Arc;
@@ -11,6 +12,9 @@ use super::TerraceSourceRegion;
 use crate::mesh::new_bark::meadow_noise;
 use crate::minnesota;
 use crate::profile::{JUMP_LEDGE_HEIGHT, SOURCE_TILE_HEIGHT};
+
+#[path = "sawtooth.rs"]
+mod sawtooth;
 
 /// Each channel is a half-open span across the same 2D waterfall drawing.
 #[derive(Clone, Copy)]
@@ -58,7 +62,9 @@ const GORGE: River = River {
 };
 const TEMPERANCE: River = River {
     pool: [32, 40],
-    approach: [-12, 0],
+    // The water begins at the map seam. The last four rows of woods
+    // and rock on the approach from the north belong to this ridge.
+    approach: [-16, 0],
     banks: [24, 53],
     drops: &[
         Fall { channels: &[[36, 40]], lip: 8, rows: 4, height: 2.9 },
@@ -76,7 +82,8 @@ const KNIFE: River = River {
 };
 const STONEY_POINT: River = River {
     pool: [36, 48],
-    approach: [-12, 0],
+    // The high stand south of the trail bend is on the adjacent sheet.
+    approach: [-20, 0],
     banks: [24, 59],
     drops: &[
         Fall { channels: &[[40, 44]], lip: 8, rows: 8, height: 4.4 },
@@ -85,8 +92,8 @@ const STONEY_POINT: River = River {
     bank: Bank::Gorge,
 };
 const LESTER: River = River {
-    pool: [48, 60],
-    approach: [44, 56],
+    pool: [52, 60],
+    approach: [42, 56],
     banks: [40, 68],
     drops: &[Fall { channels: &[[56, 60]], lip: 64, rows: 12, height: 5.2 }],
     bank: Bank::Gorge,
@@ -132,28 +139,68 @@ fn ease(a: f32, b: f32, p: f32) -> f32 {
     t * t * (3. - 2. * t)
 }
 
-/// Source corner, length and channel width of the crooked spring behind Ryan's cabin.
-/// Use the same chart as the banks when a neighboring chunk is the camera owner.
-pub(crate) fn baptism_reach(frame: &VisualWorldFrame) -> Vec4 {
+/// Each reach uses one rectangle and one vector describing its centerline.
+/// All eight reaches of the connected North Shore fit in a single view.
+/// The Kettle and St. Anthony are on separate maps.
+pub(crate) const CURRENT_VECTORS: usize = 16;
+
+/// Place upstream currents in source coordinates, including the shelf
+/// between successive drops. A neighboring chunk can own the first lip.
+pub(crate) fn river_currents(frame: &VisualWorldFrame) -> [Vec4; CURRENT_VECTORS] {
+    let mut vectors = [Vec4::ZERO; CURRENT_VECTORS];
     if frame.terrace_datum.is_none() {
-        return Vec4::ZERO;
+        return vectors;
     }
-    let origin = frame
-        .source_regions
-        .iter()
-        .find(|r| r.map_id.as_ref() == BAPTISM_MAP)
-        .map(|r| r.origin)
-        .or_else(|| (frame.map_id.as_ref() == BAPTISM_MAP).then_some(IVec2::ZERO));
-    let Some(origin) = origin else { return Vec4::ZERO };
-    let head = BAPTISM.approach[1];
-    let fall = BAPTISM.drops[0];
-    let [left, right] = fall.channels[0];
-    Vec4::new(
-        (origin.x + left) as f32,
-        (origin.y + head) as f32,
-        (fall.lip - head) as f32,
-        (right - left) as f32,
-    )
+    let mut slots = vectors.chunks_exact_mut(2);
+    let mut register = |map: &str, origin: IVec2| {
+        for river in rivers(map) {
+            let mut head = river.approach[1];
+            let mut preceding = None;
+            for fall in river.drops {
+                for &[left, right] in fall.channels {
+                    let outlet = (left + right) as f32 * 0.5;
+                    let half = (right - left) as f32 * 0.5;
+                    let [west, east] = if let Some((lo, hi)) = preceding {
+                        // The upper chute at Stoney Point is one channel
+                        // west of the lower chute. Keep the full elbow.
+                        [left.min(lo), right.max(hi)]
+                    } else if fall.channels.len() > 1 {
+                        // Each branch of the Kettle has its own spring.
+                        [left, right]
+                    } else {
+                        river.pool
+                    };
+                    let min = origin + IVec2::new(west, head);
+                    let max = origin + IVec2::new(east, fall.lip);
+                    if max.cmplt(frame.grid_origin).any()
+                        || min.cmpgt(frame.grid_origin + frame.grid_size.as_ivec2()).any()
+                    {
+                        continue;
+                    }
+                    let Some(pair) = slots.next() else { return };
+                    let (from, bend) = if river.bank == Bank::Cabin {
+                        (outlet, (right - left) as f32)
+                    } else if let Some((lo, hi)) = preceding {
+                        ((lo + hi) as f32 * 0.5, 0.)
+                    } else {
+                        ((west + east) as f32 * 0.5, 0.)
+                    };
+                    pair[0] = Vec4::new(min.x as f32, min.y as f32, max.x as f32, max.y as f32);
+                    pair[1] = Vec4::new(from + origin.x as f32, outlet + origin.x as f32, half, bend);
+                }
+                head = fall.lip + fall.rows;
+                preceding = fall.channels.first().map(|&[lo, hi]| (lo, hi));
+            }
+        }
+    };
+    if frame.source_regions.is_empty() {
+        register(&frame.map_id, IVec2::ZERO);
+    } else {
+        for region in frame.source_regions.iter() {
+            register(&region.map_id, region.origin);
+        }
+    }
+    vectors
 }
 
 // MN_R11's first water is in the woods at (18, 8). The stream turns
@@ -260,10 +307,42 @@ impl River {
         water + (trail - water).min(0.) * blend
     }
 
-    fn approach_weight(&self, z: f32) -> f32 {
+    // A spring comes out below the divide. Knife River only has two
+    // walking squares between its source and the preceding outlet.
+    fn divide(&self) -> f32 {
         let [start, head] = self.approach.map(|v| v as f32);
-        let crest = if self.bank == Bank::Cabin { head - 5. } else { head };
-        ease(start, crest, z)
+        match self.bank {
+            Bank::Cabin => head - 5.,
+            Bank::Gorge => head - ((head - start) * 0.34).min(6.5),
+            Bank::Mill => head,
+        }
+    }
+
+    fn approach_weight(&self, z: f32) -> f32 {
+        ease(self.approach[0] as f32, self.divide(), z)
+    }
+
+    fn spring(&self, x: f32, z: f32) -> f32 {
+        let lip = self.drops[0].lip as f32;
+        if z >= lip {
+            return 0.;
+        }
+        match self.bank {
+            Bank::Mill => 0.,
+            Bank::Cabin => baptism_spring(x, z),
+            Bank::Gorge => {
+                let [start, head] = self.approach.map(|v| v as f32);
+                let run = lip - head;
+                let t = ((lip - z) / run).min(1.);
+                // Slightly faster across the last stones. The cross-stream
+                // level is constant, including the corners at the lip.
+                let grade = 0.032 + 0.006 * self.drops[0].height;
+                let stream = run * grade * t * (1.23 - 0.23 * t);
+                let crest = 1. - ease(self.divide(), head, z);
+                let fold = meadow_noise(x * 0.23 + 3., z * 0.16);
+                stream + crest * (head - start).min(15.) * (0.108 + 0.043 * fold)
+            }
+        }
     }
 
     // The ledge solver on either side of a gorge can extrapolate a
@@ -290,10 +369,8 @@ impl River {
             let fold = meadow_noise(0.22 * x + 17., 0.07 * z + 6.);
             inflow += inflow * (1. - inflow) * (0.87 * fold - 0.12);
         }
-        let mut water: f32 = self.drops.iter().map(|d| d.remaining(x, z)).sum();
-        if self.bank == Bank::Cabin && z < self.drops[0].lip as f32 {
-            water += baptism_spring(x, z);
-        }
+        let drops: f32 = self.drops.iter().map(|d| d.remaining(x, z)).sum();
+        let water = drops + self.spring(x, z);
         let mut left = ease(self.banks[0] as f32, west, x);
         if self.bank == Bank::Cabin && x < west {
             // The spruce on the west bank sit on a lower shoulder.
@@ -363,16 +440,40 @@ pub(in crate::mesh) fn flowing(map: &str, p: IVec2) -> bool {
     rivers(map).iter().any(|river| river.covers(p))
 }
 
-/// Distance from the first wet row on the crooked upper reach. Callers
-/// supply a water cell, so both the side banks and the back of the spring
-/// share the same origin even when the dry neighbor lies outside the pool.
-pub(in crate::mesh) fn baptism_row(map: &str, wet: IVec2) -> Option<i32> {
-    let head = BAPTISM.approach[1];
-    let [left, right] = BAPTISM.pool;
-    (map == BAPTISM_MAP
-        && (left..right).contains(&wet.x)
-        && (head..BAPTISM.drops[0].lip).contains(&wet.y))
-    .then_some(wet.y - head)
+/// Position of a wet cell inside the spring. The shoulders at the
+/// closed end can intrude farther than the stones beside the throat.
+#[derive(Clone, Copy)]
+pub(in crate::mesh) struct Headwater {
+    pub row: i32,
+    pub from_edge: f32,
+    pub length: i32,
+}
+
+/// Use the wet side's chart at a source boundary. The northern shore
+/// of two springs belongs to the preceding route section.
+pub(in crate::mesh) fn headwater(map: &str, wet: IVec2) -> Option<Headwater> {
+    for river in rivers(map) {
+        let head = river.approach[1];
+        let drop = river.drops[0];
+        if river.bank == Bank::Mill || !(head..drop.lip).contains(&wet.y) {
+            continue;
+        }
+        let [left, right] = if drop.channels.len() > 1 {
+            *drop.channels.iter().find(|span| (span[0]..span[1]).contains(&wet.x))?
+        } else if river.bank == Bank::Cabin && wet.y < head + 8 {
+            drop.channels[0]
+        } else {
+            river.pool
+        };
+        if (left..right).contains(&wet.x) {
+            return Some(Headwater {
+                row: wet.y - head,
+                from_edge: (wet.x - left).min(right - 1 - wet.x) as f32,
+                length: drop.lip - head,
+            });
+        }
+    }
+    None
 }
 
 /// The narrow strip of gravel around the springs, intermediate pools
@@ -480,6 +581,7 @@ pub(in crate::mesh) fn exposure(map: &str, [x, z]: [f32; 2]) -> f32 {
 
 pub(super) fn fit(regions: &[TerraceSourceRegion], datum: &mut Option<Arc<VisualTerraceDatum>>) {
     let Some(datum) = datum else { return };
+    let mut uplands = Vec::new();
     for region in regions {
         let Some((origin, _, _)) = region.cells.first() else { continue };
         let origin = *origin;
@@ -504,6 +606,9 @@ pub(super) fn fit(regions: &[TerraceSourceRegion], datum: &mut Option<Arc<Visual
                     (origin + contact).as_vec2() + Vec2::splat(0.5),
                 )
             });
+            if let Some(crest) = sawtooth::Crest::above(&region.map, origin, river, bed) {
+                uplands.push(crest);
+            }
             let data = Arc::make_mut(datum);
             let heights = Arc::make_mut(&mut data.levels);
             // Some upper pools cross a chunk seam. Include the headwall
@@ -548,4 +653,5 @@ pub(super) fn fit(regions: &[TerraceSourceRegion], datum: &mut Option<Arc<Visual
             }
         }
     }
+    sawtooth::fit(regions, datum, &uplands);
 }

@@ -310,15 +310,52 @@ fn lake_horizon(dir: vec2<f32>, depth: f32, facing: f32, ridges: vec3<f32>,
     return result;
 }
 
+// Long tilted ledges seen end-on. The abrupt face looks inland and
+// the gentle shoulder runs down the other side toward Lake Superior.
+// Round off the crest before breaking its profile with the forest.
+fn lava_ridge(azimuth: f32, peak: f32, back: f32, front: f32) -> f32 {
+    let dx = azimuth - peak;
+    let span = select(back, front, dx > 0.0);
+    let x = dx / span;
+    let flank = clamp(1.085 - sqrt(x * x + 0.0073), 0.0, 1.0);
+    return mix(flank, smoothstep(0.0, 1.0, flank), 0.34);
+}
+
+fn sawtooth_ridges(dir: vec2<f32>, folds: vec3<f32>) -> vec3<f32> {
+    // The azimuth seam faces open water, well beyond the last headland.
+    let angle = atan2(dir.y, -dir.x);
+    let a = angle + 0.13 * (folds.x - 0.5) + 0.034 * (folds.y - 0.5);
+    let north = max(0.79 * lava_ridge(a, -1.82, 0.48, 0.21),
+        lava_ridge(a, -1.19, 0.68, 0.26));
+    let west = max(0.66 * lava_ridge(a, -0.63, 0.47, 0.22),
+        0.93 * lava_ridge(a, 0.07, 0.72, 0.38));
+    let south = max(lava_ridge(a, 0.57, 0.20, 0.63),
+        0.75 * lava_ridge(a, 1.23, 0.28, 0.59));
+    let far = max(north, max(west, south));
+    let headland = max(lava_ridge(a, -0.92, 0.74, 0.22),
+        0.91 * lava_ridge(a, 0.92, 0.32, 0.77));
+    let saddle = max(0.75 * lava_ridge(a, -0.31, 0.49, 0.33),
+        0.62 * lava_ridge(a, 0.38, 0.21, 0.53));
+    let mid = max(headland, saddle);
+    let near = max(lava_ridge(a, -1.44, 0.71, 0.32), lava_ridge(a, 0.16, 0.24, 0.58));
+    return vec3<f32>(0.017 + 0.034 * near + 0.041 * folds.z,
+        0.038 + 0.076 * mid + 0.041 * folds.y,
+        0.059 + 0.099 * far + 0.052 * folds.x);
+}
+
 fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
-    let shore = sky.cloud.w;
+    let highlands = sky.center.z;
     let relief = sky.center.w;
     let height = ray.y + sky.parameters.w;
     let pixel = max(fwidth(height), 0.0001);
     let edge = clamp(pixel * 0.77, 0.00055, 0.006);
-    if height > 0.14 { return sky_color; }
+    if height > 0.14 + 0.095 * highlands { return sky_color; }
     let day = sky.parameters.z;
     let dir = ray.xz / max(length(ray.xz), 0.001);
+    let lakeward = dot(dir, vec2<f32>(0.941, 0.338));
+    let coast = smoothstep(-0.14, 0.42, lakeward);
+    let shore = sky.cloud.w * mix(1.0, coast, highlands);
+    let open_lake = highlands * smoothstep(0.32, 0.85, lakeward);
     let q = vec2<f32>(dot(dir,vec2<f32>(3.1,7.7)),dot(dir,vec2<f32>(-7.8,3.5)));
     let r0 = ridge_field(q * 0.69 + vec2<f32>(19.3,9.2));
     let r1 = ridge_field(q * 1.12 + vec2<f32>(5.2,-14.9));
@@ -332,9 +369,18 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     let pines = max(treeline(lane, 17.0, forest),
         0.71 * treeline(turn * 705.0 - 1.42 * r2, 21.4, forest)) * filter_width;
     let stand = smoothstep(0.22, 0.71, r2);
-    let nearline = 0.001 + (0.004 + 0.023 * relief) * r2 + pines * (0.33 + 0.67 * stand);
-    let midline = max(nearline + 0.001, 0.005 + relief * (0.004 + 0.048 * r1) + pines * 0.27);
-    let farline = max(midline + 0.001, 0.009 + relief * (0.009 + 0.081 * r0));
+    var ridges = vec3<f32>(0.001 + (0.004 + 0.023 * relief) * r2,
+        0.005 + relief * (0.004 + 0.048 * r1),
+        0.009 + relief * (0.009 + 0.081 * r0));
+    if highlands > 0.0 {
+        let ridge = sawtooth_ridges(dir, vec3<f32>(r0, r1, r2));
+        ridges = mix(ridges, ridge, highlands * (1.0 - smoothstep(-0.15, 0.60, lakeward)));
+        ridges *= 1.0 - open_lake;
+    }
+    let firs = pines * (1.0 - open_lake);
+    let nearline = ridges.x + firs * (0.33 + 0.67 * stand);
+    let midline = max(nearline + 0.001, ridges.y + firs * 0.27);
+    let farline = max(midline + 0.001, ridges.z + firs * highlands * 0.12);
 
     let facing = dot(dir, sky.sun.xz / max(length(sky.sun.xz), 0.001));
     let snow = sky.horizon.w;
@@ -364,6 +410,8 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     var hills_color = mix(distant, sky_color, smoothstep(farline - edge, farline + edge, height));
     hills_color = mix(middle, hills_color, smoothstep(midline - edge, midline + edge, height));
     hills_color = mix(close, hills_color, smoothstep(nearline - edge, nearline + edge, height));
+    // Across open Superior the last two bands dissolve into cool air.
+    hills_color = mix(hills_color, sky_color, open_lake * 0.98);
     if height >= edge { return hills_color; }
     let depth = max(-height, 0.0);
     var lower = close;

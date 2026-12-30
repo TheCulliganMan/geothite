@@ -348,7 +348,7 @@ mod terrace_levels;
 pub use terrace_datum::source_terrace_datum;
 #[path = "mesh/terrace_regions.rs"]
 mod terrace_regions;
-pub(crate) use terrace_regions::north_shore::{baptism_reach, spray_landing};
+pub(crate) use terrace_regions::north_shore::{CURRENT_VECTORS, river_currents, spray_landing};
 pub use terrace_regions::{TerraceSourceRegion, connected_source_terrace_datum};
 /// Saffron and the Seafoam coast are level ground; Tin Tower hops cross
 /// barriers on one floor. The three source-authored Minnesota indoor

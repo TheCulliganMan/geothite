@@ -79,7 +79,7 @@ struct VoxelSurfaceUniform {
     ground_contacts: array<vec4<f32>, 8>,
     clock_hands: vec4<f32>,
     beacon: vec4<f32>,
-    headwater: vec4<f32>,
+    currents: array<vec4<f32>, 16>,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> terrain: VoxelSurfaceUniform;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var water_mask: texture_2d<f32>;
@@ -1438,20 +1438,53 @@ fn rain_ripple(map:vec2<f32>,phase:f32,pixel:f32) -> vec3<f32> {
     return vec3<f32>(direction*slope*intensity,ring*intensity);
 }
 
-// The two open elbows at the head of the Baptism are one channel. Its
-// middle shifts one channel width east, then back west above the lip.
-// Keep the downstream coordinate increasing all the way around both turns.
-// Returns distance across, distance along and the local unit tangent.
-fn spring_channel(q: vec2<f32>, width: f32) -> vec4<f32> {
-    let t = clamp((vec2<f32>(q.y) - vec2<f32>(6.7, 14.7)) / 6.6, vec2<f32>(0.0), vec2<f32>(1.0));
-    let bend = t * t * (vec2<f32>(3.0) - 2.0 * t);
-    let slope = t * (vec2<f32>(1.0) - t) * (6.0 * width / 6.6);
-    let center = width * (0.5 + bend.x - bend.y);
-    let path = q.y + 1.2 * (bend.x + bend.y);
-    return vec4<f32>(q.x - center, path, normalize(vec2<f32>(slope.x - slope.y, 1.0)));
+// The two distances locate a moving ripple in the bed. Keep the tangent
+// in world space so turning the camera cannot reverse the highlights.
+struct Stream {
+    course: vec4<f32>,
+    half_width: f32,
+    from_head: f32,
+    past_lip: f32,
 }
 
-fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase: f32, pixel: f32, blend: f32,
+fn stream_at(map: vec2<f32>) -> Stream {
+    var stream: Stream;
+    for (var i = 0u; i < 16u; i += 2u) {
+        let span = terrain.currents[i];
+        let bed = terrain.currents[i + 1u];
+        if bed.z <= 0.0 { break; }
+        if map.x < span.x || map.x > span.z || map.y < span.y || map.y > span.w + 1.0 {
+            continue;
+        }
+        let row = map.y - span.y;
+        let run = span.w - span.y;
+        let turn = clamp(row / run, 0.0, 1.0);
+        let bend = turn * turn * (3.0 - 2.0 * turn);
+        var center = mix(bed.x, bed.y, bend);
+        var path = row + abs(bed.y - bed.x) * 0.39 * bend;
+        var slope = (bed.y - bed.x) * 6.0 * turn * (1.0 - turn) / run;
+        if bed.w > 0.0 {
+            // The Baptism swings east, then west. One eased elbow per
+            // third of the upper reach leaves a straight run at both ends.
+            let t = clamp((vec2<f32>(row) - vec2<f32>(6.7, 14.7)) / 6.6,
+                vec2<f32>(0.0), vec2<f32>(1.0));
+            let elbow = t * t * (vec2<f32>(3.0) - 2.0 * t);
+            let side = t * (vec2<f32>(1.0) - t) * (6.0 * bed.w / 6.6);
+            center += bed.w * (elbow.x - elbow.y);
+            path += 0.30 * bed.w * (elbow.x + elbow.y);
+            slope += side.x - side.y;
+        }
+        stream.course = vec4<f32>(map.x - center, path, normalize(vec2<f32>(slope, 1.0)));
+        stream.half_width = bed.z;
+        stream.from_head = row;
+        stream.past_lip = map.y - span.w;
+        break;
+    }
+    return stream;
+}
+
+fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_distance: f32,
+    phase: f32, pixel: f32, blend: f32,
     deep: vec3<f32>, shallow: vec3<f32>, crest: vec3<f32>,
     style: vec4<f32>, view: vec3<f32>) -> WaterOptics {
     let p = map * style.x * 1.75;
@@ -1471,13 +1504,10 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
     var crest_field = sin(c) * 0.65 + sin(b) * 0.35;
     var slope = long0.yz * 0.56 + long1.yz * 0.28
         + (d2 * cos(c) * 0.12 + d3 * cos(d) * 0.04) * fine;
-    let q = map - terrain.headwater.xy;
-    let width = terrain.headwater.w;
-    let spring = width > 0.0 && q.x >= 0.0 && q.x <= width * 2.0
-        && q.y >= 0.0 && q.y <= terrain.headwater.z + 1.0;
+    let spring = stream.half_width > 0.0;
     var threads = 0.0;
     if spring {
-        let channel = spring_channel(q, width);
+        let channel = stream.course;
         let flow = channel.zw;
         let lateral = vec2<f32>(flow.y, -flow.x);
         // Narrow ripples follow the bed. Transport the silver as well as
@@ -1499,9 +1529,9 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
             + lateral * (0.43 * (drift - 0.5) + 0.29 * ripple * fine);
         let broken = smoothstep(0.55, 0.87, 0.64 * light + 0.36 * drift);
         let thread = smoothstep(0.26, 0.88, sin(tip) + 0.35 * sin(wave));
-        let central = 1.0 - smoothstep(1.15, 2.66, abs(cross));
+        let central = 1.0 - smoothstep(0.57, 1.33, abs(cross) / stream.half_width);
         threads = (broken * (0.28 + 0.72 * thread) + 0.08 * smoothstep(0.12, 0.37, long1.x))
-            * central * smoothstep(0.0, 1.7, q.y) * fine;
+            * central * smoothstep(0.0, 1.7, stream.from_head) * fine;
     } else if style.w > 0.25 {
         // All outdoor ponds and seas share stochastic crossing wavelets.
         // Sampling global map coordinates keeps cropped region seams stable.
@@ -3413,7 +3443,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let blend = clamp(elapsed/max(terrain.water_phase.y,0.001),0.0,1.0);
         let phase = mix(terrain.water_motion.y,terrain.water_motion.x,blend);
         let pixel = max(length(uv_dx),length(uv_dy));
-        let optics = rippled_pool_optics(local,edge,depth,phase,pixel,blend,
+        // These coordinates belong to the basin. A river current on the
+        // surrounding map must not run through the fountain.
+        let optics = rippled_pool_optics(local, Stream(), edge, depth, phase, pixel, blend,
             vec3<f32>(0.025,0.14,0.19),vec3<f32>(0.15,0.39,0.36),
             vec3<f32>(0.62,0.78,0.72),vec4<f32>(1.2,0.12,0.0,0.28),surface.V);
         let radius = max(length(local),0.001);
@@ -3738,6 +3770,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             let pool_tone = select(select(shallow_hint, vec3<f32>(0.065, 0.20, 0.22), woodland_pool),
                 mix(deep,crest,select(0.28,0.035,source_outdoor_water)),palette_current);
             let pool_phase = mix(terrain.water_motion.y, terrain.water_motion.x, blend);
+            let stream = stream_at(map);
             let distances = shore_distances(map);
             let distance = distances.x;
             let depth_distance = distances.y;
@@ -3750,25 +3783,25 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 // their white pixels become reflection/foam, never tiled paint.
                 let depth_color = terrain.water_deep.rgb * 0.72;
                 let shallow_color = mix(depth_color, terrain.water_foam.rgb, 0.22);
-                optics = rippled_pool_optics(map, distance, depth_distance, pool_phase, water_pixel, blend,
+                optics = rippled_pool_optics(map, stream, distance, depth_distance, pool_phase, water_pixel, blend,
                     depth_color, shallow_color, crest, terrain.water_style, surface.V);
             } else if terrain.cave_reveal.z < -0.5 && palette_current {
                 // Only the authenticated pool consumes the live wave phase.
                 // The shallows pick up the local lamp colour around islands
                 // and piers as well as along the outer wall.
-                optics = rippled_pool_optics(map, distance, depth_distance, pool_phase, water_pixel, blend,
+                optics = rippled_pool_optics(map, stream, distance, depth_distance, pool_phase, water_pixel, blend,
                     deep, mix(deep, crest, 0.34), crest, terrain.water_style, surface.V);
                 let caustic = optics.caustic * exp(-depth_distance * 0.52);
                 let meniscus = 1.0 - smoothstep(0.04, 0.16, distance);
                 optics.color += crest * (0.52 * caustic + 0.13 * meniscus);
             } else if tohjo_water && palette_current {
-                optics = rippled_pool_optics(map, distance, depth_distance, pool_phase, water_pixel, blend,
+                optics = rippled_pool_optics(map, stream, distance, depth_distance, pool_phase, water_pixel, blend,
                     deep * 0.88, mix(deep, crest, 0.10), crest, terrain.water_style, surface.V);
             } else if indoor_pool {
                 // The authenticated Cerulean pool uses short, low ripples and
                 // shallow caustics. Keep its blue pool pigment and quiet indoor
                 // reflections; it receives neither coastal wash nor cloud sheen.
-                optics = rippled_pool_optics(map, distance, depth_distance, pool_phase, water_pixel, blend,
+                optics = rippled_pool_optics(map, stream, distance, depth_distance, pool_phase, water_pixel, blend,
                     deep_hint, shallow_hint, crest_hint, terrain.water_style, surface.V);
             } else {
                 optics = pool_optics(map, distance, depth_distance, deep, pool_tone, crest,
@@ -3826,13 +3859,13 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 // Locate the actual falls by the water's retained position.
                 let uv = (map - terrain.water_bounds.xy) / max(terrain.water_bounds.zw, vec2<f32>(1.0));
                 var aeration = water_impact(uv);
-                if terrain.headwater.w > 0.0 {
-                    let spring = map - terrain.headwater.xy;
-                    if abs(spring.x - terrain.headwater.w * 0.5) < terrain.headwater.w {
-                        // Glassy water rolls over the lip before it starts
-                        // to break up. A white stripe here reads as a weir.
-                        aeration *= smoothstep(-1.12, 1.65, spring.y - terrain.headwater.z);
-                    }
+                if stream.half_width > 0.0 {
+                    // Suppress the straight line of foam immediately
+                    // above each lip. Retain the incoming splash where
+                    // the upper chute strikes an intermediate shelf.
+                    let rollover = smoothstep(-1.12, 1.65, stream.past_lip);
+                    let arriving = 1.0 - smoothstep(0.9, 2.15, stream.from_head);
+                    aeration *= max(rollover, arriving);
                 }
                 if aeration > 0.001 {
                     let height = surface.world_position.y / max(terrain.water_enabled.y, 0.001);

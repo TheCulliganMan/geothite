@@ -3040,7 +3040,7 @@ fn apply_built_terrain(
         material.extension.water_mask = water_mask;
         material.extension.water_shore = water_shore;
         material.extension.water_bounds = water_surface::bounds(frame);
-        material.extension.headwater = mesh::baptism_reach(frame);
+        material.extension.currents = mesh::river_currents(frame);
         material.extension.water_style = water_surface::style(frame);
         material.extension.water_phase = Vec4::ZERO;
         material.extension.water_motion.y = material.extension.water_motion.x;
@@ -3696,9 +3696,9 @@ struct VoxelSurface {
     clock_hands: Vec4,
     #[uniform(100)]
     beacon: Vec4,
-    /// Winding channel in source coordinates. Width zero leaves lake motion alone.
+    /// Source rectangles and tangents for the reaches feeding each fall.
     #[uniform(100)]
-    headwater: Vec4,
+    currents: [Vec4; mesh::CURRENT_VECTORS],
     #[uniform(111)]
     grass_rustle: grass_rustle::GrassUniform,
     // CPU-only constructor proof; no new GPU uniform/binding. Current opacity

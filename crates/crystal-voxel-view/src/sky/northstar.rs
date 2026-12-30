@@ -1,6 +1,6 @@
 //! Minnesota dome controls. Keep the shared light direction and the actual
 //! horizon color so the sky meets the same fog as the terrain.
-use bevy::prelude::{Vec2, Vec3};
+use bevy::prelude::{Vec2, Vec3, Vec4};
 use crystal_render_api::{VisualActorId, VisualWorldFrame};
 
 use super::SkyMaterial;
@@ -22,9 +22,16 @@ fn twilight(second: u32) -> f32 {
 }
 
 // Relief is a continuous channel across connections, like cloud and snow.
-fn climate(frame: &VisualWorldFrame, map: &str, point: Vec2) -> Vec3 {
+fn climate(frame: &VisualWorldFrame, map: &str, point: Vec2) -> Vec4 {
     let snow = minnesota::frame_snow_cover(frame, map, point.to_array());
-    landscape(map, point, snow)
+    // The North Shore has land to the northwest and open water to the
+    // southeast. Inland lakes keep their enclosing ring of forest.
+    let sawtooth = match minnesota::chunk(map).unwrap_or(map) {
+        "MnR11" | "MnDevilsKettle" | "MnGrandMarais" | "MnMaraisCedarApproach" => 1.,
+        "MnDuluth" => 0.58,
+        _ => 0.,
+    };
+    landscape(map, point, snow).extend(sawtooth)
 }
 
 pub(super) fn landscape(map: &str, point: Vec2, snow: f32) -> Vec3 {
@@ -44,7 +51,7 @@ pub(super) fn landscape(map: &str, point: Vec2, snow: f32) -> Vec3 {
 
 // Use the player's world foot rather than the camera. Looking across a lake
 // must not change the weather. Source rectangles are expressed in atlas cells.
-pub(crate) fn weather(frame: &VisualWorldFrame) -> Vec3 {
+fn dome(frame: &VisualWorldFrame) -> Vec4 {
     let midpoint = frame.grid_origin.as_vec2() + frame.grid_size.as_vec2() * 0.5;
     let foot = frame
         .actors
@@ -60,7 +67,7 @@ pub(crate) fn weather(frame: &VisualWorldFrame) -> Vec3 {
         midpoint
     };
     let mut total = 0.;
-    let mut weather = Vec3::ZERO;
+    let mut weather = Vec4::ZERO;
     for region in frame.source_regions.iter() {
         if region.size.x == 0 || region.size.y == 0 {
             continue;
@@ -80,12 +87,18 @@ pub(crate) fn weather(frame: &VisualWorldFrame) -> Vec3 {
     }
 }
 
+pub(crate) fn weather(frame: &VisualWorldFrame) -> Vec3 {
+    dome(frame).truncate()
+}
+
 pub(super) fn shore_dip(down: f32, shore: f32) -> f32 {
     shore * (down * 0.53 - 0.058).clamp(0., 0.28)
 }
 
 pub(super) fn apply(sky: &mut SkyMaterial, frame: &VisualWorldFrame, second: u32) {
-    apply_landscape(sky, weather(frame), second);
+    let view = dome(frame);
+    apply_landscape(sky, view.truncate(), second);
+    sky.center.z = view.w;
 }
 
 pub(super) fn apply_landscape(sky: &mut SkyMaterial, weather: Vec3, second: u32) {

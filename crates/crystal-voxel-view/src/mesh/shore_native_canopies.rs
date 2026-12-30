@@ -1,5 +1,5 @@
-//! The genuine Duluth MODERN full-crown owner uses the classic shore
-//! stand's actual native front tree. All other claims keep their old models.
+//! The native front tree chooses the species on each side of a stand.
+//! Vary its height in groves along the North Shore and at exposed lips.
 use crate::foliage::{GroveFamily,Tree};
 use crystal_render_api::VisualTileSource;
 use crystal_core::northstar::tree_seasons::shore::{ShoreTree,half_at};
@@ -26,7 +26,30 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
         map,
         [p[0] as f32 + 1., p[1] as f32 + 2.],
     );
-    let height = scale * (1. - 0.36 * spray);
+    let (clear, growth) = if crate::minnesota::chunk(map) == Some("MnR11")
+        || map == "MnDevilsKettle"
+    {
+        use super::new_bark::{lattice, meadow_noise};
+
+        let [dx, dz] = crate::minnesota::habitat::origin(map);
+        let x = p[0] as f32 + dx;
+        let z = p[1] as f32 + dz;
+        let grove = meadow_noise(x * 0.074, z * 0.061);
+        let individual = lattice(x as i32, z as i32) - 0.5;
+        // Keep the deciduous crowns and the same species in winter.
+        // Taller solitary leaders break up the dense evergreen screen.
+        let mature = grove + individual * 0.62 > 0.22 && spray < 0.42;
+        let tree = match clear {
+            Tree::ScreenSpruce if mature => Tree::Spruce,
+            Tree::ScreenCedar if mature => Tree::AtlasCedar,
+            _ => clear,
+        };
+        let wind = ((x - 64.) / 42.).clamp(0., 1.);
+        (tree, 1.035 + 0.34 * grove + 0.28 * individual - 0.13 * wind)
+    } else {
+        (clear, 1.)
+    };
+    let height = scale * growth * (1. - 0.36 * spray);
     let tree = if snow { clear.winter_form() } else { clear };
     Some((GroveFamily::Minnesota { tree, kanto: false }, height))
 }
