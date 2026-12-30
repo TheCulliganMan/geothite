@@ -831,6 +831,10 @@ or **Later**. Use **Tab** or controller **Select** to focus the card, then
 in Desktop Settings waits for a successful overworld save. Turning off automatic
 checks leaves completed downloads available on the next launch.
 
+In the standalone 2D app, **Overworld view** defaults to **Classic** (160×144).
+Choose **Expanded** to show more of the map as the window grows. The setting
+persists across launches. Battles and full-screen menus retain their original framing.
+
 In **Manage Saves**, use **Save Now** in the overworld after dialogue ends.
 **Back Up Last Save** copies the saved progress into a dated file. Use
 **Open Saves Folder** to find it under `Backups`. To return to a backup,

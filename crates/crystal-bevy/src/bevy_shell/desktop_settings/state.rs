@@ -26,6 +26,7 @@ pub(super) struct Preferences {
     pub volume: u8,
     pub muted: bool,
     pub auto_updates: bool,
+    pub expanded_overworld: bool,
     pub view_3d: bool,
     pub camera: Camera,
     pub fullscreen: bool,
@@ -37,6 +38,7 @@ impl Default for Preferences {
             volume: 100,
             muted: false,
             auto_updates: true,
+            expanded_overworld: false,
             view_3d: false,
             camera: Camera::default(),
             // Steam's handheld launch hint only supplies the initial preference.
@@ -64,6 +66,12 @@ pub(super) enum Action {
     AutomaticUpdates,
     #[cfg(feature = "standalone")]
     CheckUpdates,
+    #[cfg(all(
+        feature = "standalone",
+        feature = "fullscreen-scaling",
+        not(feature = "voxel-view")
+    ))]
+    Overworld,
     Volume(u8),
     Mute,
     Toggle3d,
@@ -143,6 +151,12 @@ impl Preferences {
                 self.camera.pitch = 45.0;
             }
             Action::ResetCamera => self.camera = Camera::default(),
+            #[cfg(all(
+                feature = "standalone",
+                feature = "fullscreen-scaling",
+                not(feature = "voxel-view")
+            ))]
+            Action::Overworld => self.expanded_overworld = !self.expanded_overworld,
             Action::Fullscreen => self.fullscreen = !self.fullscreen,
             Action::Reset => *self = Self::default(),
         }

@@ -16,23 +16,27 @@ fn fullscreen_pixels_per_world_unit(physical_size: Vec2, dpi: f32) -> f32 {
     source_scale / (4.0 * dpi)
 }
 
-// The standalone 2D game has one physical screen in every scene. Only
-// the expanded field renderer may move the speaker away from the world.
+// Classic is the native default. The web canvas always owns one LCD.
 const DESKTOP_LCD: bool = cfg!(all(
     feature = "standalone",
     not(target_arch = "wasm32"),
     not(feature = "voxel-view")
 ));
 
-fn single_lcd(window: &Window) -> bool {
-    DESKTOP_LCD || window.fit_canvas_to_parent
+fn single_lcd(window: &Window, expanded: bool) -> bool {
+    (DESKTOP_LCD && !expanded) || window.fit_canvas_to_parent
 }
 
 // The website sizes the canvas parent to exactly one 160 × 144 screen.
 // Its backing store can round by a pixel at fractional device scale factors.
 // Keep the projection, world, text and effects in the same logical rectangle.
+#[cfg(feature = "voxel-view")]
 fn fullscreen_view(window: &Window, physical: Vec2) -> (Vec2, f32) {
-    if single_lcd(window) {
+    field_view(window, physical, false)
+}
+
+fn field_view(window: &Window, physical: Vec2, expanded: bool) -> (Vec2, f32) {
+    if single_lcd(window, expanded) {
         let lcd = Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT);
         return (lcd, (physical / lcd).min_element());
     }
@@ -42,6 +46,7 @@ fn fullscreen_view(window: &Window, physical: Vec2) -> (Vec2, f32) {
 }
 
 fn sync_fullscreen_scaling(
+    field: Option<Res<ExpandedField>>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     mut cameras: Query<(&mut Projection, &mut Camera), With<MainCameraMarker>>,
     mut overlays: Query<&mut Sprite, Or<(With<ScreenFadeOverlay>, With<PoisonFlashOverlay>)>>,
@@ -60,20 +65,21 @@ fn sync_fullscreen_scaling(
     if physical_size.min_element() <= 0.0 {
         return;
     }
-    let (size, pixels_per_unit) = fullscreen_view(window, physical_size);
+    let expanded = field.is_some_and(|f| f.0);
+    let (size, pixels_per_unit) = field_view(window, physical_size, expanded);
     let pixel_scale = pixels_per_unit / window.scale_factor();
     // Scaling the LCD parent doesn't clip its children. Scissor the final
     // pass after scanline offsets and shake, leaving the field reveal and
     // modeled battles free to use the full window.
     // The web canvas already clips every pass, including field transitions.
-    let clip = DESKTOP_LCD
-        || (!single_lcd(window) && !battle_canvas.is_empty() && field_transition.is_empty());
+    let clip = (DESKTOP_LCD && !expanded)
+        || (!single_lcd(window, expanded) && !battle_canvas.is_empty() && field_transition.is_empty());
     #[cfg(feature = "voxel-view")]
     let clip = clip && !battle_view.is_some_and(|status| status.active);
     if let Ok((mut projection, mut camera)) = cameras.single_mut()
         && let Projection::Orthographic(ortho) = &*projection
     {
-        if single_lcd(window) {
+        if single_lcd(window, expanded) {
             if (!matches!(ortho.scaling_mode, bevy::camera::ScalingMode::Fixed { width, height }
                 if width == size.x && height == size.y) || ortho.scale != 1.0)
                 && let Projection::Orthographic(ortho) = &mut *projection
@@ -96,7 +102,7 @@ fn sync_fullscreen_scaling(
                 viewport: camera.viewport.take(),
                 output: camera.output_mode,
             });
-            let units = if DESKTOP_LCD { 1.0 } else { pixels_per_unit };
+            let units = if DESKTOP_LCD && !expanded { 1.0 } else { pixels_per_unit };
             let viewport = fullscreen_battle_viewport(physical_size, units);
             if camera.viewport.as_ref().is_none_or(|current| {
                 current.physical_position != viewport.physical_position
@@ -451,6 +457,7 @@ fn fullscreen_title_layout(
 // display rectangle changes: title choices and the save clock become separate
 // native-size panels, while artwork receives the remaining viewport space.
 fn sync_fullscreen_scene_layout(
+    field: Option<Res<ExpandedField>>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     runtime: Res<BevyRuntimeShell>,
     rendered: Res<RenderedViewport>,
@@ -484,7 +491,8 @@ fn sync_fullscreen_scene_layout(
     if physical.min_element() <= 0.0 {
         return;
     }
-    let (view, pixels_per_unit) = fullscreen_view(window, physical);
+    let expanded = field.is_some_and(|f| f.0);
+    let (view, pixels_per_unit) = field_view(window, physical, expanded);
     let northstar = northstar_opening::enabled(&runtime.runtime);
     let title_menu = runtime.title_menu.as_ref().filter(|title| {
         !northstar && visible_title_main_menu_active(title)
@@ -522,7 +530,7 @@ fn sync_fullscreen_scene_layout(
                 transform.translation.y = 0.0;
             }
             // The original LCD already contains the art, dialogue and menu.
-            if rendered.title_active && !single_lcd(window) {
+            if rendered.title_active && !single_lcd(window, expanded) {
                 // Keep the frame independent of the first pixel of the current LCD.
                 background = Some(Color::BLACK);
                 if let Some(choice) = naming {
@@ -829,6 +837,7 @@ fn fullscreen_world_layout(view: Vec2, map: Vec2, pixels_per_unit: f32) -> (f32,
 }
 
 fn sync_fullscreen_world_layout(
+    field: Option<Res<ExpandedField>>,
     mut commands: Commands,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     runtime: Res<BevyRuntimeShell>,
@@ -899,7 +908,8 @@ fn sync_fullscreen_world_layout(
     if physical.min_element() <= 0.0 {
         return;
     }
-    let (view, pixels_per_unit) = fullscreen_view(window, physical);
+    let expanded = field.is_some_and(|f| f.0);
+    let (view, pixels_per_unit) = field_view(window, physical, expanded);
     // A complete LCD menu owns its presenter and every overlaid glyph/sprite.
     // Applying one parent transform keeps OAM coordinates and text aligned.
     // The retained presenter must be detached again when field ownership returns.
@@ -923,10 +933,10 @@ fn sync_fullscreen_world_layout(
     }
     let mut world_transform = Transform::IDENTITY;
     let mut dialog_transform = Transform::IDENTITY;
-    let active = !single_lcd(window) && !rendered.title_active && rendered.map_name.is_some();
+    let active = !single_lcd(window, expanded) && !rendered.title_active && rendered.map_name.is_some();
     // Dialogue belongs to the viewport, independently of the world renderer.
     // Voxel view skips 2D terrain scaling, but shares responsive panel docking.
-    if DESKTOP_LCD && !rendered.title_active && !modal_active
+    if DESKTOP_LCD && !expanded && !rendered.title_active && !modal_active
         && let Some((width, height)) = rendered.map_name.as_deref()
             .and_then(|name| runtime.runtime.data().saved_map_tile_bounds(name))
     {
@@ -965,7 +975,7 @@ fn sync_fullscreen_world_layout(
             }
         }
     }
-    if !single_lcd(window) && let Some(menu) = runtime
+    if !single_lcd(window, expanded) && let Some(menu) = runtime
         .pending_name_choice
         .as_ref()
         .filter(|choice| choice.player_phase == Some(VisiblePlayerNameChoicePhase::Menu))
@@ -988,7 +998,7 @@ fn sync_fullscreen_world_layout(
     // PC and Mart menus use the source LCD coordinates, including the room
     // visible behind their partial windows. They must not inherit the small
     // bottom-docked speech transform or the expanded-room camera transform.
-    let modal_transform = if single_lcd(window) {
+    let modal_transform = if single_lcd(window, expanded) {
         Transform::IDENTITY
     } else {
         let zoom = fullscreen_modal_size(view, pixels_per_unit).x / PLAYFIELD_WIDTH;

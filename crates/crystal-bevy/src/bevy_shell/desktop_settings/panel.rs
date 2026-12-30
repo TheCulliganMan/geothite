@@ -12,6 +12,8 @@ pub(super) enum Control {
     Louder,
     Mute,
     Fullscreen,
+    #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+    Overworld,
     Automatic,
     Check,
     Later,
@@ -31,12 +33,14 @@ const SAVE_ROWS: [Control; 6] = [
     Control::Back,
 ];
 const CONFIRM_ROWS: [Control; 2] = [Control::Cancel, Control::Saves(SaveAction::RestoreBackup)];
-const ROWS: [Control; 8] = [
+const ROWS: &[Control] = &[
     Control::Louder,
     Control::Mute,
     Control::Fullscreen,
     Control::Automatic,
     Control::Check,
+    #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+    Control::Overworld,
     Control::Saves(SaveAction::ManageSaves),
     Control::Reset,
     Control::Done,
@@ -77,7 +81,7 @@ impl Panel {
         } else if self.saves {
             &SAVE_ROWS
         } else {
-            &ROWS
+            ROWS
         }
     }
 
@@ -154,6 +158,8 @@ impl Panel {
             Control::Louder => Action::Volume(volume.saturating_add(10).min(100)),
             Control::Mute => Action::Mute,
             Control::Fullscreen => Action::Fullscreen,
+            #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+            Control::Overworld => Action::Overworld,
             Control::Automatic => Action::AutomaticUpdates,
             Control::Saves(request) => Action::Save(request),
             Control::Cancel => Action::Save(SaveAction::ManageSaves),
@@ -219,6 +225,7 @@ pub(super) fn draw(
     mut commands: Commands,
     prefs: Res<DesktopSettings>,
     launch: Res<super::launch::Launch>,
+    field: Option<Res<super::ExpandedField>>,
     input: Res<HandheldInput>,
     windows: Query<&Window, With<PrimaryWindow>>,
     mut last: Local<Option<(View, Entity)>>,
@@ -230,8 +237,10 @@ pub(super) fn draw(
         return;
     }
     let Ok(window) = windows.single() else { return };
-    let size = super::panel_bounds(window).1;
-    let scale = (size.x / 492.0).min(size.y / 572.0).clamp(0.1, 1.4);
+    let size = super::panel_bounds(window, field.is_some_and(|f| f.0)).1;
+    let scale = (size.x / 492.0)
+        .min(size.y / (572.0 + 48.0 * (ROWS.len() - 8) as f32))
+        .clamp(0.1, 1.4);
     let state = prefs.state;
     let status = launch.status;
     let summary = &prefs.saves.summary;
@@ -357,6 +366,15 @@ pub(super) fn draw(
                         Control::Louder | Control::Quieter => ("Volume", ""),
                         Control::Mute => ("Mute", on(state.muted)),
                         Control::Fullscreen => ("Fullscreen", on(state.fullscreen)),
+                        #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+                        Control::Overworld => (
+                            "Overworld view",
+                            if state.expanded_overworld {
+                                "Expanded"
+                            } else {
+                                "Classic"
+                            },
+                        ),
                         Control::Automatic => ("Automatic Updates", on(state.auto_updates)),
                         Control::Check if matches!(status, Status::Ready(_)) => (
                             if launch.title {
@@ -539,6 +557,8 @@ mod tests {
             KeyCode::ArrowUp,
             KeyCode::ArrowUp,
             KeyCode::ArrowUp,
+            KeyCode::ArrowUp,
+            #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
             KeyCode::ArrowUp,
             KeyCode::Enter,
         ] {
