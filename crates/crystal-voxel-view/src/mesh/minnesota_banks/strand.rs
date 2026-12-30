@@ -468,10 +468,6 @@ fn dress(
 ) {
     let [x, z] = cell.as_vec2().to_array();
     let snow = minnesota::snow_at(snow_ground, map, [x, z]) > 0.45;
-    if edge.rise <= 0.24 && lake_margin::northern(map) {
-        lake_margin::append(mesh, edge, map, cell, snow, grid, origin);
-        return;
-    }
     let area = Habitat::at(map, [x, z]);
     let [ox, oz] = minnesota::habitat::origin(map);
     let (x, z) = (x + ox, z + oz);
@@ -1557,8 +1553,26 @@ pub(in crate::mesh) fn finish(
                 rise,
                 span,
             };
-            if frozen && lake_margin::northern(map) && edge.rise <= 0.24 {
-                lake_margin::append(&mut mesh.solid, &edge, map, cell, true, grid, origin);
+            if edge.rise <= 0.24 && lake_margin::northern(map) {
+                // Fetch is the width of open water facing the shore. A
+                // pond in a trail cut has room for shingle, not a full
+                // headland. Both edges sharing a joint see the same pair
+                // of cross sections, even if the far bank turns there.
+                let fetch = |side: isize| {
+                    let distance = (1..=6)
+                        .take_while(|&n| {
+                            neighbor(i, -dz * side - dx * n, dx * side - dz * n)
+                                .is_some_and(open)
+                        })
+                        .count();
+                    ((distance as f32 - 1.5) / 4.5).clamp(0., 1.)
+                };
+                let near = fetch(0);
+                let room = [-1, 1].map(|side| near.min(fetch(side)));
+                let snow = frozen || minnesota::snow_at(
+                    frame.snow_ground, map, cell.as_vec2().to_array(),
+                ) > 0.45;
+                lake_margin::append(&mut mesh.solid, &edge, map, cell, snow, grid, origin, room);
                 continue;
             }
             if frozen {

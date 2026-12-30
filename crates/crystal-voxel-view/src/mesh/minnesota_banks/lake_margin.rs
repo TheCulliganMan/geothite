@@ -93,6 +93,7 @@ pub(super) fn append(
     snow: bool,
     grid: &GridGeometry,
     origin: IVec2,
+    room: [f32; 2],
 ) {
     // Use the true common vertex for both ends of an edge. The broad
     // curves continue through adjacent tiles and do not slide with the camera.
@@ -133,13 +134,18 @@ pub(super) fn append(
         let t = (1.14 * layers + 0.87 * headland + exposed - 1.36).clamp(0., 1.);
         t * t * (3. - 2. * t)
     };
-    let profile = |t: f32| {
+    // Where a run ends, bring the back of the rock down into the dry
+    // surface and its foot back to the bank. The wet fan in the bend
+    // can then turn the corner without two open shelves crossing it.
+    let joined = edge.span.map(|s| s.abs() > 1.);
+    let middle = if joined[0] && joined[1] { 1. } else { 0.48 };
+    let profile = |t: f32, taper: f32, fetch: f32| {
         let p = center + tangent * t;
         let wash = noise(p * 0.22 + Vec2::new(12., -5.));
         let grit = noise(vein(p) * 1.13);
         let layers = seam(p);
         let headland = point(p);
-        let rock = exposure(layers, headland);
+        let rock = exposure(layers, headland) * (0.09 + 0.91 * fetch) * taper;
         let cover = (1.12 - exposed + 0.79 * (wash - headland)).clamp(0., 0.94);
         let peat = if marsh { Vec3::new(0.173, 0.161, 0.061) } else { Vec3::new(0.155, 0.225, 0.097) };
         let mineral = granite(area, 0.21 + 0.62 * layers);
@@ -150,8 +156,10 @@ pub(super) fn append(
         };
         let silt = mineral.lerp(Vec3::new(0.42, 0.31, 0.17), 0.19 + 0.43 * wash);
         let wet = silt * 0.46 + Vec3::new(0.003, 0.017, 0.033);
-        let width = (0.06 + 0.8 * wash * wash + 0.14 * grit + 0.51 * rock).min(0.96);
-        let hummock = edge.lip + 0.012 + width * 0.055 + rock * (0.095 + 0.32 * headland);
+        let width = (0.06 + 0.8 * wash * wash + 0.14 * grit + 0.51 * rock).min(0.96)
+            * (0.35 + 0.65 * fetch) * taper;
+        let hummock = edge.lip - 0.006 + 0.018 * taper
+            + width * 0.055 + rock * (0.095 + 0.28 * headland);
         let shoulder = rock * (0.22 + 0.49 * layers);
         let waterline = 0.016 + 0.021 * grit + 0.31 * rock * hummock;
         let face = silt.lerp(mineral, rock);
@@ -167,15 +175,17 @@ pub(super) fn append(
     };
 
     let first = mesh.positions.len();
-    let middle = profile(0.);
-    profile(-0.5).join(mesh, &middle);
-    middle.join(mesh, &profile(0.5));
+    let fetch = (room[0] + room[1]) * 0.5;
+    let mid = profile(0., middle, fetch);
+    let ends = joined.map(|both| if both { 1. } else { 0. });
+    profile(-0.5, ends[0], room[0]).join(mesh, &mid);
+    mid.join(mesh, &profile(0.5, ends[1], room[1]));
 
     // Glacial abrasion leaves long low slabs with a steeper broken end.
     // Cluster them where the grain outcrops and leave the quiet coves open.
     let chip = noise(center + Vec2::new(71., -13.));
     let stain = noise(center * 1.41 - Vec2::new(26., 18.));
-    let rock = exposure(seam(center), point(center));
+    let rock = exposure(seam(center), point(center)) * (0.09 + 0.91 * fetch) * middle;
     // Only broken ends stand proud of the continuous shelf. The fracture
     // direction is independent of the contour and of the camera.
     let fracture = noise(vein(center) * Vec2::new(0.72, 1.35) + Vec2::new(17., 49.));
