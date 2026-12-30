@@ -1641,9 +1641,9 @@ impl Person {
         for a in self.attachments.iter().flatten() {
             if let Ok(mut joint) = transforms.get_mut(a.joint) {
                 let pose = if let Some(stroke) = self.canoe.filter(|_| self.cast.is_none()) {
-                    a.aboard(stroke.follow_through())
+                    a.deflect(stroke.follow_through())
                 } else if let Some(ride) = self.bicycle.filter(|_| self.cast.is_none()) {
-                    a.aboard(ride.follow_through())
+                    a.deflect(ride.follow_through())
                 } else {
                     a.pose(self.trainer_pose.filter(|_| free), phase, self.run_blend, weight)
                 };

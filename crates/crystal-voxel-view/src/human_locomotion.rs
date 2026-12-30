@@ -916,6 +916,20 @@ impl HumanLocomotion {
         self.fit_hips_to_feet(desired, pelvis, feet.map(|(point, _)| point), 0.998, 0.003 * units)
     }
 
+    /// Push off on a planted shoe, retaining its toe-out angle. Follow the
+    /// actual sole bevel just as the shoe does at the end of a stride.
+    pub(super) fn lift_heel(&self, feet: &mut [(Vec3, Quat); 2], side: usize, pitch: f32) {
+        if pitch <= 0. {
+            return;
+        }
+        let (point, orientation) = &mut feet[side];
+        let bind = self.legs[side].rotation;
+        let heading = *orientation * bind.inverse();
+        let offset = self.support.0[side].ankle_offset(pitch);
+        *point += heading * Vec3::new(0., offset.x, offset.y);
+        *orientation = (heading * Quat::from_rotation_x(pitch) * bind).normalize();
+    }
+
     /// Distance from the ankle to the lowest point on a tilted shoe.
     pub(super) fn sole_depth(&self, side: usize, tilt: Quat) -> f32 {
         -self.support.0[side].minimum_height(tilt)

@@ -147,7 +147,7 @@ pub(super) struct Attachment {
 }
 
 impl Attachment {
-    pub(super) fn aboard(&self, (pack, hair): (Vec2, Vec2)) -> Transform {
+    pub(super) fn deflect(&self, (pack, hair): (Vec2, Vec2)) -> Transform {
         let swing = match self.anchor.part {
             Part::Pack => pack,
             Part::Hair => hair,
@@ -164,9 +164,12 @@ impl Attachment {
         run: f32,
         weight: f32,
     ) -> Transform {
-        let Some(trainer) = trainer.filter(|pose| !pose.is_battle()) else {
+        let Some(trainer) = trainer else {
             return Transform::IDENTITY;
         };
+        if trainer.is_battle() {
+            return self.deflect(trainer.follow_through());
+        }
         let (pack, hair) = trainer.follow_through();
         let swing = match self.anchor.part {
             Part::Pack => pack,

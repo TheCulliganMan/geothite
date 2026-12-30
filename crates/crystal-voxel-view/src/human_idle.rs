@@ -374,6 +374,9 @@ impl HumanIdle {
         // last step put them even when the character looks over a shoulder.
         let support = m.stance.support * freedom;
         let delivery = trainer.and_then(TrainerPose::delivery);
+        if let Some(action) = delivery {
+            gait.lift_heel(&mut feet, 1, action.heel);
+        }
         let carry = support.abs();
         let bias = m.lean * (1. - carry) + 0.054 * support;
         let transfer = bias + m.sway * shift + gesture.shift;

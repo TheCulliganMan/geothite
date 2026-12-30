@@ -1,8 +1,8 @@
-//! One overhand throw on the existing 27-tick trainer exit. The feet
-//! stay planted. Hips lead the shoulder, the upper arm opens first and
-//! the wrist carries through the point where the fingers let go.
+//! One overhand throw on the existing 27-tick trainer exit. The rear
+//! foot pushes through the toe while the lead shoe stays planted. Hips
+//! lead the shoulder and the wrist carries through the release.
 
-use bevy::math::{Quat, Vec3, vec3};
+use bevy::math::{Quat, Vec2, Vec3, vec3};
 
 use super::{Gesture, TrainerPose, ease};
 
@@ -14,6 +14,7 @@ pub(crate) const THROW_RELEASE: f32 = 16. / 26.;
 pub(crate) struct Delivery {
     pub(crate) entry: f32,
     pub(crate) hip_turn: f32,
+    pub(crate) heel: f32,
     pub(crate) forward: f32,
     pub(crate) lean: f32,
     pub(crate) arm: [Vec3; 2],
@@ -23,6 +24,23 @@ pub(crate) struct Delivery {
 }
 
 impl TrainerPose {
+    /// Sample the inertia of the load from the same clock as the shoulders.
+    /// A held release frame must stay still. The knot trails the yoke, then
+    /// the loose ends swing past it once as the chest comes back upright.
+    pub(super) fn throw_swing(self) -> Option<(Vec2, Vec2)> {
+        let p = self.throw_progress?;
+        let trail = |t| {
+            let back = pulse(t, 0.06, 0.27, 0.41);
+            let drive = pulse(t, 0.34, 0.57, 0.79);
+            let settle = pulse(t, 0.66, 0.82, 0.94);
+            Vec2::new(0.31 * back + drive + 0.28 * settle, -0.57 * back + drive - 0.58 * settle)
+        };
+        Some((
+            Vec2::new(0.027, 0.039) * trail(p),
+            Vec2::new(0.095, 0.151) * trail(p - 0.058),
+        ))
+    }
+
     pub(crate) fn delivery(self) -> Option<Delivery> {
         let p = self.throw_progress?;
         let load = pulse(p, 0., 0.235, 0.495);
@@ -36,8 +54,9 @@ impl TrainerPose {
         Some(Delivery {
             entry: entry(p),
             hip_turn: -0.193 * load + 0.268 * stride,
+            heel: 0.428 * pulse(p, 0.341, 0.69, 0.995),
             forward: -0.041 * load + 0.083 * stride + 0.037 * follow,
-            lean: -0.061 * load + 0.124 * follow,
+            lean: -0.061 * load + 0.042 * stride + 0.204 * follow,
             arm,
             wrist: Quat::from_rotation_x(flex) * Quat::from_axis_angle(arm[1], roll),
             grip,
@@ -89,7 +108,7 @@ fn throw_gesture(p: f32) -> Gesture {
         shift: -0.065 * gather + 0.068 * drive + 0.030 * follow,
         dip: 0.066 * gather + 0.037 * follow,
         look: -shoulder * 0.94,
-        nod: 0.042 * gather - 0.103 * drive - 0.023 * follow,
+        nod: 0.042 * gather - 0.166 * drive - 0.079 * follow,
         shoulder,
         reach: [0.20 + 0.54 * guard, 0.20 + 0.64 * wind + 0.49 * follow],
         signal: [0.54 * guard, 0.32 * wind + 0.96 * drive],
@@ -184,6 +203,13 @@ mod tests {
         let follow = delivery(0.79);
         assert!(wind.arm[0].z < -0.5 && wind.arm[1].y > 0.8);
         assert!(wind.grip > 0.99 && follow.grip < 0.01);
+        assert!(wind.heel < 0.005 && launch.heel > 0.36);
+        assert!(follow.heel > 0.2 && follow.lean > drive.lean);
+        assert_eq!(delivery(1.).heel, 0.);
+        let load = |t| TrainerPose::throwing(t).follow_through();
+        assert_eq!(load(0.), load(1.));
+        assert!(load(0.27).0.y < 0. && load(THROW_RELEASE).0.y > 0.);
+        assert!(load(0.82).1.y < 0.);
         assert!(drive.arm[0].z > drive.arm[1].z);
         assert!(launch.arm[0].z > 0.90 && launch.arm[1].z > 0.90);
         assert!(follow.arm[1].x > 0. && follow.arm[1].y < 0.);

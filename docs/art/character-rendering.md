@@ -144,8 +144,10 @@ nape to each braid tie. Loose ponytails and long braids follow a little later in
 stride, with the strongest movement at the tips. The fitted high ponytail
 keeps its own shoulder and chest weights. A canoe stroke gives both
 attachments a smaller swing timed to the shoulder turn. Cycling follows
-the crank load, lean and braking. Reduced motion and battle gestures
-disable this secondary swing.
+the crank load, lean and braking. During a throw the pack trails the
+shoulders and the ponytail follows a little later. Both use the exit
+clock so they stop on a held frame. Reduced motion and stationary
+battle commands keep these attachments still.
 
 `open_people_skin::SkinDetails` appends the facial controls, the fitted
 attachments and then the limb correctives. Stock outfits, customized
@@ -409,7 +411,9 @@ The hips start the throw and the elbow leads the wrist through the
 release. [Hirashima and colleagues](https://www.sciencedirect.com/science/article/pii/S0021929008003102)
 describe how rotation transfers down the arm. Apply that sequence
 to the stylized rig, with the shoulder turned back during the windup
-and the front foot planted before the hand comes forward. Follow
+and the front foot planted before the hand comes forward. The weight
+crosses to that leg as the rear heel rises over the beveled toe.
+The torso carries on past release before the heel settles. Follow
 [Animation Mentor’s hand contact breakdown](https://www.animationmentor.com/blog/tutorial-how-to-animate-tossing-or-throwing/)
 to judge the grip and the instant the ball starts moving independently.
 At frame 22 the ball should still be traveling forward while the hand

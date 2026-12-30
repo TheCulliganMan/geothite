@@ -415,6 +415,9 @@ impl TrainerPose {
     /// Pitch and lateral deflection at the pack and hair tie, respectively.
     /// A braking gesture and its residual motion have separate timing.
     pub(crate) fn follow_through(self) -> (Vec2, Vec2) {
+        if let Some(swing) = self.throw_swing() {
+            return swing;
+        }
         let (turn, brake) = self.recovery.map_or((self.lead, 0.), |r| (r.turn, r.brake));
         let pack = Vec2::new(0.019 * self.drive.max(0.) + 0.010 * brake, 0.045 * turn);
         let hair = Vec2::new(0.034 * self.drive + 0.029 * brake, 0.11 * turn);
