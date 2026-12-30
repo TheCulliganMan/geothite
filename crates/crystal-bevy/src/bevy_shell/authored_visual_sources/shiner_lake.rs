@@ -1,5 +1,5 @@
 //! Route 15's painted inlet transitions are genuine water, not a second flat material.
-//! Exact native signatures retain decorative wildlife and require the original all-water roles.
+//! The 3D lake follows the four water roles, including painted wakes on open water.
 // Four original $47 dry ledges sit adjacent to, but never share water roles
 // with, the generated Shiner lake rim. The live indexed wall strip is $24.
 use super::{Drawing, Sheet};
@@ -138,8 +138,8 @@ pub(super) fn native_roles(block:u16, roles:&[String])->bool {
 }
 
 // Original source rock pigments and water phases must match the Kanto
-// donor bytes, not just a colliding block number. Lake blooms retain their
-// private art and is never acquired by this geometry mapping.
+// donor bytes. The private surface accents are identified by their complete
+// lake drawings and remain in the classic view.
 pub(super) fn native_ink(art:&[u8;16],palettes:&[u8],same_glyph:impl Fn(u8)->bool)->bool {
     art.iter().all(|&g| match g {
         0x33|0x54=>palettes.get(g as usize)==Some(&5)&&same_glyph(g),
@@ -150,7 +150,7 @@ pub(super) fn native_ink(art:&[u8;16],palettes:&[u8],same_glyph:impl Fn(u8)->boo
 pub(super) fn cell(block:u16, art:&[u8;16], col:usize,row:usize)->Option<(&'static str,u16,u8)> {
     if drawing(block).as_ref() != Some(art) {return None;}
     match art[row*4+col] {
-        0x14|0x90..=0x9f=>Some(("johto",0x35,0x14)),
+        0x14 | 0x90..=0x9f | 0xb7..=0xc6 => Some(("johto", 0x35, 0x14)),
         glyph @ (0x33|0x54) if crystal_render_api::shiner_shore::bank_phase(block,col as u8,row as u8,glyph.into()) => Some((crystal_render_api::shiner_shore::BANK,block,glyph)),
         _=>None,
     }
@@ -197,7 +197,7 @@ mod tests {
     }
 
     #[test]
-    fn native_water_signatures_leave_blooms_untouched_and_fail_closed() {
+    fn native_lake_includes_surface_accents_and_rejects_other_drawings() {
         for (id, art) in LAKE.iter().copied().chain((0xeb..=0xf5).filter_map(|id|crystal_render_api::shiner_shore::generated_recipe(id).map(|art|(id,art)))) {
             assert!(native_roles(id,&["WATER".into(),"WATER".into(),"WATER".into(),"WATER".into()]));
             assert!(!native_roles(id,&["WATER".into(),"WATER".into(),"WATER".into(),"FLOOR".into()]));
@@ -205,7 +205,7 @@ mod tests {
             assert!(cell(id,&changed,0,0).is_none());
             for (i,glyph) in art.iter().enumerate() {
                 let c=cell(id,&art,i%4,i/4);
-                assert_eq!(c,match glyph {0x14|0x90..=0x9f=>Some(("johto",0x35,0x14)),0x33|0x54=>Some((crystal_render_api::shiner_shore::BANK,id,*glyph)),_=>None});
+                assert_eq!(c,match glyph {0x14|0x90..=0x9f|0xb7..=0xc6=>Some(("johto",0x35,0x14)),0x33|0x54=>Some((crystal_render_api::shiner_shore::BANK,id,*glyph)),_=>None});
             }
         }
         assert!(cell(0,&[0x9f;16],0,0).is_none());

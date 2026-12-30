@@ -768,7 +768,7 @@ pub(super) fn boundary_water(
     frame: u64,
 ) -> Option<(u8, bevy::prelude::Handle<bevy::prelude::Image>)> {
     if sheet == "mn_shiner_narrows"
-        && (0x94..=0x9f).contains(&glyph)
+        && matches!(glyph, 0x94..=0x9f | 0xb7..=0xc6)
         && shape.tileset_id.as_ref()=="johto" && shape.metatile_id==0x35 && shape.tile_index==0x14
     {
         const RIPPLE:[u8;16]=[0x90,0x91,0x90,0x92,0x90,0x90,0x93,0x90,0x92,0x90,0x90,0x91,0x90,0x93,0x90,0x90];
