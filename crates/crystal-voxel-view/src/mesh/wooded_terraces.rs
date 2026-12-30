@@ -19,6 +19,7 @@ enum Hill {
     Birch,
     Quarry,
     SpoilBank,
+    IronSpur,
     LookoutRim,
     ShoreTrail,
     Lester,
@@ -39,6 +40,7 @@ impl Hill {
             "MnR08C00R00" => Some(Self::Birch),
             "MnR09C00R00" => Some(Self::Quarry),
             "MnR09C01R00" => Some(Self::SpoilBank),
+            "MnR10C00R00" => Some(Self::IronSpur),
             "MnR11C00R00" => Some(Self::LookoutRim),
             "MnR11C00R01" => Some(Self::ShoreTrail),
             "MnR11C00R03" => Some(Self::Lester),
@@ -52,7 +54,7 @@ impl Hill {
 
     fn extent(self) -> UVec2 {
         match self {
-            Self::Bench => UVec2::new(128, 80),
+            Self::Bench | Self::IronSpur => UVec2::new(128, 80),
             Self::Valley | Self::Garden => UVec2::splat(96),
             _ => UVec2::new(128, 96),
         }
@@ -119,6 +121,14 @@ impl Hill {
                 }.clamp(0., 1.);
                 arch(81., 83., 4.75 + roll + wall - 1.52 * run * run * (3. - 2. * run))
             }
+            Self::IronSpur => {
+                // The long rock north of the miner is a single bench.
+                // The upper path runs between three isolated ore blocks.
+                // Dip toward the meadow along the strike of the ridge.
+                let along = pos.y + 0.36 * (pos.x - 106.);
+                let t = ((along - 17.) / 20.).clamp(0., 1.);
+                3.54 + 0.75 * roll - 1.29 * t * t * (3. - 2. * t)
+            }
             Self::ShoreTrail if p.y >= 76 => {
                 // The second rise is open to the meadow on the north
                 // side. Walk up through the grass to the stair landing.
@@ -151,7 +161,7 @@ impl Hill {
         let x = cell.x.div_euclid(4);
         let z = cell.y.div_euclid(4);
         match self {
-            Self::Bench | Self::Valley | Self::Oak => false,
+            Self::Bench | Self::Valley | Self::Oak | Self::IronSpur => false,
             // The garden narrows by one block beside the northeast
             // return. The cut stone and steps keep their own geometry.
             Self::Garden => match z {
@@ -304,6 +314,10 @@ impl Hill {
         let (center, half_width, reach) = match self {
             Self::South => (Vec2::new(40., 62.), 2., 2.5),
             Self::North => (Vec2::new(71., 48.), 1., 1.75),
+            // The two projecting ends are staggered by a whole drawing.
+            // Keep the inside corner and the last walking squares intact.
+            Self::IronSpur if p.x > 116. => (Vec2::new(120., 32.), 0., 3.6),
+            Self::IronSpur => (Vec2::new(106., 36.), 6., 3.1),
             _ => return 0.,
         };
         let d = (p - center).abs() - Vec2::X * half_width;
@@ -334,6 +348,11 @@ impl Hill {
                     || inside(0, 40, 20, 52)
                     || inside(8, 48, 40, 60)
                     || inside(28, 60, 40, 84)
+            }
+            Self::IronSpur => {
+                inside(100, 4, 116, 20)
+                    || inside(100, 20, 120, 32)
+                    || inside(100, 32, 112, 36)
             }
             Self::LookoutRim => inside(24, 92, 52, 96),
             Self::ShoreTrail => inside(24, 0, 52, 12) || inside(56, 80, 76, 88),
@@ -374,7 +393,7 @@ pub(super) fn lift_ground(
     for region in regions {
         let Some(hill) = Hill::at(&region.map) else { continue };
         let extent = hill.extent();
-        if matches!(hill, Hill::Bench | Hill::Valley | Hill::Oak)
+        if matches!(hill, Hill::Bench | Hill::Valley | Hill::Oak | Hill::IronSpur)
             || region.cells.len() != extent.element_product() as usize
         {
             continue;
@@ -411,7 +430,7 @@ pub(super) fn erratic_site(map: &str, p: IVec2) -> bool {
     Hill::at(map).is_some_and(|hill| {
         hill.rim(p)
             && (hill.soil(p)
-                || matches!(hill, Hill::Valley)
+                || matches!(hill, Hill::Valley | Hill::IronSpur)
                 || (matches!(hill, Hill::Quarry)
                     && (p.y < 32 || p.y / 4 == 19)))
     })

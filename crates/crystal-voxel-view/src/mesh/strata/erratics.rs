@@ -68,7 +68,10 @@ pub(super) fn place(
     let variation = lattice(p.x + 11, p.y - 31);
     let turn = lattice(p.y - 29, p.x + 85);
     let tilt = lattice(p.x, p.y + 17) - 0.5;
-    let broad = (p.x / 4 + p.y / 4) % 2 == 0;
+    let iron = area == Habitat::Iron && wooded_terraces::erratic_site(map, p);
+    // The three blocks on the descent alternate along one diagonal.
+    // Their checkerboard parity is identical. Vary the split by bed.
+    let broad = if iron { p.y / 4 % 3 != 1 } else { (p.x / 4 + p.y / 4) % 2 == 0 };
     let color = match area {
         Habitat::Iron => Vec3::new(0.81, 0.62, 0.56),
         Habitat::Superior => Vec3::new(0.72, 0.81, 0.86),
@@ -81,7 +84,7 @@ pub(super) fn place(
         Habitat::Bluffs
     } else if mapped && area == Habitat::Superior {
         Habitat::Superior
-    } else if mapped && map == "MnGrandRapids" {
+    } else if iron || mapped && map == "MnGrandRapids" {
         Habitat::Iron
     } else {
         Habitat::Granite
@@ -99,7 +102,7 @@ pub(super) fn place(
         let paint = pigment(rgb * color, normal, h, snow);
         (base * paint, ATLAS_STONE_UV)
     });
-    if ravine || mapped {
+    if ravine || mapped || iron {
         scree(mesh, g, joints, index, p, snow);
     }
     true
