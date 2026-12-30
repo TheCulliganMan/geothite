@@ -10,6 +10,7 @@ pub(in crate::new_bark_actors) struct Bank {
     origin: Vec2,
     yaw: f32,
     level: f32,
+    rotation: Quat,
     paddle: Transform,
 }
 
@@ -31,6 +32,7 @@ impl Bank {
             origin: motion.last_world_foot,
             yaw: motion.yaw,
             level,
+            rotation: stroke.hull_rotation(),
             paddle: stroke.paddle_transform(),
         }
     }
@@ -49,8 +51,19 @@ impl Bank {
         // until the first boot lifts, then turn the bow away from shore.
         let recoil = ease((progress - 0.13) / 0.65);
         let push = heading * Vec3::new(0.36, 0., -0.105) * recoil;
-        let hull = Transform::from_translation(Quat::from_rotation_y(-motion.yaw) * offset + push)
-            .with_rotation(heading * Quat::from_rotation_y(0.155 * recoil));
+        // Carry the last pitch and heel through the handoff. Press the
+        // near rail down with the stepping leg, then let the empty hull
+        // rise as the rider's weight transfers to shore.
+        let released = ease((progress - 0.29) / 0.48);
+        let pressure = ease(progress / 0.30) * (1. - released);
+        let tilt = self.rotation.slerp(Quat::IDENTITY, ease(progress / 0.69));
+        let hull = Transform::from_translation(
+            Quat::from_rotation_y(-motion.yaw) * offset + push + Vec3::Y * (0.023 * released),
+        )
+        .with_rotation(
+            heading * Quat::from_rotation_y(0.155 * recoil)
+                * Quat::from_rotation_z(0.049 * pressure) * tilt,
+        );
         // Turn the blade up out of the water and lay the paddle across
         // the rails. Keep the blade away from the stepping leg.
         let t = ease(progress / 0.76);

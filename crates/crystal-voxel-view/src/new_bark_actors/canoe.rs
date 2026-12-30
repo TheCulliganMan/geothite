@@ -17,6 +17,7 @@ use bevy::prelude::{
 };
 
 use super::mount_paint::MountPaint;
+use super::oscillator::Oscillator;
 use super::{ModeledActor, Motion};
 use crate::VOXEL_RENDER_LAYER;
 use crate::bicycle::PaddleStroke;
@@ -190,6 +191,8 @@ pub(super) struct Cycle {
     steering: f32,
     pulling: bool,
     sweep: Option<Sweep>,
+    trim: Oscillator,
+    speed: f32,
 }
 
 /// A pivot starts from the quiet hold. The ordinary forward stroke can
@@ -296,7 +299,17 @@ impl Cycle {
         if let Some(sweep) = self.sweep {
             stroke = sweep.pose(stroke);
         }
-        let stroke = stroke.steer(motion.turn_lead, self.effort).pickup(boarding);
+        stroke = stroke.steer(motion.turn_lead, self.effort).pickup(boarding);
+        // A loaded blade heels the hull a little after the shoulder
+        // commits. A stop dips the bow, even as the last pull finishes.
+        // Use filtered travel so a repeated field sample cannot rock it.
+        if dt > 0. {
+            let speed = motion.walk_weight * (motion.speed / 8.).min(1.);
+            let impulse = Vec2::X * (0.54 * (self.speed - speed));
+            self.speed = speed;
+            self.trim.follow(stroke.trim, impulse, 1.46, 6.1, dt);
+        }
+        stroke.trim = self.trim.angle;
         self.pulling = stroke.immersion(0.).is_some();
         stroke
     }
@@ -319,6 +332,30 @@ mod tests {
     use super::super::{ModeledActors, character_meshes::CharacterKind, tests};
     use super::{Cycle, Motion, resting_stroke};
     use crate::ReducedMotion;
+
+    #[test]
+    fn coasting_tips_the_bow_before_it_settles_and_a_cut_clears_the_load() {
+        let mut motion = Motion::new(Vec2::ZERO, Vec2::NEG_Y);
+        let mut cycle = Cycle { speed: 1., ..Cycle::default() };
+        let dt = 1. / 60.;
+        let mut pitch = 0_f32;
+        for _ in 0..10 {
+            let stroke = cycle.advance(&motion, dt, false, None);
+            pitch = pitch.max(stroke.trim.x);
+            assert!(stroke.immersion(0.).is_none());
+        }
+        assert!(pitch > 0.01);
+        for _ in 0..110 {
+            cycle.advance(&motion, dt, false, None);
+        }
+        assert_eq!(cycle.trim.angle, Vec2::ZERO);
+        motion.speed = 6.;
+        motion.walk_weight = 1.;
+        cycle.advance(&motion, dt, false, None);
+        let cut = cycle.advance(&motion, dt, true, None);
+        assert_eq!(cut.trim, Vec2::ZERO);
+        assert_eq!(cycle.trim.angle, Vec2::ZERO);
+    }
 
     #[test]
     fn stationary_turn_sweeps_the_blade_in_the_direction_of_the_turn() {

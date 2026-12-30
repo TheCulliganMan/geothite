@@ -14,6 +14,7 @@ pub(crate) mod character_meshes;
 mod connected_motion;
 pub(crate) mod mount_paint;
 mod on_foot;
+mod oscillator;
 mod stride;
 #[path = "regional_people.rs"]
 pub(crate) mod regional_people;
@@ -2823,7 +2824,8 @@ pub(crate) fn sync(
                 if let Some(boat) = instance.canoe.as_mut() {
                     if let Some(t) = crossing.filter(|_| !paddling && !bicycle) {
                         if let Some(stroke) = person.canoe {
-                            let bench = crate::bicycle::PaddleStroke::BENCH_HEIGHT * scale;
+                            let bench = crate::bicycle::PaddleStroke::BENCH_HEIGHT
+                                * scale * (stroke.hull_rotation() * Vec3::Y).y;
                             let level = transforms.get(instance.entity)
                                 .map_or(height + 0.04, |root| root.translation.y - bench);
                             let bank = canoe::Bank::new(&previous, level, stroke);

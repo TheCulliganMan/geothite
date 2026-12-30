@@ -14,7 +14,9 @@ pub(crate) struct PaddleStroke {
     gaze: Quat,
     reach: f32,
     sway: Vec2,
-    rock: Quat,
+    /// Equilibrium pitch and heel in radians, then the hull's actual
+    /// angles after the paddler's changing load has been applied.
+    pub(crate) trim: Vec2,
     lift: f32,
 }
 
@@ -64,8 +66,7 @@ impl PaddleStroke {
             * Quat::from_rotation_x(lean);
         let gaze = Quat::from_rotation_y(0.062 * weight + 0.047 * reach)
             * Quat::from_rotation_x(-0.113 + 0.022 * reach);
-        let rock = Quat::from_rotation_z(-0.023 * drive + 0.012 * recover - 0.013 * load)
-            * Quat::from_rotation_x(0.008 * reach);
+        let trim = Vec2::new(0.008 * reach, -0.023 * drive + 0.012 * recover - 0.013 * load);
         let mut stroke = Self {
             paddle,
             shaft,
@@ -74,7 +75,7 @@ impl PaddleStroke {
             gaze,
             reach,
             sway: Vec2::new(weight * (1. + 0.64 * sin) + 0.31 * reach, weight * sin - 0.34 * reach),
-            rock,
+            trim,
             lift: 0.004 * recover - 0.005 * drive - 0.003 * load,
         };
         if drive > 0. && turn != 0. {
@@ -102,7 +103,7 @@ impl PaddleStroke {
         self.torso = Quat::from_rotation_z(-0.35 * open)
             * Quat::from_rotation_y(0.14 * pry - 0.12 * reach * sweep)
             * self.torso;
-        self.rock = Quat::from_rotation_z(-0.071 * open) * self.rock;
+        self.trim.y -= 0.071 * open;
         self.sway.x += 0.52 * sweep + 0.35 * pry;
     }
 
@@ -121,11 +122,17 @@ impl PaddleStroke {
         self
     }
 
+    /// Roll across the keel, pitch about the waterline below the bench.
+    pub(crate) fn hull_rotation(self) -> Quat {
+        Quat::from_rotation_z(self.trim.y) * Quat::from_rotation_x(self.trim.x)
+    }
+
     /// Rock the rider and boat together about the waterline, below the bench.
     pub(crate) fn float_rider(self, root: &mut Transform, scale: f32) {
-        let offset = (self.rock * Vec3::Y - Vec3::Y) * Self::BENCH_HEIGHT;
+        let rock = self.hull_rotation();
+        let offset = (rock * Vec3::Y - Vec3::Y) * Self::BENCH_HEIGHT;
         root.translation += root.rotation * (offset + Vec3::Y * self.lift) * scale;
-        root.rotation *= self.rock;
+        root.rotation *= rock;
     }
 
     /// Sweep a wider arc when pivoting from rest. Slide the lower hand
@@ -149,7 +156,7 @@ impl PaddleStroke {
         self.torso = self.torso.slerp(torso, weight);
         self.reach += (reach - self.reach) * weight;
         self.sway = self.sway.lerp(Vec2::new(0.74 + 0.52 * load, -reach), weight);
-        self.rock = self.rock.slerp(Quat::from_rotation_z(-0.026 * load), weight);
+        self.trim = self.trim.lerp(Vec2::new(0., -0.026 * load), weight);
         self.lift += (-0.004 * load - self.lift) * weight;
         self
     }
@@ -158,7 +165,7 @@ impl PaddleStroke {
     /// with speed, without changing either hand's target on the paddle.
     pub(crate) fn steer(mut self, lead: f32, effort: f32) -> Self {
         self.gaze = Quat::from_rotation_y(lead * 0.81) * self.gaze;
-        self.rock = Quat::from_rotation_z(-0.037 * lead * effort) * self.rock;
+        self.trim.y -= 0.037 * lead * effort;
         self.sway.y += lead;
         self
     }
@@ -177,8 +184,9 @@ impl PaddleStroke {
     /// Return the waterline along the blade and the tip's immersion.
     /// Include hull motion and the root's clearance above the level plane.
     pub(crate) fn immersion(self, clearance: f32) -> Option<(Vec3, f32)> {
-        let top = self.rock * self.paddle.translation + Vec3::Y * (self.lift + clearance);
-        let tip = top + self.rock * (self.shaft * Vec3::NEG_Y) * Self::LENGTH;
+        let rock = self.hull_rotation();
+        let top = rock * self.paddle.translation + Vec3::Y * (self.lift + clearance);
+        let tip = top + rock * (self.shaft * Vec3::NEG_Y) * Self::LENGTH;
         if tip.y >= 0. {
             return None;
         }
@@ -219,14 +227,16 @@ impl PaddleStroke {
     /// lacks the required arm, wrist or leg hierarchy.
     pub(crate) fn pose(self, rig: &PersonRig, pose: &mut [Transform], scale: Vec3) {
         Self::seat_rider(rig, pose, scale);
-        // Start the reach low in the back before solving both arms on
-        // the shaft. The head still sees the full shoulder rotation.
-        super::bend_spine(rig, pose, self.torso, 0.29);
+        // The hips ride the bench. Let the lower back absorb some of
+        // the tilt and keep the eyes level before fitting the hands.
+        let upright = self.hull_rotation().inverse();
+        let torso = Quat::IDENTITY.slerp(upright, 0.36) * self.torso;
+        super::bend_spine(rig, pose, torso, 0.29);
         super::rotate_world(
             rig,
             pose,
             rig.skin_nodes[rig.head_joint],
-            self.gaze * self.torso.inverse(),
+            Quat::IDENTITY.slerp(upright, 0.86) * self.gaze * torso.inverse(),
         );
         let poles = [Vec3::new(0.7, -0.32, -1.), Vec3::new(-1.15, -0.94, 1.07)];
         let chains = rig.arm_chains();

@@ -341,17 +341,21 @@ pries outward near the hip, following the guide's J stroke. The hand
 on the shaft can slide slightly for reach. Both turns return to the
 same feathered recovery. Compare `corner` and `corner-left` from above.
 
-The rider and hull rock around the waterline together. The field renderer
-uses that same roll and lift when it finds the blade's intersection with
-the water. The bow, stern and blade feed the map's ripple field. When
-movement stops, the hull glides the last fraction of a tile to its
-published position and an immersed blade finishes its pull. Reduced
-motion holds the paddle still and suppresses canoe impulses. Casting
-keeps the same seated stance with the paddle stowed aft.
+The hull rolls a little after the shoulder commits. Compare the upright
+balance in [Scouting America's canoeing guide, page 51](https://filestore.scouting.org/filestore/Merit_Badge_ReqandRes/Pamphlets/Canoeing_2024.pdf#page=51)
+with the angle of the gunwales. The hips follow the bench and the lower
+back takes up some of the tilt so the rider can keep looking ahead.
+When movement stops, the bow dips and settles, the hull glides the last
+fraction of a tile and an immersed blade finishes its pull. The field
+renderer uses the resulting roll and lift to locate the blade at the
+waterline. The bow, stern and blade feed the map's ripple field.
+Reduced motion holds the paddle still and suppresses canoe impulses.
+Casting keeps the same seated stance with the paddle stowed aft.
 
 During launch the paddle rests on the rail until the trainer can reach
-it. At the bank the hull starts from the last water position. The rider
-leans forward off the bench and brings one boot across at a time as the
+it. At the bank the hull keeps its last position and tilt. The rider
+leans forward off the bench and brings one boot across at a time. The
+near rail dips under their weight, then the empty boat rises and the
 bow turns away. The paddle settles across the rails. Only the departing
 boat fades. A second rider keeps the shared paint and stroke timing.
 
