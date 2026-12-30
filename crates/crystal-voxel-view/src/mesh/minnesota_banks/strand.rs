@@ -18,6 +18,8 @@ mod lake_margin;
 mod leech_rod_source;
 #[path = "mankato_pond_source.rs"]
 mod mankato_pond_source;
+#[path = "plunge_basin.rs"]
+mod plunge_basin;
 #[path = "preserve.rs"]
 mod preserve;
 #[path = "quays.rs"]
@@ -1244,7 +1246,8 @@ pub(in crate::mesh) fn finish(
             && mesh.authored_cells[i].is_none()
             && (!minnesota::rapids(&cells[i].source) || {
                 let map = frame.scenery_map_at(cells[i].column, cells[i].row);
-                map == "MnMinneapolis" || minnesota::chunk(map) == Some("MnR11")
+                matches!(map, "MnMinneapolis" | "MnDevilsKettle")
+                    || minnesota::chunk(map) == Some("MnR11")
             })
             && !minnesota::kettle_channel(&cells[i].source)
     };
@@ -1302,6 +1305,8 @@ pub(in crate::mesh) fn finish(
                 + IVec2::new(wet.column as i32, wet.row as i32);
             let source = north_shore::headwater(owner, wet_cell);
             let headwater = source.is_some();
+            let basin = same_bank && map == "MnDevilsKettle"
+                && plunge_basin::bank(wet, wet_cell, cell);
             let bend = !rapids && !ledge && (headwater || same_bank && wooded_edge(map, cell));
             if frozen && !bend {
                 continue;
@@ -1317,7 +1322,7 @@ pub(in crate::mesh) fn finish(
                 && minnesota::chunk(map) == Some("MnR11")
                 && frame.scenery_map_at(cells[i].column, cells[i].row) == map
                 && north_shore::gravel(map, cell);
-            if ledge && !spring && !headwater {
+            if ledge && !spring && !headwater && !basin {
                 continue;
             }
             // Liquid lies one native half-pixel below actor support. The
@@ -1371,7 +1376,8 @@ pub(in crate::mesh) fn finish(
                     let t = cells[land];
                     (natural(t, shapes[land], mesh.authored_cells[land])
                         || (bend && strata::dry_contact(t, shapes[land], mesh.authored_cells[land]))
-                        || (spring && crate::mesh::outdoor_mountains::permanent(&t.source, shapes[land])))
+                        || ((spring || basin)
+                            && crate::mesh::outdoor_mountains::permanent(&t.source, shapes[land])))
                         && frame.scenery_map_at(t.column, t.row) == map
                         && !deck(map, cell + IVec2::new(a as i32, b as i32))
                 });
@@ -1428,6 +1434,11 @@ pub(in crate::mesh) fn finish(
                     let area = if map == "MnMinneapolis" { Habitat::Bluffs } else { Habitat::Superior };
                     riffle(&mut mesh.solid, &edge, cell, grid, origin, snow, area);
                 }
+                continue;
+            }
+            if basin {
+                let snow = minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array()) > 0.45;
+                plunge_basin::append(&mut mesh.solid, &edge, wet_cell, grid, origin, snow);
                 continue;
             }
             if same_bank && map == "MnR11C00R01"
