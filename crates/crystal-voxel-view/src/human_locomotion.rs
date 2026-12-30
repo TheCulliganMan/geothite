@@ -1,5 +1,6 @@
 //! Distance-driven human steps. Only the skin moves; the controller owns travel.
 pub(crate) mod footwork;
+pub(crate) mod stairs;
 
 use footwork::Footwork;
 use crate::{new_bark_actors::character_meshes::CharacterKind, open_people::PersonRig};

@@ -75,6 +75,7 @@ struct AccessoryGpu {
 #[derive(Default)]
 pub(crate) struct FieldPresentation<'a> {
     pub(crate) paint: Option<FigurePaint<'a>>,
+    pub(crate) stairs: Option<crate::human_locomotion::stairs::Stairs>,
     pub(crate) seconds: f32,
     pub(crate) trainer: Option<TrainerPose>,
     pub(crate) still_face: bool,
@@ -1007,6 +1008,8 @@ impl PeopleGpu {
             if fitted_hands {
                 idle_motion.grasp_handle(&mut idle);
             }
+        } else if let Some(stairs) = field.stairs {
+            locomotion.fit_stairs(&rig, &mut idle, stairs);
         }
         // Deferred entities must already contain the final visible pose.
         // Keep the animation buffers unscaled so updates never accumulate it.
@@ -1416,7 +1419,7 @@ impl Person {
         seconds: f32,
         transforms: &mut Query<&mut Transform, With<ModeledActor>>,
     ) {
-        self.update_contact(phase, phase, weight, seconds, transforms);
+        self.update_contact(phase, phase, weight, seconds, None, transforms);
     }
 
     fn sample_body(
@@ -1599,6 +1602,7 @@ impl Person {
         contact: f32,
         weight: f32,
         seconds: f32,
+        stairs: Option<crate::human_locomotion::stairs::Stairs>,
         transforms: &mut Query<&mut Transform, With<ModeledActor>>,
     ) {
         let sitting = if self.bicycle.is_some() || self.surfing {
@@ -1607,6 +1611,13 @@ impl Person {
             self.sitting.eased_weight()
         };
         let glance = self.sample_body(phase, contact, weight, seconds, sitting);
+        if let Some(stairs) = stairs
+            && sitting == 0.
+            && self.grip.is_none()
+            && !self.transferring()
+        {
+            self.locomotion.fit_stairs(&self.rig, &mut self.posed, stairs);
+        }
         // Keep the planted legs and authored mount grips intact. Shoulders
         // bank into a running turn while the head leads and levels the gaze.
         if let Some(trainer) = self.trainer_pose

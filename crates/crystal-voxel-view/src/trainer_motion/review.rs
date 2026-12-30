@@ -53,7 +53,7 @@ impl Frame {
         person.surfing = self.afloat.is_some();
         person.trainer_pose = self.pose;
         person.run_blend = self.run;
-        person.update_contact(self.phase, self.contact, self.weight, time, joints);
+        person.update_contact(self.phase, self.contact, self.weight, time, None, joints);
     }
 }
 

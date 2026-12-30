@@ -2757,6 +2757,23 @@ pub(crate) fn sync(
                     .map(|offset| (offset, seat.height, seat.yaw))
             })
         };
+        let grade = if regional && !riding && hop_weight == 0. && cast.is_none() && seat.is_none() {
+            crate::mesh::ridge_steps::Grade::near(
+                &frame,
+                actor_ground_point(&frame, actor),
+                ground,
+                &footing.footing_heights,
+            )
+        } else {
+            None
+        };
+        let stairs = |yaw: f32, rig_height: f32| {
+            grade.filter(|_| !bicycle).map(|grade| {
+                let look = crate::npc_appearance::look(kind);
+                let size = Vec3::new(look.width, 1., 1.) * (scale * look.height / rig_height);
+                crate::human_locomotion::stairs::Stairs::new(grade, yaw, size)
+            })
+        };
         let ModeledActors {
             instances,
             canoe_meshes,
@@ -3023,6 +3040,7 @@ pub(crate) fn sync(
                         instance.motion.phase,
                         instance.motion.walk_weight * (1.0 - hop_weight),
                         seconds,
+                        stairs(instance.motion.yaw, person.rig.height),
                         &mut transforms,
                     );
                     instance.last_idle_sample = sample;
@@ -3125,6 +3143,7 @@ pub(crate) fn sync(
                         scale * person_height(kind) / imported.height,
                     )),
                 );
+                let initial_stairs = stairs(motion.yaw, imported.height);
                 let mut person = people_gpu.spawn_on_layer(
                     name,
                     kind,
@@ -3143,6 +3162,7 @@ pub(crate) fn sync(
                         }),
                         seconds: field_clock + idle_offset,
                         trainer: trainer_pose,
+                        stairs: initial_stairs,
                         still_face: reduce_motion,
                     },
                     &mut commands,

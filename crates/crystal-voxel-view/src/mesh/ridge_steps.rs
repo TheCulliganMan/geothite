@@ -85,6 +85,7 @@ impl Flight {
     }
 }
 
+#[derive(Clone, Copy)]
 struct Profile {
     upper: f32,
     lower: f32,
@@ -167,6 +168,61 @@ pub(crate) fn support(
     foot: Vec2,
     heights: &[f32],
 ) -> Option<f32> {
+    Some(surface(frame, cell, foot, heights)?.height(0.))
+}
+
+/// A fitted flight in world pixels, centered on the current ground point.
+/// The profile extends level over the top and bottom landings.
+#[derive(Clone, Copy)]
+pub(crate) struct Grade {
+    profile: Profile,
+    fraction: f32,
+    span: f32,
+}
+
+impl Grade {
+    fn height(self, south: f32) -> f32 {
+        self.profile.support(self.fraction + south / self.span)
+    }
+
+    /// Signed rise relative to the root. A foot can be one landing ahead
+    /// of the body without picking up the height of a neighboring wall.
+    pub(crate) fn rise(self, south: f32) -> f32 {
+        self.height(south) - self.height(0.)
+    }
+
+    /// Include the first landing row on either end while a shoe or wheel
+    /// still reaches the flight. Reject disconnected heights and missing data.
+    pub(crate) fn near(
+        frame: &VisualWorldFrame,
+        center: Vec2,
+        ground: f32,
+        heights: &[f32],
+    ) -> Option<Self> {
+        let probe = center + Vec2::Y * crate::footing::FOOTING_SAMPLE_EPSILON;
+        let cell = crate::tile_at_visual_point(frame, probe)?;
+        for row in [Some(cell.y), cell.y.checked_sub(1), cell.y.checked_add(1)]
+            .into_iter()
+            .flatten()
+        {
+            if row < frame.grid_size.y
+                && let Some(grade) = surface(frame, UVec2::new(cell.x, row), center, heights)
+                && (grade.height(0.) - ground).abs() < 0.01
+                && grade.profile.rise().abs() > 0.001
+            {
+                return Some(grade);
+            }
+        }
+        None
+    }
+}
+
+fn surface(
+    frame: &VisualWorldFrame,
+    cell: UVec2,
+    foot: Vec2,
+    heights: &[f32],
+) -> Option<Grade> {
     let width = frame.grid_size.x as usize;
     let height = frame.grid_size.y as usize;
     let (col, z) = (cell.x as usize, cell.y as usize);
@@ -201,13 +257,18 @@ pub(crate) fn support(
     // Avoid changing support in a cropped or unmodeled scene.
     let center = (z - north) as f32 + 0.5;
     let rows = (south - north) as f32;
-    if (heights[z * width + col] - profile.support(center / rows)).abs() > 0.001 {
+    let published = *heights.get(z * width + col)?;
+    if !published.is_finite() || (published - profile.support(center / rows)).abs() > 0.001 {
         return None;
     }
     // Rows are indexed from the edge of the retained terrain grid. The
     // visible screen can be many rows smaller, especially during a walk.
     let y = height as f32 * 0.5 + (frame.center.y - foot.y) / frame.tile_size.y;
-    Some(profile.support((y - north as f32) / rows))
+    Some(Grade {
+        profile,
+        fraction: (y - north as f32) / rows,
+        span: rows * frame.tile_size.y,
+    })
 }
 
 fn treatment(area: Habitat) -> (bool, [&'static str; 2], [f32; 3]) {

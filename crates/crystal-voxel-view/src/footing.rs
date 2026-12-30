@@ -5,7 +5,7 @@ use crystal_render_api::{VisualActor, VisualWorldFrame};
 
 use crate::profile::support_height;
 
-const FOOTING_SAMPLE_EPSILON: f32 = 0.01;
+pub(crate) const FOOTING_SAMPLE_EPSILON: f32 = 0.01;
 
 pub fn actor_foot(actor: &VisualActor) -> Vec2 {
     actor.center - Vec2::new(0.0, actor.size.y * 0.5)
