@@ -260,7 +260,8 @@ fn spring_head(
     snow: bool,
 ) {
     let [x, z] = cell.as_vec2().to_array();
-    let grain = meadow_noise(x - 36., z + 11.) + 0.5;
+    let joint = |offset: f32| meadow_noise(x + offset - 36., z + 11.) + 0.5;
+    let grain = joint(0.);
     let fold = meadow_noise(0.33 * z + 8., 0.23 * x - 3.) + 0.5;
     let head = edge.out.z > 0. && spring.row <= 1;
     let corner = if head {
@@ -268,10 +269,13 @@ fn spring_head(
     } else {
         (1. - spring.row as f32 * 0.38).max(0.)
     };
-    // Water emerges through a low break among the slabs. Vary the
-    // distance between immersed tips across the broad upper pools.
-    let shelter = (0.16 + 0.58 * fold + 0.47 * grain).min(1.);
-    let shelf = if head { 0.26 + 0.91 * shelter } else { 1. };
+    // A broad slab spans a pair of cells. Only the exposed ends and
+    // local high points carry a second course. Between them, the rock
+    // recedes to a low broken sill just under the forest floor.
+    let rib = head && (corner >= 0.99
+        || (spring.from_edge >= 2. && grain > joint(-1.) && grain >= joint(1.)));
+    let shelter = (0.96 * fold + 0.91 * grain - 0.54).clamp(0., 1.);
+    let shelf = if head { 0.17 + 0.85 * shelter } else { 1. };
     let stone = granite(Habitat::Superior, 0.26 + 0.55 * grain);
     let crown = if snow {
         Vec3::new(0.76, 0.853, 0.92)
@@ -279,21 +283,23 @@ fn spring_head(
         (stone * 1.35).lerp(Vec3::new(0.152, 0.225, 0.078), 0.7 * fold)
     };
     let first = mesh.positions.len();
-    let shoulder = 0.29 + 0.36 * fold + 0.21 * grain;
+    let shoulder = 0.24 + 0.36 * fold + 0.24 * grain;
+    let projection = if rib { 0.41 } else { 0. };
+    let shift = if head { 0.83 } else { 0.38 };
     edge.stone(
         mesh,
-        [0.38 * (grain - 0.5), -0.14 - 0.23 * fold],
-        [shoulder + 0.41 * corner, (0.39 + 0.44 * grain) * shelf + 0.57 * corner],
-        edge.lip + (0.13 + 0.21 * fold) * shelf + 0.39 * corner,
+        [shift * (grain - 0.5), -0.14 - 0.23 * fold],
+        [shoulder + projection + 0.31 * corner, (0.39 + 0.44 * grain) * shelf + 0.44 * corner],
+        edge.lip + (0.10 + 0.24 * fold) * shelf + 0.27 * corner,
         grain,
         [stone, crown],
     );
-    if (head && shelter > 0.48) || fold > 0.46 {
+    if rib || (!head && fold > 0.46) {
         edge.stone(
             mesh,
-            [0.26 - 0.63 * fold, -0.65],
-            [0.38 + 0.63 * grain, 0.71 + 0.28 * fold],
-            edge.lip + 0.48 * shoulder + if head { 0.44 * shelf + 0.49 * corner } else { 0.11 },
+            [0.42 - 0.83 * fold, -0.33 - 0.17 * fold],
+            [0.32 + projection + 0.58 * grain, 0.44 + 0.21 * fold],
+            edge.lip + 0.43 * shoulder + if head { 0.38 * shelf + 0.39 * corner } else { 0.11 },
             1. - grain,
             [stone * 0.84, crown * 0.88],
         );
@@ -1375,7 +1381,7 @@ pub(in crate::mesh) fn finish(
                     let t = cells[land];
                     (natural(t, shapes[land], mesh.authored_cells[land])
                         || (bend && strata::dry_contact(t, shapes[land], mesh.authored_cells[land]))
-                        || ((spring || basin)
+                        || ((headwater || spring || basin)
                             && crate::mesh::outdoor_mountains::permanent(&t.source, shapes[land])))
                         && frame.scenery_map_at(t.column, t.row) == map
                         && !deck(map, cell + IVec2::new(a as i32, b as i32))
