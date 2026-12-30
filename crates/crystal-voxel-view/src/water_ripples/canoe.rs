@@ -1,10 +1,9 @@
 //! A short path between source ticks, and local momentum left by the blade.
 //! Positions are in the retained terrain's source cells (+X east, +Y south).
 use bevy::prelude::{Vec2, Vec3, Vec3Swizzles, Vec4};
-use crystal_render_api::VisualWorldFrame;
 
-use super::{Field, SAMPLES};
-use crate::water_surface;
+use super::Field;
+use super::current::DRIFT_INTERVAL;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct CanoeContact {
@@ -111,13 +110,7 @@ impl Track {
         a.between(b, ((t - start) / (end - start)).clamp(0., 1.))
     }
 
-    pub(super) fn drive(
-        &self,
-        field: &mut Field,
-        frame: &VisualWorldFrame,
-        tick: usize,
-        count: usize,
-    ) {
+    pub(super) fn drive(&self, field: &mut Field, tick: usize, count: usize) {
         if self.path.len() < 2 {
             return;
         }
@@ -127,7 +120,7 @@ impl Track {
         let a = self.sample(start);
         let b = self.sample(end);
         let travel = b.center - a.center;
-        let current = water_surface::current(frame, b.center) * 1.35;
+        let current = field.drift_at(b.center) / DRIFT_INTERVAL;
         // Swept footprints avoid a row of dots at fast paddling speeds.
         let speed = (travel / dt - current).length();
         let distance = travel.length();
@@ -182,8 +175,9 @@ impl Track {
         let depth = (immersion / 0.115).clamp(0., 1.);
         // Transfer the sweep relative to the hull as well as the blade's
         // slip through the current. A planted blade can have little slip.
-        let slip = (blade.xy() - from.xy()) / dt - current;
-        let sweep = slip - travel / dt;
+        let velocity = (blade.xy() - from.xy()) / dt;
+        let slip = velocity - field.drift_at(blade.xy()) / DRIFT_INTERVAL;
+        let sweep = velocity - travel / dt;
         let catch = a.blade.is_none();
         let load = (sweep.length() * 0.13 + slip.length() * 0.045 + if catch { 0.7 } else { 0. })
             .min(1.)
@@ -197,7 +191,7 @@ impl Track {
         }
         if b.blade.is_none() {
             let side = (blade.xy() - b.center).perp_dot(b.forward).signum();
-            field.wake.release(blade.xy(), push, current, side, depth);
+            field.wake.release(blade.xy(), push, side, depth);
         }
     }
 }
@@ -220,10 +214,10 @@ pub(super) struct Wake {
 }
 
 impl Wake {
-    fn release(&mut self, point: Vec2, push: Vec2, current: Vec2, side: f32, depth: f32) {
+    fn release(&mut self, point: Vec2, push: Vec2, side: f32, depth: f32) {
         self.curls[self.cursor] = Curl {
             center: point,
-            velocity: push * 0.105 + current * 0.038,
+            velocity: push * 0.105,
             arm: push * 0.22,
             turn: side * 0.66,
             energy: 0.016 + 0.012 * depth,
@@ -240,11 +234,7 @@ impl Wake {
 
 impl Field {
     fn wet_at(&self, point: Vec2) -> bool {
-        let p = ((point - self.origin.as_vec2()) * SAMPLES as f32).floor();
-        p.min_element() >= 0.
-            && p.x < self.width as f32
-            && p.y < self.height as f32
-            && self.wet[p.y as usize * self.width + p.x as usize]
+        self.wet_index(point).is_some()
     }
 
     // Move water between two neighboring patches, rather than continuously
@@ -267,7 +257,8 @@ impl Field {
             if curl.energy < 0.001 {
                 continue;
             }
-            curl.center += curl.velocity;
+            // The push decays, but the eddy continues to follow a bend.
+            curl.center += curl.velocity + self.drift_at(curl.center);
             curl.arm = Vec2::from_angle(curl.turn).rotate(curl.arm);
             if self.wet_at(curl.center) {
                 self.push(

@@ -234,8 +234,8 @@ impl Scan {
         let mut previous = [data[first], data[first + 1], data[first + 2]];
         // The high bit authenticates a pool. Its other seven bits may carry
         // a static river tangent, which must survive every sparse phase edit.
-        if previous[0] >= 128 && previous[1] == 0 {
-            previous[0] = 255;
+        if previous[1] == 0 {
+            previous[0] = if previous[0] >= 128 { 255 } else { 0 };
         }
         let next = edit.next;
         let same_role = previous[..2] == next[..2];

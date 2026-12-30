@@ -11,6 +11,8 @@ use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use crate::minnesota;
 
+mod channels;
+
 // Downstream brush strokes in metatile centers, following the channel bends
 // in planning/minnesota/connections/current-river-grass-v01. The two long
 // woods each have six chunks. In particular, treating their Y axis as the
@@ -66,6 +68,10 @@ const LOWER: &[[i16; 2]] = &[
 const CONFLUENCE: &[[i16; 2]] = &[[0, 6], [17, 5], [34, 7], [43, 5], [54, 8], [70, 6], [71, 0]];
 
 fn tangent(point: Vec2, stroke: &[[i16; 2]]) -> Vec2 {
+    channel_tangent(point, stroke, 4.)
+}
+
+fn channel_tangent(point: Vec2, stroke: &[[i16; 2]], radius: f32) -> Vec2 {
     // A local weighted mean turns continuously at each elbow. A hard closest
     // segment switch would put a visible kink across the whole channel.
     let mut sum = Vec2::ZERO;
@@ -74,7 +80,7 @@ fn tangent(point: Vec2, stroke: &[[i16; 2]]) -> Vec2 {
         let span = Vec2::from_array(b.map(f32::from)) - start;
         let offset = point - start;
         let along = (offset.dot(span) / span.length_squared()).clamp(0., 1.);
-        let weight = 1. - (offset - along * span).length_squared() / 16.;
+        let weight = 1. - (offset - along * span).length_squared() / (radius * radius);
         if weight > 0. {
             sum += span.normalize() * (weight * weight);
         }
@@ -84,9 +90,19 @@ fn tangent(point: Vec2, stroke: &[[i16; 2]]) -> Vec2 {
 
 // The ledges and spring basins have their own animated surface. Continue
 // their current into the level, narrower tailwater and below each crossing.
-// These strokes are in 8px cells, so tangent's four-unit falloff fits a
-// two-step channel and cannot span the divide between neighboring rivers.
+// These strokes are in 8px cells. The head pools are wider than the cuts
+// through the rock. Keep the full pool moving into each narrow spillway.
 fn shore_current(map: &str, local: Vec2) -> Vec2 {
+    match (map, local.x as i32, local.y as i32) {
+        ("MnR11C00R00", 36..=39, 40..=51)
+        | ("MnR11C00R01", 40..=43, 36..=47)
+        | ("MnR11C00R02", 36..=39, 8..=19)
+        | ("MnR11C00R02", 48..=51, 44..=47)
+        | ("MnR11C00R03", 40..=43, 8..=15)
+        | ("MnR11C00R03", 44..=47, 20..=23)
+        | ("MnR11C00R03", 56..=59, 64..=75) => return Vec2::Y,
+        _ => {}
+    }
     let stroke: &[[i16; 2]] = match map {
         "MnR11C00R00" => &[
             [38, 16],
@@ -120,15 +136,27 @@ fn shore_current(map: &str, local: Vec2) -> Vec2 {
         "MnR11C00R03" => &[[56, 56], [58, 64], [58, 82], [74, 82], [74, 86], [102, 86]],
         _ => return Vec2::ZERO,
     };
-    tangent(local, stroke)
+    let radius = match map {
+        "MnR11C00R00" if local.y < 40. => 7.,
+        "MnR11C00R01" if local.y < 36. => 7.,
+        "MnR11C00R02" if local.y < 8. || (36.0..44.0).contains(&local.y) => 6.,
+        "MnR11C00R03" if local.y < 8. || (56.0..64.0).contains(&local.y) => 7.,
+        _ => 4.,
+    };
+    channel_tangent(local, stroke, radius)
 }
 
 fn direction(map: &str, local: Vec2) -> Vec2 {
     let p = local * 0.25 - Vec2::splat(0.5);
     match minnesota::chunk(map).unwrap_or(map) {
         "MnR11" => shore_current(map, local),
-        "MnDevilsKettle" if (8.0..=20.0).contains(&local.y) => match local.x as i32 {
-            16..=23 | 28..=35 => Vec2::Y,
+        // The western jet disappears in the pothole. Only the eastern
+        // one cuts back across the foot of the island to the common pool.
+        "MnDevilsKettle" => match (local.x as i32, local.y as i32) {
+            (16..=23, 8..=23) | (28..=35, 8..=24) => Vec2::Y,
+            (24..=35, 25..=33) => {
+                channel_tangent(local, &[[32, 20], [32, 27], [28, 31], [24, 32]], 5.)
+            }
             _ => Vec2::ZERO,
         },
         // The narrow brook exits the level lake under the survey bridge.
@@ -154,27 +182,52 @@ fn direction(map: &str, local: Vec2) -> Vec2 {
             tangent(p + origin * 0.25, CONFLUENCE)
         }
         "MnMississippiWinonaMouth" | "MnWinona" if local.x >= 48. => Vec2::Y,
-        "MnMinneapolis" if (60.0..=76.0).contains(&local.x) => Vec2::Y,
+        "MnMinneapolis" if (60.0..=76.0).contains(&local.x) => {
+            // St. Anthony drops straight into the first bridge. The river
+            // bends back to the same center at each downstream crossing.
+            tangent(
+                p,
+                &[
+                    [17, -2],
+                    [17, 9],
+                    [16, 11],
+                    [17, 14],
+                    [17, 19],
+                    [16, 22],
+                    [17, 26],
+                    [17, 32],
+                ],
+            )
+        }
         "MnStCloud" => tangent(p, &[[0, 9], [21, 9], [22, 12], [22, 18]]),
         "MnStPaul" if p.x >= 35. => tangent(p, &[[38, 34], [38, 27], [40, 26]]),
         "MnStPaul" => tangent(p, &[[0, 25], [15, 26], [36, 26]]),
         _ => match map {
+            "MnR05C00R00" if p.x >= 27. && p.y > 3. => Vec2::NEG_Y,
             "MnR05C00R00" => tangent(p, &[[22, -1], [22, 2], [32, 2]]),
             // Pass the narrow eastern mouth, then head west under the
             // iron bridge and turn south into the St. Anthony pool.
             "MnR05C00R01" if local.x >= 104. && local.y >= 68. => {
-                tangent(
-                    local,
-                    &[[106, 74], [120, 74], [125, 79], [125, 85], [118, 90], [118, 96]],
-                )
+                tangent(p, &[[28, 17], [29, 20], [29, 24]])
             }
-            "MnR05C00R02" => tangent(
+            "MnR05C00R02" if local.x >= 120. && local.y < 10. => {
+                channel_tangent(local, &[[128, 3], [122, 3], [118, 8]], 7.)
+            }
+            "MnR05C00R02" => channel_tangent(
                 local,
-                &[[118, 0], [118, 20], [110, 25], [92, 25], [76, 26], [38, 26], [34, 29], [34, 32]],
+                &[
+                    [118, 0],
+                    [118, 20],
+                    [110, 25],
+                    [92, 25],
+                    [76, 26],
+                    [38, 26],
+                    [34, 29],
+                    [34, 32],
+                ],
+                7.,
             ),
-            "MnR03C00R00" if p.y <= 3. => tangent(p, &[[7, -1], [8, 2], [24, 2]]),
-            "MnR03C00R00" => tangent(p, &[[11, 23], [11, 12], [16, 8], [16, 2]]),
-            _ => Vec2::ZERO,
+            _ => channels::direction(map, local),
         },
     }
 }
@@ -184,17 +237,6 @@ fn chart(frame: &VisualWorldFrame, cell: UVec2) -> (&str, IVec2) {
         Some(region) => (&region.map_id, region.origin),
         None => (&frame.map_id, IVec2::ZERO),
     }
-}
-
-/// Unit downstream tangent at a point in the active map's 8px cell basis.
-/// A zero vector means no authored bulk flow. Callers gate on wet contact.
-pub(crate) fn current(frame: &VisualWorldFrame, point: Vec2) -> Vec2 {
-    let tile = (point - frame.grid_origin.as_vec2()).floor();
-    if !tile.cmpge(Vec2::ZERO).all() || !tile.cmplt(frame.grid_size.as_vec2()).all() {
-        return Vec2::ZERO;
-    }
-    let (map, origin) = chart(frame, tile.as_uvec2());
-    direction(map, point - origin.as_vec2())
 }
 
 /// The mask is sampled nearest for source identity. Interpolate corner angles
@@ -247,7 +289,7 @@ impl CurrentPatch {
 /// Continue the submerged grid beneath the two-level bridge drawings. Use
 /// the actual owning chart and exact bridge courses, never a generic floor
 /// glyph. The deck remains dry to the actor and keeps its own atlas UV.
-pub(super) fn under_bridge(frame: &VisualWorldFrame, tile: &VisualTile) -> bool {
+pub(crate) fn under_bridge(frame: &VisualWorldFrame, tile: &VisualTile) -> bool {
     if !frame.map_id.starts_with("Mn") {
         return false;
     }

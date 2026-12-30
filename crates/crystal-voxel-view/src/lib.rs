@@ -2060,7 +2060,7 @@ fn sync_cave_water_phases(
                 .and_then(|handle| materials.get(handle))
                 .and_then(|material| material.extension.water_shore.as_ref());
             let active = shore.is_some_and(|shore| {
-                ripples.update_asset(built, swimmer, steps, shore, &mut images)
+                ripples.update_asset(built, swimmer, steps, shore, Some(&mask), &mut images)
             });
             if let Some(patch) = ripples.take_patch()
                 && let Some(edits) = edits.as_deref_mut()

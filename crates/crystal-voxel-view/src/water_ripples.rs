@@ -5,6 +5,7 @@ use bevy::{asset::AssetId, prelude::*, render::render_resource::TextureFormat};
 use crystal_render_api::{TileEdits, VisualWorldFrame};
 
 mod canoe;
+mod current;
 mod window;
 pub(crate) use canoe::CanoeContact;
 use window::Window;
@@ -20,17 +21,20 @@ const PHYSICS_PHASE: f32 = std::f32::consts::TAU / 6.0;
 pub(super) struct WaterRipples {
     field: Option<Field>,
     shore: Option<AssetId<Image>>,
+    mask: Option<AssetId<Image>>,
     track: canoe::Track,
     known: Vec<bool>,
     patch: Option<TileEdits>,
 }
 
-// MAX_CELLS bounds every index. Five u32s halve the neighbor traffic on
-// native 64-bit builds without changing the order of any floating-point work.
+// The local window has at most 36,864 samples. Keep even a completely wet
+// river's neighbor and transport data within a small working set.
+const _: () = assert!(MAX_CELLS <= u16::MAX as usize);
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct WetSample {
-    index: u32,
-    neighbors: [u32; 4],
+    index: u16,
+    neighbors: [u16; 4],
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -46,6 +50,7 @@ struct Field {
     height: usize,
     wet: Vec<bool>,
     stencil: Vec<WetSample>,
+    current: Vec<current::Transport>,
     heights: Vec<f32>,
     previous: Vec<f32>,
     velocity: Vec<f32>,
@@ -89,6 +94,7 @@ impl WaterRipples {
         contact: Vec4,
         steps: Vec2,
         handle: &Handle<Image>,
+        mask: Option<&Handle<Image>>,
         images: &mut Assets<Image>,
     ) -> bool {
         let id = handle.id();
@@ -103,6 +109,15 @@ impl WaterRipples {
         let Some((window, retained)) = self.prepare(frame, shore, Some(id), contact) else {
             return false;
         };
+        // Bearings and whitewater footprints are immutable for the life
+        // of a mask. Its source animation changes only the phase bytes.
+        let source = mask.and_then(|h| images.get(h).map(|image| (h.id(), image)));
+        let mask_id = source.map(|(id, _)| id);
+        if !retained || self.mask != mask_id {
+            let field = self.field.as_mut().expect("prepared ripple field");
+            field.register_current(window, shore, source.map(|(_, image)| image));
+            self.mask = mask_id;
+        }
         let publish = self.advance(frame, contact, steps);
         let field = self.field.as_ref().expect("prepared ripple field");
         if !publish
@@ -195,13 +210,18 @@ impl WaterRipples {
         };
         let size = window.extent * SAMPLES as u32;
         let old = self.field.take();
-        self.field = Some(Field::new(
+        let mut next = Field::new(
             &basis,
             size.x as usize,
             size.y as usize,
             wet,
             old.as_ref(),
-        ));
+        );
+        if let Some(old) = old {
+            next.current = old.current;
+            next.current.clear();
+        }
+        self.field = Some(next);
         Some((window, false))
     }
 
@@ -244,7 +264,7 @@ impl WaterRipples {
         field.move_contact(contact);
         for tick in 0..advances {
             if regional {
-                self.track.drive(field, frame, tick, advances);
+                self.track.drive(field, tick, advances);
                 field.drift();
                 if field.active == 0 {
                     continue;
@@ -270,6 +290,19 @@ impl WaterRipples {
 }
 
 impl Field {
+    fn wet_index(&self, point: Vec2) -> Option<usize> {
+        let p = ((point - self.origin.as_vec2()) * SAMPLES as f32).floor();
+        if !p.is_finite()
+            || p.min_element() < 0.
+            || p.x >= self.width as f32
+            || p.y >= self.height as f32
+        {
+            return None;
+        }
+        let i = p.y as usize * self.width + p.x as usize;
+        self.wet[i].then_some(i)
+    }
+
     fn new(
         frame: &VisualWorldFrame,
         width: usize,
@@ -301,6 +334,7 @@ impl Field {
             width,
             height,
             stencil: wet_stencil(width, height, &wet),
+            current: Vec::new(),
             wet,
             heights: vec![0.0; count],
             previous: vec![0.0; count],
@@ -429,6 +463,7 @@ impl Field {
             self.scratch[i] = (height + self.velocity[i]).clamp(-HEIGHT_LIMIT, HEIGHT_LIMIT);
         }
         std::mem::swap(&mut self.heights, &mut self.scratch);
+        self.advect();
     }
 }
 
@@ -450,8 +485,8 @@ fn wet_stencil(width: usize, height: usize, wet: &[bool]) -> Vec<WetSample> {
             ]
             .map(|j| if wet[j] { j } else { i });
             stencil.push(WetSample {
-                index: i as u32,
-                neighbors: neighbors.map(|j| j as u32),
+                index: i as u16,
+                neighbors: neighbors.map(|j| j as u16),
             });
         }
     }
@@ -591,7 +626,7 @@ mod tests {
                 steps() * 2.,
             ] {
                 let contact = Vec4::new(5.5, 3.5, 1., 1.);
-                assert!(cached.update_asset(&frame, contact, step, &handle, &mut images));
+                assert!(cached.update_asset(&frame, contact, step, &handle, None, &mut images));
                 assert!(reference.update(&frame, contact, step, &mut direct));
                 assert_eq!(cached.field, reference.field);
                 assert_eq!(
@@ -625,7 +660,7 @@ mod tests {
             world.resource_mut::<Messages<AssetEvent<Image>>>().clear();
             let mut images = world.resource_mut::<Assets<Image>>();
             assert_eq!(
-                ripple.update_asset(&frame, Vec4::ZERO, step, &handle, &mut images),
+                ripple.update_asset(&frame, Vec4::ZERO, step, &handle, None, &mut images),
                 supported
             );
             app.update();

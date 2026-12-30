@@ -1520,6 +1520,17 @@ fn river_surface(site: vec2<f32>, velocity: vec2<f32>, phase: f32) -> vec3<f32> 
     return vec3<f32>((sample.x-0.5)*1.7,sample.yz);
 }
 
+// Submerged decks and static drawings borrow phase from a live tile.
+// Recover the bearing on the actual bed. Native UVs need no extra read.
+fn local_bearing(map: vec2<f32>, uv: vec2<f32>, donor: f32) -> f32 {
+    let cell = map - terrain.water_bounds.xy;
+    let size = max(terrain.water_bounds.zw, vec2<f32>(1.0));
+    if all(abs(cell - uv * size) < vec2<f32>(0.5)) { return donor; }
+    let code = round(textureSampleLevel(water_mask, water_mask_sampler, cell / size, 0.0).r * 255.0);
+    if code == 0.0 { return 1.0; }
+    return select(code + 127.0, code, code >= 128.0) / 255.0;
+}
+
 fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
     distance: f32, depth_distance: f32,
     phase: f32, pixel: f32, blend: f32,
@@ -3907,7 +3918,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 // their white pixels become reflection/foam, never tiled paint.
                 let depth_color = terrain.water_deep.rgb * 0.72;
                 let shallow_color = mix(depth_color, terrain.water_foam.rgb, 0.22);
-                optics = rippled_pool_optics(map, stream, kind.x, distance, depth_distance, pool_phase, water_pixel, blend,
+                let bearing = local_bearing(map, in.uv, kind.x);
+                optics = rippled_pool_optics(map, stream, bearing, distance, depth_distance, pool_phase, water_pixel, blend,
                     depth_color, shallow_color, crest, terrain.water_style, surface.V);
             } else if terrain.cave_reveal.z < -0.5 && palette_current {
                 // Only the authenticated pool consumes the live wave phase.

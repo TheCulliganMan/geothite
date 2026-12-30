@@ -438,20 +438,36 @@ pub(super) fn mask(frame: &VisualWorldFrame) -> Option<Image> {
         } else {
             role_for_map(tile, &frame.map_id)
         };
-        if pool == 0 && fall == 0 {
+        // A static channel can borrow a live neighbour's clock. Store its
+        // own bearing below the live bit so it can never supply a clock.
+        let borrowed = [pool, fall] == [0, 0];
+        if borrowed
+            && !(frame.map_id.starts_with("Mn")
+                && (standing_water_source(&tile.source)
+                    || crate::water_surface::under_bridge(frame, tile)))
+        {
             continue;
         }
-        let current = if [pool, fall] == [255, 0] {
+        let current = if fall == 0 {
             crate::water_surface::CurrentPatch::for_tile(frame, tile)
         } else {
             None
         };
-        let live_phase = whirlpool.map_or_else(|| phase(tile), |water| phase(water));
+        if borrowed && current.is_none() {
+            continue;
+        }
+        let live_phase = if borrowed {
+            0
+        } else {
+            whirlpool.map_or_else(|| phase(tile), |water| phase(water))
+        };
         for y in 0..8 {
             for x in 0..8 {
                 let i = (((tile.row * 8 + y) * width + tile.column * 8 + x) * 4) as usize;
                 pixels[i..i + 4].copy_from_slice(&[
-                    current.as_ref().map_or(pool, |patch| patch.encode(x, y)),
+                    current.as_ref().map_or(pool, |patch| {
+                        patch.encode(x, y) - if borrowed { 127 } else { 0 }
+                    }),
                     fall,
                     live_phase,
                     impact(

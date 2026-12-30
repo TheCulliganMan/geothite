@@ -10,7 +10,7 @@ use crystal_render_api::VisualWorldFrame;
 mod lakes;
 mod river;
 pub(super) use lakes::{Basin, fishing_pier, supports_panel};
-pub(super) use river::{CurrentPatch, current};
+pub(super) use river::{CurrentPatch, under_bridge};
 
 const SAMPLES: usize = 4;
 const REACH: f32 = 8.0;

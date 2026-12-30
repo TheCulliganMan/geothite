@@ -6,13 +6,15 @@ pub(crate) mod fixtures;
 #[path = "minnesota/habitat.rs"]
 pub(crate) mod habitat;
 
-/// The two outdoor falls have their own glyph slots. Cave waterfalls use
-/// different vertical supports and are handled by the cavern mesher.
+/// The city loader certifies one fresh glyph for the entire spillway block.
+/// Its allocated slot can vary between packs. The shore uses a fixed slot.
 pub(crate) fn rapids(tile: &crystal_render_api::VisualTileSource) -> bool {
-    matches!(
-        (tile.tileset_id.as_ref(), tile.metatile_id, tile.tile_index),
-        ("mn_minneapolis_city", 0x99, 0xc8) | ("mn_north_shore", 0x80, 0x20)
-    )
+    tile.subtile_column < 4
+        && tile.subtile_row < 4
+        && matches!(
+            (tile.tileset_id.as_ref(), tile.metatile_id, tile.tile_index),
+            ("mn_minneapolis_city", 0x99, 0..=0xff) | ("mn_north_shore", 0x80, 0x20)
+        )
 }
 
 /// The Kettle divider tapers across four custom drawings. The blue pixels
