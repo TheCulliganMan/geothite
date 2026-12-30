@@ -358,6 +358,20 @@ pub(crate) fn figure(name: &'static str, source: Source<'_>) -> Result<SpeciesRi
     };
     let (paws, contact_groups) =
         locomotion::paws(&joints, &focus, &ground_vertices, &joint_indices, &joint_weights);
+    let stride = space.take(take(&document, bytes, "travel", count, 32)?, &joints);
+    let footfalls = if gait == regional_species::Gait::Bound {
+        super::footfalls::Footfalls::from_skin(
+            &joints,
+            focus.body,
+            &paws,
+            &stride,
+            &neutral.positions,
+            &joint_indices,
+            &joint_weights,
+        )
+    } else {
+        None
+    };
     let performance = Performance {
         gait,
         paws,
@@ -368,7 +382,8 @@ pub(crate) fn figure(name: &'static str, source: Source<'_>) -> Result<SpeciesRi
             space.take(take(&document, bytes, "attack", count, 44)?, &joints),
             space.take(take(&document, bytes, "hit", count, 20)?, &joints),
         ],
-        stride: space.take(take(&document, bytes, "travel", count, 32)?, &joints),
+        stride,
+        footfalls,
         focus,
         portrait,
         idle,

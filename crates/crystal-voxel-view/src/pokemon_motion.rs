@@ -818,10 +818,23 @@ impl SpeciesRig {
         weight: f32,
         pose: &mut [Transform],
     ) {
+        self.sample_at_speed(seconds, phase, weight, None, pose);
+    }
+
+    /// Use measured trail speed in field squares per second. A raw clip
+    /// sample with no field motion keeps its authored timing.
+    pub(crate) fn sample_at_speed(
+        &self,
+        seconds: f32,
+        phase: f32,
+        weight: f32,
+        speed: Option<f32>,
+        pose: &mut [Transform],
+    ) {
         self.sample_into(Clip::Idle, seconds, Playback::Loop, pose)
             .expect("finite locomotion clock");
         if let Some(performance) = &self.studio {
-            performance.travel(self, phase, weight, pose);
+            performance.travel(self, phase, weight, speed, pose);
             pose[0].translation.y += self.hover_clearance;
             return;
         }

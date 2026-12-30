@@ -195,16 +195,18 @@ impl Performance {
         rig: &SpeciesRig,
         phase: f32,
         weight: f32,
+        speed: Option<f32>,
         pose: &mut [Transform],
     ) {
         if weight > 0. {
             let t = weight.min(1.);
-            self.stride.sample(
+            self.stride.sample_pose(
                 (phase / TAU).rem_euclid(1.),
                 Boundary::Loop,
                 t * t * (3. - 2. * t),
                 &rig.joints,
                 pose,
+                self.footfalls.as_ref().zip(speed),
             );
         }
     }
@@ -252,7 +254,7 @@ impl Performance {
     ) {
         let weight = weight.clamp(0., 1.);
         let fish = self.gait == Gait::Swim;
-        self.travel(rig, phase, if fish { weight } else { weight * 0.70 }, pose);
+        self.travel(rig, phase, if fish { weight } else { weight * 0.70 }, None, pose);
         // Keep paddling limbs active but take the lift out of land strides.
         // Follow the actual balance chain, including rigs with no neck.
         if !fish {

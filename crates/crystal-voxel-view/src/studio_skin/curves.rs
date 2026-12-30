@@ -3,6 +3,7 @@
 
 use bevy::prelude::{Quat, Transform, Vec3};
 
+use super::footfalls::Footfalls;
 use super::{Joint, Take};
 
 #[derive(Clone, Copy)]
@@ -11,6 +12,7 @@ pub(super) enum Boundary {
     Rest,
 }
 
+#[derive(Clone, Copy)]
 struct Span {
     indices: [usize; 4],
     t: f32,
@@ -85,8 +87,35 @@ impl Take {
         joints: &[Joint],
         pose: &mut [Transform],
     ) {
+        self.sample_pose(phase, boundary, blend, joints, pose, None);
+    }
+
+    /// Retimed legs share the same parent space and idle blend as the
+    /// rest of the take. Four spans cover the entire articulated skin.
+    pub(super) fn sample_pose(
+        &self,
+        phase: f32,
+        boundary: Boundary,
+        blend: f32,
+        joints: &[Joint],
+        pose: &mut [Transform],
+        steps: Option<(&Footfalls, f32)>,
+    ) {
         let span = Span::new(phase, self.last, boundary);
-        for ((out, joint), track) in pose.iter_mut().zip(joints).zip(&self.tracks) {
+        let legs = steps.map(|(feet, speed)| {
+            let spans = feet.phases(phase, speed).map(|time| {
+                let mut step = Span::new(time, 16, Boundary::Loop);
+                step.indices = step.indices.map(|frame| frame + 8);
+                step
+            });
+            (&feet.legs, spans)
+        });
+        let channels = pose.iter_mut().zip(joints).zip(&self.tracks);
+        for (i, ((out, joint), track)) in channels.enumerate() {
+            let span = legs
+                .as_ref()
+                .and_then(|(groups, spans)| groups[i].map(|group| spans[usize::from(group)]))
+                .unwrap_or(span);
             let bind = joint.bind;
             let mut local = Transform {
                 translation: span.vector(&track.positions, bind.translation),

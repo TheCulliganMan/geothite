@@ -25,6 +25,9 @@ mod curves;
 #[path = "studio_skin/locomotion.rs"]
 mod locomotion;
 
+#[path = "studio_skin/footfalls.rs"]
+mod footfalls;
+
 use curves::Boundary;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -79,6 +82,7 @@ impl Focus {
 pub(crate) struct Performance {
     cues: [Take; 3],
     stride: Take,
+    footfalls: Option<footfalls::Footfalls>,
     gait: Gait,
     paws: Vec<usize>,
     /// Fore/hind and left/right ownership for each low skin sample.

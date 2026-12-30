@@ -603,7 +603,7 @@ impl WorldPokemonSkin {
             joint_offsets,
         };
         if rig.studio.is_some() {
-            skin.sample(swimming, 0., 0.);
+            skin.sample(swimming, 0., 0., None);
         }
         skin.place(swimming);
         let bounds = if npc && rig.species == crate::species_rig::Species::Butterfree {
@@ -631,12 +631,12 @@ impl WorldPokemonSkin {
         skin
     }
 
-    fn sample(&mut self, swimming: bool, phase: f32, walk: f32) {
+    fn sample(&mut self, swimming: bool, phase: f32, walk: f32, speed: Option<f32>) {
         use crate::species_rig::{Clip, Playback};
         if swimming {
             self.rig.sample_swimming(self.seconds, phase, walk, &mut self.pose);
         } else if self.joint_offsets.is_empty() {
-            self.rig.sample_locomotion(self.seconds, phase, walk, &mut self.pose);
+            self.rig.sample_at_speed(self.seconds, phase, walk, speed, &mut self.pose);
         } else {
             self.rig
                 .sample_into(Clip::Idle, self.seconds, Playback::Loop, &mut self.pose)
@@ -723,7 +723,7 @@ impl WorldPokemonSkin {
                 * turn_steps::ease((1. - cue.phase) / 0.26);
             walk *= 1. - tuck;
         }
-        self.sample(swimming, phase, walk);
+        self.sample(swimming, phase, walk, expressive_turn.then_some(self.motion.speed));
         if let (Some(gait), Some(beat)) = (gait, hop)
             && beat.peak > 0.
             && !swimming

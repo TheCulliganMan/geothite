@@ -136,6 +136,18 @@ tightly than a flier or a swimmer. The head leads the
 turn before the studio rig settles back onto its feet on land. Reduced
 motion and the seated surf mount keep the original sampled phase.
 
+For Trailpup, watch the order of the four contacts at different speeds.
+Compare [the canine footfall diagrams in figure 3](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0133936#pone-0133936-g003)
+and [the gait transitions in Mode-Adaptive Neural Networks](https://www.research.ed.ac.uk/files/60838109/dog2.pdf#page=8).
+On a slow walk a hind paw lands before the forepaw on the same side.
+At a trot the diagonals move together. At a gallop the two forefeet land
+in succession, followed by the hindfeet. The speed thresholds follow
+North Star's field controls. Four local sample times on a single stride
+allow a pace change partway through a step. The legs loop the complete
+middle stride so the neutral end keys cannot interrupt a raised paw.
+The head and tail retain the whole two-stride performance. Only studio
+figures with four independently lifting supports receive this treatment.
+
 The walking partner faces the tangent of the trail, including a diagonal
 approach to a corner. The sprite bank and tile permission still use
 cardinal directions. Park the sprite with the classic world whenever the
