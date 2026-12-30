@@ -122,6 +122,7 @@ pub(super) fn append(
             });
             let (_, east, _, south) = grid.bounds(x + 3, z + 3);
             let start = mesh.solid.positions.len();
+            let lower = s.metatile_id == 0x8a;
             basalt.append_fitted(
                 &mut mesh.solid,
                 [
@@ -131,8 +132,20 @@ pub(super) fn append(
                     south - 0.04 * scale.z,
                 ],
                 0.,
-                2.7 * scale.y,
+                if lower { 2.24 * scale.y } else { 2.7 * scale.y },
             );
+            // The lower buttress exposes the back of the joint. Turn it
+            // within the original footprint, keeping both water lanes open.
+            if lower {
+                for i in start..mesh.solid.positions.len() {
+                    let p = &mut mesh.solid.positions[i];
+                    p[0] = west + east - p[0];
+                    p[2] = north + south - p[2];
+                    let normal = &mut mesh.solid.normals[i];
+                    normal[0] = -normal[0];
+                    normal[2] = -normal[2];
+                }
+            }
             mesh.solid
                 .cutaway_ranges
                 .push(start..mesh.solid.positions.len());

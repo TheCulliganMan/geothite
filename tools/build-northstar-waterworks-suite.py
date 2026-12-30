@@ -4,7 +4,7 @@ from pathlib import Path
 source=Path(__file__).with_name('build-northstar-signature-interiors.py').read_text()
 arch=Path(__file__).with_name('build-northstar-architecture-suite.py').read_text()
 exec(compile(arch.split('def champion():')[0],str(Path(__file__)),'exec'))
-for n,col in {'wet_iron':(.18,.26,.28),'cast_iron':(.11,.16,.18),'steel_rust':(.43,.25,.17),'old_copper':(.61,.32,.15),'brass_worn':(.60,.43,.22),'water_blue':(.12,.38,.42),'stone_base':(.22,.25,.28),'wet_basalt':(.085,.11,.13),'basalt_mid':(.16,.21,.24),'basalt_edge':(.25,.32,.35),'mineral_vein':(.32,.39,.38),'lichen':(.37,.42,.28),'oxide':(.62,.28,.12)}.items():
+for n,col in {'wet_iron':(.18,.26,.28),'cast_iron':(.11,.16,.18),'steel_rust':(.43,.25,.17),'old_copper':(.61,.32,.15),'brass_worn':(.60,.43,.22),'water_blue':(.12,.38,.42),'stone_base':(.22,.25,.28),'wet_basalt':(.072,.097,.127),'basalt_mid':(.122,.154,.192),'basalt_edge':(.173,.202,.222),'mineral_vein':(.255,.265,.239),'lichen':(.221,.261,.129),'oxide':(.62,.28,.12)}.items():
  m=bpy.data.materials.new(n);m.diffuse_color=(*col,1.);m.use_nodes=True;p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Base Color'].default_value=(*col,1.);p.inputs['Roughness'].default_value=.40 if n in ('old_copper','brass_worn','wet_iron') else .79;p.inputs['Metallic'].default_value=.55 if n in ('old_copper','brass_worn','wet_iron','cast_iron') else 0;materials[n]=m
 
 def barrel(name,a,b,r,mat):
@@ -85,28 +85,38 @@ def pump():
  for j in range(4):
   a=math.tau*j/4;barrel('Handwheel spoke',(0,0,.98),(.26*math.cos(a),.26*math.sin(a),.98),.022,'brass_worn')
 def rock_column(name,loc,sx,sy,h,phase):
- # Connected irregular basalt jointing with different fracture heights and
- # embedded thin mineral courses. Material assignment per actual face.
+ # A joint continues up one side of a column. Keep the wet foot dark
+ # and expose a pale mineral seam only on the broken side of the joint.
  rings=[]
- for j,(z,rad) in enumerate([(0,1.0),(.21,.95),(.45,.87),(.48,.89),(.71,.76),(1.,.46)]):
-  r=[]
+ levels=[(0,1.),(.17,.95),(.41,.88),(.431,.884),(.72,.82),(.88,.74),(.96,.62),(1.,.45)]
+ for j,(z,rad) in enumerate(levels):
   for i in range(7):
    a=math.tau*i/7+phase
-   k=rad*(.88+.13*math.sin(i*2.17+phase*2+j*.8))
-   r.append((loc[0]+sx*k*math.cos(a)+sx*.10*z,loc[1]+sy*k*math.sin(a)-sy*.07*z,loc[2]+h*z+h*.04*math.sin(a*2+j)))
-  rings.extend(r)
+   chip=.5+.5*math.sin(i*3.87+phase*2.34)
+   ridge=.91+.094*math.sin(i*2.17+phase*2)
+   k=rad*(ridge+.032*math.cos(a+z*9.2)-.115*chip*max(0.,(z-.72)/.28))
+   vein=(.093*math.cos(a-.45)+.047*math.sin(phase*2)) if j in (2,3) else 0.
+   tilt=.09*math.sin(a+phase*.23)+.034*math.cos(2*a)
+   cap=z*(1.+tilt)+vein
+   rings.append((loc[0]+sx*(k*math.cos(a)+.14*z),loc[1]+sy*(k*math.sin(a)-.095*z),loc[2]+h*cap))
  fs=[];mats=[]
- for j in range(5):
+ for j in range(len(levels)-1):
   for i in range(7):
-   a=j*7+i;b=j*7+(i+1)%7;c=(j+1)*7+(i+1)%7;d=(j+1)*7+i;fs.append((a,b,c,d));mats.append(3 if j==2 else (j+i)%3)
- fs.append(tuple(range(35,42)));mats.append(2);fs.append(tuple(range(6,-1,-1)));mats.append(0)
+   a=j*7+i;b=j*7+(i+1)%7;c=b+7;d=a+7
+   strike=math.cos(math.tau*(i+.5)/7+phase-.65)
+   shade=1 if strike>-.69 else 0
+   if j==0 or (j==1 and strike<.1):shade=0
+   if j==2 and strike>.49 and math.cos(phase*1.74)>-.4:shade=3
+   if j>=5 and strike>-.46:shade=2
+   fs.append((a,b,c,d));mats.append(shade)
+ top=(len(levels)-1)*7
+ fs.append(tuple(range(top,top+7)));mats.append(2);fs.append(tuple(range(6,-1,-1)));mats.append(0)
  me=bpy.data.meshes.new(name);me.from_pydata(rings,[],fs);me.update();o=bpy.data.objects.new(name,me);active.objects.link(o)
  for mat in ['wet_basalt','basalt_mid','basalt_edge','mineral_vein']:me.materials.append(materials[mat])
  for f,m in zip(me.polygons,mats):f.material_index=m
 def basalt():
  begin('devils_kettle_jointed_basalt')
- # The natural crest has ragged shoulders, inclined seams and distinct
- # connected spires, not repeated rectangular monoliths.
+ # Stagger the higher columns along the natural crest.
  for j,(x,y,w,d,h) in enumerate([(-.62,-.55,.67,.55,1.46),(.49,-.50,.61,.58,1.16),(-.44,.53,.77,.69,1.80),(.52,.61,.65,.60,1.36),(.02,-.08,.56,.61,2.10),(-.86,.12,.40,.34,.86),(.94,.04,.33,.36,.83)]):
   rock_column('Fractured North Shore basalt course',(x,y,-.03),w,d,h,j*.81)
  for j,(x,y,z) in enumerate([(-.88,-.36,.23),(.74,-.62,.26),(-.54,.89,.30),(.75,.85,.26)]):
