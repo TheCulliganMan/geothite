@@ -1015,7 +1015,9 @@ impl PeopleGpu {
         }
         let mut hop = Vec::new();
         if let Some(step) = field.hop_step {
-            blend_hop(&rig, &mut idle, &mut hop, step, field.trainer.is_some());
+            locomotion.blend_hop(
+                &rig, &mut idle, &mut hop, step, field.trainer.and_then(TrainerPose::leading_leg),
+            );
         }
         // Deferred entities must already contain the final visible pose.
         // Keep the animation buffers unscaled so updates never accumulate it.
@@ -1219,23 +1221,6 @@ impl PeopleGpu {
             rig,
             nodes,
         }
-    }
-}
-/// The field trajectory already supplies root travel and height. Blend
-/// the authored articulation into the continuing stride just once.
-fn blend_hop(
-    rig: &PersonRig,
-    body: &mut [Transform],
-    hop: &mut Vec<Transform>,
-    (progress, arc): (f32, f32),
-    continuous: bool,
-) {
-    hop.resize(body.len(), Transform::IDENTITY);
-    rig.sample("Jump", progress.clamp(0., 1.) * rig.duration("Jump"), hop);
-    crate::hand_pose::relax(rig, hop);
-    let weight = if continuous { arc * arc * (3. - 2. * arc) } else { arc };
-    for (joint, air) in body.iter_mut().zip(hop) {
-        joint.rotation = joint.rotation.slerp(air.rotation, weight).normalize();
     }
 }
 
@@ -1597,7 +1582,13 @@ impl Person {
             }
         }
         if let Some(step) = self.hop_step {
-            blend_hop(&self.rig, &mut self.posed, &mut self.hop, step, self.trainer_pose.is_some());
+            self.locomotion.blend_hop(
+                &self.rig,
+                &mut self.posed,
+                &mut self.hop,
+                step,
+                self.trainer_pose.and_then(TrainerPose::leading_leg),
+            );
         } else if walking && sitting == 0. {
             self.locomotion
                 .plant_transition(&self.rig, &self.idle, &self.run, weight, feet, &mut self.posed);

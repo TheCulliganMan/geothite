@@ -125,10 +125,14 @@ struct Recovery {
     turn: f32,
     brake: f32,
     jump: Jump,
+    leading_leg: usize,
 }
 
 impl TrainerMotion {
     pub(super) fn ledge(&mut self, progress: Option<f32>, dt: f32) {
+        if progress.is_some() && self.recovery.jump.airborne().is_none() {
+            self.recovery.leading_leg = self.stride.next_landing();
+        }
         self.recovery.jump.advance(progress, dt);
     }
 }
@@ -464,6 +468,13 @@ impl TrainerPose {
             return 0.;
         }
         1. - ease(self.recovery.map_or(0., |r| r.striding))
+    }
+
+    /// Hold the takeoff side through the apex even as the underlying
+    /// stride advances toward the exit gait.
+    pub(crate) fn leading_leg(self) -> Option<usize> {
+        let recovery = self.recovery?;
+        recovery.jump.airborne().map(|_| recovery.leading_leg)
     }
 
     /// Quick load on the first contact, then a slower extension into the

@@ -45,7 +45,7 @@ pub(crate) struct Footwork {
     pub(super) corner: f32,
 }
 
-fn ease(t: f32) -> f32 {
+pub(super) fn ease(t: f32) -> f32 {
     let t = t.clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
@@ -206,6 +206,11 @@ pub(crate) struct Tracker {
 }
 
 impl Tracker {
+    /// The free leg that is already moving toward the next contact.
+    pub(crate) fn next_landing(&self) -> usize {
+        self.first
+    }
+
     pub(crate) fn advance(&mut self, frame: Frame, dt: f32) -> Footwork {
         if frame.walk == 0. || dt > 0.18 {
             *self = Self::default();

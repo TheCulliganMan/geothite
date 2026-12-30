@@ -170,6 +170,8 @@ Winged and floating partners only dip and lift their head and body.
 The trainer keeps the distance-driven stride through a ledge jump.
 Only the foot locks release. The authored jump rotates the limbs over
 that stride while the field step supplies the travel and clearance.
+The free knee at push-off leads through the apex. The opposite arm
+swings forward, then the leading shin opens toward the landing.
 The pack and ponytail respond to the change in vertical speed. After
 contact the knees bend under the load, deepest around 75 ms, then
 extend over the next 165 ms. The shoes stay on their existing paths
