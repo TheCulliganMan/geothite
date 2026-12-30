@@ -99,7 +99,14 @@ pub fn map_origin(map: &str) -> Option<[i32; 2]> {
 /// doors, roads and water retain their native artwork.
 pub fn forest(map: &str, sheet: &str, metatile: u16) -> bool {
     match map {
-        "MnR15C00R00" => matches!(sheet, "mn_shiner_narrows" | "kanto") && metatile == 0x0f,
+        // Shiner Narrows retains the old Kanto plots alongside the paired
+        // hardwood / spruce drawings. The latter project to Johto in 3D.
+        "MnR15C00R00" => matches!(
+            (sheet, metatile),
+            ("mn_shiner_narrows" | "kanto", 0x0f)
+                | ("mn_shiner_narrows", 0xbb..=0xbd | 0xd8..=0xde | 0xe0 | 0xe5)
+                | ("johto", 0x05)
+        ),
         "MnStPaul" => matches!(sheet, "kanto_glacier_rail" | "kanto") && metatile == 0x0f,
         "MnWinona" => matches!(
             (sheet, metatile),
@@ -745,6 +752,11 @@ mod tests {
             0x89,
             [4, 4]
         ));
+        for (sheet, block) in [("mn_shiner_narrows", 0xde), ("johto", 0x05)] {
+            assert!(super::clears_trees("MnR15C00R00", sheet, block, [0, 8]));
+            assert!(!super::clears_trees("MnR15C00R00", sheet, block, [0, 4]));
+        }
+        assert!(!super::clears_trees("MnR15C00R00", "mn_shiner_narrows", 0xdf, [0, 8]));
         assert!(!super::clears_trees("MnR15C00R00", "kanto", 0x0f, [0, 4]));
         assert!(!super::clears_trees("MnStPaul", "kanto", 0x13, [80, 0]));
         assert!(!super::clears_trees("MnBrainerd", "johto", 1, [0, 48]));
