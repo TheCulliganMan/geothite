@@ -535,6 +535,34 @@ pub(super) fn shore_support(
     use crystal_core::northstar::winter_scenery::{NorthTimber, north_timber_source};
     use crystal_render_api::shore_walk::Course;
 
+    // The east drainage run shares three drawings with the walk and
+    // the pair of stones at its foot. Resolve each half against the
+    // corresponding *native* cave bank so the mineral backing opens and
+    // all of the wet cells retain the original animated water texture.
+    if map == "MnIronHaulage" && tileset == "mn_iron_haulage_rock"
+        && (84..88).contains(&x) && (20..32).contains(&y)
+    {
+        let (col, row) = ((x % 4) as u8, (y % 4) as u8);
+        let (native, column, expected) = match (block, y / 4, col, row) {
+            (0x48, 5, 2, 0) => (0x3e, 0, 0x0a),
+            (0x48, 5, 3, 0) => (0x3e, 1, 0x26),
+            (0x48, 5, 2..=3, _) => (0x3e, col - 2, if col == 2 { 0x17 } else { 0x14 }),
+            (0x49, 6, 2..=3, _) => (0x26, col - 2, if col == 2 { 0x17 } else { 0x14 }),
+            (0x4c, 7, _, 0..=1) => (0x25, col, if col == 3 { 0x15 } else { 0x14 }),
+            (0x4c, 7, _, 2..=3) => (0x21, col, 0x0c + col % 2 + (row - 2) * 16),
+            _ => return false,
+        };
+        if glyph == expected {
+            *source = VisualTileSource {
+                tileset_id: Arc::from("cave"),
+                metatile_id: native,
+                subtile_column: column,
+                subtile_row: row,
+                tile_index: glyph.into(),
+            };
+            return true;
+        }
+    }
     // The lower six cells of the Staples windbreak are a rail. Preserve
     // their native drawing before the upper trees borrow Johto's canopy.
     if map == "MnStaplesRailJunction" && tileset == "johto_modern" && block == 0xa0
