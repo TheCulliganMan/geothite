@@ -418,6 +418,57 @@ def canoe():
     a.finish()
 
 
+def berry_creel():
+    a = Site("Creel")
+    b = a.body
+    feet(b, 15.207, c.oak, pitch=4.365)
+    b.eased((0., .08, 15.182), (12.736, 6.841, 1.334), .23, c.oak[4], n=1)
+    # Woven split ash with a raised rim and a bent willow bail.
+    b.lathe(Z*15.84, [(0., 3.133, ash[1]), (.61, 3.4, ash[4]),
+            (3.95, 4.439, c.oak[2]), (4.888, 4.573, ash[4]),
+            (4.888, 4.056, c.oak[3]), (4.123, 3.891, ash[1])], 12, smooth=False)
+    for h in range(6):
+        b.hoop(Z*(16.317+h*.774), 3.362+h*.257, .29, ash[4+h%2], Z, 12, 5)
+    for i in range(10):
+        r = ray(tau*i/10)
+        b.bore(r*3.46+Z*16.113, r*4.665+Z*20.58, .234, c.oak[2], 5)
+    b.bend([(4.74*cos(pi*i/12), 0., 19.317+8.23*sin(pi*i/12))
+            for i in range(13)], .436, ash[3], 6)
+    # The camp notice actually promises three berries.
+    for x, y, z in [(-2.375,-1.33,19.94), (2.264,-1.179,19.85), (.21,.95,21.19)]:
+        root = Vector((x, y, z))
+        bead(b, root, Z*4.539, 2.36, (rust[2], rust[4]), 10)
+        b.bore(root+Z*4.01, root+Z*5.12-X*.379, .243, pine[1], 6)
+        blade(b, root+Z*4.553, X*2.453+Z*1.25, Y*1.62, Z*.477, (pine[2], pine[4], pine[5]), broad=True)
+        bead(b, root-Y*1.659+Z*2.196, Z*.959, .364, (white[4], white[5]), 6)
+    for s in (-1, 1):
+        a.frost.eased((5.487*s, 0., 16.16), (1.874, 5.86, .813), .318, snow[5], n=1)
+    a.finish()
+
+
+def gunflint_fork():
+    a = Site("Gunflint")
+    b = a.body
+    pole(b, 29.224, c.oak, radius=1.19)
+    # Enamel blades for Ely and Grand Marais. A brass north arrow marks
+    # the turn past the trail hut toward Basecamp.
+    for sign, z, dye in [(-1, 17.938, rust), (1, 23.539, sky)]:
+        points = [(-5.37,-2.245),(4.452,-2.245),(7.859,0.),(4.452,2.245),(-5.37,2.245)]
+        b.relief([(x*sign, z+h) for x,h in points], -.421, 1.578, c.oak[1])
+        b.relief([(x*sign*.914, z+h*.745) for x,h in points], -1.997, .359, dye[4])
+        for side in (-1, 1):
+            brace(b, (3.492*sign, -2.26, z+side*1.287), (5.602*sign, -2.26, z),
+                  .733, .51, white[5])
+        for x in (-3.558, -1.652):
+            b.bore((x*sign,-2.047,z), (x*sign,-2.569,z), .42, brass[5], 7)
+        a.frost.eased((-.44*sign,-1.253,z+2.479), (9.639,2.164,.871),.338,snow[5],n=1)
+    b.relief([(-3.971,28.379),(0.,33.953),(3.971,28.379),(0.,29.513)],
+             -.328, .932, brass[4])
+    b.relief([(-2.456,29.478),(0.,32.668),(2.456,29.478),(0.,30.179)],
+             -1.187, .364, pine[2])
+    a.finish()
+
+
 def shelter():
     a = Site("Shelter")
     b = a.body
@@ -641,6 +692,8 @@ headframe()
 pit_lantern()
 beacon()
 canoe()
+berry_creel()
+gunflint_fork()
 shelter()
 transit()
 helm()
