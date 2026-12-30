@@ -176,6 +176,15 @@ On an in-place turn a grounded partner lifts one diagonal pair at a
 time. Each pair can take several short steps through a half turn. A
 reversal finishes the raised pair's step before shifting weight again.
 
+Compare a square corner with a direct reversal on the same path. On
+the reversal the partner steps to one side as the trainer passes. The
+model holds the side it picked at entry, even during a pause. Following
+[Craig Reynolds' separation and steering examples](https://www.red3d.com/cwr/steer/gdc99/),
+the offset is perpendicular to the trail. The partner stays inside its
+own walkable square and leaves space for other visible actors. On a
+narrow diagonal the available room can shorten the sidestep. Neither
+the sprite nor the trainer changes position for this adjustment.
+
 When a nearby Minnesota creature looks at the player, the standing
 trainer can look back. The same unobstructed line between their eye
 heights determines the head turn and how far the trainer tips forward.

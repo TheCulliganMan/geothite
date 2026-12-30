@@ -2,6 +2,8 @@
 //! history belongs to the renderer, outside map objects and scripted escorts.
 
 mod ledge;
+#[cfg(feature = "voxel-view")]
+mod passage;
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -33,6 +35,7 @@ use super::{
 };
 
 const STEP: f32 = TILE_SIZE * RENDER_TILES_PER_RUNTIME_TILE as f32;
+const OBJECT_CLEARANCE: f32 = 0.65;
 
 #[cfg(feature = "voxel-view")]
 pub(super) use crystal_render_api::VisualCompanion as Companion;
@@ -48,6 +51,8 @@ pub(super) struct State {
     lead: Option<Lead>,
     #[cfg(feature = "voxel-view")]
     airborne: Option<Hop>,
+    #[cfg(feature = "voxel-view")]
+    passage: passage::Passage,
 }
 
 struct Lead {
@@ -284,8 +289,8 @@ impl Trail {
         if distance < 0.0001 {
             return false;
         }
-        // Keep only the endpoints of a straight run. Reversals keep both
-        // segments so the trainer can walk straight through the partner.
+        // Keep both segments at a reversal. The modeled partner can step
+        // aside without changing the trail that the two views share.
         if self.points.len() >= 2 {
             let previous = last - self.points[self.points.len() - 2];
             if delta.dot(previous) > 0. && delta.perp_dot(previous) == 0. {
@@ -646,7 +651,7 @@ impl Scene<'_, '_> {
             || !is_permission_passable(permission, direction(pose.facing), traversal)
             || self.objects.iter().any(|(actor, visibility)| {
                 *visibility != Visibility::Hidden
-                    && actor.translation.truncate().distance(contact) < STEP * 0.65
+                    && actor.translation.truncate().distance(contact) < STEP * OBJECT_CLEARANCE
             })
         {
             return None;
@@ -667,6 +672,17 @@ impl Scene<'_, '_> {
             }
         }
         let lead = state.lead.as_ref()?;
+        #[cfg(feature = "voxel-view")]
+        let (aside, heading) = if follow_ledge && support.is_none() && jump.is_none() {
+            let nearby = self.objects.iter().filter_map(|(actor, visibility)| {
+                (*visibility != Visibility::Hidden)
+                    .then(|| (actor.translation.truncate() - center) / STEP)
+            });
+            state.passage.step(pose, here, nearby)
+        } else {
+            state.passage = passage::Passage::default();
+            (Vec2::ZERO, pose.facing)
+        };
         let now = self.time.elapsed().as_millis() as u64;
         // Free movement keeps its final offset when the trainer stops between
         // tile centers. A planted stride frame alone can also occur mid-walk.
@@ -714,11 +730,11 @@ impl Scene<'_, '_> {
                 source_id: Arc::clone(&lead.source),
                 model_palette: lead.palette,
                 texture: picture.handle.clone(),
-                center,
+                center: center + aside * STEP,
                 size,
                 flip_x: false,
                 above_priority: false,
-                facing: Some(pose.facing),
+                facing: Some(if aside == Vec2::ZERO { pose.facing } else { heading }),
             },
         };
         Some(Drawing {
@@ -744,6 +760,7 @@ pub(super) fn draw(
         #[cfg(feature = "voxel-view")]
         {
             state.airborne = None;
+            state.passage = passage::Passage::default();
         }
         for (entity, ..) in &mut followers {
             commands.entity(entity).despawn();
