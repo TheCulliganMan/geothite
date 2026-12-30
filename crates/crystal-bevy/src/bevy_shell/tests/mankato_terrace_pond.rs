@@ -161,6 +161,85 @@ fn valley_doors_residents_and_both_mats() {
 
 #[test]
 #[ignore = "requires the hosted MN_BADGE_TRAILS_PACK"]
+fn valley_each_declared_door_and_both_exit_mats_accept_one_directional_input() {
+    use crystal_core::world::map::Direction;
+    use super::interior_life::{collision, fixture_at_tile, target_name};
+    use super::native_city_ports::city_port;
+
+    let (root, runtime) = super::badge_trails::load();
+    let town = &runtime.data().maps[CITY];
+    assert_eq!(town.events.warps.len(), 28);
+    let add_partner = |c: &mut VisibleShellController| {
+        let state = c.shell.shell.session_mut().state_mut();
+        let partner = runtime.data()
+            .create_pokemon("CINDORE", 25, Default::default())
+            .expect("local party fixture");
+        assert!(state.storage.party.add_pokemon(partner));
+        state.sync_party_from_storage();
+        mark_runtime_snapshot_dirty(&mut c.shell);
+    };
+
+    for pair in town.events.warps.chunks_exact(2) {
+        let name = target_name(&runtime, &pair[0].target_map);
+        let room = &runtime.data().maps[&name];
+        let (outside, inside) = city_port(&runtime, CITY, &name);
+        assert_eq!((pair[0].x as i16, pair[0].y as i16 + 1), outside);
+        assert_eq!(collision(&runtime, town, (outside.0, outside.1 - 1)), Some("DOOR"));
+        let facings = if name == "MnMankatoStudentHouse" {
+            assert_eq!(outside, (19, 6));
+            assert_eq!(inside, (2, 6));
+            vec![Direction::Down, Direction::Left, Direction::Right]
+        } else {
+            vec![Direction::Down]
+        };
+        for facing in facings {
+            let mut c = fixture(&root, &runtime, CITY, outside);
+            add_partner(&mut c);
+            c.shell.shell.session_mut().overworld_mut().set_player_facing(facing);
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            let before = c.snapshot().expect("single-tap fixture");
+            assert_eq!(before.overworld.facing, facing);
+            assert_eq!(before.overworld.tile.x, outside.0);
+            assert_eq!(before.overworld.tile.y, outside.1);
+            let trigger = crystal_core::world::session::WarpTrigger {
+                map_name: CITY.into(),
+                tile: crystal_core::world::map::TilePosition::new(outside.0, outside.1 - 1),
+                permission: crystal_core::world::collision::permissions::DOOR,
+                warp: pair[0].clone(),
+            };
+            let transition = runtime.data().resolve_warp_transition(&trigger).expect("indexed door");
+            let arrival = runtime.data().player_warp_arrival(
+                c.shell.shell.session().state(), &transition,
+            ).expect("native arrival");
+            // Student House deliberately lands on the paired mat; the raw
+            // warp3 floor anchor still serves scripts and return links.
+            if name == "MnMankatoStudentHouse" {
+                assert_eq!((arrival.tile.x, arrival.tile.y), (2, 7));
+            }
+            // One discrete production press, then released frames only.
+            press(&mut c, GameButton::Up);
+            at(&mut c, &name, (arrival.tile.x, arrival.tile.y));
+            assert_eq!(c.snapshot().expect("arrived with partner").party, before.party);
+        }
+        for carpet in &room.events.warps[..2] {
+            let mat = (carpet.x as i16, carpet.y as i16);
+            assert_eq!(collision(&runtime, room, mat), Some("WARP_CARPET_DOWN"));
+            assert_eq!(carpet.target_warp_id, pair[1].index as i16);
+            let mut c = fixture_at_tile(&root, &runtime, &name, mat);
+            add_partner(&mut c);
+            c.shell.shell.session_mut().overworld_mut().set_player_facing(Direction::Left);
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            let before = c.snapshot().expect("exit carpet fixture");
+            assert_eq!(before.overworld.facing, Direction::Left);
+            assert_eq!((before.overworld.tile.x, before.overworld.tile.y), mat);
+            press(&mut c, GameButton::Down);
+            at(&mut c, CITY, outside);
+            assert_eq!(c.snapshot().expect("returned with partner").party, before.party);
+        }
+    }
+}
+#[test]
+#[ignore = "requires the hosted MN_BADGE_TRAILS_PACK"]
 fn valley_prior_positions_resume_on_their_own_sidewalk() {
     use crystal_core::state::OverworldMemory;
     use crystal_core::world::map::TilePosition;
