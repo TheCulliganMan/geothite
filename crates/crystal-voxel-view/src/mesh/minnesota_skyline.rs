@@ -31,7 +31,6 @@ pub(super) fn append(
         ("MnStPaul", [18, 9]) => roof.conservatory(),
         ("MnMinneapolis", [22, 9]) => roof.silos(),
         ("MnMinneapolis", [10, 21]) => roof.foundry(),
-        ("MnMinneapolis", [25, 33]) => roof.semaphore(),
         ("MnMinneapolis", [25, 55]) => roof.conservatory(),
         ("MnWinona", [11, 5]) => roof.semaphore(),
         ("MnRochester", [23, 9]) => roof.fossil(),

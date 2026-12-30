@@ -4,6 +4,7 @@ use bevy::prelude::IVec2;
 use crystal_core::northstar::leech_erratic as source;
 #[path="leech_erratic_art.rs"]
 mod art;
+pub(super) use art::Erratic;
 const LABEL:&str="northstar/leech-island-erratic";
 const ITASCA_LABEL:&str="northstar/itasca-glacial-erratic";
 
@@ -27,6 +28,23 @@ fn append_site(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Visual
         {return;}
     }}
     let Some(stone) = art::Erratic::for_origin(origin) else { return };
+    stamp(&mut mesh.solid, frame, g, [l, t], map, origin, &stone, base);
+    for y in t..t+4{claimed[y*g.width+l..y*g.width+l+4].fill(true);}
+    mark_authored_rect(mesh,g,[l,t,4,4],if map=="MnLakeItasca"{ITASCA_LABEL}else{LABEL});
+}
+
+// Draw the ground through to the irregular toe. The same metatile
+// controls the grass, snow cover and actor footing at all four corners.
+pub(super) fn stamp(
+    out: &mut SurfaceMeshData,
+    frame: &VisualWorldFrame,
+    g: &GridGeometry,
+    [l, t]: [usize; 2],
+    map: &str,
+    origin: [i32; 2],
+    stone: &Erratic,
+    base: f32,
+) {
     let (west, _, _, _) = g.bounds(l, t);
     let (_, _, _, south) = g.bounds(l, t + 3);
     let snow = crate::minnesota::frame_snow_cover(frame, map, origin.map(|v| v as f32 + 2.)) >= 0.5;
@@ -38,7 +56,7 @@ fn append_site(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Visual
                 (origin[1] + y as i32 + dy) as f32,
             ]);
             append_quad_colors(
-                &mut mesh.solid,
+                out,
                 [[w, base, n], [w, base, s], [e, base, s], [e, base, n]],
                 [0., 1., 0.],
                 at.map(|[u, v]| [66_000. + u, -90_000. + v]),
@@ -54,9 +72,7 @@ fn append_site(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Visual
             );
         }
     }
-    stone.place(&mut mesh.solid, Vec3::new(west, base, south), housewares::unit(g), snow);
-    for y in t..t+4{claimed[y*g.width+l..y*g.width+l+4].fill(true);}
-    mark_authored_rect(mesh,g,[l,t,4,4],if map=="MnLakeItasca"{ITASCA_LABEL}else{LABEL});
+    stone.place(out, Vec3::new(west, base, south), housewares::unit(g), snow);
 }
 
 #[cfg(test)]

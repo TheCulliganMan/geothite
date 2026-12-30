@@ -19,7 +19,7 @@ pub(crate) enum Swimmer {
 }
 
 impl Swimmer {
-    fn model(self) -> &'static Model {
+    pub(super) fn model(self) -> &'static Model {
         static SKINS: [OnceLock<Model>; 4] = [const { OnceLock::new() }; 4];
         SKINS[self as usize].get_or_init(|| {
             let (token, palette) = match self {

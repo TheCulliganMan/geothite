@@ -309,8 +309,20 @@ fn build_terrain_mesh_internal_with_background(
         Vec::new()
     };
     let mut authored_reserved = vec![false; cell_count];
-    let headwaters_rails=if authored_enabled && images.is_some() {headwaters_crossings::reserve(frame,&original_cells,&geometry,&mut authored_reserved)}else{Vec::new()};
-    headwaters_crossings::restore_profile(&headwaters_rails,&mut source_shapes);
+    // Take the whole crossing before its individual caps. The ordinary
+    // causeway still supplies the water fascia and any cropped spans.
+    let valley_plots = if authored_enabled && images.is_some() {
+        valley_joinery::reserve(frame, &original_cells, &geometry, &mut authored_reserved)
+    } else {
+        Vec::new()
+    };
+    valley_joinery::profiles(&valley_plots, &geometry, &mut source_shapes);
+    let headwaters_rails = if authored_enabled && images.is_some() {
+        headwaters_crossings::reserve(frame, &original_cells, &geometry, &mut authored_reserved)
+    } else {
+        Vec::new()
+    };
+    headwaters_crossings::restore_profile(&headwaters_rails, &mut source_shapes);
     let mut public_decks = if authored_enabled {
         public_piers::reserve(frame, &original_cells, &geometry, &mut authored_reserved)
     } else {
@@ -337,7 +349,6 @@ fn build_terrain_mesh_internal_with_background(
     let winona_plaza=if authored_enabled {winona_plaza::reserve(frame,&original_cells,&mut authored_reserved)}else{Vec::new()};
     let winona_terraces=if authored_enabled {winona_retaining::reserve(frame,&original_cells,&geometry,&mut authored_reserved)}else{Vec::new()};
     let riverbank_firs=if authored_enabled && images.is_some() {winona_riverbank_firs::reserve(frame,&original_cells,&geometry,&mut authored_reserved)}else{Vec::new()};
-    let metro_roofs=if authored_enabled {metro_closed_roofs::reserve(frame,&original_cells,&mut authored_reserved)}else{Vec::new()};
     let winter_shacks = if authored_enabled {
         ice_shacks::reserve(frame,&original_cells,&geometry,&mut authored_reserved)
     } else { Vec::new() };
@@ -789,6 +800,7 @@ fn build_terrain_mesh_internal_with_background(
         }
     }
     headwaters_crossings::restore_profile(&headwaters_rails,&mut shapes);
+    valley_joinery::profiles(&valley_plots, &geometry, &mut shapes);
     if authored_enabled {
         park_basin::resolve_cherry_profiles(frame,&original_cells,&mut shapes);
         park_basin::resolve_north_profiles(frame,&original_cells,&mut shapes);
@@ -899,9 +911,9 @@ fn build_terrain_mesh_internal_with_background(
         leech_erratic::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         fallen_cedar::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         headwaters_crossings::append(&mut mesh,frame,&original_cells,&geometry,&headwaters_rails,&mut claimed_by_tree);
+        valley_joinery::append(&mut mesh, frame, &geometry, &valley_plots, &mut claimed_by_tree);
         shore_walk::append(&mut mesh, &geometry, &shore_walks, &mut claimed_by_tree);
         public_piers::claim(&mut mesh, &geometry, &mut public_decks, &mut claimed_by_tree);
-        metro_closed_roofs::append(&mut mesh,&geometry,&metro_roofs,&mut claimed_by_tree);
         voyageurs_causeway::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         public_courts::append(&mut mesh, frame, &original_cells, &geometry, &courts, &mut claimed_by_tree);
         marais_boardwalk::append(&mut mesh,frame,&geometry,&marais_wharf,&mut claimed_by_tree);

@@ -224,9 +224,23 @@ impl<'a> Projection<'a> {
             *source=VisualTileSource{tileset_id:Arc::from("kanto"),metatile_id:0x0f,
                 subtile_column:column as u8,subtile_row:row as u8,tile_index:donor};return;
         }
-        if pier_water(map, tileset, [x, y], block, glyph, source) {
+        if shore_support(map, tileset, [x, y], block, glyph, source) {
             return;
         }
+        // Preserve the mill courses and the two display bays on their own
+        // lots. The individual blocks also occur on unrelated Kanto shops.
+        let mill = map == "MnMinneapolis" && tileset == "mn_minneapolis_city"
+            && crystal_core::northstar::workshops::WORKSHOPS.iter().any(|shop| {
+                if shop.city != map {
+                    return false;
+                }
+                let col = x.div_euclid(4) - i32::from(shop.corner.0 / 2);
+                let line = y.div_euclid(4) - i32::from(shop.corner.1 / 2);
+                (0..shop.columns as i32).contains(&col) && line >= 0
+                    && shop.front.get(line as usize * shop.columns + col as usize) == Some(&block)
+            });
+        let chime = map == "MnRochester" && tileset == "johto_modern"
+            && (20..24).contains(&x) && (48..52).contains(&y) && block == 0x1a;
         // Keep the small tent doorway on its native sheet so it cannot
         // be matched as the front wall of a full-size timber house.
         let tent = tileset == "mn_boundary_safari"
@@ -234,7 +248,7 @@ impl<'a> Projection<'a> {
             && crystal_core::northstar::boundary_tents::campsite(map).is_some_and(|site| {
                 site.origin.map(|value| i32::from(value) / 2) == [x.div_euclid(4), y.div_euclid(4)]
             });
-        if tent {
+        if mill || chime || tent {
             *source = VisualTileSource {
                 tileset_id: Arc::from(tileset),
                 metatile_id: block,
@@ -297,9 +311,6 @@ impl<'a> Projection<'a> {
         {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
-        if crystal_core::northstar::winter_scenery::metro_roof_source(map,tileset,x,y,block,glyph.into()) {
-            *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
-        }
         if crystal_core::northstar::winter_scenery::causeway_native_source(map,tileset,x,y,block,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
@@ -351,7 +362,9 @@ impl<'a> Projection<'a> {
         }
         // Whole native southern limestone terraces include the old excluded
         // cap phases, but no unrelated cliff, shoreline, or tree drawing.
-        if crystal_core::northstar::leech_erratic::capture(map,tileset,x,y,block,column,row,glyph.into()) {
+        if crystal_core::northstar::leech_erratic::capture(map,tileset,x,y,block,column,row,glyph.into())
+            || crystal_core::northstar::leech_erratic::trail(map,tileset,[x,y],block,glyph.into()).is_some()
+        {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
         if crystal_core::northstar::winona_retaining_sites::capture(map,tileset,x,y,block,column,row,glyph.into()) {
@@ -469,11 +482,10 @@ impl<'a> Projection<'a> {
     }
 }
 
-/// At the Pine Country pier and the point beside it, the thin line in
-/// the native water drawing touches a bank already modeled in 3D. Keep
-/// the water uninterrupted around its foot and under the dock's fascia.
-/// Other uses of the same rock drawings still describe actual banks.
-pub(super) fn pier_water(
+/// Use the same deck and water sources for the visible mesh and its
+/// continuous floor. A span can include a plain trail drawing that the
+/// atlas projection would otherwise replace with a generic path.
+pub(super) fn shore_support(
     map: &str,
     tileset: &str,
     [x, y]: [i32; 2],
@@ -481,6 +493,30 @@ pub(super) fn pier_water(
     glyph: u8,
     source: &mut VisualTileSource,
 ) -> bool {
+    // St. Paul's south bank shares a block with the walking surface.
+    // Only its river half takes the same moving water as the deep channel.
+    if map == "MnStPaul"
+        && tileset == "kanto_glacier_rail"
+        && glyph == 0x14
+        && matches!(
+            (block, x, y),
+            (0x86, 22..=23, 108..=109)
+                | (0x85, 24..=47 | 60..=71 | 84..=107 | 120..=147, 108..=109)
+                | (0x85, 72..=83, 116..=117)
+        )
+    {
+        *source = VisualTileSource {
+            tileset_id: Arc::from("kanto"),
+            metatile_id: 0x43,
+            subtile_column: x.rem_euclid(4) as u8,
+            subtile_row: y.rem_euclid(4) as u8,
+            tile_index: u16::from(glyph),
+        };
+        return true;
+    }
+
+    // The thin line at Pine Country and its adjacent point touches
+    // a bank already modeled in 3D. Keep water under the fascia.
     if map != "MnR06C00R00"
         || tileset != "mn_outdoor_headwaters_stairs"
         || !matches!(
@@ -1263,26 +1299,6 @@ fn actual_causeway_source_does_not_become_disconnected_donor_stakes() {
     }
 }
 
-#[cfg(test)]
-#[test]
-#[ignore = "requires verified CRYSTAL_INTERIOR_PACK"]
-fn actual_metro_roof_blocks_remain_closed_architectural_source() {
-    let pack=crystal_assets::read_verified_compiled_game_pack(std::path::PathBuf::from(std::env::var_os("CRYSTAL_INTERIOR_PACK").expect("native pack"))).expect("verified pack");
-    let map=&pack.data().maps["MnMinneapolis"];let bank=&map.attributes.tileset_name;
-    let layout=&pack.runtime_files()[&format!("data/tilesets/{bank}_metatiles.bin")];
-    let mut count=0;
-    for (l,t,r,b) in crystal_core::northstar::winter_scenery::METRO_ROOF_LOTS {
-        for y in t*4..b*4 {for x in l*4..r*4 {
-            let b=map.blocks[(y as usize/4)*usize::from(map.attributes.width)+x as usize/4];
-            let glyph=layout[usize::from(b)*16+(y as usize%4)*4+x as usize%4];
-            assert_eq!(b,5);
-            let mut source=VisualTileSource{tileset_id:Arc::from("forest"),metatile_id:5,subtile_column:(x%4)as u8,subtile_row:(y%4)as u8,tile_index:44};
-            Projection::farm_plot_source("MnMinneapolis",bank,x,y,b,x as usize%4,y as usize%4,glyph,&mut source);
-            assert_eq!(source.tileset_id.as_ref(),"mn_minneapolis_city");assert_eq!(source.tile_index,u16::from(glyph));count+=1;
-        }}
-    }
-    assert_eq!(count,688);
-}
 
 
 #[cfg(test)]

@@ -14,7 +14,10 @@ fn source(p: IVec2, block: u16, glyph: u16) -> Option<IVec2> {
     if !(36..48).contains(&p.x) || !(4..16).contains(&p.y) {
         return None;
     }
-    let q = p - IVec2::new(36, 4);
+    deck_cell(p - IVec2::new(36, 4), block, glyph)
+}
+
+fn deck_cell(q: IVec2, block: u16, glyph: u16) -> Option<IVec2> {
     let expected = 0x83 + (q.x / 4) as u16;
     let raw = if q.x == 0 || q.x == 11 { 0x4a } else { 0x06 };
     (block == expected && glyph == raw).then_some(q)
@@ -181,6 +184,79 @@ fn cell(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, winter: bool) {
         }
     }
 }
+// Route 5 has a much shorter compacted deck. Only the outer 8px
+// on each side carry the wrought iron rails. Join them along the road
+// and break the supports at the same stations across the stream.
+fn footbridge(out: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
+    let [w, e, n, s] = b;
+    let unit = e - w;
+    let (x, z) = (p.x as f32, p.y as f32);
+    let bed = if snow { [0.713, 0.818, 0.89] } else { [0.533, 0.425, 0.299] };
+    let seed = super::new_bark::lattice(p.x - 15, p.y + 7);
+    stone(out, b, p, x, x + 1., z, z + 1., bed.map(|c| c * (0.984 + 0.032 * seed)));
+    if p.x != 0 && p.x != 11 {
+        // Tie the gravel to the two abutments. A narrow course of
+        // limestone setts runs between the posts, flush with the walk.
+        if matches!(p.y, 0 | 3) {
+            let dz = s - n;
+            let edge = if p.y == 0 { n } else { s - 0.32 * dz };
+            let top = if snow { [0.82, 0.88, 0.91] } else { [0.46, 0.39, 0.302] };
+            let ink = top.map(|c| c * (0.87 + seed * 0.25));
+            super::modeled_exteriors::bridge_craft_block(
+                out,
+                [w, e, -0.054 * unit, 0.024 * unit, edge, edge + 0.32 * dz],
+                unit * 0.024,
+                ink,
+                -1.,
+                unit,
+            );
+        }
+        // Small flecks of aggregate in the same dry road, without
+        // joints across the walk or ridges against a character's feet.
+        let gravel = |out: &mut SurfaceMeshData, u: f32, v: f32, size: f32, tone: f32| {
+            let i = out.positions.len();
+            stone(out, b, p, x + u, x + u + size, z + v, z + v + 0.054, bed.map(|c| tone * c));
+            for vertex in &mut out.positions[i..] {
+                vertex[1] += 0.006 * unit;
+            }
+        };
+        let grit = super::new_bark::lattice(p.x + 32, p.y - 24);
+        gravel(out, seed * 0.76, grit * 0.87, 0.065 + 0.09 * grit, 0.72);
+        gravel(out, 0.88 - grit * 0.75, seed * 0.83, 0.086, 1.12);
+        return;
+    }
+
+    let mid = (w + e) * 0.5;
+    let iron = [0.057, 0.084, 0.106];
+    let rim = [0.158, 0.227, 0.239];
+    let cap = if snow { [0.85, 0.92, 0.96] } else { rim };
+    let mut bar = |half: f32, bottom: f32, top: f32, a: f32, d: f32, ink| {
+        let edge = half * unit;
+        let bounds = [
+            mid - edge, mid + edge, bottom * unit, top * unit,
+            n + a * (s - n), n + d * (s - n),
+        ];
+        super::modeled_exteriors::bridge_craft_block(out, bounds, unit * 0.029, ink, -1., unit);
+    };
+    bar(0.418, -0.06, 0.143, 0., 1., [0.323, 0.289, 0.246]);
+    bar(0.448, 0.143, 0.211, 0., 1., if snow { cap } else { bed });
+    bar(0.072, 0.355, 0.463, 0., 1., iron);
+    bar(0.075, 1.044, 1.167, 0., 1., iron);
+    bar(0.119, 1.162, 1.249, 0., 1., cap);
+    for at in [0.251, 0.749] {
+        let end = (p.y == 0 && at < 0.5) || (p.y == 3 && at > 0.5);
+        if end {
+            bar(0.157, 0.205, 1.32, at - 0.151, at + 0.151, iron);
+            bar(0.211, 0.215, 0.422, at - 0.194, at + 0.194, rim);
+            bar(0.177, 0.943, 1.004, at - 0.171, at + 0.171, [0.57, 0.321, 0.106]);
+            bar(0.205, 1.309, 1.409, at - 0.199, at + 0.199, cap);
+        } else {
+            bar(0.047, 0.393, 1.1, at - 0.044, at + 0.044, iron);
+            bar(0.083, 0.742, 0.854, at - 0.078, at + 0.078, rim);
+        }
+    }
+}
+
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -190,30 +266,35 @@ pub(super) fn append(
     shape: CellShape,
 ) -> bool {
     if mesh.authored_cells[index].is_some()
-        || frame.scenery_map_at(t.column, t.row) != MAP
-        || t.source.tileset_id.as_ref() != BANK
+        || !matches!(t.source.metatile_id, 0x83..=0x85)
         || !matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0. })
     {
         return false;
     }
     let p =
         frame.scenery_grid_origin_at(t.column, t.row) + IVec2::new(t.column as i32, t.row as i32);
-    if t.source.subtile_column != p.x.rem_euclid(4) as u8
-        || t.source.subtile_row != p.y.rem_euclid(4) as u8
-    {
+    let s = &t.source;
+    if s.subtile_column != p.x.rem_euclid(4) as u8 || s.subtile_row != p.y.rem_euclid(4) as u8 {
         return false;
     }
-    let Some(local) = source(p, t.source.metatile_id, t.source.tile_index) else {
-        return false;
+    let map = frame.scenery_map_at(t.column, t.row);
+    let b = g.bounds(index % g.width, index / g.width).into();
+    let snow = || crate::minnesota::frame_snow_cover(frame, map, p.as_vec2().to_array()) >= 0.5;
+    let owner = match (map, s.tileset_id.as_ref()) {
+        (MAP, BANK) => {
+            let Some(q) = source(p, s.metatile_id, s.tile_index) else { return false };
+            cell(&mut mesh.solid, b, q, snow());
+            OWNER
+        }
+        ("MnR05C00R02", "mn_headwaters") if (40..52).contains(&p.x) && (24..28).contains(&p.y) => {
+            let local = p - IVec2::new(40, 24);
+            let Some(q) = deck_cell(local, s.metatile_id, s.tile_index) else { return false };
+            footbridge(&mut mesh.solid, b, q, snow());
+            "northstar/headwaters-iron-footbridge"
+        }
+        _ => return false,
     };
-    let winter = crate::minnesota::frame_snow_cover(frame, MAP, [p.x as f32, p.y as f32]) >= 0.5;
-    cell(
-        &mut mesh.solid,
-        g.bounds(index % g.width, index / g.width).into(),
-        local,
-        winter,
-    );
-    mesh.authored_cells[index] = Some(OWNER);
+    mesh.authored_cells[index] = Some(owner);
     true
 }
 

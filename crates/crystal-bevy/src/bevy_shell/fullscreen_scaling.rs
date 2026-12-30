@@ -866,6 +866,7 @@ fn sync_fullscreen_world_layout(
             With<PlayfieldTile>,
             With<PlayerMarker>,
             With<party_follower::Companion>,
+            With<field_life::ground::Piece>,
             With<MultiplayerGhost>,
             With<ObjectMarker>,
             With<JumpShadowMarker>,
@@ -956,7 +957,14 @@ fn sync_fullscreen_world_layout(
             .and_then(|name| runtime.runtime.data().saved_map_tile_bounds(name))
         {
             let map = Vec2::new(width as f32, height as f32) * (TILE_SIZE * 2.0);
-            let (zoom, center) = fullscreen_world_layout(view, map, pixels_per_unit);
+            let (zoom, beside_dialog) = fullscreen_world_layout(view, map, pixels_per_unit);
+            // Keep the same whole-pixel scale when the speaker opens a window.
+            // An empty dialogue column should not offset a small room.
+            let center = if field_panel_active || !dialog_entities.is_empty() {
+                beside_dialog
+            } else {
+                Vec2::ZERO
+            };
             if zoom > 1.0 {
                 if let Some((x, y)) = rendered.viewport_origin {
                     let map_center = Vec2::new(

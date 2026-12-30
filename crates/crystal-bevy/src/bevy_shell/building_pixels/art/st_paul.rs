@@ -11,6 +11,7 @@ impl Sprite {
             self.summit_house();
         } else if self.is_site("MN_SPX_STREET_GARDEN_HOUSE") {
             self.garden_cottage();
+            return true;
         } else if self.is_site("MN_SPX_WEST_SEVENTH_BOOKS") {
             self.book_arcade();
         } else if self.is_site("MN_SPX_WEST_SEVENTH_BAKERY") {
@@ -55,23 +56,55 @@ impl Sprite {
         }
     }
 
+    // A two-square lot. Fit the fanlight and stoop on the eastern
+    // square, leaving the western half for the shared pea fence.
     fn garden_cottage(&mut self) {
         self.roof = PINE;
-        self.wall = IVORY;
-        self.front(13);
-        self.cross_gable(16, 0, 15, 15);
-        self.courses(2, 13, 28, &[LINE, PINE[4], PINE[2], LINE]);
-        self.window(13, 5, 7, 7, false);
+        self.wall = CEDAR;
+        self.front(11);
+        self.depth = EAVE;
+        for x in 1..31 {
+            let inset = (6 - x.min(31 - x)).max(0);
+            self.rect(x, 1 + inset, 1, 11 - inset, LINE);
+            self.rect(x, 2 + inset, 1, 9 - inset, PINE[if x % 5 == 0 { 1 } else { 2 }]);
+            self.rect(x, 2 + inset, 1, 2, if self.snow { SNOW } else { PINE[3] });
+            if x % 5 == 1 {
+                self.rect(x, 5 + inset, 1, 6 - inset, if self.snow { ICE } else { PINE[3] });
+            }
+        }
+        self.courses(1, 10, 30, &[LINE, IVORY[4], CEDAR[1], LINE]);
+        self.depth = TRIM;
+        self.window(4, 15, 9, 9, false);
+        self.rect(16, 14, 15, 15, LINE);
+        for (x, shade) in [(17, 4), (28, 2)] {
+            self.rect(x, 16, 2, 12, IVORY[shade]);
+        }
+        self.rect(19, 16, 9, 12, BERRY[2]);
+        for x in [20, 24] {
+            self.courses(x, 17, 3, &[GOLD | LIT, LIGHT | LIT, GOLD | LIT, BERRY[0]]);
+            self.courses(x, 22, 3, &[BERRY[0], BERRY[1], BERRY[1], BERRY[1], BERRY[3]]);
+        }
+        self.dot(27, 22, GOLD | LIT);
+        self.dot(27, 23, BEAM);
+        self.stoop(5);
         self.depth = PORCH;
-        for x in [3, 11] {
-            self.rect(x, 11, 2, 18, BEAM);
-            self.rect(x, 11, 1, 16, IVORY[3]);
+        self.courses(15, 12, 17, &[LINE, PINE[3], PINE[2], IVORY[3], LINE]);
+        self.rect(1, 24, 14, 6, CEDAR[1]);
+        for x in [2, 5, 8, 11] {
+            self.rect(x, 22, 2, 8, IVORY[3]);
+            self.dot(x, 21, LINE);
+            self.rect(x, 22, 1, 6, if self.snow { SNOW } else { IVORY[4] });
         }
-        for y in [14, 18, 22, 26] {
-            self.rect(1, y, 12, 1, CEDAR[1]);
-            self.greenery(6 + y % 3, y, 1);
+        for y in [10, 13, 16, 19, 22] {
+            self.greenery(3 + (y / 3) % 3, y, 1);
         }
-        self.planter(6, 31);
+        if !self.snow {
+            for (x, y) in [(3, 14), (5, 18), (9, 21), (12, 23)] {
+                self.courses(x, y, 2, &[PINE[0], PINE[2], PINE[1]]);
+                self.rect(x, y, 1, 3, 0xace560);
+                self.dot(x + 1, y + 3, PINE[1]);
+            }
+        }
     }
 
     // Three rows of books in a projecting shopfront under a striped

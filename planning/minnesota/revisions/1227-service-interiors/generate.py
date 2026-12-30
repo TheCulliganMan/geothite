@@ -552,6 +552,10 @@ def build(geo):
             for x in range(1,cols-1):
                 if (x,y) not in protected and coll(x,y)=='FLOOR':
                     put(x,y,f'si_{floor}{(x+y)%4}')
+        if id == "MnR19DetroitGate":
+            # The woven runner lines up with the bells on both check-in desks.
+            for i, panel in enumerate("ABCDEFGHIJKL"):
+                native(2+i%6, 4+i//6, "workRunner"+panel, "rangerStation")
         # Find actual static wall bays along existing concourse. A solid 2x2
         # block bordering the reachable waiting room is ideal for a ticket
         # schedule, ranger map or cargo terminal. Never paint the tracks.

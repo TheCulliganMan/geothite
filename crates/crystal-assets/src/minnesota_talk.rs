@@ -29,6 +29,8 @@ mod kettle_trail;
 pub(crate) mod mankato_valley;
 #[path = "neighborhood_homes.rs"]
 pub(crate) mod neighborhood_homes;
+#[path = "workshops.rs"]
+pub(crate) mod workshops;
 #[path = "street_homes.rs"]
 pub(crate) mod street_homes;
 #[path = "late_routes/mod.rs"]

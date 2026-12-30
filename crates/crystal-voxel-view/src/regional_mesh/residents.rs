@@ -4,6 +4,7 @@ use std::sync::OnceLock;
 
 use bevy::math::{Quat, Vec3};
 
+use super::nursery::Swimmer;
 use super::{Gaze, Model, festival, forest, wings};
 use crate::mesh::SurfaceMeshData;
 use crate::regional_species::{
@@ -112,10 +113,40 @@ pub(crate) fn on_scale(mesh: &mut SurfaceMeshData, origin: Vec3, unit: Vec3) {
     mesh.indices.extend(source.indices.iter().map(|i| first + i));
 }
 
+fn loobit() -> &'static Model {
+    static MODEL: OnceLock<Model> = OnceLock::new();
+    resident(&MODEL, LOOBIT, wings::sculpt)
+}
+
+/// Seat Loobit low in the wake with the feet below the waterline.
+pub(crate) fn paddling_loobit(out: &mut SurfaceMeshData, center: Vec3, unit: f32) {
+    exhibit(
+        out,
+        center,
+        Vec3::splat(unit),
+        &loobit().mesh,
+        Vec3::new(0., -0.29, 0.),
+        Vec3::new(1.64, 1.23, 1.23),
+        1.08,
+    );
+}
+
+/// Fit the nursery's Rillbow inside the splash at the crest of its leap.
+pub(crate) fn leaping_rillbow(out: &mut SurfaceMeshData, center: Vec3, unit: f32) {
+    exhibit(
+        out,
+        center,
+        Vec3::splat(unit),
+        &Swimmer::Rillbow.model().mesh,
+        Vec3::new(0., 0.04, 0.),
+        Vec3::new(1.37, 0.86, 0.89),
+        1.24,
+    );
+}
+
 /// Let Loobit nod toward the readers at the River Library.
 pub(crate) fn at_library(unit: f32) -> SurfaceMeshData {
-    static MODEL: OnceLock<Model> = OnceLock::new();
-    perched(resident(&MODEL, LOOBIT, wings::sculpt), unit, 10.14, 5.72, false)
+    perched(loobit(), unit, 10.14, 5.72, false)
 }
 
 /// Fit Owletch under the little cross gable and inside the roost shelf.

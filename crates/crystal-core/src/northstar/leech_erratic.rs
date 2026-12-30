@@ -1,7 +1,5 @@
-//! The four native glacial erratics: Leech Lake's compiled island source
-//! and the three Itasca sites installed by the authenticated paired-station
-//! runtime strips. All are complete mn_headwaters $86 WALL blocks. Keep
-//! their exact 4x4 glyph phases and owning map.
+//! Glacial erratics at Leech Lake, the Itasca headwaters and along the
+//! northern trails. Keep their exact 4x4 glyph phases and owning map.
 pub const ORIGIN:[i32;2]=[100,60];
 /// Actual Itasca runtime materialization replaces native strips at
 /// metatiles (7,6), (14,10), (7,18). Before that edit they are 05/02/02
@@ -18,6 +16,73 @@ pub fn capture(map:&str,bank:&str,x:i32,y:i32,block:u16,col:usize,row:usize,glyp
         &&SITES.iter().any(|&(owner,[u,v])|owner==map&&x==u+col as i32&&y==v+row as i32)
         &&RECIPE[row*4+col]==glyph
 }
+
+/// A complete single-block route boulder. Positions are local metatiles.
+/// Cliffs, connected escarpments and movable rocks keep their own profiles.
+/// The returned name is the source map, including in a joined viewport.
+pub fn trail(
+    map: &str,
+    bank: &str,
+    [x, y]: [i32; 2],
+    block: u16,
+    glyph: u16,
+) -> Option<&'static str> {
+    const STONE: [u16; 16] = [
+        0x2b, 0x2c, 0x2c, 0x2d,
+        0x3b, 0x3c, 0x3c, 0x3d,
+        0x3b, 0x3c, 0x3c, 0x3d,
+        0x4b, 0x4c, 0x4c, 0x4d,
+    ];
+    const MILLE: [u16; 16] = [
+        5, 0xd3, 0xd4, 5,
+        0xd5, 0xd6, 0xd7, 0xd8,
+        0xd9, 0xda, 0xdb, 0xdc,
+        0xdd, 0xde, 0xdf, 5,
+    ];
+    let site = [x.div_euclid(4), y.div_euclid(4)];
+    let phase = (4 * y.rem_euclid(4) + x.rem_euclid(4)) as usize;
+    if block == 0x87 {
+        return (map == "MnR18C00R00" && bank == "mn_r18_shore"
+            && site == [1, 10] && glyph == MILLE[phase])
+            .then_some("MnR18C00R00");
+    }
+    if block != 0x0a || glyph != STONE[phase] {
+        return None;
+    }
+    for &(owner, sheet, sites) in TRAIL_SITES {
+        if map == owner && bank == sheet && sites.contains(&site) {
+            return Some(owner);
+        }
+    }
+    None
+}
+
+type TrailSites = (&'static str, &'static str, &'static [[i32; 2]]);
+
+const TRAIL_SITES: &[TrailSites] = &[
+    ("MnR03C00R00", "mn_outdoor_headwaters_stairs", &[[3, 15], [4, 16], [18, 17], [20, 18]]),
+    ("MnR03C00R01", "mn_headwaters", &[[8, 2]]),
+    ("MnR06C00R00", "mn_outdoor_headwaters_stairs", &[[13, 13]]),
+    ("MnR06C00R01", "mn_headwaters", &[[3, 2], [11, 5], [6, 18], [10, 18]]),
+    ("MnR07C00R00", "mn_outdoor_headwaters_stairs", &[[30, 1], [14, 8]]),
+    ("MnR07C00R01", "mn_headwaters", &[[6, 1], [12, 19]]),
+    ("MnR08C00R00", "mn_winter_headwaters_stairs", &[
+        [4, 10], [13, 11], [20, 11], [27, 14],
+        [10, 15], [16, 15], [23, 16], [25, 17],
+    ]),
+    ("MnR08C00R01", "mn_headwaters_thaw", &[[17, 15]]),
+    ("MnR08C01R01", "mn_headwaters_thaw", &[[3, 15]]),
+    ("MnR09C00R00", "mn_winter_iron_range", &[[22, 5], [27, 5], [24, 6], [29, 6], [20, 16], [21, 19], [23, 19]]),
+    ("MnR09C00R01", "mn_winter_iron_range", &[[29, 2], [31, 2]]),
+    ("MnR09C01R00", "mn_winter_iron_range", &[[7, 13], [24, 15]]),
+    ("MnR09C01R01", "mn_winter_iron_range", &[[1, 3]]),
+    ("MnR11C00R00", "mn_north_shore", &[[24, 14], [21, 16], [23, 17]]),
+    ("MnR11C00R01", "mn_north_shore", &[[22, 1], [17, 20]]),
+    ("MnR11C00R02", "mn_north_shore", &[[7, 16]]),
+    ("MnR13C00R00", "mn_outdoor_winter_stairs", &[[20, 11], [4, 14], [12, 15], [13, 18]]),
+    ("MnR13C00R01", "mn_winter_north_shore", &[[20, 3], [15, 8], [20, 9], [20, 15]]),
+    ("MnR13C00R02", "mn_winter_north_shore", &[[19, 1]]),
+];
 
 #[cfg(test)]
 mod tests{

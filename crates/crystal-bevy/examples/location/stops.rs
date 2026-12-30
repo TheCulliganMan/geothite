@@ -1,4 +1,4 @@
-//! Choose a fresh, playable point after installing the region's street and park edits.
+//! Choose a fresh, playable point after installing the region's street and trail edits.
 
 use std::collections::HashSet;
 
@@ -29,8 +29,41 @@ pub(super) fn city(data: &GameDataSet) -> Result<String> {
         .context("no Minnesota towns in this pack")
 }
 
-/// Use the installed collision bank. Exclude even inactive actor anchors and script triggers.
+/// Shuffle routes before sections so long multi-map trails don't dominate.
+/// A lake-only section has no place to start a walk. Continue on the next
+/// section, propagating actual map or collision errors to the player.
+pub(super) fn route(data: &GameDataSet, selector: &str) -> Result<(String, (i16, i16))> {
+    let mut routes: Vec<u8> = if selector == "any" {
+        (1..=20).collect()
+    } else {
+        let route = selector.parse::<u8>().context("--route-stop expects any or 1 through 20")?;
+        anyhow::ensure!((1..=20).contains(&route), "Minnesota routes run from 1 to 20");
+        vec![route]
+    };
+    fastrand::shuffle(&mut routes);
+    for route in routes {
+        let prefix = format!("MnR{route:02}C");
+        let mut sections: Vec<_> = data.maps.keys().filter(|key| {
+            key.strip_prefix(&prefix).is_some_and(|rest| {
+                matches!(rest.as_bytes(), [b'0'..=b'9', b'0'..=b'9', b'R', b'0'..=b'9', b'0'..=b'9'])
+            })
+        }).collect();
+        fastrand::shuffle(&mut sections);
+        for section in sections {
+            if let Some(position) = open_point(data, section)? {
+                return Ok((section.clone(), position));
+            }
+        }
+    }
+    anyhow::bail!("no connected walk on Minnesota route {selector}")
+}
+
 pub(super) fn point(data: &GameDataSet, name: &str) -> Result<(i16, i16)> {
+    open_point(data, name)?.with_context(|| format!("no open stopping point on {name}"))
+}
+
+/// Use the installed collision bank. Exclude even inactive actor anchors and script triggers.
+fn open_point(data: &GameDataSet, name: &str) -> Result<Option<(i16, i16)>> {
     let module = data.map_module(name)?;
     let map = data.overworld_map(name)?;
     let tiles = data.tileset_collision(&module.attributes.tileset_name)?;
@@ -74,10 +107,10 @@ pub(super) fn point(data: &GameDataSet, name: &str) -> Result<(i16, i16)> {
         scene.begin_map_object_setup();
         scene.finish_map_object_setup()?;
         if scene.check_trainer_sight_checked()?.is_none() {
-            return Ok((p.x, p.y));
+            return Ok(Some((p.x, p.y)));
         }
     }
-    anyhow::bail!("no open stopping point on {name}")
+    Ok(None)
 }
 
 // A few open tiles can be an island in a pond or a courtyard behind a

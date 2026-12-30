@@ -224,6 +224,8 @@ pub(super) struct Window {
     top: i32,
     cells: &'static [Cell],
     fair_front: Option<(i32, i32)>,
+    lakes_front: Option<(i32, i32)>,
+    gate_bounds: Option<(i32, i32)>,
     cleared: Vec<(usize, &'static [u8; 64])>,
 }
 
@@ -377,8 +379,30 @@ impl Window {
                 top,
                 cells,
                 fair_front: None,
+                lakes_front: None,
+                gate_bounds: None,
                 cleared: Vec::new(),
             })
+    }
+
+    /// Look south across the gatehouse. Read the rails from the adjoining
+    /// Detroit Lakes map, without projecting the eastern bend onto Route 19.
+    pub(super) fn through_gate(
+        sources: &[super::ResolvedRenderSource<'_>],
+        x: i16,
+        y: i16,
+    ) -> Option<Self> {
+        if sources.first()?.map.map_name != "MnR19C00R01" {
+            return None;
+        }
+        let town = sources.iter().find(|source| source.map.map_name == "MnDetroitLakes")?;
+        let mut view = Self::at(
+            &town.map.map_name,
+            x.checked_sub(i16::try_from(town.origin_x).ok()?)?,
+            y.checked_sub(i16::try_from(town.origin_y).ok()?)?,
+        )?;
+        view.gate_bounds = Some((town.width, town.height));
+        Some(view)
     }
 
     /// Check the resolved source drawing, including a connected map's
@@ -397,7 +421,7 @@ impl Window {
         let width = CLASSIC_SCROLL_TILES_X as usize;
         let x = self.left + (slot % width) as i32;
         let y = self.top + (slot / width) as i32;
-        if self.behind_fair_gate(x, y) {
+        if self.behind_gate(x, y) {
             return false;
         }
         let Some(verge) = VERGES.get(&[x.div_euclid(4), y.div_euclid(4)]) else {
@@ -494,15 +518,27 @@ impl Window {
         }
     }
 
-    fn behind_fair_gate(&self, col: i32, row: i32) -> bool {
+    // Keep the running rails uninterrupted. The enamel nameplate hangs
+    // on the front of the girder, above the arched passenger entrance.
+    pub(super) fn foreground_lakes_gate(&mut self) {
+        if let Some([west, north]) = glacier_line::map_origin(super::prairie_passage::TOWN) {
+            self.lakes_front = Some((west * 4 + 48, north * 4 + 3));
+        }
+    }
+
+    fn behind_gate(&self, col: i32, row: i32) -> bool {
         self.fair_front.is_some_and(|(x, y)| {
             (x..x + 20).contains(&col) && (y..y + 8).contains(&row)
+        }) || self.lakes_front.is_some_and(|(x, y)| {
+            (x..x + 8).contains(&col) && (y..y + 5).contains(&row)
         })
     }
 
     fn visible(&self) -> impl Iterator<Item = (usize, usize, &Cell)> {
         self.cells.iter().filter_map(|cell| {
-            if self.behind_fair_gate(cell.x, cell.y) {
+            if self.gate_bounds.is_some_and(|(width, height)| {
+                !(0..width).contains(&cell.x) || !(0..height).contains(&cell.y)
+            }) || self.behind_gate(cell.x, cell.y) {
                 return None;
             }
             let col = (cell.x - self.left) as usize;

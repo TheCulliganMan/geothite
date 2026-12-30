@@ -41,6 +41,9 @@ fn uv(kind: u8, x: f32, z: f32) -> [f32; 2] {
 /// painted plinth visible around its feet. Preserve the native collision;
 /// choose the room material, with the authored lounge-pad placement.
 fn furnishing_kind(p: &Plan, x: usize, z: usize, role: u8) -> Option<u8> {
+    if p.style == "workshop" {
+        return super::workshops::floor(&p.map, x, z);
+    }
     if p.style == "pine-camp" {
         return super::pine_camp::floor(&p.map, x, z);
     }
@@ -120,11 +123,13 @@ pub(super) fn furnishing_base(k: &mut Kit<'_>, w: usize, h: usize) -> bool {
     true
 }
 
-// The south return carpets have two actual exit squares and one passive arrival anchor.
-// That anchor is walkable native floor/runner, not a third carved exit marker.
+// Arrival anchors are walkable boards or runner. Only the two active
+// squares on each side should read as a doorway.
 fn reviewed_threshold(name: &str, x: usize, z: usize, block: u16, kind: u8) -> bool {
     matches!((name, x, z, block, kind),
-        ("MnMinneapolisDispatcherHouse", 5, 6, 0x21, 18)
+        ("MnR19DetroitGate", 4, 1, 0x04, 2)
+        | ("MnR19DetroitGate", 4, 6, 0x68, 2)
+        | ("MnMinneapolisDispatcherHouse", 5, 6, 0x21, 18)
         | ("MnMinneapolisDispatcherHouse", 5 | 6, 7, 0x21 | 0x22, 20)
         | ("MnDuluthOreBridge", 4, 8, 0x0b, 23)
         | ("MnDuluthOreBridge", 4 | 5, 9, 0x0b, 23))
@@ -147,7 +152,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
         return;
     };
     if (p.bank != "lighthouse" && p.map != "MnIceCargoBasement" && p.style != "pine-camp"
-        && medical_kind(&p.map).is_none() && !floors().contains_key(&p.map))
+        && p.style != "workshop" && medical_kind(&p.map).is_none() && !floors().contains_key(&p.map))
         || !frame
             .source_map_size_core_tiles
             .is_some_and(|s| s.x as usize == p.width && s.y as usize == p.height)
@@ -167,7 +172,10 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             continue;
         }
         let (x, z) = (sx as usize / 2, sz as usize / 2);
-        let Some(kind) = lighthouse::floor(p, x, z).or_else(|| material(&p.map, x, z)) else {
+        let Some(kind) = lighthouse::floor(p, x, z)
+            .or_else(|| super::workshops::floor(&p.map, x, z))
+            .or_else(|| material(&p.map, x, z))
+        else {
             continue;
         };
         let Some((expected, b'.')) = p.cell(x, z) else {
@@ -184,7 +192,8 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             }
         }
         if medical_kind(&p.map).is_some() && source.tile_index!=16 {continue;}
-        let reviewed_threshold = reviewed_threshold(&p.map, x, z, expected, kind);
+        let reviewed_threshold = reviewed_threshold(&p.map, x, z, expected, kind)
+            || (p.style == "workshop" && expected == 0x0b && z == 6 && (2..4).contains(&x));
         if source.tileset_id.as_ref() != p.bank
             || source.metatile_id != expected
             || source.subtile_column as usize != sx as usize % 4

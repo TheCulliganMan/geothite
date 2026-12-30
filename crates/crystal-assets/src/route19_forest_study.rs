@@ -127,24 +127,13 @@ impl GameDataSet {
         scene_text(&mut room, "MnR19TovaLost")?;
         scene_text(&mut room, "MnR19TovaTrailText")?;
 
-        // The existing main-path south sign is a physical, already navigable
-        // cue. Append page(s) to its original text instead of replacing the
-        // old Detroit direction or installing an invisible coordinate event.
-        if let Some(sign) = room.events.bg_events.iter().find(|e| e.script == SIGN) {
-            let sign_label = format!("{}Text", sign.script);
-            if let Some(body) = room.scripts.get_mut(&sign_label).and_then(|v| v.as_array_mut()) {
-                let done = body.pop().context("empty south fork text")?;
-                ensure!(done["command"] == "done", "south fork sign terminal");
-                for (command, line) in [
-                    ("para", "FIELD STUDY"),
-                    ("line", "East through grass"),
-                    ("para", "RANGER TOVA"),
-                    ("line", "knows the grove."),
-                ] {
-                    body.push(c(command, &[&format!("\"{line}\"")]));
-                }
-                body.push(done);
-            }
+        // Both directions share the physical sign beside the berry patch.
+        if room.events.bg_events.iter().any(|e| e.script == SIGN)
+            && room.events.warps.iter().any(|w| {
+                (w.x, w.y) == (25, 9) && w.target_map == "MN_R19_DETROIT_GATE"
+            })
+        {
+            scene_text(&mut room, "MN_R19_SOUTH_SIGNText")?;
         }
         refresh_event_section(&mut room);
         crate::insert_compiled_map_split_payloads(&mut self.map_scripts, &mut self.npcs, MAP,

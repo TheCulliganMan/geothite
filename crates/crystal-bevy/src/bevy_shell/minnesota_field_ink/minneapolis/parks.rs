@@ -8,6 +8,7 @@ const STEEL: Palette = [
     [53, 98, 116],
     [41, 47, 73],
 ];
+const BLOOM: Palette = [[255, 224, 150], [106, 165, 102], [202, 89, 86], [46, 82, 69]];
 const IRON: Palette = [[245, 218, 163], [183, 139, 97], [103, 77, 78], [54, 46, 68]];
 const CONCRETE: Palette = [
     [255, 232, 188],
@@ -16,7 +17,7 @@ const CONCRETE: Palette = [
     [85, 74, 90],
 ];
 
-pub(super) fn draw(tile: &mut BattleTransitionTile, u: i32, v: i32, light: Light) -> bool {
+pub(super) fn draw(tile: &mut BattleTransitionTile, u: i32, v: i32, light: Light, snow: bool) -> bool {
     let (x, y) = (u / 2, v / 2);
     let (palette, draw): (Palette, fn(i32, i32) -> u8) = match (x, y) {
         (42..=47, 24..=27) => (CONCRETE, elevator),
@@ -30,8 +31,16 @@ pub(super) fn draw(tile: &mut BattleTransitionTile, u: i32, v: i32, light: Light
         | (42..=43, 0..=9)
         | (28..=29, 2..=5 | 24..=33)
         | (30..=31, 18..=25) => (IRON, revetment),
-        (16..=21, 14..=17) => (IRON, factory),
-        (14..=17, 6..=7) | (14..=21, 24..=25) => (IRON, revetment),
+        (14..=17, 6..=7) | (14..=21, 24..=25) => {
+            let ink = if v.rem_euclid(4) == 3 {
+                CONCRETE
+            } else if snow {
+                [[246, 249, 240], [188, 211, 218], [204, 221, 225], [84, 119, 137]]
+            } else {
+                BLOOM
+            };
+            (ink, terrace)
+        }
         (70..=73, 30..=31) => (STEEL, standard),
         _ => return false,
     };
@@ -43,40 +52,6 @@ pub(super) fn draw(tile: &mut BattleTransitionTile, u: i32, v: i32, light: Light
     true
 }
 
-fn factory(x: i32, y: i32) -> u8 {
-    let (u, v) = (x % 32, y - 14 * 16);
-    match v {
-        0 | 7 | 13 | 38 | 41 | 63 => 3,
-        1 | 9 | 39 | 60 => 0,
-        2..=6 => {
-            if u % 7 < 2 {
-                3
-            } else {
-                2
-            }
-        }
-        _ if u < 3 || u >= 29 => {
-            if u == 1 {
-                0
-            } else {
-                2
-            }
-        }
-        17..=36 if (6..26).contains(&u) => {
-            if u % 6 == 0 || v % 6 == 0 {
-                3
-            } else if u % 6 == 1 {
-                1
-            } else {
-                2
-            }
-        }
-        _ if v % 4 == 0 || (u + v / 4 * 5) % 10 == 0 => 2,
-        _ => 1,
-    }
-}
-
-// Round concrete bins with a glazed headhouse and an iron catwalk.
 fn elevator(x: i32, y: i32) -> u8 {
     let v = y - 24 * 16;
     let u = x % 32;
@@ -124,26 +99,56 @@ fn conveyor(x: i32, y: i32) -> u8 {
     }
 }
 
-// Brick abutment and iron railing along the drop to the water.
+// Continuous stone courses read as a wall along the falls. A short railing
+// runs across the wall's end instead of a stack of little closed windows.
 fn revetment(x: i32, y: i32) -> u8 {
-    let u = x % 32;
+    let u = if x / 32 == 21 { 31 - x % 32 } else { x % 32 };
     let v = y % 32;
-    if u < 6 || u > 25 {
-        return match (u, v) {
-            (_, 0 | 2 | 29 | 31) | (0 | 31, _) => 3,
-            (_, 1 | 30) | (1 | 26, _) => 0,
-            (_, 3..=6) | (5 | 30, _) => 2,
+    let stone = (y + (u / 6 % 2) * 7) % 15;
+    match (u, v) {
+        (0 | 31, _) => 3,
+        (1 | 6 | 15 | 23, _) if stone > 0 => 0,
+        (5 | 14 | 22, _) => 2,
+        (2..=22, _) if stone == 0 => 2,
+        (2..=22, _) if stone == 1 && u < 15 => 0,
+        (24..=30, 2..=8 | 18..=24) => match (u, (v - 2) % 16) {
+            (_, 0 | 6) | (24 | 30, _) => 3,
+            (_, 1) | (25, _) => 0,
+            (27, 3) => 0,
+            _ => 2,
+        },
+        (26 | 28, _) => 3,
+        (27, _) => 0,
+        (29..=30, _) => 2,
+        _ => 1,
+    }
+}
+
+fn terrace(x: i32, y: i32) -> u8 {
+    let u = (x + 11) % 64;
+    let v = y % 32;
+    // Flower boxes rest on a single run of limestone.
+    if v >= 22 {
+        return match v {
+            22 | 25 | 31 => 3,
+            23 | 26 => 0,
+            _ if (x + (v / 3 % 2) * 7) % 15 == 0 => 3,
             _ => 1,
         };
     }
-    match v {
-        0 | 3 | 13 | 16 | 31 => 3,
-        1 | 14 | 17 => 0,
-        4..=12 if u % 4 == 0 => 3,
-        4..=12 => 2,
-        _ if v % 5 == 0 || (u + v / 5 * 6) % 12 == 0 => 2,
-        _ => 1,
+    let stem = |a: i32, b: i32| (u - a).abs() + (v - b).abs();
+    for (a, b) in [(6, 13), (16, 8), (22, 15), (33, 10), (43, 14), (53, 8), (60, 15)] {
+        if stem(a, b) <= 2 || stem(a + 1, b - 1) <= 1 {
+            return 0;
+        }
+        if stem(a, b) < 5 {
+            return 2;
+        }
+        if (u - a).abs() < 1 && (b..22).contains(&v) {
+            return 3;
+        }
     }
+    if v == 0 || v >= 19 || (u + v * 3) % 13 < 2 { 3 } else { 1 }
 }
 
 fn standard(x: i32, y: i32) -> u8 {

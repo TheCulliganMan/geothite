@@ -18,6 +18,12 @@ mod tests;
 
 type Exhibit = fn(&mut SurfaceMeshData, Vec3, Vec3);
 
+#[derive(Clone, Copy)]
+enum Drive {
+    Wind([f32; 2]),
+    Water([f32; 2]),
+}
+
 /// A model for an exact parcel, installed after its native drawing is identified.
 pub(super) struct Front {
     source: Source<'static>,
@@ -25,7 +31,7 @@ pub(super) struct Front {
     max_indices: usize,
     flues: &'static [[f32; 3]],
     kitchen: bool,
-    wind_axis: Option<[f32; 2]>,
+    drive: Option<Drive>,
     exhibit: Option<Exhibit>,
     // Center in model coordinates and radius in the dial's own source pixels.
     dial: Option<([f32; 3], f32)>,
@@ -44,7 +50,7 @@ impl Front {
             max_indices,
             flues: &[],
             kitchen: false,
-            wind_axis: None,
+            drive: None,
             exhibit: None,
             dial: None,
             kit: OnceLock::new(),
@@ -62,7 +68,12 @@ impl Front {
     }
 
     const fn wind_driven(mut self, center: [f32; 2]) -> Self {
-        self.wind_axis = Some(center);
+        self.drive = Some(Drive::Wind(center));
+        self
+    }
+
+    const fn water_driven(mut self, center: [f32; 2]) -> Self {
+        self.drive = Some(Drive::Water(center));
         self
     }
 
@@ -84,6 +95,36 @@ impl Front {
         snow: bool,
     ) -> bool {
         let Some(parts) = self.parts() else { return false };
+        let drive = match self.drive {
+            Some(Drive::Wind(center)) => Some(("WindRotor", center, 86_756.)),
+            Some(Drive::Water(center)) => Some(("WaterWheel", center, 86_757.)),
+            None => None,
+        };
+        if drive.is_some_and(|(part, _, _)| !parts.contains_key(part)) {
+            return false;
+        }
+        if !self.place_shell(out, parts, anchor, scale, snow, ["Street", "StreetSnow"]) {
+            return false;
+        }
+        if let Some((part, center, speed)) = drive {
+            axle(out, &parts[part], anchor, scale, center, speed);
+        }
+        if let Some(install) = self.exhibit {
+            install(out, anchor, scale);
+        }
+        true
+    }
+
+    /// Match the dial to its case before appending any part of a building.
+    pub(super) fn place_shell(
+        &self,
+        out: &mut SurfaceMeshData,
+        parts: &pieces::Collection,
+        anchor: Vec3,
+        scale: Vec3,
+        snow: bool,
+        names: [&str; 2],
+    ) -> bool {
         let dial = match self.dial {
             Some((center, radius)) => {
                 let Some(face) = parts.get("StreetDial") else { return false };
@@ -91,22 +132,8 @@ impl Front {
             }
             None => None,
         };
-        let turbine = match self.wind_axis {
-            Some(center) => {
-                let Some(rotor) = parts.get("WindRotor") else { return false };
-                Some((rotor, center))
-            }
-            None => None,
-        };
-        if !shell(out, parts, anchor, scale, snow, ["Street", "StreetSnow"]) {
+        if !shell(out, parts, anchor, scale, snow, names) {
             return false;
-        }
-        if let Some((rotor, center)) = turbine {
-            // The turbine rides the same gusts as Moorhead's mill sails.
-            axle(out, rotor, anchor, scale, center, 86_756.);
-        }
-        if let Some(install) = self.exhibit {
-            install(out, anchor, scale);
         }
         if let Some((face, at, radius)) = dial {
             housewares::dial(out, face, at, scale, Quat::IDENTITY, 0., radius);
@@ -249,7 +276,7 @@ impl LotReliefFit {
 }
 /// Pack an axle in vertical facade coordinates. Carrying the offset in
 /// source pixels keeps the shadows attached on sloping and adjacent lots.
-pub(super) fn axle(
+pub(in crate::mesh) fn axle(
     out: &mut SurfaceMeshData,
     rotor: &pieces::Piece,
     anchor: Vec3,
@@ -275,12 +302,17 @@ pub(super) fn append(
     paintings: &mut northstar::Paintings,
     snow: bool,
 ) -> bool {
-    if site.double || site.west_sign {
+    if site.double {
+        return false;
+    }
+    let home = dwellings::select(town, door, site);
+    // The two readable reels are built into the Game Corner. Other signed
+    // houses need the original placard and its full facade.
+    if site.west_sign && (town != "MnMinneapolis" || home.is_none()) {
         return false;
     }
     let canal = canal_fronts::select(town, door, site);
     let arcade = arcades::select(town, door, site);
-    let home = dwellings::select(town, door, site);
     let civic = civic::select(town, door, site);
     let standard = matches!(site.style, Style::Clinic | Style::Market)
         && (site.width, site.height, site.roof_rows, site.door) == (8, 8, 4, 2);
@@ -342,7 +374,11 @@ pub(super) fn append(
         model.fire(mesh, anchor, scale, Vec2::new(x, z), snow);
     } else if let Some(model) = home {
         model.fire(mesh, anchor, scale, Vec2::new(x, z), snow);
-        crate::mesh::atlas_houses::cabin_lawn(mesh, grid, rect, (town, door, site.door + 1), snow);
+        if matches!(town, "MnMinneapolis" | "MnStPaul") && site.width >= 8 {
+            crate::mesh::atlas_houses::shop_floor(mesh, grid, rect, site.door + 1, snow);
+        } else {
+            crate::mesh::atlas_houses::cabin_lawn(mesh, grid, rect, (town, door, site.door + 1), snow);
+        }
     }
     mark_authored_rect(mesh, grid, rect, "northstar/street-front");
     true

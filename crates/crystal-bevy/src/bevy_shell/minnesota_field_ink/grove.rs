@@ -68,66 +68,6 @@ pub(super) fn northwoods(source: &super::ResolvedRenderSource<'_>) -> Option<lan
     landscape::Light::for_time(&source.art_key.time_of_day)
 }
 
-pub(super) fn mixed_stand(
-    tile: &mut BattleTransitionTile,
-    [x, y]: [i32; 2],
-    light: landscape::Light,
-    snow: bool,
-) {
-    let (col, row) = (x.div_euclid(4), y.div_euclid(4));
-    let (u, v) = (x.rem_euclid(4) * 8, y.rem_euclid(4) * 8);
-    tile.palette = light.illuminate(if snow {
-        [
-            [246, 252, 255],
-            [203, 230, 243],
-            [70, 132, 138],
-            [33, 67, 87],
-        ]
-    } else {
-        [[255, 243, 204], [159, 210, 94], [53, 138, 87], [23, 74, 66]]
-    });
-    if snow { bare_woodland_floor(tile,x,y,true); } else { tile.indices.fill(2); }
-    let seed = landscape::variation(col, row);
-    // Two offset ranks, with a smaller silhouette in the gap behind them.
-    stamp(tile, [9 - u, 6 - v], &SPRUCE, 15, seed, [1, 2, 2, 3]);
-    for (i, (left, top)) in [(0, 0), (15, 0), (0, 15), (15, 15)].into_iter().enumerate() {
-        let pick = landscape::variation(2 * col + i as i32 % 2, 2 * row + i as i32 / 2);
-        use crystal_core::northstar::lake_groves::{Crown,mixed_pick};
-        let (tree, inks) = match mixed_pick(col,row,i) {
-            Crown::Birch => (&BIRCH, [0, 1, 2, 3]),
-            Crown::WhitePine => (&WHITE_PINE, [1, 1, 2, 3]),
-            _ => (&SPRUCE, [1, 2, 2, 3]),
-        };
-        let size = 15 + (pick % 3) as i32;
-        let dx = ((pick / 4) % (18 - size) as usize) as i32;
-        stamp(
-            tile,
-            [left + dx - u, top + 17 - size - v],
-            season_tree(tree, snow),
-            size,
-            pick,
-            inks,
-        );
-    }
-    // Ferns along the roots, with occasional light-catching fiddleheads.
-    if seed % 4 != 0 {
-        let side = if seed & 8 == 0 { 2 } else { 12 };
-        for (dx, dy, ink) in [
-            (0, 1, 3),
-            (1, 2, 1),
-            (2, 3, 3),
-            (2, 1, 1),
-            (3, 2, 1),
-            (4, 1, 0),
-        ] {
-            let (a, b) = (side + dx - u, 27 + dy - v);
-            if (0..8).contains(&a) && (0..8).contains(&b) {
-                tile.indices[(b * 8 + a) as usize] = ink;
-            }
-        }
-    }
-}
-
 const OAK: Tree = [
     b"......3333......",
     b"....33111133....",

@@ -21,9 +21,10 @@ pub fn outdoor_landmark(map:&str,bank:&str,x:i32,y:i32,block:u16,row:usize,col:u
     if row>=4||col>=4||row!=y.rem_euclid(4)as usize||col!=x.rem_euclid(4)as usize{return false;}
     let recipe:[u16;16]=match(map,bank){
         ("MnR01C00R00","mn_outdoor_johto_stairs") if (88..100).contains(&x)&&(8..24).contains(&y)=>{
-            let b=[0xb5,0xb0,0xb0,0xb1,0xa6,0xa5,0xa5,0xa6,0xb2,0xb0,0xb5,0x8e][((y-8)/4*3+(x-88)/4)as usize];
+            let b=[0xb5,0xb0,0xb0,0xb1,0xa6,0xa5,0xa5,0xa6,0xb2,0xb0,0x91,0x8e][((y-8)/4*3+(x-88)/4)as usize];
             if b!=block{return false;}
             match block{
+                0x91=>[0xf9,0xfb,0xfb,0xfb,0xf9,0xfb,0xf4,0xf3,0xf9,0xfb,0xf8,0xf7,0xf9,0xfa,0xf6,0xf5],
                 0x8e=>[0xe5,0xe4,0xd5,0xd4,0xe3,0xe2,0xd3,0xd2,0xe1,0xe0,0xd1,0xd0,0xd7,0xd6,0xcd,0xcc],
                 0xa5=>[0xcb,0xc9,0xcb,0xca,0xc8,0x9f,0xc8,0x9f,0xc8,0x9f,0xc8,0x9f,0x9e,0x9d,0x9e,0x9d],
                 0xa6=>[0xcb,0xca,0xcb,0xc9,0xc8,0x9f,0xc8,0x9f,0xc8,0x9f,0xc8,0x9f,0x9e,0x9d,0x9e,0x9d],
@@ -171,28 +172,20 @@ impl FishingPier {
 /// Identify the complete causeway panels, including their path or water
 /// underlay. Only the individual post glyphs are themselves physical timber.
 pub fn causeway_panel(map: &str, bank: &str, x: i32, y: i32, block: u16, glyph: u16) -> bool {
-    let (left, right, north, south) = match (map, bank) {
-        ("MnR03C00R00", "mn_outdoor_headwaters_stairs") => (9, 12, 13, 15),
-        ("MnR03C00R01", "mn_headwaters") => (14, 17, 2, 4),
-        ("MnR06C00R01", "mn_headwaters") => (13, 18, 8, 10),
-        ("MnR07C00R00", "mn_outdoor_headwaters_stairs") => (12, 21, 18, 19),
-        ("MnR07C00R01", "mn_headwaters") => (13, 21, 9, 11),
-        _ => return false,
-    };
-    if !(left..=right).contains(&x.div_euclid(4)) {
+    let Some(span) = super::trestles::Span::on(map, bank) else { return false };
+    // Only the headwaters banks have a separate strip of open water
+    // immediately below the posts.
+    if !matches!(bank, "mn_headwaters" | "mn_outdoor_headwaters_stairs") {
         return false;
     }
-    let row = y.div_euclid(4);
-    let line = y.rem_euclid(4);
-    if row == south + 1 && block == 0x80 {
-        return glyph == if line == 0 { 0x21 } else { 0x14 };
+    if block == 0x80 {
+        let [west, top] = span.corner;
+        let south = top + span.depth;
+        return (west..west + 4 * span.sections).contains(&x)
+            && (south..south + 4).contains(&y)
+            && glyph == if y == south { 0x21 } else { 0x14 };
     }
-    if !((row == north && block == 0x82) || (row == south && block == 0x81)) {
-        return false;
-    }
-    north_timber_recipe(NorthTimber::PostCap, block).is_some_and(|panel| {
-        u16::from(panel[(line * 4 + x.rem_euclid(4)) as usize]) == glyph
-    })
+    matches!(block, 0x81 | 0x82) && span.matches(x, y, block, glyph)
 }
 
 /// Select a single authored timber cell without including nearby water or paths.
@@ -294,6 +287,12 @@ fn cedar_gate_never_claims_warp_carpet_or_other_houses() {
 /// not an unrelated byte-matching boundary stake or canonical forest donor.
 /// Coordinates are source-local 8px glyphs (not movement cells).
 pub fn causeway_native_source(map:&str,bank:&str,x:i32,y:i32,block:u16,glyph:u16)->bool {
+    if matches!(block, 1 | 0x81 | 0x82 | 0xcf | 0xd1 | 0xd2 | 0xd6 | 0xd7)
+        && super::trestles::Span::on(map, bank).is_some_and(|span| span.matches(x, y, block, glyph))
+        || super::trestles::return_rail(map, bank, x, y, block, glyph)
+    {
+        return true;
+    }
     let i=(y.rem_euclid(4)*4+x.rem_euclid(4)) as usize;
     let recipe=match (map,bank) {
         // Preserve both halves of the Young Mississippi boardwalk.
@@ -341,30 +340,6 @@ fn causeway_receipt_claims_only_exact_native_glyphs() {
     assert!(!a("MnR20C00R01","mn_winter_tamarack",80,86,0x81,32));
 }
 
-/// Native Minneapolis closed backdrop roof groups. The raw $05 is a WALL
-/// collision donor, not a forest inside these four verified compounds.
-pub const METRO_ROOF_LOTS:[(i32,i32,i32,i32);4]=[(6,0,9,3),(22,0,26,3),(26,0,31,2),(36,0,40,3)];
-pub const METRO_ROOF_DRAWING:[u8;16]=[30,31,30,31,19,21,19,21,19,21,19,21,62,63,62,63];
-pub fn metro_roof_lot(x:i32,y:i32)->Option<(i32,i32,i32,i32)> {
-    METRO_ROOF_LOTS.into_iter().find(|&(l,t,r,b)|(l..r).contains(&x)&&(t..b).contains(&y))
-}
-pub fn metro_roof_source(map:&str,bank:&str,x:i32,y:i32,block:u16,glyph:u16)->bool {
-    map=="MnMinneapolis"&&bank=="mn_minneapolis_city"&&block==5&&metro_roof_lot(x.div_euclid(4),y.div_euclid(4)).is_some()
-        &&u16::from(METRO_ROOF_DRAWING[(y.rem_euclid(4)*4+x.rem_euclid(4))as usize])==glyph
-}
-#[cfg(test)]
-#[test]
-fn four_metro_roofs_own_only_actual_blocked_drawing() {
-    let mut count=0;
-    for y in 0..128 {for x in 0..160 {
-        let g=METRO_ROOF_DRAWING[(y%4*4+x%4)as usize];
-        if metro_roof_source("MnMinneapolis","mn_minneapolis_city",x,y,5,g.into()) {count+=1;}
-        assert!(!metro_roof_source("MnMinneapolis","mn_minneapolis_city",x,y,5,255));
-    }}
-    assert_eq!(count,688);
-    assert!(!metro_roof_source("MnMinneapolis","mn_minneapolis_city",23,0,5,31));
-    assert!(!metro_roof_source("MnStPaul","mn_minneapolis_city",24,0,5,30));
-}
 
 
 // Three native Winona canal boulder platforms at block column 13, rows

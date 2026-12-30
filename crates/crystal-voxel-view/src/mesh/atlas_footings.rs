@@ -124,6 +124,60 @@ pub(super) fn contact(
     }
 }
 
+/// The exposed bed is sheltered by the shop, even in winter. Set warm
+/// stone alternating with blue-gray, with a brass strip at the actual door.
+pub(super) fn terrazzo(
+    out: &mut SurfaceMeshData,
+    [west, east, back, front]: [f32; 4],
+    door: f32,
+    [u, v]: [f32; 2],
+) {
+    let (x0, x1) = (west + 0.224 * u, east - 0.224 * u);
+    let (z0, z1) = (back + 0.224 * v, front - 0.224 * v);
+    let mut slab = |a, b, n, s, height, [r, g, b0]: [f32; 3]| {
+        let y = height * v;
+        append_quad_colors(
+            out,
+            [[a, y, n], [a, y, s], [b, y, s], [b, y, n]],
+            [0., 1., 0.],
+            [ATLAS_PAINT_UV; 4],
+            [[r * 0.87, g * 0.87, b0 * 0.87, 1.], [r, g, b0, 1.],
+             [r, g, b0, 1.], [r * 0.94, g * 0.94, b0 * 0.94, 1.]],
+        );
+    };
+    slab(x0, x1, z0, z1, 0.11, [0.13, 0.11, 0.12]);
+    let (a, b) = (x0 + 0.22 * u, x1 - 0.22 * u);
+    let (n, s) = (z0 + 0.22 * v, z1 - 0.22 * v);
+    let columns = ((b - a) / u * 1.31).round().max(2.) as usize;
+    let rows = ((s - n) / v * 1.31).round().max(2.) as usize;
+    let dx = (b - a) / columns as f32;
+    let dz = (s - n) / rows as f32;
+    for j in 0..rows {
+        for i in 0..columns {
+            let x = a + dx * i as f32;
+            let z = n + dz * j as f32;
+            let color = match (i + j) % 2 {
+                0 => [0.46, 0.36, 0.24],
+                _ => [0.225, 0.245, 0.225],
+            };
+            slab(x, x + dx * 0.982, z, z + dz * 0.982, 0.143, color);
+        }
+    }
+    let brass = [0.77, 0.48, 0.17];
+    for x in [x0 + 0.079 * u, x1 - 0.146 * u] {
+        slab(x, x + 0.067 * u, z0, z1, 0.146, brass);
+    }
+    for z in [z0 + 0.079 * v, z1 - 0.146 * v] {
+        slab(x0 + 0.146 * u, x1 - 0.146 * u, z, z + 0.067 * v, 0.146, brass);
+    }
+    let x = door.clamp(x0 + 0.92 * u, x1 - 0.92 * u);
+    slab(x - 0.88 * u, x + 0.88 * u, z1 - 0.89 * v, z1, 0.16, [0.035, 0.115, 0.116]);
+    for j in -3..=3 {
+        let t = x + j as f32 * u * 0.21;
+        slab(t - 0.026 * u, t + 0.026 * u, z1 - 0.81 * v, z1 - 0.13 * v, 0.18, brass);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

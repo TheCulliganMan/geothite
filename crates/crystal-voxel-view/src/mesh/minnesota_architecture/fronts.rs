@@ -14,16 +14,6 @@ use super::{
 
 const GLASS: Paint = [0.055, 0.244, 0.325];
 
-impl Facade {
-    pub(super) fn book_arcade(self, town: &str) -> bool {
-        town == "MnStPaul"
-            && self.style == Civic
-            && self.width == 12
-            && self.height == 12
-            && self.door == 4
-    }
-}
-
 pub(super) fn finish(
     house: &mut Structure<'_>,
     site: Facade,
@@ -31,10 +21,6 @@ pub(super) fn finish(
     town: &str,
     door: [i32; 2],
 ) {
-    if site.book_arcade(town) {
-        house.reading_room(street);
-        return;
-    }
     let upper = town == "MnMinneapolis"
         && matches!(site.style, Civic | Mill)
         && mills::finish(house, site, street, door);
@@ -75,87 +61,6 @@ pub(super) fn finish(
 }
 
 impl Structure<'_> {
-    // The two book arcades have an off-centre painted book above the
-    // entrance. Leave its entire two-storey panel open behind the arch.
-    fn reading_room(&mut self, street: Elevation) {
-        let back = street.setback;
-        let sill = street.wall * 0.5;
-        let piers = [0.43, 3.32, 6.68, 9.12, 11.57];
-        for x in piers {
-            self.block([x - 0.13, x + 0.13], [0., sill], [0.13, back], CREAM);
-            for y in [0., 2.16] {
-                self.block([x - 0.23, x + 0.23], [y, y + 0.24], [0.065, back], STONE);
-                self.block(
-                    [x - 0.21, x + 0.21],
-                    [y + 0.24, y + 0.31],
-                    [0.084, back],
-                    SPRUCE,
-                );
-            }
-        }
-        for (bay, pair) in piers.windows(2).enumerate() {
-            let mid = (pair[0] + pair[1]) * 0.5;
-            let r = (pair[1] - pair[0]) * 0.5;
-            let entry = bay == 1;
-            if !entry {
-                self.oriel(mid, r - 0.21, 2.18, back, SPRUCE, GOLD);
-            }
-            let point = |i: usize, offset: f32, d: f32| {
-                let (s, c) = (i as f32 * PI / 12.).sin_cos();
-                let rise = if entry { 1.63 } else { 1.12 };
-                [mid + c * (r + offset), 2.47 + s * (rise + offset), d]
-            };
-            for i in 0..12 {
-                let a = point(i, -0.14, 0.10);
-                let b = point(i + 1, -0.14, 0.10);
-                self.panel(
-                    [a, point(i, 0.1, 0.10), point(i + 1, 0.1, 0.10), b],
-                    if i == 5 || i == 6 {
-                        GOLD
-                    } else if i % 2 == 0 {
-                        CREAM
-                    } else {
-                        STONE
-                    },
-                );
-                self.panel(
-                    [a, b, point(i + 1, -0.14, 0.56), point(i, -0.14, 0.56)],
-                    CREAM,
-                );
-            }
-        }
-        // Tall, paired lights above projecting copper ledges.
-        for x in [2., 6., 10.] {
-            self.block(
-                [x - 1.83, x + 1.83],
-                [sill + 0.09, street.wall],
-                [0.39, back + 0.01],
-                SPRUCE,
-            );
-            for pane in [x - 0.84, x + 0.84] {
-                self.window(pane, 0.73, [sill + 0.53, street.wall - 0.27], 0.48, STONE);
-            }
-            self.block(
-                [x - 1.94, x + 1.94],
-                [sill + 0.14, sill + 0.37],
-                [0.038, 0.50],
-                COPPER,
-            );
-            self.block(
-                [x - 1.84, x + 1.84],
-                [sill + 0.11, sill + 0.18],
-                [0.02, 0.28],
-                GOLD,
-            );
-        }
-        self.block(
-            [0.15, 11.85],
-            [sill - 0.08, sill + 0.11],
-            [0.04, back],
-            CREAM,
-        );
-    }
-
     // A double-height glazed lobby wraps around the actual gym sign. The
     // short halls have one bank of glass, the taller arenas have two.
     fn arena(&mut self, site: Facade, street: Elevation, town: &str) {

@@ -40,7 +40,7 @@ const PARQUET: [&str; 2] = ["herringbone"; 2];
 
 type Drawing<const W: usize> = [[&'static str; W]; 8];
 
-fn paint<const W: usize>(
+pub(super) fn paint<const W: usize>(
     art: &'static Collection,
     room: &mut Interior,
     palette: &str,

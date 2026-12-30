@@ -6,6 +6,48 @@ use super::{Facade, Front, Style};
 use crate::model_storage::include_model;
 use crate::regional_mesh::residents;
 
+static RETURNS: Front = Front::new(
+    include_model!("models/northstar_furnishings/lostparcel.glb"),
+    [96., 64.],
+)
+.heated(&[[82., 49., 58.342]]);
+
+static SUPPER: Front = Front::new(
+    include_model!("models/northstar_furnishings/souphouse.glb"),
+    [96., 64.],
+)
+.heated(&[[13.482, 37.653, 66.272]]);
+
+static PLAYER: Front = Front::new(
+    include_model!("models/northstar_furnishings/upright.glb"),
+    [160., 64.],
+)
+.heated(&[[142.762, 35.945, 60.38]]);
+
+static MILLINER: Front = Front::new(
+    include_model!("models/northstar_furnishings/feltbrim.glb"),
+    [128., 64.],
+)
+.heated(&[[115.04, 39.143, 63.228]]);
+
+static SODA_WORKS: Front = Front::new(
+    include_model!("models/northstar_furnishings/sodaworks.glb"),
+    [64., 64.],
+)
+.heated(&[[52., 48.72, 60.33]]);
+
+static LAMP_REPAIR: Front = Front::new(
+    include_model!("models/northstar_furnishings/pitlamp.glb"),
+    [64., 64.],
+);
+
+static FLOUR_MILL: Front = Front::new(
+    include_model!("models/northstar_furnishings/flourmill.glb"),
+    [96., 128.],
+)
+.water_driven([30., 22.])
+.heated(&[[14.299, 89.16, 98.535]]);
+
 static HEARTBEAT: Front = Front::new(
     include_model!("models/northstar_furnishings/heartbeat.glb"),
     [96., 64.],
@@ -136,6 +178,13 @@ pub(super) fn select(town: &str, door: [i32; 2], site: Facade) -> Option<&'stati
         ("MnGrandRapids", [21, 23], (Style::Mill, 12, 8, 4, 2)) => Some(&DEPOT),
         ("MnMankato", [10, 11], (Style::Gym, 12, 8, 4, 4)) => Some(&ARENA),
         ("MnMankato", [32, 11], (Style::Gym, 12, 8, 4, 4)) => Some(&CAMPUS_HALL),
+        ("MnMinneapolis", [15, 3], (Style::Mill, 12, 8, 4, 6)) => Some(&RETURNS),
+        ("MnMinneapolis", [47, 3], (Style::Mill, 12, 8, 4, 6)) => Some(&SUPPER),
+        ("MnMinneapolis", [53, 3], (Style::Mill, 20, 8, 4, 2)) => Some(&PLAYER),
+        ("MnMinneapolis", [77, 3], (Style::Mill, 16, 8, 4, 10)) => Some(&MILLINER),
+        ("MnMinneapolis", [44, 43], (Style::Timber, 8, 8, 4, 4)) => Some(&SODA_WORKS),
+        ("MnMinneapolis", [56, 43], (Style::Timber, 8, 8, 4, 4)) => Some(&LAMP_REPAIR),
+        ("MnMinneapolis", [46, 35], (Style::Mill, 12, 16, 4, 8)) => Some(&FLOUR_MILL),
         ("MnMinneapolis", [64, 33], (Style::Gym, 12, 12, 4, 4)) => Some(&CURRENT_GYM),
         ("MnRochester", [7, 7], (Style::Timber, 8, 8, 4, 2)) => Some(&CLERK_HOUSE),
         ("MnStPaul", [46, 39], (Style::Civic, 16, 12, 4, 4)) => Some(&TOOL_LENDING),

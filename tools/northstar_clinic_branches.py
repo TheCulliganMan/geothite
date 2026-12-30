@@ -170,6 +170,40 @@ def sawteeth(m,*,sheet=None,brick=None):
     b.box(32.,32.,h+.527,59.992,57.911,1.173,brick[2])
 
 
+def berry_bins(m):
+    """The outdoor berry counter under the clinic's west window."""
+    b,s,c=m.body,m.s,m.c
+    for x in (6.572,26.119):
+        b.eased((x,4.535,8.717),(1.082,1.12,17.428),.152,c.oak[2])
+        b.eased((x,4.535,1.044),(1.724,1.68,2.077),.273,m.grey[3])
+    for j in range(7):
+        x=7.317+3.013*j
+        paint=c.juniper[4] if j%2==0 else c.ivory[5]
+        b.prism([(x-1.51,.596,16.733),(x+1.51,.596,16.733),
+                 (x+1.51,7.698,20.622),(x-1.51,7.698,20.622)],(0,0,.48),paint)
+        b.front((x,.846,16.178),(3.031,.746,2.165),.783,paint,3)
+    s.prism([(5.73,.526,17.129),(26.95,.526,17.129),
+             (26.95,7.749,21.018),(5.73,7.749,21.018)],(0,0,1.19),m.snow[5])
+    b.eased((16.372,4.043,2.214),(17.936,5.86,4.163),.283,c.oak[2])
+    for j in range(6):
+        b.box(8.924+2.984*j,1.031,2.233,2.817,.451,3.841,c.oak[3+j%2])
+    for row in range(2):
+        y,z=2.407+row*3.145,4.646+row*2.078
+        b.eased((16.372,y,z-.395),(18.357,3.256,1.21),.226,c.oak[4])
+        b.box(16.372,y-1.486,z+.24,18.197,.485,1.132,c.oak[3])
+        for col,palette in enumerate((c.red,c.sky,c.sun)):
+            x=10.439+5.942*col
+            b.box(x+2.904,y,z+.25,.472,3.19,1.65,c.oak[5])
+            for i in range(5):
+                u=x+(i%3-1)*1.825+(i//3)*.875
+                v=y-.25+.99*(i//3)
+                h=z+.49+.872*(i//3)
+                b.lathe((u,v,h),[(-.686,.41,palette[2]),(-.189,.913,palette[3]),
+                                (.378,.861,palette[4]),(.81,.436,palette[5]),
+                                (.76,.19,c.leaf[3])],7)
+                b.bore((u,v,h+.689),(u+.344,v+.133,h+1.212),.27,c.leaf[4],5,.059)
+
+
 def mill(m):
     b,s,c=m.body,m.s,m.c
     m.house(m.brick,m.grey,m.grey,seed=137,crown=m.tin,arched=False)
@@ -194,7 +228,7 @@ def mill(m):
     b.eased((40.,6.363,25.164),(24.611,11.692,1.187),.571,m.red[4])
     s.eased((40.,6.377,26.018),(24.77,11.732,1.374),.631,m.snow[5])
     m.planter(55.521,4.481,6.784,m.pale)
-    m.bench(16.448,19.527,4.186,c.ash)
+    berry_bins(m)
     sawteeth(m)
     m.escutcheon(32.,2.754,39.362,8.457,pulse=True)
     for side in (-1,1):

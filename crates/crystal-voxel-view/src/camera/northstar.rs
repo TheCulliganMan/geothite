@@ -25,6 +25,52 @@ fn waterfront(frame: &VisualWorldFrame, foot: Vec2) -> f32 {
     smooth((12. - distance) / 9.)
 }
 
+// From the north trail, the Glacier Line is taller than the distance to
+// the player. Lift the eye before the bridge cuts across the walking line.
+// The reverse orbit from town needs the same clearance. Work from the
+// interpolated foot, keep the chosen yaw and ease out on either side.
+pub(super) fn crossing(
+    pose: &mut VoxelCameraPose,
+    controls: VoxelCameraControls,
+    frame: &VisualWorldFrame,
+    foot: Vec2,
+) -> f32 {
+    let rail = match frame.map_id.as_ref() {
+        "MnR19C00R01" => 12.75,
+        "MnDetroitLakes" => 0.75,
+        _ => return 0.,
+    };
+    if controls.first_person || frame.tile_size.min_element() <= 0. {
+        return 0.;
+    }
+    let mid = frame.grid_origin.as_vec2() + frame.grid_size.as_vec2() * 0.5;
+    let local = (foot - frame.center) * Vec2::new(1., -1.) / frame.tile_size;
+    let player = (mid + local) * 0.5;
+    let offset = pose.eye - pose.target;
+    let heading = Vec3::new(offset.x, 0., offset.z).normalize_or_zero();
+    let gap = rail - player.y;
+    let facing = smooth((heading.z * gap.signum() - 0.12) / 0.68);
+    let approach = smooth((9.5 - gap.abs()) / 5.0);
+    let width = smooth((10.0 - (player.x - 26.).abs()) / 5.);
+    let manual = smooth((controls.pitch_degrees - 5.) / 18.);
+    let lift = facing * approach * width * manual;
+    if lift <= 0. {
+        return 0.;
+    }
+    let pitch = offset.y.atan2(offset.x.hypot(offset.z));
+    let clearance = 72.0_f32.to_radians();
+    let angle = pitch + (clearance - pitch).max(0.) * lift;
+    // In exploration view, frame both landings. At the near zooms keep
+    // the player centered and lift just enough to clear the truss.
+    let wide = smooth((1. - controls.zoom_step) / 0.25);
+    let crossing = wide * lift;
+    let lead = lift + 4.85 * crossing;
+    pose.target.z += gap.signum() * frame.tile_size.y * lead;
+    let distance = offset.length() * (1. + 0.21 * crossing);
+    pose.eye = pose.target + (heading * angle.cos() + Vec3::Y * angle.sin()) * distance;
+    crossing
+}
+
 // Return the aim offset as a fraction of the eye-to-pivot distance.
 // Keep the walking line in the lower-middle image, not at the bottom of
 // a sky-heavy vista. The native zoom remains the actual framing scale.

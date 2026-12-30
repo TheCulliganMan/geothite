@@ -5,6 +5,8 @@ use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
 use std::{collections::HashMap, f32::consts::TAU};
 #[path = "park_parterre.rs"]
 mod park_parterre;
+#[path = "park_garden.rs"]
+pub(super) mod park_garden;
 #[path = "park_hedge_model.rs"]
 mod park_hedge_model;
 #[path = "farm_props.rs"]
@@ -54,6 +56,16 @@ fn park_walk_source(s: &VisualTileSource) -> bool {
 fn park_dressed_walk(s:&VisualTileSource)->bool{
     if park_walk_source(s){return true;}
     if !park_source(s)||s.subtile_column>=4||s.subtile_row>=4{return false;}
+    // Original notices use three limestone quadrants around the board.
+    if matches!(s.metatile_id, 0x15 | 0x17) {
+        let (x, y) = (s.subtile_column, s.subtile_row);
+        if (s.metatile_id == 0x15 && x < 2 && y < 2)
+            || (s.metatile_id == 0x17 && x >= 2 && y >= 2)
+        {
+            return false;
+        }
+        return s.tile_index == [0, 22, 6, 0][usize::from((x % 2) + 2 * (y % 2))];
+    }
     let y=match s.metatile_id {0x40 if s.subtile_row>=2=>s.subtile_row-2,0x43 if s.subtile_row<2=>s.subtile_row,_=>return false};
     let art:[u16;8]=[0,22,0,22,6,0,6,0];s.tile_index==art[usize::from(y)*4+usize::from(s.subtile_column)]
 }
@@ -85,6 +97,7 @@ pub(super) fn formal_lawn_source(s:&VisualTileSource)->bool {
         0x68=>([2,2,1,1,2,2,2,1,2,2,1,1,2,2,2,1],0xffff),
         0x69=>([2,2,2,2,2,2,2,2,1,2,2,1,1,1,1,1],0xffff),
         0x6c=>([1,2,2,2,1,2,2,2,1,1,2,2,1,1,2,2],0xffff),
+        0x73 => ([2; 16], 0xff33),
         _=>return false,
     };
     let i=usize::from(s.subtile_row)*4+usize::from(s.subtile_column);
@@ -287,7 +300,13 @@ pub(super) fn park_board(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow
     }
 }
 
-fn ellipsoid(mesh: &mut SurfaceMeshData, center: Vec3, radius: Vec3, color: [f32; 4], n: usize) {
+pub(super) fn ellipsoid(
+    mesh: &mut SurfaceMeshData,
+    center: Vec3,
+    radius: Vec3,
+    color: [f32; 4],
+    n: usize,
+) {
     let rows = if n >= 12 { 10 } else { 6 };
     let p = |row: usize, col: usize| {
         let v = std::f32::consts::PI * (row as f32 / rows as f32);
@@ -1028,6 +1047,13 @@ pub(super) fn append(
     }
     for (p, i) in ordered(&park) {
         let source = &cells[i].source;
+        if free(i, claimed)
+            && mesh.authored_cells[i].is_none()
+            && park_garden::append(mesh, frame, source, g, p, i)
+        {
+            claimed[i] = true;
+            continue;
+        }
         // Each end of the bridge shares a block with the ornamental
         // railing. Both rows of the authenticated FLOOR half are dressed
         // stone, including the edge with the original drawing priority.

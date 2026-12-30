@@ -285,7 +285,10 @@ pub fn shape_for_source(source: &VisualTileSource) -> CellShape {
         && crystal_render_api::shiner_shore::bank_phase(source.metatile_id,source.subtile_column,source.subtile_row,source.tile_index) {
         return CellShape::ShoreBand;
     }
-    if crate::minnesota::rapids(source) || crate::minnesota::kettle_channel(source) {
+    if crate::minnesota::rapids(source)
+        || crate::minnesota::kettle_channel(source)
+        || crate::mesh::north_shore_life::source(source)
+    {
         return CellShape::Water;
     }
     if source.tileset_id.starts_with("mn_")
@@ -884,6 +887,15 @@ pub fn shape_for_source(source: &VisualTileSource) -> CellShape {
 /// interiors reuse an atlas for unrelated objects (notably Game Corners and
 /// Vermilion Gym), so tileset identity alone is not sufficient evidence.
 pub(crate) fn shape_for_source_on_map(map_id: &str, source: &VisualTileSource) -> CellShape {
+    // The passenger hall has a one-square wall. The third gate course
+    // belongs to the boards beneath the window and the north threshold.
+    if map_id == "MnR19DetroitGate"
+        && source.tileset_id.as_ref() == "gate"
+        && matches!(source.metatile_id, 0x02 | 0x04)
+        && source.subtile_row == 2
+    {
+        return CellShape::Flat;
+    }
     if crate::mesh::winona_field_station::dry_source(map_id, source) {
         return CellShape::Flat;
     }

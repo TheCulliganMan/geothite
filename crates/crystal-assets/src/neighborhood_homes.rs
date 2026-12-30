@@ -296,6 +296,7 @@ impl GameDataSet {
                         sprite: lot.sprite,
                         layout: interiors::layout(lot.name),
                         guest: lot.guest,
+                        exhibits: &[],
                     },
                     landing,
                 )?;

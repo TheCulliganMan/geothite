@@ -1,0 +1,87 @@
+//! Deck surfaces and the returns at the Minnesota Valley crossing.
+//! A section includes one 32-pixel length from rail to rail. The fascia
+//! beyond the southern rail stays part of the water, even in winter.
+
+/// One east-west bridge identified by its original metatile rectangle.
+#[derive(Clone, Copy, Debug)]
+pub struct Span {
+    /// Owner in a connected view.
+    pub map: &'static str,
+    sheet: &'static str,
+    /// Left and top in 8-pixel source cells.
+    pub corner: [i32; 2],
+    /// Number of 32-pixel sections from bank to bank.
+    pub sections: i32,
+    /// Depth including the two outer rails in 8-pixel source cells.
+    pub depth: i32,
+}
+
+const fn span(
+    map: &'static str,
+    sheet: &'static str,
+    x: i32,
+    y: i32,
+    sections: i32,
+    rows: i32,
+) -> Span {
+    Span { map, sheet, corner: [4 * x, 4 * y], sections, depth: 4 * rows }
+}
+
+const SPANS: &[Span] = &[
+    span("MnR03C00R00", "mn_outdoor_headwaters_stairs", 9, 13, 4, 3),
+    span("MnR03C00R01", "mn_headwaters", 14, 2, 4, 3),
+    span("MnR06C00R01", "mn_headwaters", 13, 8, 6, 3),
+    span("MnR07C00R00", "mn_outdoor_headwaters_stairs", 12, 18, 10, 2),
+    span("MnR07C00R01", "mn_headwaters", 13, 9, 9, 3),
+    span("MnR09C00R00", "mn_winter_iron_range", 12, 21, 3, 2),
+    span("MnR20C01R00", "mn_tamarack_thaw", 13, 17, 5, 2),
+];
+
+impl Span {
+    /// The original bridge on this map, if present.
+    pub fn on(map: &str, sheet: &str) -> Option<Self> {
+        SPANS.iter().find(|s| s.map == map && s.sheet == sheet).copied()
+    }
+
+    /// Match the address, block and glyph together. The Pine Country
+    /// gravel bed has three distinct drawings along its walking course.
+    pub fn matches(self, x: i32, y: i32, block: u16, glyph: u16) -> bool {
+        let col = (x - self.corner[0]).div_euclid(4);
+        let row = y - self.corner[1];
+        if !(0..self.sections).contains(&col) || !(0..self.depth).contains(&row) {
+            return false;
+        }
+        let east = self.map == "MnR20C01R00";
+        if row < 4 {
+            let head = if east && col == 0 { 0xd7 } else { 0x82 };
+            return block == head && glyph == [0x20, 0x30, 6, 6][row as usize];
+        }
+        if row >= self.depth - 4 {
+            let foot = if east { 0xd6 } else { 0x81 };
+            return block == foot && glyph == [6, 6, 0x20, 0x30][(row % 4) as usize];
+        }
+        if self.map != "MnR06C00R01" {
+            return block == 1 && glyph == 6;
+        }
+        let course = [0xd1, 0xcf, 0xd1, 0xd1, 0xcf, 0xd2][col as usize];
+        let phase = (row % 4) * 4 + x.rem_euclid(4);
+        block == course && glyph == match (course, phase) {
+            (0xcf, 0 | 14) | (0xd1, 1 | 10) | (0xd2, 2 | 8 | 15) => 0x3c,
+            (0xcf, 2) | (0xd1, 12) | (0xd2, 5) => 0xe4,
+            (0xcf, 9) | (0xd1, 7) | (0xd2, 11) => 0xe3,
+            _ => 0xe5,
+        }
+    }
+}
+
+/// The two blocked columns occupied by a return rail. The neighboring
+/// walking lane is deliberately excluded from the vertical drawing.
+pub fn return_rail(map: &str, sheet: &str, x: i32, y: i32, block: u16, glyph: u16) -> bool {
+    let edge = match (map, sheet, block, x, y) {
+        ("MnR03C00R00", "mn_outdoor_headwaters_stairs", 0x44, 52 | 53, 60..=67) => 52,
+        ("MnR03C00R01", "mn_headwaters", 0x46, 54 | 55, 4..=11 | 20..=27) => 55,
+        ("MnR03C00R01", "mn_headwaters", 0x44, 72 | 73, 20..=27) => 72,
+        _ => return false,
+    };
+    glyph == if x == edge { 0x4a } else { 6 }
+}

@@ -1,14 +1,15 @@
-"""Nelson farmstead on Route 1. Three fixed sash windows below the working loft."""
+"""Nelson farmstead on Route 1, with a working loft above the cider press."""
 from math import cos, pi, sin, tau
 from pathlib import Path
 import sys
 
+import bpy
 from mathutils import Matrix, Vector
 
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from northstar_art import MODELS, bead, begin, export, ray, stalk
-from northstar_housewares import HousePaint, Joinery, X, Y, Z, cup, jars, room_studio
+from northstar_art import MODELS, SOURCE, bead, begin, export, ray, stalk
+from northstar_housewares import HousePaint, Joinery, X, Y, Z
 
 
 scene,source,studio=begin("Nelson farm • Route 1")
@@ -17,7 +18,6 @@ c=HousePaint()
 from math import atan2
 from northstar_farmstead import Farm, bale, brace, star, yard_grass
 from northstar_navigation import rotate
-from northstar_yard import exhibit
 
 
 farm=Farm(c)
@@ -111,6 +111,8 @@ def sides(b,ice):
                 b.box(x,-2.736,34.977,.844,.627,.732,trim[3])
         else:
             for x in (-17.777,0,17.777):
+                if j == 0 and x > 0:
+                    continue
                 sash(b,x,-.447,20.833,10.133,12.117)
                 ice.eased((x,-2.136,28.325),(13.272,2.898,.982),.433,snow[6],n=2)
                 ice.eased((x,-2.981,14.637),(12.478,1.738,.632),.341,snow[5],n=2)
@@ -449,8 +451,9 @@ def cart(b,ice):
 
 
 def enclosure(b,ice):
-    # A continuous low fence borders the same impassable farm plot.
     for i in range(8):
+        if i == 4:
+            continue
         x=-43.871+12.496*i
         z=9.752+.323*sin(i*4.472)
         b.eased((x,-51.714,z*.5),(2.084,2.127,z),.22,c.walnut[3+i%2],n=1)
@@ -458,16 +461,50 @@ def enclosure(b,ice):
         ice.eased((x,-51.715,z+.591),(2.72,2.748,1.128),.587,snow[6],n=3)
         for j in range(2):
             zrail=3.341+4.117*j
-            if i<7:
+            if i not in (3,7):
                 b.eased((x+6.245,-52.861,zrail),(12.374,1.117,1.873),.132,c.oak[3+j],n=1)
                 ice.eased((x+6.247,-52.856,zrail+1.036),(12.496,1.572,.882),.381,snow[6],n=2)
             for s in (-1,1):
                 b.bore((x+.481*s,-53.268,zrail),(x+.481*s,-53.621,zrail),.166,c.iron[1],6)
     for j,(x,y) in enumerate([(-41.369,-46.16),(-36.814,-47.497),(-35.712,-36.044),
-                (-21.845,-35.494),(-6.19,-34.317),(11.667,-42.784),(13.938,-50.256),
+                (-21.845,-35.494),(-6.19,-34.317),(-12.667,-42.784),(20.938,-50.256),
                 (43.11,-48.317),(32.439,-4.366),(-44.681,-22.991),(27.488,29.666)]):
         yard_grass(b,(x,y,.029),farm,j,.914 + .16*cos(j))
         ice.eased((x,y,.191),(6.471,3.618,1.452),1.447,snow[5],n=2)
+
+
+def press_door(b,ice):
+    # The press sits below the right-hand bay. Follow the hinge of tile
+    # (47,11) through the paddock, with a full movement square between posts.
+    x=8.
+    y=front-1.909
+    b.front((x,y,13.76),(17.452,2.224,27.42),.38,trim[5],2)
+    b.front((x,y-1.341,12.876),(15.217,1.173,25.753),.26,c.iron[1],1)
+    for sign in (-1,1):
+        leaf=x+sign*3.625
+        for j in range(4):
+            b.box(leaf+(j-1.5)*1.773,y-2.031,12.146,1.69,.988,22.757,board[3+(j%2)])
+        for z in (2.4,12.6,22.874):
+            b.box(leaf,y-2.81,z,7.173,.754,.965,trim[4])
+        for z in (2.67,12.83):
+            b.bore((leaf-3.183*sign,y-2.904,z),(leaf+3.183*sign,y-2.904,z+9.762),.562,trim[4],6)
+            b.bore((leaf+3.183*sign,y-2.903,z),(leaf-3.183*sign,y-2.903,z+9.762),.553,trim[3],6)
+        b.bend([(x+sign*1.184,y-3.1,9.742),(x+sign*1.184,y-4.051,9.856),
+                (x+sign*1.184,y-4.051,12.28),(x+sign*1.184,y-3.11,12.37)],.216,c.iron[2],6)
+    b.eased((x,y-2.253,27.573),(19.361,6.461,1.324),.236,tin[4])
+    ice.eased((x,y-2.301,28.264),(19.832,6.649,1.378),.642,snow[6])
+    for j in range(9):
+        y0=-39.913-j*2.737
+        b.eased((x,y0,.397),(16.647,2.691,.787),.145,c.oak[2+j%3],1)
+        for side in (-1,1):
+            b.bore((x+6.82*side,y0,.704),(x+6.82*side,y0,.848),.136,c.iron[2],6)
+    b.eased((x,-38.422,1.056),(17.673,3.176,.833),.237,farm.ledge[4])
+    # The enamel orchard sign hangs in the center of the door head.
+    b.bore((x,y-1.583,30.86),(x,y-3.063,30.86),3.817,trim[5],18)
+    for side in (-1,1):
+        b.bore((x+.834*side,y-3.057,30.571),(x+.834*side,y-3.581,30.571),1.614,c.red[4],10)
+    b.bore((x,y-3.3,31.41),(x-.422,y-3.4,33.454),.28,c.walnut[2],6)
+    b.bore((x,y-3.33,32.169),(x+1.644,y-3.24,33.243),.548,c.leaf[3],6,.088)
 
 
 def farmyard():
@@ -482,11 +519,13 @@ def farmyard():
     ladder(b)
     cart(b,ice)
     enclosure(b,ice)
+    press_door(b,ice)
     b.finish()
     ice.finish()
 
 
 farmyard()
 export(MODELS/"northstar_furnishings"/"nelson.glb")
-exhibit(scene,source,studio,c,"nelson",camera=(121,-257,123),snow_camera=(-114,-252,149),
-        focus=(0,-5.761,34.17),lens=62,width=1312,height=1148,samples=19,plinth=(96,128))
+bpy.context.preferences.filepaths.save_version=0
+bpy.data.objects["BarnSnow"].hide_set(True)
+bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE/"nelson.blend"),compress=True)

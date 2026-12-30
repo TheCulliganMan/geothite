@@ -53,7 +53,6 @@ impl Roof {
         let depth = site.height as f32;
         let (form, rise, metal, trim) = match site.style {
             Warehouse => (Form::Loft { bays: 2 }, 2.88, OXIDE, IRON),
-            Civic if site.book_arcade(town) => (Form::Vault, 2.81, COPPER, GOLD),
             // Only the big working mills have headhouses. Shops, hotels
             // and reading rooms on the same sheet have their own sections.
             Mill if town == "MnMinneapolis" && site.height == 8 => {

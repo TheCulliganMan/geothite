@@ -256,6 +256,7 @@ impl Collection {
         }
         for plan in [
             include_str!("../../../planning/minnesota/revisions/rooms-v01/public-woodwork.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/workshops.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/landmark-gallery.json"),
             include_str!("../../../planning/minnesota/revisions/link-club-v01/artwork.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/league-lobby.json"),

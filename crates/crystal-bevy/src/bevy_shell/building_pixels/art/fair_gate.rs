@@ -10,7 +10,7 @@ const BLUE: Ink = 0x144777 | AMBIENT;
 const GREEN: Ink = 0x0c694a | AMBIENT;
 
 impl Sprite {
-    fn gate_letters(&mut self, x: i32, y: i32, word: &str, ink: Ink) {
+    pub(super) fn gate_letters(&mut self, x: i32, y: i32, word: &str, ink: Ink) {
         for (i, letter) in word.bytes().enumerate() {
             for (v, bits) in glyph(letter).into_iter().enumerate() {
                 for u in 0..5 {

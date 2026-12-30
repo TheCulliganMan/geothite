@@ -2217,6 +2217,7 @@ pub(super) fn ground_material(source: &VisualTileSource) -> Option<GroundMateria
     }
     if source.tileset_id.as_ref() == "mn_live_water"
         || super::headwaters_crossings::water_source(source)
+        || super::north_shore_life::source(source)
         || crate::minnesota::rapids(source)
         || crate::minnesota::kettle_channel(source)
     {
@@ -4517,24 +4518,77 @@ pub(super) fn polish_world_surfaces_from_frame(
 /// Render the exact 2D formal lawn footprint before generic atlas fallback.
 /// Actual low bent blades, continuous terrain color and weather are shared
 /// with all other native modeled lawns; no encounter or movement ownership.
-pub(super) fn append_formal_park_lawns(mesh:&mut TerrainMeshData,frame:&crystal_render_api::VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]){
-    const MAP:&str="MnR04C00R00";
-    if cells.len()!=g.width*g.height||claimed.len()!=cells.len()||reserved.len()!=cells.len()||mesh.authored_cells.len()!=cells.len(){return;}
-    if !cells.iter().any(|t|frame.scenery_map_at(t.column,t.row)==MAP){return;}
+pub(super) fn append_formal_park_lawns(
+    mesh: &mut TerrainMeshData,
+    frame: &crystal_render_api::VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    claimed: &mut [bool],
+    reserved: &[bool],
+) {
+    use super::minnesota_route_art::{formal_lawn_source, formal_rose, park_garden};
+
+    const MAP: &str = "MnR04C00R00";
+    if cells.len() != g.width * g.height || claimed.len() != cells.len()
+        || reserved.len() != cells.len() || mesh.authored_cells.len() != cells.len()
+        || !cells.iter().any(|t| frame.scenery_map_at(t.column, t.row) == MAP)
+    {
+        return;
+    }
     let mut finish = GroundFinish::new_with_sources(
         &frame.map_id, cells, g, frame.grid_origin.to_array(), Some(frame), &mesh.authored_cells,
     );
-    for(i,t)in cells.iter().enumerate(){
-        if frame.scenery_map_at(t.column,t.row)!=MAP||!super::minnesota_route_art::formal_lawn_source(&t.source)||t.priority||t.animation_frames.is_some()||claimed[i]||reserved[i]||mesh.authored_cells.get(i).copied().flatten().is_some(){continue;}
-        let origin=frame.scenery_grid_origin_at(t.column,t.row).to_array();
-        let x=origin[0]+t.column as i32;let z=origin[1]+t.row as i32;
-        if x<0||z<0||x>=112||z>=72||t.source.subtile_column as i32!=x%4||t.source.subtile_row as i32!=z%4||frame.boundary_warps.iter().any(|w|w.x==x/2&&w.y==z/2){continue;}
-        let Some(&base)=mesh.footing_heights.get(i)else{continue;};if !base.is_finite(){continue;}
-        finish.select_source_style(MAP,origin,false,false,frame.snow_ground);
-        let(w,e,n,s)=g.bounds(i%g.width,i/g.width);let first=mesh.solid.positions.len();
-        finish.append_surface(&mut mesh.solid,GroundMaterial::Lawn,[[w,0.,n],[w,0.,s],[e,0.,s],[e,0.,n]]);
-        for pos in &mut mesh.solid.positions[first..]{pos[1]+=base;}
-        if mesh.solid.positions.len()>first{claimed[i]=true;mesh.authored_cells[i]=Some("northstar/park-mown-lawn");}
+    for (i, t) in cells.iter().enumerate() {
+        if frame.scenery_map_at(t.column, t.row) != MAP || claimed[i]
+            || reserved[i] || mesh.authored_cells[i].is_some()
+        {
+            continue;
+        }
+        let rose = formal_rose(MAP, &t.source);
+        let meadow = park_garden::meadow(&t.source);
+        // Tall grass uses a foreground mask for the player's boots in
+        // classic view. Its modeled blades provide that occlusion here.
+        if !meadow && (t.priority || (!rose &&
+            (t.animation_frames.is_some() || !formal_lawn_source(&t.source)))) {
+            continue;
+        }
+        let origin = frame.scenery_grid_origin_at(t.column, t.row);
+        let p = origin + bevy::prelude::IVec2::new(t.column as i32, t.row as i32);
+        if !(0..112).contains(&p.x) || !(0..72).contains(&p.y)
+            || i32::from(t.source.subtile_column) != p.x % 4
+            || i32::from(t.source.subtile_row) != p.y % 4
+            || frame.boundary_warps.iter().any(|w| w.x == p.x / 2 && w.y == p.y / 2)
+        {
+            continue;
+        }
+        let Some(&base) = mesh.footing_heights.get(i).filter(|h| h.is_finite()) else {
+            continue;
+        };
+        finish.select_source_style(MAP, origin.to_array(), false, false, frame.snow_ground);
+        let (w, e, n, s) = g.bounds(i % g.width, i / g.width);
+        let first = mesh.solid.positions.len();
+        finish.append_surface(
+            &mut mesh.solid, GroundMaterial::Lawn,
+            [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]],
+        );
+        if mesh.solid.positions.len() == first {
+            continue;
+        }
+        for pos in &mut mesh.solid.positions[first..] {
+            pos[1] += base;
+        }
+        let label = if rose {
+            let winter = crate::minnesota::frame_snow_cover(frame, MAP, p.as_vec2().to_array()) >= 0.5;
+            park_garden::rose(mesh, [w, e, n, s], p, base, winter, true);
+            "northstar/park-lawn-rose"
+        } else if meadow && t.source.tile_index == 4 {
+            park_garden::tufts(mesh, frame, cells, g, p, i);
+            "northstar/park-meadow"
+        } else {
+            "northstar/park-mown-lawn"
+        };
+        claimed[i] = true;
+        mesh.authored_cells[i] = Some(label);
     }
 }
 

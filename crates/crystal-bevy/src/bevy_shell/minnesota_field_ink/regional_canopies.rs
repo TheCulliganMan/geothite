@@ -643,7 +643,7 @@ impl<'a> Art<'a> {
         block: u16,
         glyph: u8,
         t: &mut BattleTransitionTile,
-    ) -> bool {
+    ) -> Option<super::Fill<'static>> {
         let (a, b) = (x.div_euclid(4), y.div_euclid(4));
         if a < 0
             || b < 0
@@ -657,7 +657,13 @@ impl<'a> Art<'a> {
                 .get(usize::from(block) * 16 + (y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize)
                 != Some(&glyph)
         {
-            return false;
+            return None;
+        }
+        if matches!(self.name, "MnR19C00R00" | "MnR19C00R01") {
+            let tile = super::lakeside::draw(t, [x, y], self.light, self.snow, |a, b| {
+                self.is_forest(a, b)
+            });
+            return Some(super::Fill::Trees(tile));
         }
         let chart = self.chart;
         regional::draw(
@@ -675,7 +681,7 @@ impl<'a> Art<'a> {
         t.palette = self.light.illuminate(t.palette);
         t.palette[0] = self.ground;
         if self.seam {super::grove::seam::blend_palette(t,self.light,self.snow,super::grove::seam::Side::Rochester,x,y);}
-        true
+        Some(super::Fill::Tile)
     }
 }
 #[cfg(test)]

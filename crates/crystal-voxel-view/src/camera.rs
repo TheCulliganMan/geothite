@@ -151,6 +151,8 @@ impl VoxelCameraControls {
         // Apply the wide lens before foreground clearance so a high bank
         // can still raise the eye. The final aim never moves the eye.
         let headroom = northstar::orbit(&mut pose, self, frame, pivot);
+        let crossing = northstar::crossing(&mut pose, self, frame, pivot);
+        let headroom = headroom * (1. - crossing);
         if !self.first_person {
             if let Some(player) = frame
                 .actors

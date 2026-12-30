@@ -4,10 +4,11 @@ import sys
 
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from northstar_art import MODELS, begin, export
+import bpy
+
+from northstar_art import MODELS, SOURCE, begin, export
 from northstar_storefronts import Clinic
 from northstar_housewares import HousePaint
-from northstar_yard import exhibit
 import northstar_clinic_styles as shore
 import northstar_clinic_city as urban
 import northstar_clinic_north as north
@@ -44,24 +45,7 @@ m=Clinic(c)
 architecture(m)
 m.finish()
 export(MODELS/"northstar_furnishings"/(name+".glb"))
-# Frame the original lot, including its highest roof fitting, from both sides.
-tall=city in ("stpaul","stcloud","east","mill","ely","rapids","falls","bemidji")
-camera=(83.,-119.,77.)
-snow_camera=(-43.,-118.,91.) if tall else (-38.,-104.,88.)
-focus=(32.,25.,28.72 if tall else 25.024)
-lens=54 if tall else 57
-if city in ("rapids","falls"):
-    focus=(32.,25.,33.67)
-    lens=47
-elif city in ("stcloud","east"):
-    lens=51
-elif city=="leech":
-    focus=(32.,19.,18.346)
-elif city=="breakwater":
-    focus=(48.,26.,32.726)
-    camera=(107.,-146.,85.)
-    snow_camera=(-26.,-136.,93.)
-    lens=51
-exhibit(scene,source,studio,c,name,camera=camera,focus=focus,
-        width=1192,height=957,lens=lens,samples=14,snow_camera=snow_camera,
-        summer_only=("Garden",))
+for part in source.objects:
+    part.hide_viewport=part.name.endswith("Snow")
+bpy.context.preferences.filepaths.save_version=0
+bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE/(name+".blend")),compress=True)

@@ -87,8 +87,8 @@ impl Sprite {
         }
     }
 
-    // The fenced side of Nelson Farm sits behind the farmhouse. Its only
-    // opening is a high hayloft, keeping the playable front door distinct.
+    // A working press under the hayloft. Leave the gate aligned with
+    // the lane along the west side of Josie's porch.
     pub(super) fn nelson_farm(&mut self) {
         self.depth = WALL;
         self.yard(94);
@@ -157,10 +157,27 @@ impl Sprite {
         self.courses(23, 74, 27, &[LINE, CEDAR[4], CEDAR[1]]);
         self.lantern(36, 43);
         self.depth = PORCH;
-        self.straw_bale(55, 98);
-        self.straw_bale(73, 98);
-        self.straw_bale(64, 83);
+        self.straw_bale(72, 98);
+        self.straw_bale(67, 83);
+        self.straw_bale(9, 98);
         self.fence(123);
+        self.oak_door();
+        self.courses(44, 98, 24, &[LINE, LIGHT, BERRY[2], BERRY[1], BEAM]);
+        self.lantern(43, 97);
+        self.motif(49, 85, &[
+            "     ooooo    ",
+            "   oo++.=##o  ",
+            "  o+++.##++o  ",
+            " o++++.+++++o ",
+            " o++==.==.++o ",
+            "o++=..===.=++o",
+            "o++.=....=.++o",
+            "o++.=....=.++o",
+            " o++......++o ",
+            " o++..++..++o ",
+            "  oo++++++oo  ",
+            "    oooooo    ",
+        ], [LINE, BERRY[2], BERRY[4], PINE[2], LIGHT]);
         for x in [4, 18, 39, 77, 89] {
             self.greenery(x, 126, 1);
         }

@@ -193,6 +193,45 @@ pub(super) fn append(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots: &[P
     });
 }
 
+// The two active warp squares remain floor, so the wall kit cannot
+// claim them. Install the door on the back edge of that pair only.
+fn prairie_door(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, grid: &GridGeometry) {
+    if !(4..=5).all(|x| frame.boundary_warps.iter().any(|w| w.x == x && w.y == 0)) {
+        return;
+    }
+    let Ok(col) = usize::try_from(8 - frame.grid_origin.x) else { return };
+    let Ok(row) = usize::try_from(-frame.grid_origin.y) else { return };
+    if col + 4 > grid.width || row + 2 > grid.height {
+        return;
+    }
+    let mut found = [false; 8];
+    for tile in &frame.tiles {
+        let (x, z) = (tile.column as usize, tile.row as usize);
+        if !(col..col + 4).contains(&x) || !(row..row + 2).contains(&z) {
+            continue;
+        }
+        let s = &tile.source;
+        if tile.priority || s.tileset_id.as_ref() != "gate" || s.metatile_id != 0x04
+            || usize::from(s.subtile_column) != x - col
+            || usize::from(s.subtile_row) != z - row
+        {
+            return;
+        }
+        found[(z - row) * 4 + x - col] = true;
+    }
+    let door = Prop::new(Suite::CrossingDesk, "Arrival", [0.; 3]);
+    if found.contains(&false) || !door.ready() {
+        return;
+    }
+    let (x, _, z, _) = grid.bounds(col, row);
+    let unit = housewares::unit(grid);
+    let at = Vec3::new(x, 0., z) + unit * Vec3::new(16., 0.12, 13.59);
+    let out = &mut mesh.solid;
+    let start = out.positions.len();
+    door.install(out, at, unit);
+    out.cutaway_ranges.push(start..out.positions.len());
+}
+
 /// A runner is a single textile. Draw only on complete, unoccupied floor
 /// between the entrance carpets. Its thickness never contributes to footing.
 pub(super) fn runner(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, grid: &GridGeometry) {
@@ -202,6 +241,9 @@ pub(super) fn runner(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, grid:
         v.x as usize == p.width && v.y as usize == p.height
     }) {
         return;
+    }
+    if gate == Gate::Detroit {
+        prairie_door(mesh, frame, grid);
     }
     let (name, width) = match gate {
         Gate::Headwaters => ("Source", 12usize),

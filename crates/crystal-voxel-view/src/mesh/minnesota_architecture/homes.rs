@@ -55,12 +55,8 @@ impl Home {
         // lines. Use the local threshold, never the viewport or mesh index.
         let (form, roof, siding, trim) = match (town, door) {
             ("MnStPaul", _) => (Bay, COPPER, OXIDE, STONE),
-            ("MnMinneapolis", [17, 29] | [7, 45]) => (Boathouse, BLUE, COPPER, CREAM),
             ("MnMinneapolis", [53, 17] | [25, 55]) => (Bungalow, SPRUCE, TIMBER, CREAM),
-            ("MnMinneapolis", [5, 57] | [23, 41] | [43, 59]) => (Bay, SLATE, OXIDE, CREAM),
-            ("MnMinneapolis", [63, 51]) => (Cabin, OXIDE, TIMBER, STONE),
-            ("MnMinneapolis", [74, 9] | [44, 51] | [49, 51]) => (Bay, OXIDE, SLATE, CREAM),
-            ("MnMinneapolis", [76, 59] | [65, 17]) => (Cabin, SLATE, TIMBER, HONEY),
+            ("MnMinneapolis", [65, 17]) => (Cabin, SLATE, TIMBER, HONEY),
             ("MnGrandMarais", [6, 7]) => (Boathouse, IRON, OXIDE, STONE),
             ("MnGrandMarais", _) => (Cabin, OXIDE, TIMBER, CREAM),
             ("MnLeechLake", _) => (Boathouse, SPRUCE, TIMBER, HONEY),

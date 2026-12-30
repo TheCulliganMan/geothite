@@ -4540,6 +4540,9 @@ fn connected_render_map_placements_with_window<'a, M: VisibleMapCatalogEntry>(
         let t=gate_plot(tower,&[&[0x2e,0x18,0x2f],&[0x30,0x16,0x31]],2)?;
         Some((route,tower,r.0-t.0,r.1-t.1))
     });
+    let prairie_link = lookup(prairie_passage::TRAIL)
+        .zip(lookup(prairie_passage::TOWN))
+        .and_then(|(trail, town)| prairie_passage::link(trail, town));
     let mut pending = vec![(active, 0i32, 0i32, 0usize)];
     let mut visited = std::collections::HashSet::from([(active.map_name.as_str(), 0i32, 0i32)]);
     // A distant map has one canonical placement, even if a cycle or reciprocal
@@ -4550,13 +4553,18 @@ fn connected_render_map_placements_with_window<'a, M: VisibleMapCatalogEntry>(
         let (source, x, y, depth) = pending[cursor];
         cursor += 1;
         if max_depth.is_some_and(|limit| depth >= limit) { continue; }
-        if let Some((route,tower,dx,dy))=gate_link {
-            let link=if source.map_name==route.map_name {Some((tower,dx,dy))}
-                else if source.map_name==tower.map_name {Some((route,-dx,-dy))}else{None};
-            if let Some((target,dx,dy))=link {
-                let next=(target.map_name.as_str(),x.saturating_add(dx),y.saturating_add(dy));
-                if intersects(target, next.1, next.2)
-                    && visited.insert(visit_key(next.0, next.1, next.2)) {pending.push((target,next.1,next.2,depth+1));}
+        for (first, second, dx, dy) in [gate_link, prairie_link].into_iter().flatten() {
+            let (target, dx, dy) = if source.map_name == first.map_name {
+                (second, dx, dy)
+            } else if source.map_name == second.map_name {
+                (first, -dx, -dy)
+            } else {
+                continue;
+            };
+            let tx = x.saturating_add(dx);
+            let ty = y.saturating_add(dy);
+            if intersects(target, tx, ty) && visited.insert(visit_key(target.map_name.as_str(), tx, ty)) {
+                pending.push((target, tx, ty, depth + 1));
             }
         }
         for connection in &source.attributes.connections {
@@ -5256,6 +5264,7 @@ fn connection_composite_viewport_origin(
         .clamp(min_x, max_x.saturating_sub(viewport_width).max(min_x));
     let y = (i32::from(player_y) - viewport_height / 2)
         .clamp(min_y, max_y.saturating_sub(viewport_height).max(min_y));
+    let y = prairie_passage::camera_y(map, player_x, player_y, y);
     Some((i16::try_from(x).ok()?, i16::try_from(y).ok()?))
 }
 

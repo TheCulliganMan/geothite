@@ -10,6 +10,8 @@ use crystal_render_api::VisualWorldFrame;
 mod northstar;
 #[path = "outdoor_signs/garden_floor.rs"]
 mod garden_floor;
+#[path = "outdoor_signs/waysides.rs"]
+mod waysides;
 
 #[derive(Clone, Copy, Debug)]
 struct Binding {
@@ -236,6 +238,11 @@ pub(super) fn append(
     let snow = p.northstar.as_ref().is_some_and(northstar::Board::has_snow);
     for (local, index) in p.indices(g.width).enumerate() {
         let (w, e, n, s) = g.bounds(index % g.width, index / g.width);
+        if let Some(at) = p.northstar.as_ref().and_then(|b| b.rose_walk) {
+            let corner = at + bevy::prelude::IVec2::new((local % 2) as i32, (local / 2) as i32);
+            minnesota_route_art::park_ashlar(&mut mesh.solid, [w, e, n, s], corner, snow);
+            continue;
+        }
         if garden {
             garden_floor::cell(&mut mesh.solid, [w, e, n, s], local % 2, local / 2, snow);
             continue;
@@ -268,6 +275,11 @@ fn append_board(
     regional: Option<&northstar::Board>,
 ) {
     let (w, _, _, s) = g.bounds(column, row + 1);
+    if let Some(board) = regional
+        && let Some(name) = board.wayside
+    {
+        waysides::append(mesh, g, column, row, name, board.has_snow());
+    }
     // Feet and all weather caps remain within this exact 2×2 native plot.
     let fitted = [
         w + 0.06 * g.tile_width,

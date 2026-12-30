@@ -657,7 +657,7 @@ impl Suite {
                 pieces::read(include_model!("models/northstar_furnishings/fresnel.glb"), 238_000)
             }).as_ref(),
             Self::Crossweave => CROSSWEAVE.get_or_init(|| {
-                pieces::read(include_model!("models/northstar_furnishings/crossweave.glb"), 32_000)
+                pieces::read(include_model!("models/northstar_furnishings/crossweave.glb"), 48_000)
             }).as_ref(),
             Self::Checkpoints => CHECKPOINTS.get_or_init(|| {
                 pieces::read(include_model!("models/northstar_furnishings/checkpoints.glb"), 139_000)
@@ -669,7 +669,7 @@ impl Suite {
                 pieces::read(include_model!("models/northstar_furnishings/gatehouse.glb"), 79_000)
             }).as_ref(),
             Self::CrossingDesk => CROSSINGDESK.get_or_init(|| {
-                pieces::read(include_model!("models/northstar_furnishings/crossingdesk.glb"), 82_000)
+                pieces::read(include_model!("models/northstar_furnishings/crossingdesk.glb"), 116_000)
             }).as_ref(),
             Self::PortageRack => PORTAGERACK.get_or_init(|| {
                 pieces::read(include_model!("models/northstar_furnishings/portagerack.glb"), 76_000)

@@ -8,6 +8,7 @@ mod backdrop;
 mod boundary_center;
 mod boundary_cabin;
 mod capitol;
+mod courts;
 mod details;
 mod detroit_gate;
 mod downtown;
@@ -40,6 +41,7 @@ mod storefronts;
 mod streets;
 mod trades;
 mod waterfront;
+mod workshops;
 mod world_south;
 
 type Ink = u32;
@@ -143,7 +145,7 @@ fn render(
         Market => (LAKE, IVORY),
         Arena => ([PLUM, LAKE, PINE, BERRY][seed % 4], STONE),
         Station => (COPPER, [BRICK, IVORY][seed % 2]),
-        Civic | CapitolMall | LeagueSteps => (COPPER, STONE),
+        Civic | CapitolMall | LeagueSteps | PrairieGate => (COPPER, STONE),
         FairEntrance | FairReturn | FairDirectory => (LAKE, IVORY),
         Fair => ([BERRY, COPPER, PLUM, CLAY][seed % 4], IVORY),
         Pavilion => ([BERRY, PLUM, PINE, LAKE][(w / 32) as usize % 4], IVORY),
@@ -208,6 +210,8 @@ fn render(
         sprite.boundary_cabin();
     } else if detroit_gate {
         sprite.detroit_underpass();
+    } else if plot.kind == PrairieGate {
+        sprite.prairie_entrance();
     } else if matches!(
         plot.kind,
         SugarLoaf
@@ -240,11 +244,19 @@ fn render(
         // Unique public north-country landmark fronts use their exact live door.
     } else if plot.kind == Manor {
         sprite.manor();
-    } else if plot.kind == House
-        && plot.door < 0
-        && street.is_some_and(|s| s.map.map_name == "MnMinneapolis")
+    } else if sprite.is_site("MnR01Farmhouse") && (w, h) == (64, 64) {
+        sprite.josies_porch();
+        sprite.forecourt();
+    } else if sprite.court_front() {
+        sprite.forecourt();
+    } else if sprite.is_site("MN_MINNEAPOLIS_SODA_WORKS")
+        || sprite.is_site("MN_MINNEAPOLIS_LAMP_REPAIR")
     {
-        sprite.mill_row(plot.x / 2);
+        sprite.mill_row();
+        sprite.forecourt();
+    } else if sprite.is_site("MN_DULUTH_RIGGING_LOFT") {
+        sprite.rigging_loft();
+        sprite.forecourt();
     } else if plot.kind == LeagueSteps {
         sprite.league_steps();
     } else if plot.double
@@ -306,6 +318,9 @@ fn render(
         && (plot.door >= 0 || matches!(plot.kind, Pavilion | House | Lodge | Hall))
     {
         sprite.wall_plantings(plot);
+    }
+    if sprite.is_site("MN_MINNEAPOLIS_MILL_POKECENTER_1F") {
+        sprite.berry_bins();
     }
     // Sample the actual drawing before paving the spaces between walls.
     // Existing road, sand and water colors are at relief zero or one.

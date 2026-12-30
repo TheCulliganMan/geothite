@@ -1,5 +1,4 @@
-//! Mississippi valley masonry. On both sites, the exposed foundations
-//! meet a solid tree line and have no implied street-level door.
+//! Mississippi valley masonry and the wheel on the mill's western bay.
 
 use super::super::{
     BEAM, BERRY, BRASS, BRICK, CEDAR, COPPER, EAVE, GOLD, ICE, IVORY, LAKE, LIGHT, LINE, LIT,
@@ -96,16 +95,15 @@ impl Sprite {
             }
         }
         self.courses(2, 119, 92, &[LINE, STONE[3], STONE[2], STONE[1], LINE]);
-        for dx in [62, 76] {
-            self.window(dx, 91, 10, 18, false);
-            self.courses(dx - 1, 110, 12, &[LIGHT, STONE[2], BEAM]);
-        }
-        self.lantern(72, 83);
         self.depth = PORCH;
         self.mill_race();
-        for x in [61, 78, 88] {
-            self.greenery(x, 125, 2);
+        self.courses(58, 95, 28, &[LINE, COPPER[4], COPPER[2], COPPER[1], LINE]);
+        for x in [60, 82] {
+            self.lantern(x, 98);
         }
+        self.oak_door();
+        self.greenery(88, 125, 2);
+        self.forecourt();
     }
 
     fn mill_race(&mut self) {

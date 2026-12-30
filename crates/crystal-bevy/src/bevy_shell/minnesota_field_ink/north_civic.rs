@@ -4,7 +4,7 @@
 //! medallion; International Falls has a granite weather-station plaza.
 use super::landscape::Light;
 use super::scenery::Field;
-use super::{BattleTransitionTile, Palette, ResolvedRenderSource, grove};
+use super::{BattleTransitionTile, Palette, ResolvedRenderSource, lakeside};
 use crate::bevy_shell::tileset_collision_tokens;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Town {
@@ -278,6 +278,20 @@ impl<'a> Art<'a> {
         }
         field_style(self.town, x, y, self.field.block(x, y)?)
     }
+    pub(super) fn trees(
+        &self,
+        at: [i32; 2],
+        block: u16,
+        tile: &mut BattleTransitionTile,
+    ) -> Option<lakeside::Tile> {
+        if Some(block) != self.forest || self.field.cell(at[0] / 2, at[1] / 2) != Some("WALL") {
+            return None;
+        }
+        Some(lakeside::draw(tile, at, self.light, self.snow, |x, y| {
+            self.field.block(x, y) == Some(block)
+        }))
+    }
+
     pub(super) fn draw(
         &self,
         [u, v]: [i32; 2],
@@ -285,10 +299,6 @@ impl<'a> Art<'a> {
         tile: &mut BattleTransitionTile,
     ) -> bool {
         let (x, y) = (u.div_euclid(2), v.div_euclid(2));
-        if Some(block) == self.forest && self.field.cell(x, y) == Some("WALL") {
-            grove::mixed_stand(tile, [u, v], self.light, self.snow);
-            return true;
-        }
         if self.field.cell(x, y) != Some("FLOOR") || tile.priority_from_row.is_some() {
             return false;
         }

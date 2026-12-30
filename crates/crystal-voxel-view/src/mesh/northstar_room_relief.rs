@@ -97,6 +97,8 @@ mod weather_study;
 mod history_house;
 #[path = "northstar_room_relief/net_house.rs"]
 mod net_house;
+#[path = "northstar_room_relief/workshops.rs"]
+mod workshops;
 #[path = "northstar_room_relief/quilt_house.rs"]
 mod quilt_house;
 #[path = "northstar_room_relief/camera_house.rs"]
@@ -229,6 +231,7 @@ fn plans() -> &'static [Plan] {
         let mut all: Vec<Plan> = serde_json::from_str(include_str!("northstar_room_relief/plans.json"))
             .expect("reviewed native room relief plans");
         pine_camp::extend(&mut all);
+        workshops::extend(&mut all);
         all.retain(|p|p.map!="MnMankatoSeedHouse");
         all.push(serde_json::from_str(include_str!("northstar_room_relief/detroit_gate.json"))
             .expect("Detroit Lakes paired gate booths"));
@@ -339,7 +342,11 @@ pub(crate) fn local_fixture(
     plans().iter().any(|p| {
         p.map == map && p.bank == bank && p.width == 2 * width && p.height == 2 * height
             && (bank != "gate" || gate_exhibits::is_checkpoint(p))
-            && matches!(p.cell(x / 2, z / 2), Some((id, b'W' | b'C' | b'D' | b'S')) if id == block)
+            && p.cell(x / 2, z / 2).is_some_and(|(id, role)| {
+                // The paired gate desks and their woven runner span partial
+                // blocks. Keep their floor under the same phase checks.
+                id == block && (bank == "gate" || matches!(role, b'W' | b'C' | b'D' | b'S'))
+            })
     })
 }
 #[derive(Clone, Copy, Debug)]
@@ -717,6 +724,10 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
+        if plans()[self.plot.plan].style == "workshop" {
+            // Fittings span several source quarters and are placed as a unit below.
+            return;
+        }
         if stoneworks::floor(self) {
             return;
         }
@@ -1169,6 +1180,7 @@ pub(super) fn append(
     weather_study::append(mesh,grid,plots);
     history_house::append(mesh,grid,plots);
     net_house::append(mesh,grid,plots);
+    workshops::append(mesh, grid, plots);
     quilt_house::append(mesh,grid,plots);
     camera_house::append(mesh,grid,plots);
     sailor_club::append(mesh,grid,plots);

@@ -642,7 +642,7 @@
     "MnTallTaleTrail": {
       "MnTaleText_worker_partial": [["That log across", "the camp path?"], ["Move the wrong one", "and they all roll."], ["The road worker"], ["by the southwest", "entrance needs"], ["your findings", "first. Ask him."], ["Tell him", "about the pipe,"], ["pool and fallen", "logs."]],
       "MnTaleText_worker_after": [["Dad sent a pie", "for the dry floor."], ["Two huge slices", "gone already."], ["Three big fingers", "in the crust."], ["Guess Dad knows", "who built the dam."]],
-      "MnTaleText_worker_log_account": [["Three cuts mean", "leave it standing."], ["That's BUNJANT."], ["The crescent's a", "hoof. BABEHEMOTH!"], ["Those two built", "our dam."], ["Find the blue ox", "by the pool."], ["Look for BUNJANT", "up at camp."]],
+      "MnTaleText_worker_log_account": [["Three cuts mean", "leave it standing."], ["That's BUNJANT."], ["The crescent's a", "hoof. BABEHEMOTH!"], ["Those two built", "our dam."], ["Find BABEHEMOTH", "by the pool."], ["Look for BUNJANT", "up at camp."]],
       "MnTaleText_find_mark": [["Past the loose log", "go north to camp."], ["Check the cut end", "of the old log."], ["Tell me what marks", "you see."]],
       "MnTaleText_find_path": [["Leave the pile.", "Go north from it."], ["Just one loose log", "on the camp path."], ["Roll that one."]],
       "MnTaleText_find_pipe": [["The pipe's east", "by the rocks."], ["Take a look below.", "Is the ditch wet?"]],
@@ -2140,7 +2140,7 @@
     },
     "MnBemidjiHeritageHouse": {
       "MN_BEMIDJI_ARCHIVISTVisit0Text": [["Three cuts on", "that pine!"], ["Grandpa drew the", "tree so small"], ["I thought he'd", "signed his name."]],
-      "MN_BEMIDJI_ARCHIVISTText": [["Grandpa swore", "BABE the blue ox"], ["hauled off a", "whole bunkhouse."], ["Cook still in it.", "Soup on the boil."], ["Didn't spill a", "drop."]]
+      "MN_BEMIDJI_ARCHIVISTText": [["Grandpa swore", "BABEHEMOTH"], ["hauled off a", "whole bunkhouse."], ["Cook still in it.", "Soup on the boil."], ["Didn't spill a", "drop."]]
     },
     "MnBemidjiNorthHouse": {
       "MN_SMALL_INTERIOR_BEMIDJI_NOTEBOOKVisit0Text": [["Auntie hung that", "hubcap high."], ["We can see it", "across the lake!"], ["TACONIB sits up", "there with it."]]
@@ -3205,6 +3205,7 @@
     "MnShorecraftRewardText": [["FITTER: See that", "cup in the canoe?"], ["Full to the brim.", "Still is!"], ["This TM teaches", "PROTECT."], ["Give a partner", "a turn of cover."]],
     "MnShorecraftFullText": [["FITTER: Full PACK?"], ["No need to repeat", "the carry."], ["I'll save your TM."]],
     "MnShorecraftAfterText": [["FITTER: Our crew", "is ready to go."], ["Two spare lines.", "And a dry cup."]],
+    "MN_R19_SOUTH_SIGNText": [["DETROIT LAKES", "South to the gate."], ["Walk past the", "two bells."], ["Exit south under", "the railway."], ["FIELD STUDY", "East through grass"], ["RANGER TOVA", "knows the grove."]],
     "MnR19ScoutText": [["You're on the east", "forest study walk."], ["RANGER TOVA is", "east of here."], ["Ask about the", "red caps."], ["South gate leads", "back to town."]],
     "MnR19TovaSeen": [["TOVA: CROWSCARE", "comes out at dark."], ["Till then,", "you've got me!"]],
     "MnR19TovaWon": [["TOVA: You earned", "a field tip."], ["Red mushrooms,", "west of here."], ["Face them from", "the east path."]],
@@ -3625,7 +3626,7 @@
     "MnExplFormerNestText": [["Watch your step", "between the middle"], ["and lower", "terraces."], ["SILOHAWK nests", "in that grass."]],
     "MnWalkShelterText": [["BOULDER WALK", "East below bluff."]],
     "MnWalkShoreText": [["LONE BOULDER", "North along shore."], ["Check the south", "face of the rock."]],
-    "MnWalkWatcherText": [["Caught the bird", "in my photo."], ["And a student", "hiding a TM!"], ["See that boulder?", "South face."]],
+    "MnWalkWatcherText": [["Got REVERLOON", "in my photo."], ["And a student", "hiding a TM!"], ["See that boulder?", "South face."]],
     "MnPinePoolWardenText": [["Lost a LURE BALL", "at the little pool"], ["east of the", "bridge."], ["Try the flowers", "by the pines."], ["Find it, keep it."]],
     "MnPinePoolSignText": [["PINE POOL", "Southeast trail."]],
     "MnBorderHikerText": [["A winter hiker", "left TM ENDURE."], ["Far west grove."], ["Past the grass,", "check the"], ["northwest pines."]],
@@ -4003,7 +4004,7 @@
     "MnWestDamStoneText": [["Old dam lesson", "left by the crew."], ["West bank: check", "east end of ledge."]],
     "MnSpurBloomText": [["Hear a roar?"], ["Check the flowers", "by the west fence."]],
     "MnSpurRoseText": [["Smell the roses?"], ["Search the bed", "north of here."]],
-    "MnSpurFeatherText": [["Loose feathers", "at the bird box."], ["Look east."]],
+    "MnSpurFeatherText": [["Loose feathers", "by the nest box."], ["Look east."]],
     "MnSpurBoulderText": [["Miner's lost gear."], ["Check the boulder", "up on the ridge."]],
     "MN_R17_SIGN_01Text": [["BORDER PINES"], ["Gravel road north", "to the FALLS."]],
     "MN_R17_SIGN_02Text": [["SEDGE TRAIL"], ["Ranger hut north.", "Berry bank west."]],
@@ -4509,6 +4510,367 @@
       ]
     }
   },
+  "workshop_dialogue": {
+    "MnGlassTankText": [
+      ["One bubble clings", "to the glass."],
+      ["You lean in..."],
+      ["Pip!"],
+      ["There it goes."]
+    ],
+    "MnLampStarText": [
+      ["The gold star is", "a hole in a sheet"],
+      ["of blue paper."],
+      ["You hold up one", "finger."],
+      ["An eclipse!"]
+    ],
+    "MnMillHopperText": [
+      ["Under the hopper", "there's a drawer"],
+      ["marked SOL."],
+      ["Inside, a pinch", "of flour and a"],
+      ["very small rake."]
+    ],
+    "MnHelmRopeText": [
+      ["One spoke on the", "wheel is wound"],
+      ["with white cord."],
+      ["Eyes shut, you", "can feel which"],
+      ["way is straight."]
+    ],
+    "MnClockWeightsText": [
+      ["Three brass", "weights. Three"],
+      ["different heights."],
+      ["On the wood by", "the tallest one,"],
+      ["a pencil line."],
+      ["VEE, AGE 7."]
+    ],
+    "MnAppleScaleText": [
+      ["A green apple", "lies by the foot"],
+      ["of the scale."],
+      ["You put it back", "on top."],
+      ["Roll... Thump."]
+    ],
+    "MnWallCoatsText": [
+      ["All three coats", "have the same"],
+      ["name sewn inside."],
+      ["One of them says", "PLEASE, LOU."],
+      ["THIS IS THE LAST", "ONE."]
+    ],
+    "MnHatMirrorText": [
+      ["You try the hat", "in the mirror."],
+      ["Tilt it left.", "Tilt it right."],
+      ["You tip the brim."],
+      ["So does the very", "stylish stranger."]
+    ],
+    "MnChimeClockText": [
+      ["GUS: You can hear", "the hour from"],
+      ["halfway across", "town."],
+      ["Up here I feel it", "in my teeth."]
+    ],
+    "MnChimeGuestText": [
+      ["VEE: Dad used to", "lift me up to"],
+      ["watch the weights", "go by."],
+      ["This year I can", "see on my own."]
+    ],
+    "MnChimeKeyText": [
+      ["A winding key as", "long as your arm."],
+      ["The handle's worn", "smooth on one end."]
+    ],
+    "MnPressCiderText": [
+      ["LOU: We press our", "apples twice."],
+      ["Once for juice.", "Once to see if my"],
+      ["brother's got any", "muscle left."]
+    ],
+    "MnPressPickerText": [
+      ["AL: She'll tell", "you I can't turn"],
+      ["that screw again."],
+      ["She'll be right."]
+    ],
+    "MnPressBasketText": [
+      ["One last drop", "hangs on the lip"],
+      ["of the press."],
+      ["Plink!"]
+    ],
+    "MnBottleFizzText": [
+      ["EDIE: Hear that?", "One last bubble."],
+      ["This batch is", "ready! Want the"],
+      ["first SODA POP", "off the line?"]
+    ],
+    "MnBottlePassText": [
+      ["EDIE: I'll put it", "on ice for you."]
+    ],
+    "MnBottleAgainText": [
+      ["EDIE: My boy can", "tell the flavor"],
+      ["by the sound of", "the cap coming"],
+      ["off. Or so he", "says."]
+    ],
+    "MnBottleCapText": [
+      ["KIT: The red caps", "go PSSHT!"],
+      ["The blue ones", "go PSSHT, too."],
+      ["I peek."]
+    ],
+    "MnLampBenchText": [
+      ["NELL: Look at the", "dent in this lamp."],
+      ["A whole cave roof", "sat on it."],
+      ["Still lit when we", "dug it out."]
+    ],
+    "MnLampWickText": [
+      ["ARI: We test the", "lamps in here."],
+      ["Cover the glass", "and count to ten."],
+      ["See the little", "star on the wall?"]
+    ],
+    "MnLampGlassText": [
+      ["A pinhole throws", "a tiny gold star"],
+      ["right across the", "room."]
+    ],
+    "MnMillerText": [
+      ["BEA: When that", "wheel gets slow,"],
+      ["I can count the", "paddles from here."],
+      ["I never used to", "know how many."]
+    ],
+    "MnMillerFlowText": [
+      ["BEA: See that", "bowl rattling?"],
+      ["First time in", "weeks I've had to"],
+      ["hold it still!"]
+    ],
+    "MnMillDustText": [
+      ["SOL: I drew a", "map in the flour."],
+      ["That smudge is", "the river."],
+      ["The big fist mark", "is ST. PAUL."]
+    ],
+    "MnMillMapText": [
+      ["Two tiny streets", "meet at a print."],
+      ["A grain of wheat", "marks your spot."]
+    ],
+    "MnSpliceLessonText": [
+      ["MIN: Put the end", "through the loop."],
+      ["Round the long", "part. Back in."],
+      ["Pull. See how it", "stays open?"],
+      ["Show LEN. He'll", "tug on it hard!"]
+    ],
+    "MnSpliceBeginText": [
+      ["LEN: This loop", "has to stay open"],
+      ["when you put your", "weight on it."],
+      ["MIN can tie one", "with eyes shut."]
+    ],
+    "MnSpliceTugText": [
+      ["LEN gives your", "loop a good tug."],
+      ["LEN: Held fast!", "That rope's yours."]
+    ],
+    "MnSpliceAfterText": [
+      ["LEN: I taught MIN", "on a shoelace."],
+      ["We had to cut it", "to get the boot"],
+      ["off."]
+    ],
+    "MnSpliceCoilText": [
+      ["A length of rope", "is looped around"],
+      ["a scuffed wooden", "boot."]
+    ],
+    "MnBottleRackText": [
+      ["Red and blue caps", "in separate bins."],
+      ["They both smell", "like cherries."]
+    ],
+    "MnLostKeeperText": [
+      ["RAE: Umbrellas?", "By the door."],
+      ["I keep the red", "ones apart."],
+      ["Everybody's sure", "the red one's"],
+      ["theirs."]
+    ],
+    "MnLostChildText": [
+      ["DEE: I brought in", "a lunch box."],
+      ["Then I got hungry", "and looked at the"],
+      ["name on it.", "Mine."]
+    ],
+    "MnMittenTrayText": [
+      ["One red mitten.", "A little yellow"],
+      ["star is sewn on", "the thumb."]
+    ],
+    "MnMittenTripText": [
+      ["RAE: You know the", "kid at the hat"],
+      ["shop? Take her", "mitten over?"]
+    ],
+    "MnMittenTakeText": [
+      ["RAE pins the red", "mitten to your"],
+      ["sleeve.", "Safe and sound!"]
+    ],
+    "MnMittenLeaveText": [
+      ["RAE: I'll keep it", "up front."]
+    ],
+    "MnMittenEmptyText": [
+      ["A small tag says", "CLAIMED."]
+    ],
+    "MnMittenRoadText": [
+      ["RAE: Hat shop's", "behind the house"],
+      ["east of the", "library."]
+    ],
+    "MnHatKidText": [
+      ["NEL: I've lost a", "red mitten."],
+      ["Mom sewed a star", "on the thumb."],
+      ["She said, if I", "lose it, go look"],
+      ["out west behind", "the CO-OP."]
+    ],
+    "MnHatFoundText": [
+      ["NEL: My star!"],
+      ["She rubs the two", "thumbs together."],
+      ["NEL: They make a", "sun! Look!"]
+    ],
+    "MnHatWarmText": [
+      ["NEL: I can't let", "go of this one."],
+      ["Mom put a string", "through my coat."]
+    ],
+    "MnHatMakerText": [
+      ["IDA: That bell", "used to ring at"],
+      ["our old shop."],
+      ["First day here, a", "man heard it and"],
+      ["walked right in", "for his hat."],
+      ["He'd left it with", "us in MAY."]
+    ],
+    "MnHatGiftText": [
+      ["IDA: You found", "NEL's mitten!"],
+      ["We had some silk", "left on the roll."],
+      ["Here. I made you", "a bow."]
+    ],
+    "MnHatBrimText": [
+      ["Three felt hats", "nested together."],
+      ["The little one's", "still warm."]
+    ],
+    "MnSupperCookText": [
+      ["JOAN: Sign out", "front said hot"],
+      ["tomato SOAP."],
+      ["Every table full.", "Six people asked"],
+      ["for the recipe."]
+    ],
+    "MnSupperPrintText": [
+      ["ORR: I ate two", "bowls."],
+      ["Then I told her", "who printed it."]
+    ],
+    "MnSupperMenuText": [
+      ["TOMATO SOUP"],
+      ["The U is cut out", "of a different"],
+      ["piece of paper."]
+    ],
+    "MnPianoNeighborText": [
+      ["DOT: I play this", "bit every night."],
+      ["The band next", "door always comes"],
+      ["in a beat early.", "I wait for them."]
+    ],
+    "MnPianoDancerText": [
+      ["JAN: The boards", "over the kitchen"],
+      ["are the best ones", "to dance on."],
+      ["I know when it's", "supper by the"],
+      ["broom handle", "on the ceiling."]
+    ],
+    "MnPianoKeysText": [
+      ["A strip of felt", "softens the keys."],
+      ["One end has been", "rolled back."]
+    ],
+    "MnKilnPotterText": [
+      ["ETTA: Two mugs.", "Same lump of clay."],
+      ["One cracked as it", "cooled. I heard"],
+      ["that little pop."],
+      ["Tap each rim. The", "good one's got a"],
+      ["ring to it."]
+    ],
+    "MnKilnKidText": [
+      ["OTO: It's Dad's", "birthday."],
+      ["ETTA let me put", "a second handle"],
+      ["on each one."],
+      ["Dad's got a big", "hand. I've got a"],
+      ["little one."]
+    ],
+    "MnKilnLeftText": [
+      ["You tap the rim.", "Tiiiiing!"],
+      ["The spoon lying", "beside it hums."]
+    ],
+    "MnKilnRightText": [
+      ["You tap the rim.", "Tock."],
+      ["A thin dark line", "runs through the"],
+      ["glaze."]
+    ],
+    "MnKilnAskText": [
+      ["ETTA: All right.", "Which one rings?"],
+      ["The mug on the", "left?"]
+    ],
+    "MnKilnTryText": [
+      ["ETTA: Let's hear", "them both again."],
+      ["Here. Use the end", "of this spoon."]
+    ],
+    "MnKilnClearText": [
+      ["ETTA: Hear it?", "Still going!"],
+      ["OTO, this one's", "for your dad."],
+      ["The other one's", "just right for my"],
+      ["paintbrushes."]
+    ],
+    "MnKilnVisitText": [
+      ["ETTA: He tried to", "pay for the wrong"],
+      ["one, too."],
+      ["He said I should", "have a mug."]
+    ],
+    "MnKilnShareText": [
+      ["OTO: Take this!"],
+      ["I got two so we", "could both try."],
+      ["Dad and I can", "share a bottle."],
+      ["We've got a mug!"]
+    ],
+    "MnKilnAfterText": [
+      ["OTO: He'll say he", "can hold it all"],
+      ["by himself."],
+      ["I get to steer."]
+    ],
+    "MnKilnPackedText": [
+      ["Two handles.", "Two thumbprints."],
+      ["One big, one", "little."]
+    ],
+    "MnKilnBrushesText": [
+      ["A hairline crack", "ends just above"],
+      ["the foot."],
+      ["It'll hold a", "brush just fine."]
+    ],
+    "MnGateVicText": [
+      ["VIC: One ding was", "how I asked JOAN"],
+      ["out for pie."],
+      ["If she rang twice,", "I had a date."],
+      ["Go on. Try it."]
+    ],
+    "MnGateJoanText": [
+      ["JOAN: I used to", "keep one hand on"],
+      ["the bell all day."],
+      ["He took till May", "to ask me!"]
+    ],
+    "MnGatePingText": [
+      ["Ting!"],
+      ["From the far desk", "comes a reply..."]
+    ],
+    "MnGateAnswerText": [
+      ["Ting! Ting!"],
+      ["VIC reaches for", "his coat."]
+    ],
+    "MnGateEarlyText": [
+      ["JOAN: Wait till", "he asks!"],
+      ["Try the bell on", "his side first."]
+    ],
+    "MnGateVicPieText": [
+      ["VIC: On our first", "date I ate both"],
+      ["slices. Nerves."],
+      ["I order three", "now."]
+    ],
+    "MnGateJoanPieText": [
+      ["JOAN: Forty years", "and he still gets"],
+      ["that grin."],
+      ["Sit with us. He", "orders enough."]
+    ],
+    "MnGateSecondText": [
+      ["JOAN: Careful!"],
+      ["Three dings means", "my sister's"],
+      ["coming too."]
+    ],
+    "MnGateSlipText": [
+      ["Two paper slips", "share a pin."],
+      ["MAY 8. Pie at 6."],
+      ["MAY 9. Ask again!"]
+    ],
+    "MnWorkroomFullText": [
+      ["Your PACK's full.", "Make some room."]
+    ]
+  },
   "neighborhood_home_dialogue": {
     "MN_W_KNOT_KIDText": [
       ["I can tie three", "kinds of knots!"],
@@ -4773,10 +5135,10 @@
   },
   "boundary_landing": {
     "MnPassSketcherText": [["I drew that pine", "on the island."], ["Then I drew it", "upside down."], ["Still water makes", "twice the work!"]],
-    "MnSlipPaddlerText": [["Hear that loon?", "I tried its call."], ["Something called", "back from shore."], ["My brother. He's", "still laughing."]],
+    "MnSlipPaddlerText": [["Hear that LOOBIT?", "I tried its call."], ["Something called", "back from shore."], ["My brother. He's", "still laughing."]],
     "MnTorSurveyorText": [["See those steps?", "I cut the bottom"], ["one twice. It", "kept sinking!"], ["The high trail", "east goes to"], ["GUNFLINT. Take", "the fork south"], ["for LONG LAKE."]],
-    "MnLongLakeWatcherText": [["Last fall a jay", "hid a nut in my"], ["pack. I brought", "it back today."], ["Now where did I", "put my pack?"]],
-    "MnTwinPondsScoutText": [["I can hear frogs", "in both ponds."], ["One side starts.", "The other waits."], ["If I clap, they", "both quit."]],
+    "MnLongLakeWatcherText": [["Last fall CACHEEK", "hid a nut in my"], ["pack. I brought", "it back today."], ["Now where did I", "put my pack?"]],
+    "MnTwinPondsScoutText": [["I hear CHORIP in", "both ponds."], ["One side starts.", "The other waits."], ["If I clap, they", "both quit."]],
     "MnPassForkText": [["ELY to the west."], ["For SPLIT ROCK,", "follow the inlet"], ["south. The high", "path ends at a"], ["lone boulder."]],
     "MnPassGraniteText": [["GRANITE POINT"], ["South to NELL.", "East to the fork."], ["West bank trail", "leads to ELY."]],
     "MnPassDivideText": [["TWO LAKES FORK"], ["Both banks lead", "to SPLIT ROCK."], ["North is shorter.", "East for the"], ["sunset cairn."]],

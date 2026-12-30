@@ -43,7 +43,7 @@ pub(super) fn datum<'a>(
                     .into_iter()
                     .any(|d| crystal_core::world::collision::allows_ledge_direction(permission, d));
                 let mut shape = projection.tile(atlas, block, x as usize % 4, y as usize % 4, tile);
-                authored_visual_sources::pier_water(
+                authored_visual_sources::shore_support(
                     &source.map.map_name, atlas, [x, y], block, tile, &mut shape,
                 );
                 cells.push((IVec2::new(source.origin_x + x, source.origin_y + y), shape, land));

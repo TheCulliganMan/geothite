@@ -3,12 +3,13 @@ from math import cos, pi, sin, tau
 from pathlib import Path
 import sys
 
+import bpy
 from mathutils import Matrix, Vector
 
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from northstar_art import MODELS, bead, begin, export, ray, stalk
-from northstar_housewares import HousePaint, Joinery, X, Y, Z, cup, jars, room_studio
+from northstar_art import MODELS, SOURCE, bead, begin, export, ray, stalk
+from northstar_housewares import HousePaint, Joinery, X, Y, Z, cup, jars
 
 
 scene,source,studio=begin("The crossing desk")
@@ -116,15 +117,70 @@ def instruments():
     b.finish()
 
 
+def passenger_door():
+    """North-facing return to the route, between the two landscape windows."""
+    b = Joinery("Arrival", c)
+    # The spring line lines up with the window head on both sides.
+    b.box(0, 1.86, 16.13, 32.034, 5.832, 32.26, c.walnut[3])
+    b.box(0, -1.331, 11.61, 24.5, .672, 23.22, c.iron[0])
+    b.eased((0, 1.631, 32.424), (32.585, 8.451, 1.963), .482, c.oak[4])
+    b.eased((0, 1.611, 33.534), (32.887, 8.885, .529), .26, c.oak[6])
+    for sign in (-1, 1):
+        x = 13.96 * sign
+        b.eased((x, -.461, 11.236), (3.521, 5.413, 22.472), .324, c.ash[4])
+        b.eased((x, -3.197, 12.), (1.446, .628, 16.934), .191, c.walnut[3])
+        b.bore((x,-3.642,4.666),(x,-3.642,19.31),.13,c.gold[5],7)
+        for z, w, h, color in [(1.651,4.,3.302,c.walnut[2]),(3.451,3.988,.543,c.oak[5]),
+                               (21.27,3.883,1.082,c.ash[5]),(22.,4.1,.481,c.gold[4])]:
+            b.eased((x, -.333, z), (w, 6.44, h), .185, color)
+        x = 5.922 * sign
+        b.front((x,-1.263,10.548),(11.61,1.942,21.096),.286,c.juniper[2])
+        b.front((x,-2.311,10.91),(10.97,.298,19.998),.183,c.juniper[4])
+        b.front((x,-2.537,5.318),(8.977,.339,7.363),.287,c.juniper[1])
+        b.front((x,-2.733,5.448),(7.716,.236,5.946),.278,c.juniper[3])
+        b.front((x,-2.92,5.548),(6.751,.152,4.986),.274,c.juniper[4])
+        b.eased((x,-2.523,.652),(10.63,.363,1.282),.17,c.gold[3])
+        b.front((x,-2.573,14.907),(9.56,.232,9.859),.319,c.gold[4])
+        b.box(x,-2.733,14.907,8.866,.116,9.275,c.sky[5])
+        b.relief([(x-4.376,14.821),(x+.257,19.483),(x+2.821,19.483),
+                  (x-4.376,12.273)],-2.802,.08,c.sky[6])
+        b.box(x,-2.922,14.939,.383,.39,9.444,c.juniper[2])
+        b.box(x,-2.922,16.923,9.28,.39,.42,c.juniper[2])
+        b.eased((x,-2.783,9.523),(10.57,.781,.616),.211,c.juniper[5])
+        x = 1.721 * sign
+        b.front((x,-3.015,9.227),(1.753,.421,4.257),.591,c.gold[2])
+        for z in (7.599,10.839):
+            b.bore((x,-3.037,z),(x,-4.455,z),.324,c.gold[5],10)
+        b.bore((x,-4.455,7.34),(x,-4.455,11.142),.419,c.gold[4],12)
+    def arc(i, radius):
+        angle = pi*i/28
+        return (cos(angle)*radius, 21.421 + sin(angle)*radius*.724)
+    curve = [arc(i, 11.944) for i in range(29)]
+    b.relief(curve, -1.629, .654, c.cream)
+    for i in range(0,29,4):
+        x, z = curve[i]
+        b.bore((0,-2.422,21.411),(x,-2.422,z),.211,c.walnut[3],7)
+    for radius, y, r, color in [(12.414,-2.27,1.259,c.oak[3]),
+                                (11.358,-2.886,.39,c.gold[6]),
+                                (13.511,-2.446,.372,c.walnut[1])]:
+        b.bend([(x,y,z) for x,z in (arc(i, radius) for i in range(29))],r,color,8)
+    b.eased((0,-2.287,21.611),(25.697,2.116,1.477),.29,c.oak[4])
+    b.bore((0,-2.853,23.686),(0,-3.848,23.686),3.66,c.gold[3],24)
+    b.bore((0,-3.773,23.686),(0,-4.074,23.686),3.127,c.juniper[1],24)
+    for i in range(4):
+        a = i*pi/2
+        b.relief([(cos(a+t)*r,23.686+sin(a+t)*r) for t,r in [
+            (-pi/4,.87),(0,2.779),(pi/4,.87),(pi,.273)]],-4.143,.223,c.gold[6])
+    b.eased((0,-2.433,.148),(24.127,6.128,.296),.32,c.gold[3])
+    b.finish()
+
+
 desk("Counter",96,c.ash,True)
 desk("Booth",64,c.oak,True)
 desk("Join",16,c.ash,False)
 bell()
 instruments()
+passenger_door()
 export(MODELS/"northstar_furnishings"/"crossingdesk.glb")
-room_studio(scene,source,studio,c,"crossingdesk",
-            [("Counter",0,0,0),("Bell",40,0,11.818),("Gauge",24,0,11.818),
-             ("Notes",-24,0,11.818),("Ledger",-40,0,11.818),
-             ("Join",-40,16,0),("Join",40,16,0)],
-            camera=(12,-101,67),focus=(0,2,9),lens=40,back=26,wall=48,depth=76,
-            width=1512,height=730,samples=15)
+bpy.context.preferences.filepaths.save_version = 0
+bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE/"crossingdesk.blend"), compress=True)

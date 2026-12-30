@@ -51,7 +51,7 @@ impl Sprite {
         self.rect(c - 1, y - 1, 3, 3, LIGHT | LIT);
     }
 
-    // A glazed natural-history hall with a backlit sauropod fossil.
+    // Backlit brass relief over the Civic Museum entrance.
     fn gallery(&mut self) {
         let (w, h, c) = (self.w, self.h, self.w / 2);
         self.roof = PLUM;
@@ -80,62 +80,49 @@ impl Sprite {
             self.finial(x, y - 10);
         }
         self.courses(0, base - 3, w, &[LINE, GOLD, PLUM[2], PLUM[1], LINE]);
-        // Dark backing makes the ribs read even at one pixel per bone.
+        // Keep the brass skyline legible against the glazed barrel vault.
         for dx in -29i32..=29 {
             let y = 13 + dx * dx / 58;
             self.rect(c + dx, y, 1, base - y - 3, LINE);
             self.rect(c + dx, y + 2, 1, base - y - 7, PLUM[0]);
             self.dot(c + dx, y + 1, BRASS);
         }
-        // One flying fossil above the long neck.
-        self.motif(
-            c - 18,
-            22,
-            &[
-                " +++=         ++##    ",
-                "    ##       +=   ==  ",
-                "      ##    +=        ",
-                "       #+###==####    ",
-                "      =##=#           ",
-                "    ==   =#           ",
-                "             ",
-            ],
-            GILT,
-        );
-        for (dx, y) in [(-19, 32), (0, 20), (19, 44), (-7, 35)] {
-            self.north_star(c + dx, y, 2);
+        // The loaded wagon and bridge in the photograph on display inside.
+        for (dx, y, r) in [(-18, 29, 2), (-9, 23, 3), (4, 21, 2), (17, 26, 3)] {
+            self.north_star(c + dx, y, r);
         }
-        let bones = [
-            "                                  ##++++#  ",
-            "                                 #++o##+++ ",
-            "                                 +#==###=# ",
-            "                                 #=        ",
-            "                                 +=        ",
-            "                                #+         ",
-            "                               =+#         ",
-            "                               +#          ",
-            "                              =+           ",
-            "                             #+            ",
-            "                 ####++++##=#+             ",
-            "              =#++###=#=####=              ",
-            "             #+ # # # # # ##               ",
-            "           =+# =# # # # # =+               ",
-            "          #+   #  # # # # =#               ",
-            "        =#=    +  = # # = ##               ",
-            "      ##=     ##   =#=##= #+               ",
-            "   =##=       #=#        ==#               ",
-            " ##=          # #        # #               ",
-            "             =# =#       # #               ",
-            "             #  #        # #               ",
-            "             #  #        # #               ",
-            "             ## ##       ###+              ",
-        ];
         self.motif(
-            c - 22,
-            30,
-            &bones,
+            c - 12,
+            27,
+            &[
+                "      +######+          ",
+                "      #=####=#  +###    ",
+                "  +##+#==##==#  ##=#    ",
+                "  ######====########    ",
+                "  #=+++#==##==#+++=#    ",
+                " ++++++++++++++++++++   ",
+                "  =###=###==###=###=    ",
+                "  ##################    ",
+                "   =##=########=##=+++##",
+                "  =#  #=      =#  #=    ",
+                "  # ++ #======# ++ #    ",
+                "  # ++ #      # ++ #    ",
+                "  =#  #=      =#  #=    ",
+                "   =##=        =##=     ",
+            ],
             [LINE, BEAM, BRASS, GOLD | LIT, LIGHT | LIT],
         );
+        self.courses(c - 26, 41, 53, &[LIGHT | LIT, BRASS, GOLD]);
+        for dx in -25i32..=25 {
+            let arch = (dx.abs() - 12).abs();
+            let depth = (arch * arch / 13).min(8);
+            self.rect(c + dx, 44, 1, depth, BRASS);
+            self.dot(c + dx, 44 + depth, GOLD | LIT);
+        }
+        for dx in [-16, 7] {
+            self.rect(c + dx, 49, 7, 1, COPPER[4]);
+            self.rect(c + dx + 3, 51, 5, 1, LAKE[3]);
+        }
         self.courses(c - 24, 53, 49, &[LIGHT, BRASS, BEAM]);
         for x in [7, w - 8] {
             self.planter(x, h - 3);

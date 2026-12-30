@@ -3,11 +3,18 @@
 
 use bevy::math::{Quat, Vec2, Vec3};
 
-use super::street_model::{self, Front};
+use super::street_model::Front;
 use super::{Facade, Style};
+use crate::foliage::Tree;
 use crate::mesh::housewares::{self, Prop, Suite};
 use crate::mesh::{BuildingPlacement, GridGeometry, SurfaceMeshData, TerrainMeshData};
 use crate::model_storage::include_model;
+
+#[path = "mill_houses.rs"]
+mod mill_houses;
+
+#[path = "saint_paul.rs"]
+mod saint_paul;
 
 static JOSIE: Front = Front::new(
     include_model!("models/northstar_furnishings/josie.glb"),
@@ -84,9 +91,59 @@ static TOOL_KEEPER: Front = Front::new(
     [96., 64.],
 ).heated(&[[84.204, 46.879, 61.352]]);
 
+static CYCLIST: Front = Front::new(
+    include_model!("models/northstar_furnishings/cyclist.glb"),
+    [64., 64.],
+)
+.heated(&[[50., 38., 57.84]]);
+
+static PHOTOGRAPHER: Front = Front::new(
+    include_model!("models/northstar_furnishings/darkroom.glb"),
+    [64., 64.],
+);
+
+static TEA_PORCH: Front = Front::new(
+    include_model!("models/northstar_furnishings/teaporch.glb"),
+    [64., 64.],
+)
+.kitchen(&[[12., 31.87, 56.7]]);
+
+static PADDLE_BENCH: Front = Front::new(
+    include_model!("models/northstar_furnishings/paddlebench.glb"),
+    [64., 64.],
+)
+.heated(&[[10.5, 43.32, 54.22]]);
+
+static SPRING_OFFICE: Front = Front::new(
+    include_model!("models/northstar_furnishings/springoffice.glb"),
+    [64., 48.],
+)
+.heated(&[[52.2, 28.47, 52.06]]);
+
+static SHELF_GARDEN: Front = Front::new(
+    include_model!("models/northstar_furnishings/shelfgarden.glb"),
+    [64., 64.],
+)
+.heated(&[[52., 39.36, 55.56]]);
+
+static DOCK_FIND: Front = Front::new(
+    include_model!("models/northstar_furnishings/dockfind.glb"),
+    [64., 64.],
+)
+.heated(&[[52.382, 41.71, 54.46]]);
+
 pub(super) fn select(town: &str, door: [i32; 2], site: Facade) -> Option<&'static Front> {
     let plan = (site.style, site.width, site.height, site.roof_rows, site.door);
     match (town, door, plan) {
+        ("MnMinneapolis", _, _) => mill_houses::select(door, site),
+        ("MnStPaul", _, _) => saint_paul::select(door, site),
+        ("MnRochester", [11, 17], (Style::Timber, 8, 8, 4, 2)) => Some(&CYCLIST),
+        ("MnRochester", [15, 25], (Style::Timber, 8, 8, 4, 2)) => Some(&PHOTOGRAPHER),
+        ("MnRochester", [25, 25], (Style::Timber, 8, 8, 4, 2)) => Some(&TEA_PORCH),
+        ("MnDetroitLakes", [33, 27], (Style::Timber, 8, 8, 4, 2)) => Some(&PADDLE_BENCH),
+        ("MnDetroitLakes", [41, 27], (Style::Timber, 8, 6, 4, 2)) => Some(&SPRING_OFFICE),
+        ("MnBemidji", [7, 15], (Style::Timber, 8, 8, 4, 2)) => Some(&SHELF_GARDEN),
+        ("MnBemidji", [33, 17], (Style::Timber, 8, 8, 4, 2)) => Some(&DOCK_FIND),
         ("MnR11C00R00", [23, 21], (Style::Timber, 8, 6, 4, 2)) => Some(&BAPTISM),
         ("MnLeechLake", [9, 35], (Style::Timber, 8, 6, 4, 2)) => Some(&DIARIST),
         ("MnR06C00R01", [9, 13], (Style::Timber, 8, 8, 4, 2)) => Some(&PINE_KNITTER),
@@ -101,6 +158,31 @@ pub(super) fn select(town: &str, door: [i32; 2], site: Facade) -> Option<&'stati
     }
 }
 
+/// The cabin drawing has a young evergreen at the west end of the
+/// flower box. Grow it in the box so it moves with the house cutaway.
+fn planter_spruce(
+    out: &mut SurfaceMeshData,
+    anchor: Vec3,
+    unit: Vec3,
+    snow: bool,
+    cell: [i32; 2],
+    pot: Vec3,
+    height: f32,
+) {
+    let spruce = if snow { Tree::SnowSpruce } else { Tree::Spruce };
+    let center = anchor + pot * unit;
+    let r = 2.10 * unit.x.min(unit.z);
+    let size = height * unit.y / spruce.height(cell);
+    spruce.append(
+        out,
+        [center.x - r, center.x + r, center.z - r, center.z + r],
+        center.y,
+        size,
+        cell,
+        [false; 4],
+    );
+}
+
 pub(super) fn install(
     out: &mut SurfaceMeshData,
     model: &'static Front,
@@ -109,8 +191,11 @@ pub(super) fn install(
     snow: bool,
 ) -> bool {
     let Some(parts) = model.parts() else { return false };
-    if !street_model::shell(out, parts, anchor, unit, snow, ["Dwelling", "DwellingSnow"]) {
+    if !model.place_shell(out, parts, anchor, unit, snow, ["Dwelling", "DwellingSnow"]) {
         return false;
+    }
+    if std::ptr::eq(model, &mill_houses::SUNDOWN) {
+        planter_spruce(out, anchor, unit, snow, [9, 45], Vec3::new(86.17, 5.89, -6.78), 24.1);
     }
     if let Some(disc) = parts.get("CutDisc") {
         disc.append(out, anchor, unit, Quat::IDENTITY, |_, _, ink, _| {

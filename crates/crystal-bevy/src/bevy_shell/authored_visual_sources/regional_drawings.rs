@@ -385,6 +385,18 @@ fn route_canopy(name: &str, block: u16, glyphs: &[u8; 16]) -> bool {
         "mn_outdoor_johto_stairs" => crystal_core::northstar::tree_seasons::route19::exact_recipe(block,glyphs),
         "mn_outdoor_headwaters_stairs" if crystal_core::northstar::tree_seasons::route3_north::known_recipe(block)=>
             crystal_core::northstar::tree_seasons::route3_north::exact_recipe(block,glyphs),
+        // The last pair of glyphs includes a tuft by the tree trunk.
+        // It belongs to the same solid crown as the other fourteen glyphs.
+        "mn_river_park" if matches!(block, 0x4d..=0x4f | 0x51 | 0x52 | 0x5a) => {
+            let tuft = if matches!(block, 0x4f | 0x52 | 0x5a) { 12 } else { 14 };
+            glyphs[tuft..tuft + 2] == [0xe3, 0xe2]
+                && glyphs.iter().enumerate().all(|(i, &glyph)| {
+                    (tuft..tuft + 2).contains(&i) || (0xf0..=0xfe).contains(&glyph)
+                })
+        }
+        "mn_winter_border_pines" if matches!(block, 0 | 0x40) => {
+            glyphs.iter().enumerate().all(|(i, &g)| g == 0xe6 + i as u8)
+        }
         "mn_outdoor_headwaters_stairs" | "mn_headwaters" | "mn_river_park" =>
             glyphs.iter().all(|g| matches!(g, 0xf0..=0xfe)),
         "mn_winter_headwaters_stairs" =>
@@ -459,11 +471,11 @@ fn private_shore_cell(name:&str,block:u16,art:&[u8;16],col:usize,row:usize)->Opt
     else {None}
 }
 
-/// The actual Route 3 crossing has a private authored 2D bridge layer
-/// over original lawn glyphs. A byte-identical plain lawn donor must not
-/// consume the bridge identity before the 3D stone span can claim it.
+/// Routes 3 and 5 have different bridge overlays on the same set of
+/// raw lawn glyphs. Keep the native span identities for the 3D stone
+/// and iron courses instead of replacing them with a plain lawn donor.
 fn valley_bridge_source(name:&str,block:u16,art:&[u8;16],collision:&[String])->bool {
-    if name!="mn_outdoor_headwaters_stairs"{return false;}
+    if !matches!(name,"mn_outdoor_headwaters_stairs" | "mn_headwaters"){return false;}
     let expected=match block {
         0x83=>["BRIDGE_EW_RAIL","BRIDGE_EW_DECK","BRIDGE_EW_RAIL","BRIDGE_EW_DECK"],
         0x84=>["BRIDGE_EW_DECK";4],
@@ -636,6 +648,25 @@ pub(super) fn resolve<'a>(
         }
         let variant = painted_variant(name, index as u16);
         let drawing = sheets.iter().find_map(|&(tileset, ref sheet)| {
+            // Two short Headbutt pines stand on the north half of these
+            // lawns. Winter paint recolors the entire drawing, including
+            // the walkable row, so same_art cannot recover its two plots.
+            if tileset == "johto"
+                && matches!(
+                    (name, index, *art),
+                    ("mn_winter_north_shore", 0x8e, [
+                        0xfa, 0xfb, 0xfa, 0xfb, 0xfc, 0xfd, 0xfc, 0xfd,
+                        0xe0, 0xe1, 0xe1, 0xe1, 0xe2, 0xe1, 0xe1, 0xe0,
+                    ]) | ("mn_winter_headwaters_stairs", 0x5d, [
+                        0xe6, 0xe7, 0xe6, 0xe7, 0xea, 0xeb, 0xea, 0xeb,
+                        0xe4, 0xe4, 0xe4, 0xe4, 0xe4, 0xe4, 0xe4, 0xe4,
+                    ])
+                )
+                && runtime.data().tilesets.get(name)?.collision.get(&format!("{index:02x}"))?
+                    == &["HEADBUTT_TREE", "HEADBUTT_TREE", "FLOOR", "FLOOR"]
+            {
+                return Some(Drawing { tileset, block: 0x5d, glyphs: *sheet.layout.get(0x5d)? });
+            }
             if name == "mn_headwaters" && index == 0x90 && tileset == "johto" {
                 let data = runtime.data();
                 let map = data.maps.get("MnLakeItasca")?;
@@ -766,8 +797,13 @@ pub(super) fn resolve<'a>(
             .and_then(|bytes| bytes.as_chunks::<16>().0.get(5)),
     ) {
         for (i, drawing) in result.iter_mut().enumerate() {
-            if source.layout.get(i).zip(sheet.collision.get(&format!("{i:02x}"))).is_some_and(|(art,roles)|
-                valley_bridge_source(name,i as u16,art,roles)) {
+            // Project just the water around a loon or trout. Restoring
+            // every glyph to the parent water block erases the drawing.
+            if source.layout.get(i).zip(sheet.collision.get(&format!("{i:02x}"))).is_some_and(|(art, roles)| {
+                valley_bridge_source(name, i as u16, art, roles)
+                    || (crystal_render_api::north_shore_water::matches_panel(name, i as u16, art)
+                        && wave_water::roles(roles))
+            }) {
                 *drawing=None;
                 continue;
             }

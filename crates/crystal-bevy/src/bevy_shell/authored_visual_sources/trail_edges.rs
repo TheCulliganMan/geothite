@@ -35,16 +35,116 @@ fn trail_extension(bank: &str, block: u16) -> bool {
     )
 }
 
+// Short pines use the top half of a full pine on these sheets. A full
+// trunk would cover a neighboring walk, so project each complete movement
+// square onto the existing single-tree, sapling or ground model instead.
+#[derive(Clone, Copy)]
+enum Verge {
+    Pine,
+    Path,
+    Lawn,
+    Prairie,
+    Grass,
+    Sapling,
+    DownHop,
+    LeftHop,
+    SouthLip,
+    WestLip,
+}
+
+impl Verge {
+    fn drawing(self) -> (&'static str, [u8; 4]) {
+        match self {
+            Self::Pine => ("WALL", [0x1e, 0x1f, 0x2e, 0x2f]),
+            Self::Path => ("FLOOR", [6; 4]),
+            Self::Lawn => ("FLOOR", [5; 4]),
+            Self::Prairie => ("FLOOR", [0x35; 4]),
+            Self::Grass => ("TALL_GRASS", [4; 4]),
+            Self::Sapling => ("CUT_TREE", [0x13, 0x15, 0x45, 0x1d]),
+            Self::DownHop => ("HOP_DOWN", [5; 4]),
+            Self::LeftHop => ("HOP_LEFT", [6; 4]),
+            Self::SouthLip => ("WALL", [5, 5, 0x4c, 0x4c]),
+            Self::WestLip => ("WALL", [0x3b, 6, 0x3b, 6]),
+        }
+    }
+}
+
+// NW, NE, SW, SE in movement-square order. Do not borrow the adjacent
+// four-square woods, shoreline, tall grass or notice designs.
+fn verge(bank: &str, block: u16) -> Option<[Verge; 4]> {
+    use Verge::{DownHop, Grass, Lawn, LeftHop, Path, Pine, Prairie, Sapling, SouthLip, WestLip};
+
+    Some(match (bank, block) {
+        ("mn_outdoor_johto_stairs", 0xc6) | ("mn_outdoor_headwaters_stairs", 0x1c)
+        | ("mn_headwaters", 0xd3) | ("mn_north_shore", 0xf8) | ("mn_r18_shore", 0xd4)
+            => [Pine, Pine, Path, Path],
+        ("mn_outdoor_johto_stairs", 0xc7) | ("mn_outdoor_headwaters_stairs", 0x1a)
+            => [Pine, Path, Pine, Path],
+        ("mn_outdoor_johto_stairs", 0xc8) => [Pine, Path, Pine, Pine],
+        ("mn_outdoor_johto_stairs", 0xc9) => [Pine, Pine, Pine, Path],
+        ("mn_outdoor_johto_stairs", 0xca) => [Path, Path, Pine, Path],
+        ("mn_outdoor_johto_stairs", 0xcb) => [Pine, Path, Path, Path],
+        ("mn_outdoor_johto_stairs", 0xcc) => [Pine, Path, Pine, Sapling],
+        ("mn_outdoor_johto_stairs", 0xcd) => [Pine, Pine, Pine, Grass],
+        ("mn_outdoor_johto_stairs", 0xce) => [Pine, Grass, Pine, Pine],
+        ("mn_outdoor_johto_stairs", 0xcf) => [Pine, Pine, Grass, Pine],
+        ("mn_outdoor_johto_stairs", 0xd0) => [Grass, Lawn, Pine, Pine],
+        ("mn_outdoor_johto_stairs", 0xd1) => [Pine, Lawn, Pine, Pine],
+        ("mn_outdoor_johto_stairs", 0xd2) | ("mn_outdoor_headwaters_stairs", 0xff)
+        | ("mn_itasca_thaw", 0x12) => [Lawn, Lawn, Pine, Pine],
+        ("mn_outdoor_johto_stairs", 0xd3) => [DownHop, Lawn, SouthLip, Pine],
+        ("mn_outdoor_johto_stairs", 0xd4) => [Lawn, Lawn, Lawn, Pine],
+        ("mn_outdoor_johto_stairs", 0xd5) | ("mn_outdoor_headwaters_stairs", 0x14)
+            => [Lawn, Pine, Lawn, Pine],
+        ("mn_outdoor_johto_stairs", 0xd6) | ("mn_outdoor_headwaters_stairs", 0x15)
+            => [Lawn, Pine, Pine, Pine],
+        ("mn_outdoor_johto_stairs", 0xd7) | ("mn_outdoor_headwaters_stairs", 0x23)
+            => [Lawn, Pine, Sapling, Pine],
+        ("mn_outdoor_headwaters_stairs", 0x10) => [Pine, Pine, Pine, Lawn],
+        ("mn_outdoor_headwaters_stairs", 0x11) | ("mn_itasca_thaw", 0x13)
+            => [Pine, Lawn, Pine, Lawn],
+        ("mn_outdoor_headwaters_stairs", 0x12) => [Pine, Pine, Lawn, Lawn],
+        ("mn_outdoor_headwaters_stairs", 0x13) => [Pine, Pine, Lawn, Pine],
+        ("mn_outdoor_headwaters_stairs", 0x17) => [Sapling, Lawn, Pine, Pine],
+        ("mn_outdoor_headwaters_stairs", 0x1b) => [Path, Path, Pine, Pine],
+        ("mn_outdoor_headwaters_stairs", 0x1f) | ("mn_r18_shore", 0xd8)
+            => [Path, Pine, Pine, Pine],
+        ("mn_outdoor_headwaters_stairs", 0x20) | ("mn_north_shore", 0xfb)
+            => [Sapling, Pine, Path, Pine],
+        ("mn_outdoor_headwaters_stairs", 0x21) => [Lawn, Pine, Lawn, Lawn],
+        ("mn_outdoor_headwaters_stairs", 0x22) => [Pine, Lawn, Lawn, Lawn],
+        ("mn_headwaters", 0xd4) | ("mn_north_shore", 0xfa) | ("mn_r18_shore", 0xd5)
+            => [Pine, Pine, Path, Pine],
+        ("mn_headwaters", 0xd5) | ("mn_north_shore", 0xf6) | ("mn_r18_shore", 0xd6)
+            => [Path, Pine, Path, Path],
+        ("mn_headwaters", 0xd6) | ("mn_north_shore", 0xf5) | ("mn_r18_shore", 0xd7)
+            => [Path, Pine, Path, Pine],
+        ("mn_north_shore", 0xf7) => [Pine, Grass, Pine, Grass],
+        ("mn_north_shore", 0xf9) => [Grass, Pine, Grass, Pine],
+        ("mn_itasca_thaw", 0x14) => [Lawn, Lawn, Pine, Lawn],
+        ("mn_itasca_thaw", 0x15) => [WestLip, LeftHop, Pine, Pine],
+        ("mn_prairie_headwaters", 0x10) => [Prairie, Pine, Prairie, Prairie],
+        ("mn_prairie_headwaters", 0x11) => [Pine, Prairie, Prairie, Prairie],
+        ("mn_prairie_headwaters", 0x12) => [Pine, Pine, Prairie, Prairie],
+        ("mn_prairie_headwaters", 0x13) => [Prairie, Prairie, Pine, Pine],
+        ("mn_prairie_headwaters", 0xfd) => [Pine, Prairie, Pine, Prairie],
+        ("mn_prairie_headwaters", 0xfe) => [Pine, Prairie, Pine, Pine],
+        ("mn_prairie_headwaters", 0xff) => [Pine, Pine, Pine, Prairie],
+        _ => return None,
+    })
+}
+
 pub(super) fn mixed(bank: &str, block: u16) -> bool {
-    matches!(
+    bank.starts_with("mn_") && (matches!(
         (bank, block),
-        ("mn_r18_shore", 0x96..=0x9c | 0xa0 | 0xa2 | 0xa3 | 0xa5 | 0xa6 | 0xa9..=0xac | 0xd4..=0xd8)
+        ("mn_r18_shore", 0x96..=0x9c | 0xa0 | 0xa2 | 0xa3 | 0xa5 | 0xa6 | 0xa9..=0xac)
             | ("mn_prairie_headwaters", 0xc7 | 0xc8 | 0xca | 0xcb)
             | ("mn_outdoor_johto_stairs", 0x82 | 0x8c)
             | ("mn_winter_headwaters_stairs", 0x89)
+            | ("mn_outdoor_winter_stairs" | "mn_winter_north_shore", 0x88)
             | ("mn_winter_border_pines", 0x4b)
             | ("mn_outdoor_headwaters_stairs", 0x9e | 0x9f | 0xa1 | 0xa7..=0xc3)
-    ) || trail_extension(bank, block)
+    ) || trail_extension(bank, block) || verge(bank, block).is_some())
 }
 
 fn trail_panel(bank: &str, art: &[u8; 16], roles: &[String]) -> bool {
@@ -72,22 +172,21 @@ pub(super) fn accepts(bank: &str, block: u16, art: &[u8; 16], roles: &[String]) 
     if roles.len() != 4 || !mixed(bank, block) {
         return false;
     }
+    if let Some(squares) = verge(bank, block) {
+        return squares.into_iter().enumerate().all(|(q, square)| {
+            let (role, drawing) = square.drawing();
+            roles[q] == role && quadrant(art, q) == drawing
+        });
+    }
     match (bank, block) {
-        _ if trail_extension(bank, block) => trail_panel(bank, art, roles),
-        // The path out of Brainerd weaves through five short pine
-        // drawings. Each mask runs NW, NE, SW, SE from the low bit.
-        ("mn_r18_shore", 0xd4..=0xd8) => {
-            let paths = [0b1100, 0b0100, 0b1101, 0b0101, 0b0001][usize::from(block - 0xd4)];
-            (0..4).all(|q| {
-                let path = paths & (1 << q) != 0;
-                let (role, drawing) = if path {
-                    ("FLOOR", [6; 4])
-                } else {
-                    ("WALL", [0x1e, 0x1f, 0x2e, 0x2f])
-                };
-                roles[q] == role && quadrant(art, q) == drawing
-            })
+        ("mn_outdoor_winter_stairs" | "mn_winter_north_shore", 0x88) => {
+            roles == ["WALL", "FLOOR", "FLOOR", "FLOOR"]
+                && *art == [
+                    0xf6, 0xf7, 0xe0, 0xe0, 0xf8, 0xf9, 0xe1, 0xe1,
+                    0xe0, 0xe1, 0xe1, 0xe1, 0xe2, 0xe1, 0xe1, 0xe0,
+                ]
         }
+        _ if trail_extension(bank, block) => trail_panel(bank, art, roles),
         // The fishing pier and both road bridges share the same decking.
         // Only the road bridge has blocked rails on the river half.
         ("mn_prairie_headwaters", _) => {
@@ -145,7 +244,21 @@ pub(super) fn cell(
     let lawn = ("johto", 2, 5);
     let path = ("johto", 1, 6);
     let tree = || ("johto", 0x3c + q as u16, TREE[(y % 2) * 2 + x % 2]);
+    if let Some(squares) = verge(bank, block) {
+        return match squares[q] {
+            Verge::Pine => tree(),
+            Verge::Path | Verge::LeftHop => path,
+            Verge::Lawn | Verge::Prairie | Verge::DownHop => lawn,
+            Verge::Grass => ("johto", 3, 4),
+            Verge::Sapling => ("johto", [0x67, 0x5b, 0x63, 0x5f][q], glyph),
+            Verge::SouthLip => if glyph == 5 { lawn } else { wall },
+            Verge::WestLip => if glyph == 6 { path } else { ("mn_itasca_thaw", block, glyph) },
+        };
+    }
     match bank {
+        "mn_outdoor_winter_stairs" | "mn_winter_north_shore" if block == 0x88 => {
+            if q == 0 { (RIDGE_NOTICE, 2, 5) } else { lawn }
+        }
         _ if trail_extension(bank, block) => match quadrant(art, q) {
             [0xfa, 0xfb, 0xfc, 0xfd] | [0xf3, 0xf4, 0xf5, 0xf6] => tree(),
             [0xf6, 0xf7, 0xf8, 0xf9] => (RIDGE_NOTICE, 2, 5),
@@ -153,9 +266,6 @@ pub(super) fn cell(
             _ if matches!(glyph, 0xe3 | 0xfb) => ("johto", 3, 4),
             _ => lawn,
         },
-        "mn_r18_shore" if matches!(block, 0xd4..=0xd8) => {
-            if glyph == 6 { path } else { tree() }
-        }
         "mn_prairie_headwaters" if glyph == 0x14 => ("johto", 0x35, 0x14),
         "mn_prairie_headwaters" => ("mn_prairie_headwaters", block, glyph),
         "mn_r18_shore" => {

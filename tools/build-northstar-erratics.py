@@ -1,4 +1,4 @@
-"""Split gneiss, pink feldspar and glacial scars on the four native erratics."""
+"""Split gneiss, pink feldspar and glacial scars on the island and route erratics."""
 
 from math import cos, sin, tau
 from pathlib import Path
@@ -115,7 +115,7 @@ def island(m, name, seed, slabs):
 
 
 def build():
-    begin("Itasca and Leech Lake | Glacial erratics")
+    begin("Northern Minnesota | Glacial erratics")
     m=District(HousePaint())
     m.moss=ramp("Lichen","142620 233720 395730 62742d 8b9238 a6a34d c6bf61 e0cd72",.93)
     gneiss=ramp("Grey gneiss","292938 393749 494b5f 656372 827b85 958b8a b9a995 cfc1ac",.83)
@@ -137,6 +137,34 @@ def build():
         ((14.677,14.189,0.),(10.948,10.923,8.691),gneiss,-.656,-.237),
         ((20.718,21.811,0.),(8.911,6.862,12.224),m.ledge,-.576,.031),
         ((24.724,10.618,0.),(5.232,5.627,5.641),red,.333,.064)])
+    # The trail stones are independent of the lake island silhouettes. A
+    # dark red seam on Mille Lacs' east shoulder identifies the Hard Stone.
+    ochre=ramp("Sandy quartzite","493531 5f443c 86634a a57e5c c09b70 dcb881 e6ce9a f6e3bb",.88)
+    iron=ramp("Banded iron","292335 3d303b 663f3a 8c4734 a9603e cd8364 dba085 ebbea4",.79)
+    island(m,"Mille",331,[
+        ((14.2,15.4,0.),(14.,13.,15.38),ochre,.412,.127),
+        ((22.6,21.6,0.),(6.639,5.699,11.833),red,.412,-.047),
+        ((6.677,9.621,0.),(5.118,4.174,3.656),m.ledge,.347,.141)])
+    island(m,"Sawtooth",234,[
+        ((15.81,17.966,0.),(13.5,10.663,14.554),gneiss,-.374,.019),
+        ((12.424,9.974,0.),(10.277,6.276,8.165),slate,-.283,-.037),
+        ((24.106,11.173,0.),(4.417,6.269,4.441),m.ledge,-.231,.105)])
+    island(m,"Agate",1103,[
+        ((12.092,14.186,0.),(11.924,11.712,14.811),red,-.714,.108),
+        ((22.956,17.889,0.),(7.494,11.003,9.187),m.ledge,-.51,.037),
+        ((21.515,7.689,0.),(7.983,3.955,4.677),slate,.344,-.069)])
+    island(m,"Range",516,[
+        ((13.778,18.223,0.),(13.02,11.717,16.362),iron,.316,.058),
+        ((20.536,11.037,0.),(10.289,8.307,11.342),gneiss,.144,.115),
+        ((8.112,11.204,0.),(6.333,7.421,7.839),iron,.061,-.034)])
+    island(m,"Granite",172,[
+        ((16.417,15.336,0.),(13.831,12.803,13.133),m.ledge,.224,-.113),
+        ((6.367,19.648,0.),(4.241,8.312,5.634),red,-.271,.075),
+        ((9.652,8.196,0.),(6.777,4.886,3.967),gneiss,.311,-.108)])
+    island(m,"Greenstone",587,[
+        ((17.277,13.676,0.),(12.992,11.644,11.435),slate,.426,.158),
+        ((10.711,19.921,0.),(8.277,9.186,13.421),gneiss,.409,.072),
+        ((7.543,9.117,0.),(5.384,4.844,7.417),slate,-.268,-.052)])
     export(MODELS / "northstar_furnishings" / "erratics.glb")
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / "erratics.blend"),compress=True)

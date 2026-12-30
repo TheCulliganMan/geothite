@@ -14,6 +14,7 @@ mod north_civic;
 mod fishing;
 mod garden;
 mod grove;
+mod lakeside;
 mod harbor;
 mod lake;
 mod lake_lip;
@@ -415,7 +416,7 @@ pub(super) struct Sheet<'a> {
     masked_water: bool,
     garden: Option<landscape::Light>,
     mankato: Option<landscape::Light>,
-    woods: Option<landscape::Light>,
+    woods: Option<(landscape::Light, scenery::Field<'a>)>,
     snow: bool,
     ground_ink: Vec<Option<u8>>,
     landscape: Option<landscape::Landscape<'a>>,
@@ -550,7 +551,8 @@ pub(super) fn sheet<'a>(
         classic.garden = landscape::Light::for_time(&source.art_key.time_of_day);
     }
     classic.steps = stone_steps::Flights::new(source, tiles, layout, classic.snow);
-    classic.woods = grove::northwoods(source);
+    classic.woods = grove::northwoods(source)
+        .map(|light| (light, scenery::Field { map: source.map, tileset: source.tileset }));
     classic.mouths = cave_mouth::entrances(source, classic.snow);
     classic.minneapolis = minneapolis::Streets::new(source, &classic.tiles, layout, classic.snow);
     classic.snow_paving = classic.snow.then(|| winter_streets::Native::new(source, layout)).flatten();
@@ -708,6 +710,7 @@ enum Fill<'a> {
     MaskedLake(lake::Ripples, lake::WaterMask, &'a BattleTransitionTile),
     Meadow(u8, &'a BattleTransitionTile),
     Cave(&'a [Color; 64]),
+    Trees(lakeside::Tile),
 }
 
 impl<'a> Paint<'a> {
@@ -1069,9 +1072,13 @@ impl Sheet<'_> {
         if !animated && self.shore_terrace.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if !animated && self.route20_islands.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if !animated && self.basin_cliff.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
-        if let Some(civic) = &self.north_civic
-            && !animated && civic.draw(position,block,frame) {
-            return Some(Paint { slot, fill: Fill::Tile });
+        if let Some(civic) = &self.north_civic && !animated {
+            if let Some(tile) = civic.trees(position, block, frame) {
+                return Some(Paint { slot, fill: Fill::Trees(tile) });
+            }
+            if civic.draw(position, block, frame) {
+                return Some(Paint { slot, fill: Fill::Tile });
+            }
         }
         if let Some(grounds) = &self.fairgrounds
             && !animated
@@ -1113,15 +1120,14 @@ impl Sheet<'_> {
                 fill: Fill::Tile,
             });
         }
-        if let Some(light) = self.woods
+        if let Some((light, field)) = &self.woods
             && block == 5
             && !animated
         {
-            grove::mixed_stand(frame, position, light, self.snow);
-            return Some(Paint {
-                slot,
-                fill: Fill::Tile,
+            let tile = lakeside::draw(frame, position, *light, self.snow, |x, y| {
+                field.block(x, y) == Some(block)
             });
+            return Some(Paint { slot, fill: Fill::Trees(tile) });
         }
         if let Some(streets) = &self.minneapolis
             && !animated
@@ -1211,8 +1217,11 @@ impl Sheet<'_> {
             && self.regional_meadows.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame))
         { terrain=Some(Paint {slot,fill:Fill::Tile}); }
         if !animated && !stair && !southern
-            && self.regional_canopies.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame))
-        { terrain=Some(Paint {slot,fill:Fill::Tile}); }
+            && let Some(art) = &self.regional_canopies
+            && let Some(fill) = art.draw(position, block, glyph, frame)
+        {
+            terrain = Some(Paint { slot, fill });
+        }
         if !animated && !stair && !southern
             && self.regional_grass.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame))
         {
@@ -1326,6 +1335,7 @@ pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &m
                             ripples.color(x, y, wave.indices[i], &wave.palette)
                         }
                         Fill::Cave(drawing) => drawing[y * 8 + x],
+                        Fill::Trees(drawing) => drawing.color(x, y),
                         Fill::Meadow(clear, meadow) if ink == clear => {
                             meadow.palette[usize::from(meadow.indices[y * 8 + x])]
                         }

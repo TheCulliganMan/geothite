@@ -244,6 +244,7 @@ impl CrystalRuntime {
             data.materialize_detroit_shorecraft_drill()?;
             // The western trails and their existing reward flags are installed first.
             data.materialize_arrowhead_trails()?;
+            data.materialize_workshops()?;
             data.materialize_route_berries()?;
         }
         northstar_balls::stock_outfitters(&mut data);

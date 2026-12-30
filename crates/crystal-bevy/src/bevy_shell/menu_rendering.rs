@@ -6809,7 +6809,8 @@ fn render_playfield(
             &render_sources, &tileset_art, &images, runtime_shell.lcd_animation_frame,
             || source_art_by_map.get("MnDuluth").map(|(_, classic)| classic.tiles.as_ref()),
         );
-        let mut railway = glacier_classic::Window::at(&map.map_name, start_x, start_y);
+        let mut railway = glacier_classic::Window::at(&map.map_name, start_x, start_y)
+            .or_else(|| glacier_classic::Window::through_gate(&render_sources, start_x, start_y));
         if map.map_name == "MnStPaul"
             && let Some(track) = &mut railway
             && map.events.warps.iter().any(|w| {
@@ -6817,6 +6818,14 @@ fn render_playfield(
             })
         {
             track.foreground_fair_gate();
+        }
+        if let Some(track) = &mut railway
+            && render_sources.iter().any(|s| {
+                s.map.map_name == prairie_passage::TOWN
+                    && prairie_passage::matches_end(s.map)
+            })
+        {
+            track.foreground_lakes_gate();
         }
         let cave_style = cave_pixels::Style::room(&map.map_name, &map.attributes.tileset_name);
         rendered.cave_pixels.prepare(

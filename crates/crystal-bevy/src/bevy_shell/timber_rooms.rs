@@ -820,6 +820,24 @@ impl Cache {
         raw_block: u16,
         raw_glyph: u8,
     ) {
+        // The workbenches use the original block address, even if the donor
+        // kept its block number. Never re-tag them as the boathouse inventory.
+        let map = &source.map;
+        if crystal_core::northstar::workshops::matches_room(
+            &map.map_name,
+            &map.attributes.tileset_name,
+            usize::from(map.attributes.width),
+            &map.blocks,
+        ) {
+            *tile = VisualTileSource {
+                tileset_id: Arc::from(map.attributes.tileset_name.as_str()),
+                metatile_id: raw_block,
+                subtile_column: x.rem_euclid(4) as u8,
+                subtile_row: y.rem_euclid(4) as u8,
+                tile_index: u16::from(raw_glyph),
+            };
+            return;
+        }
         if source.map.map_name == "MnStPaulUnionDepot"
             && let Some(tag) = depot::Part::tag(raw_block, [x, y])
             && let Some(slot) = depot::BLOCKS.iter().position(|&id| id == raw_block)
@@ -917,7 +935,10 @@ impl Cache {
         // A painted bookshelf may borrow an unrelated shape, even a planter.
         // Fitted rooms address their original block and all four local phases.
         #[cfg(feature = "voxel-view")]
-        if (tile.metatile_id != raw_block
+        // Gate counters can still be on their original block here. Protect
+        // their complete four-square runs before the generic sheet remap below.
+        if (source.map.attributes.tileset_name == "gate"
+            || tile.metatile_id != raw_block
             || tile.tileset_id.as_ref() != source.map.attributes.tileset_name)
             && crystal_voxel_view::native_room_fixture(
                 &source.map.map_name,

@@ -209,6 +209,7 @@ fn main() -> Result<()> {
         ("stillroot.json", story["stillroot_grove"].clone()),
         ("mankato_valley.json", story["mankato_valley_dialogue"].clone()),
         ("neighborhood_homes.json", story["neighborhood_home_dialogue"].clone()),
+        ("workshops.json", story["workshop_dialogue"].clone()),
         ("league_lobby.json", league),
         ("boundary_landing.json", story["boundary_landing"].clone()),
         ("duluth.json", story["duluth_neighborhoods"].clone()),

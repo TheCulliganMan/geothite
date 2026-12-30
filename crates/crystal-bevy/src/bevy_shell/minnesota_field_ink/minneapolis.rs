@@ -4,6 +4,7 @@ use super::landscape::{self, Light};
 use super::scenery::Field;
 use super::{BattleTransitionTile, Palette, ResolvedRenderSource};
 
+mod boulevard;
 mod parks;
 mod urban;
 
@@ -12,9 +13,7 @@ pub(super) struct Streets<'a> {
     light: Light,
     snow: bool,
     lawn: [BattleTransitionTile; 16],
-    small_tree: [BattleTransitionTile; 4],
     oak_valid: Vec<bool>,
-    roof_valid: bool,
 }
 
 const LIMESTONE: Palette = [
@@ -62,36 +61,23 @@ impl<'a> Streets<'a> {
         {
             return None;
         }
-        // The installed lawn and one actual small tree from forest block 05.
         let turf = layout.get(0x02 * 16..0x03 * 16)?;
-        let trees = layout.get(0x05 * 16..0x06 * 16)?;
-        let single = [trees[0], trees[1], trees[4], trees[5]];
-        if turf
-            .iter()
-            .chain(&single)
-            .any(|&g| usize::from(g) >= tiles.len())
-        {
+        if turf.iter().any(|&g| usize::from(g) >= tiles.len()) {
             return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
         let mut lawn = std::array::from_fn(|i| tiles[usize::from(turf[i])].clone());
-        let mut small_tree = std::array::from_fn(|i| tiles[usize::from(single[i])].clone());
         if snow {
             use super::winter_streets::{Material, coat};
             for tile in &mut lawn {
-                coat(tile, light, Material::Lawn)
-            }
-            for tile in &mut small_tree {
-                coat(tile, light, Material::Tree)
+                coat(tile, light, Material::Lawn);
             }
         }
         let oak_valid = layout.chunks_exact(16).enumerate().map(|(i,a)|
             crystal_render_api::mill_waterfront::recipe(i as u16).is_some_and(|r|a==r)).collect();
         Some(Self {
             lawn,
-            small_tree,
             oak_valid,
-            roof_valid:layout.get(5*16..6*16).is_some_and(|r|r==crystal_core::northstar::winter_scenery::METRO_ROOF_DRAWING),
             field: Field {
                 map,
                 tileset: source.tileset,
@@ -114,11 +100,10 @@ impl<'a> Streets<'a> {
         if (block, role) == (5, "WALL") {
             // Keep the blocked city boundary readable as actual forest. The
             // interior service lots and small, open lawns retain their art.
-            if parks::draw(tile, u, v, self.light) {
+            if parks::draw(tile, u, v, self.light, self.snow) {
                 return true;
             }
             if (x < 6 || x >= 76 || y < 4 || y >= 60)
-                && urban::roof_lot(x.div_euclid(2), y.div_euclid(2)).is_none()
                 && !self.field.reserved(x, y)
             {
                 super::city_trees::draw(tile, [u, v], self.light, self.snow);
@@ -138,8 +123,7 @@ impl<'a> Streets<'a> {
                 &self.field,
                 self.light,
                 &self.lawn,
-                &self.small_tree,
-                self.snow&&self.roof_valid,
+                self.snow,
             );
             return true;
         }
@@ -155,7 +139,8 @@ impl<'a> Streets<'a> {
             (40..=41, _) => (RIVER, river),
             (38..=39, 44..=53) | (28..=29, 44..=55) => (OAK, planks),
             (2..=17, 32..=37) | (2..=3, 38..=45) | (14..=19, 42..=43) => (OAK, planks),
-            (4..=29, 12..=13) | (4..=21, 22..=23) | (4..=5, 14..=21) => (BRICK, brick),
+            (4..=29, 12..=13) | (4..=21, 22..=23) | (4..=5, 14..=21)
+            | (16..=21, 16..=17) | (20..=21, 14..=15) => (BRICK, brick),
             (28..=43, 14..=15) | (18..=79, 36..=37) | (28..=41, 56..=57) => (BRICK, brick),
             (62..=63, 38..=45) => (BRICK, crosswalk),
             (62..=63, 46..=47) => (BRICK, turn),

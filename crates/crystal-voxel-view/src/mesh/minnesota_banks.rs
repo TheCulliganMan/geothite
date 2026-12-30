@@ -61,6 +61,7 @@ pub(super) fn current_uvs<'a>(
         && crate::cave_water::standing_water_source(s)
         && (s.tileset_id.as_ref() == "mn_live_water"
             || super::headwaters_crossings::water_source(s)
+            || super::north_shore_life::source(s)
             || (s.tileset_id.as_ref() == "johto" && s.tile_index == 0x14));
     if !still_bed && !minnesota::rapids(s) && !minnesota::kettle_channel(s) {
         return None;

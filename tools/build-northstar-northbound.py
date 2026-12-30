@@ -10,7 +10,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from northstar_art import paint
-from northstar_districts import nameboard
+from northstar_districts import nameboard, shopdoor
 from northstar_duluth import Lot
 from northstar_farmstead import star
 from northstar_housewares import Joinery, X, Y, Z
@@ -47,14 +47,18 @@ def lanterns(m):
             b.bore((x, 2.47, z), (x, 1.97, z), 1.911, lens, 12, end_radius=1.373)
             b.front((x, 2.086, z+2.319), (4.21, 3.43, .38), .153, m.jet[0], 2)
         cap.eased((x, 5.62, 57.334), (5.58, 3.91, .911), .432, m.snow[6])
-    # Warm guide lights and paired handrails recede into the opening. The
-    # center of the throat remains clear right back to the native warp.
+    # The opposite side of the trail vestibule, under the rail deck.
+    # Keep both handrails on the approach side of the glazed doors.
+    b.box(24.,17.033,16.043,23.124,2.258,32.113,m.glaze[1])
+    shopdoor(b,m,24.,15.637,m.glaze,m.lime,z=1.275,double=True,glass=c.cream)
+    b.bore((24.,15.917,25.971),(24.,14.875,25.971),2.364,m.gold[3],16)
+    star(b,(24.,14.181,25.971),1.723,c.gold)
     for x in (13.16, 34.84):
-        for y in (4.19, 17.72, 34.01, 50.72):
+        for y in (3.63, 10.315):
             b.bore((x, y, .2), (x, y, 6.63), .541, m.jet[2], 6)
             b.bore((x, y, 5.51), (x, y, 7.37), .71, c.lit, 7)
             b.bore((x, y, 7.37), (x, y, 7.94), .736, m.gold[3], 7)
-        b.bore((x, 4.21, 4.82), (x, 54.11, 4.82), .48, m.gold[4], 7)
+        b.bore((x, 3.63, 4.82), (x, 10.315, 4.82), .48, m.gold[4], 7)
 
 
 def arch(m):
@@ -68,7 +72,7 @@ def arch(m):
         inner = 10.641 if i == 6 else 11.14
         b.relief([joint(a, inner), joint(a, outer), joint(f, outer), joint(f, inner)],
                  2.25, 2.155 if i == 6 else 1.41, m.gold[4] if i == 6 else m.lime[4+i%2])
-        for y in (6.33, 19.49, 34.44, 50.578):
+        for y in (6.33, 12.49):
             b.relief([joint(a, 10.574), joint(a, 11.15), joint(f, 11.15), joint(f, 10.574)],
                      y, 1.184, m.jet[2 + (i % 2)])
     for x in (10.978, 37.022):

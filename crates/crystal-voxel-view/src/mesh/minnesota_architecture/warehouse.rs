@@ -1,25 +1,13 @@
-//! The closed brick storehouse on the Duluth waterfront. All nine blocks
-//! are walls, including the cap above the rounded window course.
+//! The Duluth rigging loft has one front door under the middle arch.
 
 use super::{Drawing, K, Warehouse, shop};
 
 pub(super) const DRAWING: Drawing = shop(
     Warehouse,
     &[K(0x20), K(0x0d), K(0x21)],
-    &[K(0x37), K(0x7d), K(0x7e)],
+    &[K(0x37), K(0x3a), K(0x7e)],
 )
 .floors(&[K(0x68), K(0x7f), K(0x69)]);
-
-// Require both end stones and every panel of the unbroken foundation.
-// A changed entrance on a later sheet must never be bricked over.
-pub(super) fn closed(glyphs: impl Fn(usize) -> [u16; 4]) -> bool {
-    glyphs(0) == [0x0f, 0x4b, 0x1d, 0x1a]
-        && (2..10)
-            .step_by(2)
-            .all(|x| glyphs(x) == [0x4b, 0x4b, 0x1a, 0x1a])
-        && glyphs(10) == [0x4b, 0x1f, 0x1a, 0x3c]
-}
-
 
 #[cfg(test)]
 mod tests {
@@ -33,10 +21,14 @@ mod tests {
 
     fn warehouse() -> VisualWorldFrame {
         let mut sources = vec![fixture::source_with_tile(1, 0, 0, 6); WIDTH * HEIGHT];
-        let blocks = [[0x20, 0x0d, 0x21], [0x68, 0x7f, 0x69], [0x37, 0x7d, 0x7e]];
+        let blocks = [[0x20, 0x0d, 0x21], [0x68, 0x7f, 0x69], [0x37, 0x3a, 0x7e]];
         for y in 0..12 {
             for x in 0..12 {
                 let glyph = match (y, x) {
+                    (10, 4) => 0x0b,
+                    (10, 5) => 0x0c,
+                    (11, 4) => 0x1b,
+                    (11, 5) => 0x1c,
                     (10, 0) => 0x0f,
                     (10, 11) => 0x1f,
                     (10, _) => 0x4b,
@@ -90,7 +82,7 @@ mod tests {
     }
 
     #[test]
-    fn a_shifted_site_broken_course_or_open_door_never_gets_a_closed_wall() {
+    fn a_shifted_site_broken_course_or_sealed_door_does_not_get_a_loft() {
         let mut frame = warehouse();
         let reserved = vec![false; frame.tiles.len()];
         frame.grid_origin.x = 2;
@@ -102,8 +94,8 @@ mod tests {
             assert!(!render(&frame, &reserved).1.contains(&true));
             frame.tiles[i].source.subtile_column = 1;
         }
-        for (i, glyph) in [0x0b, 0x0c, 0x1b, 0x1c].into_iter().enumerate() {
-            frame.tiles[(70 + i / 2) * WIDTH + 26 + i % 2]
+        for (i, glyph) in [0x4b, 0x4b, 0x1a, 0x1a].into_iter().enumerate() {
+            frame.tiles[(70 + i / 2) * WIDTH + 24 + i % 2]
                 .source
                 .tile_index = glyph;
         }

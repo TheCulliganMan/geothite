@@ -22,16 +22,16 @@ impl Sprite {
             self.courses(x - 1, y, width + 2, &[LINE, COPPER[4], COPPER[2], LINE, STONE[4]]);
         }
 
-        // Continuous limestone piers separate the five tall window bays.
+        // The winding-room entrance occupies the two bays just left of the dial.
         self.depth = TRIM;
-        for x in [3, 13, 24, 35, 46, 56] {
+        for x in [3, 13, 35, 46, 56] {
             let top = if x == 13 || x == 46 { 17 } else { 53 };
             self.rect(x, top, 4, 85 - top, BEAM);
             self.rect(x, top, 3, 84 - top, STONE[2]);
             self.rect(x, top, 1, 84 - top, STONE[4]);
             self.courses(x - 1, 81, 6, &[LINE, STONE[4], STONE[2], BEAM]);
         }
-        for x in [7, 17, 28, 39, 50] {
+        for x in [7, 39, 50] {
             self.window(x, 58, 6, 20, false);
             self.courses(x, 70, 6, &[BEAM, IVORY[3]]);
         }
@@ -58,7 +58,10 @@ impl Sprite {
         }
         self.depth = PORCH;
         self.clock_face(31, 33);
-        for x in [4, 11, 18, 44, 51, 58] {
+        self.oak_door();
+        self.courses(12, 66, 24, &[LINE, COPPER[4], COPPER[2], COPPER[1], LINE]);
+        self.lantern(24, 56);
+        for x in [4, 11, 44, 51, 58] {
             self.greenery(x, 95, if x == 11 || x == 51 { 2 } else { 1 });
         }
     }

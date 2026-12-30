@@ -16,13 +16,14 @@ pub(super) struct Layout {
 
 pub(super) type Neighbor = (&'static str, &'static str, (u16, u16), &'static str);
 
-pub(super) struct Home {
+pub(super) struct Home<'a> {
     pub name: String,
     pub constant: &'static str,
     pub script: &'static str,
     pub sprite: &'static str,
     pub layout: Layout,
     pub guest: Option<Neighbor>,
+    pub exhibits: &'a [(u16, u16, &'static str)],
 }
 
 pub(crate) fn resident(
@@ -140,7 +141,7 @@ impl GameDataSet {
     pub(super) fn install_street_home(
         &mut self,
         city: &MapModule,
-        address: Home,
+        address: Home<'_>,
         sidewalk: u16,
     ) -> Result<()> {
         let town = city
@@ -217,9 +218,14 @@ impl GameDataSet {
             warp(landing.x, landing.y, constant, 3),
             command("def_coord_events", &[]),
             command("def_bg_events", &[]),
-            command("def_object_events", &[]),
-            object,
         ];
+        for &(x, y, label) in address.exhibits {
+            commands.push(command(
+                "bg_event",
+                &[&x.to_string(), &y.to_string(), "BGEVENT_READ", label],
+            ));
+        }
+        commands.extend([command("def_object_events", &[]), object]);
         if let Some((script, sprite, at, facing)) = address.guest {
             let (person, event) = resident(script, sprite, at, facing);
             people.push(person);

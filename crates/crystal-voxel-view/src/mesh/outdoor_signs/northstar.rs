@@ -23,6 +23,8 @@ pub(super) struct Board {
     snow: f32,
     pub(super) early_wood: bool,
     pub(super) garden_floor: bool,
+    pub(super) rose_walk: Option<IVec2>,
+    pub(super) wayside: Option<&'static str>,
     pub(super) headwaters: bool,
 }
 
@@ -51,6 +53,11 @@ impl Board {
             relief,
             number,
             snow: minnesota::frame_snow_cover(view, owner, point),
+            wayside: super::waysides::at(owner, at),
+            rose_walk: (owner == "MnR04C00R00"
+                && matches!((binding.tileset, binding.block),
+                    ("park", 0x15 | 0x17) | ("mn_river_park", 0x73)
+                )).then_some(at),
             // Keep the native inscription on plain wood in canoe country.
             early_wood: owner.starts_with("MnBoundarySafariC")
                 || matches!(owner, "MnBoundaryWaters" | "MnPreservePineEntry")

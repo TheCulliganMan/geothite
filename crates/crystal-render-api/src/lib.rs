@@ -25,11 +25,14 @@ pub mod duluth_berth;
 pub mod duluth_homes;
 pub mod ely_shore_rim;
 pub mod shiner_shore;
+pub mod north_shore_water;
 // These pure native source receipts are also compiled by the simulation's
 // northstar module. Import the same guarded definitions for optional renderers;
 // no presentation dependency on the core simulation and no duplicate recipes.
 #[path = "../../crystal-core/src/northstar/harbor_props.rs"]
 pub mod harbor_props;
+#[path = "../../crystal-core/src/northstar/trestles.rs"]
+pub mod trestles;
 #[path = "../../crystal-core/src/northstar/winter_scenery.rs"]
 pub mod winter_scenery;
 pub mod route20_islands;

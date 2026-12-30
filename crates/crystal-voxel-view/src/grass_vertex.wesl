@@ -97,6 +97,17 @@ fn axle_delta(code: f32, angle: f32) -> vec2<f32> {
     return axle_turn(p,angle) - p;
 }
 
+// Signed distance along Rillbow's flight. The two ends meet below
+// the surface, where the return stroke is hidden by the water.
+fn rillbow_flight(code: f32, seconds: f32) -> f32 {
+    let phase = f32(u32(-16.0 - code) >> 18u) / 23.0;
+    return clamp((fract(seconds / 6.0 + phase + 0.5) - 0.5) * 9.0, -1.0, 1.0);
+}
+
+fn rillbow_pitch(flight: f32) -> f32 {
+    return -0.87 * atan(3.4 * flight);
+}
+
 // Pipboom keeps weighing itself. Two opposite hops per six seconds, with
 // the same take-off, contact and spring response for creature, pan and hand.
 fn exchange_scale(uv: vec2<f32>, seconds: f32) -> vec2<f32> {
@@ -379,7 +390,15 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
         let radius = max(grass.wake.z, 0.01);
         let contact = grass.wake.w * (1.0 - smoothstep(0.2, 2.7, distance / radius));
         let direction = delta / max(radius * 0.44, distance);
-        if uv.y < -0.5 && uv.y >= -7.29 {
+        if uv.y <= -16.0 {
+            let unit = world_scale / grass.wind.z;
+            let lever = u32(-16.0 - uv.y);
+            let arm = vec2<f32>(f32(lever & 511u), f32((lever >> 9u) & 511u)) / 256.0 - vec2<f32>(1.0);
+            let jump = rillbow_flight(uv.y, t);
+            let delta = axle_turn(arm, rillbow_pitch(jump)) - arm;
+            point.x += unit * (delta.x + 0.68 * jump);
+            point.y += unit * (delta.y + 0.17 - 1.52 * jump * jump);
+        } else if uv.y < -0.5 && uv.y >= -7.29 {
             // A whole pad, flower and bud share phase. Let the shallow
             // passing wake rock the near side first without submerging it.
             let unit = world_scale / grass.wind.z;
@@ -582,6 +601,14 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     );
 
 @if(VERTEX_NORMALS && VERTEX_UVS_A && !VOXEL_MODEL && (!PREPASS_PIPELINE || NORMAL_PREPASS_OR_DEFERRED_PREPASS)) {
+    if abs(vertex.uv.x - 86100.0) < 0.5 && vertex.uv.y <= -16.0 && grass.wind.z > 0.0 && grass.wind.w > 0.0 {
+@if(PREPASS_PIPELINE)
+        let seconds = prepass_globals.time;
+@else
+        let seconds = mesh_view_bindings::globals.time;
+        let pitch = rillbow_pitch(rillbow_flight(vertex.uv.y, seconds));
+        out.world_normal = vec3<f32>(axle_turn(out.world_normal.xy, pitch), out.world_normal.z);
+    }
     let instrument = workbench_axis(vertex.uv);
     if instrument || ((fair_rotor(vertex.uv) || mill_rotor(vertex.uv)) && grass.wind.w > 0.0) {
 @if(PREPASS_PIPELINE)

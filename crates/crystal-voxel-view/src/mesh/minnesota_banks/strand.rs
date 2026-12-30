@@ -16,6 +16,8 @@ mod leech_rod_source;
 mod mankato_pond_source;
 #[path = "preserve.rs"]
 mod preserve;
+#[path = "quays.rs"]
+mod quays;
 use crate::mesh::new_bark::{GroundMaterial, ground_material, ledge_finish, meadow_noise};
 use crate::mesh::{Direction, GridGeometry, SurfaceMeshData, TerrainMeshData, kanto_shore};
 use crate::minnesota::{self, habitat::Habitat};
@@ -926,6 +928,8 @@ pub(in crate::mesh) fn finish(
     finish_iron_existing_walls(mesh, frame, cells, shapes, grid);
     crate::mesh::terrace_regions::shore_rounding::light(&mut mesh.solid, frame, grid);
     coves::append(mesh, frame, cells, shapes, grid);
+    quays::append(mesh, frame, cells, shapes, grid);
+    crate::mesh::north_shore_life::append(mesh, frame, cells, shapes, grid);
     let open = |i: usize| {
         shapes[i] == CellShape::Water
             && !cells[i].priority

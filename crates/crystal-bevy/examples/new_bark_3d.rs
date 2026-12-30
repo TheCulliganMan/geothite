@@ -27,6 +27,7 @@ fn main() -> Result<()> {
         .unwrap_or_else(|| PathBuf::from("content-packs/core-modular.browser.crystalpack"));
     let mut map = None;
     let mut random_stop = false;
+    let mut route_stop = None;
     let mut tile_x = None;
     let mut tile_y = None;
     let mut screenshot = None;
@@ -66,6 +67,7 @@ fn main() -> Result<()> {
             .with_context(|| format!("missing value for {flag}"))?;
         match flag.as_str() {
             "--map" => map = Some(value),
+            "--route-stop" => route_stop = Some(value),
             "--preview-flag" => preview_flag = Some(value),
             "--x" => tile_x = Some(value.parse::<i16>()?),
             "--y" => tile_y = Some(value.parse::<i16>()?),
@@ -113,6 +115,11 @@ fn main() -> Result<()> {
         !random_stop || (tile_x.is_none() && tile_y.is_none() && save_path.is_none()),
         "--random-stop requires a fresh location without --x, --y or --save-path"
     );
+    anyhow::ensure!(
+        route_stop.is_none() || (!random_stop && map.is_none() && tile_x.is_none()
+            && tile_y.is_none() && save_path.is_none()),
+        "--route-stop chooses a fresh map and position"
+    );
     let default_position = match map.as_deref().unwrap_or("NewBarkTown") {
         "NewBarkTown" => Some((13, 6)),
         "Route29" => Some((50, 9)),
@@ -145,16 +152,22 @@ fn main() -> Result<()> {
             crystal_voxel_view::loading_trace::span("pack.load_runtime", || serde_json::json!({}));
         CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?
     };
-    let map = match map {
-        Some(name) => name,
-        None if random_stop => stops::city(runtime.data())?,
-        None => "NewBarkTown".to_owned(),
+    let (map, trailhead) = match (map, route_stop) {
+        (_, Some(route)) => {
+            let (name, position) = stops::route(runtime.data(), &route)?;
+            (name, Some(position))
+        }
+        (Some(name), None) => (name, None),
+        (None, None) if random_stop => (stops::city(runtime.data())?, None),
+        (None, None) => ("NewBarkTown".to_owned(), None),
     };
     let (width, height) = runtime
         .data()
         .saved_map_tile_bounds(&map)
         .with_context(|| format!("missing preview map {map}"))?;
-    let default_position = if random_stop {
+    let default_position = if let Some(position) = trailhead {
+        position
+    } else if random_stop {
         stops::point(runtime.data(), &map)?
     } else if let Some(position) = tile_x.zip(tile_y).or(default_position) {
         position
@@ -188,6 +201,9 @@ fn main() -> Result<()> {
         tile_x >= 0 && tile_y >= 0 && (tile_x as u16) < width && (tile_y as u16) < height,
         "preview coordinate is outside {map} ({width} by {height})"
     );
+    if screenshot.is_some() && (random_stop || trailhead.is_some()) {
+        println!("Location: --map {map} --x {tile_x} --y {tile_y}");
+    }
     let spawn_identifier = runtime.title_new_game_spawn_identifier()?;
     let result = crystal_bevy::run_bevy_shell(
         root,

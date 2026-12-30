@@ -1,6 +1,6 @@
 //! Rochester's freestanding native clock tower. The 2D plot stands above
 //! ordinary FLOOR for its upper image and has only two lower movement rows
-//! of actual WALL. Its 3D footprint must remain on those exact lower cells.
+//! of masonry, including the west door. Only the base can occlude players.
 use super::*;
 use bevy::prelude::IVec2;
 #[path = "rochester_clock_art.rs"]
@@ -36,6 +36,9 @@ const FLOORS: &[(u16, [u16; 16])] = &[
     (0xa4, [5, 6, 6, 6, 5, 6, 6, 6, 5, 5, 6, 6, 5, 5, 6, 6]),
     (0xac, [6, 6, 5, 5, 6, 6, 6, 5, 6, 6, 5, 5, 6, 6, 6, 5]),
     (0xad, [6, 6, 5, 6, 6, 6, 6, 6, 5, 6, 6, 5, 5, 5, 5, 5]),
+];
+const DOOR: [u16; 16] = [
+    26, 7, 7, 7, 26, 7, 7, 7, 26, 7, 55, 56, 1, 2, 57, 58,
 ];
 const BLOCKED: [u16; 16] = [
     30, 31, 30, 31, 19, 21, 19, 21, 19, 21, 19, 21, 62, 63, 62, 63,
@@ -77,6 +80,10 @@ fn plot(
             if z < 8 {
                 let (id, recipe) = FLOORS.iter().find(|(id, _)| *id == src.metatile_id)?;
                 if *id != src.metatile_id || recipe[phase] != src.tile_index {
+                    return None;
+                }
+            } else if x < 4 {
+                if src.metatile_id != 0x1a || DOOR[phase] != src.tile_index {
                     return None;
                 }
             } else if src.metatile_id != 5 || BLOCKED[phase] != src.tile_index {
@@ -227,7 +234,7 @@ pub(super) fn append(
         }
     }
     let (west, _, _, _) = g.bounds(left, top + 8);
-    let (_, east, _, south) = g.bounds(left + 7, top + 11);
+    let (hinge, _, _, south) = g.bounds(left + 3, top + 11);
     let start = mesh.solid.positions.len();
     let mut h = Structure {
         surface: &mut mesh.solid,
@@ -242,7 +249,7 @@ pub(super) fn append(
     mesh.rigid_buildings
         .push(super::super::rigid_buildings::Building {
             vertices: range,
-            doorway: Vec2::new((west + east) * 0.5, south),
+            doorway: Vec2::new(hinge, south),
         });
 }
 fn shell(h: &mut Structure<'_>, snow: bool, start: usize) {
@@ -291,12 +298,15 @@ fn shell(h: &mut Structure<'_>, snow: bool, start: usize) {
             }
         }
     }
-    for x in [0.56, 1.72, 3.07, 4.42, 5.78, 7.24] {
+    for x in [0.56, 1.72, 4.42, 5.78, 7.24] {
         h.block([x - 0.16, x + 0.16], [0.59, 4.64], [0.19, 0.44], LIMESTONE);
         h.block([x - 0.24, x + 0.24], [0.62, 0.87], [0.13, 0.49], STONE);
     }
     for x in [1.15, 2.40, 3.75, 5.10, 6.48] {
         for (d, rear) in [(0.20, false), (3.78, true)] {
+            if !rear && (1.9..4.1).contains(&x) {
+                continue;
+            }
             h.block(
                 [x - 0.40, x + 0.40],
                 [0.95, 3.85],
@@ -321,6 +331,31 @@ fn shell(h: &mut Structure<'_>, snow: bool, start: usize) {
             h.block([x - 0.28, x + 0.28], [2.37, 2.45], z, COPPER_SHADE);
         }
     }
+    // The native sill starts two cells east of the west wall. Keep the
+    // face proud of the brickwork and inside the two solid base rows.
+    h.block([1.91, 4.09], [0.31, 3.92], [0.09, 0.33], LIMESTONE);
+    h.block([2.05, 3.95], [0.37, 3.72], [0.067, 0.14], MORTAR);
+    for left in [2.12, 3.03] {
+        h.block([left, left + 0.85], [0.41, 3.06], [0.051, 0.095], COPPER_SHADE);
+        let pane = h.surface.positions.len();
+        h.block([left + 0.09, left + 0.76], [1.78, 2.91], [0.037, 0.06], GLASS);
+        let end = h.surface.positions.len();
+        city_lights::mark_window(h.surface, pane..end, start, false);
+        for y in [0.57, 1.05] {
+            h.block([left + 0.1, left + 0.75], [y, y + 0.39], [0.028, 0.061], COPPER_TOP);
+        }
+        h.block([left + 0.39, left + 0.46], [1.78, 2.91], [0.02, 0.06], COPPER_TOP);
+        h.block([left + 0.07, left + 0.78], [2.36, 2.43], [0.02, 0.06], COPPER_TOP);
+    }
+    for x in [2.87, 3.13] {
+        h.block([x - 0.037, x + 0.037], [1.31, 1.73], [0.006, 0.071], [0.91, 0.55, 0.13]);
+    }
+    h.block([2.1, 3.9], [3.14, 3.62], [0.025, 0.086], GLASS);
+    for x in [2.48, 3., 3.52] {
+        h.block([x - 0.04, x + 0.04], [3.14, 3.62], [0.012, 0.064], LIMESTONE);
+    }
+    h.block([1.83, 4.17], [3.8, 3.99], [0.01, 0.37], COPPER_TOP);
+    h.block([1.96, 4.04], [0.01, 0.35], [0.009, 0.47], LIMESTONE);
     // Native stepped spire in patinated teal copper with narrow cream bands.
     for (l, r, y0, y1, d0, d1) in [
         (1.33, 6.67, 10.20, 10.53, 0.66, 3.34),
@@ -394,11 +429,11 @@ mod tests {
             let mut tiles = Vec::new();
             for z in 0..12 {
                 for x in 0..8 {
-                    let b = if active && z < 8 { 1 } else { 5 };
-                    let glyph = if b == 1 {
-                        6
-                    } else {
-                        BLOCKED[z % 4 * 4 + x % 4]
+                    let phase = z % 4 * 4 + x % 4;
+                    let (b, glyph) = match (active, z < 8, x < 4) {
+                        (true, true, _) => (1, 6),
+                        (true, false, true) => (0x1a, DOOR[phase]),
+                        _ => (5, BLOCKED[phase]),
                     };
                     let mut s = source_with_tile(b, x as u8 % 4, z as u8 % 4, glyph);
                     s.tileset_id = "johto_modern".into();

@@ -18,7 +18,7 @@ impl Home {
         let rows = match (town, door) {
             ("MnBemidji", [33, 17]) => 6,
             ("MnDetroitLakes", [33, 27] | [41, 27])
-            | ("MnMinneapolis", [53, 17] | [5, 57] | [17, 29] | [7, 45] | [74, 17] | [60, 17])
+            | ("MnMinneapolis", [53, 17] | [74, 17] | [60, 17])
             | ("MnLeechLake", [11, 13]) => 4,
             _ => return,
         };

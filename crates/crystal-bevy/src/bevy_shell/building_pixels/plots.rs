@@ -55,6 +55,7 @@ pub(super) enum Kind {
     Crossing,
     ParkGate,
     ShoreGate,
+    PrairieGate,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -469,6 +470,10 @@ pub(super) fn build(
                 }
                 if ty < y - 1 {
                     match (id, x, y, warp.target_map.as_str()) {
+                        ("MnRochester", 11, 25, "MN_ROCHESTER_CHIME_ROOM") => {
+                            // The dial rises over an open lane behind the two-row tower.
+                            return terrain(tx, ty) == Some("FLOOR");
+                        }
                         ("MnGrandMarais", 15, 27, "MN_GRAND_MARAIS_LIGHTHOUSE") => {
                             let sand = tx >= 16 && ty >= 24;
                             return terrain(tx, ty) == Some(if sand { "FLOOR" } else { "WATER" });
@@ -515,6 +520,7 @@ pub(super) fn build(
             && (y..y + h).all(|ty| {
                 (x..x + w).all(|tx| {
                     let surface = match (kind, tx - x, ty - y) {
+                        (Kind::PrairieGate, 1 | 2, 0) => "WARP_CARPET_DOWN",
                         (Kind::ShoreGate, 1, 2..=3) => "WARP_CARPET_RIGHT",
                         (Kind::ShoreGate, 6, 2..=3) => "WARP_CARPET_LEFT",
                         (Kind::ShoreGate, 0..=1 | 6..=7, _) => "FLOOR",
@@ -603,18 +609,6 @@ pub(super) fn build(
         "MnStPaul" if get(40, 10) == Some(0xad) && get(40, 14) == Some(0x55) => {
             add(32, 12, 12, 6, 1, 1, Kind::CapitolMall, -1, 96);
         }
-        "MnRochester" => add(10, 20, 4, 6, 1, 5, Kind::ClockTower, -1, 96),
-        "MnR01C00R00" => add(44, 4, 6, 8, 0xb5, 0x8e, Kind::NelsonFarm, -1, 128),
-        "MnMinneapolis" => {
-            add(42, 28, 6, 8, 5, 5, Kind::FlourMill, -1, 128);
-            // The center plot has a clinic entrance in the current city.
-            // Retain a sealed elevation only on a matching, doorless bank.
-            for x in [42, 48, 54] {
-                if get(x + 2, 40) == Some(0x95) && get(x, 42) == Some(0x96) {
-                    add(x, 40, 4, 4, 0x93, 0x98, Kind::House, -1, 64);
-                }
-            }
-        }
         "MnBrainerd" => add(54, 32, 4, 6, 5, 5, Kind::WaterTower, -1, 96),
         "MnBemidji" => add(16, 30, 8, 6, 5, 5, Kind::LogSled, -1, 96),
         "MnR02C00R00" => {
@@ -662,7 +656,6 @@ pub(super) fn build(
         "MnR11C00R01" => add(50, 42, 4, 6, 1, 1, Kind::Beacon, 24, 160),
         "MnR17C00R00" => add(44, 44, 6, 4, 0x1d, 0x23, Kind::Lodge, 24, 96),
         "MnDuluth" => {
-            add(10, 30, 6, 6, 0x82, 0x88, Kind::Hall, -1, 96);
             add(62, 48, 2, 2, 0x0a, 0x0a, Kind::Counterweight, -1, 32);
             add(72, 50, 2, 2, 0x0a, 0x0a, Kind::Counterweight, -1, 32);
             add(64, 50, 8, 4, 0x41, 0x49, Kind::LiftBridge, -1, 64);
@@ -696,7 +689,13 @@ pub(super) fn build(
                 add(20, 12, 4, 4, 8, 0x11, Kind::Lodge, -1, 64);
             }
         }
-        "MnR19C00R01" => add(24, 10, 4, 2, 8, 9, Kind::Pavilion, -1, 32),
+        "MnR19C00R01"
+            if gate(25, 9, "MN_R19_DETROIT_GATE")
+                && get(26, 9) == Some(0x0d)
+                && get(24, 10) == Some(0x08) =>
+        {
+            add(24, 9, 4, 3, 0x0c, 0x09, Kind::PrairieGate, -1, 48);
+        }
         "MnStateFairgrounds" => {
             // The actual midway wheel occupies the wooded northwest corner,
             // facing the midway walkway. Its entire footprint is already wall.

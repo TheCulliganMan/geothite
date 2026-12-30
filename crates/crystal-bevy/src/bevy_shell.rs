@@ -289,6 +289,7 @@ const VISUAL_WORLD_HALO_TILES: i16 = 96;
 const VISUAL_WORLD_HALO_TILES: i16 = CLASSIC_SCROLL_HALO_TILES;
 mod bridge_source_overlay;
 mod connected_world_sources;
+mod prairie_passage;
 #[cfg(feature = "voxel-view")]
 mod retained_animation;
 #[cfg(feature = "voxel-view")]

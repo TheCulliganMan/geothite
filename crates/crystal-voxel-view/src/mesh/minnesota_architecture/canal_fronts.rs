@@ -111,8 +111,8 @@ static LOTS: LazyLock<Vec<Parcel>> = LazyLock::new(|| vec![
         drive: None,
     },
     Parcel {
-        door: [13, 35],
-        facade: (Style::Warehouse, 12, 12, 6),
+        door: [12, 35],
+        facade: (Style::Warehouse, 12, 12, 4),
         front: Front::new(
             include_model!("models/northstar_furnishings/orebins.glb"),
             [96., 96.],

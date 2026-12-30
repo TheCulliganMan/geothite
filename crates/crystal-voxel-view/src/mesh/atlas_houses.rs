@@ -122,7 +122,6 @@ fn frontage(style: Style, town: &str, door: [i32; 2], width: usize, depth: usize
             ("MnMankato", [41, 15] | [29, 31]) => Some(BOATHOUSE),
             ("MnStPaul", [5, 39] | [5, 11] | [11, 13]) => Some(BAKERY),
             ("MnDetroitLakes", [33, 27])
-            | ("MnMinneapolis", [17, 29])
             | ("MnStPaul", [45, 61]) => Some(BOATHOUSE),
             // Retain the high gables of heritage houses and winter huts.
             _ if depth > 8 => None,
@@ -133,8 +132,6 @@ fn frontage(style: Style, town: &str, door: [i32; 2], width: usize, depth: usize
         Harbor | Civic | Mill => match (town, door) {
             ("MnStPaul", [55, 39]) => Some(BAKERY),
             ("MnStPaul", [51, 61]) => Some(INN),
-            ("MnMinneapolis", [9, 29]) => Some(BOATHOUSE),
-            ("MnMinneapolis", [63, 51] | [71, 59]) => Some(COTTAGE),
             _ => None,
         },
         Warehouse | Fair | Lodge | Gym | Clinic => None,
@@ -166,11 +163,6 @@ pub(super) fn street(
     let Some(model) = frontage(style, town, door, rect[2], rect[3]) else {
         return false;
     };
-    let rows = if (town, door) == ("MnBemidji", [33, 17]) {
-        6
-    } else {
-        4
-    };
     Lot {
         grid,
         rect,
@@ -181,7 +173,7 @@ pub(super) fn street(
         paintings,
         model,
         "northstar/street-front",
-        rows,
+        4,
         Some((town, door)),
     )
 }
@@ -196,17 +188,10 @@ fn neighborhood_asset(town: &str, door: [i32; 2], style: Style) -> Option<Asset>
         ("MnMankato", [7, 5] | [13, 5], Timber) => Some(Asset::Bungalow),
         ("MnMankato", [19, 5], Timber) => Some(Asset::Store),
         ("MnRochester", [7, 7] | [7, 17], Timber)
-        | (
-            "MnMinneapolis",
-            [23, 41] | [53, 17] | [74, 9] | [5, 57] | [44, 51] | [49, 51],
-            Timber,
-        ) => Some(Asset::Bungalow),
+        | ("MnMinneapolis", [53, 17], Timber) => Some(Asset::Bungalow),
         ("MnStPaul", [5, 39] | [55, 39], Civic | Mill | Harbor | Timber) => {
             Some(Asset::Store)
         }
-        ("MnMinneapolis", [7, 45] | [63, 51], Timber)
-        | ("MnDetroitLakes", [33, 27] | [41, 27], Timber)
-        | ("MnBemidji", [7, 15] | [33, 17], Timber) => Some(Asset::Lodge),
         _ => None,
     }
 }
@@ -234,17 +219,6 @@ fn finish(town: &str, [x, y]: [i32; 2]) -> Finish {
     let marigold = [1., 0.465, 0.026];
     let coral = [0.957, 0.071, 0.058];
     let violet = [0.506, 0.218, 0.831];
-    // The actual illustrated Rochester neighborhood houses are individually
-    // recognizable: Bike House russet gable/beige wood, Camera House slate
-    // gable/terracotta, Tea House dark pine roof/walnut. Keep the same
-    // authored cottage door and apply the live roof snow over those hues.
-    let known=match (town,[x,y]) {
-        ("MnRochester",[11,17])=>Some(([0.711,0.588,0.411],clay,coral)),
-        ("MnRochester",[15,25])=>Some(([0.485,0.192,0.084],slate,violet)),
-        ("MnRochester",[25,25])=>Some(([0.362,0.163,0.072],patina,marigold)),
-        _=>None,
-    };
-    if let Some((siding,tiles,flowers))=known { return Finish{siding,tiles,flowers}; }
     let samples = [
         ([0.594, 0.087, 0.036], patina, marigold),
         ([0.092, 0.306, 0.276], clay, coral),
@@ -768,6 +742,27 @@ impl Lot<'_> {
             super::TEXTURED_SHADE,
         );
         back(&mut paintings.surface, lo, split, fold, bottom);
+    }
+}
+
+/// A city shop sits on its street's paving. When the walls lift away,
+/// the tiled floor and inset brass sill still show the occupied footprint.
+pub(super) fn shop_floor(
+    mesh: &mut TerrainMeshData,
+    grid: &GridGeometry,
+    [left, top, width, depth]: [usize; 4],
+    entrance: usize,
+    snow: bool,
+) {
+    let (west, _, north, _) = grid.bounds(left, top);
+    let (_, east, _, south) = grid.bounds(left + width - 1, top + depth - 1);
+    let (u, v) = (grid.tile_width, grid.tile_height);
+    let sill = [west + 0.30 * u, east - 0.30 * u, north + 0.40 * v, south - 0.99 * v];
+    let out = &mut mesh.solid;
+    footings::contact(out, sill, [west, east, north, south], [u, v], false, snow);
+    footings::terrazzo(out, sill, west + entrance as f32 * u, [u, v]);
+    if let Some(building) = mesh.rigid_buildings.last_mut() {
+        building.vertices.end = out.positions.len();
     }
 }
 

@@ -8,7 +8,6 @@ pub(super) fn gate(map: &str, x: usize, y: usize, _: usize, _: u16) -> Option<Fi
     let view = match map {
         "MnItascaGatehouse" => CANOE,
         "MnGrandMaraisShoreGate" => LAKE,
-        "MnR19DetroitGate" => FIELD,
         _ => PINE,
     };
     let tile = match (x, y) {
@@ -17,12 +16,16 @@ pub(super) fn gate(map: &str, x: usize, y: usize, _: usize, _: u16) -> Option<Fi
         (1..=8, 4) if itasca => "itascaRunnerNorth",
         (1..=8, 5) if itasca => "itascaRunnerSouth",
         (3..=6, 6) if itasca => CHART[x - 3],
-        (4 | 5, 0) if vertical => return None,
+        (_, 0) if vertical => *[
+            "workCrossingA", "workCrossingB", "workCrossingC", "workCrossingD",
+            "workArchL", "workArchR",
+            "workCrossingG", "workCrossingH", "workCrossingI", "workCrossingJ",
+        ].get(x)?,
         (4 | 5, 7) if vertical => exit(x),
         (0 | 9, 2 | 5) if vertical => "rangerCounter",
-        (1 | 8, 2..=5) if vertical => "rangerReturn",
-        (2 | 7, 0) if vertical => "keeperColumn",
-        (_, 0) if vertical => "rangerWall",
+        (1 | 8, 2) if vertical => return Some(("rangerDeskNotes", "rangerStation")),
+        (1 | 8, 5) if vertical => return Some(("rangerDeskBell", "rangerStation")),
+        (1 | 8, 3 | 4) if vertical => "rangerReturn",
         (_, _) if vertical => boards(x, y),
         (0 | 9, 0 | 1) => "rangerWall",
         (1 | 8, 0) => "keeperColumn",

@@ -97,6 +97,15 @@ fn masonry(h: &mut Structure<'_>, snow: bool) {
         [0.045, 0.07],
         [0.10, 0.29, 0.35],
     );
+    // A lit ticket window in four panes. Sampling the old building sheet
+    // here put a cropped door halfway up the wall beside the real doors.
+    let glass = h.surface.positions.len();
+    for [left, right] in [[5.42, 5.91], [6.01, 6.50]] {
+        h.block([left, right], [2.61, 3.30], [0.052, 0.067], [0.97, 0.72, 0.36]);
+        h.block([left, right], [1.81, 2.52], [0.052, 0.067], [0.34, 0.67, 0.68]);
+    }
+    let end = h.surface.positions.len();
+    crate::city_lights::mark_window(h.surface, glass..end, glass, false);
     h.block([5.92, 6.00], [1.78, 3.32], [0.025, 0.045], TRIM);
     h.block([5.40, 6.52], [2.53, 2.60], [0.025, 0.045], TRIM);
     h.block([5.24, 6.68], [1.58, 1.72], [0., 0.25], TRIM);
@@ -175,15 +184,6 @@ pub(super) fn append(
     if let Some(parts) = kit {
         street_model::shell(h.surface, parts, anchor, unit, snow, ["Street", "StreetSnow"]);
     }
-    // Keep the small original side-window source inset in the authored
-    // building's paint ownership; every major masonry surface is solid.
-    h.trade_sign(
-        &mut paintings.surface,
-        [site.left + 5, site.top + 6],
-        [5.44, 6.48],
-        [1.82, 3.28],
-        0.022,
-    );
     let (x, _, z, _) = grid.bounds(site.left + site.door + 1, site.top + site.height - 1);
     paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
     super::super::mark_authored_rect(

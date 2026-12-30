@@ -12,6 +12,7 @@ mod neighborhood_homes;
 mod shop;
 mod station;
 mod visitor;
+mod workshops;
 
 /// Matching furniture and floor cells in row-major order at movement resolution.
 pub struct Interior {
@@ -560,6 +561,9 @@ fn resolve_base(
         return Ok(None);
     }
     let art = drawings()?;
+    if let Some(room) = workshops::project(art, map, tileset, width, blocks)? {
+        return Ok(Some(room));
+    }
     if let Some(room) = super::quality::project(art, map, tileset, width, blocks, layout)? {
         return Ok(Some(room));
     }

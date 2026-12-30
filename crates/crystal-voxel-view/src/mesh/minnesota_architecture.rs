@@ -18,6 +18,7 @@ mod arcades;
 mod canal_fronts;
 mod authored_civic;
 mod cedar_plaza;
+mod prairie_gate;
 mod shore_gate;
 pub(in crate::mesh) mod fair_wheel_motion;
 mod cottages;
@@ -47,6 +48,7 @@ pub(super) fn reserve_landmarks(
     winona_homes::reserve(frame,cells,g,reserved);
     winona_sugarloaf::reserve(frame,cells,g,reserved);
     cedar_plaza::reserve(frame, cells, g, reserved);
+    prairie_gate::reserve(frame, cells, g, reserved);
     shore_gate::reserve(frame,cells,g,reserved);
     winona_mart::reserve(frame,cells,g,reserved);
     rochester_gym::reserve(frame,cells,g,reserved);
@@ -67,6 +69,7 @@ pub(super) fn append_landmarks(
     winona_homes::append_landmarks(mesh,frame,cells,g,claimed);
     winona_sugarloaf::append(mesh,frame,cells,g,claimed);
     cedar_plaza::append(mesh, frame, cells, g, claimed);
+    prairie_gate::append(mesh, frame, cells, g, claimed);
     shore_gate::append(mesh,frame,cells,g,claimed);
     winona_mart::append(mesh,frame,cells,g,claimed);
     rochester_gym::append(mesh,frame,cells,g,claimed);
@@ -84,6 +87,7 @@ mod moorhead_clinic;
 mod leech_care;
 mod market_fronts;
 mod street_model;
+pub(super) use street_model::axle;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
@@ -170,6 +174,29 @@ use Block::{Johto as J, Kanto as K, Modern as M, Regional as R};
 use Style::{Civic, Clinic, Fair, Gym, Harbor, Lodge, Market, Mill, Timber, Warehouse};
 
 const MINNEAPOLIS: &[Drawing] = &[
+    shop(
+        Mill,
+        &[R(0xc0), R(0xc1), R(0xc2)],
+        &[R(0xcf), R(0xd0), R(0xd1)],
+    ),
+    shop(
+        Mill,
+        &[R(0xc0), R(0xc1), R(0xc1), R(0xc1), R(0xc2)],
+        &[R(0xd0), R(0xcf), R(0xd2), R(0xcf), R(0xd1)],
+    ),
+    shop(
+        Mill,
+        &[R(0xc0), R(0xc1), R(0xc1), R(0xc2)],
+        &[R(0xcf), R(0xd2), R(0xd3), R(0xd1)],
+    ),
+    shop(Timber, &[R(0xc6), R(0xc7)], &[R(0xd5), R(0xd6)]),
+    shop(Timber, &[R(0xda), R(0xdb)], &[]),
+    shop(
+        Mill,
+        &[R(0xc0), R(0xc1), R(0xc2)],
+        &[R(0xcf), R(0xd5), R(0xd6)],
+    )
+    .floors(&[R(0xc3), R(0xc4), R(0xc5)]),
     shop(Timber, &[K(0x38), K(0x39)], &[K(0x3c), K(0x3d)]),
     shop(
         Mill,
@@ -661,6 +688,9 @@ fn match_drawing(
         [0, 1, grid.width, grid.width + 1].map(|i| cells[origin + x + i].source.tile_index)
     };
     let has_door = |x: usize| {
+        if owner == "MnMinneapolis" && matches!(drawing.roof[0], R(0xc6 | 0xc0 | 0xda)) {
+            return glyphs(x) == [0x6a, 0x6b, 0x6c, 0x6d];
+        }
         matches!(
             glyphs(x),
             [0x37, 0x38, 0x39, 0x3a]
@@ -673,17 +703,11 @@ fn match_drawing(
                 | [0x81, 0x82, 0x7c, 0x7c]
         )
     };
-    // The warehouse has a continuous sill. Its front midpoint anchors
-    // terrain height and the cutaway without adding an entrance.
-    let (door, double) = if drawing.style == Warehouse {
-        if height != 12 || !warehouse::closed(glyphs) {
-            return None;
-        }
-        (width / 2, false)
-    } else {
-        let door = (0..width).step_by(2).find(|&x| has_door(x))?;
-        (door, door + 4 <= width && has_door(door + 2))
-    };
+    let door = (0..width).step_by(2).find(|&x| has_door(x))?;
+    let double = door + 4 <= width && has_door(door + 2);
+    if drawing.style == Warehouse && (height != 12 || door != 4 || double) {
+        return None;
+    }
     if matches!(drawing.style, Clinic | Market)
         || (owner == "MnMankato" && drawing.roof[0] == J(0x08))
         || (owner == "MnRochester" && drawing.roof[0] == M(0x08))
@@ -748,7 +772,7 @@ impl Facade {
             ("MnR02C00R00", Timber) if self.width == 12 => {
                 door == [52, 33] && self.door == 4 && !self.double
             }
-            (_, Warehouse) => owner == "MnDuluth" && door == [13, 35],
+            (_, Warehouse) => owner == "MnDuluth" && door == [12, 35],
             ("MnWinona", Timber) => winona_homes::applies(owner,door,self),
             ("MnRochester", Timber) => matches!(door, [7, 7] | [7, 17] | [23, 9])
                 || rochester_neighborhood_address(door),
@@ -1313,8 +1337,8 @@ impl Structure<'_> {
                 }
             }
         }
-        // Shops own their jambs. The warehouse has a sealed street wall.
-        if matches!(site.style, Clinic | Market | Warehouse) {
+        // Shops own their jambs.
+        if matches!(site.style, Clinic | Market) {
             return;
         }
         // Project the lintel just above the opening.
@@ -1441,7 +1465,6 @@ fn build(
     }
     if !site.west_sign
         && !site.double
-        && !site.book_arcade(owner)
         && super::atlas_houses::street(
             mesh,
             grid,
@@ -1492,19 +1515,7 @@ fn build(
             door,
             &mut paintings.surface,
         ),
-        Warehouse => {}
         _ => fronts::finish(&mut house, site, elevation, owner, door),
-    }
-    if site.book_arcade(owner) {
-        // A deep arch otherwise cuts across the book at the normal camera pitch.
-        house.block([4.04, 5.96], [1.99, 3.69], [0.145, setback + 0.01], SPRUCE);
-        house.trade_sign(
-            &mut paintings.surface,
-            [site.left + site.door, site.top + site.height - 4],
-            [4.19, 5.81],
-            [2.03, 3.65],
-            0.12,
-        );
     }
     let eave = (wall + 0.2) * unit;
     let ridge = (north + south) * 0.5;
@@ -1528,13 +1539,8 @@ fn build(
         elevation.wall_tint,
     );
     let center = (west + east) * 0.5;
-    let (x, z) = if site.style == Warehouse {
-        (center, south - unit)
-    } else {
-        minnesota_skyline::append(&mut mesh.solid, owner, door, [center, peak, ridge], unit);
-        let (x, _, z, _) = grid.bounds(site.left + site.door + 1, site.top + site.height - 1);
-        (x, z)
-    };
+    minnesota_skyline::append(&mut mesh.solid, owner, door, [center, peak, ridge], unit);
+    let (x, _, z, _) = grid.bounds(site.left + site.door + 1, site.top + site.height - 1);
     paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
     super::mark_authored_rect(
         mesh,

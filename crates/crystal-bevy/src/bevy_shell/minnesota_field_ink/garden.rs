@@ -62,6 +62,11 @@ pub(super) fn draw(
         ),
         (1, (3..=5 | 7..=10 | 19..=22 | 24, 9)) => (STONE, promenade),
         (2 | 5, _) => (TURF, lawn),
+        // The garden and bridge notices occupy just the northeast square
+        // of a verge. Continue the adjacent lawn around the original ink.
+        (0x73, (5, 6) | (17, 7)) if tx.rem_euclid(4) < 2 || ty.rem_euclid(4) >= 2 => {
+            (TURF, lawn)
+        }
         (6, (6, 14)) => return false,
         (6, _) => (ROSES, hedge),
         (0x19, (7, 10)) if ty.rem_euclid(4) >= 2 => (ROSES, |x, y| hedge(x, y - 12)),

@@ -1224,7 +1224,7 @@ mod field_story_tests {
         }
         let tale = words("MnCupSurveyTaleIntro")?;
         for cue in ["BEMIDJI", "TALL TALE TRAIL", "culvert", "tracks", "timber stack",
-            "worker", "blue ox", "camp keeper", "No catch needed", "ELY", "LEAGUE lobby", "ANNEX", "east desk", "FIELD STATION"] {
+            "worker", "BABEHEMOTH", "BUNJANT", "No catch needed", "ELY", "LEAGUE lobby", "ANNEX", "east desk", "FIELD STATION"] {
             assert!(tale.contains(cue), "missing second field cue {cue}");
         }
         assert!(words("MnCupSurveyDone")?.contains("Three rare POKEMON are seen on two trails"));

@@ -41,7 +41,7 @@ const SITES: &[Site] = &[
         map: "MnR01C00R00",
         start: IVec2::new(88, 8),
         size: IVec2::new(12, 16),
-        door_x: 0.,
+        door_x: 8.,
         label: "northstar/nelson-barn-silo",
         parts: &[Part {
             kit: Suite::Nelson,
