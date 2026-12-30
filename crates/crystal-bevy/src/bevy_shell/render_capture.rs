@@ -531,6 +531,7 @@ pub(super) struct Capture {
     path: PathBuf,
     second: Option<PathBuf>,
     same_second_view: bool,
+    partner_hop: Option<std::ops::Range<f32>>,
     frame: u32,
     requested: bool,
     completion: Completion,
@@ -658,6 +659,20 @@ pub(super) fn install(
         );
     }
     let state_receipt = path.with_extension("paired-state.txt");
+    let partner_hop = match std::env::var("CRYSTAL_RENDER_TEST_WAIT_PARTNER_HOP") {
+        Err(std::env::VarError::NotPresent) => None,
+        Ok(value) if value == "gather" => Some(-0.16..-0.065),
+        Ok(value) if value == "tuck" => Some(0.38..0.54),
+        Ok(value) if value == "land" => Some(1.04..1.14),
+        _ => anyhow::bail!("CRYSTAL_RENDER_TEST_WAIT_PARTNER_HOP must be gather, tuck or land"),
+    };
+    if partner_hop.is_some() {
+        // Even a slow offscreen renderer must see the brief takeoff.
+        // Wait for the partner's own cue without changing its habits.
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+            std::time::Duration::from_secs_f64(1. / 30.),
+        ));
+    }
     let guide_receipt = path.with_extension("guide.json");
     if app.world().contains_resource::<crystal_voxel_view::GuideOverviewCapture>() { match std::fs::remove_file(&guide_receipt) { Ok(())=>{}, Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{}, Err(e)=>return Err(e.into()) } }
     for path in std::iter::once(&path)
@@ -705,6 +720,7 @@ pub(super) fn install(
             path,
             second,
             same_second_view,
+            partner_hop,
             frame: 0,
             requested: false,
             completion: default(),
@@ -1106,6 +1122,7 @@ fn capture(
         Option<Res<VerifiedPcLcdCapture>>,
         Option<Res<EntryFrameHold>>,
         Option<Res<crystal_voxel_view::GuideOverviewCapture>>,
+        Query<&crystal_render_api::VisualCompanion>,
     ),
     mut settings: ResMut<crystal_voxel_view::VoxelViewSettings>,
     primary_window: Query<Entity, With<PrimaryWindow>>,
@@ -1113,7 +1130,7 @@ fn capture(
     mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
 ) {
-    let (send_out_hold, verified_pc_lcd, entry_hold, overview) = review_proofs;
+    let (send_out_hold, verified_pc_lcd, entry_hold, overview, companions) = review_proofs;
     if let Some(request) = entry_hold.as_ref().filter(|r| r.throw_frame) {
         if capture.started.elapsed().as_secs() > capture.timeout_seconds {
             eprintln!("trainer release frame {} capture timed out", request.after);
@@ -1415,6 +1432,15 @@ fn capture(
         || walk.as_ref().is_some_and(|walk| !walk.settled())
     {
         return;
+    }
+    if let Some(window) = &capture.partner_hop {
+        let Some(hop) = companions.single().ok().and_then(|partner| partner.hop) else {
+            return;
+        };
+        if hop.peak <= 0. || !window.contains(&hop.phase) {
+            return;
+        }
+        capture.partner_hop = None;
     }
     // A uniform original background palette is a transient battle flash,
     // unsuitable for comparing scenery. Wait for the next visible source
@@ -2026,6 +2052,7 @@ mod image_target_tests {
                 path: PathBuf::new(),
                 second: None,
                 same_second_view: false,
+                partner_hop: None,
                 frame: 0,
                 requested: false,
                 completion: default(),

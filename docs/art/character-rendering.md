@@ -144,6 +144,14 @@ rig uses the skin weights under the soles to find the pivots to keep
 planted. Front paws tuck first and reach down before the rear pair.
 Winged and floating partners only dip and lift their head and body.
 
+For a field close-up, use the native `new_bark_3d` location review with
+`--partner` and two steps across open floor. Set
+`CRYSTAL_RENDER_TEST_PARTY_SPECIES=TRAILPUP` and choose `gather`,
+`tuck` or `land` for `CRYSTAL_RENDER_TEST_WAIT_PARTNER_HOP`.
+The camera waits for that point in a real idle cue. Use a partner
+with the Play or Dance habit and leave reduced motion off. A suppressed
+or missing hop will time out.
+
 Minnesota ground shading follows the rig's heel and toe through each step.
 Pressure moves toward the lower end of the shoe and fades with lift. The
 nearest walkers share the existing eight contact slots with other actors.
