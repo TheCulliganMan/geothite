@@ -1,10 +1,11 @@
 //! Field contact follows the articulated supports. Split the limited
 //! terrain slots between actors without a new mesh or material per foot.
 
-use bevy::prelude::{Query, Transform, Vec3, With};
+use bevy::prelude::{Quat, Query, Transform, Vec3, With};
 use crystal_render_api::VisualActorId;
 
-use super::{ModeledActor, ModeledActors};
+use super::{ModeledActor, ModeledActors, RegionalTravel};
+use crate::mesh::ridge_steps::Grade;
 use crate::north_light::Footprint;
 use crate::regional_species::{Gait, LEFT_FOOT, LEFT_HIND, RIGHT_FOOT, RIGHT_HIND};
 use crate::species_rig::SpeciesRig;
@@ -47,6 +48,34 @@ pub(super) fn supports(gait: Gait, pads: [Option<Vec3>; 4]) -> Option<[Vec3; 2]>
         Gait::Bound => Some([pressure(left, right)?, pressure(hind_left, hind_right)?]),
         Gait::Step | Gait::Hop => Some([pressure(left, hind_left)?, pressure(right, hind_right)?]),
         Gait::Wing | Gait::Hover | Gait::Swim | Gait::Slide => None,
+    }
+}
+
+impl RegionalTravel {
+    /// Keep the line through the loaded pads on the stair flight. Measure
+    /// pitch over a body span so a passing claw cannot tip the entire rig.
+    /// An upright walker takes less pitch than a four-legged partner.
+    pub(super) fn climb(&self, grade: Grade, root: &mut Transform) {
+        let Some(pads) = self.feet else { return };
+        let (reach, limit) = match self.gait {
+            Gait::Bound => (0.26, 0.46),
+            Gait::Step | Gait::Hop => (0.13, 0.16),
+            _ => return,
+        };
+        let size = root.scale.y;
+        let span = reach * size;
+        let rise = grade.rise(-span) - grade.rise(span);
+        let angle = rise.atan2(2. * span).clamp(-limit, limit);
+        let tilt = Quat::from_rotation_x(angle);
+        // Remove only the new error introduced by the slope. Preserve
+        // each paw's height in its own trot, leap or in-place turn.
+        let [a, b] = pads.map(|pad| {
+            let original = root.rotation * (pad * size);
+            let tilted = tilt * original;
+            grade.rise(tilted.z) - (tilted.y - original.y)
+        });
+        root.rotation = tilt * root.rotation;
+        root.translation.y += a.max(b).clamp(-0.09 * size, 0.14 * size);
     }
 }
 

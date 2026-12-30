@@ -2322,6 +2322,18 @@ pub(crate) fn sync(
             .filter(|p| p.actor.id == actor.id && p.actor.source_id == actor.source_id)
             .and_then(|p| p.hop);
         let lift = hop.map_or(0., crystal_render_api::VisualCompanionHop::lift);
+        let grade = if regional && !swimming && tabletop.is_none()
+            && (rig.is_some() || kind.is_bicycle())
+        {
+            crate::mesh::ridge_steps::Grade::near(
+                &frame,
+                render_foot,
+                height,
+                &footing.footing_heights,
+            )
+        } else {
+            None
+        };
         let mut transform = Transform::from_translation(visual_point_to_voxel(
             render_foot,
             height + 0.04 + lift - immersion - shelter,
@@ -2391,6 +2403,9 @@ pub(crate) fn sync(
                 if turn {
                     transform.rotation = Quat::from_rotation_y(skin.motion.yaw);
                 }
+                if let Some((grade, travel)) = grade.zip(skin.regional.as_ref()) {
+                    travel.climb(grade, &mut transform);
+                }
             }
             if let Some(bicycle) = &mut instance.bicycle {
                 // The smoothed rider pose is available after the people pass.
@@ -2401,10 +2416,7 @@ pub(crate) fn sync(
             }
         } else {
             let key = (kind, stone, gold_gym_stone, actor.model_palette, perched);
-            if regional && kind.is_bicycle() {
-                let grade = crate::mesh::ridge_steps::Grade::near(
-                    &frame, render_foot, height, &footing.footing_heights,
-                );
+            if kind.is_bicycle() {
                 crate::bicycle::Ride::default().align(&mut transform, prop_scale, grade);
             }
             if let Some(rig) = rig {
@@ -2563,6 +2575,12 @@ pub(crate) fn sync(
                     &mut state.pokemon_binds,
                 )
             });
+            if let Some(grade) = grade
+                && let Some(travel) = skin.as_ref().and_then(|skin| skin.regional.as_ref())
+            {
+                travel.climb(grade, &mut transform);
+                commands.entity(entity).insert(transform);
+            }
             if perched {
                 let skin = skin.as_ref().expect("perched body skin");
                 let wing = commands
