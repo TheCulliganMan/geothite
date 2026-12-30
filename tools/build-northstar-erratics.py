@@ -92,12 +92,53 @@ def erratic(b, cap, m, rng, base, size, ink, angle, lean, belt=False):
         cap.panel([k,r[(j+1)%n],peak+Z*.749],m.snow[5+j%2])
 
 
-def island(m, name, seed, slabs):
+def ice_seam(b):
+    # Old ice wedged between the two halves on the Tamarack Loop.
+    # A broken, low crest stays visible from either end of the split.
+    ice = ramp("Fracture ice", "18364c 215671 328499 63b4cb 99d7e4 c3e7ec e2f5f7", .28)
+    u, v = ray(-.23), ray(tau/4-.23)
+    origin = Vector((16.04, 15.84, 0.))
+    sections = [
+        (-11.6, -.82, 1.25, 3.2),
+        (-9.7, -.29, 2.42, 6.7),
+        (-5.1, .13, 2.21, 8.6),
+        (-2.4, -.48, 2.46, 8.1),
+        (-1.2, -.19, 2.17, 9.7),
+        (3.2, .34, 2.48, 10.3),
+        (6.4, -.08, 2.44, 8.5),
+        (8.7, .61, 1.93, 7.8),
+        (10.9, .76, 1.27, 4.5),
+    ]
+    last = None
+    for j, (depth, offset, width, height) in enumerate(sections):
+        base = origin + v * depth + u * offset
+        ridge = base + Z * height
+        # The light line is a narrow bevel in the ice, never a lamp.
+        face = b.verts([
+            base - u * width,
+            ridge - u * width - Z * 1.7,
+            ridge - u * .64 - Z * .32,
+            ridge + u * .23,
+            ridge + u * .64 - Z * .14,
+            ridge + u * width - Z * 1.34,
+            base + u * width,
+        ])
+        if last is None:
+            b.face(face[::-1], ice[2])
+        else:
+            b.connect(last, face, [ice[i] for i in (1, 2 + j%2, 4, 5 + j%2, 3, 1, 0)])
+        last = face
+    b.face(last, ice[2])
+
+
+def island(m, name, seed, slabs, detail=None):
     rng=Random(seed)
     b=Joinery(name,m.c)
     cap=Joinery(name+"Snow",m.c)
     for pos,dims,ink,a,lean in slabs:
         erratic(b,cap,m,rng,pos,dims,ink,a,lean,dims[0]>6.)
+    if detail:
+        detail(b)
     for j in range(16):
         # Small wave-washed fragments remain close to the boulder.
         q=Vector((16.,16.,0.))+ray(tau*(j+rng.random()*.611)/16)*rng.uniform(11.583,14.)
@@ -165,6 +206,11 @@ def build():
         ((17.277,13.676,0.),(12.992,11.644,11.435),slate,.426,.158),
         ((10.711,19.921,0.),(8.277,9.186,13.421),gneiss,.409,.072),
         ((7.543,9.117,0.),(5.384,4.844,7.417),slate,-.268,-.052)])
+    island(m,"Tamarack",718,[
+        ((9.32,17.72,0.),(7.68,11.42,14.11),gneiss,-.23,-.08),
+        ((22.71,14.43,0.),(7.11,11.77,11.13),slate,-.23,.05),
+        ((7.02,8.21,0.),(4.58,4.77,5.67),slate,.24,-.04),
+        ((25.67,22.47,0.),(3.97,5.34,4.02),gneiss,-.52,.04)],ice_seam)
     export(MODELS / "northstar_furnishings" / "erratics.glb")
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / "erratics.blend"),compress=True)

@@ -36,7 +36,9 @@ impl Erratic {
 
     pub(in crate::mesh) fn trail(map: &str, [x, y]: [i32; 2]) -> Option<Self> {
         let phase = (x / 4 * 31 + y / 4 * 71).rem_euclid(5);
-        let (stone, cap) = if map == "MnR18C00R00" {
+        let (stone, cap) = if map == "MnR20C00R01" {
+            ("Tamarack", "TamarackSnow")
+        } else if map == "MnR18C00R00" {
             ("Mille", "MilleSnow")
         } else if map.starts_with("MnR09") && phase != 0 {
             ("Range", "RangeSnow")
@@ -59,7 +61,7 @@ impl Erratic {
     fn named(rock: &str, drift: &str) -> Option<Self> {
         static KIT: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         let kit = KIT.get_or_init(|| {
-            pieces::read(include_model!("models/northstar_furnishings/erratics.glb"), 132_000)
+            pieces::read(include_model!("models/northstar_furnishings/erratics.glb"), 150_000)
         }).as_ref()?;
         Some(Self { rock: kit.get(rock)?, drift: kit.get(drift)? })
     }

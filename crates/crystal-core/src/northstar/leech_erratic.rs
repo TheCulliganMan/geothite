@@ -41,6 +41,18 @@ pub fn trail(
     ];
     let site = [x.div_euclid(4), y.div_euclid(4)];
     let phase = (4 * y.rem_euclid(4) + x.rem_euclid(4)) as usize;
+    if block == 0x86 {
+        // The lower Tamarack Loop uses its own top row. The eastern
+        // thaw sheet reuses this block number for unrelated scenery.
+        let expected = match phase {
+            0..=2 => RECIPE[phase + 1],
+            3 => 0xe0,
+            _ => RECIPE[phase],
+        };
+        return (map == "MnR20C00R01" && bank == "mn_winter_tamarack"
+            && site == [16, 4] && glyph == expected)
+            .then_some("MnR20C00R01");
+    }
     if block == 0x87 {
         return (map == "MnR18C00R00" && bank == "mn_r18_shore"
             && site == [1, 10] && glyph == MILLE[phase])
