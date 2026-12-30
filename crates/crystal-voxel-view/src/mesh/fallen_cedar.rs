@@ -31,11 +31,10 @@ fn append_site(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Visual
     }}
     let winter=crate::minnesota::frame_snow_cover(frame,site.map,[origin[0]as f32+w as f32/2.,origin[1]as f32+2.])>=0.5;
     let (west,_,north,_)=g.bounds(l,t);
-    // Use the surrounding forest floor under the trunk, even at the
-    // chart seam. Keep the solid backing for isolated or snowbound plots.
+    // The lawn donor already carries the seasonal ground texture. The
+    // bare solid fallback would leave a white rectangle beside the ice.
     let soil = cells.iter().find(|tile| {
-        !winter
-            && tile.source.tileset_id.as_ref() == "johto"
+        tile.source.tileset_id.as_ref() == "johto"
             && tile.source.metatile_id == 2
             && tile.source.tile_index == 5
             && frame.scenery_map_at(tile.column, tile.row) == site.map
