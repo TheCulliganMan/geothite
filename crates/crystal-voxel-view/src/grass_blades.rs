@@ -200,23 +200,25 @@ pub(crate) fn append_styled_patch(
         let edge_height = if park {
             let t = (edge_distance / (unit * 0.30)).clamp(0., 1.);
             0.90 + 0.10 * t * t * (3. - 2. * t)
-        } else if kind == PatchKind::NativeMeadow && edge_distance < unit * 0.71 {
-            // At the outside of a stand, a blade can straddle a seam in
-            // one direction but still face bare ground in the other. Let
-            // it follow the tuft profile while preserving the overlap.
+        } else if kind == PatchKind::NativeMeadow && edge_distance < unit * 0.98 {
+            // At a bend the nearer two sides share one rounded tuft.
+            // Use root coordinates so that a joined row continues the
+            // same swell as the camera crosses a patch boundary.
             let x = coordinates[0] as f32 + root.x / unit;
             let z = coordinates[1] as f32 + root.z / unit;
             let patch = 0.5 + 0.28 * (1.34 * x + 0.86 * z).sin()
                 + 0.22 * (2.31 * z - 1.77 * x).sin();
-            // At the corner of a clearing the last few stems form a
-            // rounded tuft. A joined edge contributes no taper at all.
-            let radius = 0.71;
+            let tussock = 0.5 + 0.28 * (4.41 * x - 2.08 * z).sin()
+                + 0.22 * (3.83 * z + 1.14 * x).sin();
+            let radius = 0.89 + 0.09 * (1. - patch);
             let u = (radius - dx / unit).max(0.);
             let v = (radius - dz / unit).max(0.);
             let depth = radius - (u * u + v * v).sqrt();
-            let t = ((depth - 0.135) / (0.575 - 0.21 * patch)).clamp(0., 1.);
             let stray = random(coordinates[0], coordinates[1], blade * 7 + 29);
-            let toe = 0.19 + 0.39 * patch + 0.37 * stray.powi(3);
+            let toe = 0.12 + 0.16 * patch + 0.15 * tussock + 0.49 * stray.powi(5);
+            let start = 0.14 + 0.17 * (1. - tussock);
+            let shoulder = radius - 0.27 * patch - 0.20 * tussock;
+            let t = ((depth - start) / (shoulder - start)).clamp(0., 1.);
             toe + (1. - toe) * t * t * (3. - 2. * t)
         } else {
             1.
@@ -258,8 +260,11 @@ pub(crate) fn append_styled_patch(
         };
         // Taller leaves need a proportionate arch. Keep outer-edge tips inside
         // their authored patch instead of clipping a long leaf into a flat wall.
-        let mut reach = if kind == PatchKind::NativeMeadow && edge.is_some() {
-            full_height * bend
+        let mut reach = if kind == PatchKind::NativeMeadow && edge_height < 1. {
+            // Short leaves fan over the roots of longer ones at the
+            // clearing. Keep the reach of blades that bridge a join.
+            let laid = if edge.is_some() { full_height } else { h + 0.46 * (full_height - h) };
+            laid * bend * (1. + 0.82 * (1. - edge_height))
         } else {
             h * bend
         };
@@ -283,7 +288,7 @@ pub(crate) fn append_styled_patch(
             let t = row as f32 / 4.;
             // A broad blade on a short stem catches the light at the
             // edge. The base width and shared tips are fixed.
-            let taper = (1. - t).powf(0.7) * (1. + curl * t * (1. - t) * 1.6);
+            let taper = (1. - t).powf(0.7) * (1. + curl * t * (1. - t) * 2.8);
             let across = col as f32 - 1.;
             let mut p = root
                 + Vec3::Y * (h * (t - 0.10 * t * t))
@@ -292,7 +297,7 @@ pub(crate) fn append_styled_patch(
                 + forward * (if col == 1 { width * 0.30 * taper } else { 0. });
             if curl > 0. {
                 p += side * (width * 9. * roll * t * (1. - t));
-                p.y -= h * 0.15 * curl * t * t * t * t;
+                p.y -= h * 0.28 * curl * t * t * t * t;
             }
             if !joined[0] {
                 p.x = p.x.max(unit * 0.001);

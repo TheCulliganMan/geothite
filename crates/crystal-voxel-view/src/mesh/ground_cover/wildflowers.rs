@@ -41,7 +41,9 @@ pub(in crate::mesh) fn seedheads(
     let (u, v) = (local[0] + ox, local[1] + oz);
     let seed = |i| lattice(u.floor() as i32 * 31 + i, v.floor() as i32 * 47 - 3);
     let drift = meadow_noise(u * 0.22 - v * 0.09, v * 0.28 + u * 0.17);
-    if seed(0) > (0.17 + drift * 0.76).clamp(0., 0.56) {
+    // Tall stems ripen together in ribbons with open ground between.
+    let ripeness = (0.38 + 1.42 * drift).clamp(0., 1.);
+    if seed(0) > 0.044 + 0.76 * ripeness * ripeness {
         return;
     }
     let name = match Habitat::at(map, local) {
@@ -55,18 +57,26 @@ pub(in crate::mesh) fn seedheads(
     };
     let snow = crate::minnesota::snow_at(winter, map, local);
     let unit = (east - west).min(south - north);
-    let spread = (0.42 - model.radius()).clamp(0., 0.18) * 2. * unit;
+    let clearance = (0.47 - model.radius()).max(0.);
+    let spread = (clearance * 0.49).min(0.18) * 2. * unit;
     let root = Vec3::new(
         (west + east) * 0.5 + (seed(1) - 0.5) * spread,
         base,
         (north + south) * 0.5 + (seed(2) - 0.5) * spread,
     );
-    let turn = Quat::from_rotation_y(TAU * seed(3));
-    let size = Vec3::new(1., 1.79 + 0.31 * seed(4), 1.) * unit;
+    // The bent tips use the same prevailing direction as nearby stems.
+    // Keep the roots on the original plot and let the wind shader flex
+    // each stem from its actual height above this patch of ground.
+    let lean = (0.04 + 0.063 * ripeness).min(0.51 * clearance / 2.5);
+    let turn = Quat::from_rotation_z(lean * (0.58 + 0.42 * seed(5)))
+        * Quat::from_rotation_y(TAU * seed(3));
+    let size = Vec3::new(1., 1.80 + 0.32 * seed(4) + 0.23 * ripeness, 1.) * unit;
     model.append(mesh, root, size, turn, |local, _, pigment, _| {
         let t = (local.y / size.y).clamp(0., 1.);
         let frost = Vec3::new(0.72, 0.83, 0.92);
-        let color = pigment.lerp(frost, snow * t * 0.82) * (0.48 + t * 0.49);
+        let tip = (t - 0.72).max(0.) * 3.57;
+        let bloom = (1. - snow) * ripeness * tip * 0.27;
+        let color = pigment.lerp(frost, snow * t * 0.82) * (0.48 + t * 0.49 + bloom);
         (color, [84_000., local.y.max(0.)])
     });
 }
