@@ -107,6 +107,8 @@ The target is 16.7 ms for the entire native frame at 60 fps.
 | Fragment reads | Four neighbor taps for normals, additional taps for focusing and separate obstacle gradients | Reuse four RGBA neighbors for both gradients and crest. One extra center tap for resolved shallow focusing. Skip height taps away from the active window unless a nearby obstacle needs its gradient. |
 | Other shading | Wind, shelf, sky, bank traces and rain | A pair of advected fields at river pixels. Sheltered lakes omit the second fine wavelet. No new texture, draw pass or GPU readback during play. |
 
+Only 8 × 8 upload tiles touched by a change to the encoded heights feed
+the streamer's rectangles. An unchanged window emits no image event.
 The regular mask, atlas updates and static shore construction still have
 their own costs. The upload figures describe the marked area, not measured
 bus traffic. Alignment, a window shift, sparse publications, an image
@@ -114,3 +116,30 @@ replacement or a streamer fallback can cost more. The existing bank and
 canopy reflection probes are additional reads. The fixed-time
 [location preview](character-rendering.md) isolates poses and cannot
 establish a frame budget.
+
+## Native field observations
+
+The local North Star pack supplied these disposable scenes at 1280 × 800,
+14:00 on July 3. The view was the normal field camera throughout.
+
+* At `MnLayeredFen` (17, 19), the paired views agreed on the player, bank
+  and submerged blue stones. With the canoe stationary, fewer bright
+  fragments competed with the paddle and the shallow rim stayed green.
+  The character sheet showed the blade passing through its reference plane
+  and lifting clear, but that plane has no simulated water.
+* In the first `--walk LU` sequence the catch showed a small pale hook
+  against the immersed blade. The turn landed the trainer and the wake
+  became visible late as straight streaks. Favoring the incoming slope
+  earlier in the blend and breaking the reflection into short facets made
+  the trail visible on the second leftward sample. With `--walk LD` the
+  ripple stayed on water even where the long bow overlapped the south bank.
+* Starting the left and up route at (21, 19) gave room for a clean turn
+  across the original view. The canoe ended facing north at (17, 17).
+  The older wake remained east of the boat, widening after release. The
+  sequence ends before complete decay. It cannot establish the last
+  instant of blade clearance or measure coast duration.
+* At `MnR11C00R02` (62, 5) the initial blue swell had conspicuous
+  parallel lines of silver. Weighting a crossing wave as well as the main
+  crest left gaps between shorter bright patches in the same shot. The
+  shallows followed the rock faces.
+

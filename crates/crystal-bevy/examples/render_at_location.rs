@@ -984,7 +984,7 @@ fn print_usage() {
          (--maps <id,id,...> | --all-maps | --outdoors | --kanto-interiors) --output-dir <directory> [--perimeter] \
          [--view 2d|3d|both] [--guide-overview] [--hour <0..23>] [--date YYYY-MM-DD]]
 Preview flags also support explicit --maps lists; each map gets a fresh disposable fixture.
---preview-canoe with --view 3d and --walk LU captures the pull, turn and coast in a fresh scene.
+For a pull, turn and coast use --map MnLayeredFen --x 21 --y 19 --preview-canoe left --view 3d --walk LU.
 Native Guide --maps accepts 2-8 explicit IDs only with headless image target; each independently registers its exact full map.
 --native-fishing uses the real registered rod on a fresh regional shoreline, with --date, --view both and --walk FAAAA (F = Select, A = confirm)."#
     );

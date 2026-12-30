@@ -327,10 +327,12 @@ accepts `launch`, `start`, `speedup`, `slowdown`, `corner`, `reverse` and `land`
 For the waterline at gameplay scale, use the location renderer on a clear
 water tile. The camera uses the requested tile and direction in both
 views. This disposable preview accepts no player save and provides no
-evidence of progression or shore access. For a short field sequence use
-`--view 3d --walk LU` in place of `--view both`. It accepts one or two
-directions, samples the stroke and turn, then releases input. Each frame
-advances a fixed 1/60 s for repeatable poses. This cannot measure frame rate.
+evidence of progression or shore access. To follow a stroke, turn and stop
+on water, change the starting X to 21 and use `--view 3d --walk LU` in place
+of `--view both`. At X 17 the same turn reaches the bank and dismounts.
+The [water preview](north-star-water.md) accepts one or two directions,
+samples each leg twice and releases input halfway through the last leg.
+Each frame advances a fixed 1/60 s. This cannot measure frame rate.
 
 ```sh
 CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image \

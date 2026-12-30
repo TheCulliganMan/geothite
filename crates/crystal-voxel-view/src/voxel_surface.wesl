@@ -1579,8 +1579,11 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
             // Highlight narrow streaks with a cross-current gradient.
             // Broad patches of high noise read as reflected clouds.
             let filament = 1.0-smoothstep(0.028,0.15+pixel,abs(advected.x-0.25));
-            let parallel = smoothstep(0.12,0.75,abs(dot(flank,advected.yz)));
-            threads = filament*parallel*length(velocity)*fine*0.67;
+            // Light just the sunward face. Lighting both signs closes
+            // the contour around each patch and makes it look like a bubble.
+            let alignment = dot(flank,advected.yz) - 0.65*abs(dot(axis,advected.yz));
+            let parallel = smoothstep(0.16,0.78,alignment);
+            threads = filament*parallel*length(velocity)*fine*0.54;
         }
     }
     if spring {
@@ -1745,7 +1748,7 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
         // Fine crossing ripples split the silver into short illuminated
         // facets. Filter them out well before the horizon to avoid shimmer.
         var flecks = 0.0;
-        if fine > 0.0 {
+        if fine > 0.0 && !river {
             flecks = smoothstep(0.42, 0.72, town_grain(p * vec2<f32>(4.6, 9.0)
                 + vec2<f32>(ripple, swell) * 0.64));
         }
@@ -1755,7 +1758,7 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
         // A facet reflecting a wall cannot also carry a bright sky fleck.
         // Keep the small breaking wave at the contact independent of this.
         let sky_fraction = 1.0 - 0.86 * reflected_edge;
-        glint *= sky_fraction;
+        glint *= sky_fraction * select(1.0,0.27,river);
         color = mix(color, crest, bank_damping * silver *
             (glint * (0.35 + flecks) + fringe_light * 0.79 * sky_fraction));
     } else {
