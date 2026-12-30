@@ -296,7 +296,7 @@ pub(super) fn append(
     if plots.is_empty() {
         return;
     }
-    let unit = Vec3::new(grid.tile_width, grid.tile_height, grid.tile_height) / 8.;
+    let unit = housewares::unit(grid);
     let posts: std::collections::HashMap<_, _> = plots.iter()
         .filter(|p| matches!(p.lot, Lot::Cedar(_)))
         .map(|p| ((p.lot.owner(), p.at), mesh.footing_heights[p.index]))
@@ -322,32 +322,7 @@ pub(super) fn append(
                     out, w, n, base, grid.tile_width.min(grid.tile_height), snow,
                 );
             }
-            Lot::Bridge(span) if span.map != VALLEY => {
-                add_section(span, plot.at.x, snow, mid, unit, out);
-            }
-            Lot::Bridge(_) => {
-                put(out, "TimberDeck", mid, Quat::IDENTITY);
-                // The arch already has stone pillars with lamps. The eastern
-                // bank guard meets the outside of the southeast pillar.
-                let pier = mid + Vec3::new(68.7, 0., 45.65) * unit;
-                let parts = trestle_kit();
-                housewares::place(out, &parts["Turn"], pier, unit, Quat::IDENTITY, false);
-                if snow {
-                    housewares::place(out, &parts["TurnSnow"], pier, unit, Quat::IDENTITY, false);
-                    put(out, "TimberRime", mid, Quat::IDENTITY);
-                }
-                for side in [-1., 1.] {
-                    let at = mid + Vec3::Z * (42. * side * unit.z);
-                    put(out, "Bow", at, Quat::IDENTITY);
-                    if snow {
-                        put(out, "BowSnow", at, Quat::IDENTITY);
-                    }
-                    let start = out.positions.len();
-                    put(out, "BowGlass", at, Quat::IDENTITY);
-                    let end = out.positions.len();
-                    city_lights::mark_window(out, start..end, start, false);
-                }
-            }
+            Lot::Bridge(_) => {}
             Lot::Return(_) => {
                 path(out, frame, grid, plot, base);
                 // The post is on the outer glyph of the blocked pair.
@@ -391,5 +366,73 @@ pub(super) fn append(
             claimed[i] = true;
             mesh.authored_cells[i] = Some(plot.lot.label());
         }
+    }
+}
+
+/// Lay the spans after terrace and shoreline fitting. Shaping each vertex
+/// against the shore independently used to bend the downstream handrail
+/// toward the water and shear the caps of the landing posts.
+pub(super) fn finish_decks(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    grid: &GridGeometry,
+    plots: &[Plot],
+) {
+    let unit = housewares::unit(grid);
+    for plot in plots {
+        let Lot::Bridge(span) = plot.lot else { continue };
+        let (width, depth) = plot.lot.size();
+        let column = plot.index % grid.width;
+        let (west, _, north, _) = grid.bounds(column, plot.index / grid.width);
+        let mid = Vec3::new(
+            west + grid.tile_width * width as f32 * 0.5,
+            0.,
+            north + grid.tile_height * depth as f32 * 0.5,
+        );
+        let center = [
+            plot.at.x as f32 + width as f32 * 0.5,
+            plot.at.y as f32 + depth as f32 * 0.5,
+        ];
+        let snow = crate::minnesota::frame_snow_cover(frame, span.map, center) >= 0.5;
+        let out = &mut mesh.solid;
+        let first = out.positions.len();
+        if span.map == VALLEY {
+            let put = |out: &mut SurfaceMeshData, id: &str, at, rot| {
+                housewares::place(out, &kit()[id], at, unit, rot, false);
+            };
+            put(out, "TimberDeck", mid, Quat::IDENTITY);
+            // The arch already has stone pillars with lamps. The eastern
+            // bank guard meets the outside of the southeast pillar.
+            let pier = mid + Vec3::new(68.7, 0., 45.65) * unit;
+            let parts = trestle_kit();
+            housewares::place(out, &parts["Turn"], pier, unit, Quat::IDENTITY, false);
+            if snow {
+                housewares::place(out, &parts["TurnSnow"], pier, unit, Quat::IDENTITY, false);
+                put(out, "TimberRime", mid, Quat::IDENTITY);
+            }
+            for side in [-1., 1.] {
+                let at = mid + Vec3::Z * (42. * side * unit.z);
+                put(out, "Bow", at, Quat::IDENTITY);
+                if snow {
+                    put(out, "BowSnow", at, Quat::IDENTITY);
+                }
+                let start = out.positions.len();
+                put(out, "BowGlass", at, Quat::IDENTITY);
+                let end = out.positions.len();
+                city_lights::mark_window(out, start..end, start, false);
+            }
+        } else {
+            add_section(span, plot.at.x, snow, mid, unit, out);
+        }
+        let same = |i: usize| mesh.authored_cells[i] == Some(plot.lot.label());
+        let left = usize::from(column > 0 && plot.at.x > span.corner[0] && same(plot.index - 1));
+        let right = usize::from(
+            column + width < grid.width
+                && plot.at.x + (width as i32) < span.corner[0] + span.sections * 4
+                && same(plot.index + width),
+        );
+        super::public_piers::fit_deck(
+            mesh, grid, first, plot.index - left, [width + left + right, depth], true,
+        );
     }
 }

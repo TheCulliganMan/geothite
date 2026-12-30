@@ -3041,6 +3041,7 @@ fn build_terrain_mesh_internal_with_background(
         // Recover the exact surviving source walking tops after native terrace
         // and basin fitting, but before the final street and landmark details.
         new_bark::recover_native_floor(&mut mesh,frame,&original_cells,&geometry);
+        valley_joinery::finish_decks(&mut mesh, frame, &geometry, &valley_plots);
         public_piers::append(&mut mesh, &geometry, &public_decks);
         atlas_harbor::append(&mut mesh, frame, &geometry);
         if outdoor_mountains::enabled(&frame.map_id) {

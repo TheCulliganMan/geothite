@@ -216,33 +216,48 @@ pub(super) fn append(mesh: &mut TerrainMeshData, grid: &GridGeometry, decks: &[D
             deck.site,
             Site::Lakewalk | Site::Duluth(Landing::Boarding) | Site::Fishing(Pier::Logging | Pier::Sailing)
         );
-        let (axis, origin, spacing, span) = if across {
-            (0, x, grid.tile_width, w)
+        fit_deck(mesh, grid, first, deck.first, [w as usize, d as usize], across);
+    }
+}
+
+/// Translate a complete crossbeam by the height of its two central walking
+/// cells. A section may include one support sample from either adjacent bay
+/// so that both sections interpolate the same height at their shared joint.
+pub(super) fn fit_deck(
+    mesh: &mut TerrainMeshData,
+    grid: &GridGeometry,
+    first: usize,
+    root: usize,
+    [w, d]: [usize; 2],
+    across: bool,
+) {
+    let (x, _, z, _) = grid.bounds(root % grid.width, root / grid.width);
+    let (axis, origin, spacing, span) = if across {
+        (0, x, grid.tile_width, w)
+    } else {
+        (2, z, grid.tile_height, d)
+    };
+    let level = |section: usize| {
+        let (i, step) = if across {
+            (root + section + d / 2 * grid.width, grid.width)
         } else {
-            (2, z, grid.tile_height, d)
+            (root + section * grid.width + w / 2, 1)
         };
-        let level = |section: usize| {
-            let (i, step) = if across {
-                (deck.first + section + d as usize / 2 * grid.width, grid.width)
-            } else {
-                (deck.first + section * grid.width + w as usize / 2, 1)
-            };
-            (mesh.footing_heights[i - step] + mesh.footing_heights[i]) * 0.5
-        };
-        let surface = &mut mesh.solid;
-        for i in first..surface.positions.len() {
-            let p = &mut surface.positions[i];
-            let row = ((p[axis] - origin) / spacing - 0.5).clamp(0., (span - 1) as f32);
-            let a = level(row.floor() as usize);
-            let b = level(row.ceil() as usize);
-            p[1] += a + (b - a) * row.fract();
-            if a != b {
-                let mut normal = Vec3::from_array(surface.normals[i]);
-                let slope = (b - a) / spacing;
-                let vertical = normal.y;
-                normal[axis] -= slope * vertical;
-                surface.normals[i] = normal.normalize_or_zero().to_array();
-            }
+        (mesh.footing_heights[i - step] + mesh.footing_heights[i]) * 0.5
+    };
+    let surface = &mut mesh.solid;
+    for i in first..surface.positions.len() {
+        let p = &mut surface.positions[i];
+        let row = ((p[axis] - origin) / spacing - 0.5).clamp(0., (span - 1) as f32);
+        let a = level(row.floor() as usize);
+        let b = level(row.ceil() as usize);
+        p[1] += a + (b - a) * row.fract();
+        if a != b {
+            let mut normal = Vec3::from_array(surface.normals[i]);
+            let slope = (b - a) / spacing;
+            let vertical = normal.y;
+            normal[axis] -= slope * vertical;
+            surface.normals[i] = normal.normalize_or_zero().to_array();
         }
     }
 }
