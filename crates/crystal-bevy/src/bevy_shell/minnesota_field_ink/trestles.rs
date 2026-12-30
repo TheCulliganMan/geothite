@@ -1,6 +1,8 @@
 //! The dry river crossings use the same source spans as the modeled bridges.
 //! Their outer movement rows are solid. The rails never intrude on the walk.
 
+use std::collections::HashSet;
+
 use crystal_core::northstar::trestles::{self, Span};
 
 use super::landscape::Light;
@@ -9,7 +11,9 @@ use super::{BattleTransitionTile, Palette, ResolvedRenderSource};
 pub(super) struct Art<'a> {
     span: Option<Span>,
     map: &'a str,
+    fence: Fence,
     cedar: Palette,
+    gate: Palette,
     bank: &'a str,
     rail: Palette,
     grain: [Palette; 3],
@@ -81,7 +85,13 @@ impl<'a> Art<'a> {
         Some(Self {
             span,
             map: &map.map_name,
+            fence: Fence::from_map(source, layout),
             cedar: light.illuminate(cedar),
+            gate: light.illuminate(if snow {
+                [[232, 247, 252], [187, 208, 218], [172, 65, 65], [76, 45, 59]]
+            } else {
+                [[254, 230, 182], [233, 156, 84], [175, 47, 45], [83, 42, 45]]
+            }),
             bank,
             rail: light.illuminate(rail),
             grain: grain.map(|colors| light.illuminate(colors)),
@@ -131,13 +141,9 @@ impl<'a> Art<'a> {
         glyph: u8,
         tile: &mut BattleTransitionTile,
     ) -> bool {
-        if block == 0x44
-            && trestles::pine_rail(self.map, self.bank, [x, y], block, glyph.into()).is_some()
+        if matches!(glyph, 0x0e | 0x55 | 0x4a | 6)
+            && self.fence.draw([x, y], tile, self.cedar, self.gate)
         {
-            let col = x.rem_euclid(2) as usize * 8;
-            let row = y.rem_euclid(2) as usize * 8;
-            tile.palette = self.cedar;
-            tile.indices = std::array::from_fn(|i| CEDAR[row + i / 8][col + i % 8] - b'0');
             return true;
         }
         let Some(span) = self.span else {
@@ -194,25 +200,93 @@ impl<'a> Art<'a> {
     }
 }
 
-// The top and side of one split cedar post, a pair of spiked rails and
-// the shadow on the gravel. Each post stays within its single blocked step.
-const CEDAR: [&[u8; 16]; 16] = [
-    b"0000031232300000",
-    b"0000031232300000",
-    b"0000333333330000",
-    b"0003100000113000",
-    b"0003101211113000",
-    b"0003111121223000",
-    b"0000333333332000",
-    b"0000311223232000",
-    b"0000313022232000",
-    b"0000312221232000",
-    b"0000311222232000",
-    b"0000312122232000",
-    b"0000331232332000",
-    b"0000031232320000",
-    b"0000031232300000",
-    b"0000031232300000",
+// Collect complete posts from the original map so the edge of a scrolling
+// view never turns a cut-off rail into the end of a gate.
+struct Fence(HashSet<[i32; 2]>);
+
+impl Fence {
+    fn from_map(source: &ResolvedRenderSource<'_>, layout: &[u8]) -> Self {
+        let map = source.map;
+        let name = map.map_name.as_str();
+        let bank = source.tileset.tileset_id.as_str();
+        let mut posts = HashSet::new();
+        if !matches!(name, "MnR02C00R00" | "MnR06C00R00" | "MnR06C00R01") {
+            return Self(posts);
+        }
+        let w = i32::from(map.attributes.width);
+        for y in (0..i32::from(map.attributes.height) * 4).step_by(2) {
+            for x in (0..w * 4).step_by(2) {
+                let Some(&block) = map.blocks.get((y / 4 * w + x / 4) as usize) else {
+                    continue;
+                };
+                let fits = |[u, v]: [i32; 2]| {
+                    let at = usize::from(block) * 16 + (v % 4 * 4 + u % 4) as usize;
+                    let Some(&glyph) = layout.get(at) else {
+                        return false;
+                    };
+                    if name == "MnR02C00R00" {
+                        trestles::farm_rail(bank, [u, v], block.into(), glyph.into())
+                    } else {
+                        trestles::pine_rail(name, bank, [u, v], block.into(), glyph.into()).is_some()
+                    }
+                };
+                if [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].into_iter().all(fits) {
+                    posts.insert([x, y]);
+                }
+            }
+        }
+        Self(posts)
+    }
+
+    fn draw(&self, [x, y]: [i32; 2], tile: &mut BattleTransitionTile, cedar: Palette, gate: Palette) -> bool {
+        let (a, b) = (x & !1, y & !1);
+        if !self.0.contains(&[a, b]) {
+            return false;
+        }
+        let joins = [[a - 2, b], [a + 2, b], [a, b - 2], [a, b + 2]].map(|p| self.0.contains(&p));
+        let end = joins.iter().filter(|&&connected| connected).count() == 1;
+        let cap = end && y == b;
+        tile.palette = if cap { gate } else { cedar };
+        let side = joins[(x - a) as usize];
+        let along = joins[2 + (y - b) as usize];
+        tile.indices = std::array::from_fn(|i| {
+            let u = (x - a) as usize * 8 + i % 8;
+            let v = (y - b) as usize * 8 + i / 8;
+            match POST[v][u] {
+                b'.' if along && (5..=10).contains(&u) => b"312323"[u - 5] - b'0',
+                b'.' if side => match v {
+                    4 | 7 | 9 | 12 => 3,
+                    5 | 10 => 1,
+                    6 if cap => 1,
+                    6 | 11 => 2,
+                    _ => 0,
+                },
+                b'.' => 0,
+                b'1' if cap && (3..=5).contains(&v) => 2,
+                ink => ink - b'0',
+            }
+        });
+        true
+    }
+}
+
+const POST: [&[u8; 16]; 16] = [
+    b"................",
+    b"....33333333....",
+    b"...3100000013...",
+    b"...3111111123...",
+    b"...3111211123...",
+    b"....31111123....",
+    b"....33333333....",
+    b"....31122123....",
+    b"....31031223....",
+    b"....31121223....",
+    b"....31112223....",
+    b"....31031223....",
+    b"....31122123....",
+    b"....333333332...",
+    b"......222222....",
+    b"................",
 ];
 
 // Capped posts use the same brass collar on both sides of a corner.

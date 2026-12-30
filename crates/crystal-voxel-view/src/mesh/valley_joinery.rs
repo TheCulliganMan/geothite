@@ -177,17 +177,7 @@ impl Lot {
             Self::Cedar(map) if map != FARM => {
                 trestles::pine_rail(map, bank, p.to_array(), block, glyph).is_some()
             }
-            Self::Cedar(_) => {
-                matches!(bank, "mn_prairie_kanto" | "kanto")
-                    && glyph == if y % 2 == 0 { 0x0e } else { 0x55 }
-                    && match block {
-                        0x1b => x < 2,
-                        0x5f => x >= 2,
-                        0x56 => x < 2 && y >= 2,
-                        0x77 => y >= 2,
-                        _ => false,
-                    }
-            }
+            Self::Cedar(_) => trestles::farm_rail(bank, p.to_array(), block, glyph),
             Self::Bridge(span) => {
                 Span::on(span.map, bank).is_some() && span.matches(p.x, p.y, block, glyph)
             }

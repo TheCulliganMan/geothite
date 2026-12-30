@@ -97,6 +97,25 @@ pub fn farm_crossing(x: i32, y: i32, block: u16, glyph: u16) -> bool {
     (block, glyph) == expected
 }
 
+/// A post on the Lind farm occupies a single blocked step. The spillway
+/// uses the same pair of glyphs for its downstream bridge truss.
+pub fn farm_rail(sheet: &str, [x, y]: [i32; 2], block: u16, glyph: u16) -> bool {
+    if !matches!(sheet, "mn_prairie_kanto" | "kanto")
+        || glyph != if y % 2 == 0 { 0x0e } else { 0x55 }
+        || farm_crossing(x, y, block, glyph)
+    {
+        return false;
+    }
+    let (col, row) = (x.rem_euclid(4), y.rem_euclid(4));
+    match block {
+        0x1b => col < 2,
+        0x5f => col >= 2,
+        0x56 => col < 2 && row >= 2,
+        0x77 => row >= 2,
+        _ => false,
+    }
+}
+
 /// Bounds of a complete east-west crossing in local 8-pixel cells.
 /// Each cell must match its original sheet, position and drawing. The
 /// renderer can use the same evidence to seat the walker and the beams.
