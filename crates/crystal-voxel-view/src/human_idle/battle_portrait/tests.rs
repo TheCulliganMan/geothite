@@ -69,7 +69,11 @@ fn challenge_leads_with_the_drawn_hand_and_preserves_a_closed_guard() {
     for source in ["mn_trail_photographer", "mn_leader_norek", "mn_elite_flint"] {
         let pair = portrait(source);
         assert_eq!(pair.lead(), None);
+        assert_eq!(pair.folded(), source == "mn_leader_norek");
         let [a, b] = pair.targets(point);
+        if pair.folded() {
+            assert_eq!([a, b], pair.hands);
+        }
         let start = pair.hands[0] - pair.hands[1];
         assert!((a - b).distance(start) < 1e-6);
     }

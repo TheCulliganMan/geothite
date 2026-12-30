@@ -443,9 +443,11 @@ impl HumanIdle {
             arm_reach::shoulders(rig, pose, self.arms, [lead - settle, lead + settle]);
         }
         let palms = portrait.map(|staging| staging.palms(rig, &self.rest, pose, &gesture, breath));
+        let folded = portrait.is_some_and(BattlePortrait::folded);
         for (side, &[upper, lower, wrist]) in self.arms.iter().enumerate() {
             if let Some(targets) = palms {
-                arm_reach::reach(rig, pose, self.arms[side], side, targets[side]);
+                let across = if folded { 0.66 } else { 0. };
+                arm_reach::reach_around(rig, pose, self.arms[side], side, targets[side], across);
                 continue;
             }
             if let Some([arm, forearm]) =
@@ -504,7 +506,7 @@ impl HumanIdle {
             tuck_elbow(rig, pose, upper, lower, wrist, m.elbow_tuck);
         }
         gait.plant_idle(rig, &feet, pose);
-        self.hands.sample(0., breath, pose);
+        self.hands.sample(if folded { 0.46 } else { 0. }, breath, pose);
         let (roll, unfold) = trainer.map_or((0., 0.), TrainerPose::hand_accent);
         for side in 0..2 {
             let rest = m.stance.hands[side].map(|palm| (palm, hold));

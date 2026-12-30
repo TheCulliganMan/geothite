@@ -23,6 +23,12 @@ pub(crate) struct BattlePortrait {
 }
 
 impl BattlePortrait {
+    /// Both hands rest against the opposite sleeve. A prop held with
+    /// both hands in front of the chest needs a different elbow plane.
+    pub(super) fn folded(self) -> bool {
+        self.hands[0].x < -0.18 && self.hands[1].x > 0.18
+    }
+
     /// Keep a crossed guard, a camera or a two-handed prop together.
     /// Otherwise choose the active arm from this trainer's authored pose.
     pub(super) fn lead(self) -> Option<usize> {
@@ -48,6 +54,11 @@ impl BattlePortrait {
 
     fn targets(self, timing: Challenge) -> [Vec3; 2] {
         let mut hands = self.hands;
+        if self.folded() {
+            // Carry the guard with the chest as it turns. Pushing the
+            // palms forward independently breaks contact with the sleeves.
+            return hands;
+        }
         let Some(lead) = self.lead() else {
             let lift = 0.065 * timing.draw + 0.043 * timing.extend - 0.032 * timing.recover;
             let push = 0.079 * timing.drive - 0.037 * timing.draw;

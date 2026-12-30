@@ -406,8 +406,9 @@ It samples frames 0, 4, 8, 12, 15, 16, 22 and 26 of the controller's
 the fingers. Use `challenge` on a named opponent to study their own
 battle stance and command. Varel leads with the left arm and Torven
 with the right. In each case the shoulder turns forward before the
-hand opens. Norek keeps a crossed guard through the same beat. The
-photographer raises both hands together.
+hand opens. Norek keeps a crossed guard through the same beat. His
+elbows come forward and his fingers curl against the opposite sleeves
+as the chest turns. The photographer raises both hands together.
 
 The throw starts from the command the player is holding when the last
 line closes. Its first five ticks take over the chest, arms and wrist.

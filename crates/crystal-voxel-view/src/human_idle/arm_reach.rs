@@ -52,17 +52,7 @@ pub(super) fn present(
 
 /// Solve the two arm segments without stretching the skin. Use a lower,
 /// wider elbow for a hand resting on the hip than for crossed forearms.
-pub(super) fn reach(
-    rig: &PersonRig,
-    pose: &mut [Transform],
-    chain: [usize; 3],
-    side: usize,
-    target: Vec3,
-) {
-    reach_around(rig, pose, chain, side, target, 0.);
-}
-
-fn reach_around(
+pub(super) fn reach_around(
     rig: &PersonRig,
     pose: &mut [Transform],
     [upper, lower, wrist]: [usize; 3],
