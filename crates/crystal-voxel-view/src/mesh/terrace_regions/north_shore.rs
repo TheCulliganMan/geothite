@@ -148,8 +148,9 @@ fn ease(a: f32, b: f32, p: f32) -> f32 {
 /// The Kettle and St. Anthony are on separate maps.
 pub(crate) const CURRENT_VECTORS: usize = 16;
 
-/// Place upstream currents in source coordinates, including the shelf
-/// between successive drops. A neighboring chunk can own the first lip.
+/// Register each reach through its landing, in source coordinates. The two
+/// signs on width and length select a double bend and a mill spillway in
+/// `stream_at`. This keeps all eight reaches in the existing uniform.
 pub(crate) fn river_currents(frame: &VisualWorldFrame) -> [Vec4; CURRENT_VECTORS] {
     let mut vectors = [Vec4::ZERO; CURRENT_VECTORS];
     if frame.terrace_datum.is_none() {
@@ -176,21 +177,28 @@ pub(crate) fn river_currents(frame: &VisualWorldFrame) -> [Vec4; CURRENT_VECTORS
                     };
                     let min = origin + IVec2::new(west, head);
                     let max = origin + IVec2::new(east, fall.lip);
-                    if max.cmplt(frame.grid_origin).any()
+                    let foot = max + IVec2::new(0, fall.rows);
+                    if foot.cmplt(frame.grid_origin).any()
                         || min.cmpgt(frame.grid_origin + frame.grid_size.as_ivec2()).any()
                     {
                         continue;
                     }
                     let Some(pair) = slots.next() else { return };
-                    let (from, bend) = if river.bank == Bank::Cabin {
-                        (outlet, (right - left) as f32)
+                    let from = if river.bank == Bank::Cabin {
+                        outlet
                     } else if let Some((lo, hi)) = preceding {
-                        ((lo + hi) as f32 * 0.5, 0.)
+                        (lo + hi) as f32 * 0.5
                     } else {
-                        ((west + east) as f32 * 0.5, 0.)
+                        (west + east) as f32 * 0.5
                     };
+                    let rows = fall.rows as f32;
                     pair[0] = Vec4::new(min.x as f32, min.y as f32, max.x as f32, max.y as f32);
-                    pair[1] = Vec4::new(from + origin.x as f32, outlet + origin.x as f32, half, bend);
+                    pair[1] = Vec4::new(
+                        from + origin.x as f32,
+                        outlet + origin.x as f32,
+                        if river.bank == Bank::Cabin { -half } else { half },
+                        if river.bank == Bank::Mill { -rows } else { rows },
+                    );
                 }
                 head = fall.lip + fall.rows;
                 preceding = fall.channels.first().map(|&[lo, hi]| (lo, hi));
@@ -208,19 +216,26 @@ pub(crate) fn river_currents(frame: &VisualWorldFrame) -> [Vec4; CURRENT_VECTORS
 }
 
 impl Fall {
-    fn remaining(self, x: f32, z: f32) -> f32 {
-        // The swifter central tongue carries farther before it falls.
-        // Pin the curve at both banks and both ends of the run.
-        let mut bow = 0.;
+    fn remaining(self, x: f32, z: f32, bank: Bank) -> f32 {
+        let mut across = 1.;
         for span in self.channels {
             let [left, right] = span.map(|v| v as f32);
             if x > left && x < right {
-                let across = (x - left) * 2. / (right - left) - 1.;
-                bow = (1. - across * across) * (0.078 + 0.043 * across);
+                across = (x - left) * 2. / (right - left) - 1.;
                 break;
             }
         }
         let t = ((z - self.lip as f32) / self.rows as f32).clamp(0., 1.);
+        if bank == Bank::Mill {
+            // St. Anthony's horseshoe crest curves upstream in the middle.
+            // Follow the apron into a common, level tailwater. Match the
+            // crest in the foam shader without moving either walkable end.
+            let wing = across * across;
+            let apron = ease(0.045 + 0.21 * wing, 0.78 + 0.085 * wing, t);
+            return self.height * (1. - 0.93 * apron - 0.07 * t);
+        }
+        // In a natural chute the swifter central tongue carries farther.
+        let bow = (1. - across * across) * (0.078 + 0.043 * across);
         let plunge = ease(0.13 + bow, 0.68 + bow, t);
         self.height * (1. - 0.88 * plunge * plunge - 0.12 * t)
     }
@@ -348,7 +363,7 @@ impl River {
             let fold = meadow_noise(0.22 * x + 17., 0.07 * z + 6.);
             inflow += inflow * (1. - inflow) * (0.87 * fold - 0.12);
         }
-        let drops: f32 = self.drops.iter().map(|d| d.remaining(x, z)).sum();
+        let drops: f32 = self.drops.iter().map(|d| d.remaining(x, z, self.bank)).sum();
         let water = drops + self.spring(x, z);
         let mut left = ease(self.banks[0] as f32, west, x);
         if self.bank == Bank::Cabin && x < west {

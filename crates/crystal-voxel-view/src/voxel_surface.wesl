@@ -994,6 +994,7 @@ struct WaterOptics {
     fresnel: f32,
     glint: f32,
     caustic: f32,
+    contact: vec2<f32>,
 }
 
 struct WaterResponse {
@@ -1468,6 +1469,8 @@ struct Stream {
     half_width: f32,
     from_head: f32,
     past_lip: f32,
+    drop_length: f32,
+    spillway: bool,
 }
 
 fn stream_at(map: vec2<f32>) -> Stream {
@@ -1475,8 +1478,13 @@ fn stream_at(map: vec2<f32>) -> Stream {
     for (var i = 0u; i < 16u; i += 2u) {
         let span = terrain.currents[i];
         let bed = terrain.currents[i + 1u];
-        if bed.z <= 0.0 { break; }
-        if map.x < span.x || map.x > span.z || map.y < span.y || map.y > span.w + 1.0 {
+        if bed.z == 0.0 { break; }
+        // The signed dimensions from river_currents carry the two special
+        // profiles in spare sign bits. Limit the face to the actual outlet.
+        let half_width = abs(bed.z);
+        let descent = abs(bed.w);
+        if map.x < span.x || map.x > span.z || map.y < span.y || map.y > span.w + descent
+            || (map.y > span.w && abs(map.x - bed.y) > half_width) {
             continue;
         }
         let row = map.y - span.y;
@@ -1486,19 +1494,22 @@ fn stream_at(map: vec2<f32>) -> Stream {
         var center = mix(bed.x, bed.y, bend);
         var path = row + abs(bed.y - bed.x) * 0.39 * bend;
         var slope = (bed.y - bed.x) * 6.0 * turn * (1.0 - turn) / run;
-        if bed.w > 0.0 {
+        if bed.z < 0.0 {
+            let width = 2.0 * half_width;
             // The Baptism swings east, then west. One eased elbow per
             // third of the upper reach leaves a straight run at both ends.
             let t = clamp((vec2<f32>(row) - vec2<f32>(6.7, 14.7)) / 6.6,
                 vec2<f32>(0.0), vec2<f32>(1.0));
             let elbow = t * t * (vec2<f32>(3.0) - 2.0 * t);
-            let side = t * (vec2<f32>(1.0) - t) * (6.0 * bed.w / 6.6);
-            center += bed.w * (elbow.x - elbow.y);
-            path += 0.30 * bed.w * (elbow.x + elbow.y);
+            let side = t * (vec2<f32>(1.0) - t) * (6.0 * width / 6.6);
+            center += width * (elbow.x - elbow.y);
+            path += 0.30 * width * (elbow.x + elbow.y);
             slope += side.x - side.y;
         }
         stream.course = vec4<f32>(map.x - center, path, normalize(vec2<f32>(slope, 1.0)));
-        stream.half_width = bed.z;
+        stream.half_width = half_width;
+        stream.drop_length = descent;
+        stream.spillway = bed.w < 0.0;
         stream.from_head = row;
         stream.past_lip = map.y - span.w;
         break;
@@ -1845,17 +1856,18 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
     if spring || river {
         color = mix(color, crest, (threads*0.38+breaker*0.64)*bank_damping);
     }
+    var result: WaterOptics;
     if lake {
         // Both faces share the same retained slopes that tilt the sky.
         // Preserve a narrow dark trough in overcast and in the reed shadow.
         let facet = dot(field.slope,vec2<f32>(0.42,-0.91));
         let rise = smoothstep(0.0015,0.028,field.crest+facet*0.39);
         let trough = smoothstep(0.0015,0.023,-field.crest-facet*0.33);
+        result.contact = vec2<f32>(rise - trough, blade) * bank_damping;
         color *= 1.0-trough*bank_damping*0.46;
         let silver = rise*(0.14+breakup*0.27+smoothstep(-0.22,0.25,ripple)*0.18)*bank_damping;
         color = mix(color,crest,clamp(silver+blade*0.84,0.0,0.88));
     }
-    var result: WaterOptics;
     result.color = color;
     result.normal = normalize(normal + vec3<f32>(reflected_slope.x, 0.0, reflected_slope.y));
     result.fresnel = (0.02 + 0.98 * pow(1.0 - clamp(dot(result.normal, view), 0.0, 1.0), 5.0))
@@ -1869,13 +1881,16 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
 // lost height lets a curl travel down the face without stretching into a
 // blurred patch. Integer phase rates close cleanly at the source loop.
 fn river_froth(map: vec2<f32>, height: f32, phase: f32, pixel: f32,
-    impact: f32, downstream: f32) -> vec3<f32> {
-    let s = map.y - height * 0.63;
+    impact: f32, pool: f32, reach: Stream, contact: vec2<f32>) -> vec3<f32> {
+    // The same signed wake that tilts the reflection parts the sheet and
+    // folds foam back over its crest, even below a fully aerated drop.
+    let pressure = contact.x + 0.72 * contact.y;
+    let s = map.y - height * 0.63 - pressure * 0.18;
     let eddy = town_grain(vec2<f32>(map.x * 0.82, s * 0.49)
         + vec2<f32>(cos(phase), sin(phase)) * 0.19);
-    let pool = 1.0 - smoothstep(0.03, 0.90, downstream);
     let curl = sin(s * 2.8 + eddy * 6.8 - phase * 5.0);
-    let x = map.x + (eddy - 0.5) * 0.56 + curl * (0.023 + pool * 0.09);
+    let sway = select(0.56, 0.21, reach.spillway);
+    let x = map.x + (eddy - 0.5) * sway + curl * (0.023 + pool * 0.09) + 0.11 * pressure;
     // Broad channels split into faster, thinner ribbons on the way down.
     let fold = town_grain(vec2<f32>(x * 2.25, s * 0.43));
     let run = s * 2.35 - phase * 7.0 + fold * 4.3;
@@ -1892,20 +1907,36 @@ fn river_froth(map: vec2<f32>, height: f32, phase: f32, pixel: f32,
 
     // The last few cells churn into round overlapping white caps. Their
     // lee sides open into the receiving water at irregular intervals.
-    let p = vec2<f32>(x * 3.28 - s * 1.46, x * 1.94 + s * 2.71);
-    let lace = foam_clusters(p + vec2<f32>(surge * 0.23, curl * 0.27));
+    var lace = 0.48;
+    if pool > 0.0 && fine > 0.0 {
+        let p = vec2<f32>(x * 3.28 - s * 1.46, x * 1.94 + s * 2.71);
+        lace = foam_clusters(p + vec2<f32>(surge * 0.23, curl * 0.27));
+    }
     let rim = smoothstep(0.28, 0.53, lace) * (1.0 - smoothstep(0.61, 0.85, lace));
     let tuft = mix(0.48, lace, fine);
     // Long translucent strands on the descent. Reserve the round
     // bubbles for the rebound at the foot of the fall.
     let veil = smoothstep(0.28, 0.78, fold * 0.54 + stream * 0.46 + 0.079 * surge);
-    let foam = 0.08 + veil * 0.44 + front * 0.059 + bead * 0.23
+    var foam = 0.08 + veil * 0.44 + front * 0.059 + bead * 0.23
         + gleam * (0.15 + bead * 0.19);
+    if reach.spillway {
+        // A shallow horseshoe of clear water folds over the mill apron.
+        // The broad sheet tears into narrow threads before hitting bottom.
+        let across = clamp(reach.course.x / reach.half_width, -1.0, 1.0);
+        let lip = (0.045 + 0.21 * across * across) * reach.drop_length;
+        let below = reach.past_lip - lip + 0.07 * curl - pressure * 0.16;
+        let glint = 1.0 - smoothstep(0.035, 0.15 + pixel, abs(below));
+        let air = smoothstep(0.16, 3.65, below + 0.78 * (stream - 0.5) + 0.25 * surge);
+        let ribs = smoothstep(0.31, 0.83, stream + 0.21 * drift);
+        foam = glint * (0.59 + 0.25 * bead) + 0.04 + 0.20 * gleam
+            + air * (0.14 + 0.27 * veil + 0.28 * ribs + 0.13 * front);
+    }
     let crest = smoothstep(0.24, 0.81, tuft + 0.25 * surge + 0.17 * bead);
     let boil = 0.26 + crest * 0.53 + rim * fine * 0.18 + bead * 0.10;
     let cover = smoothstep(0.0, 1.0, impact * (0.82 + 0.37 * eddy)
         + (tuft - 0.5) * 0.31 * impact);
-    return vec3<f32>(cover, min(1.0, mix(foam, boil, pool)), stream);
+    let froth = clamp(mix(foam, boil, pool) + pressure * 0.39 + contact.y * 0.37, 0.0, 1.0);
+    return vec3<f32>(cover, froth, stream);
 }
 
 // Original Northstar interior floor pigments: use physical source pixel
@@ -4010,18 +4041,22 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 }
                 if aeration > 0.001 {
                     let height = surface.world_position.y / max(terrain.water_enabled.y, 0.001);
-                    // The mask's downstream plume extends 17 source pixels
-                    // past the last wet stone. Sample just beyond it to start
-                    // churning at the foot, even on short drops. Vary the
-                    // edge across the flow, independent of mesh triangles.
-                    let reach = 2.26 + 0.20 * sin(map.x * 3.72 + pool_phase * 2.0)
-                        + 0.13 * sin(map.x * 8.84 - pool_phase * 3.0);
-                    let ahead = water_impact(uv + vec2<f32>(0.0, reach / max(terrain.water_bounds.w, 1.0)));
-                    let bubbles = river_froth(map, height, pool_phase, water_pixel, aeration, ahead);
+                    let site = map + terrain.water_chart.xy;
+                    let edge = 0.20 * sin(site.x * 3.72 + pool_phase * 2.0)
+                        + 0.13 * sin(site.x * 8.84 - pool_phase * 3.0);
+                    // The toe tracks each chute's length, including both
+                    // shelves and both branches of the Kettle. Remaining
+                    // aeration lies in the receiving pool or spray fringe.
+                    var churn = 1.0;
+                    if stream.past_lip >= 0.0 && stream.drop_length > 0.0 {
+                        churn = smoothstep(0.62, 0.92, (stream.past_lip + edge) / stream.drop_length);
+                    }
+                    let bubbles = river_froth(site, height, pool_phase, water_pixel, aeration,
+                        churn, stream, optics.contact);
                     let channel = mix(deep * vec3<f32>(0.71, 1.34, 1.08),
                         crest * vec3<f32>(0.27, 0.61, 0.77), 0.18 + bubbles.z * 0.36);
                     let white = mix(crest, vec3<f32>(max(max(crest.r, crest.g), crest.b)), 0.48);
-                    let light = mix(channel, white, bubbles.y);
+                    let light = mix(channel, white, bubbles.y) * (1.0 + min(0.0, optics.contact.x) * 0.30);
                     pool = mix(pool, light, bubbles.x);
                     // An opaque sheet of bubbles scatters light instead of
                     // mirroring the horizontal sky over the whole waterfall.
