@@ -33,18 +33,31 @@ pub(super) fn survey_dust(map: &str, s: &VisualTileSource) -> bool {
         })
 }
 
+// The modeled inspection pieces cover a single 16px square. The other
+// three quadrants can contain a walking lane, a ledge, or loose boulders.
+fn inspection_base(map: &str, s: &VisualTileSource) -> bool {
+    let (left, top, first): (u8, u8, u16) = match (map, s.metatile_id) {
+        ("MnInnerBasin", 0x49) => (2, 0, 0x48),
+        ("MnInnerBasin", 0x4a) => (0, 0, 0x48),
+        ("MnInnerBasin" | "MnDriftlessLampGallery", 0x4b) => (0, 0, 0x4c),
+        ("MnR03Cave1F", 0x4d) => (0, 2, 0x50),
+        ("MnR03Cave1F" | "MnR12Cave1F" | "MnR17Cave1F" | "MnR20Cave1F", 0x4e) => {
+            (0, 0, 0x54)
+        }
+        ("MnR03Cave1F" | "MnR10Cave1F" | "MnR13Cave1F", 0x4f) => (2, 2, 0x58),
+        _ => return false,
+    };
+    let x = s.subtile_column.wrapping_sub(left);
+    let y = s.subtile_row.wrapping_sub(top);
+    x < 2 && y < 2 && s.tile_index == first + u16::from(2 * y + x)
+}
+
 /// Private sheets leave some floor cells in the live atlas between
 /// instruments. Only finish the stone, rail beds and plain ledge faces.
 pub(super) fn mineral_surface(map: &str, s: &VisualTileSource) -> bool {
     match s.tileset_id.as_ref() {
         "cave" => {
-            let inscription = map == "MnR03Cave1F"
-                && s.metatile_id == 0x4d
-                && s.subtile_row >= 2
-                && s.subtile_column < 2
-                && s.tile_index == 0x50 + u16::from(s.subtile_row - 2) * 2
-                    + u16::from(s.subtile_column);
-            course(s) || gravel(map, s) || inscription || survey_dust(map, s)
+            course(s) || gravel(map, s) || inspection_base(map, s) || survey_dust(map, s)
                 || ledge(map, s).is_some()
         }
         "mn_iron_haulage_rock" | "mn_iron_vent_rock" | "mn_iron_sump_rock"
