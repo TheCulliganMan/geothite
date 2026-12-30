@@ -1011,6 +1011,13 @@ fn prepare_runtime_terrain(
     // Retain the obstructing building as a smooth faint form, with depth
     // ordering and an authoritative player aperture keeping the trainer clear.
     occluder_fade::use_building_reveal(&mut fade_solid_groups, &terrain.coverage_fade_ranges);
+    // A narrow tower needs only the player aperture. Keeping the fade
+    // shallow keeps the distant lantern above the camera cut.
+    occluder_fade::use_source_coverage_fade(
+        &mut fade_solid_groups,
+        &terrain.landmark_reveal_ranges,
+        0.96,
+    );
     // Grove ownership is independent of linked wall/label anchors.
     fade_solid_groups.extend(grove_groups);
     let source_bounds = authentic_mesh_bounds(&build_frame);

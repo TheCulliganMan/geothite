@@ -189,9 +189,9 @@ fn headland_groups(
         }
         let range = first..out.positions.len();
         out.cutaway_ranges.push(range.clone());
-        // Match the pier beacon's player-only reveal. The street-building
-        // policy also tests passersby on the far side of the lens, which
-        // can erase the whole tower while the player stands beside it.
+        if !store {
+            mesh.landmark_reveal_ranges.push(range.clone());
+        }
         mesh.depth_coverage_solid_ranges.push(range);
     }
 }

@@ -649,6 +649,8 @@ pub struct TerrainMeshData {
     pub(crate) camera_wall_textured_ranges: Vec<(std::ops::Range<usize>, [f32; 3])>,
     /// Exact authored building ranges share one visibility sample when they fade.
     pub(crate) coverage_fade_ranges: Vec<std::ops::Range<usize>>,
+    /// Tall landmarks keep their silhouette above a local player aperture.
+    pub(crate) landmark_reveal_ranges: Vec<std::ops::Range<usize>>,
     /// Source-authored cabinets use depth-writing coverage during reveal;
     /// their closed faces must not blend over one another during restoration.
     pub(crate) depth_coverage_textured_ranges: Vec<std::ops::Range<usize>>,
