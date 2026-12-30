@@ -369,11 +369,15 @@ fn geometry_corner<'a>(
             datum,
         );
         if wear > 0. {
-            // Keep the low waterline and retain part of the natural shoulder
-            // farther in. Both feet and the cap sample this same worn slope.
+            // A walking shelf meets the spring gravel almost flush. Keeping
+            // the full foot here puts a rectangular step around each pool,
+            // even along a continuous rock walk. Let the relief return over
+            // the next two cells. The cap and actor share this surface.
             let foot = height(0.);
-            let shoulder = (rise - foot).max(0.) * (0.21 + 0.18 * (depth * 0.5).min(1.));
-            rise += (foot * 0.72 + shoulder - rise) * wear;
+            let t = (depth * 0.5).clamp(0., 1.);
+            let shoulder = (rise - foot).max(0.) * (0.21 + 0.18 * t);
+            let sill = foot * (0.068 + 0.652 * t * t * (3. - 2. * t));
+            rise += (sill + shoulder - rise) * wear;
             // The very end of a ledge is farthest from its walkable
             // quarter. Ease it back down where two sides meet the pool.
             let tip = super::wooded_terraces::corner_wear(point.as_ivec2(), g, |i| source(i).0);
