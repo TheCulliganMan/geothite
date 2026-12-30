@@ -17,6 +17,13 @@ fn beach(map: &str) -> bool {
 
 fn beach_lawn(map: &str) -> bool {
     matches!(map, "MnR06C00R00" | "MnR07C00R00") || minnesota::chunk(map) == Some("MnR11")
+        || inlet(map)
+}
+
+// Small northern basins set into a higher grass terrace. On Birch
+// Island the inlet continues over the seam into the short east section.
+fn inlet(map: &str) -> bool {
+    matches!(map, "MnR08C00R00" | "MnR08C01R00" | "MnR17C00R00" | "MnR17C00R01")
 }
 
 /// Ease the headlands below the lookout, the bends at the boathouse
@@ -30,8 +37,13 @@ pub(in crate::mesh) fn graded(map: &str, p: IVec2) -> bool {
     } else if map == "MnR07C00R00" {
         (64..104).contains(&p.x) && (20..26).contains(&p.y)
     } else {
-        minnesota::chunk(map) == Some("MnR18")
-            || super::north_shore::outlet(map, p)
+        match map {
+            "MnR08C00R00" => (108..128).contains(&p.x) && (52..78).contains(&p.y),
+            "MnR08C01R00" => (0..17).contains(&p.x) && (52..78).contains(&p.y),
+            "MnR17C00R00" => (35..85).contains(&p.x) && (41..78).contains(&p.y),
+            "MnR17C00R01" => (2..60).contains(&p.x) && (0..33).contains(&p.y),
+            _ => minnesota::chunk(map) == Some("MnR18") || super::north_shore::outlet(map, p),
+        }
     }
 }
 
@@ -70,7 +82,7 @@ pub(super) fn slope(
         // In the bends a drawn tree can include a flower, stump or
         // sign at ground level. The whole wooded plot follows the bank.
         let shape = shape_for_source(source);
-        let wooded = minnesota::chunk(&region.map) == Some("MnR11")
+        let wooded = (minnesota::chunk(&region.map) == Some("MnR11") || inlet(&region.map))
             && !crate::mesh::outdoor_mountains::permanent(source, shape);
         // A blocked strip can still be the first dry cell that shares
         // the grade. Excluding it forced the whole descent onto a single
@@ -84,7 +96,7 @@ pub(super) fn slope(
         }
     }
     for i in 0..soil.len() {
-        if !soil[i] {
+        if !soil[i] && !wet[i] {
             continue;
         }
         let (x, z) = (i % w, i / w);
@@ -94,16 +106,19 @@ pub(super) fn slope(
 
         // A cut or a change in the height of the shore ends the bevel.
         let shared = [(i, 0), (i - w, 1), (i - w - 1, 2), (i - 1, 3)];
-        let high = levels[i][0];
-        if high <= 0. || !shared.iter().all(|&(j, c)| {
-            soil[j] && (levels[j][c] - high).abs() < 0.002
-        }) {
+        let Some((dry, corner)) = shared.into_iter().find(|&(j, _)| soil[j]) else {
             continue;
-        }
-
+        };
         let p = origin + IVec2::new(x as i32, z as i32);
         let Some(&(owner, _, _)) = native.get(&(p.y, p.x)) else { continue };
         let region = &regions[owner];
+        let basin = inlet(&region.map);
+        let high = levels[dry][corner];
+        if (!basin && high <= 0.) || !shared.iter().all(|&(j, c)| {
+            (basin && wet[j]) || (soil[j] && (levels[j][c] - high).abs() < 0.002)
+        }) {
+            continue;
+        }
         let chart = (p - region.cells[0].0).as_vec2()
             + Vec2::from_array(minnesota::habitat::origin(&region.map));
         let ripple = new_bark::meadow_noise(chart.x * 0.46 + 7., chart.y * 0.43);
@@ -113,7 +128,12 @@ pub(super) fn slope(
             // Share the descent over the last few dry cells. At Needle
             // Point the sand is only two walking tiles deep, so use a
             // shorter run there than on the wooded North Shore.
-            let (reach, lip) = if minnesota::chunk(&region.map) == Some("MnR11") {
+            // Keep the last dry vertex just above the water. Otherwise
+            // the last row of the slope climbs back up to the full height
+            // of the turf and exposes a vertical green face.
+            let (reach, lip) = if basin {
+                (3.95 + ripple * 0.74, 0.19)
+            } else if minnesota::chunk(&region.map) == Some("MnR11") {
                 (3.68 + ripple * 0.92, 0.23)
             } else {
                 (3.09 + ripple * 0.53, 0.42)
@@ -133,7 +153,9 @@ pub(super) fn slope(
                 }
             }
             for (j, c) in shared {
-                levels[j][c] = high - cut;
+                if soil[j] {
+                    levels[j][c] = high - cut;
+                }
             }
             continue;
         }
