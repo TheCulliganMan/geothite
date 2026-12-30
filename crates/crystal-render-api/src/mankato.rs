@@ -17,12 +17,13 @@ pub fn campus_block(x: i32, y: i32) -> Option<u16> {
 }
 
 /// The north landing, south pond walks and the canoe shop's front step.
-/// The shop occupies two former sections of the west walk.
+/// The shop occupies two former sections of the west walk; the public bypass
+/// now runs west of its footprint and joins the original front step.
 pub fn boardwalk_block(x: i32, y: i32) -> Option<u16> {
     match (x, y) {
         (36..=39, 12..=13) | (30..=31, 24..=27) | (42..=43, 22..=31)
-        | (28..=29, 32..=33) => Some(1),
-        (32..=33 | 38..=39, 30..=31) => Some(4),
+        | (26..=27, 30..=33) | (28..=29, 32..=33) => Some(1),
+        (26..=27, 28..=29) | (32..=33 | 38..=39, 30..=31) => Some(4),
         (34..=37 | 40..=41, 30..=31) => Some(2),
         (30..=31, 32..=33) => Some(0xfe),
         _ => None,

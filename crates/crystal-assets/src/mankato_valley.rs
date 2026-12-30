@@ -194,6 +194,31 @@ impl GameDataSet {
             return Ok(());
         }
 
+        // The canoe-house footprint deliberately occupies the former west
+        // pond walk. Restore a public two-square bypass immediately west of
+        // it, not through the house or across the original pond rail. The
+        // complete town fingerprint above authenticates the native tree
+        // verge, but never bulldoze a custom event or overlapping actor.
+        let bypass = [(13_usize, 15_usize), (13, 16)];
+        let bypass_cell = |x: u16, y: u16| (26..=27).contains(&x) && (30..=33).contains(&y);
+        let bypass_clear = sheet
+            .collision
+            .get("05")
+            .is_some_and(|c| c.as_slice() == ["WALL"; 4])
+            && bypass.iter().all(|&(x, y)| city.blocks[y * 24 + x] == 0x05)
+            && !city.events.warps.iter().any(|w| bypass_cell(w.x, w.y))
+            && !city.events.coord_events.iter().any(|e| bypass_cell(e.x, e.y))
+            && !city.events.bg_events.iter().any(|e| bypass_cell(e.x, e.y))
+            && !city.script_block_changes.iter().any(|e| {
+                bypass.contains(&(usize::from(e.x / 2), usize::from(e.y / 2)))
+            })
+            && !city.objects.iter().any(|o| {
+                (26_u16..=27).any(|x| (30_u16..=33).any(|y| {
+                    x.abs_diff(o.x) <= u16::from(o.move_range_x)
+                        && y.abs_diff(o.y) <= u16::from(o.move_range_y)
+                }))
+            });
+
         let mut city = city.clone();
         let mut dialogue: BTreeMap<String, Value> = serde_json::from_slice(include_bytes!(
             concat!(env!("OUT_DIR"), "/mankato_valley.json")
@@ -268,6 +293,11 @@ impl GameDataSet {
         }
         // Join the canoe shop's front step to the boardwalk on its east.
         city.blocks[16 * 24 + 14] = 0x01;
+        if bypass_clear {
+            for (x, y) in bypass {
+                city.blocks[y * 24 + x] = 0x01;
+            }
+        }
         events.splice(split..split, additions);
         for (script, sprite, tile, facing) in NEIGHBORS {
             let (actor, command) = resident(script, sprite, tile, facing);
