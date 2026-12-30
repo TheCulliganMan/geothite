@@ -401,22 +401,19 @@ impl<'a> Projection<'a> {
         if map=="MnWinona" && tileset=="johto_glacier_rail" && crystal_core::northstar::winter_scenery::winona_retaining(block,row,column,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
-        // Preserve the timber platforms and stone overlook as complete
-        // drawings. Keep Superior's water and fishing access outside them.
-        if map == "MnDuluth" && tileset == "mn_duluth_expanded" {
-            use crystal_core::northstar::harbor_props::{lakewalk_glyph, landing_glyph};
-
-            if landing_glyph(x, y, block, column, row, glyph.into())
-                || lakewalk_glyph(x, y, block, column, row, glyph.into())
-            {
-                *source = VisualTileSource {
-                    tileset_id: Arc::from(tileset),
-                    metatile_id: block,
-                    subtile_column: column as u8,
-                    subtile_row: row as u8,
-                    tile_index: glyph.into(),
-                };
-            }
+        if map == "MnDuluth"
+            && tileset == "mn_duluth_expanded"
+            && crystal_core::northstar::harbor_props::landing_glyph(
+                x, y, block, column, row, glyph.into(),
+            )
+        {
+            *source = VisualTileSource {
+                tileset_id: Arc::from(tileset),
+                metatile_id: block,
+                subtile_column: column as u8,
+                subtile_row: row as u8,
+                tile_index: glyph.into(),
+            };
         }
     }
 
@@ -533,6 +530,8 @@ pub(super) fn shore_support(
     glyph: u8,
     source: &mut VisualTileSource,
 ) -> bool {
+    use crystal_core::northstar::harbor_props::lakewalk_glyph;
+    use crystal_core::northstar::trestles;
     use crystal_core::northstar::winter_scenery::{NorthTimber, north_timber_source};
     use crystal_render_api::shore_walk::Course;
 
@@ -684,6 +683,11 @@ pub(super) fn shore_support(
         return true;
     }
     if Course::at(map, tileset, x, y, block, glyph.into()).is_some()
+        || trestles::deck_at(map, tileset, x, y, block, glyph.into()).is_some()
+        || (map == "MnDuluth" && tileset == "mn_duluth_expanded"
+            && lakewalk_glyph(
+                x, y, block, x.rem_euclid(4) as usize, y.rem_euclid(4) as usize, glyph.into(),
+            ))
         || north_timber_source(map, tileset, x, y, block, glyph.into()) == Some(NorthTimber::Pier)
     {
         *source = VisualTileSource {

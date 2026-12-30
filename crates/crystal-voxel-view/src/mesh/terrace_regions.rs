@@ -7,6 +7,8 @@ use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 
+#[path = "terrace_regions/decks.rs"]
+mod decks;
 #[path = "terrace_regions/forest_margin.rs"]
 mod forest_margin;
 #[path = "terrace_regions/rail_grade.rs"]
@@ -57,7 +59,7 @@ pub fn connected_source_terrace_datum(
     super::capitol_mall::fit(regions, &mut datum);
     rail_grade::fit(regions, &mut datum);
     super::wooded_terraces::lift_ground(regions, &mut datum);
-    super::shore_walk::level_decks(regions, &mut datum);
+    decks::level(regions, &mut datum);
     super::north_exposed_piers::level_decks(regions, &mut datum);
     super::park_basin::level_landings(regions, &mut datum);
     if regions.iter().map(|r| r.cells.len()).sum::<usize>() <= 65_536 {

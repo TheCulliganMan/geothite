@@ -94,6 +94,28 @@ pub fn farm_crossing(x: i32, y: i32, block: u16, glyph: u16) -> bool {
     (block, glyph) == expected
 }
 
+/// Bounds of a complete east-west crossing in local 8-pixel cells.
+/// Each cell must match its original sheet, position and drawing. The
+/// renderer can use the same evidence to seat the walker and the beams.
+pub fn deck_at(
+    map: &str,
+    sheet: &str,
+    x: i32,
+    y: i32,
+    block: u16,
+    glyph: u16,
+) -> Option<[i32; 4]> {
+    if map == "MnR02C00R00" && sheet == "mn_prairie_kanto" {
+        return farm_crossing(x, y, block, glyph).then_some([56, 44, 16, 12]);
+    }
+    if !matches!(block, 1 | 0x81 | 0x82 | 0xcf | 0xd1 | 0xd2 | 0xd6 | 0xd7) {
+        return None;
+    }
+    let span = Span::on(map, sheet)?;
+    let [west, north] = span.corner;
+    span.matches(x, y, block, glyph).then_some([west, north, span.sections * 4, span.depth])
+}
+
 /// The two blocked columns occupied by a return rail. The neighboring
 /// walking lane is deliberately excluded from the vertical drawing.
 pub fn return_rail(map: &str, sheet: &str, x: i32, y: i32, block: u16, glyph: u16) -> bool {
