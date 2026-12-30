@@ -7541,6 +7541,7 @@ fn sync_manual_world_view_layers(
         Or<(
             With<PlayfieldTile>,
             With<PlayerMarker>,
+            With<party_follower::Companion>,
             With<MultiplayerGhost>,
             With<ObjectMarker>,
             With<JumpShadowMarker>,
@@ -7554,6 +7555,7 @@ fn sync_manual_world_view_layers(
         Or<(
             Added<PlayfieldTile>,
             Added<PlayerMarker>,
+            Added<party_follower::Companion>,
             Added<MultiplayerGhost>,
             Added<ObjectMarker>,
             Added<JumpShadowMarker>,

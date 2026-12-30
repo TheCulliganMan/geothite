@@ -15,6 +15,7 @@ use crystal_core::world::collision::{is_permission_passable, is_warp_permission,
 use crystal_core::world::map::{Direction, TilePosition};
 use crystal_core::world::movement::MovementMode;
 use crystal_core::world::session::ConnectionTransition;
+use crystal_render_api::VisualGroundGait;
 #[cfg(feature = "voxel-view")]
 use crystal_render_api::{VisualActor, VisualActorId, VisualCompanionHop, VisualPokemonModelPalette};
 use crystal_runtime::{
@@ -176,22 +177,23 @@ impl PreviousRoute {
 #[derive(Clone, Copy)]
 struct Pose {
     point: Vec2,
-    facing: Direction,
-    frame: usize,
+    // Only the sprite bank and tile permissions need a cardinal direction.
+    facing: Vec2,
+    frame: FieldPose,
 }
 
 impl Pose {
     fn picture<'a>(&self, lead: &'a Lead, orbit: usize) -> Option<&'a SpriteFrame> {
         // The camera turns in Down, Left, Up, Right order. Native
         // field banks store Down, Up, Left, Right.
-        let facing = match self.facing {
+        let facing = match direction(self.facing) {
             Direction::Down => 0,
             Direction::Left => 1,
             Direction::Up => 2,
             Direction::Right => 3,
         };
         let side = [0, 2, 1, 3][(facing + orbit) % 4];
-        Some(&lead.frames.as_ref()?[side][self.frame])
+        Some(&lead.frames.as_ref()?[side][self.frame.index()])
     }
 }
 
@@ -331,9 +333,9 @@ impl Trail {
                 FieldPose::travel(self.stride.fract(), self.stride >= 1.0)
             } else {
                 FieldPose::Rest
-            }.index();
-            let facing = direction(delta);
-            self.resting = Some(Pose { point, facing, frame: FieldPose::Rest.index() });
+            };
+            let facing = delta / length;
+            self.resting = Some(Pose { point, facing, frame: FieldPose::Rest });
             return Some(Pose { point, facing, frame });
         }
         None
@@ -424,6 +426,7 @@ impl Hop {
 // hop. The path point, travel direction and blocked tiles remain authoritative.
 fn idle(
     pose: &mut Pose,
+    trainer: Vec2,
     mon: &Pokemon,
     shell: &BevyRuntimeShell,
     map: &str,
@@ -452,12 +455,11 @@ fn idle(
         || sky.weather.wet() && habit == Habit::Swim
         || sky.night() && habit == Habit::Glow;
     if tick < 6 && happy {
-        let trainer = shell.shell.session().overworld().player.tile;
-        pose.facing = direction(position(trainer) - pose.point);
+        pose.facing = (trainer - pose.point).try_normalize().unwrap_or(pose.facing);
     } else if matches!(habit, Habit::Sing | Habit::Glow) && sky.night() {
-        pose.facing = Direction::Up;
+        pose.facing = Vec2::Y;
     } else if tick < 12 {
-        pose.facing = if temperament % 2 == 0 { Direction::Left } else { Direction::Right };
+        pose.facing = if temperament % 2 == 0 { Vec2::NEG_X } else { Vec2::X };
     }
     let peak = if lively {
         0.11
@@ -608,7 +610,7 @@ impl Scene<'_, '_> {
             .or_else(|| state.trail.previous.as_ref()?.permission(crossing?, tile))?;
         let center = trainer.translation.truncate() + offset + (pose.point - here) * STEP;
         if is_warp_permission(permission)
-            || !is_permission_passable(permission, pose.facing, traversal)
+            || !is_permission_passable(permission, direction(pose.facing), traversal)
             || self.objects.iter().any(|(actor, visibility)| {
                 *visibility != Visibility::Hidden
                     && actor.translation.truncate().distance(center) < STEP * 0.65
@@ -633,10 +635,17 @@ impl Scene<'_, '_> {
         }
         let lead = state.lead.as_ref()?;
         let now = self.time.elapsed().as_millis() as u64;
-        let resting = from.is_none() && offset.length_squared() < 0.001 && pose.frame == 0;
+        // Free movement keeps its final offset when the trainer stops between
+        // tile centers. A planted stride frame alone can also occur mid-walk.
+        let resting = from.is_none()
+            && pose.frame == FieldPose::Rest
+            && matches!(
+                shell.natural_movement.gait(map, world.player.tile),
+                None | Some(VisualGroundGait::Standing)
+            );
         let reduced = super::northstar_opening::prefers_reduced_motion();
         let hop = if resting && !reduced {
-            idle(&mut pose, mon, shell, map, now)
+            idle(&mut pose, here, mon, shell, map, now)
         } else {
             None
         };
@@ -674,7 +683,7 @@ impl Scene<'_, '_> {
                 size,
                 flip_x: false,
                 above_priority: false,
-                facing: Some(super::visual_facing(pose.facing)),
+                facing: Some(pose.facing),
             },
         };
         Some(Drawing {
@@ -723,7 +732,7 @@ pub(super) fn draw(
 mod tests {
     use bevy::prelude::Vec2;
     use crystal_core::map::MapConnection;
-    use crystal_core::world::map::{Direction, TilePosition};
+    use crystal_core::world::map::TilePosition;
     use crystal_core::world::session::{
         ConnectionDestination, ConnectionTransition, ConnectionTrigger,
     };
@@ -780,6 +789,20 @@ mod tests {
     }
 
     #[test]
+    fn diagonal_trail_keeps_its_heading_when_stopped_between_tiles() {
+        let mut trail = Trail::default();
+        trail.record(Vec2::ZERO);
+        trail.record(Vec2::new(0.5, 0.5));
+        let stop = Vec2::new(0.875, 0.875);
+        let moving = trail.follow(stop, None).expect("one tile of diagonal travel");
+        let resting = trail.follow(stop, None).expect("partner remains on the trail");
+        assert!(moving.facing.distance(Vec2::ONE.normalize()) < 0.0001);
+        assert_eq!(resting.facing, moving.facing);
+        assert_eq!(resting.point, moving.point);
+        assert!((resting.point.distance(stop) - 1.).abs() < 0.0001);
+    }
+
+    #[test]
     fn stationary_receipt_keeps_the_corner_until_the_next_step() {
         let mut trail = Trail::default();
         let here = Vec2::new(8., -5.);
@@ -829,7 +852,7 @@ mod tests {
             .follow(Vec2::new(-0.75, -2.), Some(TilePosition::new(-1, 2)))
             .expect("partner follows the turn");
         assert_eq!(pose.point, Vec2::new(-1., -1.25));
-        assert_eq!(pose.facing, Direction::Down);
+        assert_eq!(pose.facing, Vec2::NEG_Y);
 
         trail.enter_map("MnB", None, None);
         let stopped = trail
@@ -858,7 +881,7 @@ mod tests {
             .follow(Vec2::new(0., -2.), None)
             .expect("partner after arrival");
         assert_eq!(pose.point, Vec2::new(-1., -2.));
-        assert_eq!(pose.facing, Direction::Right);
+        assert_eq!(pose.facing, Vec2::X);
     }
 
     #[test]
@@ -873,7 +896,7 @@ mod tests {
             .follow(Vec2::new(2.125, -7.375), None)
             .expect("continuous step");
         assert_eq!(pose.point, Vec2::new(2.125, -8.375));
-        assert_eq!(pose.facing, Direction::Up);
+        assert_eq!(pose.facing, Vec2::Y);
 
         trail.enter_map("MnC", None, None);
         assert!(trail.previous.is_none());
