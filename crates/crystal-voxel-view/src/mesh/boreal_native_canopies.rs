@@ -100,7 +100,7 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
 
  #[test]fn ely_pass_native_crown_remains_exact_in_clear_and_snow(){
     let mut count=0;
-    for y in (0..48).step_by(4){for x in (0..28).step_by(2){
+    for y in (0..152).step_by(4){for x in (0..156).step_by(2){
         let p=[x,y];let map="MnElyShorePass";
         let mut s=VisualTileSource{tileset_id:"johto".into(),metatile_id:5,subtile_column:(x%4)as u8,subtile_row:0,tile_index:0x1e};
         let Some(kind)=half_at(map,p)else{assert!(screen(map,p,&s,4,false).is_none());continue;};
@@ -109,7 +109,7 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
         assert_eq!(matches!(kind,BorealTree::Tamarack|BorealTree::Aspen|BorealTree::Birch),matches!(clear,Tree::Tamarack|Tree::AtlasAspen|Tree::Birch));
         s.metatile_id=0x33;assert!(screen(map,p,&s,4,true).is_none());count+=1;
     }}
-    assert_eq!(count,96);
+    assert_eq!(count,894);
  }
 
  #[test]fn headwaters_original_southern_boreal_crowns_keep_species_and_exact_owner(){

@@ -14,7 +14,15 @@
 </head>
 <body>
   <nav id="itinerary" aria-label="Journey chapters and locations">
-    <div class="rail-head"><a id="atlas-link" data-map="atlas" href="/#maps?map=atlas">World</a><button id="browse" aria-haspopup="dialog" aria-controls="directory">All maps</button></div>
+    <div class="rail-head">
+      <a id="atlas-link" data-map="atlas" href="/#maps?map=atlas">World overview</a>
+      <a id="shore-link" data-map="atlas" data-region="north-shore" href="/#maps?map=atlas&amp;region=north-shore">Ely &amp; North Shore</a>
+      <a id="gallery-link" data-map="all" href="/#maps?map=all">All maps</a>
+      <button id="browse" title="Find a map" aria-label="Find a map" aria-haspopup="dialog" aria-controls="directory">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+        <span>Find map</span>
+      </button>
+    </div>
     <select id="leg" aria-label="Choose a journey chapter"></select>
     <div id="stops" aria-label="Locations in this chapter"></div>
   </nav>
@@ -42,7 +50,7 @@
   </header>
   <dialog id="directory" aria-labelledby="heading">
     <div class="search">
-      <h2 id="heading">All maps</h2>
+      <h2 id="heading">Find a map</h2>
       <label><input type="checkbox" id="previews"> Previews</label>
       <button id="dismiss" aria-label="Close map list">×</button>
       <input type="search" id="query" placeholder="Search by route number or name" aria-label="Search maps">
@@ -63,11 +71,15 @@
           <div id="habit-marker" hidden aria-hidden="true"></div>
         </div>
         <button id="habit-toggle" aria-pressed="false" aria-controls="habit-detail" hidden title="Highlight exact catchable areas and find Pokémon">Encounters</button>
+        <div id="ruler" hidden aria-hidden="true"><span></span></div>
         <span id="message" role="status">Loading map…</span>
         <noscript>Enable JavaScript or open the <a href="manifest.json">map files</a>.</noscript>
       </div>
       <div class="tools">
         <button id="labels" hidden aria-pressed="true">Labels</button>
+        <button id="expand" hidden aria-pressed="false" aria-label="Expand map" title="Expand map">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+        </button>
         <button id="actors" aria-pressed="true" title="Show people at their starting positions">People</button>
         <button id="markers" aria-pressed="true" title="Show or hide map markers">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6 1h8v2h2v2h2v7h-2v2h-2v2h-2v2H8v-2H6v-2H4v-2H2V5h2V3h2zm1 5v5h6V6z"/></svg>
@@ -86,8 +98,11 @@
     </section>
     <aside aria-label="Map details">
       <section id="regions" hidden>
-        <p>Choose a map to explore its people and doors. Dashed outlines mark separate insets. Gaps have no implied crossing.</p>
+        <div class="region-head"><h2 id="region-heading"></h2><small id="area-count"></small></div>
+        <p id="region-help"></p>
+        <div id="shore-sizes" hidden></div>
         <input type="search" id="area-search" placeholder="Find a route, town or room" aria-label="Find a route, town or room">
+        <p id="no-areas" hidden>No matching maps</p>
         <details id="audit-areas"><summary>Audit progression · spoilers</summary>
           <select id="area-kind" aria-label="Highlight areas">
             <option value="">All areas</option><option value="journey">Badge journey</option>

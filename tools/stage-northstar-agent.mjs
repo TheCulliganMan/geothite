@@ -470,6 +470,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
       observed:'',basis:'',uncertainty:'',impact:'',proposedFix:'',recheck:'',links:[]}});
   put(base+'schema.json',{kind:'schema',...contract});
   if (atlas) {
+    atlas.gallery=put(base+'gallery.json',{kind:'gallery',slots:native.atlas.slots});
     capture.atlas=put(base+'atlas.json',{kind:'atlas',...atlas});
   }
   put(base+'index.json',{kind:'index',schema:base+'schema.json',coverage,chapters,capture,progression:storyUrl,

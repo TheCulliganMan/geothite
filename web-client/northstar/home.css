@@ -410,3 +410,31 @@ video { width: 100%; display: block; max-height: 85dvh; }
 @media (max-width:420px) {
   .brand span { display:none; }
 }
+/* The map is a persistent destination, including while the player is open. */
+nav > a[data-section=maps] {
+  color: var(--mint);
+  height: 44px;
+  padding: 0 13px;
+  background: #143e3c;
+  border: 1px solid #398676;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+nav > a[data-section=maps]:is(:hover,[aria-current]) { background:#1b534c; border-color:var(--mint); }
+nav > a[data-section=maps]::after { display:none; }
+@media (min-width:781px) and (max-width:960px) {
+  nav { gap:12px; font-size:13px; }
+  nav > a, #open-menu { gap:5px; }
+  nav > a[data-section=maps] { padding-inline:8px; }
+}
+@media (max-width:780px) {
+  nav > a[data-section=maps] { width:95px; padding:0; gap:1px; }
+  nav > a[data-section=maps] span { font-size:11px; }
+  nav > a[data-section=maps] svg { width:20px; height:20px; }
+}
+@media (max-width:490px) { .brand span { display:none; } }
+@media (max-width:365px) {
+  nav > a,#open-menu { width:44px; }
+  nav > a[data-section=maps] { width:86px; }
+  nav > a[data-section=maps] span { font-size:10px; }
+}

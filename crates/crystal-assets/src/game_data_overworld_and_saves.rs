@@ -596,7 +596,7 @@ impl GameDataSet {
         Ok(session)
     }
 
-    fn seasonal_water_phase(
+    pub(crate) fn seasonal_water_phase(
         &self, state: &GameState, map: &mut OverworldMapData, tileset: &TilesetCollision,
         tile: TilePosition, traversal: PlayerTraversalState,
     ) {
@@ -693,7 +693,7 @@ impl GameDataSet {
         Ok(())
     }
 
-    fn can_occupy_runtime_tile(
+    pub(crate) fn can_occupy_runtime_tile(
         map: &OverworldMapData,
         tileset: &TilesetCollision,
         player_tile: TilePosition,

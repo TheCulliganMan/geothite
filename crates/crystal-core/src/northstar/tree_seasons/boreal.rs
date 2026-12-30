@@ -42,10 +42,10 @@ const RAINY_RIVER:[u32;24]=[
 0xc001c5c7,0xe001d007,0xe0001807,0xe00670a3,0xe83cf03b,0xefc1fe23,0x41ff0f,0xffffffff,
 ];
 
-// Ely Shore Pass is not a Route13 chart: its genuine all-WALL private
-// c8..d7 source uses the classic default Boreal stand, under its own salt.
-#[rustfmt::skip]
-const ELY_PASS:[u32;12]=[0x7f,0x67,0x71,0x71,0x61,0xb,0x60,0x68,0x71,0x61,0x61,0x7f];
+// Use the same full, all-WALL native crowns as the authored shore bank.
+// Exclude mixed rock/forest cells and every trail, grass and shore tile.
+const ELY_PASS: [[u8; 39]; 38] =
+    include!("../../../../../planning/minnesota/regions/arrowhead/ely.rs");
 
 // Route1 Driftless source: eight exact all-WALL private native 9d..9f/
 // c8..cb crown recipes (a5/a6/b0..b5), earlier southern style 0.
@@ -313,7 +313,12 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
     if p[0].rem_euclid(2)!=0||p[1].rem_euclid(4)!=0{return None;}
     let (width,rows,chart,map_family):(i32,&[u32],[i32;2],&str)=match map{
         "MnRainyRiverIcefields"=>(32,&RAINY_RIVER,[0,0],"MnRainyRiverIcefields"),
-        "MnElyShorePass"=>(7,&ELY_PASS,[0,0],"MnElyShorePass"),
+        "MnElyShorePass" => {
+            let block=ELY_PASS.get(p[1].div_euclid(4) as usize)
+                .and_then(|row|row.get(p[0].div_euclid(4) as usize));
+            if block.is_some_and(|&b| !matches!(b, 0x8f|0x90|0xa2..=0xa7)) {return None;}
+            (0,&[],[0,0],"MnElyShorePass")
+        },
         "MnBemidji"=>(24,&BEMIDJI,[0,0],"MnBemidji"),
         "MnR10C00R00"=>(32,&IRON_DESCENT,[0,0],"MnR10"),
         "MnR20C01R00"=>(32,&TAMARACK_EAST_NORTH,[128,0],"MnR20"),
@@ -417,13 +422,13 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 
  #[test]fn ely_pass_private_crowns_use_its_own_boreal_source_not_shore_route_hash(){
     let mut count=0;
-    for y in 0..12{for x in 0..7{for side in [0,2]{
-        let p=[x*4+side,y*4];let owned=ELY_PASS[y as usize]&(1<<x)!=0;
+    for y in 0..38{for x in 0..39{for side in [0,2]{
+        let p=[x*4+side,y*4];let owned=matches!(ELY_PASS[y as usize][x as usize],0x8f|0x90|0xa2..=0xa7);
         let (col,row)=(p[0]/2,p[1]/2+1);let s=salt("MnElyShorePass");
         let expected=owned.then(||boreal_tree((hash(col+s,row-s)%9)as usize,hash(col.div_euclid(5)+s,row.div_euclid(6)-s)%7));
         assert_eq!(half_at("MnElyShorePass",p),expected);count+=usize::from(owned);
     }}}
-    assert_eq!(count,96);
+    assert_eq!(count,894);
  }
 
  #[test]fn headwaters_all_four_sheets_match_southern_style_two_source_chart(){

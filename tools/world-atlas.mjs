@@ -157,7 +157,7 @@ function progression(panels,links,world,story) {
 }
 
 const steps = {west:[-1,0], east:[1,0], north:[0,-1], south:[0,1]};
-const overlaps = (a,b,gap=0) => a.x < b.x+b.width+gap && b.x < a.x+a.width+gap &&
+const boxesOverlap = (a,b,gap) => a.x < b.x+b.width+gap && b.x < a.x+a.width+gap &&
   a.y < b.y+b.height+gap && b.y < a.y+a.height+gap;
 const shift = (p,x,y) => ({...p,x:p.x+x,y:p.y+y});
 
@@ -170,17 +170,24 @@ export function worldAtlas(manifest,world,native,story) {
   const towns = new Set(world.maps.filter(r=>r.environment==='TOWN').map(r=>r.view));
   const outside = new Set(world.maps.filter(r=>r.environment==='ROUTE'||towns.has(r.view)).map(r=>r.view));
   assert(outside.size && !views.has('atlas'));
-  assert.deepEqual(new Set(Object.keys(atlas.slots)),outside);
+  assert.deepEqual(new Set(Object.keys(atlas.slots)),new Set(views.keys()));
+  // A composite can have transparent corners. Grand Marais, for example,
+  // shares the north edge of Route 11's bounding box without sharing land.
+  const overlaps = (a,b,gap=0) => boxesOverlap(a,b,gap) &&
+    views.get(a.id).sections.some(s=>views.get(b.id).sections.some(t=>
+      boxesOverlap(shift(s,a.x,a.y),shift(t,b.x,b.y),gap)));
   const groups = new Map(), links = [], seams = new Map();
   const add = (from,to,kind,via) => {
     if (from!==to && to && !links.some(l=>l.from===from && l.to===to && l.kind===kind))
       links.push({from,to,kind,via});
   };
-  for (const id of outside) {
-    const {width,height,exits} = views.get(id);
+  const slots = {};
+  for (const [id,{width,height,exits}] of views) {
     assert.deepEqual(atlas.slots[id].slice(2),[2*width,2*height]);
     const [x,y,w,h]=atlas.slots[id];
     assert(x>=0 && y>=0 && x+w<=atlas.width && y+h<=atlas.height);
+    if (!outside.has(id)) continue;
+    slots[id] = atlas.slots[id];
     groups.set(id,[{id,width,height,x:0,y:0,town:towns.has(id)}]);
     for (const e of exits) if (!e.generatedWarp) add(id,e.to,e.water?'water':'exit');
   }
@@ -206,8 +213,8 @@ export function worldAtlas(manifest,world,native,story) {
         add(incoming.from,d.toView,'gate',gate.view);
     }
   }
-  // Join wider crossings first. Leave inconsistent loops or colliding
-  // rectangles as travel links instead of overwriting any terrain.
+  // Join wider crossings first. Keep inconsistent loops or overlapping
+  // sections as travel links so a join never covers real terrain.
   for (const edge of [...seams.values()].sort((a,b)=>b.count-a.count)) {
     const {from,to,x,y}=edge, left=groups.get(from), right=groups.get(to);
     if (left===right) continue;
@@ -243,6 +250,6 @@ export function worldAtlas(manifest,world,native,story) {
     add(a.id,b.id,e.joined?'seam':'inset');
   }
   for (const p of panels) assert(!panels.some(q=>p!==q&&overlaps(p,q)));
-  return {progression:progression(panels,links,world,story),id:'atlas',name:'World atlas',width:Math.max(...panels.map(p=>p.x+p.width)),
-    height:Math.max(...panels.map(p=>p.y+p.height)),panels,links,seams:[...seams.values()],sheet:atlas};
+  return {progression:progression(panels,links,world,story),id:'atlas',name:'World overview',width:Math.max(...panels.map(p=>p.x+p.width)),
+    height:Math.max(...panels.map(p=>p.y+p.height)),panels,links,seams:[...seams.values()],sheet:{...atlas,slots}};
 }

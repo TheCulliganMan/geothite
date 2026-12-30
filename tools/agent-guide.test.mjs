@@ -93,13 +93,19 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     const manifest=await open('/explorer/manifest.json');
     const views=new Map(manifest.maps.map(v=>[v.id,v]));
     const atlas=await read(root.capture.atlas);
+    const gallery=await read(atlas.gallery);
+    assert.deepEqual(new Set(Object.keys(gallery.slots)),new Set(views.keys()));
     const panels=new Map(atlas.panels.map(p=>[p.id,p]));
     assert.deepEqual(new Set(panels.keys()),new Set(audit.maps
       .filter(r=>['TOWN','ROUTE'].includes(r.environment)).map(r=>r.view)));
     for(const p of panels.values()) {
       assert.ok(p.x>=0 && p.y>=0 && p.x+p.width<=atlas.width && p.y+p.height<=atlas.height);
-      for(const q of panels.values()) if(p!==q)
-        assert.ok(p.x+p.width<=q.x || q.x+q.width<=p.x || p.y+p.height<=q.y || q.y+q.height<=p.y);
+      for (const q of panels.values()) if (p!==q) {
+        for (const a of views.get(p.id).sections) for (const b of views.get(q.id).sections) {
+          assert.ok(p.x+a.x+a.width<=q.x+b.x || q.x+b.x+b.width<=p.x+a.x ||
+            p.y+a.y+a.height<=q.y+b.y || q.y+b.y+b.height<=p.y+a.y, a.map+' overlaps '+b.map);
+        }
+      }
       if(p.category==='optional') assert.equal(p.approach.at(-1),p.id);
     }
     for(const s of atlas.seams.filter(s=>s.joined)) {

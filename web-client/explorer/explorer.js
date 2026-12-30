@@ -1,5 +1,5 @@
 import { guideAsset, labelMaps, trainerGuide, journeyOrder, journeyGroups, createGuideImageLoader, mapPreviewPeriod } from './guide.js';
-import { loadAtlas, displayAtlas } from './atlas.js';
+import { loadAtlas, loadGallery, northShore, displayAtlas } from './atlas.js';
 import { checkedOverview, overviewRow } from './overview3d.js';
 import { loadWorldAudit } from './world-audit.js';
 import { createHabitats, habitatViewKeys } from './habitats.js';
@@ -9,7 +9,7 @@ if (embedded) document.documentElement.dataset.embedded = '';
 else if (window.parent === window) {
   const query = new URLSearchParams(location.search);
   const params = new URLSearchParams();
-  for (const key of ['map','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place','weather','render','habitatX','habitatY',...habitatViewKeys]) {
+  for (const key of ['map','region','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place','weather','render','habitatX','habitatY',...habitatViewKeys]) {
     if (query.has(key)) params.set(key,query.get(key));
   }
   for (const [key,value] of new URLSearchParams(location.hash.slice(1).replaceAll('&amp;', '&'))) params.set(key,value);
@@ -50,7 +50,7 @@ let fitting = true;
 let markers = true;
 let guide, worldAudit, selection, people = true;
 const trail = [];
-let atlas, drawAtlas, labels = true;
+let atlas, shore, gallery, drawAtlas, labels = true;
 let weather = "green", weatherAvailable = false, habitats, habitat;
 let capture, viewRequest = 0, nativeOverviews = null, mapRender = '2d';
 const layer = byId('actor-layer');
@@ -60,6 +60,7 @@ const actorLoader = createGuideImageLoader(layer);
 
 function link(id, view = false) {
   const params = new URLSearchParams({ map: id });
+  if (view && id==='atlas' && map.region) params.set('region',map.region);
   if (chapter.value && chapters?.[Number(chapter.value)]?.ids.includes(id)) params.set('chapter', chapter.value);
   if (!people) params.set('actors','off');
   if (view && selection) {
@@ -75,7 +76,7 @@ function link(id, view = false) {
     if(habitat){params.set('habitatX',habitat.x); params.set('habitatY',habitat.y);}
     habitats?.writeView(params,period);
   }
-  if (id === 'atlas' ? !labels : !markers) params.set('pins', 'off');
+  if (id === 'atlas' || id === 'all' ? !labels : !markers) params.set('pins', 'off');
   if (view && !fitting) {
     params.set('x', x.toFixed(3));
     params.set('y', y.toFixed(3));
@@ -87,16 +88,18 @@ function link(id, view = false) {
 
 function saveView() {
   clearTimeout(saveTimer);
+  if (!map) return;
   updateHistory(link(map.id, true));
 }
 
 function updateLinks() {
   for (const a of document.querySelectorAll('a[data-map]')) {
     const hash = new URLSearchParams(link(a.dataset.map).slice(1));
+    if (a.dataset.region) hash.set('region',a.dataset.region);
     if (a.dataset.chapter) hash.set('chapter', a.dataset.chapter);
     if (a.dataset.x && a.dataset.y) { hash.set('x', a.dataset.x); hash.set('y', a.dataset.y); hash.set('z', '1.5'); }
     a.href = '/#maps?' + hash;
-    if (a.dataset.map === map.id) a.setAttribute('aria-current', 'page');
+    if (a.dataset.map === map.id && a.dataset.region === map.region) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
 }
@@ -113,7 +116,7 @@ function terrainFile(view) {
 }
 
 function showHabitat(hx,hy,focus=false) {
-  if (!habitats || !map || map===atlas || hx<0 || hy<0 || hx>=map.width || hy>=map.height) return;
+  if (!habitats || !map || map.panels || hx<0 || hy<0 || hx>=map.width || hy>=map.height) return;
   habitat={x:hx,y:hy};
   if (selection) {
     const params=new URLSearchParams(link(map.id,true).slice(1));
@@ -206,8 +209,14 @@ function draw() {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (w < 1 || h < 1 || !map) return;
   const pad = w < 600 ? 15 : 24;
-  fit = clamp(Math.min((w - pad * 2) / (map.width * tile), (h - pad * 2) / (map.height * tile)), .01, 4);
-  zoom = fitting ? fit : clamp(zoom, fit, 8);
+  const fitZoom = bounds => clamp(Math.min((w-pad*2)/(bounds.width*tile), (h-pad*2)/(bounds.height*tile)), .001, 4);
+  fit = fitZoom(map);
+  if (fitting) {
+    const bounds = map.bounds ?? map;
+    zoom = fitZoom(bounds);
+    x = (bounds.x ?? 0) + bounds.width/2;
+    y = (bounds.y ?? 0) + bounds.height/2;
+  } else zoom = clamp(zoom, fit, 8);
   pins.classList.toggle('overview', fitting || zoom < .7);
   const unit = zoom * tile;
   const bound = (extent, screen, center) => {
@@ -225,7 +234,11 @@ function draw() {
   byId('less').disabled = zoom <= fit;
   byId('more').disabled = zoom >= 8;
   pins.hidden = !markers;
-  if (map === atlas) drawAtlas(unit,x,y,w,h,labels);
+  const ruler = byId('ruler');
+  const length = [200,100,50,20,10,5,2,1].find(n=>n*unit<=Math.min(w*.25,125)) ?? 1;
+  ruler.style.width = length*unit+'px';
+  ruler.firstElementChild.textContent = length+(length===1?' tile':' tiles');
+  if (map.panels) drawAtlas(unit,x,y,w,h,labels);
   scene.style.setProperty('--tile', unit + 'px');
   byId('markers').setAttribute('aria-pressed', markers);
   // Mobile Safari rate limits history updates during pinches and trackpad scrolls.
@@ -377,14 +390,48 @@ function returnExit(previous) {
     ? first : undefined;
 }
 
+function describeOverview() {
+  byId('region-heading').textContent = map.name;
+  byId('area-count').textContent = map===gallery ? maps.length+' maps' :
+    (map.focus?.length ?? map.panels.length)+' areas';
+  byId('region-help').textContent = map===gallery
+    ? 'Every map at one scale, including interiors. This grid is sorted by size. Select a map to open it.'
+    : map===shore ? 'Follow Route 13 south to Ely, then take the pass east to the North Shore. All distances use walking tiles.'
+    : 'North is up. Every area uses the same tile scale. Dashed areas are separate insets. Select a map to open it.';
+  const sizes=byId('shore-sizes');
+  sizes.replaceChildren();
+  sizes.hidden=map!==shore;
+  if (map===shore) {
+    for (const id of ['boundary-waters','route-13','ely','ely-shore-pass','route-11','route-12']) {
+      const area=maps.find(m=>m.id===id);
+      const row=element('a','',area.name);
+      row.dataset.map=id;
+      row.append(element('strong','',area.width+' × '+area.height));
+      sizes.append(row);
+    }
+  }
+}
+
 function openView() {
   clearTimeout(saveTimer);
   const params = new URLSearchParams(currentRoute());
   const prior = map;
-  map = (params.get('map') === 'atlas' ? atlas : null) ?? maps.find(m => m.id === params.get('map')) ?? maps.find(m => m.id === 'winona') ?? maps[0];
+  const previousHash = prior && link(prior.id,true);
+  const requested = params.get('map') || 'atlas';
+  map = requested==='all' ? gallery : requested==='atlas' && params.get('region')==='north-shore' ?
+    shore : maps.find(m=>m.id===requested) ?? atlas;
+  if (!map) {
+    drawAtlas?.dispose();
+    terrainLoader.cancel();
+    byId('ruler').hidden=true;
+    mapMessage('This overview could not load the maps for this game release.', [
+      ['Retry overview',refreshGuide], ['Find a map',()=>byId('browse').click()],
+    ]);
+    return;
+  }
   if (prior && prior !== map) {
     if (trail.at(-1)?.map === map) trail.pop();
-    else trail.push({map:prior, hash:link(prior.id,true)});
+    else trail.push({map:prior, hash:previousHash});
     byId('audit-search').value = '';
     byId('audit-mode').value = 'All';
     byId('audit-world').checked = false;
@@ -411,7 +458,7 @@ function openView() {
   byId('weather').options[0].text=map.permanentWinter?'Always winter':'Snow';
   habitat=null;
   habitats?.clear({preserveOverlay:true});
-  const overview = map === atlas;
+  const overview = Boolean(map.panels);
   mapRender = nativeOverviews && params.get('render') === '3d' ? '3d' : '2d';
   byId('map-render').hidden = !nativeOverviews;
   byId('map-render').value = mapRender;
@@ -421,6 +468,13 @@ function openView() {
   if (overview) labels = params.get('pins') !== 'off';
   else markers = params.get('pins') !== 'off';
   document.body.classList.toggle('overview-mode',overview);
+  document.body.classList.toggle('gallery-mode',map===gallery);
+  document.body.classList.toggle('expanded-map',overview && byId('expand').getAttribute('aria-pressed')==='true');
+  stage.setAttribute('aria-label',map.name+' · '+map.width+' by '+map.height+' tiles');
+  byId('expand').hidden=byId('ruler').hidden=!overview;
+  byId('fit').title=map===shore?'Fit Ely & North Shore (0)':'Fit full map (0)';
+  byId('shore-link').hidden=!shore;
+  byId('gallery-link').textContent='All '+maps.length+' maps';
   drawAtlas?.dispose?.();
   byId('atlas').replaceChildren();
   byId('regions').hidden = byId('labels').hidden = !overview;
@@ -435,6 +489,7 @@ function openView() {
   document.title = map.name + ' · Northstar Guide';
   byId('city').textContent = map.name;
   if (overview) {
+    describeOverview();
     drawAtlas = displayAtlas(map,maps,period,weather,p=>{
       x=p.x+p.width/2; y=p.y+p.height/2;
       zoom=Math.min(1,stage.clientWidth/(p.width*24),stage.clientHeight/(p.height*24));
@@ -443,7 +498,7 @@ function openView() {
       stage.focus({preventScroll:true});
     },mapRender==='3d'?nativeOverviews:null);
   }
-  byId('review').href = '/guide/v1/maps/' + map.id + '.json';
+  byId('review').href = overview ? '/guide/v1/atlas.json' : '/guide/v1/maps/' + map.id + '.json';
   byId('subtitle').textContent = (map.subtitle || '')+(overview && mapRender==='3d'?' · Native overheads load as you move. Blank panels are pending or unavailable, never classic art.':'');
   byId('sequence').hidden = false;
   for (const [id, delta] of [['previous', -1], ['next', 1]]) {
@@ -509,9 +564,9 @@ function showChapter(preferred) {
   const index = Number(preferred ?? -1);
   const choice = Number.isInteger(index) && chapters[index]?.ids.includes(map.id)
     ? index : chapters.findIndex(g => g.ids.includes(map.id));
-  chapter.value = map === atlas ? '' : String(choice);
+  chapter.value = map.panels ? '' : String(choice);
   stops.replaceChildren();
-  if (map === atlas) {
+  if (map.panels) {
     stops.textContent = map.panels.length+' areas · Zoom or select a map';
     chapters.forEach((group,i)=>{
       const a=element('a','city',group.label);
@@ -566,7 +621,7 @@ function move(factor, from = [0, 0], to = from) {
   x += (from[0] / zoom - to[0] / next) / tile;
   y += (from[1] / zoom - to[1] / next) / tile;
   zoom = next;
-  fitting = zoom === fit;
+  fitting = zoom === fit && !map.bounds;
   selectPlace(0);
   draw();
 }
@@ -627,7 +682,7 @@ function controls() {
     if (event.key === '/' && event.target.tagName !== 'INPUT') {
       event.preventDefault();
       if (selection) changeAudit();
-      byId(map === atlas ? 'area-search' : 'audit-search').focus();
+      byId(map.panels ? 'area-search' : 'audit-search').focus();
     }
   });
   byId('labels').onclick = () => {
@@ -639,6 +694,13 @@ function controls() {
     markers = !markers;
     updateLinks();
     draw();
+  };
+  byId('expand').onclick = () => {
+    const expanded = document.body.classList.toggle('expanded-map');
+    const button=byId('expand');
+    button.setAttribute('aria-pressed',expanded);
+    button.title=expanded?'Show map details':'Expand map';
+    button.setAttribute('aria-label',button.title);
   };
   byId('fit').onclick = () => {
     fitting = true;
@@ -693,7 +755,7 @@ function controls() {
     }
   }, true);
   stage.addEventListener('click', event=>{
-    if (event.defaultPrevented || map===atlas || scene.hidden || !weatherAvailable ||
+    if (event.defaultPrevented || map.panels || scene.hidden || !weatherAvailable ||
         event.target.closest('.pin,.atlas-cell,#message,#habit-toggle') || !event.detail) return;
     const box=scene.getBoundingClientRect();
     const hx=Math.floor((event.clientX-box.left)/box.width*map.width);
@@ -838,7 +900,13 @@ async function init() {
       updateHistory('#'+params,true);openView();
     } else saveView();
   }, saveView);
-  atlas = await loadAtlas(data.capture).catch(()=>null);
+  try {
+    atlas = await loadAtlas(data.capture);
+    shore = northShore(atlas);
+    gallery = await loadGallery(atlas,maps,data.capture);
+  } catch (error) {
+    console.error('World overview unavailable',error);
+  }
   chapters = journeyGroups(maps,atlas);
   ordered = journeyOrder(maps,atlas);
   const placeholder = new Option('Journey chapters','');
@@ -846,7 +914,6 @@ async function init() {
   chapter.add(placeholder);
   chapters.forEach((group, i) => chapter.add(new Option(group.label, i)));
   setupDirectory();
-  byId('atlas-link').hidden = !atlas;
   const audit = loadWorldAudit(data.capture,maps,changeAudit,(cx,cy)=>{
     x=cx;y=cy;fitting=false;zoom=Math.max(2,zoom);draw();stage.focus({preventScroll:true});
   }, () => guide).catch(() => null);

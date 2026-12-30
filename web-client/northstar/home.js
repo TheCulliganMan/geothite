@@ -98,7 +98,7 @@ function initialPlayer() {
     'preview', 'renderer'].some(key => params.has(key));
   if (!direct && !save && params.has('map') && (!location.hash || location.hash === '#maps')) {
     const route = new URLSearchParams();
-    for (const key of ['map','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place','weather','habitatX','habitatY','habitatMode','habitatTime','habitatStory','habitatSpecies','habitatMethod']) {
+    for (const key of ['map','region','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place','weather','habitatX','habitatY','habitatMode','habitatTime','habitatStory','habitatSpecies','habitatMethod']) {
       if (params.has(key)) route.set(key,params.get(key));
     }
     history.replaceState(null, '', '/#maps?' + route);
@@ -183,14 +183,12 @@ let game;
 let explorer;
 const guideVersion = new URL(document.currentScript.src).searchParams.get('v');
 let worldGuide;
-const worldLink = document.querySelector('nav [data-section=maps]');
 const worldHash = () => location.hash.startsWith("#maps?") ? location.hash.slice(6) : "";
 const worldUrl = hash => "/#maps" + (hash ? "?" + hash : "");
 
 function showWorldGuide() {
   const hash = new URLSearchParams(worldHash().replaceAll('&amp;', '&')).toString();
   if (hash !== worldHash()) history.replaceState(null, "", worldUrl(hash));
-  worldLink.href = worldUrl(hash);
   if (worldGuide) {
     const changed = worldGuide.dataset.route !== hash;
     worldGuide.dataset.route = hash;
@@ -213,7 +211,6 @@ function showWorldGuide() {
     if (typeof hash !== 'string' || hash.length >= 4096) return;
     frame.dataset.route = new URLSearchParams(hash).toString();
     const path = worldUrl(frame.dataset.route);
-    worldLink.href = path;
     if (path !== location.pathname + location.hash) history[push ? 'pushState' : 'replaceState'](null, '', path);
   });
   frame.addEventListener("load", () => attach(frame));
@@ -419,7 +416,7 @@ function navigate() {
     if ((link.dataset.section || link.hash.slice(1)) === section) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  const title = dexEffects ? 'Pokédex sound effects' : { pokedex: 'Northwoods Pokédex', sounds: 'Sound Explorer', maps: 'World Guide' }[section];
+  const title = dexEffects ? 'Pokédex sound effects' : { pokedex: 'Northwoods Pokédex', sounds: 'Sound Explorer', maps: 'World overview' }[section];
   document.title = title ? gameName + ' · ' + title : gameName;
   if (game && view !== 'play' && !game.hidden) activate(game, false);
   if (worldGuide && view !== 'maps' && !worldGuide.hidden) activate(worldGuide, false);

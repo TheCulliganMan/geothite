@@ -27,6 +27,9 @@ use super::super::winona::travel;
 
 const EDDY: &str = "MN_LEECH_EDDY_CACHE";
 const LAKE: &str = "MnLeechLake";
+const ELY_SHORE: &str = "MnElyShorePass";
+const ELY_GRANITE_SCRIPT: &str = "MnElyShoreGraniteCache";
+const ELY_GRANITE_RECEIPT: &str = "EVENT_MN_ELY_SHORE_GRANITE_CACHE";
 
 fn approach_eddy(c: &mut VisibleShellController) {
     travel(c, GameButton::Right, LAKE, (59, 20));
@@ -274,6 +277,7 @@ fn ely_hidden_items_survive_full_pockets_and_continue() {
     let mut rooms = BTreeSet::new();
     let mut claims = BTreeSet::new();
     let mut balls = 0;
+    let mut ely_granite_tm = 0;
     let mut maps: Vec<_> = data
         .maps
         .values()
@@ -302,6 +306,18 @@ fn ely_hidden_items_survive_full_pockets_and_continue() {
             // Keep the published 59-site baseline exact; the new offshoot
             // inventory has its own bounded mechanical checkpoint below.
             if flag.starts_with("EVENT_MN_OFFSHOOT_") {
+                continue;
+            }
+            // The historical inventory is item/ball pockets only. This exact
+            // authored Ely machine has a separate native TM-capacity and
+            // Continue test below; no other machine or flag is exempted.
+            if flag == ELY_GRANITE_RECEIPT {
+                assert_eq!(room.id, ELY_SHORE);
+                assert_eq!(event.script, ELY_GRANITE_SCRIPT);
+                assert_eq!(item.script_name, "TM_ICY_WIND");
+                assert_eq!(item.pocket, ITEM_POCKET_TM_HM);
+                assert_eq!(pickup.quantity, 1);
+                ely_granite_tm += 1;
                 continue;
             }
             assert!(claims.insert(flag), "shared receipt {flag}");
@@ -385,6 +401,90 @@ fn ely_hidden_items_survive_full_pockets_and_continue() {
         }
     }
     assert_eq!((claims.len(), rooms.len(), balls), (59, 49, 11));
+    assert_eq!(ely_granite_tm, 1, "exact Ely machine is separately exercised");
+}
+
+/// Local disposable checkpoint at the preserved granite cache, not a campaign.
+/// Both the failed full TM-stack search and successful award use real A input.
+#[test]
+#[ignore = "requires the regional pack with the authored Ely Shore granite TM"]
+fn ely_shore_granite_tm_native_search_capacity_continue_and_duplicate_guard() -> anyhow::Result<()> {
+    let (root, runtime) = load();
+    let data = runtime.data();
+    let room = &data.maps[ELY_SHORE];
+    assert_eq!((room.attributes.width, room.attributes.height), (15, 34));
+    let events = room.events.bg_events.iter().filter(|e| {
+        e.event_type == "BGEVENT_ITEM" && e.script == ELY_GRANITE_SCRIPT
+    }).collect::<Vec<_>>();
+    assert_eq!(events.len(), 1);
+    let event = events[0];
+    assert_eq!((event.x, event.y), (6, 66));
+    let claims = room.script_field_pickups.iter().filter(|p| {
+        p.command == "hiddenitem" && p.source_script == ELY_GRANITE_SCRIPT
+    }).collect::<Vec<_>>();
+    assert_eq!(claims.len(), 1);
+    let pickup = claims[0];
+    assert_eq!(pickup.event_flag.as_deref(), Some(ELY_GRANITE_RECEIPT));
+    assert_eq!(pickup.item_id.as_deref(), Some("TM_ICY_WIND"));
+    assert_eq!(pickup.quantity, 1);
+    let item = &data.items["TM_ICY_WIND"];
+    assert_eq!(item.pocket, ITEM_POCKET_TM_HM);
+    assert!(item.tmhm_index.is_some());
+    assert_eq!(item.tmhm_move.as_deref(), Some("ICY_WIND"));
+    assert_eq!(collision(&runtime, room, (6, 66)), Some("WALL"));
+    assert!(matches!(collision(&runtime, room, (6, 65)), Some("FLOOR" | "TALL_GRASS")));
+
+    for full in [false, true] {
+        let mut c = fixture(&root, &runtime, room, event);
+        let start = c.shell.shell.session().overworld().player.tile;
+        assert_eq!(start, TilePosition::new(6, 65));
+        assert_eq!(c.shell.shell.session().overworld().player.facing, Direction::Down);
+        assert_eq!(c.shell.shell.session().overworld().player.mode, MovementMode::Normal);
+        let state = c.shell.shell.session().state();
+        assert!(!state.flags.is_event_flag_set(ELY_GRANITE_RECEIPT)?);
+        assert_eq!(state.bag.quantity(item), 0);
+        let found = data.find_itemfinder_hidden_item(state, &room.id, start)?
+            .expect("discoverable exact Ely granite cache");
+        assert_eq!(found.event_flag, ELY_GRANITE_RECEIPT);
+        assert_eq!(found.item_id, item.script_name);
+
+        if full {
+            let state = c.shell.shell.session_mut().state_mut();
+            assert!(state.bag.add_item(item, MAX_ITEM_STACK).expect("fill exact TM stack"));
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            let before = c.shell.shell.session().state().bag.clone();
+            search(&mut c, event, Search::Full);
+            let state = c.shell.shell.session().state();
+            assert_eq!(state.bag, before);
+            assert!(!state.flags.is_event_flag_set(ELY_GRANITE_RECEIPT)?);
+            c = continue_at_site(&root, &runtime, &mut c, false);
+            assert_eq!(c.shell.shell.session().overworld().player.tile, start);
+            let state = c.shell.shell.session_mut().state_mut();
+            assert!(!state.flags.is_event_flag_set(ELY_GRANITE_RECEIPT)?);
+            assert_eq!(state.bag, before);
+            assert!(state.bag.remove_item(item, 1).expect("free one TM slot"));
+            mark_runtime_snapshot_dirty(&mut c.shell);
+        }
+
+        let before = c.shell.shell.session().state().bag.clone();
+        let mut expected = before.clone();
+        assert!(expected.add_item(item, 1).expect("expected native TM"));
+        search(&mut c, event, Search::Collected);
+        let state = c.shell.shell.session().state();
+        assert_eq!(state.bag, expected);
+        assert_eq!(state.bag.quantity(item), before.quantity(item) + 1);
+        assert!(state.flags.is_event_flag_set(ELY_GRANITE_RECEIPT)?);
+        c = continue_at_site(&root, &runtime, &mut c, false);
+        assert_eq!(c.shell.shell.session().overworld().player.tile, start);
+        assert_eq!(c.snapshot()?.overworld.map_name, ELY_SHORE);
+        search(&mut c, event, Search::Spent);
+        let state = c.shell.shell.session().state();
+        assert_eq!(state.bag, expected);
+        assert!(state.flags.is_event_flag_set(ELY_GRANITE_RECEIPT)?);
+        assert!(data.find_itemfinder_hidden_item(state, &room.id, start)?.is_none());
+    }
+    eprintln!("Ely granite native reward verified: (6,65) faces (6,66), TM_ICY_WIND and {ELY_GRANITE_RECEIPT}");
+    Ok(())
 }
 
 /// All newly authored offshoot rewards are native field pickups, not text-only

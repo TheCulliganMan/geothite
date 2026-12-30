@@ -44,14 +44,16 @@ fn course(c: &mut VisibleShellController, key: &str, reverse: bool) {
             )
         })
         .collect::<Vec<_>>();
-    if reverse {
-        points.reverse();
+    if key == "pass_west_to_east" {
+        points.last_mut().expect("pass endpoint").0 =
+            i16::try_from(c.shell.shell.runtime().data().maps[PASS].attributes.width * 2 - 1).unwrap();
     }
+    if reverse { points.reverse(); }
     let (name, start) = at(c);
     assert_eq!(start, points[0]);
     // The retained seam identities are unchanged; the new long shore path
     // must be traversed over real dry terrain, not the old 7x12 fixture.
-    if name == PASS && c.shell.shell.runtime().data().maps[PASS].attributes.height == 34 {
+    if name == PASS {
         use std::collections::{BTreeMap, BTreeSet, VecDeque};
         use crystal_core::world::{collision::{sample_raw_collision,permissions},map::{OverworldMapData,TilePosition}};
         let target=*points.last().unwrap();
@@ -76,9 +78,13 @@ fn course(c: &mut VisibleShellController, key: &str, reverse: bool) {
         points.clear();let mut at=Some(target);
         while let Some(p)=at {points.push(p);at=previous[&p];}
         points.reverse();
-        assert!(points.len()>=70,"shore course must remain substantial");
+        assert!(points.len()>=144,"shore course must remain substantial");
     }
     for pair in points.windows(2) {
+        if c.shell.shell.session().state().repel_steps_remaining == 0 {
+            let runtime = c.shell.shell.runtime().clone();
+            super::minneapolis_falls::grand_marais_harbor::use_max_repel(c, &runtime);
+        }
         let button = match (pair[1].0 - pair[0].0, pair[1].1 - pair[0].1) {
             (1, 0) => GameButton::Right,
             (-1, 0) => GameButton::Left,
@@ -122,7 +128,7 @@ fn ely_shore_pass_controller_round_trip_heals_pc_and_continue() {
     // Explicit injured high-level partner/repel setup. Nothing is rewritten after this.
     let mut partner = r
         .data()
-        .create_pokemon("MEW", 60, Dv::default())
+        .create_pokemon("RIMEPELT", 60, Dv::default())
         .expect("fixture partner");
     partner.hp = 3;
     partner.status = Some("BURN".into());
@@ -142,7 +148,7 @@ fn ely_shore_pass_controller_round_trip_heals_pc_and_continue() {
     assert!(
         state
             .bag
-            .add_item(&r.data().items["MAX_REPEL"], 1)
+            .add_item(&r.data().items["MAX_REPEL"], 2)
             .expect("fixture repel")
     );
     mark_runtime_snapshot_dirty(&mut c.shell);
@@ -197,7 +203,8 @@ fn ely_shore_pass_controller_round_trip_heals_pc_and_continue() {
     walk(&mut c, &r, (3, 7));
     assert_eq!(at(&mut c), (SHORE.into(), (33, 34)));
     course(&mut c, "shore_backroad_to_clinic", true);
-    cross(&mut c, GameButton::Left, PASS, (13, 10));
+    let east = i16::try_from(r.data().maps[PASS].attributes.width*2-1).unwrap();
+    cross(&mut c, GameButton::Left, PASS, (east, 10));
     course(&mut c, "pass_west_to_east", true);
     cross(&mut c, GameButton::Left, ELY, (39, 14));
     course(&mut c, "ely_apron_to_east", true);
@@ -214,9 +221,10 @@ fn ely_shore_pass_controller_other_seam_lanes_and_original_ely_north_port() {
     let mut c = fixture(&root, &r, ELY, (39, 15));
     cross(&mut c, GameButton::Right, PASS, (0, 15));
     cross(&mut c, GameButton::Left, ELY, (39, 15));
-    let mut c = fixture(&root, &r, PASS, (13, 11));
+    let east = i16::try_from(r.data().maps[PASS].attributes.width*2-1).unwrap();
+    let mut c = fixture(&root, &r, PASS, (east, 11));
     cross(&mut c, GameButton::Right, SHORE, (0, 31));
-    cross(&mut c, GameButton::Left, PASS, (13, 11));
+    cross(&mut c, GameButton::Left, PASS, (east, 11));
     let mut c = fixture(&root, &r, ELY, (24, 0));
     cross(&mut c, GameButton::Up, "MnR13C00R02", (34, 31));
     cross(&mut c, GameButton::Down, ELY, (24, 0));

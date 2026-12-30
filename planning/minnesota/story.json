@@ -4772,6 +4772,18 @@
     ]
   },
   "boundary_landing": {
+    "MnPassForkText": [["ELY to the west."], ["For SPLIT ROCK,", "follow the inlet"], ["south. The high", "path ends at a"], ["lone boulder."]],
+    "MnPassGraniteText": [["GRANITE POINT"], ["South to NELL.", "East to the fork."], ["West bank trail", "leads to ELY."]],
+    "MnPassDivideText": [["TWO LAKES FORK"], ["Both banks lead", "to SPLIT ROCK."], ["North is shorter.", "East for the"], ["sunset cairn."]],
+    "MnPassEastText": [["SPLIT ROCK east."], ["Going to ELY?", "Head south past"], ["the small lake.", "Turn west below"], ["the granite lip."]],
+    "MnIslandPortageText": [["ISLAND PORTAGE"], ["West to basecamp.", "East to GUNFLINT."], ["The lower trail", "circles the bog."]],
+    "MnIslandSlipText": [["CANOE LANDING"], ["Walk the pier for", "a view of the"], ["island. A stone", "marks the old"], ["carry up the", "northeast bank."]],
+    "MnIslandEastText": [["GUNFLINT east."], ["CEDAR TACKLE and", "the public dock"], ["lie west between", "the two lakes."]],
+    "MnTorEastText": [["WIND TOR"], ["West to the dock.", "East to GUNFLINT."], ["South for the", "long way to ELY."]],
+    "MnTorLoopText": [["EAST RIDGE"], ["South to ELY via", "the twin ponds."], ["A short west spur", "ends at the foot"], ["of WIND TOR."]],
+    "MnTorGunflintText": [["GUNFLINT east."], ["Stay on the high", "trail west for"], ["the public dock.", "Turn south at"], ["WIND TOR for ELY."]],
+    "MnLongLakePortageText": [["LONG LAKE"], ["Follow the south", "shore west to"], ["CEDAR SHELTER.", "Rest up there."], ["South to ELY.", "North to WIND TOR."]],
+    "MnEastPondTrailText": [["TWIN PONDS"], ["West to the", "VISITOR CENTER."], ["East past the", "stone, then north"], ["to LONG LAKE."]],
     "MnBoundaryWelcomeText": [
       ["BOUNDARY WATERS"],
       ["Take the trail", "north to the fork."],

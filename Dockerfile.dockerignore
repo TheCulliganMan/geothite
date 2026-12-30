@@ -18,6 +18,7 @@
 !modpacks/voxel-view/profiles.json
 !planning/minnesota/**/*.json
 !planning/minnesota/**/*.txt
+!planning/minnesota/regions/arrowhead/*.rs
 !planning/minnesota/**/*.pal
 !planning/minnesota/revisions/1227-boundary-visitor-craft/panels.generated.rs
 !planning/minnesota/pokemon/overworld/20261027-v1/sources/mn_f013/*.overworld.imagegen-20261104-v[34].png

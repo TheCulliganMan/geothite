@@ -149,7 +149,28 @@ impl GameDataSet {
     /// Appended after the existing discoveries and southern cache layer, so
     /// every established flag keeps its native save number.
     pub fn materialize_route_hidden_items_north(&mut self) -> Result<()> {
-        for cache in CACHES {
+        self.install_northern_caches(CACHES)?;
+        self.dam_stone_clue()
+    }
+
+    // Install after the new trail terrain and all older event numbers.
+    pub(crate) fn install_arrowhead_caches(&mut self) -> Result<()> {
+        let mut caches = Vec::new();
+        for (map, id, item, x, y) in [
+            ("MnElyShorePass", "TOR_POINT", "MAX_ETHER", 20, 3),
+            ("MnElyShorePass", "SUNSET_CAIRN", "RARE_CANDY", 66, 69),
+            ("MnBoundaryWaters", "ISLAND_JETTY", "MAX_REPEL", 114, 7),
+            ("MnR13C00R00", "WIND_TOR", "PP_UP", 70, 27),
+            ("MnR13C00R01", "CEDAR_BLIND", "MAX_REVIVE", 120, 35),
+            ("MnR13C00R02", "TWIN_POND", "HP_UP", 118, 21),
+        ] {
+            caches.push(Cache { map, id, item, target: (x,y), approach: (x,y+1), ground: "WALL" });
+        }
+        self.install_northern_caches(&caches)
+    }
+
+    fn install_northern_caches(&mut self, caches: &[Cache]) -> Result<()> {
+        for cache in caches {
             let label = format!("MN_OFFSHOOT_NORTH_{}", cache.id);
             let flag = format!("EVENT_{label}");
             let mut room = self
@@ -258,6 +279,10 @@ impl GameDataSet {
             );
             self.maps.insert(cache.map.into(), revised);
         }
+        Ok(())
+    }
+
+    fn dam_stone_clue(&mut self) -> Result<()> {
         // The west entrance sign currently points to the dam and Detroit
         // travel circuit, but nothing tells a player the optional metal
         // technique is hidden at the little west-bank stone ledge. Keep

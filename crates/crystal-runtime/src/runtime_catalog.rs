@@ -242,6 +242,8 @@ impl CrystalRuntime {
             data.materialize_fair_admission()?;
             data.materialize_moorhead_grain_adventure(&mut trainer_portraits)?;
             data.materialize_detroit_shorecraft_drill()?;
+            // The western trails and their existing reward flags are installed first.
+            data.materialize_arrowhead_trails()?;
         }
         finish_files(&mut runtime_files)?;
         let audio_manifest = if audio_compression.is_none()

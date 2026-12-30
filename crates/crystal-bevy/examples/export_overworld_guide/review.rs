@@ -46,8 +46,7 @@ pub(super) fn export(
         }
     }
     let stop = &northstar_friend::STOPS[2];
-    let world = serde_json::from_slice(&fs::read(out.join("world-audit.json"))?)?;
-    let review = json!({"atlas":atlas::previews(out, manifest, &world)?, "schema":1, "source":index["source"],"packSha256": index["packSha256"],
+    let review = json!({"atlas":atlas::previews(out, manifest)?, "schema":1, "source":index["source"],"packSha256": index["packSha256"],
         "contentSha256":index["contentSha256"],"version":index["version"],"edition":index["edition"],
         "practice":{"flags":northstar_friend::PRACTICE,"actor":stop.actor,"completion":stop.done},
         "rooms": rooms,"catalog":catalog,

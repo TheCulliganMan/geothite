@@ -1,16 +1,23 @@
 # Northstar Overworld Explorer
 
-The Northstar Guide link opens the world guide inside the main app. The game stays alive when switching sections. The page
-reads `web-client/explorer/manifest.json` and loads the selected PNG. All maps
-can also show a lazy gallery. A link such as
+The **World overview** button opens `/#maps` inside the main app. The game stays
+alive when switching sections. Use **Ely & North Shore** at
+`/#maps?map=atlas&region=north-shore` to frame the portages and coast at one
+walking-tile scale. **All maps** at `/#maps?map=all` fits every outdoor and
+indoor view into a size-sorted grid. The grid shows relative sizes only.
+**Find map** opens the searchable directory. A link such as
 `/#maps?map=route-11&time=night&pins=off` opens the full route. Copy link
 preserves a zoomed view in walk-tile coordinates. Green/snow cover preserves
 one forecast sample across the whole region; add weather=green or weather=snow
 to share the selected season. A clicked habitat also preserves its tile.
 
-Outdoor composite views begin with the 57 original views. Every additional runtime-linked room is captured and linked through its doors; the map audit reports actual coverage. Routes
-1–20 join 53 sections. The remaining views cover 18 towns and 37 sections
-of trails and waterways. The top rail follows the main badge journey from Winona to Ely, then covers every mapped detour and later region. The old Explorer links redirect into the same app.
+The checked-in manifest supplies composite origins. Production derives the
+sections, dimensions, walking lanes and artwork from the installed game.
+The atlas aligns outdoors using reciprocal walk connections. A staggered
+section can fit another map beside it, as Grand Marais does on Route 11.
+Dashed insets have separate coordinates. The map audit reports actual coverage,
+including rooms reached by doors. Select any map for its people, exits,
+landmarks and journey chapters.
 
 ## Refreshing the artwork
 

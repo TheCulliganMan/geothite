@@ -1466,8 +1466,134 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
             }
         }
     }
+    // The old published manifest is the catalog template, not current art.
+    // Project the actual walking lanes and sign locations from the installed maps.
+    arrowhead_pins(runtime, entries, &views)?;
     league_services(runtime, entries, &views)?;
     stillroot_trail(runtime, entries, &views)?;
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK; catalog-only, no screenshot/export"]
+fn arrowhead_guide_pins_follow_actual_widened_ports() -> Result<()> {
+    let (_,runtime)=badge_trails::load();
+    let input=Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web-client/explorer/manifest.json");
+    let mut manifest:Value=serde_json::from_slice(&fs::read(input)?)?;
+    extend_world(&mut manifest,&runtime)?;
+    let views=manifest["maps"].as_array().context("Guide views")?;
+    let pass=views.iter().find(|v|v["id"]=="ely-shore-pass").context("Ely pass view")?;
+    assert_eq!(pass["sections"][0]["width"],78);
+    assert_eq!(pass["sections"][0]["height"],76);
+    for (from,to,dir,x,y,tx,ty) in [
+        ("ely-shore-pass","ely","west",0,14,39,14),
+        ("ely","ely-shore-pass","east",39,14,0,14),
+        ("ely-shore-pass","route-11","east",77,10,0,126),
+        ("route-11","ely-shore-pass","west",0,126,77,10),
+        ("boundary-waters","route-12","east",127,24,0,28),
+        ("route-12","boundary-waters","west",0,28,127,24),
+        ("route-13","route-12","east",127,4,0,56),
+        ("route-12","route-13","west",0,56,127,4),
+    ] {
+        let v=views.iter().find(|v|v["id"]==from).context("Guide seam view")?;
+        let matches=v["exits"].as_array().context("exits")?.iter()
+            .filter(|e|e["to"]==to&&e["dir"]==dir).collect::<Vec<_>>();
+        assert_eq!(matches.len(),1);
+        let p=matches[0];
+        assert_eq!((p["x"].as_u64(),p["y"].as_u64(),p["toX"].as_u64(),p["toY"].as_u64()),
+            (Some(x),Some(y),Some(tx),Some(ty)));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK and NORTHSTAR_ARROWHEAD_REVIEW"]
+fn render_arrowhead() -> Result<()> {
+    let (root, runtime) = badge_trails::load();
+    let out = PathBuf::from(env::var("NORTHSTAR_ARROWHEAD_REVIEW")?);
+    review_views(&root, &runtime, &out, &["ely-shore-pass", "boundary-waters", "route-13"])
+}
+
+fn arrowhead_pins(
+    runtime: &CrystalRuntime,
+    entries: &mut [Value],
+    views: &BTreeMap<String, (String, u64, u64)>,
+) -> Result<()> {
+    let data = runtime.data();
+    if !data.maps.contains_key("MnElyShorePass") {
+        return Ok(());
+    }
+    for (west, east) in [
+        ("MnEly", "MnElyShorePass"),
+        ("MnElyShorePass", "MnR11C00R02"),
+        ("MnBoundaryWaters", "MnR12C00R00"),
+        ("MnR13C00R00", "MnR12C00R01"),
+    ] {
+        let a = &data.maps[west];
+        let b = &data.maps[east];
+        let edge = a.attributes.connections.iter()
+            .find(|c| c.target_map == east && c.direction == "east")
+            .with_context(|| format!("missing east exit from {west}"))?;
+        ensure!(b.attributes.connections.iter().any(|c|
+            c.target_map == west && c.direction == "west" && c.offset == -edge.offset
+        ), "missing reciprocal connection to {west}");
+        let x = i16::try_from(a.attributes.width * 2 - 1)?;
+        let delta = i16::try_from(edge.offset * 2)?;
+        let mut lanes = Vec::new();
+        for y in 0..i16::try_from(a.attributes.height * 2)? {
+            let ty = y - delta;
+            if (0..i16::try_from(b.attributes.height * 2)?).contains(&ty)
+                && interior_life::collision(runtime, a, (x, y)) == Some("FLOOR")
+                && interior_life::collision(runtime, b, (0, ty)) == Some("FLOOR")
+            {
+                lanes.push((y, ty));
+            }
+        }
+        ensure!(lanes.len() == 2 && lanes[1].0 == lanes[0].0 + 1,
+            "expected two real walking lanes between {west} and {east}: {lanes:?}");
+        let (y, ty) = lanes[0];
+        for (from, to, dir, at, landing) in [
+            (west, east, "east", (x, y), (0, ty)),
+            (east, west, "west", (0, ty), (x, y)),
+        ] {
+            let (id, left, top) = &views[from];
+            let (target, tx, ty) = &views[to];
+            let view = entries.iter_mut().find(|v| v["id"] == id.as_str()).context("trail view")?;
+            let exits = view["exits"].as_array_mut().context("trail exits")?;
+            exits.retain(|e| !(e["dir"] == dir && e["to"] == target.as_str()));
+            exits.push(json!({"dir":dir, "to":target,
+                "x":left + u64::try_from(at.0)?, "y":top + u64::try_from(at.1)?,
+                "toX":tx + u64::try_from(landing.0)?, "toY":ty + u64::try_from(landing.1)?}));
+        }
+    }
+
+    for name in ["MnElyShorePass", "MnBoundaryWaters", "MnR13C00R00", "MnR13C00R01", "MnR13C00R02"] {
+        let (id, x, y) = &views[name];
+        let view = entries.iter_mut().find(|v| v["id"] == id.as_str()).context("trail view")?;
+        if name == "MnElyShorePass" {
+            view["subtitle"] = json!("From Ely to the North Shore");
+        }
+        let places = view["landmarks"].as_array_mut().context("trail landmarks")?;
+        for sign in &data.maps[name].events.bg_events {
+            let label = match sign.script.as_str() {
+                "MnPassFork" => "West inlet trail",
+                "MnPassGranite" => "Granite Point",
+                "MnPassDivide" => "Two Lakes Fork",
+                "MnPassEast" => "Split Rock trail",
+                "MnIslandPortage" => "Island Portage",
+                "MnIslandSlip" => "Canoe landing",
+                "MnIslandEast" => "Gunflint trailhead",
+                "MnTorEast" => "Wind Tor",
+                "MnTorLoop" => "East Ridge",
+                "MnTorGunflint" => "Gunflint spur",
+                "MnLongLakePortage" => "Long Lake portage",
+                "MnEastPondTrail" => "Twin Ponds",
+                _ => continue,
+            };
+            places.retain(|pin| pin["name"] != label);
+            places.push(json!({"name":label, "x":x + u64::from(sign.x), "y":y + u64::from(sign.y)}));
+        }
+    }
     Ok(())
 }
 

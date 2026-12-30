@@ -34,18 +34,18 @@ pub(super) fn append(mesh:&mut TerrainMeshData,cells:&[&VisualTile],shapes:&[Cel
 #[cfg(test)]mod tests{use super::*;use bevy::prelude::UVec2;
     #[test]fn granite_claims_only_exact_buoy_quadrants_and_caps_in_snow(){
         use crate::mesh::tests::{frame,source_with_tile};
-        let a=rim::recipe(0x30).unwrap();
+        let a=rim::recipe(0x38).unwrap();
         for snow in [false,true]{
-            let mut f=frame(4,4,(0..16).map(|i|{let mut s=source_with_tile(0x30,(i%4)as u8,(i/4)as u8,a[i].into());
+            let mut f=frame(4,4,(0..16).map(|i|{let mut s=source_with_tile(0x38,(i%4)as u8,(i/4)as u8,a[i].into());
                 if a[i]==88{s.tileset_id=(if snow{rim::FROZEN}else{rim::OPEN}).into();}s}).collect());
-            f.map_id=rim::MAP.into();f.grid_origin=IVec2::new(8,40);
-            f.source_regions=vec![crystal_render_api::VisualSourceRegion{map_id:rim::MAP.into(),origin:IVec2::ZERO,size:UVec2::new(28,136)}].into();
+            f.map_id=rim::MAP.into();f.grid_origin=IVec2::new(12,72);
+            f.source_regions=vec![crystal_render_api::VisualSourceRegion{map_id:rim::MAP.into(),origin:IVec2::ZERO,size:UVec2::new(156,152)}].into();
             let g=GridGeometry{width:4,height:4,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
             let cells=f.tiles.iter().collect::<Vec<_>>();let shapes=cells.iter().map(|t|shape_for_source(&t.source)).collect::<Vec<_>>();
             let mut mesh=TerrainMeshData::default();mesh.authored_cells=vec![None;16];
             append(&mut mesh,&cells,&shapes,&g,&f,&[false;16]);
             assert_eq!(mesh.authored_cells.iter().filter(|&&v|v==Some(LABEL)).count(),12);
-            assert!(mesh.solid.positions.iter().all(|p|p[0]>=0.&&p[0]<=32.&&p[2]>=0.&&p[2]<=32.&&!(p[0]>=16.&&p[2]>=16.)));
+            assert!(mesh.solid.positions.iter().all(|p|p[0]>=0.&&p[0]<=32.&&p[2]>=0.&&p[2]<=32.&&!(p[0]>=16.&&p[2]<=16.)));
             assert!(!mesh.solid.indices.is_empty());assert_eq!(mesh.solid.colors.iter().any(|&c|c==[0.78,0.86,0.89,1.]),snow);
         }
     }

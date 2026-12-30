@@ -728,10 +728,10 @@ fn ely_rock_rim(source:&ResolvedRenderSource<'_>,position:[i32;2],block:u16,glyp
     use crystal_render_api::ely_shore_rim as rim;
     let [x,y]=position;
     let map=source.map;
-    if (map.attributes.width,map.attributes.height)!=(7,34)||raw!="BUOY"||frame.priority_from_row.is_some()
+    if (map.attributes.width,map.attributes.height)!=(39,38)||raw!="BUOY"||frame.priority_from_row.is_some()
         || !rim::site(&map.map_name,&source.tileset.tileset_id,x,y,block,glyph.into())
         || source.tileset.palette_map.get(usize::from(glyph))!=Some(&3)
-        || map.blocks.get((y.div_euclid(4)*7+x.div_euclid(4))as usize)!=Some(&block)
+        || map.blocks.get((y.div_euclid(4)*i32::from(map.attributes.width)+x.div_euclid(4))as usize)!=Some(&block)
         || frame.indices!=rim::SOURCE_MASK.map(|v|v-b'0')
         || layout.is_some_and(|l|rim::recipe(block).is_none_or(|r|l.get(usize::from(block)*16..usize::from(block)*16+16)!=Some(r.as_slice())))
     {return false;}

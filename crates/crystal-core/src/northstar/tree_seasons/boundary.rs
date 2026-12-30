@@ -15,7 +15,9 @@ const RECIPES:[(u16,[u8;16]);8]=[
     (0xd8,[0xf9,0xf8,0xfe,0xfd,0xfe,0xfc,0xfb,0xfa,0xfb,0xfa,0xfb,0xfa,0xf9,0xf8,0xf9,0xf8]),
     (0xd9,[0xf9,0xf8,0xfe,0xfc,0xfe,0xfd,0xfb,0xfa,0xfb,0xfa,0xfb,0xfa,0xf9,0xf8,0xf9,0xf8]),
 ];
-// Exact 32x24 native block positions, "." means not a complete crown.
+const PORTAGE: [[u8; 32]; 24] =
+    include!("../../../../../planning/minnesota/regions/arrowhead/waters.rs");
+// Exact western 32x24 native block positions, "." means not a complete crown.
 const PLOTS:[&[u8;32];24]=[
     b"7170522551462144.432504730702002",
     b"6254...5..235753.214050270654052",
@@ -51,8 +53,13 @@ pub fn recipe(raw:u16,layout:&[u8])->bool {
 /// Real 2x4 physical source halves, in the map's own 8px glyph chart.
 pub fn half_at(map:&str,x:i32,y:i32)->Option<Half>{
     if map!="MnBoundaryWaters" || x<0 || y<0 || x%2!=0 || y%4!=0 {return None;}
-    let id=*PLOTS.get((y/4)as usize)?.get((x/4)as usize)?;
-    let (raw,g)=RECIPES.get(id.checked_sub(b'0')? as usize)?;
+    let (raw,g) = if x >= 128 {
+        let block = *PORTAGE.get((y/4) as usize)?.get((x/4-32) as usize)?;
+        RECIPES.iter().find(|(raw,_)| *raw == u16::from(block))?
+    } else {
+        let id=*PLOTS.get((y/4)as usize)?.get((x/4)as usize)?;
+        RECIPES.get(id.checked_sub(b'0')? as usize)?
+    };
     let col=(x%4)as usize;
     // Native Fe/Fd round evergreen vs Fe/Fc tapered evergreen. A short
     // half begins with old base F9/F8 and the crown starts one row lower.
@@ -77,7 +84,7 @@ mod tests {
     use super::*;
     #[test] fn exact_native_bwca_two_evergreen_families_remain_in_both_source_rows(){
         let(mut total,mut round,mut narrow,mut short)=(0,0,0,0);
-        for y in (0..96).step_by(4) {for x in (0..128).step_by(2) {
+        for y in (0..96).step_by(4) {for x in (0..256).step_by(2) {
             let Some(h)=half_at("MnBoundaryWaters",x,y) else{continue;};
             let (_,g)=RECIPES.iter().find(|(b,_)|*b==h.raw_block).unwrap();
             total+=1; short+=usize::from(h.short);
@@ -88,6 +95,6 @@ mod tests {
             assert!(movement("MnBoundarySafariC00R00","mn_boundary_safari",x/2,y/2,h.raw_block,g).is_none());
             assert!(movement("MnBoundaryWaters","mn_headwaters",x/2,y/2,h.raw_block,g).is_none());
         }}
-        assert_eq!(total,902);assert_eq!(round,narrow);assert!(short>200);
+        assert_eq!(total,1418);assert_eq!(round,narrow);assert!(short>200);
     }
 }

@@ -5,17 +5,16 @@ use anyhow::{Context, Result, ensure};
 use image::{RgbaImage, imageops};
 use serde_json::{Value, json};
 
-pub(super) fn previews(out: &Path, manifest: &Value, world: &Value) -> Result<Value> {
+pub(super) fn previews(out: &Path, manifest: &Value) -> Result<Value> {
     let mut slots = json!({});
     let mut items = Vec::new();
     let (mut x, mut y, mut bottom, mut width) = (0, 0, 0, 0);
-    for map in manifest["maps"].as_array().context("atlas views")? {
+    // A single sheet covers both the geographic map and the all-maps index.
+    // Pack similar heights together to avoid rows of rooms with route-sized gaps.
+    let mut views: Vec<_> = manifest["maps"].as_array().context("atlas views")?.iter().collect();
+    views.sort_by_key(|map| std::cmp::Reverse(map["height"].as_u64()));
+    for map in views {
         let id = map["id"].as_str().context("atlas view")?;
-        if !world["maps"].as_array().context("rooms")?.iter().any(|room| {
-            room["view"] == id && matches!(room["environment"].as_str(), Some("TOWN" | "ROUTE"))
-        }) {
-            continue;
-        }
         let size = |key: &str| -> Result<u32> {
             let n = map[key].as_u64().context("atlas dimension")?;
             ensure!((1..=2048).contains(&n));
@@ -24,12 +23,12 @@ pub(super) fn previews(out: &Path, manifest: &Value, world: &Value) -> Result<Va
         let (w, h) = (size("width")?, size("height")?);
         if x + w > 1536 {
             x = 0;
-            y = bottom;
+            y = bottom + 2;
         }
         slots[id] = json!([x, y, w, h]);
         items.push((map, x, y, w, h));
-        x += w;
-        width = width.max(x);
+        width = width.max(x + w);
+        x += w + 2;
         bottom = bottom.max(y + h);
     }
     ensure!(!items.is_empty() && bottom <= 8192, "invalid atlas extent");
@@ -37,7 +36,10 @@ pub(super) fn previews(out: &Path, manifest: &Value, world: &Value) -> Result<Va
     for time in ["day", "night", "snow-day", "snow-night"] {
         let mut sheet = RgbaImage::new(width, bottom);
         for &(map, x, y, w, h) in &items {
-            let sample = if map[time].is_object() {
+            let winter = format!("snow-{time}");
+            let sample = if map["permanentWinter"] == true && map[&winter].is_object() {
+                &map[&winter]
+            } else if map[time].is_object() {
                 &map[time]
             } else {
                 &map[time.strip_prefix("snow-").context("weather variant")?]

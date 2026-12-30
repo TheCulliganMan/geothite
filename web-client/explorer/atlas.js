@@ -3,13 +3,51 @@ import { overviewRow } from './overview3d.js';
 
 const get = id => document.getElementById(id);
 
-export async function loadAtlas(capture) {
-  const response = await fetch(guideAsset('/guide/v1/atlas.json'));
-  if (!response.ok) return null;
+async function readSheet(url, capture, kind) {
+  const response = await fetch(guideAsset(url), {cache:'no-cache'});
+  if (!response.ok) throw Error('Missing '+kind);
   const data = await response.json();
-  if (data.release?.source !== capture.source || data.release.packSha256 !== capture.packSha256 ||
+  if (data.kind !== kind || data.release?.source !== capture.source || data.release.packSha256 !== capture.packSha256 ||
       data.release.contentSha256 !== capture.contentSha256) throw Error('Atlas release mismatch');
+  return data;
+}
+
+export async function loadAtlas(capture) {
+  const data = await readSheet('/guide/v1/atlas.json',capture,'atlas');
   return {...data, tilePixels:capture.tilePixels, addressed:capture.terrainAddressing==='sha256', exits:[], landmarks:[]};
+}
+
+// Fit these panels in the real world, preserving the rest of the geography
+// around them. No inset or alternate scale is used for the coast.
+export function northShore(atlas) {
+  const ids = ['ely','ely-shore-pass','boundary-waters','route-13','route-12','route-11',
+    'grand-marais','marais-cedar-approach'];
+  const panels = ids.map(id=>atlas.panels.find(p=>p.id===id));
+  if (panels.some(p=>!p)) return null;
+  const x = Math.min(...panels.map(p=>p.x)), y = Math.min(...panels.map(p=>p.y));
+  const width = Math.max(...panels.map(p=>p.x+p.width))-x;
+  const height = Math.max(...panels.map(p=>p.y+p.height))-y;
+  return {...atlas, region:'north-shore',name:'Ely & North Shore',bounds:{x,y,width,height},focus:ids};
+}
+
+// Every view has the same walking-tile scale. An index has no geographic
+// adjacency, so give its tiles visible gutters and no implied road links.
+export async function loadGallery(atlas, maps, capture) {
+  const {slots} = await readSheet(atlas.gallery,capture,'gallery');
+  const panels = [];
+  const gap=5;
+  const area = maps.reduce((n,m)=>n+(m.width+gap)*(m.height+gap),0);
+  const limit = Math.sqrt(area*1.35);
+  let x=0, y=0, width=0, height=0;
+  for (const {id,width:w,height:h} of [...maps].sort((a,b)=>b.height-a.height || b.width-a.width)) {
+    if (slots[id]?.[2] !== w*2 || slots[id]?.[3] !== h*2) throw Error('Invalid preview for '+id);
+    if (x+w>limit) {x=0; y=height+gap;}
+    panels.push({x,y,id,width:w,height:h});
+    width=Math.max(width,x+w);
+    height=Math.max(height,y+h);
+    x+=w+gap;
+  }
+  return {...atlas, id:'all',name:'All maps',sheet:{...atlas.sheet,slots},panels,width,height,links:[]};
 }
 
 // Keep the world atlas responsive when native overheads are much larger
@@ -54,21 +92,34 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
   const host = get('atlas'), list = get('areas'), input = get('area-search');
   const views = new Map(maps.map(v=>[v.id,v]));
   const {sheet,panels} = data;
+  const gallery = data.id==='all';
   const nodes = new Map();
-  const requests=nativeOverviews?createAtlasRequests():null;
+  const requests=createAtlasRequests();
   const viewParams=nativeOverviews?{render:'3d'}:{};
   const atlasPeriod=weather==='snow' && sheet['snow-'+period] ? 'snow-'+period : period;
   const preview = guideAsset('atlas-'+atlasPeriod+(data.addressed?'-'+sheet[atlasPeriod]:'')+'.png');
-  const byPriority = [...panels].sort((a,b)=>Number(b.town)-Number(a.town) ||
+  const priority = p => data.focus?.includes(p.id) ? 10-data.focus.indexOf(p.id) : 0;
+  const byPriority = [...panels].sort((a,b)=>priority(b)-priority(a) || Number(b.town)-Number(a.town) ||
     Number(!!views.get(b.id).route)-Number(!!views.get(a.id).route) || b.width*b.height-a.width*a.height);
   for (const p of byPriority) {
     const view = views.get(p.id);
     const a = document.createElement('a');
     a.className = 'atlas-cell'+(p.region?' inset':'')+(p.town?' town':'')+(nativeOverviews?' native-atlas-cell':'');
     a.dataset.map = p.id;
-    a.title = view.name;
-    a.setAttribute('aria-label',view.name);
+    a.title = view.name+' · '+p.width+' × '+p.height+' tiles';
+    a.setAttribute('aria-label',a.title);
     a.draggable = false;
+    // The north end of Route 11 wraps around Grand Marais. Give irregular
+    // panels pointer targets only on the sections the game actually renders.
+    if (view.sections?.reduce((area,s)=>area+s.width*s.height,0)<p.width*p.height) {
+      a.classList.add('irregular');
+      for (const s of view.sections) {
+        const hit=document.createElement('i');
+        Object.assign(hit.style,{left:s.x/p.width*100+'%',top:s.y/p.height*100+'%',
+          width:s.width/p.width*100+'%',height:s.height/p.height*100+'%'});
+        a.append(hit);
+      }
+    }
     if(!nativeOverviews) {
       const [x,y,w,h] = sheet.slots[p.id];
       a.style.backgroundImage = 'url("'+preview+'")';
@@ -80,13 +131,14 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
       a.setAttribute('aria-label',a.title);
     }
     const label = document.createElement('span');
-    label.textContent = view.route ? 'Route '+view.route : view.name;
+    label.textContent = data.focus && p.id==='route-11' ? 'North Shore' : view.route ? 'Route '+view.route : view.name;
     a.append(label);
     host.append(a);
     nodes.set(p.id,{a,label});
   }
   const audit=get('audit-areas'), kind=get('area-kind');
-  const matches=p=>!audit.open || !kind.value || (kind.value==='champion'?p?.champion:p?.category===kind.value);
+  audit.hidden=gallery;
+  const matches=p=>gallery || !audit.open || !kind.value || (kind.value==='champion'?p?.champion:p?.category===kind.value);
   const locations = new Map(panels.map(p=>[p.id,p]));
   list.replaceChildren();
   input.value='';
@@ -98,13 +150,17 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
     a.textContent = view.name;
     row.append(a);
     row.dataset.route = view.route || '';
-    row.dataset.search = (view.name+' '+view.id).toLowerCase().replace(/[^a-z0-9]/g,'');
+    row.dataset.search = [view.name,view.id,view.subtitle].join(' ').toLowerCase().replace(/[^a-z0-9]/g,'');
     if (p) {
+      const size=document.createElement('small');
+      size.textContent=p.width+' × '+p.height+' tiles';
+      a.append(size);
       const find = document.createElement('button');
       find.textContent = 'Locate';
       find.setAttribute('aria-label','Locate '+view.name);
       find.onclick = ()=>focus(p);
       row.append(find);
+      if (gallery) {list.append(row);continue;}
       const evidence=document.createElement('small');
       evidence.className='evidence';
       const info={journey:'Badge journey',optional:'Optional branch',postgame:'After the League',review:'Review access'};
@@ -153,13 +209,17 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
   function filter(){
     const q=input.value.toLowerCase().replace(/[^a-z0-9]/g,'');
     const number=/^(?:route)?(\d+)$/.exec(q);
+    let found=0;
     for (const row of list.children) {
       const p=locations.get(row.firstChild.dataset.map);
       row.hidden=!matches(p) || (number ? row.dataset.route!==String(Number(number[1]))
         : q ? !row.dataset.search.includes(q) : !p);
+      if (!row.hidden) found++;
+      if (p) nodes.get(p.id).a.classList.toggle('dim',row.hidden);
     }
-    for (const p of panels) nodes.get(p.id).a.classList.toggle('dim',!matches(p));
-    list.classList.toggle('audit',audit.open);
+    const empty=get('no-areas');
+    if (empty) empty.hidden=found>0;
+    list.classList.toggle('audit',!gallery && audit.open);
   }
   filter();
   input.onkeydown = e=>{
@@ -171,7 +231,7 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
   let last;
   audit.ontoggle=kind.onchange=input.oninput=()=>{filter();if (last) paint(...last);};
   paint.dispose = () => {
-    requests?.dispose();
+    requests.dispose();
     for (const node of nodes.values()) {
       node.loader?.cancel();
       node.a.querySelector('img')?.removeAttribute('src');
@@ -188,14 +248,15 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
       const cx=l+pw/2-left, cy=t+ph/2-top;
       return {l,t,pw,ph,cx,cy,visible:cx+pw/2>=0 && cx-pw/2<w && cy+ph/2>=0 && cy-ph/2<h};
     };
-    requests?.retain(new Set(panels.filter(p=>panelBox(p).visible).map(p=>p.id)));
+    const details = nativeOverviews || unit>2.2;
+    requests.retain(new Set(details ? panels.filter(p=>panelBox(p).visible).map(p=>p.id) : []));
     for (const p of byPriority) {
       const node=nodes.get(p.id);
       const {a,label,width}=node;
       const {l,t,pw,ph,cx,cy,visible}=panelBox(p);
       a.hidden=!visible;
       const image=a.querySelector('img');
-      if (visible && (nativeOverviews || unit>2.2)) {
+      if (visible && details) {
         if (!image) {
           const img=new Image();
           img.draggable=false;
@@ -225,8 +286,7 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
               onFailure:()=>{status('failed');done();},
             });
           };
-          if(requests)requests.add(p.id,start,()=>{node.loader.cancel();img.removeAttribute('src');});
-          else start(()=>{});
+          requests.add(p.id,start,()=>{node.loader.cancel();img.removeAttribute('src');});
         }
       } else if (image) {
         node.loader?.cancel();
@@ -241,7 +301,7 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
       if (!visible) continue;
       Object.assign(a.style,{left:l+'px',top:t+'px',width:pw+'px',height:ph+'px'});
       label.hidden=true;
-      if (!labels || !matches(p) || (!p.town && pw<35)) continue;
+      if (!labels || a.classList.contains('dim') || (gallery ? pw<width+8 || ph<32 : !priority(p) && !p.town && pw<35)) continue;
       const offset=pw/2+width/2+9;
       const choices=pw<width+14 ? (cx<w/2?[-offset,offset,0]:[offset,-offset,0]) : [0];
       for (const dx of choices) {

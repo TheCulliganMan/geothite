@@ -413,10 +413,10 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnElyShorePass",
         details: &[
-            (FROST, &[(12, 11)]),
+            (FROST, &[(24, 11)]),
             (LOOBIT_SNOW, &[(1, 14)]),
-            (DRIFT, &[(5, 9)]),
-            (VELVAWN_SNOW, &[(4, 13)]),
+            (DRIFT, &[(10, 9)]),
+            (VELVAWN_SNOW, &[(10, 13)]),
         ],
     },
     Scene {

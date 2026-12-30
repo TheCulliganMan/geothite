@@ -6,9 +6,9 @@ const PASS: &str = "MnElyShorePass";
 #[ignore = "requires reviewed Ely pass pack and reached-save directory"]
 fn ely_shore_pass_grass_native_bends_and_both_ports() {
     let (_, r, mut c) = fixture(PASS, (0, 14), true, true, false);
-    let upgraded=r.data().maps[PASS].attributes.height==34;
-    let grass=terrain_path(&r,&mut c,(13,10),false,true);
-    assert!(if upgraded{grass>=18}else{grass==5});
+    let east=i16::try_from(r.data().maps[PASS].attributes.width*2-1).unwrap();
+    let grass=terrain_path(&r,&mut c,(east,10),false,true);
+    assert!(grass >= 23);
     step(
         &mut c,
         GameButton::Right,
@@ -20,11 +20,11 @@ fn ely_shore_pass_grass_native_bends_and_both_ports() {
         &mut c,
         GameButton::Left,
         PASS,
-        (13, 10),
+        (east, 10),
         "native pass return",
     );
     let grass=terrain_path(&r,&mut c,(0,14),false,true);
-    assert!(if upgraded{grass>=18}else{grass==5});
+    assert!(grass >= 23);
     let width = i16::try_from(r.data().maps["MnEly"].attributes.width * 2).unwrap();
     step(
         &mut c,
@@ -53,14 +53,14 @@ fn ely_shore_pass_grass_native_bends_and_both_ports() {
 #[ignore = "requires reviewed Ely pass pack and reached-save directory"]
 fn ely_shore_pass_grass_native_wild_run_resources_and_continue() {
     use super::super::super::authored_route_fixture::escape_wild;
-    let (root, r, mut c) = fixture(PASS, (13, 10), true, true, false);
-    terrain_path(&r, &mut c, (10, 10), false, true);
+    let (root, r, mut c) = fixture(PASS, (77, 10), true, true, false);
+    terrain_path(&r, &mut c, (68, 10), false, true);
     let mut encountered = false;
     for index in 0..256 {
         let (input, target) = if index % 2 == 0 {
-            (GameButton::Right, (11, 10))
+            (GameButton::Right, (69, 10))
         } else {
-            (GameButton::Left, (10, 10))
+            (GameButton::Left, (68, 10))
         };
         assert_eq!(kind(&r, PASS, target), "TALL_GRASS");
         for _ in 0..8 {
@@ -80,7 +80,7 @@ fn ely_shore_pass_grass_native_wild_run_resources_and_continue() {
         }
     }
     assert!(encountered, "new habitat must start a native wild battle");
-    terrain_path(&r, &mut c, (12, 10), false, true);
+    terrain_path(&r, &mut c, (72, 10), false, true);
     let before = c.snapshot().expect("reached state");
     let path = save(&mut c, "ely-pass-grass");
     let mut loaded =
