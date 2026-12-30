@@ -613,10 +613,16 @@ impl Reveal {
 
 pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &GridGeometry) {
     let Some(start) = origin(frame) else { return };
-    // The four fixed opaque portals sit outside the playable route. The
-    // connected owner's actual climate controls their exposed stone caps.
-    let tunnel_snow=crate::minnesota::frame_snow_cover(frame,&frame.map_id,[frame.grid_origin.x as f32,frame.grid_origin.y as f32])>=0.5;
-    tunnel::append_weather(mesh,start,g,tunnel_snow);
+    // The tunnel mouths are beyond the mapped railway rectangles. Only a
+    // frame on the line itself continues the track into that space. A view
+    // through the Detroit Lakes passage borrows the station, but its apron
+    // is the playable Route 19 forest.
+    if glacier_line::map_origin(&frame.map_id).is_some() {
+        let snow = crate::minnesota::frame_snow_cover(
+            frame, &frame.map_id, frame.grid_origin.as_vec2().to_array(),
+        ) >= 0.5;
+        tunnel::append_weather(mesh, start, g, snow);
+    }
     let points = glacier_line::path();
     let distances = glacier_line::distances();
     let [top, foot] = glacier_line::winona_descent();
