@@ -13,6 +13,8 @@ mod pine_camp;
 mod arena;
 #[path = "northstar_room_relief/installation.rs"]
 mod installation;
+#[path = "northstar_room_relief/grandstand_seating.rs"]
+mod grandstand_seating;
 #[path = "northstar_room_relief/fair_exhibits.rs"]
 mod fair_exhibits;
 #[path = "northstar_room_relief/champion_floor.rs"]
@@ -719,6 +721,7 @@ impl Kit<'_> {
             return;
         }
         if fair_exhibits::fixture(self, role) { return; }
+        if grandstand_seating::fixture(self, role) { return; }
         if plans()[self.plot.plan].style == "fairStadium" {
             match role {
                 b'q' => {

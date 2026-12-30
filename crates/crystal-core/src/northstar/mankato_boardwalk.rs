@@ -28,7 +28,8 @@ pub fn winter_ink(u: i32, v: i32, edge: i32) -> u8 {
         || (u >= 480 && u < 512 && worn(v, u, 386, 447, 495, 2))
         || (u >= 672 && u < 704 && worn(v, u, 354, 506, 687, 3))
         || (v >= 480 && v < 512 && worn(u, v, 515, 669, 495, 4))
-        || (u >= 480 && u < 512 && worn(v, u, 513, 544, 496, 5));
+        || (u >= 480 && u < 512 && worn(v, u, 513, 544, 496, 5))
+        || (u >= 416 && u < 448 && worn(v, u, 463, 522, 431, 6));
     if edge < 2 {
         return 0;
     }
@@ -86,5 +87,26 @@ mod tests {
         assert!(count[2] > 100 && count[3] > 10);
         assert!(exposed_rows > 20 && snowy_rows > 20);
         assert!((384..480).all(|v| winter_ink(480, v, 0) == 0));
+    }
+    #[test]
+    fn west_bypass_has_sparse_worn_tread_and_snowy_edges() {
+        let mut count = [0; 4];
+        let mut exposed_rows = 0;
+        let mut snowy_rows = 0;
+        for v in 448..544 {
+            let mut exposed = 0;
+            for u in 416..448 {
+                let edge = (u - 416).min(447 - u);
+                let ink = winter_ink(u, v, edge) as usize;
+                count[ink] += 1;
+                exposed += usize::from(ink == 2 || ink == 3);
+            }
+            exposed_rows += usize::from(exposed > 0);
+            snowy_rows += usize::from(exposed == 0);
+        }
+        assert!(count[0] + count[1] > 2500);
+        assert!(count[2] > 100 && count[3] > 10);
+        assert!(exposed_rows > 20 && snowy_rows > 20);
+        assert!((448..544).all(|v| winter_ink(416, v, 0) == 0));
     }
 }

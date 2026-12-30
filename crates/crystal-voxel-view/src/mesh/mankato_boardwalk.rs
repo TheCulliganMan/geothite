@@ -59,7 +59,7 @@ fn cell(out: &mut SurfaceMeshData, b: [f32; 4], p: [i32; 2], snow: f32) {
     let [along, cross] = if horizontal { p } else { [p[1], p[0]] };
     let season = snow.clamp(0., 1.);
     let track = match (p[0].div_euclid(2), p[1].div_euclid(2)) {
-        (30..=31, 24..=33) | (42..=43, 22..=31) => p[0].rem_euclid(4),
+        (26..=27, 28..=33) | (30..=31, 24..=33) | (42..=43, 22..=31) => p[0].rem_euclid(4),
         _ => p[1].rem_euclid(4),
     };
     let cover = season * (if matches!(track, 1 | 2) { 0.60 } else { 0.89 });
@@ -337,17 +337,41 @@ mod tests {
         assert!(position(&f, &f.tiles[0]).is_none());
     }
     #[test]
+    fn mankato_new_west_bypass_claims_only_exact_floor_not_tree_or_boat_roof() {
+        use crate::mesh::tests::{frame, source_with_tile};
+        let mut f = frame(1, 1, vec![source_with_tile(1, 0, 0, 6)]);
+        f.map_id = "MnMankato".into();
+        f.source_map_size_core_tiles = Some(bevy::prelude::UVec2::new(48, 36));
+        f.grid_origin = bevy::prelude::IVec2::new(52, 60);
+        assert_eq!(position(&f, &f.tiles[0]), Some([52, 60]));
+        f.tiles[0].source.metatile_id = 5;
+        assert!(position(&f, &f.tiles[0]).is_none());
+        f.tiles[0].source.metatile_id = 1;
+        f.tiles[0].source.tile_index = 5;
+        assert!(position(&f, &f.tiles[0]).is_none());
+        f.tiles[0].source.tile_index = 6;
+        f.grid_origin = bevy::prelude::IVec2::new(60, 56);
+        assert!(position(&f, &f.tiles[0]).is_none());
+        f.grid_origin = bevy::prelude::IVec2::new(52, 56);
+        f.tiles[0].source.metatile_id = 4;
+        f.tiles[0].source.tile_index = 5;
+        assert_eq!(position(&f, &f.tiles[0]), Some([52, 56]));
+    }
+    #[test]
     fn mankato_exact_boardwalk_preserves_floor_and_no_flower_islands() {
         let total = (0..72)
             .flat_map(|z| (0..96).map(move |x| (x, z)))
             .filter(|&(x, z)| installed_block(x / 2, z / 2).is_some())
             .count();
-        assert_eq!(total, 256);
+        assert_eq!(total, 304);
         assert_eq!(installed_block(28, 32), Some(1));
+        assert_eq!(installed_block(26, 28), Some(4));
+        assert_eq!(installed_block(26, 30), Some(1));
+        assert_eq!(installed_block(27, 33), Some(1));
         assert_eq!(installed_block(30, 29), None);
         assert_eq!(installed_block(36, 12), Some(1));
         for snow in [0., 1.] {
-            for p in [[60, 52], [76, 60]] {
+            for p in [[60, 52], [76, 60], [52, 60], [54, 66]] {
                 let mut mesh = SurfaceMeshData::default();
                 cell(&mut mesh, [0., 8., 0., 8.], p, snow);
                 assert!(mesh.positions.iter().all(|q| q[1] == 0.

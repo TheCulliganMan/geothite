@@ -5,8 +5,10 @@ use std::path::PathBuf;
 use crystal_assets::AssetRoot;
 use crystal_core::input::GameButton;
 use crystal_core::models::LearnedMove;
+use crystal_core::northstar::winter_water;
+use crystal_core::systems::time::{GameDate, TimeState};
 use crystal_core::world::movement::MovementMode;
-use crystal_runtime::CrystalRuntime;
+use crystal_runtime::{CrystalRuntime, RuntimeRtcSample};
 
 use super::super::{VisibleFishingPhase, VisibleShellController, mark_runtime_snapshot_dirty};
 use super::authored_route_fixture::indoor_walk;
@@ -17,6 +19,21 @@ const CITY: &str = "MnMankato";
 
 fn frontage(r: &CrystalRuntime, room: &str) -> (i16, i16) {
     super::native_city_ports::city_port(r, CITY, room).0
+}
+
+fn pond_clock(c: &mut VisibleShellController, date: GameDate, hour: u8) {
+    let rtc = RuntimeRtcSample {
+        date,
+        hour,
+        minute: 0,
+        second: 1,
+    };
+    c.shell.test_controller_rtc_sample = Some(rtc);
+    c.shell
+        .shell
+        .update_clock_from_datetime(date, hour, 0, 1)
+        .expect("fixed pond RTC");
+    mark_runtime_snapshot_dirty(&mut c.shell);
 }
 
 fn setup() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
@@ -40,7 +57,7 @@ fn setup() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             .expect("declared local rod")
     );
     state.registered_key_item = Some("OLD_ROD".into());
-    mark_runtime_snapshot_dirty(&mut c.shell);
+    pond_clock(&mut c, GameDate::new(2026, 7, 1), 12);
     // Local setup ends here. No later state, position, party, flag or RNG writes.
     (root, r, c)
 }
@@ -60,9 +77,11 @@ fn checkpoint(c: &mut VisibleShellController, name: &str) -> PathBuf {
 fn continued(c: &mut VisibleShellController, root: &AssetRoot, r: &CrystalRuntime, name: &str) {
     let before = c.snapshot().expect("before pond Continue");
     let state = c.shell.shell.session().state().clone();
+    let rtc = c.shell.test_controller_rtc_sample.expect("fixed pond RTC");
     *c = VisibleShellController::load_save(root.clone(), r.clone(), checkpoint(c, name), None)
         .expect("native terrace/pond Continue");
     c.set_runtime_journal_enabled(false);
+    pond_clock(c, rtc.date, rtc.hour);
     let after = c.snapshot().expect("continued pond state");
     assert_eq!(before.overworld.map_name, after.overworld.map_name);
     assert_eq!(before.overworld.tile, after.overworld.tile);
@@ -272,6 +291,95 @@ fn valley_prior_positions_resume_on_their_own_sidewalk() {
     }
 }
 
+/// The original west walk reaches the north wall of the canoe shop. The
+/// new public passage runs around the west side, not through that facade.
+fn walk_west_pond_bypass(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    for x in [30, 31] {
+        indoor_walk(c, r, (x, 26));
+        travel(c, GameButton::Down, CITY, (x, 27));
+        press(c, GameButton::Down);
+        at(c, CITY, (x, 27));
+    }
+    for x in [26, 27] {
+        indoor_walk(c, r, (x, 28));
+        for y in 29..=33 {
+            travel(c, GameButton::Down, CITY, (x, y));
+        }
+    }
+    for y in [32, 33] {
+        indoor_walk(c, r, (26, y));
+        for x in 27..=31 {
+            travel(c, GameButton::Right, CITY, (x, y));
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires the hosted MN Winona pack; local pond loop only"]
+fn mankato_west_pond_bypass_restores_two_native_lanes_without_moving_boat_house() {
+    use super::interior_life::collision;
+
+    let mut forecast = TimeState::default();
+    let snowy = (1..=28).find_map(|day| {
+        let date = GameDate::new(2026, 1, day);
+        forecast.update_server_datetime(date, 20, 0, 1);
+        winter_water::snow_cover(&forecast).then_some(date)
+    }).expect("real snowy winter night");
+    for (date, hour, snow) in [(GameDate::new(2026, 7, 1), 12, false), (snowy, 20, true)] {
+        let (_root, r, mut c) = setup();
+        pond_clock(&mut c, date, hour);
+        let session = c.shell.shell.session();
+        assert_eq!(winter_water::snow_cover(&session.state().time), snow);
+        assert_eq!(session.overworld().map.seasonal_water.frozen(), snow);
+        let town = &r.data().maps[CITY];
+        assert_eq!(town.blocks[15 * 24 + 13], 0x01);
+        assert_eq!(town.blocks[16 * 24 + 13], 0x01);
+        assert_eq!(town.blocks[14 * 24 + 13], 0x04, "retain existing flowers");
+        for y in 30..=33 {
+            for x in [26, 27] {
+                assert_eq!(collision(&r, town, (x, y)), Some("FLOOR"));
+                let world = c.shell.shell.session().overworld();
+                assert_eq!(
+                    crystal_core::world::collision::sample_collision(
+                        &world.map, &world.tileset, crystal_core::world::map::TilePosition::new(x, y),
+                    ).unwrap().permission,
+                    crystal_core::world::collision::permissions::FLOOR,
+                    "dry bypass remains ordinary floor in both seasons"
+                );
+                assert_eq!(crystal_render_api::mankato::boardwalk_block(x.into(), y.into()), Some(1));
+            }
+        }
+        for y in 28..=31 {
+            for x in 28..=31 {
+                let kind = if (x, y) == (29, 31) { "DOOR" } else { "WALL" };
+                assert_eq!(collision(&r, town, (x, y)), Some(kind));
+            }
+        }
+        let boat = &town.events.warps[26..28];
+        assert_eq!((boat[0].index, boat[0].x, boat[0].y), (27, 29, 31));
+        assert_eq!(boat[0].target_map, "MN_MANKATO_BOAT_HOUSE");
+        assert_eq!((boat[1].index, boat[1].x, boat[1].y), (28, 29, 32));
+        assert_eq!(boat[1].target_map, "MN_MANKATO");
+        assert_eq!(boat[1].target_warp_id, 28);
+        for ((x, y), (water_x, water_y)) in [((31, 26), (32, 26)), ((42, 26), (41, 26))] {
+            assert_eq!(collision(&r, town, (x, y)), Some("FLOOR"));
+            assert_eq!(collision(&r, town, (water_x, water_y)), Some("WATER"));
+        }
+        indoor_walk(&mut c, &r, (31, 26));
+        let before = c.snapshot().expect("dry west bank");
+        let flags = c.shell.shell.session().state().flags.clone();
+        let badges = c.shell.shell.session().state().badges.clone();
+        assert_eq!(badges.johto, [false; 8]);
+        walk_west_pond_bypass(&mut c, &r);
+        at(&mut c, CITY, (31, 33));
+        let after = c.snapshot().expect("south boardwalk");
+        assert_eq!(before.party, after.party);
+        assert_eq!(before.bag, after.bag);
+        assert_eq!(after.overworld.mode, MovementMode::Normal);
+        assert_eq!(c.shell.shell.session().state().flags, flags);
+        assert_eq!(c.shell.shell.session().state().badges, badges);
+    }
+}
 #[test]
 #[ignore = "requires terrace/pond pack and fresh CRYSTAL_TERRACE_POND_REVIEW_DIR"]
 fn terrace_pond_controller_clear_promenades_open_banks_casting_and_continue() {
@@ -284,19 +392,30 @@ fn terrace_pond_controller_clear_promenades_open_banks_casting_and_continue() {
             }
         }
     }
-    for (x, y, height) in [(30, 26, 8), (42, 22, 12)] {
-        for xx in [x, x + 1] {
-            indoor_walk(&mut c, &r, (xx, y));
-            for yy in y + 1..y + height {
-                travel(&mut c, GameButton::Down, CITY, (xx, yy));
-            }
+    walk_west_pond_bypass(&mut c, &r);
+    for x in [42, 43] {
+        indoor_walk(&mut c, &r, (x, 22));
+        for y in 23..=33 {
+            travel(&mut c, GameButton::Down, CITY, (x, y));
         }
     }
-    for (stand, blocked) in [((38, 22), GameButton::Down), ((36, 31), GameButton::Up)] {
+    // The selected current map has a timber bank rather than the historic
+    // rails. Probe the actual open-water lip, not one tile farther back.
+    assert_eq!(c.shell.shell.session().overworld().map.seasonal_water, winter_water::Phase::Open);
+    for (stand, water, blocked) in [
+        ((38, 23), (38, 24), GameButton::Down),
+        ((36, 30), (36, 29), GameButton::Up),
+    ] {
+        assert_eq!(super::interior_life::collision(&r, &r.data().maps[CITY], water), Some("WATER"));
         indoor_walk(&mut c, &r, stand);
         press(&mut c, blocked);
         at(&mut c, CITY, stand);
-        checkpoint(&mut c, &format!("rail-{}-{}", stand.0, stand.1));
+        // The first input may only turn; the repeated matching input must
+        // genuinely fail to cross the water without Surf.
+        press(&mut c, blocked);
+        at(&mut c, CITY, stand);
+        assert_eq!(c.snapshot().expect("dry water edge").overworld.mode, MovementMode::Normal);
+        checkpoint(&mut c, &format!("pond-edge-{}-{}", stand.0, stand.1));
     }
     for (bank, facing) in [((31, 26), GameButton::Right), ((42, 26), GameButton::Left)] {
         indoor_walk(&mut c, &r, bank);
