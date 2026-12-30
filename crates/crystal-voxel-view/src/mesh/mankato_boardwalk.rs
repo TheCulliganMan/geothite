@@ -2,6 +2,7 @@
 //! Their native floor happens to be lawn, flowers and path underneath.
 //! Restore the timber without replacing the original flower decorations.
 use super::*;
+use crystal_core::northstar::mankato_boardwalk::{east_west_planks, winter_ink};
 use crystal_render_api::mankato::boardwalk_block as installed_block;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
@@ -55,7 +56,7 @@ fn cell(out: &mut SurfaceMeshData, b: [f32; 4], p: [i32; 2], snow: f32) {
     }
     // Preserve original board orientation: west/east walks have transverse
     // planks, the bottom promenade and north landing turn ninety degrees.
-    let horizontal = p[1] < 60 && (p[0] < 64 || p[0] >= 84);
+    let horizontal = east_west_planks(p[0] / 2, p[1] / 2);
     let [along, cross] = if horizontal { p } else { [p[1], p[0]] };
     let season = snow.clamp(0., 1.);
     let track = match (p[0].div_euclid(2), p[1].div_euclid(2)) {
@@ -145,7 +146,7 @@ fn tread_ink(u: i32, v: i32) -> u8 {
     .filter_map(|(d, b)| b.then_some(d))
     .min()
     .unwrap_or(16);
-    crystal_core::northstar::mankato_boardwalk::winter_ink(u, v, edge)
+    winter_ink(u, v, edge)
 }
 fn tread_weight(u: i32, v: i32) -> f32 {
     match tread_ink(u, v) {
@@ -208,7 +209,7 @@ fn winter_cell(out: &mut SurfaceMeshData, [w, e, n, s]: [f32; 4], p: [i32; 2]) {
     let v = s - n;
     // Use the same world-oriented two plank courses and staggered end
     // joints as the clear deck. Snow changes only paint and grain domain.
-    let horizontal = p[1] < 60 && (p[0] < 64 || p[0] >= 84);
+    let horizontal = east_west_planks(p[0] / 2, p[1] / 2);
     let [along, cross] = if horizontal { p } else { [p[1], p[0]] };
     let mut strip = |a: f32, b: f32, l: f32, r: f32, course: i32, joint: bool| {
         if a >= b || l >= r {

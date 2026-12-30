@@ -1,6 +1,15 @@
-//! Shared source-pixel winter tread for Mankato's native timber promenade.
+//! Plank directions and winter tread for Mankato's timber walks.
+
+/// Whether the boards at this movement square run east to west.
+/// The west bypass turns at the canoe shop step, two squares south
+/// of the promenade on the opposite side of the building.
+pub fn east_west_planks(x: i32, y: i32) -> bool {
+    matches!((x, y), (26..=27, 28..=31) | (30..=31, 24..=27) | (42..=43, 22..=29))
+}
+
+/// Returns the winter palette index at the source pixel and edge distance.
 pub fn winter_ink(u: i32, v: i32, edge: i32) -> u8 {
-    let (along, across) = if v < 30 * 16 && (u < 32 * 16 || u >= 42 * 16) {
+    let (along, across) = if east_west_planks(u.div_euclid(16), v.div_euclid(16)) {
         (u, v)
     } else {
         (v, u)

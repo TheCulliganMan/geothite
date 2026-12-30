@@ -1,5 +1,6 @@
 //! Two terraces linked by the north road. The lower street follows the
 //! south pond, with a plank walk down to the boat shop and a brick shopping row.
+use crystal_core::northstar::mankato_boardwalk;
 use crystal_render_api::mankato::{GEODE_CENTER, boardwalk_block, boardwalk_flower, campus_block};
 
 use super::landscape::Light;
@@ -149,7 +150,7 @@ impl Surface {
                 }
             }
             Self::Planks => {
-                let (along, across) = if v < 30 * 16 && (u < 32 * 16 || u >= 42 * 16) {
+                let (along, across) = if mankato_boardwalk::east_west_planks(u / 16, v / 16) {
                     (u, v)
                 } else {
                     (v, u)
@@ -176,7 +177,7 @@ impl Surface {
 /// turns. The long, irregular exposed scuffs are in existing walked lanes,
 /// and snow fills most joints rather than repeating a thawed patch per plank.
 fn winter_boardwalk(u:i32,v:i32,edge:i32)->u8 {
-    crystal_core::northstar::mankato_boardwalk::winter_ink(u,v,edge)
+    mankato_boardwalk::winter_ink(u, v, edge)
 }
 
 // A split geode, set in the same purple and gold as the field hall pennants.
