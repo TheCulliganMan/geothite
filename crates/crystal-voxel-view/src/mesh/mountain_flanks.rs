@@ -504,16 +504,10 @@ impl Field {
 // faces on their dedicated cleavage profile and the non-route slopes
 // on their native chart.
 fn flank_profile(source: Vec2, map: Option<&str>) -> (f32, f32) {
-    // On the low bed under an isolated boulder the ordinary cliff inset
-    // would expose a wide, square strip of bare wall around the grass.
-    // Keep the cap and its turf almost flush with the meadow.
-    if let Some((_, sites)) = map.and_then(mapped_erratics)
-        && sites.iter().any(|&[x, z]| {
-            let p = source - Vec2::new(x as f32, z as f32);
-            p.min_element() >= 0. && p.max_element() <= 4.
-        })
-    {
-        return (0.024, 0.);
+    // A buried bed meets the surrounding meadow at the shared vertex.
+    // Recessing it here would expose a strip of bare cliff on every side.
+    if on_erratic_bed(source, map) {
+        return (0., 0.);
     }
     let Some(map) = map.filter(|id| minnesota::route(id) && !id.starts_with("MnR10C")) else {
         let bed = cave_cliff::slab(source.x * 0.17 + 17., source.y * 0.17 - 31.);
@@ -534,6 +528,23 @@ fn flank_profile(source: Vec2, map: Option<&str>) -> (f32, f32) {
         (width + 0.20 * fold + 0.14 * fracture).clamp(0.15, 0.46),
         (bend + 0.84 * fold - 0.55 * fracture).clamp(-0.78, 0.78),
     )
+}
+
+fn on_erratic_bed(source: Vec2, map: Option<&str>) -> bool {
+    let Some((_, sites)) = map.and_then(mapped_erratics) else { return false };
+    sites.iter().any(|&[x, z]| {
+        let p = source - Vec2::new(x as f32, z as f32);
+        p.min_element() >= 0. && p.max_element() <= 4.
+    })
+}
+
+pub(super) fn buried_edge(
+    point: Vec2,
+    origin: [i32; 2],
+    regions: &[VisualSourceRegion],
+) -> bool {
+    let (source, map) = source_location(point, origin, regions);
+    on_erratic_bed(source, map)
 }
 
 fn slope(fraction: f32, curvature: f32) -> f32 {

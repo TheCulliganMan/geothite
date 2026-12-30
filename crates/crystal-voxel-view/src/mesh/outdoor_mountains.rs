@@ -1423,7 +1423,14 @@ pub(super) fn finish_with_source_regions(
             // ground. Only a thin skin of exposed rock sits above it.
             let peak = relief.geometry_height(column.source.x, column.source.y);
             let course = g.tile_height / SOURCE_TILE_HEIGHT;
-            let skin = if peak > 0. && peak < course
+            // A glacial boulder's native drawing is a cliff. Its fitted
+            // soil bed can be much thinner than one source pixel, even at
+            // lake level. Forcing a full course here creates a square curb.
+            let skin = if peak < floor + course
+                && super::mountain_flanks::buried_edge(column.source, origin, regions)
+            {
+                g.tile_height * 0.002
+            } else if peak > 0. && peak < course
                 && datum_offset(g, origin, datum, column.source) > g.tile_height
             {
                 peak.min(g.tile_height * 0.015)
