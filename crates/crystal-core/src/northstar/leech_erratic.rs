@@ -41,6 +41,22 @@ pub fn trail(
     ];
     let site = [x.div_euclid(4), y.div_euclid(4)];
     let phase = (4 * y.rem_euclid(4) + x.rem_euclid(4)) as usize;
+    if block == 0x28 && bank == "mn_winter_border_pines" {
+        const PINES: [u16; 16] = [
+            0x44, 0x45, 0x45, 0x46,
+            0x47, 0x48, 0x48, 0x49,
+            0x47, 0x48, 0x48, 0x49,
+            0x4c, 0x4d, 0x4d, 0x4e,
+        ];
+        if glyph != PINES[phase] {
+            return None;
+        }
+        return match (map, site) {
+            ("MnR17C00R00", [17, 16]) => Some("MnR17C00R00"),
+            ("MnR17C00R01", [13, 5 | 6]) => Some("MnR17C00R01"),
+            _ => None,
+        };
+    }
     if block == 0x86 {
         // The lower Tamarack Loop uses its own top row. The eastern
         // thaw sheet reuses this block number for unrelated scenery.

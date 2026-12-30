@@ -36,7 +36,13 @@ impl Erratic {
 
     pub(in crate::mesh) fn trail(map: &str, [x, y]: [i32; 2]) -> Option<Self> {
         let phase = (x / 4 * 31 + y / 4 * 71).rem_euclid(5);
-        let (stone, cap) = if map == "MnR20C00R01" {
+        let (stone, cap) = if map == "MnR17C00R00" {
+            ("Granite", "GraniteSnow")
+        } else if map == "MnR17C00R01" && y == 20 {
+            ("Greenstone", "GreenstoneSnow")
+        } else if map == "MnR17C00R01" {
+            ("Sawtooth", "SawtoothSnow")
+        } else if map == "MnR20C00R01" {
             ("Tamarack", "TamarackSnow")
         } else if map == "MnR18C00R00" {
             ("Mille", "MilleSnow")

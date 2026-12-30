@@ -28,6 +28,11 @@ fn surface(tile: &VisualTile, shape: CellShape, claim: Option<&str>) -> Option<S
             return Some(Surface::Grove);
         }
         Some("johto/tall_grass") => return Some(Surface::TallGrass),
+        // The dry base under the Border Pines erratic meets three wet
+        // sides of its peninsula. Carry the gravel past the rock's toe.
+        Some("northstar/trail-erratic") if tile.source.metatile_id == 0x28 => {
+            return Some(Surface::Lawn);
+        }
         Some(_) => return None,
         None => {}
     }

@@ -800,6 +800,11 @@ pub(super) fn seasonal_water_paint<'a>(
         return None;
     }
     let raw = super::tileset_collision_tokens(source.tileset, block)?.get(sub_y / 2 * 2 + sub_x / 2)?.as_str();
+    if block == 0x28 && raw == "WALL"
+        && pond_rim::boulder(source, position, glyph, layout, frame, snow)
+    {
+        return Some(Paint { slot, fill: Fill::Tile });
+    }
     if ely_rock_rim(source,position,block,glyph,raw,Some(layout),frame,phase.frozen(),false) {
         return Some(Paint{slot,fill:Fill::Tile});
     }
