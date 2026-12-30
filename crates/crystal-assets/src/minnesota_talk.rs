@@ -11,6 +11,8 @@ use crate::{GameDataSet, MapModule};
 
 #[path = "boundary_landing.rs"]
 pub(crate) mod boundary_landing;
+#[path = "boundary_tents.rs"]
+mod boundary_tents;
 #[path = "brainerd_streets.rs"]
 mod brainerd_streets;
 #[path = "city_challenges.rs"]
@@ -101,6 +103,7 @@ impl GameDataSet {
         self.materialize_city_challenges()?;
         self.materialize_town_neighbors()?;
         self.materialize_stillroot_grove()?;
+        self.materialize_boundary_tents()?;
         Ok(portraits)
     }
 

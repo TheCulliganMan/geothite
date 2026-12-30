@@ -400,6 +400,12 @@ pub(super) fn build(
         }
         let double = terrain(x + 1, y) == Some("DOOR");
         let (offset, width, height, kind) = match (id, x, y, warp.target_map.as_str()) {
+            (_, _, _, target) if !double
+                && tileset.tileset_id == "mn_boundary_safari"
+                && get(x, y) == Some(crystal_core::northstar::boundary_tents::BOUNDARY_TENT_DOOR)
+                && crystal_core::northstar::boundary_tents::campsite(id).is_some_and(|site| {
+                    site.constant == target && site.origin.map(i32::from) == [x - 1, y - 1]
+                }) => (1, 2, 2, Kind::Tent),
             ("MnMoorhead", 19, 31, "MN_WCN_MOOR_GRAIN_EXCHANGE") if !double => (5, 10, 6, Kind::Civic),
             ("MnBrainerd", 35, 19, "MN_WCN_BRAINERD_LOCKWORKS") if !double => (1, 6, 4, Kind::Hall),
             ("MnGrandMarais", 31, 5, "MN_WCN_MARAIS_HARBOR_COOP") if !double => (1, 6, 4, Kind::Harbor),
@@ -588,11 +594,6 @@ pub(super) fn build(
         add(90, 70, 6, 2, 5, 5, Kind::FairReturn, -1, 32);
         add(94, 66, 2, 2, 5, 5, Kind::FairDirectory, -1, 32);
     }
-    if tileset.tileset_id == "mn_boundary_safari"
-        && let Some(([x, y], raw)) = crystal_render_api::minnesota_places::boundary_camp(id)
-    {
-        add(x, y, 2, 2, raw, raw, Kind::Tent, -1, 32);
-    }
     match id {
         "MnEly" if gate(25, 13, "MN_LEAGUE_LOBBY") => {
             // Two snow banks either side of a four-square stair. The
@@ -624,7 +625,6 @@ pub(super) fn build(
         "MnFieldMargin" => add(24, 2, 4, 6, 0xee, 0xee, Kind::Paddock, -1, 96),
         "MnBoundaryWaters" => add(20, 20, 4, 4, 0xc7, 0x90, Kind::Portage, -1, 64),
         "MnBoundarySafariC00R00" => {
-            add(34, 24, 4, 4, 0x91, 0x91, Kind::Granite, -1, 64);
             add(30, 16, 6, 4, 0xd8, 0xd4, Kind::FallenCedar, -1, 64);
             add(38, 44, 6, 2, 0xa8, 0xd8, Kind::Portage, -1, 32);
         }
@@ -635,6 +635,11 @@ pub(super) fn build(
         "MnBoundarySafariC00R02" => add(34, 4, 4, 4, 0xb4, 0x90, Kind::Portage, -1, 64),
         "MnBoundarySafariC01R00" => {
             add(42, 18, 6, 4, 0xd7, 0xd4, Kind::Granite, -1, 64);
+            // Both ledges directly above the fire grate share the solid
+            // footprint with the eastern crag in the three-dimensional view.
+            if tileset.tileset_id == "mn_boundary_safari" {
+                add(52, 36, 4, 2, 0x91, 0xa5, Kind::Granite, -1, 32);
+            }
             add(12, 28, 4, 4, 0xd5, 0xa8, Kind::Portage, -1, 64);
             add(46, 44, 8, 2, 0x91, 0xd6, Kind::FallenCedar, -1, 32);
         }

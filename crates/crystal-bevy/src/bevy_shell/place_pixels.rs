@@ -10,6 +10,7 @@ use super::{
 
 #[cfg(test)]
 mod coverage;
+mod campsite;
 mod duluth;
 pub(super) fn duluth_path_reserved(x:i32,y:i32)->bool{duluth::path_reserved(x,y)}
 pub(super) mod legends;
@@ -20,6 +21,7 @@ mod moorhead;
 mod station_hall;
 mod st_cloud;
 mod stairs;
+mod tent;
 mod world_art_north;
 pub(super) fn regional_stair_palette(map:&str,snow:bool,time:&str)->Option<[[u8;3];4]>{world_art_north::stair_palette(map,snow,time)}
 pub(super) fn regional_stair_landing_pixel(map:&str,snow:bool,time:&str,top:bool,old:[u8;3],x:i32,y:i32)->Option<[u8;3]>{world_art_north::landing_pixel(map,snow,time,top,old,x,y)}
@@ -97,6 +99,10 @@ pub(super) fn paint(
         {
             continue;
         }
+        if tent::paint(source, col, row, data, tiles) {
+            continue;
+        }
+        campsite::paint(source, col, row, data, tiles, ground_snow);
         spoon::paint(source, col, row, data, tiles, ground_snow);
         if source.map.map_name == "MnStCloud" {
             st_cloud::paint(source, col, row, data, tiles, ground_snow);

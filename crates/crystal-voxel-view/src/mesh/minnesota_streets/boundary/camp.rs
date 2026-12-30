@@ -1,4 +1,4 @@
-//! A two-person tent pitched a little back from the edge of the landing.
+//! A solo backpacking tent pitched a little back from the edge of the landing.
 
 use std::f32::consts::FRAC_PI_4;
 
@@ -40,12 +40,32 @@ fn fabric([y, w, door]: [f32; 3]) -> [Vec3; 8] {
         (w, -d),
         (0., -0.90 * w),
     ]
-    .map(|(x, z)| Vec3::new(x - 0.13, y, z - 0.23))
+    .map(|(x, z)| Vec3::new(x + 0.26, y, z - 0.23))
 }
 
 impl Model<'_> {
     /// Place the tent, lines and dry bag within the single reserved plot.
     pub(super) fn camp(&mut self) {
+        // A shoulder of granite on the blocked half of the pitch and a
+        // patch of needles interrupt the otherwise bare square of turf.
+        let duff = if self.snow { SNOW } else { [0.24, 0.19, 0.095] };
+        self.mass(&[
+            [0., 0.005, 0., 2.04, 1.92],
+            [0.09, 0.016, 0.12, 1.82, 1.77],
+        ], duff);
+        self.stone([-1.21, 0., -0.64], [0.74, 0.54, 0.96], [0.21, 0.21, 0.194]);
+        self.stone([-1.58, 0., 0.13], [0.38, 0.23, 0.47], [0.128, 0.157, 0.094]);
+        for (x, z) in [(-1.6, 1.31), (-0.46, -1.58), (1.56, -1.47), (-1.13, 0.28)] {
+            for i in 0..7 {
+                let (s, c) = (i as f32 * 2.4).sin_cos();
+                let tip = [x + s * 0.29, 0.32 + c * 0.2, z + c * 0.23];
+                self.stave([x, 0., z], tip, [0.046, 0.009], [0.062, 0.137, 0.054]);
+            }
+        }
+        // Center the narrow opening over the native SE door. The top
+        // of the fly sits well below a standing trainer's shoulders.
+        self.origin += self.scale * Vec3::new(0.46, 0.023, 0.45);
+        self.scale *= Vec3::new(0.64, 0.58, 0.73);
         let panels = [SUN, FLY, FLY, FLY, FLY, RUSSET, RUSSET, FLY];
         let mut low = fabric(DOME[0]);
         for (row, section) in DOME.iter().enumerate().skip(1) {
@@ -98,6 +118,15 @@ impl Model<'_> {
             self.stave(shoulder[i].to_array(), peg, [0.016; 2], BIRCH);
             self.stave([x * 0.97, 0., z], peg, [0.044; 2], WEBBING);
         }
+        self.face(
+            [
+                Vec3::new(-0.27, 0.08, 1.16),
+                Vec3::new(0.32, 0.08, 1.98),
+                Vec3::new(1.55, 0.08, 1.98),
+                Vec3::new(0.85, 0.08, 1.16),
+            ],
+            SUN,
+        );
         self.dry_bag();
     }
 
@@ -106,7 +135,7 @@ impl Model<'_> {
         let ring = |x: f32, radius: f32| {
             std::array::from_fn::<_, 8, _>(|i| {
                 let (s, c) = (FRAC_PI_4 * i as f32).sin_cos();
-                Vec3::new(x, 0.27 + c * radius, 1.53 + s * radius)
+                Vec3::new(x - 3.10, 0.27 + c * radius, 1.53 + s * radius)
             })
         };
         let mut left = ring(0.48, 0.11);
@@ -128,7 +157,7 @@ impl Model<'_> {
             }
             left = right;
         }
-        for x in [0.48, 1.64] {
+        for x in [-2.62, -1.46] {
             self.stave([x, 0.27, 1.46], [x, 0.27, 1.60], [0.11; 2], WEBBING);
         }
     }

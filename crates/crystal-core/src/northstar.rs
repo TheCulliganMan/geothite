@@ -2,6 +2,7 @@
 //! part of a save. The same trainer and RTC always see the same daily events.
 pub mod arcade;
 pub mod berries;
+pub mod boundary_tents;
 mod cabin;
 pub use cabin::{Cabin, Furniture};
 mod family;

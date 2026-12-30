@@ -7576,6 +7576,9 @@ fn sync_manual_world_view_layers(
     }
 }
 
+#[cfg(any(test, feature = "location-tester"))]
+mod preserve_preview;
+
 #[cfg(feature = "location-tester")]
 mod render_capture;
 
@@ -9577,14 +9580,31 @@ fn initialize_bevy_runtime_shell(
             map_name,
             tile_x,
             tile_y,
-        } => RuntimeGameShell::new_game_at_runtime_tile(
-            asset_root.clone(),
-            runtime.clone(),
-            spawn_identifier,
-            &map_name,
-            tile_x,
-            tile_y,
-        )?,
+        } => {
+            let location = |name: &str, x, y| {
+                RuntimeGameShell::new_game_at_runtime_tile(
+                    asset_root.clone(), runtime.clone(), spawn_identifier, name, x, y,
+                )
+            };
+            #[cfg(feature = "location-tester")]
+            let capture = config.render_test_screenshot.is_some()
+                && !config.render_test_live
+                && config.render_test_walk.is_none()
+                && config.quick_save_path.is_none()
+                && config.multiplayer.is_none();
+            #[cfg(not(feature = "location-tester"))]
+            let capture = false;
+            if capture && let Some(zone) = runtime.data().safari_zone.as_ref()
+                .filter(|zone| zone.maps.contains_key(&map_name))
+            {
+                let gate = &zone.return_to;
+                let mut preview = location(&gate.map_name, gate.tile.x, gate.tile.y)?;
+                preserve_preview::enter(&mut preview, &runtime, &map_name, (tile_x, tile_y))?;
+                preview
+            } else {
+                location(&map_name, tile_x, tile_y)?
+            }
+        }
         BevyShellStart::LoadSave { save_path } => {
             RuntimeGameShell::resume_from_save(asset_root.clone(), runtime.clone(), save_path)?
         }

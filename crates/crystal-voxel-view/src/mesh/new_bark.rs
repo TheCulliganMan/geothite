@@ -3150,11 +3150,16 @@ fn surface_material(
             && cells[world].source.tileset_id.as_ref() == "forest"
             && cells[world].source.metatile_id == 5
             && modeled_exteriors::imported_tree_floor_donor(map, sample);
-        // A native Boundary bench borrows the lawn of its Johto neighbors.
-        // Its claim proves the entire drawing and the same-map grass donor.
-        let bench_floor = owner == Some(super::minnesota_streets::boundary::PLOT)
+        // Only fully claimed Boundary camps may borrow the surrounding
+        // forest floor. Raw doorway tiles would expose the bright atlas.
+        let camp = owner == Some(super::fallen_cedar::LABEL)
+            || owner == Some(super::minnesota_streets::boundary::PLOT)
+                && matches!(
+                    cells[world].source.metatile_id,
+                    0x83 | crystal_core::northstar::boundary_tents::BOUNDARY_TENT_DOOR
+                );
+        let camp_floor = camp
             && cells[world].source.tileset_id.as_ref() == "mn_boundary_safari"
-            && cells[world].source.metatile_id == 0x83
             && sample.tileset_id.as_ref() == "johto"
             && sample.metatile_id == 2
             && sample.tile_index == 5
@@ -3181,7 +3186,13 @@ fn surface_material(
             && sample.metatile_id == 0x35
             && sample.tile_index == 0x14
             && material == GroundMaterial::Water;
-        if cells[world].source.tileset_id != sample.tileset_id && !snow_floor && !thawed_imported_floor && !bench_floor && !shiner_forest_floor && !shiner_water_bed {
+        if cells[world].source.tileset_id != sample.tileset_id
+            && !snow_floor
+            && !thawed_imported_floor
+            && !camp_floor
+            && !shiner_forest_floor
+            && !shiner_water_bed
+        {
             return None;
         }
         // Water beds beneath the complete harbor models were authored at

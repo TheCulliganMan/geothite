@@ -2,33 +2,21 @@
 
 use super::super::{CLAY, COPPER, EAVE, GOLD, ICE, IVORY, LINE, PORCH, Plot, SLATE, SNOW, Sprite};
 
-// The pole sleeves cross at the crown. Keep a sliver of warm fabric
-// exposed below the snow and a single gold pull on the vestibule zip.
+// A low backpacking fly over the southeast doorway.
 const FLY: &[&str] = &[
-    "............######",
-    "..........##+****+##",
-    "........##**+****+**##",
-    ".......#****+*++*+****#",
-    "......#**oo**+**+**oorr#",
-    ".....#*ooo**+*++*+*oorrr#",
-    "....#*ooo**+*oooo*+*orrrr#",
-    "....#ooo**+*oooooo*+orrrr#",
-    "...#ooo**+*oooooooo*+orrrr#",
-    "...#oo**+*ooo####ooo*+rrrr#",
-    "..#*o**+*oo##====##oo*+rrrd#",
-    "..#oo*+*oo#s==|==dd#oo+rrrd#",
-    "..#oo*+oo#sss=|=dddd#o+rrrd#",
-    "..#o*+*oo#sssg|nnnnn#o+rrrd#",
-    ".#*o*+oo#ssssg|nnnnnn#o+rrdd#",
-    ".#oo*+oo#ssss=|nnnnnn#o+rrdd#",
-    ".#oo+*oo#ssss=|nnnnnn#or+rrd#",
-    ".#oo+ooo#ssss=|nnnnnn#or+rrd#",
-    ".#or+roo#sss==|nnnnnn#rr+ddd#",
-    ".#rr+rrr#ss===|nnnnnn#rr+ddd#",
-    ".#dd+rrr#=====|nnnnnn#rr+ddd#",
-    "..##+ddd#=====|nnnnnn#dd+##",
-    "....#####################",
-    ".......################",
+    "......######",
+    "....##+****+##",
+    "...#**o+oo+oo*#",
+    "..#*oo+****+oor#",
+    ".#*oo+o####o+orr#",
+    ".#oo+o#snnn#o+rr#",
+    "#*o+o#ssgnnn#o+rr#",
+    "#oo+o#s|nnnn#o+rr#",
+    "#o+oo#s|nnnn#or+r#",
+    "#r+or#s|nnnn#rr+d#",
+    "#d+rr#=|nnnn#rd+d#",
+    ".##dd#=|nnnn#dd##",
+    "...############",
 ];
 
 impl Sprite {
@@ -95,24 +83,33 @@ impl Sprite {
                     b'g' => GOLD,
                     _ => continue,
                 };
-                self.dot(x as i32, y as i32 + 3, ink);
+                self.dot(x as i32 + 12, y as i32 + 12, ink);
             }
         }
-        for (shoulder, peg) in [(6, 1), (24, 30)] {
-            self.girder((shoulder, 14), (peg, 26), IVORY[3]);
-            self.rect(peg, 25, 1, 3, LINE);
+        for (shoulder, peg) in [(15, 8), (27, 31)] {
+            self.girder((shoulder, 18), (peg, 25), IVORY[3]);
+            self.rect(peg, 24, 1, 3, LINE);
         }
 
-        // The roll rests against the hem on the lake side of the path.
+        // The bedroll and rock explain the blocked ground beside the fly.
         self.depth = PORCH;
-        for x in 19..=29 {
+        for y in 24..31 {
+            let x = 20 + (y - 24) / 3;
+            self.rect(x, y, 6, 1, CLAY[1]);
+            self.rect(x + 1, y, 4, 1, GOLD);
+        }
+        for x in 5..=13 {
             let roll = match x {
-                19 | 29 => [COPPER[2], COPPER[1], COPPER[0]],
-                22 | 27 => [SLATE[2], SLATE[0], LINE],
+                5 | 13 => [COPPER[2], COPPER[1], COPPER[0]],
+                7 | 11 => [SLATE[2], SLATE[0], LINE],
                 _ => [COPPER[4], COPPER[3], COPPER[2]],
             };
-            let y = 24 + i32::from(x == 19 || x == 29);
+            let y = 24 + i32::from(x == 5 || x == 13);
             self.courses(x, y, 1, &[LINE, roll[0], roll[1], roll[2], LINE]);
+        }
+        for x in 1_i32..13 {
+            let v = (x - 6).abs();
+            self.courses(x, 11 + v / 2, 1, &[SLATE[3], SLATE[2], SLATE[1], SLATE[0]]);
         }
     }
 }

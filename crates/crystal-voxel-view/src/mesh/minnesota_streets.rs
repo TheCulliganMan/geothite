@@ -40,20 +40,6 @@ fn fixture(map: &str, x: i32, y: i32) -> Option<Fixture> {
         ("MnBemidji", 22, 22) => PINE,
         ("MnBemidji", 16, 28) => Lanterns,
         ("MnBemidji", 26, 40) => Ring,
-        ("MnBoundaryWaters", 24, 20) => Ring,
-        ("MnBoundaryWaters", 42, 22) => Windsock,
-        ("MnBoundaryWaters", 28, 10) => PINE,
-        ("MnBoundaryWaters", 46, 34) => Lanterns,
-        // Each landing flies its own color above the four camp journals.
-        ("MnBoundarySafariC00R02", 32, 8) => Banner([0.91, 0.37, 0.035]),
-        ("MnBoundarySafariC00R00", 32, 28) => PINE,
-        ("MnBoundarySafariC01R00", 52, 42) => BERRY,
-        ("MnBoundarySafariC01R01", 40, 46) => LAKE,
-        ("MnBoundarySafariC00R02", 16, 8) | ("MnBoundarySafariC01R02", 36, 4) => Ring,
-        ("MnBoundarySafariC00R01", 28, 2)
-        | ("MnBoundarySafariC01R00", 34, 14)
-        | ("MnBoundarySafariC01R01", 28, 22) => Windsock,
-        ("MnBoundarySafariC01R01", 2, 12) => Lanterns,
         ("MnBrainerd", 12, 14) => PINE,
         ("MnBrainerd", 54, 22) => Ring,
         ("MnBrainerd", 8 | 40, 27) => Flowers,

@@ -21,9 +21,6 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, ensure};
 use bevy::prelude::{Assets, ClearColor, Handle, Image, PostUpdate};
 use crystal_assets::AssetRoot;
-use crystal_core::systems::field_moves::CANOE_ITEM;
-use crystal_core::systems::map_context::SpawnMemoryUpdate;
-use crystal_core::systems::safari::ADMISSION_FEE;
 use crystal_core::systems::time::{GameDate, TimeState};
 use crystal_core::world::map::TilePosition;
 use crystal_runtime::CrystalRuntime;
@@ -2020,7 +2017,6 @@ pub(super) fn field_fixture(
     {
         // The preserve requires an active expedition even for a stationary
         // snapshot. Use normal admission in this throwaway session.
-        let data = runtime.data();
         let gate = &zone.return_to;
         let mut c = interior_life::fixture_at_tile(
             root,
@@ -2028,26 +2024,7 @@ pub(super) fn field_fixture(
             &gate.map_name,
             (gate.tile.x, gate.tile.y),
         );
-        let (state, world) = c.shell.shell.session_mut().state_and_overworld_mut();
-        state.money = ADMISSION_FEE;
-        ensure!(
-            state
-                .bag
-                .add_item(&data.items[CANOE_ITEM], 1)
-                .map_err(anyhow::Error::msg)?
-        );
-        world.set_player_facing(gate.facing);
-        data.commit_overworld_snapshot(state, world, SpawnMemoryUpdate::Preserve);
-        let music = runtime.music_ids();
-        data.admit_safari(state, world, true, &music)?;
-        data.transition_overworld_session(
-            state,
-            world,
-            name,
-            TilePosition::new(start.0, start.1),
-            SpawnMemoryUpdate::Preserve,
-            &music,
-        )?;
+        crate::bevy_shell::preserve_preview::enter(&mut c.shell.shell, runtime, name, start)?;
         mark_runtime_snapshot_dirty(&mut c.shell);
         c
     } else {

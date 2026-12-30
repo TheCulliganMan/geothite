@@ -5,7 +5,7 @@ use bevy::prelude::IVec2;
 use crystal_core::northstar::fallen_cedar as source;
 #[path="fallen_cedar_art.rs"]
 mod art;
-const LABEL:&str="northstar/preserve-fallen-cedar";
+pub(super) const LABEL: &str = "northstar/preserve-fallen-cedar";
 
 pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],
     g:&GridGeometry,claimed:&mut[bool]){
@@ -31,8 +31,22 @@ fn append_site(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Visual
     }}
     let winter=crate::minnesota::frame_snow_cover(frame,site.map,[origin[0]as f32+w as f32/2.,origin[1]as f32+2.])>=0.5;
     let (west,_,north,_)=g.bounds(l,t);
+    // Use the surrounding forest floor under the trunk, even at the
+    // chart seam. Keep the solid backing for isolated or snowbound plots.
+    let soil = cells.iter().find(|tile| {
+        !winter
+            && tile.source.tileset_id.as_ref() == "johto"
+            && tile.source.metatile_id == 2
+            && tile.source.tile_index == 5
+            && frame.scenery_map_at(tile.column, tile.row) == site.map
+    });
     for y in 0..4{for x in 0..w{
         let (a,b,c,d)=g.bounds(l+x,t+y);
+        if let Some(tile) = soil {
+            let uv = g.uv(tile.column as usize, tile.row as usize);
+            append_top(&mut mesh.textured, [a, b, c, d], base, uv);
+            continue;
+        }
         let f=0.95+0.02*((x*7+y*5)%5)as f32;
         let color=if winter{[0.78*f,0.87*f,0.92*f,1.]}else{[0.22*f,0.36*f,0.15*f,1.]};
         append_solid_quad(&mut mesh.solid,[[a,base,c],[a,base,d],[b,base,d],[b,base,c]],[0.,1.,0.],color);

@@ -227,6 +227,23 @@ impl<'a> Projection<'a> {
         if pier_water(map, tileset, [x, y], block, glyph, source) {
             return;
         }
+        // Keep the small tent doorway on its native sheet so it cannot
+        // be matched as the front wall of a full-size timber house.
+        let tent = tileset == "mn_boundary_safari"
+            && block == crystal_core::northstar::boundary_tents::BOUNDARY_TENT_DOOR
+            && crystal_core::northstar::boundary_tents::campsite(map).is_some_and(|site| {
+                site.origin.map(|value| i32::from(value) / 2) == [x.div_euclid(4), y.div_euclid(4)]
+            });
+        if tent {
+            *source = VisualTileSource {
+                tileset_id: Arc::from(tileset),
+                metatile_id: block,
+                subtile_column: column as u8,
+                subtile_row: row as u8,
+                tile_index: glyph.into(),
+            };
+            return;
+        }
         // The Reading Hall and west bluff stairs pass over one more
         // walkable rock block before returning to the rear sidewalk.
         if map == "MnDuluth"

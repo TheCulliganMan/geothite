@@ -2,6 +2,10 @@ mod fair_paving {
     include!("fair_paving.rs");
 }
 
+mod boundary_tent {
+    include!("boundary_tent.rs");
+}
+
 /// Join only source-authored grass at the same rendered elevation.
 fn connected_grass_neighbors(
     cells: &[&VisualTile],
@@ -268,6 +272,9 @@ fn build_terrain_mesh_internal_with_background(
         origin_x: -grid_width * 0.5,
         origin_z: -grid_height * 0.5,
     };
+    if authored_enabled && let Some(room) = boundary_tent::build(frame, &geometry, &cells) {
+        return Ok(room);
+    }
     let minnesota = crate::minnesota::outdoors(&frame.map_id);
     let notices = if authored_enabled && minnesota {
         outdoor_signs::RidgeNotices::resolve(frame, &cells, &geometry)

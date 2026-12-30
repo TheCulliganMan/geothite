@@ -3,6 +3,7 @@
 //! terrace elevation alongside the notice boards.
 
 mod camp;
+mod palisade;
 
 use std::f32::consts::TAU;
 
@@ -24,7 +25,6 @@ enum Landmark {
     Bench,
     Tent,
     Portage,
-    JackPine,
     Palisade,
     Crag,
     Landing,
@@ -40,7 +40,6 @@ fn landmark(frame: &VisualWorldFrame, tile: &VisualTile) -> Option<Landmark> {
     // of the complete 2x2 wall plots on the original map, even across seams.
     Some(match (map, local.to_array()) {
         ("MnBoundarySafariC00R02", [68, 12]) => Landmark::Portage,
-        ("MnBoundarySafariC00R00", [68, 52]) => Landmark::JackPine,
         ("MnBoundarySafariC01R00", [104, 72]) => Landmark::Palisade,
         ("MnBoundarySafariC01R00", [108, 72]) => Landmark::Crag,
         ("MnBoundarySafariC01R01", [80, 88]) => Landmark::Landing,
@@ -48,8 +47,8 @@ fn landmark(frame: &VisualWorldFrame, tile: &VisualTile) -> Option<Landmark> {
             Landmark::DryingLine
         }
         ("MnBoundaryWaters", [52, 16]) => Landmark::Outfitter,
-        _ if crystal_render_api::minnesota_places::boundary_camp(map)
-            .is_some_and(|(at, _)| local == IVec2::from_array(at) * 2) =>
+        _ if crystal_core::northstar::boundary_tents::campsite(map)
+            .is_some_and(|site| local == IVec2::from_array(site.origin.map(i32::from)) * 2) =>
         {
             Landmark::Tent
         }
@@ -85,7 +84,10 @@ pub(in crate::mesh) fn reserve(
         let bench = source.metatile_id == 0x83
             && source.tileset_id.as_ref() == "mn_boundary_safari"
             && (map == "MnBoundaryWaters" || map.starts_with("MnBoundarySafari"));
-        if !bench
+        let tent = matches!(landmark(frame, tile), Some(Landmark::Tent))
+            && source.tileset_id.as_ref() == "mn_boundary_safari"
+            && source.metatile_id == crystal_core::northstar::boundary_tents::BOUNDARY_TENT_DOOR;
+        if !bench && !tent
             && (source.metatile_id != 5
                 || source.tileset_id.as_ref() != "johto"
                 || landmark(frame, tile).is_none())
@@ -108,7 +110,7 @@ pub(in crate::mesh) fn reserve(
                 || s.metatile_id != source.metatile_id
                 || usize::from(s.subtile_column) != dx
                 || usize::from(s.subtile_row) != dz
-                || s.tile_index != expected
+                || (!tent && s.tile_index != expected)
         }) {
             continue;
         }
@@ -163,7 +165,6 @@ pub(super) fn append(
         Landmark::Bench => model.bench(),
         Landmark::Tent => model.camp(),
         Landmark::Portage => model.portage(),
-        Landmark::JackPine => model.pine(),
         Landmark::Palisade => model.palisade(),
         Landmark::Crag => model.crag(),
         Landmark::Landing => model.rack(false),
@@ -258,6 +259,17 @@ pub(super) fn hearth(
     }
     let end = model.mesh.positions.len();
     crate::city_lights::mark_window(model.mesh, first..end, first, false);
+
+    // A low, blackened Forest Service fire grate. Keep the frame within
+    // the stone ring and let the coals show through the iron bars.
+    let iron = [0.025, 0.029, 0.031];
+    for x in [-0.46, 0.46] {
+        model.stave([x, 0.14, -0.34], [x, 0.14, 0.34], [0.031; 2], iron);
+    }
+    for i in -3..=3 {
+        let z = i as f32 * 0.106;
+        model.stave([-0.47, 0.155, z], [0.47, 0.155, z], [0.019; 2], iron);
+    }
 }
 
 type Paint = [f32; 3];
@@ -267,7 +279,6 @@ const BIRCH: Paint = [0.94, 0.641, 0.29];
 const IVORY: Paint = [1., 0.899, 0.673];
 const OXIDE: Paint = [0.86, 0.068, 0.019];
 const LAKE: Paint = [0.014, 0.339, 0.363];
-const NEEDLES: Paint = [0.022, 0.191, 0.105];
 const GRANITE: Paint = [0.324, 0.261, 0.302];
 const LICHEN: Paint = [0.429, 0.52, 0.151];
 
@@ -284,33 +295,18 @@ struct Model<'a> {
 
 impl Model<'_> {
     fn bench(&mut self) {
-        let snow=self.snow;
-        let mut timber = |center: [f32; 3], size: [f32; 3], color: Paint| {
-            let p = self.origin + Vec3::from_array(center) * self.scale;
-            let half = Vec3::from_array(size) * self.scale * 0.5;
-            let lo = p - half;
-            let hi = p + half;
-            super::super::modeled_interiors::architecture_box(
-                self.mesh,
-                [lo.x, hi.x, lo.y, hi.y, lo.z, hi.z],
-                color,
-            );
-        };
-        for x in [-0.69, 0.69] {
-            timber([x, 0.68, -0.37], [0.15, 1.36, 0.15], BARK);
-            timber([x, 0.23, 0.32], [0.15, 0.46, 0.15], BARK);
-            timber([x, 0.46, 0.08], [0.16, 0.13, 0.82], CEDAR);
-            for y in [0.95, 1.22] {
-                timber([x, y, -0.186], [0.06, 0.06, 0.035], BARK);
-            }
+        // A single weathered log on two rocks. Leave both broken ends
+        // inside the blocked southeast square, away from the path.
+        for x in [-0.64, 0.56] {
+            self.stone([x, 0., 0.05], [0.26, 0.21, 0.32], GRANITE);
         }
-        for (z, light) in [(-0.15, 1.31), (0.12, 1.1), (0.39, 1.49)] {
-            timber([0., 0.58, z], [1.94, 0.12, 0.23], shade(CEDAR, light));
-            if snow {timber([0.,0.655,z],[1.89,0.03,0.20],[0.91,0.96,0.99]);}
-        }
-        timber([0., 0.95, -0.25], [1.86, 0.2, 0.11], CEDAR);
-        timber([0., 1.22, -0.25], [1.94, 0.24, 0.11], shade(CEDAR, 1.45));
-        if snow {timber([0.,1.355,-0.25],[1.89,0.03,0.089],[0.91,0.96,0.99]);}
+        let bark = [0.205, 0.153, 0.103];
+        let sapwood = [0.54, 0.414, 0.263];
+        self.stave([-0.87, 0.38, -0.08], [0.87, 0.37, 0.16], [0.24, 0.19], bark);
+        self.stave([-0.88, 0.38, -0.08], [0.88, 0.37, 0.16], [0.17, 0.13], sapwood);
+        let top = if self.snow { [0.91, 0.96, 0.99] } else { sapwood };
+        self.stave([-0.77, 0.59, -0.08], [0.76, 0.54, 0.13], [0.056, 0.047], top);
+        self.stave([0.37, 0.44, -0.04], [0.48, 0.63, -0.17], [0.09, 0.054], bark);
     }
 
     fn face(&mut self, corners: [Vec3; 4], [r, g, b]: Paint) {
@@ -503,110 +499,6 @@ impl Model<'_> {
         }
         self.flowers(1.26, 1.15, [0.46, 0.18, 0.96]);
         self.flowers(-0.33, 1.43, IVORY);
-    }
-
-    fn crown(&mut self, [x, y, z]: [f32; 3], radius: f32, h: f32) {
-        self.mass(
-            &[
-                [x, y, z, radius * 0.41, radius * 0.49],
-                [x, y + h * 0.20, z, radius, radius * 0.79],
-                [
-                    x + radius * 0.20,
-                    y + h * 0.72,
-                    z,
-                    radius * 0.64,
-                    radius * 0.57,
-                ],
-                [x + radius * 0.35, y + h, z, 0.052, 0.048],
-            ],
-            NEEDLES,
-        );
-        if self.snow {
-            // Same Jack Pine branch tier, original needles still visible
-            // below the gentle snow saddle. Cap is inside its exact crown.
-            self.mass(&[
-                [x+radius*0.15,y+h*0.57,z,radius*0.70,radius*0.57],
-                [x+radius*0.2,y+h*0.73,z,radius*0.59,radius*0.53],
-                [x+radius*0.35,y+h+0.025,z,0.047,0.043],
-            ],[0.81,0.90,0.96]);
-        }
-    }
-
-    fn pine(&mut self) {
-        self.stone([-0.3, 0., 0.], [1.49, 1.34, 1.25], GRANITE);
-        self.stone([0.99, 0., 0.9], [0.82, 0.71, 0.67], LICHEN);
-        let trunk = [
-            [-0.66, 0.54, 0.],
-            [-0.93, 2.24, 0.12],
-            [-0.17, 3.64, 0.],
-            [-0.28, 4.68, -0.21],
-            [0.47, 6.16, -0.13],
-            [0.39, 6.85, 0.],
-        ];
-        for (i, pair) in trunk.windows(2).enumerate() {
-            let r = 0.233 - 0.031 * i as f32;
-            self.stave(pair[0], pair[1], [r, r - 0.012], CEDAR);
-        }
-        for (joint, tip, radius) in [
-            (1, [0.98, 2.84, 0.32], 0.91),
-            (2, [-1.14, 3.92, -0.14], 0.72),
-            (2, [0.48, 4.16, 0.86], 0.88),
-            (3, [0.87, 4.85, -0.45], 1.03),
-            (3, [-0.62, 5.32, -0.18], 0.97),
-            (4, [0.88, 5.98, 0.19], 0.94),
-            (4, [0.05, 6.60, 0.], 0.72),
-        ] {
-            self.stave(trunk[joint], tip, [0.112, 0.05], BARK);
-            self.crown(tip, radius, 1.11);
-        }
-        self.stave(trunk[1], [-1.66, 3.04, -0.42], [0.09, 0.025], BIRCH);
-        self.flowers(-1.17, 1.17, [0.99, 0.58, 0.10]);
-    }
-
-    // Sheared granite masses with pink feldspar, quartz ribbons and lichen.
-    fn palisade(&mut self) {
-        for ([x, z], w, h, color) in [
-            ([-0.75, -0.37], 1.17, 4.96, [0.53, 0.286, 0.26]),
-            ([0.86, -0.46], 1.06, 6.09, GRANITE),
-            ([0.24, 0.76], 1.21, 3.29, [0.42, 0.33, 0.315]),
-            ([-1.27, 0.96], 0.69, 1.84, GRANITE),
-        ] {
-            self.mass(
-                &[
-                    [x, 0., z, w, w * 0.89],
-                    [x, h * 0.49, z, w * 0.93, w * 0.79],
-                    [x - 0.12, h * 0.67, z, w * 0.83, w * 0.77],
-                    [x - 0.17, h, z, w * 0.78, w * 0.6],
-                ],
-                color,
-            );
-            self.mass(
-                &[
-                    [x - 0.07, h * 0.60, z, w * 0.91, w * 0.81],
-                    [x - 0.10, h * 0.636, z, w * 0.89, w * 0.80],
-                ],
-                [0.85, 0.71, 0.612],
-            );
-            if self.snow {
-                // The high flat ledge is a separate, precise upper surface.
-                // Leave its pink feldspar face and quartz ribbon uncovered.
-                self.mass(&[
-                    [x-0.17,h,z,w*0.73,w*0.56],
-                    [x-0.19,h+0.035,z,w*0.70,w*0.54],
-                ],[0.88,0.94,0.98]);
-            }
-            self.stone([x - 0.24, h - 0.03, z], [w * 0.46, 0.126, w * 0.43], LICHEN);
-        }
-        self.flowers(1.34, 1.34, [0.98, 0.21, 0.17]);
-    }
-
-    fn crag(&mut self) {
-        self.stone([-0.16, 0., -0.08], [1.76, 3.23, 1.72], GRANITE);
-        self.stone([0.89, 0., 0.99], [1.04, 1.09, 0.83], [0.555, 0.311, 0.269]);
-        self.stave([-0.43, 2.56, 0.], [0.53, 4.81, 0.], [0.14, 0.064], BARK);
-        self.crown([0., 3.66, 0.], 1.23, 1.09);
-        self.crown([0.48, 4.42, 0.], 0.88, 1.55);
-        self.flowers(-1.15, 1.25, [0.97, 0.45, 0.07]);
     }
 
     // Sweep the gunwales upward at the stems. The open hull has a pale
@@ -839,8 +731,8 @@ mod tests {
         }
     }
     #[test]
-    fn native_boundary_jack_pine_and_stored_canoe_preserve_exact_plots_when_snowing(){
-        for (map,x,y) in [("MnBoundarySafariC00R00",34,26),("MnBoundarySafariC01R01",40,44),("MnBoundaryWaters",26,8)] {
+    fn native_boundary_stored_canoe_preserves_exact_plots_when_snowing(){
+        for (map,x,y) in [("MnBoundarySafariC01R01",40,44),("MnBoundaryWaters",26,8)] {
             let mut view=plot(map,x,y);view.snow_ground=Some(false);let clear=scene(&view);
             view.snow_ground=Some(true);let snow=scene(&view);
             assert_eq!(clear.authored_cells,snow.authored_cells);
@@ -857,7 +749,6 @@ mod tests {
     fn boundary_landmarks_stay_on_their_plot_and_fade_together() {
         for (map, x, y) in [
             ("MnBoundarySafariC00R02", 34, 6),
-            ("MnBoundarySafariC00R00", 34, 26),
             ("MnBoundarySafariC01R00", 52, 36),
             ("MnBoundarySafariC01R00", 54, 36),
             ("MnBoundarySafariC01R01", 40, 44),

@@ -31,6 +31,33 @@ const CATSPAW: Strokes = [
     b"................................",
 ];
 
+// Some open-water blocks carry a two-glyph crest on a second blue
+// palette. Bind both halves to the same lake, leaving reeds, lilies,
+// fish and shoreline drawings on their own sheets.
+pub(in crate::bevy_shell::minnesota_field_ink) fn water_glyph(
+    source: &ResolvedRenderSource<'_>,
+    layout: &[u8],
+    block: u16,
+    [x, y]: [i32; 2],
+    glyph: u8,
+) -> bool {
+    if glyph == super::GLYPH {
+        return true;
+    }
+    if !matches!(glyph, 0xe4..=0xe7)
+        || source.tileset.palette_map.get(usize::from(glyph)) != Some(&11)
+    {
+        return false;
+    }
+    let col = x.rem_euclid(4) as usize;
+    let back = usize::from(glyph % 2 == 0);
+    if col < back || col - back >= 3 {
+        return false;
+    }
+    let left = usize::from(block) * 16 + y.rem_euclid(4) as usize * 4 + col - back;
+    layout.get(left..left + 2) == Some(&[glyph | 1, glyph & !1])
+}
+
 pub(in crate::bevy_shell::minnesota_field_ink) fn surface(
     source: &ResolvedRenderSource<'_>,
     layout: &[u8],
@@ -60,7 +87,8 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn surface(
             && let Some(block) = field.block(col, north)
         {
             let start = usize::from(block) * 16;
-            let trees = layout
+            let trees = field.cell(col, north - 2) == Some("WALL")
+                && layout
                 .get(start..start + 16)
                 .is_some_and(|art| boundary::recipe(block, art))
                 && crate::bevy_shell::tileset_collision_tokens(source.tileset, block)
@@ -73,18 +101,23 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn surface(
     // Diffuse blue sky over the long eastern reaches, softer green water
     // on the bog and reed side. Low-contrast bands span the chart joins.
     let sky = northern_floor::contour(u, v, 21, 13, 73) as i32;
-    let tint = (sky - 128) / 18;
+    let tint = (sky - 128) / 14;
+    // Cedar shadows soften the right angles of the native collision grid.
+    let shade = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, -1), (-1, -1)]
+        .into_iter()
+        .filter(|&(dx, dy)| field.cell(col + dx, row + dy) == Some("WALL"))
+        .count() as i32;
     let marsh = if map == "MnBoundaryWaters" {
         (v - 44).clamp(0, 24)
     } else {
         (v - 120).clamp(0, 48) * (144 - u).clamp(0, 48) / 96
     };
     let blue = [
-        (49 + tint) as u8,
-        (113 + tint + marsh / 4) as u8,
-        (155 + tint - marsh) as u8,
+        (48 + tint - shade * 2) as u8,
+        (108 + tint + marsh / 4 - shade * 3) as u8,
+        (151 + tint - marsh - shade * 5) as u8,
     ];
-    let palette = light.illuminate([[169, 209, 216], [97, 157, 179], blue, [32, 77, 94]]);
+    let palette = light.illuminate([[169, 209, 216], [97, 157, 179], blue, [34, 78, 93]]);
     (wave, palette)
 }
 
@@ -92,13 +125,13 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn surface(
 // branches and wind-bent tips. Gaps admit the animated sky lines.
 fn silhouette(left: i32, distance: i32, bank: i32, trees: bool) -> u64 {
     let seed = landscape::variation(left.div_euclid(16), bank);
-    let height = if trees { 18 + (seed % 12) as i32 } else { 7 + (seed % 5) as i32 };
+    let height = if trees { 13 + (seed % 16) as i32 } else { 6 + (seed % 5) as i32 };
     let lean = (seed / 12 % 7) as i32 - 3;
     let mut mask = 0;
     for y in 0..8 {
         let d = distance + y;
-        let ripple = landscape::variation(bank, d);
-        if d >= height || d > 4 && ripple % 7 == 0 {
+        let ripple = landscape::variation(bank + left.div_euclid(32), d);
+        if d >= height || d > 3 && ripple % 5 == 0 {
             continue;
         }
         let shift = (ripple % 5) as i32 - 2 + lean * d / height;

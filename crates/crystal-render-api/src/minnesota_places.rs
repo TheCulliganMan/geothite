@@ -10,17 +10,6 @@ mod survey;
 pub use landmarks::{Inlay, inlay};
 pub use survey::{Survey, survey};
 
-/// Northwest walking square and native forest block for each Boundary Waters tent.
-/// The plot replaces one solid two-by-two stand next to an existing clearing.
-pub fn boundary_camp(map: &str) -> Option<([i32; 2], u16)> {
-    Some(match map {
-        "MnBoundaryWaters" => ([84, 22], 0xd6),
-        "MnBoundarySafariC00R00" => ([28, 30], 0xd5),
-        "MnBoundarySafariC01R02" => ([32, 4], 0x91),
-        _ => return None,
-    })
-}
-
 /// A flat drawing on a room floor, path, or water surface.
 #[derive(Clone, Copy, Debug)]
 pub struct Print {

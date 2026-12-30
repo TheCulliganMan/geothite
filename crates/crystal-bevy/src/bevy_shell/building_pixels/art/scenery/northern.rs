@@ -63,6 +63,14 @@ impl Sprite {
 
     pub(super) fn granite(&mut self, seed: i32) {
         let (w, h) = (self.w, self.h);
+        if (w, h) == (64, 32) {
+            self.shelf(17, 26, 16, 22, seed);
+            self.shelf(42, 27, 19, 16, seed + 5);
+            self.shelf(24, 30, 15, 9, seed + 8);
+            self.greenery(8, 25, 1);
+            self.greenery(48, 28, 1);
+            return;
+        }
         let c = w / 2;
         let pine = if seed % 3 == 0 { w / 3 } else { w * 2 / 3 };
         self.shelf(c, h - 7, c - 2, h / 3 + 9, seed);

@@ -6,6 +6,7 @@ use super::plots::{Kind, Plot, facade_seed};
 
 mod backdrop;
 mod boundary_center;
+mod boundary_cabin;
 mod capitol;
 mod details;
 mod detroit_gate;
@@ -201,7 +202,11 @@ fn render(
         sprite.street();
     }
     let detroit_gate=detroit_gate::applies(plot,street);
-    if detroit_gate {
+    let cabin = (plot.x, plot.y, w, h, plot.door) == (12, 10, 64, 48, 24)
+        && street.is_some_and(|s| s.map.map_name == "MnBoundarySafariC01R01");
+    if cabin {
+        sprite.boundary_cabin();
+    } else if detroit_gate {
         sprite.detroit_underpass();
     } else if matches!(
         plot.kind,
@@ -295,8 +300,9 @@ fn render(
     }
     if street.is_some()
         && !detroit_gate
+        && !cabin
         && plot.height * 8 == h
-        && !matches!(plot.kind, Beacon | OreCarrier | Manor)
+        && !matches!(plot.kind, Beacon | OreCarrier | Manor | Tent)
         && (plot.door >= 0 || matches!(plot.kind, Pavilion | House | Lodge | Hall))
     {
         sprite.wall_plantings(plot);

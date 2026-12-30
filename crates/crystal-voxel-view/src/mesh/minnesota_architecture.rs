@@ -27,6 +27,7 @@ pub(super) mod dwellings;
 mod elevation;
 mod fronts;
 mod homes;
+mod island_cabin;
 mod marais;
 mod mill_benches;
 mod north_bays;
@@ -1377,6 +1378,15 @@ fn build(
     paintings: &mut northstar::Paintings,
     local_snow: bool,
 ) {
+    if owner == "MnBoundarySafariC01R01"
+        && door == [7, 7]
+        && site.style == Timber
+        && (site.width, site.height, site.door) == (8, 6, 2)
+        && !site.double
+    {
+        island_cabin::append(mesh, grid, site, paintings, local_snow);
+        return;
+    }
     if street_model::append(mesh, grid, owner, door, site, paintings, local_snow) {
         return;
     }

@@ -2,6 +2,7 @@
 //! so the selected regional design and the source bitmap have separate caches.
 
 mod berry_tree;
+mod camp_stone;
 mod civilian_wardrobe;
 mod legends;
 mod link_staff;
@@ -40,6 +41,7 @@ pub(super) fn family_skin(trainer: &RuntimeTrainerSnapshot) -> Skin {
 #[derive(Clone, Copy)]
 pub(super) enum Look<'a> {
     Berry(BerryTree),
+    CampStone(camp_stone::Stone),
     LinkStaff(&'static Design),
     Person { design: &'a Design, skin: Option<Skin> },
     Pickup,
@@ -80,6 +82,9 @@ impl<'a> Look<'a> {
         }
         if let Some(sheet) = legends::Sheet::for_actor(map, object) {
             return Some(Self::Legend(sheet));
+        }
+        if let Some(stone) = camp_stone::Stone::for_actor(map, object) {
+            return Some(Self::CampStone(stone));
         }
         // Scripted choices and decorations also use the ball sheet.
         if map.starts_with("Mn")
@@ -158,6 +163,7 @@ pub(super) struct Cache {
     characters: HashMap<(&'static str, Option<Skin>), Character>,
     pickups: HashMap<String, SpriteArt>,
     trees: HashMap<(BerryTree, String), SpriteArt>,
+    stones: HashMap<(camp_stone::Stone, String), SpriteArt>,
     legends: HashMap<legends::Sheet, SpriteArt>,
 }
 
@@ -292,6 +298,20 @@ pub(super) fn art<'a>(
         let views = tileset.northstar_field.trees
             .entry((tree, time.to_owned()))
             .or_insert_with(|| berry_tree::art(tree, time, images));
+        return Some(Art { views, strides: None });
+    }
+    if let Some(Look::CampStone(stone)) = look
+        && bitmap == "rock"
+        && tileset.northstar_field.original(root, bitmap)
+    {
+        let clock = super::normalize_tileset_time_of_day(time);
+        let views = match tileset.northstar_field.stones.entry((stone, clock)) {
+            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                let art = stone.art(root, &entry.key().1, images)?;
+                entry.insert(art)
+            }
+        };
         return Some(Art { views, strides: None });
     }
     if let Some(Look::Legend(sheet)) = look
@@ -480,6 +500,7 @@ fn shared_sheet(bitmap: &str) -> Option<u64> {
         "pokefan_f" => 0x8060106346b28566,
         "pokefan_m" => 0x352c435d724b0805,
         "receptionist" => 0xa0a4711b626fa316,
+        "rock" => 0x784242b4671cc53e,
         "rocker" => 0xe7424d813ff50a71,
         "rocket" => 0x0eb80d0ff103c132,
         "sailor" => 0x104647940d96c7ea,

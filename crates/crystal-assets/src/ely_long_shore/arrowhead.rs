@@ -292,6 +292,8 @@ impl GameDataSet {
             refresh_event_section(&mut room);
             publish(self, &room)?;
         }
-        self.install_arrowhead_caches()
+        self.install_arrowhead_caches()?;
+        // The basecamp tent sits on the newly appended eastern island.
+        self.materialize_boundary_tents()
     }
 }

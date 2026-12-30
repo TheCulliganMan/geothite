@@ -54,6 +54,7 @@ mod regional_grass;
 mod regional_crop;
 mod regional_gravel;
 mod boundary_rock_faces;
+mod preserve_floor;
 mod basin_cliff;
 mod route20_islands;
 mod bridge_approaches;
@@ -430,6 +431,7 @@ pub(super) struct Sheet<'a> {
     regional_crop: Option<regional_crop::Art<'a>>,
     regional_gravel: Option<regional_gravel::Art<'a>>,
     boundary_rock_faces: Option<boundary_rock_faces::Art<'a>>,
+    preserve: Option<preserve_floor::Floor>,
     basin_cliff: Option<basin_cliff::Art<'a>>,
     shore_terrace: Option<shore_terrace::Art<'a>>,
     rapids_quay: Option<rapids_quay::Art<'a>>,
@@ -458,6 +460,7 @@ impl<'a> Sheet<'a> {
             garden: None,
             mankato: None,
             woods: None,
+            preserve: None,
             snow: false,
             ground_ink: Vec::new(),
             landscape: None,
@@ -586,6 +589,9 @@ pub(super) fn sheet<'a>(
     classic.bridge_approaches = bridge_approaches::Art::new(source, layout, tiles, ground);
     classic.regional_flowers = regional_flowers::Art::new(source, layout, tiles, ground);
     classic.north_civic = north_civic::Art::new(source, layout, &classic.tiles, classic.snow);
+    classic.preserve = classic.meadow.and_then(|index| {
+        preserve_floor::Floor::new(source, ground, &classic.tiles[index])
+    });
     classic
 }
 
@@ -922,12 +928,14 @@ pub(super) fn seasonal_water_paint<'a>(
             frame.palette = winter_rock(source.art_key.time_of_day.as_str());
             return Some(Paint { slot, fill: Fill::Tile });
         }
+        // The rocks on a bar are painted over the surrounding lake.
         if !phase.frozen()
-            && raw == "WATER"
-            && glyph == lake::GLYPH
+            && (raw == "WATER"
+                || (raw == "BUOY" && matches!(block, 0x34 | 0x3a) && glyph == lake::GLYPH))
             && frame.priority_from_row.is_none()
             && source.tileset.tileset_id == "mn_boundary_safari"
             && (name == "MnBoundaryWaters" || name.starts_with("MnBoundarySafariC"))
+            && lake::boundary::water_glyph(source, layout, block, position, glyph)
             && let Some(light) = landscape::Light::for_time(&source.art_key.time_of_day)
         {
             let (wave, palette) = lake::boundary::surface(source, layout, position, light);
@@ -1025,7 +1033,10 @@ impl Sheet<'_> {
         animated: bool,
         frame: &mut BattleTransitionTile,
     ) -> Option<Paint<'_>> {
-        let painted=self.place_native(slot,glyph,block,position,animated,frame);
+        let mut painted = self.place_native(slot, glyph, block, position, animated, frame);
+        if let (Some(floor), Some(paint)) = (&self.preserve, &mut painted) {
+            floor.finish(position, glyph, frame, paint);
+        }
         // The round exposed post can legitimately have a separate meadow
         // underlay; preserve that underlay while replacing only its wood ink.
         if !animated && matches!(painted,None|Some(Paint{fill:Fill::Tile|Fill::Meadow(..),..}))

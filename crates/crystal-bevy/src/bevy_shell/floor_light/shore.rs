@@ -314,7 +314,9 @@ impl Bank<'_> {
             };
             *color = if !edge.side && !edge.end {
                 // Convex land corner. Continue the fringe around the tip.
-                match u * u + v * v {
+                let radius = if self.shield && !self.snow { 4 } else { 1 };
+                match (u * u + v * v) / radius {
+                    0 if radius > 1 => self.ramp[1],
                     0..=2 => self.ramp[2],
                     3..=6 => mix(water, self.ramp[3], 7),
                     _ => water,
@@ -346,7 +348,15 @@ impl Bank<'_> {
             const LEDGE: [usize; 24] = [
                 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 5, 3, 2, 4, 4, 4, 5, 5, 4, 4, 3, 2, 2, 3,
             ];
-            LEDGE[along.rem_euclid(72) as usize / 3]
+            let apron = [0, 0, 1, 2, 3, 3, 2, 1, 0, 0, 0, 1, 2, 1, 0, 0];
+            let run = along.rem_euclid(128) as usize / 8;
+            (LEDGE[along.rem_euclid(72) as usize / 3] + apron[run]).min(7)
+        } else if self.shield && !self.snow {
+            // A worn sandy notch opens between two broad slabs.
+            const NOTCH: [usize; 21] = [
+                1, 1, 2, 2, 3, 3, 4, 5, 5, 4, 3, 2, 3, 3, 2, 1, 1, 2, 3, 2, 1,
+            ];
+            NOTCH[along.rem_euclid(63) as usize / 3]
         } else {
             (if raised { 3 } else { 1 }) + roll[phase / 2]
         };
@@ -377,6 +387,14 @@ impl Bank<'_> {
         }
         if d < width {
             if !raised {
+                if self.shield && !self.snow {
+                    if d + 1 == width {
+                        return mix(ramp[3], water, 7);
+                    }
+                    let seam = (along + d as i32).rem_euclid(13);
+                    let gravel = mix(ramp[usize::from(seam > 2)], stone, 4);
+                    return mix(gravel, water, if seam == 0 { 9 } else { 3 });
+                }
                 return mix(mix(ramp[1], stone, 6), water, 4);
             }
             if self.snow && d == 0 {

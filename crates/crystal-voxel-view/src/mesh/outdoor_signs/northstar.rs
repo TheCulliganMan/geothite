@@ -51,7 +51,10 @@ impl Board {
             relief,
             number,
             snow: minnesota::frame_snow_cover(view, owner, point),
-            early_wood: super::early_wood_site(owner, at.to_array(), binding),
+            // Keep the native inscription on plain wood in canoe country.
+            early_wood: owner.starts_with("MnBoundarySafariC")
+                || matches!(owner, "MnBoundaryWaters" | "MnPreservePineEntry")
+                || super::early_wood_site(owner, at.to_array(), binding),
             headwaters: owner == "MnLakeItasca"
                 && at.to_array() == [38, 42]
                 && binding.block == 0x78
