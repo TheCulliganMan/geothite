@@ -16,6 +16,16 @@ fn course(s: &VisualTileSource) -> bool {
         && matches!(s.tile_index, 0x15 | 0x17 | 0x25..=0x27 | 0x0b)
 }
 
+pub(super) fn survey_dust(map: &str, s: &VisualTileSource) -> bool {
+    s.tileset_id.as_ref() == "cave"
+        && lower_passage::mapped(map)
+        && s.subtile_column < 4
+        && s.subtile_row < 4
+        && lower_passage::dust(s.metatile_id).is_some_and(|tiles| {
+            tiles[usize::from(4 * s.subtile_row + s.subtile_column)] == s.tile_index
+        })
+}
+
 /// Private sheets leave some floor cells in the live atlas between
 /// instruments. Only finish the stone, rail beds and plain ledge faces.
 pub(super) fn mineral_surface(map: &str, s: &VisualTileSource) -> bool {
@@ -27,12 +37,7 @@ pub(super) fn mineral_surface(map: &str, s: &VisualTileSource) -> bool {
                 && s.subtile_column < 2
                 && s.tile_index == 0x50 + u16::from(s.subtile_row - 2) * 2
                     + u16::from(s.subtile_column);
-            course(s) || gravel(map, s) || inscription || (lower_passage::mapped(map)
-                && s.subtile_column < 4
-                && s.subtile_row < 4
-                && lower_passage::dust(s.metatile_id).is_some_and(|tiles| {
-                    tiles[usize::from(4 * s.subtile_row + s.subtile_column)] == s.tile_index
-                }))
+            course(s) || gravel(map, s) || inscription || survey_dust(map, s)
         }
         "mn_iron_haulage_rock"
             if crystal_render_api::minnesota_places::haulage::fitting(
@@ -271,6 +276,13 @@ pub(super) fn resolve(
     for (i, cell) in cells.iter().enumerate() {
         let s = &cell.source;
         if s.tileset_id.as_ref() != "cave" {
+            continue;
+        }
+        // On a survey drawing a single light fleck shares glyph $01 with
+        // a six-pixel shelf. All sixteen cells of the drawing support
+        // the tramway and the survey pins on the same level.
+        if survey_dust(map, s) {
+            shapes[i] = CellShape::Flat;
             continue;
         }
         if gravel(map, s) {

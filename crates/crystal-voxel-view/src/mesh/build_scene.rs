@@ -885,6 +885,7 @@ fn build_terrain_mesh_internal_with_background(
         .iter()
         .zip(&source_shapes)
         .map(|(tile, shape)| match shape {
+            CellShape::Flat if northstar_terrain::survey_dust(&frame.map_id, &tile.source) => 0.,
             _ if crate::dance_theater::shape(frame.map_id.as_ref(), &tile.source).is_some() => {
                 shape.surface_height(frame.tile_size.y)
             }
