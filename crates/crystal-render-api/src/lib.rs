@@ -347,11 +347,11 @@ pub struct VisualFieldSpeech {
 pub struct VisualCompanion {
     /// Grounded actor published in the same frame as the trainer.
     pub actor: VisualActor,
-    /// Idle action while the actor is on the trail or finishing a hop.
+    /// Idle action or a leap across a ledge, including its recovery.
     pub hop: Option<VisualCompanionHop>,
 }
 
-/// One partner action sampled on the existing field sprite clock.
+/// One partner action, with phase measured from takeoff to landing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VisualCompanionHop {
     /// Takeoff is zero, landing is one. The quarter beats on either side
@@ -359,6 +359,9 @@ pub struct VisualCompanionHop {
     pub phase: f32,
     /// Height at midflight in world pixels. Digging travels below ground.
     pub peak: f32,
+    /// Directed displacement from lip to landing in field pixels. Present
+    /// only for a ledge leap, including its anticipation and recovery.
+    pub ledge_span: Option<Vec2>,
 }
 
 impl VisualCompanionHop {

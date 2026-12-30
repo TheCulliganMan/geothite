@@ -178,6 +178,13 @@ extend over the next 165 ms. The shoes stay on their existing paths
 through that movement. Look for the chest to tip slightly forward as
 the legs compress while the eyes stay on the path.
 
+In 3D the walking partner comes up to the lip and waits until the trainer
+clears the landing. Sample the ground at both ends of the leap. The wall
+in between cannot support a paw or trigger a swimming pose. A runner
+gathers its paws in flight and reaches forward before touchdown. If the
+trainer has already turned, the partner catches up around the same corner.
+Stopping just past the landing lets the partner finish the jump and rest.
+
 For a field close-up, use the native `new_bark_3d` location review with
 `--partner` and two steps across open floor. Set
 `CRYSTAL_RENDER_TEST_PARTY_SPECIES=TRAILPUP` and choose `gather`,

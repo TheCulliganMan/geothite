@@ -1,6 +1,8 @@
 //! The walking partner retraces the trainer's last square of travel. All
 //! history belongs to the renderer, outside map objects and scripted escorts.
 
+mod ledge;
+
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -42,6 +44,7 @@ pub(super) struct Companion {}
 #[derive(Default)]
 pub(super) struct State {
     trail: Trail,
+    crossing: Option<ledge::Crossing>,
     lead: Option<Lead>,
     #[cfg(feature = "voxel-view")]
     airborne: Option<Hop>,
@@ -305,6 +308,11 @@ impl Trail {
             self.last_origin = None;
             return Some(pose);
         }
+        let moving = self.extend(point, from);
+        self.behind(1., moving)
+    }
+
+    fn extend(&mut self, point: Vec2, from: Option<TilePosition>) -> bool {
         self.resting = None;
         // Include the exact committed corner when the display skipped the
         // landing frame between two consecutive grid steps.
@@ -315,11 +323,12 @@ impl Trail {
             self.record(start);
         }
         self.last_origin = from;
-        let moving = self.record(point) || from.is_some();
+        self.record(point) || from.is_some()
+    }
 
+    fn behind(&mut self, mut behind: f32, moving: bool) -> Option<Pose> {
         // Walk the polyline backwards. A right-angle turn therefore happens
         // at the square the trainer turned on, even at fractional 3D speeds.
-        let mut behind = 1.;
         for end in (1..self.points.len()).rev() {
             let delta = self.points[end] - self.points[end - 1];
             let length = delta.length();
@@ -400,6 +409,7 @@ impl Hop {
                 return (next.peak > 0.).then_some(VisualCompanionHop {
                     phase,
                     peak: STEP * next.peak,
+                    ledge_span: None,
                 });
             }
             // The first sprite beat spans 110 ms. Arriving near its end
@@ -418,7 +428,7 @@ impl Hop {
         }
         let elapsed = (now + Self::DURATION_MS).saturating_sub(hop.landing_ms);
         let phase = elapsed as f32 / Self::DURATION_MS as f32;
-        Some(VisualCompanionHop { phase, peak: STEP * hop.peak })
+        Some(VisualCompanionHop { phase, peak: STEP * hop.peak, ledge_span: None })
     }
 }
 
@@ -490,7 +500,12 @@ fn presence(on_foot: bool, field_visible: bool, exclusive: bool) -> Presence {
     }
 }
 
-fn field_presence(shell: &BevyRuntimeShell, view: &RenderedViewport, arriving: bool) -> Presence {
+fn field_presence(
+    shell: &BevyRuntimeShell,
+    view: &RenderedViewport,
+    arriving: bool,
+    follow_ledge: bool,
+) -> Presence {
     let world = shell.shell.session().overworld();
     let snapshot = shell.cached_snapshot.as_ref().map(|(_, snapshot)| snapshot);
     let on_foot = world.map.name.starts_with("Mn")
@@ -500,7 +515,7 @@ fn field_presence(shell: &BevyRuntimeShell, view: &RenderedViewport, arriving: b
         && shell.visible_player_sprite_y_offset == 0
         && shell.pending_overworld_warp_scene.is_none()
         && shell.player_canoe_shore_step.is_none()
-        && shell.visible_ledge_jump.is_none()
+        && (shell.visible_ledge_jump.is_none() || follow_ledge)
         && shell.visible_fly_animation.is_none()
         && shell.visible_blackout_phase.is_none()
         && shell.visible_continue_screen.is_none()
@@ -565,7 +580,15 @@ impl Scene<'_, '_> {
             .as_ref()
             .filter(|crossing| crossing.step.destination.map_name == *map);
         let arriving = crossing.is_some_and(|crossing| crossing.at_landing(world.player.tile));
-        let policy = field_presence(shell, view, arriving);
+        let reduced = super::northstar_opening::prefers_reduced_motion();
+        #[cfg(feature = "voxel-view")]
+        let follow_ledge = !reduced && self.settings.as_ref().is_some_and(|s| s.enabled);
+        #[cfg(not(feature = "voxel-view"))]
+        let follow_ledge = false;
+        let policy = field_presence(shell, view, arriving, follow_ledge);
+        if !follow_ledge || state.trail.map != *map || policy == Presence::Reset {
+            state.crossing = None;
+        }
         if policy == Presence::Reset {
             state.trail.reset();
             return None;
@@ -590,7 +613,10 @@ impl Scene<'_, '_> {
         let offset = shell.natural_movement.displacement(map, world.player.tile);
         let from = shell.player_walk_from.filter(|_| shell.player_walk_frame_ticks > 0);
         let target = position(world.player.tile);
-        let here = from.map_or(target, |start| {
+        let jump = shell.visible_ledge_jump;
+        let here = if let Some(step) = jump {
+            position(step.from).lerp(position(step.to), f32::from(step.frame) / 16.)
+        } else if let Some(start) = from {
             let progress = visible_movement_progress_with_subframe(
                 shell.player_walk_frame_ticks,
                 shell.player_walk_total_ticks,
@@ -598,22 +624,29 @@ impl Scene<'_, '_> {
                     .as_ref()
                     .map_or(0., |timer| timer.presentation_subframe()),
             );
-            position(start).lerp(target, progress)
-        }) + offset / STEP;
-        let mut pose = state.trail.follow(here, from)?;
-        let tile = tile_at(pose.point);
+            position(start).lerp(target, progress) + offset / STEP
+        } else {
+            target + offset / STEP
+        };
+        let mut pose = state.follow(here, from, jump, self.time.delta_secs())?;
+        // Only the two supports are walkable. Never sample the middle
+        // of an authorized jump as a new standing tile.
+        let support = state.crossing.as_ref().and_then(ledge::Crossing::landing);
+        let tile = tile_at(support.unwrap_or(pose.point));
         let traversal = MovementMode::Normal.traversal_state();
         // A trainer can stop at the boundary with the partner still on the
         // previous route. Use the exact live blocks from before the step.
         let permission = sample_collision(&world.map, &world.tileset, tile)
             .map(|cell| cell.permission)
             .or_else(|| state.trail.previous.as_ref()?.permission(crossing?, tile))?;
-        let center = trainer.translation.truncate() + offset + (pose.point - here) * STEP;
+        let center = trainer.translation.truncate() + offset + (pose.point - here) * STEP
+            - Vec2::Y * super::visible_ledge_jump_y_offset(jump);
+        let contact = center + (support.unwrap_or(pose.point) - pose.point) * STEP;
         if is_warp_permission(permission)
             || !is_permission_passable(permission, direction(pose.facing), traversal)
             || self.objects.iter().any(|(actor, visibility)| {
                 *visibility != Visibility::Hidden
-                    && actor.translation.truncate().distance(center) < STEP * 0.65
+                    && actor.translation.truncate().distance(contact) < STEP * 0.65
             })
         {
             return None;
@@ -643,8 +676,7 @@ impl Scene<'_, '_> {
                 shell.natural_movement.gait(map, world.player.tile),
                 None | Some(VisualGroundGait::Standing)
             );
-        let reduced = super::northstar_opening::prefers_reduced_motion();
-        let hop = if resting && !reduced {
+        let hop = if resting && !reduced && state.crossing.as_ref().is_none_or(ledge::Crossing::settled) {
             idle(&mut pose, here, mon, shell, map, now)
         } else {
             None
@@ -668,6 +700,9 @@ impl Scene<'_, '_> {
             hop: if reduced {
                 state.airborne = None;
                 None
+            } else if let Some(leap) = state.crossing.as_ref().and_then(ledge::Crossing::cue) {
+                state.airborne = None;
+                Some(leap)
             } else {
                 let previous = self.time.elapsed().saturating_sub(self.time.delta());
                 Hop::flight(&mut state.airborne, hop, previous.as_millis() as u64, now)

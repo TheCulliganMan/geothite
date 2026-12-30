@@ -1,4 +1,4 @@
-//! A short weight shift around a partner's idle hop. The field owns the
+//! A short weight shift around a partner's hop. The field owns the
 //! trajectory. This layer only changes the joints relative to that path.
 
 use bevy::prelude::{Quat, Transform, Vec3};

@@ -603,7 +603,7 @@ impl WorldPokemonSkin {
             joint_offsets,
         };
         if rig.studio.is_some() {
-            skin.sample(swimming, 0.);
+            skin.sample(swimming, 0., 0.);
         }
         skin.place(swimming);
         let bounds = if npc && rig.species == crate::species_rig::Species::Butterfree {
@@ -631,22 +631,12 @@ impl WorldPokemonSkin {
         skin
     }
 
-    fn sample(&mut self, swimming: bool, phase: f32) {
+    fn sample(&mut self, swimming: bool, phase: f32, walk: f32) {
         use crate::species_rig::{Clip, Playback};
         if swimming {
-            self.rig.sample_swimming(
-                self.seconds,
-                phase,
-                self.motion.walk_weight,
-                &mut self.pose,
-            );
+            self.rig.sample_swimming(self.seconds, phase, walk, &mut self.pose);
         } else if self.joint_offsets.is_empty() {
-            self.rig.sample_locomotion(
-                self.seconds,
-                phase,
-                self.motion.walk_weight,
-                &mut self.pose,
-            );
+            self.rig.sample_locomotion(self.seconds, phase, walk, &mut self.pose);
         } else {
             self.rig
                 .sample_into(Clip::Idle, self.seconds, Playback::Loop, &mut self.pose)
@@ -722,14 +712,23 @@ impl WorldPokemonSkin {
                 travel.pivot = turn_steps::TurnSteps::default();
             }
         }
-        self.sample(swimming, phase);
+        // Horizontal displacement still advances the trail during the
+        // crossing. Fade out the running cycle so the paws can fold under
+        // the body instead of continuing to pedal through the air.
+        let mut walk = self.motion.walk_weight;
+        if let Some(cue) = hop.filter(|cue| cue.ledge_span.is_some())
+            && matches!(gait, Some(Gait::Bound | Gait::Step | Gait::Hop))
+        {
+            let tuck = turn_steps::ease(cue.phase / 0.30)
+                * turn_steps::ease((1. - cue.phase) / 0.26);
+            walk *= 1. - tuck;
+        }
+        self.sample(swimming, phase, walk);
         if let (Some(gait), Some(beat)) = (gait, hop)
             && beat.peak > 0.
             && !swimming
         {
-            let action = crate::regional_species::HopPose::sample(
-                beat.phase, gait, self.motion.walk_weight,
-            );
+            let action = crate::regional_species::HopPose::sample(beat.phase, gait, walk);
             if let Some(studio) = &self.rig.studio {
                 studio.hop(&mut self.pose, action);
             } else {
@@ -2290,9 +2289,25 @@ pub(crate) fn sync(
         } else {
             prop_foot(&frame, actor, kind)
         };
-        let Some(height) = tabletop
-            .or_else(|| resolved_footing_height(&frame, render_foot, &footing.footing_heights))
-        else {
+        let mut hop = partner
+            .filter(|p| p.actor.id == actor.id && p.actor.source_id == actor.source_id)
+            .and_then(|p| p.hop);
+        let span = hop
+            .filter(|cue| (0.0..=1.0).contains(&cue.phase))
+            .and_then(|cue| cue.ledge_span);
+        let heights = &footing.footing_heights;
+        let Some(height) = tabletop.or_else(|| {
+            if let (Some(cue), Some(span)) = (&mut hop, span) {
+                // The blocked cell between the two contacts cannot supply
+                // support. Its top may even be above both ends of the leap.
+                let start = render_foot - span * cue.phase;
+                let from = resolved_footing_height(&frame, start, heights)?;
+                let to = resolved_footing_height(&frame, start + span, heights)?;
+                cue.peak = cue.peak.max((to - from).abs());
+                return Some(from + (to - from) * cue.phase);
+            }
+            resolved_footing_height(&frame, render_foot, heights)
+        }) else {
             if let Some(instance) = state.props.remove(&actor.id) {
                 commands.entity(instance.entity).despawn();
             }
@@ -2325,7 +2340,8 @@ pub(crate) fn sync(
             scale * kind.display_scale()
         };
 
-        let water_actor = rig.is_some_and(|rig| pokemon_swims_here(&frame, actor, rig, height));
+        let water_actor = span.is_none()
+            && rig.is_some_and(|rig| pokemon_swims_here(&frame, actor, rig, height));
         // Decks, seasonal ice and a retained edge of the preceding terrain
         // must never leave a swimming pose hanging on a solid surface.
         if sighting.is_some_and(|entry| entry.water != water_actor || rig.is_none()) {
@@ -2345,13 +2361,8 @@ pub(crate) fn sync(
         let shelter = sighting.zip(rig).map_or(0., |(entry, rig)| {
             entry.cover * rig.animated_bounds.1.y.max(0.) * prop_scale
         });
-        // The party member's hop is vertical. Leave the point used by
-        // stride, footing and turn detection on the published trail.
-        let hop = partner
-            .filter(|p| p.actor.id == actor.id && p.actor.source_id == actor.source_id)
-            .and_then(|p| p.hop);
         let lift = hop.map_or(0., crystal_render_api::VisualCompanionHop::lift);
-        let grade = if regional && !swimming && tabletop.is_none()
+        let grade = if regional && !swimming && tabletop.is_none() && span.is_none()
             && (rig.is_some() || kind.is_bicycle())
         {
             crate::mesh::ridge_steps::Grade::near(
@@ -2401,7 +2412,7 @@ pub(crate) fn sync(
                 let turn = expressive_turns
                     && skin.regional.is_some()
                     && actor.id != VisualActorId::SurfMount;
-                let visitor = if turn && battle.is_none() {
+                let visitor = if turn && battle.is_none() && span.is_none() {
                     player.zip(skin.attention.as_ref()).and_then(|(player, interest)| {
                         attention::Visitor::nearby(
                             &frame,

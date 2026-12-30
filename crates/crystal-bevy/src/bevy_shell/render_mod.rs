@@ -442,6 +442,13 @@ fn publish_visual_world_frame(
     // Keep actors and traversal endpoints in the same anchored map space.
     let anchored_center = grid_origin.as_vec2() * Vec2::new(TILE_SIZE, -TILE_SIZE);
     let view_center = anchored_center - center;
+    // The classic jump uses integer LCD ticks. The trainer and the
+    // following partner both need the same retained camera correction.
+    let jump_scroll = if runtime_shell.visible_ledge_jump.is_some() {
+        center - visible_overworld_camera_offset(&rendered, &runtime_shell, 0.0)
+    } else {
+        Vec2::ZERO
+    };
     // Reuse the previous allocation without borrowing or dirtying the live
     // roster. Incomplete scene transitions can still abort publication.
     let mut actors = std::mem::take(&mut *spare_actors);
@@ -508,13 +515,7 @@ fn publish_visual_world_frame(
         // Strip source LCD lift from the ground coordinate before pitching it
         // into 3D. Height is rendered independently from map displacement.
         actor.center.y -= visible_ledge_jump_y_offset(runtime_shell.visible_ledge_jump);
-        if runtime_shell.visible_ledge_jump.is_some() {
-            // The classic jump presenter samples integer LCD ticks. Align its
-            // ground with the actually rendered terrain center, which may be a
-            // retained camera sample, rather than recomputing another subframe.
-            actor.center += center
-                - visible_overworld_camera_offset(&rendered, &runtime_shell, 0.0);
-        }
+        actor.center += jump_scroll;
         if let Some(traversal) = traversal.as_mut() {
             if traversal.map_id.as_ref() != map_id {
                 traversal.map_id = Arc::from(map_id);
@@ -692,7 +693,9 @@ fn publish_visual_world_frame(
 
     #[cfg(feature = "voxel-view")]
     if let Ok(companion) = connected_assets.3.single() {
-        actors.push(companion.actor.clone());
+        let mut actor = companion.actor.clone();
+        actor.center += jump_scroll;
+        actors.push(actor);
     }
 
     let mut rustle_iter = grass_rustles.iter();
