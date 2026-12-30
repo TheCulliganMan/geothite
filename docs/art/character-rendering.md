@@ -287,7 +287,9 @@ For a side view of the North Star fossil bluff, set
 `CRYSTAL_RENDER_TEST_WALK_CAPTURE_TICK=7`. Use the location camera's
 `--map MnR01C00R00 --x 24 --y 16 --walk RR --partner --orbit -4 --zoom 5`.
 The first input crosses to (24, 18). The second clears the landing for
-the partner. Other [North Star drop coordinates](../../crates/crystal-assets/src/outdoor_contour_paths.rs)
+the partner. In the side view, tick 7 shows the push off the lip in
+the second image. Tick 8 shows the descent and tick 9 shows the landing
+in the grass. Other [North Star drop coordinates](../../crates/crystal-assets/src/outdoor_contour_paths.rs)
 are listed alongside the outdoor stair crossings.
 
 For a field close-up, use the native `new_bark_3d` location review with
@@ -298,8 +300,15 @@ The camera waits for that point in a real idle cue. Use a partner
 with the Play or Dance habit and leave reduced motion off. A suppressed
 or missing hop will time out.
 
+For a sprint, use `--map MnGrandMaraisFieldStation` with
+`--x 2 --y 5 --partner --walk R --orbit 0 --zoom 5`. Select Trailpup,
+unset the hop wait and single-step options and set
+`CRYSTAL_RENDER_TEST_RUN=1`. Compare the
+moving image at capture ticks 5 and 7. Follow the lowest paw against a
+floorboard and compare the gaps between the four paws under the chest.
+
 For flight, set `CRYSTAL_RENDER_TEST_PARTY_SPECIES=GLOAMOWL` and leave
-`CRYSTAL_RENDER_TEST_WAIT_PARTNER_HOP` unset. With `--partner` and a
+the run, single-step and hop wait options unset. With `--partner` and a
 direction-only `--walk` route, the screenshot camera advances at 30 Hz.
 Use `CRYSTAL_RENDER_TEST_WALK_CAPTURE_TICK=8` to inspect a moving pose.
 This timing belongs to the disposable preview and has no effect on play.
@@ -310,7 +319,9 @@ from both directions. At `MnGrandMaraisFieldStation`, use
 look for clearance between the bill and cap. On the turn check the
 eyes, then look for the trainer's silhouette through the reversal.
 Check the settled pose too. The lowest part of the wingbeat can
-close a gap that looked generous during the turn.
+close a gap that looked generous during the turn. In the close view
+look at both wingtips against the frame and the scientist's face
+below the tail. The flight adjustment eases back at close zoom.
 
 [Epic's guide to capsule shadows](https://dev.epicgames.com/documentation/unreal-engine/capsule-shadows-quick-start-in-unreal-engine)
 emphasizes the placement of the foot shapes in soft light. Minnesota
