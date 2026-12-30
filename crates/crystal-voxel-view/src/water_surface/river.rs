@@ -136,27 +136,33 @@ fn shore_current(map: &str, local: Vec2) -> Vec2 {
     channel_tangent(local, stroke, radius)
 }
 
+// The two jets share a single pool from the end of the stone divider
+// (row 24) down to the south wall (row 36). Give the whole wet bed a
+// direction. Ending a current at a tile edge switches directly to lake
+// waves, leaving two rectangular patches of different water in the pool.
+fn kettle_current(p: Vec2) -> Vec2 {
+    if !(16.0..36.0).contains(&p.x) || !(8.0..36.0).contains(&p.y) {
+        return Vec2::ZERO;
+    }
+    if p.y < 20. {
+        return if (24.0..28.0).contains(&p.x) { Vec2::ZERO } else { Vec2::Y };
+    }
+    let inward = (Vec2::new(20., 23.5) - p) / Vec2::new(3.5, 3.);
+    let draw = (inward - inward.perp() * 0.72).normalize_or_zero();
+    // The east jet turns southwest across the open water and curls
+    // north along the west shore. Stay outside the drowned western lip.
+    let tail = channel_tangent(p, &[[32, 20], [32, 27], [28, 31], [22, 32], [18, 28]], 10.);
+    let t = ((inward.length() - 0.94) / 1.24).clamp(0., 1.);
+    let eddy = draw.lerp(tail, t * t * (3. - 2. * t));
+    let jet = ((p.y - 20.) * 0.5).clamp(0., 1.);
+    Vec2::Y.lerp(eddy, jet).try_normalize().unwrap_or(Vec2::Y)
+}
+
 fn direction(map: &str, local: Vec2) -> Vec2 {
     let p = local * 0.25 - Vec2::splat(0.5);
     match minnesota::chunk(map).unwrap_or(map) {
         "MnR11" => shore_current(map, local),
-        // The western jet disappears in the pothole. Only the eastern
-        // one cuts back across the foot of the island to the common pool.
-        "MnDevilsKettle" => match (local.x as i32, local.y as i32) {
-            (16..=23, 8..=19) | (28..=35, 8..=24) => Vec2::Y,
-            (16..=23, 20..=26) => {
-                // Carry released ripples around the submerged rim and
-                // into the dark center of the western basin. The eastern
-                // tailwater stays entirely outside this drawing.
-                let inward = (Vec2::new(20., 23.5) - local) / Vec2::new(3.5, 3.);
-                let draw = (inward - inward.perp() * 0.72).normalize_or_zero();
-                Vec2::Y.lerp(draw, ((local.y - 20.) * 0.5).clamp(0., 1.)).normalize_or_zero()
-            }
-            (24..=35, 25..=33) => {
-                channel_tangent(local, &[[32, 20], [32, 27], [28, 31], [24, 32]], 5.)
-            }
-            _ => Vec2::ZERO,
-        },
+        "MnDevilsKettle" => kettle_current(local),
         // The narrow brook exits the level lake under the survey bridge.
         // Keep the broad basin and its fishing holes out of the current.
         "MnLakeItasca" if (42.0..=72.0).contains(&local.y) => tangent(local, &[[46, 44], [46, 71]]),
