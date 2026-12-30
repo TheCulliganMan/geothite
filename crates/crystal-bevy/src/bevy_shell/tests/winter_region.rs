@@ -1559,8 +1559,61 @@ fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_conti
                 && !module.objects.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))
                 && !module.events.warps.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))).expect("dry fixture bank");
         let land=if name=="MnBoundarySafariC00R00" {(22,20)} else {land};
-        let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),name,land,false,false,false,&[]);
-        let mut state=controller.shell.shell.session().state().clone();
+        let mut state=if name=="MnBoundarySafariC00R00" {
+            use crystal_core::systems::{map_context::SpawnMemoryUpdate,safari::{self,SafariPhase}};
+            use crystal_runtime::RuntimeRtcSample;
+            // The preserve's native gate correctly rejects inactive saves.
+            // Begin at the real free ranger instead, pay the real admission
+            // through the existing controller prompt, then take a local
+            // authorized checkpoint at this isolated basin. Do not mint a
+            // permit or silently disable/skip the production gate.
+            let zone=data.safari_zone.as_ref().expect("installed preserve admission");
+            let gate=zone.return_to.tile;
+            let (_,_,mut c)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),
+                &zone.admission_map,(gate.x,gate.y),false,false,false,&[]);
+            let mut inactive=c.shell.shell.session().state().clone();
+            inactive.overworld=OverworldMemory::Active{map_name:name.into(),tile:TilePosition::new(land.0,land.1),facing:Direction::Down,mode:MovementMode::Normal};
+            assert!(data.validate_saved_safari_references(&inactive).unwrap_err().to_string().contains("inactive expedition cannot enter the preserve"));
+            assert!(safari::session(c.shell.shell.session().state()).unwrap().is_none());
+            c.shell.shell.session_mut().state_mut().money=1500;
+            c.shell.test_controller_rtc_sample=Some(RuntimeRtcSample{date:cold,hour:12,minute:0,second:1});
+            c.shell.shell.update_clock_from_datetime(cold,12,0,1).expect("native cold gate clock");
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            let actor=TilePosition::new(zone.admission_actor_core[0] as i16,zone.admission_actor_core[1] as i16);
+            let button=[(Direction::Up,GameButton::Up),(Direction::Down,GameButton::Down),
+                (Direction::Left,GameButton::Left),(Direction::Right,GameButton::Right)]
+                .into_iter().find(|(d,_)|gate.moved(*d)==actor).expect("real adjacent ranger").1;
+            let press=|c:&mut VisibleShellController,button| {
+                c.press(button).expect("native expedition input");
+                c.wait_frames(16).expect("native admission presentation");
+            };
+            press(&mut c,button);
+            assert_at(&mut c,&zone.admission_map,(gate.x,gate.y),"real ranger approach");
+            press(&mut c,GameButton::A);
+            let offer=c.snapshot().expect("actual ranger offer").safari_prompt.expect("real paid expedition prompt");
+            assert!(offer.selected_yes);
+            press(&mut c,GameButton::A);
+            let arrival=c.snapshot().expect("actual paid preserve entry");
+            let paid=arrival.safari.expect("native expedition admission");
+            assert_eq!(paid.phase,SafariPhase::Exploring);
+            assert_eq!(paid.zone_id,zone.id);
+            assert_eq!(paid.return_to,zone.return_to);
+            assert_eq!((paid.balls_remaining,paid.steps_remaining),(safari::BALL_BUDGET,safari::STEP_BUDGET));
+            assert_eq!(c.shell.shell.session().state().money,1500-safari::ADMISSION_FEE);
+            assert_eq!(arrival.overworld.map_name,zone.entry.map_name);
+            assert_eq!(arrival.overworld.tile,zone.entry.tile);
+            let mut authorized=c.shell.shell.session().state().clone();
+            // This is an isolated local checkpoint in an actually admitted
+            // expedition, not a claim to have played from the gate to Pine.
+            let local=data.overworld_session_for_traversal_with_state(name,TilePosition::new(land.0,land.1),authorized.frame_counter,MovementMode::Normal.traversal_state(),Some(&authorized))?;
+            data.commit_overworld_snapshot(&mut authorized,&local,SpawnMemoryUpdate::Preserve);
+            data.validate_saved_safari_references(&authorized)?;
+            assert_eq!(safari::session(&authorized).unwrap(),Some(paid));
+            authorized
+        } else {
+            let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),name,land,false,false,false,&[]);
+            controller.shell.shell.session().state().clone()
+        };
         state.time.update_server_datetime(cold,12,0,0);
         state.badges.johto[data.field_moves.surf.badge.index]=true;
         let from=TilePosition::new(from.0,from.1);
