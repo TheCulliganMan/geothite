@@ -555,7 +555,10 @@ fn grandstand_both_gate_lanes_offer_the_passport_without_stopping_walkers() {
     use super::winona::travel;
 
     for lane in 0..2 {
-        let mut c = setup("MnStPaul", (28 + lane, 5), &[]);
+        // This local visitor already owns the ticket; the separate admission
+        // test pays the real fee and verifies unpaid/legacy gates.
+        let mut c = setup("MnStPaul", (28 + lane, 5), &["EVENT_MN_FAIR_ADMISSION_PAID"]);
+        let money = c.shell.shell.session().state().money;
         travel(&mut c, GameButton::Up, "MnStPaul", (28 + lane, 2));
         // Both destinations share a landmark. Track the actual map change
         // so the test exercises the arrival trigger as well as the ticket.
@@ -566,6 +569,7 @@ fn grandstand_both_gate_lanes_offer_the_passport_without_stopping_walkers() {
         travel(&mut c, GameButton::Up, GROUNDS, (92 + lane, 69));
         let arrival = c.snapshot().expect("Fair gate");
         assert!(northstar_journal::at_fair_gate(&arrival));
+        assert_eq!(c.shell.shell.session().state().money, money, "no duplicate ticket charge");
         let sign = field_arrival_sign(&mut rendered, &mut c.shell, &arrival).expect("gate sign");
         assert_eq!(sign.map, GROUNDS);
         assert_eq!(sign.label, "STATE FAIR");
@@ -598,9 +602,13 @@ fn gate_five_walkway_connects_the_three_real_midway_attractions() {
     use std::collections::{BTreeSet, VecDeque};
     // Authentic city threshold and open gate approach, not a warp injection.
     let (_, runtime) = load();
-    let mut c = setup("MnStPaul", (28, 5), &[]);
+    // This local visitor already owns the ticket; the separate admission
+    // test pays the real fee and verifies unpaid/legacy gates.
+    let mut c = setup("MnStPaul", (28, 5), &["EVENT_MN_FAIR_ADMISSION_PAID"]);
+    let money = c.shell.shell.session().state().money;
     travel(&mut c, GameButton::Up, "MnStPaul", (28, 2));
     travel(&mut c, GameButton::Up, GROUNDS, (92, 69));
+    assert_eq!(c.shell.shell.session().state().money, money, "no duplicate ticket charge");
     // The first public square intentionally triggers the child's OATLET
     // scene. It is an unavoidable offer, not a blocked walkway. Respect the
     // native choice before continuing; declining must leave the rescue open.

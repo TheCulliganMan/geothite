@@ -129,6 +129,16 @@ fn paired_gate_and_park_crossings() {
             ("MnStPaul", 0, 48 + lane, Left, "MnR04C00R00", 55, 18 + lane),
         ] {
             let mut c = fixture_at_tile(&root, &runtime, start, (x, y));
+            // The Fair is now ticketed. These paired lanes exercise an
+            // already-paid visitor, independently of the native admission
+            // test's unpaid, cancellation, insufficient-funds and legacy cases.
+            if start == "MnStateFairgrounds" || end == "MnStateFairgrounds" {
+                c.shell.shell.session_mut().state_mut().flags
+                    .set_event_flag("EVENT_MN_FAIR_ADMISSION_PAID", true)
+                    .expect("already paid local crossing fixture");
+                super::super::mark_runtime_snapshot_dirty(&mut c.shell);
+            }
+            let money = c.shell.shell.session().state().money;
             for _ in 0..2 {
                 c.press(key).expect("crossing input");
                 c.wait_frames(24).expect("settle crossing");
@@ -143,6 +153,7 @@ fn paired_gate_and_park_crossings() {
             );
             assert_eq!(arrived.map_name, end);
             assert_eq!((arrived.tile.x, arrived.tile.y), (tx, ty));
+            assert_eq!(c.shell.shell.session().state().money, money, "no extra crossing charge");
         }
     }
 }
