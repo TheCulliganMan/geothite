@@ -11,7 +11,14 @@ use super::{GridGeometry, SurfaceMeshData, TerrainMeshData};
 use crate::minnesota;
 use crate::scenery_finish::ATLAS_STONE_UV;
 
-fn caps(
+// Measure the strokes back from the unsculpted drop. Leave a whole plot
+// in front of the first point for the rounded shoulder.
+const STROKES: [f32; 2] = [1., 1.69];
+const HALF_WIDTH: f32 = 1.12;
+const ARM_SLOPE: f32 = 0.52;
+const DEPTH: f32 = STROKES[1] + 0.29 + HALF_WIDTH * ARM_SLOPE;
+
+pub(super) fn caps(
     frame: &VisualWorldFrame,
     cells: &[&VisualTile],
     g: &GridGeometry,
@@ -85,11 +92,11 @@ fn paint(mesh: &mut SurfaceMeshData, points: [Vec3; 3], tip: Vec2, g: &GridGeome
     let unit = g.tile_height;
     for sign in [-1., 1.] {
         let across = |p: Vec3| sign * (p.x - tip.x) / g.tile_width;
-        let depth = |p: Vec3| (tip.y - p.z) / unit - across(p) * 0.52;
+        let depth = |p: Vec3| (tip.y - p.z) / unit - across(p) * ARM_SLOPE;
         let half = clip_course(&points, across, 0., true);
-        for stroke in [0.38, 1.10] {
+        for stroke in STROKES {
             for (from, to, width, tint) in [
-                (-0.096, 0.29, 1.12, [0.139, 0.066, 0.034, 1.]),
+                (-0.096, 0.29, HALF_WIDTH, [0.139, 0.066, 0.034, 1.]),
                 (0., 0.222, 1.03, [0.99, 0.74, 0.32, 1.]),
             ] {
                 let part = clip_course(&half, across, width, false);
@@ -102,13 +109,16 @@ fn paint(mesh: &mut SurfaceMeshData, points: [Vec3; 3], tip: Vec2, g: &GridGeome
     }
 }
 
-pub(super) fn mark(
-    mesh: &mut TerrainMeshData,
-    frame: &VisualWorldFrame,
-    cells: &[&VisualTile],
-    g: &GridGeometry,
-) {
-    let tips = caps(frame, cells, g);
+/// Keep the full width of both arms clear of tufts and stone chips.
+pub(super) fn reserved(tips: &[Vec2], g: &GridGeometry, point: Vec3) -> bool {
+    tips.iter().any(|tip| {
+        let x = (tip.x - point.x).abs() / g.tile_width;
+        let z = (tip.y - point.z) / g.tile_height;
+        x < HALF_WIDTH + 0.85 && (0.0..DEPTH + 0.85).contains(&z)
+    })
+}
+
+pub(super) fn mark(mesh: &mut TerrainMeshData, g: &GridGeometry, tips: &[Vec2]) {
     if tips.is_empty() {
         return;
     }
@@ -128,11 +138,11 @@ pub(super) fn mark(
             continue;
         }
         let points = indices.map(|j| Vec3::from_array(surface.positions[j]));
-        for &tip in &tips {
+        for &tip in tips {
             if points.iter().all(|p| p.z > tip.y)
-                || points.iter().all(|p| p.z < tip.y - 2. * g.tile_height)
-                || points.iter().all(|p| p.x - tip.x > 1.13 * g.tile_width)
-                || points.iter().all(|p| p.x - tip.x < -1.13 * g.tile_width)
+                || points.iter().all(|p| p.z < tip.y - DEPTH * g.tile_height)
+                || points.iter().all(|p| p.x - tip.x > HALF_WIDTH * g.tile_width)
+                || points.iter().all(|p| p.x - tip.x < -HALF_WIDTH * g.tile_width)
             {
                 continue;
             }

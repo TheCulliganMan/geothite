@@ -2342,7 +2342,11 @@ fn ground_color_with_path_palette(
 /// Share the exact outdoor lawn pigments/noise with a separately owned,
 /// geometry-only railway verge. The input is the host owner's local 8px vertex.
 pub(super) fn regional_lawn_vertex(map: &str, ground: Option<bool>, local: [f32; 2]) -> [f32; 4] {
-    let palette = Palette::for_ground(map, ground);
+    lawn_vertex(Palette::for_ground(map, ground), local)
+}
+
+/// Sample an already resolved lawn in map-local source cells.
+pub(super) fn lawn_vertex(palette: Option<Palette>, local: [f32; 2]) -> [f32; 4] {
     let [x, z] = palette.map_or(local, |p| p.coordinates(local));
     let broad = meadow_noise(x / 5., z / 5.);
     let fine = meadow_noise(x / 1.7, z / 1.7);
@@ -3424,6 +3428,9 @@ pub(super) fn append_rock_reveal_caps(
     origin: [i32; 2],
     caps: &[(usize, [[f32; 3]; 3])],
 ) {
+    if caps.is_empty() {
+        return;
+    }
     let finish = rock_floor(map, cells, g, origin, terrain.snow_ground);
     let mesh = &mut terrain.solid;
     let planted = crate::minnesota::route(map);
@@ -3449,9 +3456,7 @@ pub(super) fn append_rock_reveal_caps(
         }));
         mesh.indices
             .extend([first as u32, first as u32 + 1, first as u32 + 2]);
-        if !raised || planted {
-            finish.tag_floor(mesh, first, material);
-        }
+        finish.tag_floor(mesh, first, material);
     }
 }
 

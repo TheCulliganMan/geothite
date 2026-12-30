@@ -238,13 +238,16 @@ pub(super) fn escarpments(
     {
         return;
     }
-    blazes::mark(mesh, frame, cells, g);
+    let drops = blazes::caps(frame, cells, g);
+    blazes::mark(mesh, g, &drops);
     talus::append(mesh, frame, cells, shapes, g);
     let unit = g.tile_width.min(g.tile_height);
     let joints = seats(mesh, g);
     for (i, seat) in joints.iter().copied().enumerate() {
         let Some(seat) = seat else { continue };
-        if erratics::place(mesh, frame, cells, shapes, g, i, &joints) {
+        if blazes::reserved(&drops, g, seat.point)
+            || erratics::place(mesh, frame, cells, shapes, g, i, &joints)
+        {
             continue;
         }
         let tile = cells[i];

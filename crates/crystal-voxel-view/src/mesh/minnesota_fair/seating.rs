@@ -40,8 +40,18 @@ impl Lot<'_> {
         }
     }
 
-    pub(super) fn bench(&mut self) {
-        self.fit("Bench");
+    pub(super) fn bench(&mut self, address: [i32; 2]) {
+        let Some(piece) = fittings().and_then(|parts| parts.get("Bench")) else { return };
+        let (mut at, mut scale) = self.footing();
+        // The two benches below the Grandstand share their inside ends
+        // with a pair of flagpoles. Leave the inner eight pixels free.
+        if matches!(address, [16 | 24, 20]) {
+            scale.x *= 0.75;
+            if address[0] == 24 {
+                at.x += self.unit;
+            }
+        }
+        housewares::place(self.surface, piece, at, scale, Quat::IDENTITY, false);
     }
 
     pub(super) fn picnic(&mut self) {

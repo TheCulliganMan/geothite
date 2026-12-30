@@ -225,7 +225,10 @@ fn spire(mesh: &mut SurfaceMeshData, root: Vec3, unit: f32, angle: f32) {
 fn colors(map: &str) -> Option<[Paint; 2]> {
     match map {
         "MnStPaul" => Some([SCARLET, CREAM]),
-        "MnBoundaryWaters" => Some([VIOLET, GOLD]),
+        "MnBoundaryWaters" | "MnEly" => Some([VIOLET, GOLD]),
+        "MnGrandRapids" | "MnInternationalFalls" => Some([ROSE, GOLD]),
+        "MnLakeItasca" | "MnBemidji" => Some([CREAM, VIOLET]),
+        "MnMilleLacs" => Some([GOLD, CREAM]),
         "MnWinona" | "MnRochester" => Some([ROSE, CREAM]),
         "MnMinneapolis" | "MnStCloud" => Some([VIOLET, CREAM]),
         "MnDuluth" | "MnGrandMarais" => Some([VIOLET, ROSE]),
@@ -261,13 +264,16 @@ fn avenue(
         }
         let map = frame.scenery_map_at(tile.column, tile.row);
         let wild = minnesota::route(map);
-        let winter = !wild && claim == Some("winter/pine") && minnesota::frame_snow_cover(frame, map, [0.,0.]) >= 0.5;
         if !wild
             && (tile.source.metatile_id != 5
-                || (!winter && (claim != Some("johto/tree") || colors(map).is_none())))
+                || !matches!(claim, Some("winter/pine" | "johto/tree"))
+                || colors(map).is_none())
         {
             continue;
         }
+        // A town with a snowy base tileset can have green streets in July.
+        // Follow the same local cover as the tree instead of its bank name.
+        let winter = !wild && minnesota::frame_snow_cover(frame, map, [0., 0.]) >= 0.5;
         let height = mesh.footing_heights.get(index).copied().unwrap_or_default();
         let (x, z) = (index % grid.width, index / grid.width);
         if x + 2 > grid.width
@@ -505,14 +511,14 @@ mod tests {
     }
 
     #[test]
-    fn every_snow_free_town_has_a_planting_palette() {
+    fn every_town_has_a_thawed_planting_palette() {
         let streets: serde_json::Value = serde_json::from_str(include_str!(
             "../../../../planning/minnesota/revisions/streets-v01/sites.json"
         ))
         .expect("street locations");
         for town in streets.as_object().expect("street index").keys() {
             if !minnesota::route(town) {
-                assert_eq!(colors(town).is_some(), !minnesota::snowy(town), "{town}");
+                assert!(colors(town).is_some(), "{town}");
             }
         }
     }

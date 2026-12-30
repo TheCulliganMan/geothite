@@ -2795,14 +2795,13 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 let offset = (anchor.xy - clip.xy * anchor.w / clip.w) / (lens * foot.w);
                 let below = offset.y + 0.78 * smoothstep(1.0, 4.0, abs(offset.x));
                 let opening = smoothstep(0.0, 0.82, terrain.cutaway.fade.x);
-                // With the camera inside a tall shop, blindly restoring
-                // everything below the shoes can show the underside of
-                // a whole floor. Keep its sill and nearby steps, but
-                // taper away upper storeys as they approach the lens.
+                // The stone bed under a shop is deliberately separate.
+                // Reveal that bed and the low entrance curb. Restoring
+                // the building by screen height alone exposes the inside
+                // of upper floors, especially behind the department store.
                 let rise = (surface.world_position.y - foot.y) / foot.w;
-                let high = smoothstep(0.72, 2.10, rise);
-                let close = 1.0 - smoothstep(0.78, 0.95, clip.w / anchor.w);
-                let foreground = smoothstep(1.10, 2.55, below) * (1.0 - high * close);
+                let curb = 1.0 - smoothstep(0.12, 0.32, rise);
+                let foreground = smoothstep(1.10, 2.55, below) * curb;
                 group_opacity = 1.0 - opening * (1.0 - foreground);
                 if group_opacity <= 0.001 { discard; }
             }

@@ -1,7 +1,7 @@
 //! The street stays visible under cutaway walls. Continue the actual town
 //! course around the sill, then use larger, shaded stones under the floor.
 use super::{Color, GridGeometry, GroundMaterial, Palette, city_paving, mix};
-use crate::mesh::{TerrainMeshData, append_solid_quad};
+use crate::mesh::{TerrainMeshData, append_quad_colors, append_solid_quad, new_bark};
 use crate::minnesota::SnowLine;
 
 pub(in crate::mesh) struct Foundation {
@@ -54,23 +54,47 @@ impl Foundation {
                 let point = cell.map(|v| v as f32 + 0.5);
                 let frost = self.snow.cover(point) * 0.78;
                 let first = out.positions.len();
-                if let Some(tint) = self.stone {
+                let inside = x.min(width - x - 1).min(y).min(depth - y - 1);
+                // Cutaways on large public buildings can reveal a whole
+                // forecourt. Mark the wall line with two inset courses
+                // and continue the street's running bond across the bed.
+                let court = width >= 12 && depth >= 12 && inside > 0;
+                let stone = self.stone.or_else(|| {
+                    court.then_some(match inside {
+                        1 => [0.28, 0.40, 0.41],
+                        2 => [0.68, 0.52, 0.31],
+                        _ => [0.45, 0.41, 0.37],
+                    })
+                });
+                if let Some(tint) = stone {
                     city_paving::append(out, quad, grid, self.origin, GroundMaterial::Path, 0);
+                    let cover = if self.stone.is_some() { frost } else { 0. };
                     for color in &mut out.colors[first..] {
                         for c in 0..3 {
                             let warm = color[c] * tint[c] / [0.72, 0.69, 0.60][c];
-                            color[c] = warm * (1. - frost) + [0.79, 0.86, 0.92][c] * frost;
+                            color[c] = warm * (1. - cover) + [0.79, 0.86, 0.92][c] * cover;
                         }
                     }
                     continue;
                 }
 
-                let inside = x.min(width - x - 1).min(y).min(depth - y - 1);
                 let edge = inside == 0 || y + 2 == depth;
                 let paved = edge && self.palette.is_some_and(|palette| {
                     palette.course(out, quad, grid, self.origin, self.material, None)
                 });
-                if !paved {
+                if self.material == GroundMaterial::Lawn && !paved {
+                    // Carry the surrounding turf over the exposed corners
+                    // of small shops, including its map-stable blade detail.
+                    let points = [[0., 0.], [0., 1.], [1., 1.], [1., 0.]]
+                        .map(|[dx, dz]| [cell[0] as f32 + dx, cell[1] as f32 + dz]);
+                    append_quad_colors(
+                        out,
+                        quad,
+                        [0., 1., 0.],
+                        points.map(|[x, z]| [66_000. + x, -90_000. + z]),
+                        points.map(|p| new_bark::lawn_vertex(self.palette, p)),
+                    );
+                } else if !paved {
                     let seed = cell[0].wrapping_mul(83) ^ cell[1].wrapping_mul(197);
                     let grain = (seed.rem_euclid(17) as f32 - 8.) * 0.003;
                     let pigment = self.palette.map_or([0.453, 0.381, 0.32], |palette| {

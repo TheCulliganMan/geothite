@@ -329,7 +329,13 @@ mod tests {
     }
     #[test]
     fn native_winter_boards_keep_lettering_and_coat_only_exact_legacy_ground() {
-        for (style,rows) in [(Style::Timber,&TIMBER),(Style::Enamel,&ENAMEL),(Style::Civic,&CIVIC),(Style::Fair,&FAIR)] {
+        for (style, rows) in [
+            (Style::Timber, &TIMBER),
+            (Style::Bluff([230, 240, 246]), &BLUFF),
+            (Style::Enamel, &ENAMEL),
+            (Style::Civic, &CIVIC),
+            (Style::Fair, &FAIR),
+        ] {
             let mut cap=0;
             for y in 0..16 {for x in 0..16 {
                 let old=sign_ink(rows,x,y,false);

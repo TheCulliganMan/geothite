@@ -172,10 +172,13 @@ pub(super) fn append(
             let IVec2 { x, y: z } = chart * 2 + delta;
             let scatter = lattice(x + 37, z - 88);
             let seam = meadow_noise(x as f32 * 0.083 + 1.4, z as f32 * 0.083 - 9.8);
-            if upper && !forest {
+            let contact = Vec2::splat(0.5) + delta.as_vec2() * 0.5;
+            let point = local.as_vec2() + contact;
+            let snow = minnesota::frame_snow_cover(frame, map, point.to_array());
+            if upper && !forest && snow < 1. {
                 let turf = lawn.then_some(if ground == Surface::TallGrass { 1. } else { 0.94 });
                 let spread = 0.21 + seam * 0.35 + scatter * 0.17;
-                sod.join(g, grid, delta, turf, spread);
+                sod.join(g, grid, delta, turf, spread, 1. - snow);
             }
             let stone = scatter < if upper { 0.23 + seam * 0.56 } else { 0.59 + seam * 0.87 };
             let tuft_density = if upper { 0.82 } else { 0.68 };
@@ -185,8 +188,6 @@ pub(super) fn append(
             if !stone && !tuft && !pocket {
                 continue;
             }
-            let contact = Vec2::splat(0.5) + delta.as_vec2() * 0.5;
-            let point = local.as_vec2() + contact;
             // Tree support describes the crown. Fallen rock belongs on
             // the understory, including where a terrace crosses a grove.
             let floor = if forest {
@@ -201,7 +202,6 @@ pub(super) fn append(
             } else {
                 continue;
             };
-            let snow = minnesota::frame_snow_cover(frame, map, point.to_array());
             let out = Vec3::new(delta.x as f32, 0., delta.y as f32);
             let along = Vec3::Y.cross(out);
             let (w, e, n, s) = g.bounds(i % g.width, i / g.width);

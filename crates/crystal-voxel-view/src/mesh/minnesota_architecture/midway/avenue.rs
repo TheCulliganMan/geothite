@@ -108,7 +108,9 @@ pub(in super::super) fn crossing(
                 span(false, false, [4., -1.], 4.76);
             }
             [20, 20] if block(x - 8, z, 0x86) && block(x + 8, z, 0x86) => {
-                span(false, false, [2., 0.78], 7.08);
+                // Each inside end of the paired benches gives the pole
+                // one source cell. Keep the shoes clear of the seats.
+                span(false, false, [2., 0.78], 6.5);
             }
             _ => {}
         }

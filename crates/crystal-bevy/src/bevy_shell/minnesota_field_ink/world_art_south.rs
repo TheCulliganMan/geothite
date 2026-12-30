@@ -428,10 +428,12 @@ impl<'a> Art<'a> {
             && matches!(b, 0x68..=0x73 | 0x80 | 0x81 | 0x86 | 0x88 | 0xc1 | 0xc2)
             && matches!(g, 0x3b..=0x3d | 0x4b..=0x4d)
     }
+
     // The Driftless notice shares its metatile with three limestone squares.
     // Use the same unlit cap ink under the board, including in snow.
     pub(super) fn bluff_sign_ground(&self, block: u16) -> Option<Color> {
-        (self.region == Region::Driftless && self.terrace_panels.get(usize::from(block)) == Some(&true))
+        (self.region == Region::Driftless
+            && self.terrace_panels.get(usize::from(block)) == Some(&true))
             .then(|| cliff_palette(self.region, self.snow, false)[0])
     }
 

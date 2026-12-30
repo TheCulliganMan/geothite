@@ -22,7 +22,10 @@ pub(super) fn append(
     waterfront(mesh, frame, cells, grid, &frame.map_id, frame.grid_origin);
     // The lantern and its landing can already be in view on the approach.
     for region in frame.source_regions.iter() {
-        if region.map_id.as_ref() == "MnGrandMarais" && region.map_id != frame.map_id {
+        if region.map_id != frame.map_id
+            && (region.map_id.as_ref() == "MnGrandMarais"
+                || !crate::water_surface::fishing_pier(&region.map_id).is_empty())
+        {
             waterfront(mesh, frame, cells, grid, &region.map_id, frame.grid_origin - region.origin);
         }
     }
@@ -102,7 +105,9 @@ fn waterfront(
         let snow=crate::minnesota::frame_snow_cover(frame,map,[2.*x as f32,2.*z as f32])>=0.5;
         let first=mesh.solid.positions.len();
         if map != "MnGrandMarais" {
-            fishing::append(&panel, &mut mesh.solid, x, index + 1 == parcels.len());
+            let tip = index + 1 == parcels.len();
+            fishing::append(&panel, &mut mesh.solid, x, tip);
+            panel.moorings(&mut mesh.solid, map, index, tip);
             if index == 0 {
                 fishing::landing(&panel, mesh, frame, cells, grid, [col, row]);
             }
@@ -143,6 +148,33 @@ impl Panel {
         let start = surface.uvs.len();
         modeled_interiors::architecture_box(surface, [w, e, lo, hi, n, s], tint);
         surface.uvs[start..].fill(ATLAS_PAINT_UV);
+    }
+
+    /// Seat the hardware on the native pile caps. The only fitting inside
+    /// the fishing lane is the compass inlay, flush with the board crest.
+    fn moorings(&self, surface: &mut SurfaceMeshData, map: &str, index: usize, tip: bool) {
+        use bevy::math::{Quat, Vec3};
+
+        use super::housewares::Suite;
+
+        let unit = Vec3::new(self.u, self.v, self.v) / 8.;
+        let mut place = |node, x, y, z, scale: f32, turn| {
+            let at = Vec3::from_array(self.point(x, y, z));
+            Suite::Keelson.attach(surface, node, at, unit * scale, turn);
+        };
+        let leech = map == "MnLeechLake";
+        let lamp = if leech { "Cranberry" } else { "SeaGlass" };
+        for (z, turn) in [(-0.06, Quat::from_rotation_y(std::f32::consts::PI)), (4.06, Quat::IDENTITY)] {
+            let light = if tip || (index == 0 && z < 0.) { lamp } else { "Hitch" };
+            place(light, 2., 0., z, 1., turn);
+        }
+        if tip {
+            place("Bearing", 2., 0.018, 2., 0.82, Quat::IDENTITY);
+        } else if index == usize::from(leech) {
+            place("Ring", 2., 0.06, 4.24, 0.61, Quat::IDENTITY);
+        } else if index == 2 {
+            place("SwimSteps", 1., 0., 4.04, 1., Quat::IDENTITY);
+        }
     }
 
     fn boardwalk(&self, surface: &mut SurfaceMeshData, x: i32) {

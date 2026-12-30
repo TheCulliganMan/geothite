@@ -12,7 +12,17 @@ use crate::minnesota;
 use crate::profile::{JUMP_LEDGE_HEIGHT, SOURCE_TILE_HEIGHT};
 
 fn beach(map: &str) -> bool {
-    minnesota::chunk(map) == Some("MnR18")
+    minnesota::chunk(map) == Some("MnR18") || map == "MnR06C00R00"
+}
+
+/// At Needle Lake, limit the slope to the grassy headlands below the
+/// lookout. Keep the pier, its approaches and the high rock rim level.
+pub(in crate::mesh) fn graded(map: &str, p: IVec2) -> bool {
+    if map == "MnR06C00R00" {
+        (24..60).contains(&p.x) && (64..76).contains(&p.y)
+    } else {
+        minnesota::chunk(map) == Some("MnR18")
+    }
 }
 
 pub(super) fn slope(
@@ -27,19 +37,26 @@ pub(super) fn slope(
         return;
     }
     let w = size.x as usize;
-    let mut sand = vec![false; levels.len()];
+    let mut soil = vec![false; levels.len()];
     for (&(y, x), &(owner, source, land)) in native {
-        if land && source.tile_index == 6
-            && beach(&regions[owner].map)
-            && new_bark::ground_material(source) == Some(GroundMaterial::Path)
-        {
-            let p = IVec2::new(x, y) - origin;
+        let region = &regions[owner];
+        let point = IVec2::new(x, y);
+        if !land || !graded(&region.map, point - region.cells[0].0) {
+            continue;
+        }
+        let material = match source.tile_index {
+            6 => GroundMaterial::Path,
+            5 if region.map == "MnR06C00R00" => GroundMaterial::Lawn,
+            _ => continue,
+        };
+        if new_bark::ground_material(source) == Some(material) {
+            let p = point - origin;
             let i = p.y as usize * w + p.x as usize;
-            sand[i] = !wet[i];
+            soil[i] = !wet[i];
         }
     }
-    for i in 0..sand.len() {
-        if !sand[i] {
+    for i in 0..soil.len() {
+        if !soil[i] {
             continue;
         }
         let (x, z) = (i % w, i / w);
@@ -47,11 +64,11 @@ pub(super) fn slope(
             continue;
         }
 
-        // A real cut or a change in the shore's material ends the bevel.
+        // A cut or a change in the height of the shore ends the bevel.
         let shared = [(i, 0), (i - w, 1), (i - w - 1, 2), (i - 1, 3)];
         let high = levels[i][0];
         if high <= 0. || !shared.iter().all(|&(j, c)| {
-            sand[j] && (levels[j][c] - high).abs() < 0.002
+            soil[j] && (levels[j][c] - high).abs() < 0.002
         }) {
             continue;
         }
@@ -78,7 +95,7 @@ pub(super) fn slope(
         let chart = (p - region.cells[0].0).as_vec2()
             + Vec2::from_array(minnesota::habitat::origin(&region.map));
         let ripple = new_bark::meadow_noise(chart.x * 0.46 + 7., chart.y * 0.43);
-        let level = high - exposure * (0.071 + ripple * 0.044);
+        let level = high - (exposure * (0.071 + ripple * 0.044)).min(high * 0.64);
         for (j, corner) in shared {
             levels[j][corner] = level;
         }
@@ -104,7 +121,9 @@ pub(in crate::mesh) fn light(
         // narrow top of a bank that inherited its sand from the next plot.
         let sand = (-61_000.0..-59_000.0).contains(&uv[1]);
         let shore = (-111_000.0..-109_000.0).contains(&uv[1]);
-        if !(65_000.0..69_000.0).contains(&uv[0]) || !(sand || shore) {
+        let sod = (-91_000.0..-89_000.0).contains(&uv[1])
+            || (-101_000.0..-99_000.0).contains(&uv[1]);
+        if !(65_000.0..69_000.0).contains(&uv[0]) || !(sand || shore || sod) {
             continue;
         }
         let p = surface.positions[i];
@@ -113,9 +132,12 @@ pub(in crate::mesh) fn light(
             (p[2] - grid.origin_z) / grid.tile_height,
         );
         let coord = cell.floor().as_uvec2();
-        if coord.x >= grid.width as u32 || coord.y >= grid.height as u32
-            || !beach(frame.scenery_map_at(coord.x, coord.y))
-        {
+        if coord.x >= grid.width as u32 || coord.y >= grid.height as u32 {
+            continue;
+        }
+        let map = frame.scenery_map_at(coord.x, coord.y);
+        let local = frame.scenery_grid_origin_at(coord.x, coord.y) + coord.as_ivec2();
+        if (sod && map != "MnR06C00R00") || !graded(map, local) {
             continue;
         }
         let at = frame.grid_origin.as_vec2() + cell;

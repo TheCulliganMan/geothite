@@ -166,7 +166,11 @@ pub(super) fn append(
         match (source.metatile_id, address) {
             (0x85, _) => lot.planter(snowy),
             (0x86, _) => {
-                if matches!(address,[58|64|70,28]|[56|64|72,32]) {lot.picnic();}else{lot.bench();}
+                if matches!(address, [58 | 64 | 70, 28] | [56 | 64 | 72, 32]) {
+                    lot.picnic();
+                } else {
+                    lot.bench(address);
+                }
                 if address == [92, 6] {
                     lot.lemonade();
                 }

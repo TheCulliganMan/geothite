@@ -1,20 +1,18 @@
-"""Grand Marais. Cedar crib, rope walk, damp fenders, brass cleats and a lifesaving ring."""
+"""Grand Marais and Headwaters pier furniture, fitted to 32-pixel timber bays."""
 from math import cos, pi, sin, tau
 from pathlib import Path
 import sys
 
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from northstar_art import MODELS, bead, begin, export, ray, stalk
-from northstar_housewares import HousePaint, Joinery, X, Y, Z, cup, jars, room_studio
+from northstar_art import MODELS, begin, export, ramp, ray
+from northstar_housewares import HousePaint, Joinery, X, Y, Z
 
 
 scene,source,studio=begin("Timber at the pier")
 c=HousePaint()
-
-from northstar_art import ramp
 
 
 wood=ramp("Weathered cedar","251c22 402b26 633e31 85573f aa7851 cc9a66 e3c78d",.86)
@@ -149,6 +147,66 @@ def medal():
     b.finish()
 
 
+def beacon(name, enamel, glass, fluted):
+    """The dark collar sleeves the last inch of the native piling."""
+    b = Joinery(name, c)
+    b.lathe((0, 0, 0), [
+        (1.68, 1.69, c.iron[2]), (2.59, 1.73, enamel[2]),
+        (2.93, 1.78, c.gold[4]), (3.24, 1.43, enamel[3]),
+        (5.47, 1.27, enamel[4]), (6.24, 1.37, c.ivory[5]),
+        (6.68, 1.33, enamel[3]), (7.73, 1.96, c.iron[2]),
+        (8.08, 2.23, c.gold[4]), (8.49, 1.86, c.iron[2]),
+        (9.26, 1.73, glass), (11.68, 1.71, glass), (12.19, 1.62, glass),
+        (12.36, 2.22, c.gold[5]), (12.88, 2.36, enamel[2]),
+        (13.53, 1.79 if fluted else 1.21, enamel[4]), (14.29, .68, enamel[3]),
+        (14.74, .48, c.gold[4]), (14.91, .28, c.gold[5]),
+    ], 12 if fluted else 8, smooth=False)
+    for j in range(4):
+        q = ray(j*pi/2+pi/4)*1.79
+        b.bore(q+Z*8.24, q+Z*12.34, .139, c.iron[3], 6)
+    if fluted:
+        for z in (9.44, 10.39, 11.34):
+            b.hoop((0, 0, z), 1.712, .105, c.ivory[4], n=16, sides=5)
+    b.finish()
+
+
+def mooring():
+    b = Joinery("Hitch", c)
+    b.lathe((0, 0, 0), [
+        (1.68, 1.74, c.iron[2]), (2.58, 1.78, c.iron[3]),
+        (2.92, 1.65, c.gold[3]), (3.17, 1.47, wood[2]), (6.05, 1.41, wood[4]),
+        (6.33, 1.58, c.iron[2]), (6.71, 1.58, c.iron[3]), (6.88, 1.29, wood[5]),
+    ], 10, smooth=False)
+    path = []
+    for i in range(41):
+        a = tau*i/14
+        path.append(ray(a)*1.61 + Z*(3.66 + i*.052))
+    b.bend(path, .348, c.wool[4], 7)
+    b.hoop((0, -1.549, 1.88), .942, .238, c.gold[3], Y, 15, 6)
+    b.finish()
+
+
+def dock_ladder():
+    b = Joinery("SwimSteps", c)
+    for side in (-1, 1):
+        x = side*3.91
+        bend = [Vector((x, .65, .3))]
+        for i in range(13):
+            a = pi*i/12
+            bend.append(Vector((x, -1.38+2.03*cos(a), 3.28+2.03*sin(a))))
+        bend.append(Vector((x, -3.41, -17.21)))
+        b.bend(bend, .446, c.iron[6], 9)
+        b.bore((x, .65, .45), (x, .65, 1.13), .885, c.iron[3], 10)
+        b.bore((x, -3.41, -8.71), (x, -.17, -8.71), .388, c.iron[4], 8)
+    for i in range(4):
+        b.eased((0, -3.41, -1.38-4.5*i), (8.68, 1.96, .598), .18, c.gold[4], n=1)
+    b.finish()
+
+
+beacon("Cranberry", c.red, c.lit, False)
+beacon("SeaGlass", c.juniper, c.cool, True)
+mooring()
+dock_ladder()
 pier()
 pile()
 buoy()
@@ -156,31 +214,4 @@ fender()
 walk()
 medal()
 export(MODELS/"northstar_furnishings"/"keelson.glb")
-from northstar_art import aim, light, preview
-import bpy
 
-source.hide_render=True
-source.hide_viewport=True
-for name,x,y in ([("Crib",x,0) for x in (-32,0,32)]+[("Plank",x,0) for x in (-64,-32,0,32,64)]
-                 +[("Pile",x,0) for x in (-48,-16,16,48)]+[("Ring",0,0),("Bearing",-63,16),
-                   ("Fender",-32,0),("Fender",32,0)]):
-    obj=source.objects[name].copy()
-    studio.objects.link(obj)
-    obj.location=(x,y,0)
-b=Joinery("Waterline study",c)
-b.box(0,0,-9.329,460,460,7.12,c.teal[3])
-b.box(0,42,-6.644,174,79,11.149,c.wool[3])
-obj=b.finish()
-source.objects.unlink(obj)
-studio.objects.link(obj)
-cam=bpy.data.objects.new("Approach",bpy.data.cameras.new("Approach"))
-studio.objects.link(cam)
-cam.location=(39,-157,114)
-cam.data.lens=45
-aim(cam,(0,3,2))
-scene.camera=cam
-scene.world=bpy.data.worlds.new("Lake")
-scene.world.color=(.258,.395,.524)
-light("Late sun",(-71,-67,97),(0,0,2),(1,.804,.54),125500,54)
-light("Reflection",(72,-41,63),(0,0,1),(.57,.79,1.),68400,74)
-preview("keelson",width=1386,height=714,samples=16)

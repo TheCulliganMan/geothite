@@ -850,6 +850,10 @@ pub(super) fn resolve<'a>(
         for (i, (drawing, art)) in result.iter_mut().zip(source.layout).enumerate() {
             let block = i as u16;
             let Some(roles) = sheet.collision.get(&format!("{i:02x}")) else { continue };
+            if let Some(grove) = trail_edges::island_grove(name, block, art, roles, native) {
+                *drawing = Some(grove);
+                continue;
+            }
             if trail_edges::accepts(name, block, art, roles) {
                 *drawing = Some(Drawing { tileset: name, block, glyphs: *art });
                 continue;

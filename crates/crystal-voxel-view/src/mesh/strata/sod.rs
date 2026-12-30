@@ -21,6 +21,7 @@ impl Margin {
         out: IVec2,
         turf: Option<f32>,
         spread: f32,
+        exposed: f32,
     ) {
         let stride = g.width + 1;
         let (corners, strength) = match turf {
@@ -34,13 +35,13 @@ impl Margin {
         let b = cell + IVec2::ONE + out.min(IVec2::ZERO);
         for p in [a, b] {
             let index = |v: IVec2| v.y as usize * stride + v.x as usize;
-            corners[index(p)] = corners[index(p)].max(strength);
+            corners[index(p)] = corners[index(p)].max(strength * exposed);
             // Moss creeps across a low slab, and a little dust scatters
             // beside a worn path. Restrict each to the far corners of
             // this same stone so adjoining lawn plots stay independent.
             let inner = index(p - out);
             let reach = if turf.is_some() { spread } else { 0.36 * spread };
-            corners[inner] = corners[inner].max(reach);
+            corners[inner] = corners[inner].max(reach * exposed);
         }
     }
 
@@ -71,9 +72,8 @@ impl Margin {
                 continue;
             }
             let color = &mut surface.colors[i];
-            if color[2] > 0.32 {
-                continue;
-            }
+            // Use the actual snow cover at the join. Sand and grey
+            // aggregate can be as pale as the edge of a drift.
             let [grass, path] = self.weights(g, surface.positions[i]);
             let amount = grass.max(path);
             if amount <= 0. {

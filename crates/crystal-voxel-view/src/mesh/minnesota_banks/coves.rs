@@ -156,10 +156,10 @@ pub(super) fn append(
             });
             let (Some(level), Some(dry)) = (liquid, bank) else { continue };
             let water = level + CellShape::Water.surface_height(grid.tile_height);
-            // The raised beach at the narrows exposes a full course of
-            // stone. Follow its actual shelf up to the corner of the sand.
-            let narrows = region == "MnR18";
-            let max_rise = if narrows { 1.1 } else { 0.37 };
+            // A raised beach can expose a full course of stone.
+            // Follow the same footprint as the graded land above it.
+            let graded = crate::mesh::terrace_regions::shore_rounding::graded(map, cell);
+            let max_rise = if graded { 1.1 } else { 0.37 };
             if !valid || !(0.04..=max_rise).contains(&((dry - water) / grid.tile_height)) {
                 continue;
             }
@@ -168,7 +168,7 @@ pub(super) fn append(
             // the water. Start the gravel at the actual shared corner,
             // preserving the support of the original plot and the water.
             let mut lip = dry - water;
-            if narrows && let Some(datum) = frame.terrace_datum.as_deref() {
+            if graded && let Some(datum) = frame.terrace_datum.as_deref() {
                 let step = grid.tile_height * JUMP_LEDGE_HEIGHT / SOURCE_TILE_HEIGHT;
                 for (k, j) in ids.into_iter().enumerate() {
                     if wet[k] {
@@ -208,7 +208,7 @@ pub(super) fn append(
             let point = cell.as_vec2().to_array();
             let seed = meadow_noise(point[0] + 31., point[1] - 41.) + 0.5;
             let mut mineral = granite(Habitat::at(map, point), seed);
-            if narrows {
+            if region == "MnR18" {
                 mineral = mineral.lerp(Vec3::new(0.51, 0.39, 0.23), 0.46);
             }
             let snow = minnesota::frame_snow_cover(frame, map, point) > 0.45;
