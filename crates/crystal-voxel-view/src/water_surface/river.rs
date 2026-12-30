@@ -163,9 +163,20 @@ fn direction(map: &str, local: Vec2) -> Vec2 {
     match minnesota::chunk(map).unwrap_or(map) {
         "MnR11" => shore_current(map, local),
         "MnDevilsKettle" => kettle_current(local),
-        // The narrow brook exits the level lake under the survey bridge.
-        // Keep the broad basin and its fishing holes out of the current.
-        "MnLakeItasca" if (42.0..=72.0).contains(&local.y) => tangent(local, &[[46, 44], [46, 71]]),
+        // The measuring post looks out over the quiet lake. The brook
+        // below it widens to the east beyond the bridge, then narrows
+        // again by the trees. Keep the whole widening in one current.
+        "MnLakeItasca" if (40.0..88.0).contains(&local.y) => {
+            let reach = &[[46, 40], [46, 75], [50, 80], [48, 88]];
+            if local.y < 44. {
+                // Both sides of the mouth converge on the first two
+                // walking squares of open water below the gauge.
+                let across = (46. - local.x) * (44. - local.y) / 4.;
+                Vec2::new(across, 2.).normalize()
+            } else {
+                channel_tangent(local, reach, 10.)
+            }
+        }
         family @ ("MnMississippiUpstreamWoods" | "MnMississippiLowerWoods") => {
             // Both woods have 32 × 24 metatile charts, shortened at the foot.
             let origin = match &map.as_bytes()[family.len()..] {

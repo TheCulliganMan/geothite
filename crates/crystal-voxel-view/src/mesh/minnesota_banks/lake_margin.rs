@@ -12,7 +12,7 @@ use crate::minnesota::{self, habitat::Habitat};
 pub(super) fn northern(map: &str) -> bool {
     matches!(
         minnesota::chunk(map).unwrap_or(map),
-        "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnR08" | "MnR12" | "MnR13"
+        "MnBoundaryWaters" | "MnLakeItasca" | "MnRainyRiverIcefields" | "MnR08" | "MnR12" | "MnR13"
             | "MnR20" | "MnLayeredFen" | "MnRootHollow" | "MnBlueClayHollow" | "MnWillowInlet"
     )
 }

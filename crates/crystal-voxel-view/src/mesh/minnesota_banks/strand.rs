@@ -895,6 +895,10 @@ fn finish_iron_existing_walls(
 // The pier panels may borrow dry ground drawings. Test the owning source
 // coordinates so cropped chunks on both sides of a map seam agree.
 fn deck(map: &str, cell: IVec2) -> bool {
+    // Keep the gauge shoe and both open faces of the bridge clear.
+    if map == "MnLakeItasca" && matches!((cell.x, cell.y), (44, 42..=43) | (44..=47, 50..=53)) {
+        return true;
+    }
     water_surface::fishing_pier(map).iter().any(|&p| {
         let local = cell - IVec2::from_array(p) * 2;
         (0..4).contains(&local.x) && (0..4).contains(&local.y)
