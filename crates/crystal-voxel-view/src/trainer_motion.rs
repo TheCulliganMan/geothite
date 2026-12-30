@@ -496,6 +496,11 @@ impl TrainerPose {
         Self { battle: Some(VisualBattleSide::Player), throw_progress: Some(progress.clamp(0., 1.)), ..Default::default() }
     }
 
+    #[cfg(feature = "people-review")]
+    pub(crate) fn release_progress(self) -> Option<f32> {
+        self.throw_progress
+    }
+
     /// World-relative arm and forearm directions for the native throwing hand.
     /// Keep the elbow lifted through the overhand arc; the regular idle signal
     /// is a low pointing pose and cannot express a real throw by itself.

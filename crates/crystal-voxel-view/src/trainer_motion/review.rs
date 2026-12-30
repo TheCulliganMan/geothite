@@ -4,6 +4,7 @@
 use bevy::math::Vec2;
 use bevy::prelude::{Query, Transform, With};
 use crystal_core::timing::GB_FRAME_DURATION_SECONDS;
+use crystal_render_api::VisualBattleSide;
 use crystal_render_api::VisualGroundGait::{self, Running, Standing, Walking};
 
 use super::{Motion, StridePlayback, TrainerMotion, TrainerPose};
@@ -88,7 +89,14 @@ impl Cell {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Sequence {
+pub(crate) enum Sequence {
+    Travel(Transition),
+    Throw,
+    Challenge,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Transition {
     before: VisualGroundGait,
     after: VisualGroundGait,
     facing: Vec2,
@@ -99,6 +107,33 @@ pub(crate) struct Sequence {
 
 impl Sequence {
     pub(crate) fn new(name: &str, canoe: bool, bicycle: bool) -> Self {
+        match name {
+            "throw" if !canoe && !bicycle => Self::Throw,
+            "challenge" if !canoe && !bicycle => Self::Challenge,
+            _ => Self::Travel(Transition::new(name, canoe, bicycle)),
+        }
+    }
+
+    pub(crate) fn sample(self, kind: CharacterKind) -> [Cell; 8] {
+        let tick = GB_FRAME_DURATION_SECONDS as f32;
+        let pose = |seconds, trainer| Cell {
+            seconds,
+            frame: Frame { pose: Some(trainer), ..Frame::default() },
+            ..Cell::default()
+        };
+        match self {
+            Self::Travel(change) => change.sample(kind),
+            // Include the two native frames that straddle the release.
+            Self::Throw => [0., 4., 8., 12., 15., 16., 20., 26.]
+                .map(|i| pose(i * tick, TrainerPose::throwing(i / 26.))),
+            Self::Challenge => [0., 11., 21., 30., 39., 51., 69., 98.]
+                .map(|i| pose(i * tick, TrainerPose::battle(VisualBattleSide::Enemy))),
+        }
+    }
+}
+
+impl Transition {
+    fn new(name: &str, canoe: bool, bicycle: bool) -> Self {
         let straight = Vec2::NEG_Y;
         let mode = Mode::for_mount(bicycle, canoe);
         let change = match (mode, name) {
@@ -159,7 +194,7 @@ impl Sequence {
         Self { before, after, facing, frames, from: mode, to: mode }
     }
 
-    pub(crate) fn sample(self, kind: CharacterKind) -> [Cell; 8] {
+    fn sample(self, kind: CharacterKind) -> [Cell; 8] {
         let dt = GB_FRAME_DURATION_SECONDS as f32;
         let look = crate::npc_appearance::look(kind);
         let player = matches!(look.texture_key, "mn_player_m" | "mn_player_f" | "chris" | "kris");

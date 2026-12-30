@@ -863,6 +863,9 @@ fn capture(
         } else {
             &[0., -FRAC_PI_4, -FRAC_PI_2, PI]
         };
+        let mut flight = crate::battle_view::trainers::release::Flight::default();
+        let ball = matches!(motion_view, Some((_, Sequence::Throw)))
+            .then(|| crate::battle_view::trainers::release::Ball::new(&mut meshes, &mut materials));
         for (i, yaw) in angles.iter().copied().enumerate() {
             let yaw = review.stride_view.or(idle_view).map_or(yaw, |view| ORBIT_YAWS[view]);
             let (yaw, trainer) = if let (Some((view, _)), Some(samples)) = (motion_view, &cells) {
@@ -925,6 +928,13 @@ fn capture(
                 &mut images,
                 &mut binds,
             );
+            if let Some(ball) = &ball
+                && let Some(progress) = trainer.and_then(TrainerPose::release_progress)
+                && let Some(pose) = flight.sample(&person, progress)
+            {
+                let entity = ball.spawn(&mut commands, root, VOXEL_RENDER_LAYER);
+                commands.entity(entity).insert((pose, Visibility::Inherited));
+            }
             let landing = cells.as_ref().and_then(|cells| cells[i].landing);
             if let Some((parts, surface, water)) = &boat
                 && (afloat.is_some() || landing.is_some())
