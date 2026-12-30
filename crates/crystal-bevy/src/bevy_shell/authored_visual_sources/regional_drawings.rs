@@ -27,6 +27,8 @@ mod iron_mine_left_verge;
 mod rock_faces;
 #[path = "ridge_steps.rs"]
 mod ridge_steps;
+#[path = "seasonal_groves.rs"]
+mod seasonal_groves;
 #[path = "trail_edges.rs"]
 mod trail_edges;
 
@@ -648,24 +650,18 @@ pub(super) fn resolve<'a>(
         }
         let variant = painted_variant(name, index as u16);
         let drawing = sheets.iter().find_map(|&(tileset, ref sheet)| {
-            // Two short Headbutt pines stand on the north half of these
-            // lawns. Winter paint recolors the entire drawing, including
-            // the walkable row, so same_art cannot recover its two plots.
             if tileset == "johto"
-                && matches!(
-                    (name, index, *art),
-                    ("mn_winter_north_shore", 0x8e, [
-                        0xfa, 0xfb, 0xfa, 0xfb, 0xfc, 0xfd, 0xfc, 0xfd,
-                        0xe0, 0xe1, 0xe1, 0xe1, 0xe2, 0xe1, 0xe1, 0xe0,
-                    ]) | ("mn_winter_headwaters_stairs", 0x5d, [
-                        0xe6, 0xe7, 0xe6, 0xe7, 0xea, 0xeb, 0xea, 0xeb,
-                        0xe4, 0xe4, 0xe4, 0xe4, 0xe4, 0xe4, 0xe4, 0xe4,
-                    ])
-                )
-                && runtime.data().tilesets.get(name)?.collision.get(&format!("{index:02x}"))?
-                    == &["HEADBUTT_TREE", "HEADBUTT_TREE", "FLOOR", "FLOOR"]
+                && let Some(bank) = runtime.data().tilesets.get(name)
+                && let Some(roles) = bank.collision.get(&format!("{index:02x}"))
+                && let Some(block) = seasonal_groves::donor(name, index, art, roles, sheet)
+                && runtime.data().tilesets.get(tileset)?.collision.get(&format!("{block:02x}"))
+                    == Some(roles)
             {
-                return Some(Drawing { tileset, block: 0x5d, glyphs: *sheet.layout.get(0x5d)? });
+                return Some(Drawing {
+                    tileset,
+                    block,
+                    glyphs: *sheet.layout.get(usize::from(block))?,
+                });
             }
             if name == "mn_headwaters" && index == 0x90 && tileset == "johto" {
                 let data = runtime.data();
