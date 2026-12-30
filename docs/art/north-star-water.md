@@ -183,10 +183,24 @@ The local North Star pack supplied these disposable scenes at 1280 × 800,
   difference between the final frames is too small to confirm the
   downstream drift or the rotation of an individual sheltered eddy.
 
-These captures used the native location renderer with the source shader
-override. They show the contact and wake implementation. The executable
-predates the final Rust changes to selection of the last wet point, idle
-work and upload hints. Those changes have no independent visual result.
-The fixtures do not cover rain, darkness, other lake groups, streaming
-across a map connection or the native frame budget.
+These first captures used the native location renderer with the source
+shader override. That executable predates the final Rust changes to the
+last wet point, idle work and upload hints.
+
+### Falls at the same hour
+
+* The paired `MnMinneapolis` views at (33, 10) located the canoe just above
+  the road bridge. A lighting preview on the earlier mesh used the authored
+  eight-row spillway length. Its crest looked like an unbroken white wire.
+  The revised shader only catches light on the tops of passing folds.
+* From the west bank of `MnDevilsKettle` at (7, 12), both drops, the
+  dividing rock and the dark pothole were visible in one frame. A straight
+  shading boundary crossed the left chute where the steep triangles
+  stopped reflecting the banks. Fading that reflection into the foam
+  removed the boundary in the second view. This pair used `new_bark_3d`
+  with a shader override. Neither view demonstrates wake transport at
+  the pothole.
+
+The fixtures do not cover rain, darkness, streaming across a map
+connection or the native frame budget.
 

@@ -2928,6 +2928,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var water_reflection = vec4<f32>(0.0);
     var mineral_film = 0.0;
     var water_caustic = vec3<f32>(0.0);
+    var foam_scatter = 0.0;
     var wind_water = false;
     // This material role is also read by the world lighting outside the
     // optional vertex-UV block. UV-less primitives remain ordinary water.
@@ -4092,6 +4093,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                     pool = mix(pool, light, bubbles.x);
                     // An opaque sheet of bubbles scatters light instead of
                     // mirroring the horizontal sky over the whole waterfall.
+                    foam_scatter = smoothstep(0.04, 0.78, bubbles.x);
                     water_reflection.z *= 1.0 - 0.82 * bubbles.x;
                     water_caustic *= 1.0 - bubbles.x;
                 }
@@ -4575,9 +4577,12 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var reflected_sky = 1.0;
     if water_reflection.w > 0.5 {
 @if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED) {
-        if registered && surface.world_normal.y > 0.65 {
+        // Reflected banks belong to clear water. A slope cutoff alone
+        // switches that darkening across a single triangle on a steep
+        // chute. Fade it into the foam before the crest turns downward.
+        if registered && surface.world_normal.y > 0.65 && foam_scatter < 1.0 {
             let cover = reflected_cover(surface.world_position, surface.V, water_normal,
-                cell, max(length(world_dx), length(world_dy)));
+                cell, max(length(world_dx), length(world_dy))) * (1.0 - foam_scatter);
             reflected_sky = 1.0 - 0.91 * cover;
             // The reflected silhouette darkens the blue sheet without
             // replacing the source shallows, wash or underwater caustics.
