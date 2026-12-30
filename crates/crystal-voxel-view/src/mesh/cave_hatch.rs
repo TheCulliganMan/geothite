@@ -383,7 +383,7 @@ pub(in crate::mesh) fn stonework(name: &str) -> Option<&'static pieces::Piece> {
     .get(name)
 }
 
-fn landing(
+fn portal_landing(
     mesh: &mut TerrainMeshData,
     g: &GridGeometry,
     root: Vec3,
@@ -443,7 +443,7 @@ pub(super) fn append_portal(
     if southbound {
         root.z = s;
         turn = Quat::from_rotation_y(std::f32::consts::PI);
-        landing(mesh, g, root, scale, turn, origin);
+        portal_landing(mesh, g, root, scale, turn, origin);
         scale *= Vec3::new(1.255, 1.07, 1.37);
     }
     // The inner arch, daylight and distant spruce line occupy distinct
