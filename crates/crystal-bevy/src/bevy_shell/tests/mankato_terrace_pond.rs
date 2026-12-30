@@ -538,11 +538,8 @@ fn paddle(c: &mut VisibleShellController, water: &BTreeSet<(i16, i16)>, target: 
     }
 }
 
-#[test]
-#[ignore = "requires terrace/pond pack and fresh CRYSTAL_TERRACE_POND_REVIEW_DIR"]
-fn terrace_pond_controller_all_water_native_surf_rails_continue_and_dismount() {
-    let (root, r) = load();
-    let mut c = fixture(&root, &r, CITY, (31, 26));
+fn surf_pond_fixture(root: &AssetRoot, r: &CrystalRuntime, bank: (i16, i16)) -> VisibleShellController {
+    let mut c = fixture(root, r, CITY, bank);
     let mut partner = r
         .data()
         .create_pokemon("VOYAGEAR", 25, Default::default())
@@ -563,48 +560,113 @@ fn terrace_pond_controller_all_water_native_surf_rails_continue_and_dismount() {
         .flags
         .set_engine_flag("ENGINE_FOGBADGE", true)
         .expect("declared local Surf permission");
-    mark_runtime_snapshot_dirty(&mut c.shell);
+    pond_clock(&mut c, GameDate::new(2026, 7, 1), 12);
+    assert_eq!(c.shell.shell.session().overworld().map.seasonal_water, winter_water::Phase::Open);
     // Initial local partner/permission ends here; all later travel uses input.
-    press(&mut c, GameButton::Right);
+    c
+}
+
+fn mount_pond(c: &mut VisibleShellController, input: GameButton, tile: (i16, i16)) {
+    press(c, input);
     for _ in 0..128 {
         if c.snapshot().expect("native Surf prompt").overworld.mode == MovementMode::Surf {
             break;
         }
-        press(&mut c, GameButton::A);
+        press(c, GameButton::A);
     }
     c.wait_frames(60).expect("native mounting presentation");
-    at(&mut c, CITY, (32, 26));
+    at(c, CITY, tile);
     assert_eq!(
         c.snapshot().expect("mounted pond").overworld.mode,
         MovementMode::Surf
     );
+}
+
+fn dismount_pond(c: &mut VisibleShellController, input: GameButton, bank: (i16, i16)) {
+    travel(c, input, CITY, bank);
+    c.wait_frames(60).expect("native dismount presentation");
+    at(c, CITY, bank);
+    assert_eq!(c.snapshot().expect("dry bank return").overworld.mode, MovementMode::Normal);
+}
+
+#[test]
+#[ignore = "requires terrace/pond pack and fresh CRYSTAL_TERRACE_POND_REVIEW_DIR"]
+fn terrace_pond_controller_all_water_native_surf_rails_continue_and_dismount() {
+    use GameButton::{Down, Left, Right, Up};
+    use super::interior_life::collision;
+    let (root, r) = load();
     let map = &r.data().maps[CITY];
     let water = (0..36)
         .flat_map(|y| (0..48).map(move |x| (x, y)))
         .filter(|&at| super::interior_life::collision(&r, map, at) == Some("WATER"))
         .collect::<BTreeSet<_>>();
-    assert_eq!(water.len(), 52);
-    for &target in &water {
-        paddle(&mut c, &water, target);
+    // Authenticate both original water components, not merely the sum.
+    // The lower terrace still has exactly its historic 52 movement cells;
+    // the campus pool is an independent 6x4 body reached from its own bank.
+    let lower: BTreeSet<(i16,i16)> = (24..=29).flat_map(|y| {
+        let (first,last) = match y { 24|25 => (34,41), 26|27 => (32,41), _ => (32,39) };
+        (first..=last).map(move |x| (x,y))
+    }).collect();
+    let upper: BTreeSet<(i16,i16)> = (8..=11).flat_map(|y| (36..=41).map(move |x| (x,y))).collect();
+    assert_eq!(lower.len(), 52);
+    assert_eq!(upper.len(), 24);
+    assert_eq!(water, lower.union(&upper).copied().collect::<BTreeSet<_>>());
+
+    // Exact remaining solid shores (house, original wall and other lots),
+    // independent from the two intentionally open timber promenade edges.
+    let blocked_lower = [((32,28),Left),((32,29),Left),((39,28),Right),((39,29),Right),((40,27),Down),((41,27),Down)];
+    let blocked_upper = [((36,8),Left),((36,9),Left),((36,10),Left),((36,11),Left),((40,8),Up),((40,11),Down),((41,8),Right),((41,8),Up),((41,9),Right),((41,10),Right),((41,11),Right),((41,11),Down)];
+    let blocked_from = |(x,y), dir| match dir {
+        Left => (x-1,y), Right => (x+1,y), Up => (x,y-1), Down => (x,y+1), _ => unreachable!(),
+    };
+    for (component, blocked, bank, entry, mount, name) in [
+        (&lower, blocked_lower.as_slice(), (31,26), (32,26), Right, "lower-52"),
+        (&upper, blocked_upper.as_slice(), (36,12), (36,11), Up, "upper-24"),
+    ] {
+        assert_eq!(collision(&r,map,bank), Some("FLOOR"));
+        assert_eq!(collision(&r,map,entry), Some("WATER"));
+        let mut c = surf_pond_fixture(&root, &r, bank);
+        mount_pond(&mut c, mount, entry);
+        for &target in component {
+            paddle(&mut c, component, target);
+        }
+        checkpoint(&mut c, &format!("all-{name}-water-tiles-played"));
+        // Check every non-floor/non-water neighbor from real native input.
+        let mut actual_blocked = BTreeSet::new();
+        for &tile in component {
+            for dir in [Left, Right, Up, Down] {
+                let outside = blocked_from(tile,dir);
+                if !component.contains(&outside) && collision(&r,map,outside) != Some("FLOOR") {
+                    assert_eq!(collision(&r,map,outside),Some("WALL"));
+                    actual_blocked.insert((tile,outside));
+                }
+            }
+        }
+        assert_eq!(actual_blocked, blocked.iter().map(|&(tile,dir)| (tile,blocked_from(tile,dir))).collect::<BTreeSet<_>>());
+        for &(tile, button) in blocked {
+            paddle(&mut c, component, tile);
+            press(&mut c, button);
+            at(&mut c, CITY, tile);
+            press(&mut c, button);
+            at(&mut c, CITY, tile);
+            assert_eq!(c.snapshot().expect("solid bank rejects Surf").overworld.mode, MovementMode::Surf);
+        }
+        continued(&mut c, &root, &r, &format!("{name}-surf-continue"));
+        // The historic rail positions are now actual open timber banks.
+        // Authenticate the real dry-side collision and native dismount/remount.
+        let open_banks = if name == "lower-52" {
+            [((38,24), (38,23), Up, Down), ((36,29), (36,30), Down, Up)]
+        } else {
+            [((36,8), (36,7), Up, Down), ((36,11), (36,12), Down, Up)]
+        };
+        for (wet,dry,out,back) in open_banks {
+            assert_eq!(collision(&r,map,dry),Some("FLOOR"));
+            paddle(&mut c,component,wet);
+            dismount_pond(&mut c,out,dry);
+            mount_pond(&mut c,back,wet);
+        }
+        paddle(&mut c,component,entry);
+        dismount_pond(&mut c, if mount == Right { Left } else { Down }, bank);
+        checkpoint(&mut c, &format!("{name}-native-surf-bank-return"));
     }
-    checkpoint(&mut c, "all-52-water-tiles-played");
-    for (at, button) in [((38, 24), GameButton::Up), ((36, 29), GameButton::Down)] {
-        paddle(&mut c, &water, at);
-        press(&mut c, button);
-        super::winona::at(&mut c, CITY, at);
-        assert_eq!(
-            c.snapshot().expect("rail rejects Surf").overworld.mode,
-            MovementMode::Surf
-        );
-    }
-    continued(&mut c, &root, &r, "surf-at-south-rail-continue");
-    paddle(&mut c, &water, (32, 26));
-    travel(&mut c, GameButton::Left, CITY, (31, 26));
-    c.wait_frames(60).expect("native dismount presentation");
-    at(&mut c, CITY, (31, 26));
-    assert_eq!(
-        c.snapshot().expect("dry bank return").overworld.mode,
-        MovementMode::Normal
-    );
-    checkpoint(&mut c, "native-surf-bank-return");
 }
