@@ -26,6 +26,7 @@ fn synchronize_surf_cards(
         &[],
         VoxelCameraControls::default().pose(frame.viewport_size),
         false,
+        None,
         &Handle::default(),
         &mut commands,
         &mut cache,

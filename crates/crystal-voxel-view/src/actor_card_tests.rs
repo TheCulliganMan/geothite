@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn human_cards_never_spawn_or_reappear_while_a_model_is_warming() {
+fn modeled_actors_never_gain_a_card_while_warming() {
     let mut app = App::new();
     app.init_resource::<VisualWorldFrame>()
         .init_resource::<ActorIdCache>()
@@ -9,8 +9,12 @@ fn human_cards_never_spawn_or_reappear_while_a_model_is_warming() {
         .init_resource::<Assets<VoxelMaterial>>()
         .add_systems(Update, test_cards);
     // Deliberately missing textures and footing: model preparation may still
-    // be running. A human must not silently acquire a temporary billboard.
+    // be running. No modeled person or item can acquire a temporary billboard.
     for source in [
+        "mn_player_m",
+        "mn_player_f_bike",
+        "mn_player_f_canoe",
+        "poke_ball",
         "chris",
         "kris",
         "falkner",
@@ -65,6 +69,7 @@ fn test_cards(
             &[],
             camera_pose(Vec2::splat(160.)),
             false,
+            None,
             &Handle::default(),
             &mut commands,
             &mut cache,

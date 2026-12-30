@@ -1454,6 +1454,7 @@ fn sync_voxel_view(
             ),
         >,
         ResMut<NativeHealingEffectsStatus>,
+        Option<Res<crystal_render_api::VisualPokemonDimensions>>,
         Option<Res<crystal_render_api::VisualPlayerTraversal>>,
         Option<ResMut<DestinationPreload>>,
         Option<ResMut<destination_preload::PreparedDestination>>,
@@ -1495,6 +1496,7 @@ fn sync_voxel_view(
         profiles,
         sun,
         mut healing_status,
+        dimensions,
         traversal,
         mut preload,
         mut prepared_destination,
@@ -1835,6 +1837,7 @@ fn sync_voxel_view(
         &terrain_cache.footing_heights,
         pose,
         healing_allowed,
+        dimensions.as_deref(),
         actor_quad,
         &mut commands,
         &mut actor_cache,
@@ -4209,6 +4212,7 @@ fn sync_actor_cards(
     footing_heights: &[f32],
     pose: VoxelCameraPose,
     healing_allowed: bool,
+    dimensions: Option<&crystal_render_api::VisualPokemonDimensions>,
     actor_quad: &Handle<Mesh>,
     commands: &mut Commands,
     cache: &mut ActorIdCache,
@@ -4240,10 +4244,9 @@ fn sync_actor_cards(
         if new_bark_actors::is_surf_avatar(actor) || actor.id == VisualActorId::SurfMount {
             continue;
         }
-        // A human has one presentation in 3D mode. Creating a billboard here
-        // exposes it for a frame before the deferred model spawn, and again
-        // whenever asynchronous appearance preparation returns early.
-        if new_bark_actors::is_human(actor) {
+        // A deferred spawn cannot be hidden by the model query on that
+        // frame. Keep modeled actors out of the card cache altogether.
+        if new_bark_actors::uses_model(frame, actor, dimensions) {
             continue;
         }
         // Native blades consume this event; the source sprite belongs to 2D.

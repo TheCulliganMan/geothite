@@ -31,7 +31,7 @@ mod turn_steps;
 
 use crate::footing::actor_ground_point;
 use crate::{
-    ActorIdCache, TerrainRevisionCache, VOXEL_RENDER_LAYER, VoxelActorCard, VoxelMaterial,
+    TerrainRevisionCache, VOXEL_RENDER_LAYER, VoxelMaterial,
     VoxelViewStatus, actor_foot, resolved_footing_height, visual_point_to_voxel,
 };
 use bevy::camera::visibility::RenderLayers;
@@ -1588,8 +1588,18 @@ pub(crate) fn worker_interests(frame: &VisualWorldFrame) -> Vec<crate::actor_wor
     keys
 }
 
-pub(crate) fn is_human(actor: &VisualActor) -> bool {
+/// Choose one representation before queuing any deferred spawns. A live
+/// creature without a usable physical scale still needs its source card.
+pub(crate) fn uses_model(
+    frame: &VisualWorldFrame,
+    actor: &VisualActor,
+    dimensions: Option<&crystal_render_api::VisualPokemonDimensions>,
+) -> bool {
     character_kind(actor).is_some()
+        || prop_kind(actor).is_some_and(|kind| {
+            world_pokemon_rig(kind)
+                .is_none_or(|rig| pokemon_world_scale(frame, rig, dimensions).is_some())
+        })
 }
 
 fn character_kind(actor: &VisualActor) -> Option<CharacterKind> {
@@ -1856,8 +1866,6 @@ impl ModeledActors {
     }
 }
 
-type ActorVisibilityFilter = Or<(With<VoxelActorCard>, With<ModeledActor>)>;
-
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn sync(
     mut commands: Commands,
@@ -1884,7 +1892,6 @@ pub(crate) fn sync(
         Query<&shorecast::CastDrawing>,
     ),
     footing: Res<TerrainRevisionCache>,
-    cards: Res<ActorIdCache>,
     time: Res<Time>,
     mut state: ResMut<ModeledActors>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -1892,7 +1899,7 @@ pub(crate) fn sync(
     mut voxel_materials: ResMut<Assets<VoxelMaterial>>,
     mut images: ResMut<Assets<Image>>,
     mut binds: ResMut<Assets<bevy::mesh::skinning::SkinnedMeshInverseBindposes>>,
-    mut visibility: Query<&mut Visibility, ActorVisibilityFilter>,
+    mut visibility: Query<&mut Visibility, With<ModeledActor>>,
     mut transforms: Query<&mut Transform, With<ModeledActor>>,
 ) {
     let _trace = crate::loading_trace::span(
@@ -2620,11 +2627,6 @@ pub(crate) fn sync(
                 },
             );
         }
-        if let Some(entity) = cards.entities.get(&actor.id)
-            && let Ok(mut current) = visibility.get_mut(*entity)
-        {
-            current.set_if_neq(Visibility::Hidden);
-        }
     }
     for entity in [
         state
@@ -2669,13 +2671,6 @@ pub(crate) fn sync(
         let Some(kind) = role.person else {
             continue;
         };
-        // Human sprites never substitute for the required 3D character,
-        // including a frame waiting for valid ground support.
-        if let Some(entity) = cards.entities.get(&actor.id)
-            && let Ok(mut current) = visibility.get_mut(*entity)
-        {
-            current.set_if_neq(Visibility::Hidden);
-        }
         let Some((height, hop_weight)) = crate::footing::traversal_height(
             &frame,
             actor,
@@ -3652,7 +3647,6 @@ mod tests {
             })
             .insert_resource(Time::<()>::default())
             .init_resource::<TerrainRevisionCache>()
-            .init_resource::<ActorIdCache>()
             .init_resource::<ModeledActors>()
             .init_resource::<crystal_render_api::VisualPokemonDimensions>()
             .init_resource::<Assets<Mesh>>()
