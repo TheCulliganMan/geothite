@@ -10,6 +10,8 @@ use bevy::prelude::{
 use crate::new_bark_actors::trainer_motion::THROW_RELEASE;
 use crate::open_people_skin::Person;
 
+const RADIUS: f32 = 0.045;
+
 #[derive(Clone)]
 pub(crate) struct Ball {
     mesh: Handle<Mesh>,
@@ -42,8 +44,8 @@ impl Ball {
 
 #[derive(Default)]
 pub(crate) struct Flight {
-    previous: Option<(f32, Vec3)>,
-    launch: Option<Vec3>,
+    previous: Option<(f32, Transform)>,
+    launch: Option<Transform>,
 }
 
 impl Flight {
@@ -54,26 +56,31 @@ impl Flight {
         if progress >= 0.97 {
             return None;
         }
-        let hand = person.palm_center(1)? * person.model_scale;
-        let position = if progress < THROW_RELEASE {
+        let hand = person.ball_grip(RADIUS)?;
+        let pose = if progress < THROW_RELEASE {
             self.launch = None;
             self.previous = Some((progress, hand));
             hand
         } else {
             let start = *self.launch.get_or_insert_with(|| {
                 self.previous.map_or(hand, |(t, p)| {
-                    p.lerp(hand, (THROW_RELEASE - t) / (progress - t))
+                    let u = (THROW_RELEASE - t) / (progress - t);
+                    Transform::from_translation(p.translation.lerp(hand.translation, u))
+                        .with_rotation(p.rotation.slerp(hand.rotation, u))
                 })
             });
-            arc(start, progress)
+            let age = (progress - THROW_RELEASE) / (1. - THROW_RELEASE);
+            let spin = Quat::from_rotation_x(age * std::f32::consts::TAU * 0.85);
+            Transform::from_translation(arc(start.translation, progress))
+                .with_rotation(spin * start.rotation)
         };
         // The original model radius is 0.19. Cancel the character's build
         // and height. The parent supplies facing and battle-world scale.
         let inverse = person.model_scale.recip();
         Some(Transform {
-            translation: position * inverse,
-            rotation: Quat::from_rotation_x(progress * std::f32::consts::TAU * 1.4),
-            scale: inverse * (0.045 / 0.19),
+            translation: pose.translation * inverse,
+            rotation: pose.rotation,
+            scale: inverse * (RADIUS / 0.19),
         })
     }
 }

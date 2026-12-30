@@ -1236,21 +1236,38 @@ impl Person {
         Some([*self.nodes.get(left)?, *self.nodes.get(right)?])
     }
 
-    /// A measured palm center between wrist and proximal finger bones in the
-    /// sampled native skin, before actor placement (not a fixed world offset).
-    pub(crate) fn palm_center(&self, side: usize) -> Option<Vec3> {
-        let wrist = *self.wrist_nodes.get(side)?;
-        let world = |node| crate::human_locomotion::world(&self.rig, &self.posed, node).w_axis.truncate();
-        let base = world(wrist);
-        let mut sum = Vec3::ZERO;
+    /// Pose of a sphere in the throwing hand, in metres above the actor's
+    /// floor. Use the same wrist pivot and hand scale as the visible skin.
+    pub(crate) fn ball_grip(&self, radius: f32) -> Option<Transform> {
+        let wrist = self.wrist_nodes[1];
+        let frame = crate::human_locomotion::world(&self.rig, &self.posed, wrist);
+        let mut knuckles = Vec3::ZERO;
         let mut count = 0.;
-        for &joint in self.rig.hand_joints.get(side)? {
+        let mut anchor = None;
+        for &joint in &self.rig.hand_joints[1] {
             let node = self.rig.skin_nodes[joint];
-            if self.rig.parents[node] == Some(wrist) {
-                sum += world(node); count += 1.;
+            if node == wrist {
+                anchor = Some(joint);
+            } else if self.rig.parents[node] == Some(wrist) {
+                knuckles += self.posed[node].translation;
+                count += 1.;
             }
         }
-        (count > 0.).then(|| base.lerp(sum / count, 0.75))
+        if count == 0. {
+            return None;
+        }
+        let palm = frame.transform_point3(knuckles * (0.75 * self.hand_scale / count));
+        let skin = frame * self.rig.inverse_binds[anchor?];
+        let rotation = skin.to_scale_rotation_translation().1.normalize();
+        let mut center = (palm - Vec3::Y * self.rig.floor) * self.model_scale;
+        if self.fitted_hands {
+            // The fitted fingers curl toward -Y in the bind mesh. Seat
+            // the shell against the heel of the palm, between the fingers
+            // and thumb. The ball's radius is independent of trainer build.
+            let normal = (rotation * Vec3::NEG_Y * self.model_scale).normalize_or_zero();
+            center += normal * (0.038 * self.model_scale.y + 0.84 * radius);
+        }
+        Some(Transform::from_translation(center).with_rotation(rotation))
     }
 
     /// Local transforms of the last sampled body, before actor placement.
