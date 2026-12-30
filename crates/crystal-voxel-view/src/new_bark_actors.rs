@@ -14,6 +14,7 @@ pub(crate) mod character_meshes;
 mod connected_motion;
 pub(crate) mod mount_paint;
 mod on_foot;
+mod stride;
 #[path = "regional_people.rs"]
 pub(crate) mod regional_people;
 #[path = "surf_riding.rs"]
@@ -40,6 +41,7 @@ use crystal_render_api::{
 };
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
+use stride::StridePlayback;
 use travel::Travel;
 
 #[derive(Component)]
@@ -110,19 +112,23 @@ impl Motion {
         scale: f32,
         dt: f32,
         rig: &crate::species_rig::SpeciesRig,
-        regional: bool,
+        gait: Option<crate::regional_species::Gait>,
     ) {
         let distance = foot.distance(self.last_world_foot);
         let phase = self.phase;
         // A published step may span several renders. Apply the species'
         // cadence limit to that entire interval before advance resets it.
         // A fresh start cannot spend time accumulated while standing still.
-        let interval = if regional && self.walk_weight > 0.05 {
+        let interval = if gait.is_some() && self.walk_weight > 0.05 {
             self.still_for + dt
         } else {
             dt
         };
-        self.advance(foot, facing, scale, dt);
+        if let Some(gait) = gait {
+            self.advance_with_stride(foot, facing, scale, dt, 1., Travel::Creature(gait));
+        } else {
+            self.advance(foot, facing, scale, dt);
+        }
         if distance.is_finite() && distance <= scale * 1.5 {
             self.phase_arc = rig.locomotion_phase_delta(distance / scale, interval);
             self.phase = (phase + self.phase_arc).rem_euclid(TAU);
@@ -375,7 +381,7 @@ struct Instance {
     player_style: Option<PlayerStyle>,
     figure_light: Option<crate::SurfaceLight>,
     motion: Motion,
-    stride: trainer_motion::StridePlayback,
+    stride: StridePlayback,
     trainer: trainer_motion::TrainerMotion,
     shadow: Entity,
     idle_offset: f32,
@@ -425,6 +431,13 @@ struct ActorRoles {
     prop: Option<actor_props::PropKind>,
 }
 
+/// Idle time, distance and heading belong to the same field actor.
+struct RegionalTravel {
+    period: f32,
+    gait: crate::regional_species::Gait,
+    stride: StridePlayback,
+}
+
 /// Render-only playback of the same canonical skeleton used in battle.
 struct WorldPokemonSkin {
     rig: &'static crate::species_rig::SpeciesRig,
@@ -432,7 +445,7 @@ struct WorldPokemonSkin {
     pose: Vec<Transform>,
     matrices: Vec<Mat4>,
     seconds: f32,
-    regional_period: Option<f32>,
+    regional: Option<RegionalTravel>,
     attention: Option<attention::Interest>,
     motion: Motion,
     joint_offsets: Vec<(usize, Quat)>,
@@ -548,13 +561,17 @@ impl WorldPokemonSkin {
             pose: rig.joints.iter().map(|joint| joint.bind).collect(),
             matrices: vec![Mat4::IDENTITY; rig.joints.len()],
             seconds,
-            regional_period: crate::is_regional_species(rig.species.name()).then_some(period),
+            regional: crate::regional_species::gait(rig.species.name()).map(|gait| RegionalTravel {
+                period,
+                gait,
+                stride: StridePlayback::default(),
+            }),
             attention,
             motion: Motion::new(foot, facing),
             joint_offsets,
         };
         if rig.studio.is_some() {
-            skin.sample(swimming);
+            skin.sample(swimming, 0.);
         }
         skin.place(swimming);
         let bounds = if npc && rig.species == crate::species_rig::Species::Butterfree {
@@ -582,19 +599,19 @@ impl WorldPokemonSkin {
         skin
     }
 
-    fn sample(&mut self, swimming: bool) {
+    fn sample(&mut self, swimming: bool, phase: f32) {
         use crate::species_rig::{Clip, Playback};
         if swimming {
             self.rig.sample_swimming(
                 self.seconds,
-                self.motion.phase,
+                phase,
                 self.motion.walk_weight,
                 &mut self.pose,
             );
         } else if self.joint_offsets.is_empty() {
             self.rig.sample_locomotion(
                 self.seconds,
-                self.motion.phase,
+                phase,
                 self.motion.walk_weight,
                 &mut self.pose,
             );
@@ -627,16 +644,32 @@ impl WorldPokemonSkin {
         if !delta.is_finite() || delta < 0. {
             return;
         }
-        self.motion.advance_pokemon(
-            foot, actor.facing, scale, delta, self.rig, self.regional_period.is_some(),
-        );
-        self.sample(swimming);
+        let previous = self.motion;
+        let gait = self.regional.as_ref().map(|travel| {
+            if swimming {
+                crate::regional_species::Gait::Swim
+            } else {
+                travel.gait
+            }
+        });
+        self.motion.advance_pokemon(foot, actor.facing, scale, delta, self.rig, gait);
+        // Smooth the authored strip only. The true position, travel phase,
+        // visitor, and rider seat are never extrapolated or delayed.
+        let mut phase = self.motion.phase;
+        if let Some(travel) = &mut self.regional {
+            if expressive_turn {
+                phase = travel.stride.sample(&previous, &self.motion, delta);
+            } else {
+                travel.stride = StridePlayback::default();
+            }
+        }
+        self.sample(swimming, phase);
         if expressive_turn && self.motion.turn_lead != 0. {
             let lead = self.motion.turn_lead;
             let weight = self.motion.walk_weight;
             if let Some(performance) = &self.rig.studio {
                 performance.focus.corner(&mut self.pose, lead, weight);
-            } else if self.regional_period.is_some() {
+            } else if self.regional.is_some() {
                 crate::regional_species::look_into_turn(&mut self.pose, lead, weight);
             }
         }
@@ -2250,7 +2283,10 @@ pub(crate) fn sync(
                 // Keep the idle clock independent of real steps and turns.
                 // Wrap on a complete breath to avoid a hitch in long visits.
                 if !reduce_motion {
-                    let period = skin.regional_period.unwrap_or(120.);
+                    let period = skin
+                        .regional
+                        .as_ref()
+                        .map_or(120., |travel| travel.period);
                     skin.seconds = (skin.seconds + time.delta_secs()).rem_euclid(period);
                 }
                 // Remove camera scrolling before measuring actual travelled distance.
@@ -2261,7 +2297,7 @@ pub(crate) fn sync(
                     );
                 // Surf uses the rider's smoothed rotation and live seat contact.
                 let turn = expressive_turns
-                    && skin.regional_period.is_some()
+                    && skin.regional.is_some()
                     && actor.id != VisualActorId::SurfMount;
                 let visitor = if turn && battle.is_none() {
                     player.zip(skin.attention.as_ref()).and_then(|(player, interest)| {
@@ -6244,6 +6280,7 @@ mod tests {
     #[test]
     fn regional_species_gait_keeps_phase_across_sparse_field_updates() {
         let rig = crate::regional_species::tests::fixture("birchit");
+        let gait = crate::regional_species::gait("birchit");
         let scale = 16.;
         for (hz, interval) in [(30, 3), (60, 6), (120, 12)] {
             let dt = 1. / hz as f32;
@@ -6251,6 +6288,8 @@ mod tests {
                 let mut continuous = Motion::new(Vec2::ZERO, Vec2::X);
                 let mut sparse = continuous;
                 let mut published = Vec2::ZERO;
+                let mut playback = StridePlayback::default();
+                let mut last_pose = 0.;
                 // Both streams start on the same step, then one holds each
                 // position for 100 ms. Check ordinary and capped travel.
                 for tick in 0..=hz * 2 {
@@ -6259,9 +6298,18 @@ mod tests {
                     if updated {
                         published = foot;
                     }
-                    let previous = sparse.phase;
-                    continuous.advance_pokemon(foot, Some(Vec2::X), scale, dt, &rig, true);
-                    sparse.advance_pokemon(published, Some(Vec2::X), scale, dt, &rig, true);
+                    let previous = sparse;
+                    continuous.advance_pokemon(foot, Some(Vec2::X), scale, dt, &rig, gait);
+                    sparse.advance_pokemon(published, Some(Vec2::X), scale, dt, &rig, gait);
+                    let pose = playback.sample(&previous, &sparse, dt);
+                    if tick > interval * 2 {
+                        let advance = (pose - last_pose).rem_euclid(TAU);
+                        assert!(advance > 0. && advance < 0.61, "irregular step {advance}");
+                    }
+                    last_pose = pose;
+                    if tick % interval == interval - 1 {
+                        assert_eq!(pose, sparse.phase);
+                    }
                     if updated {
                         let error = (sparse.phase - continuous.phase + PI).rem_euclid(TAU) - PI;
                         assert!(
@@ -6269,7 +6317,10 @@ mod tests {
                             "{hz} Hz, {speed}, tick {tick}: {error}"
                         );
                     } else {
-                        assert_eq!(sparse.phase, previous, "held positions cannot invent steps");
+                        assert_eq!(
+                            sparse.phase, previous.phase,
+                            "held positions cannot invent steps"
+                        );
                     }
                 }
             }

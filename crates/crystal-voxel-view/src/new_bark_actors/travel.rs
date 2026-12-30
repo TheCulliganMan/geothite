@@ -6,9 +6,11 @@ use std::f32::consts::PI;
 use crystal_render_api::VisualGroundGait;
 
 use crate::bicycle::Ride;
+use crate::regional_species::Gait;
 
 pub(super) enum Travel<'a> {
     Other,
+    Creature(Gait),
     Foot {
         gait: Option<VisualGroundGait>,
         width: f32,
@@ -26,7 +28,7 @@ pub(super) enum Travel<'a> {
 impl Travel<'_> {
     pub(super) fn gait(&self) -> Option<VisualGroundGait> {
         match self {
-            Self::Other => None,
+            Self::Other | Self::Creature(_) => None,
             Self::Foot { gait, .. } | Self::Bike { gait, .. } | Self::Canoe { gait } => *gait,
         }
     }
@@ -49,6 +51,13 @@ impl Travel<'_> {
             Self::Foot { .. } => (6. + walk * (4. + 3. * run), 20. + 10. * walk),
             Self::Bike { .. } => (6.4 + 3.8 * walk, 21. + 7. * walk),
             Self::Canoe { .. } => (5.8 + 0.9 * walk, 19. + 3. * walk),
+            // A following paw can plant into a tighter turn than a wing
+            // or a swimming tail. Keep angular velocity between headings.
+            Self::Creature(gait) => match gait {
+                Gait::Step | Gait::Bound => (6.2 + 3.6 * walk, 22. + 5. * walk),
+                Gait::Hop | Gait::Hover => (6.6 + 2.1 * walk, 21. + 4. * walk),
+                Gait::Wing | Gait::Swim | Gait::Slide => (5.6 + 1.7 * walk, 18. + 3. * walk),
+            },
             Self::Other => {
                 *rate = 0.;
                 let step = (error * (1. - (-12. * dt).exp())).clamp(-6. * dt, 6. * dt);

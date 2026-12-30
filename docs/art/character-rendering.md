@@ -104,6 +104,14 @@ Starts and stops blend ankle targets in world space before solving the
 legs. At full stride the sampler writes its contact pose directly to the
 skin. Head turns, expressions and carried objects still update afterward.
 
+Minnesota field creatures use the same stride playback between position
+updates. The original rig still sets the length and cadence of each step,
+wingbeat or swimming stroke. Only the animation spends the distance from
+the last update. The actor stays on its published tile path. A paw can
+turn more tightly than a wing or a swimming tail. The head leads the
+turn before the studio rig settles back onto its feet on land. Reduced
+motion and the seated surf mount keep the original sampled phase.
+
 Minnesota ground shading follows the rig's heel and toe through each step.
 Pressure moves toward the lower end of the shoe and fades with lift. The
 nearest walkers share the existing eight contact slots with other actors.

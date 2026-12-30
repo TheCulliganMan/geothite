@@ -7,11 +7,12 @@ use crystal_core::timing::GB_FRAME_DURATION_SECONDS;
 use crystal_render_api::VisualBattleSide;
 use crystal_render_api::VisualGroundGait::{self, Running, Standing, Walking};
 
-use super::{Motion, StridePlayback, TrainerMotion, TrainerPose};
+use super::{Motion, TrainerMotion, TrainerPose};
 use crate::bicycle::{PaddleStroke, Ride};
 use crate::human_locomotion::{REFERENCE_HEIGHT, stride_scale};
 use crate::new_bark_actors::canoe::{Bank, Cycle, Landing};
 use crate::new_bark_actors::character_meshes::CharacterKind;
+use crate::new_bark_actors::stride::StridePlayback;
 use crate::new_bark_actors::{ModeledActor, PLAYER_PRESENTATION_SCALE, Travel};
 use crate::open_people_skin::{Mode, Person};
 
