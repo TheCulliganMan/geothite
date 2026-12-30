@@ -159,21 +159,27 @@ impl Track {
             }
         }
 
-        // A catch and release may both fit between fixed steps.
-        let deepest = self
-            .path
-            .iter()
-            .filter(|(t, _)| *t > start && *t < end)
-            .filter_map(|(_, pose)| pose.blade)
-            .max_by(|a, b| a.z.total_cmp(&b.z));
-        let Some(blade) = b.blade.or(deepest).or(a.blade) else {
+        // A whole pull can fit between two callbacks. Use the deepest
+        // intersection for force and the last wet one for the release.
+        // Keeping just the deepest point pins the curl midway up the blade path.
+        let mut contacts = a
+            .blade
+            .into_iter()
+            .chain(
+                self.path
+                    .iter()
+                    .filter(|(t, _)| *t > start && *t < end)
+                    .filter_map(|(_, pose)| pose.blade),
+            )
+            .chain(b.blade)
+            .filter(|point| field.wet_at(point.xy()));
+        let Some(from) = contacts.next() else {
             return;
         };
-        if !field.wet_at(blade.xy()) {
-            return;
-        }
-        let depth = (blade.z / 0.115).clamp(0., 1.);
-        let from = a.blade.unwrap_or(blade);
+        let (blade, immersion) = contacts.fold((from, from.z), |(_, depth), point| {
+            (point, depth.max(point.z))
+        });
+        let depth = (immersion / 0.115).clamp(0., 1.);
         // Transfer the sweep relative to the hull as well as the blade's
         // slip through the current. A planted blade can have little slip.
         let slip = (blade.xy() - from.xy()) / dt - current;

@@ -1236,7 +1236,10 @@ fn lake_shelf(map: vec2<f32>, path: f32, refracted: vec3<f32>, swell: f32,
     var focus = 0.0;
     if depth < 3.6 {
         let resolved = 1.0 - smoothstep(0.07, 0.25, pixel);
-        let gravel = town_grain(axis * vec2<f32>(3.8, 6.2));
+        var gravel = 0.5;
+        if resolved > 0.0 {
+            gravel = town_grain(axis * vec2<f32>(3.8, 6.2));
+        }
         let sand = silver * vec3<f32>(0.46, 0.49, 0.27);
         let fringe = 1.0 - smoothstep(0.0, 0.75 + bar * 0.92, depth);
         body = mix(body, sand, fringe * (0.32 + (gravel - 0.5) * resolved * 0.47));
@@ -1631,7 +1634,11 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
             slope = (long0.yz*broad + long1.yz*0.14 + chop.yz*chop_gain)
                 * mix(select(0.34,0.68,exposed_lake),1.0,fetch);
             ripple = chop.x*0.55;
-            crest_field = select(ripple,ripple*0.45+long0.x*0.76,exposed_lake);
+            // Superior's main swell tilts the sky across a broad front.
+            // Only short runs where a crossing packet reinforces it break
+            // into bright facets. A lone carrier draws long parallel bars.
+            let shoulder = long0.x*0.48 + long1.x*0.34 + ripple*0.69;
+            crest_field = select(ripple,shoulder,exposed_lake);
         } else {
             let chop0 = coastal_wave_packet(p,d2,3.10,2.30,-phase*5.0,-phase*3.0,47.1,footprint);
             let chop1 = coastal_wave_packet(p,d3,6.20,4.10,phase*7.0,phase*2.0,83.9,footprint);
@@ -1737,10 +1744,14 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
         color = mix(color, crest, wash * style.z * 0.68);
         // Fine crossing ripples split the silver into short illuminated
         // facets. Filter them out well before the horizon to avoid shimmer.
-        let flecks = smoothstep(0.42, 0.72, town_grain(p * vec2<f32>(4.6, 9.0)
-            + vec2<f32>(ripple, swell) * 0.64));
+        var flecks = 0.0;
+        if fine > 0.0 {
+            flecks = smoothstep(0.42, 0.72, town_grain(p * vec2<f32>(4.6, 9.0)
+                + vec2<f32>(ripple, swell) * 0.64));
+        }
         let silver = select(select(0.12, 0.095 + style.y * 0.65, silver_crests), 0.045, boreal || fen);
-        let fringe_light = smoothstep(0.13, 0.42, crest_field) * fine * flecks;
+        let fringe_light = smoothstep(0.13, 0.42, crest_field) * fine * flecks
+            * select(1.0,smoothstep(0.18,0.67,breakup),exposed_lake);
         // A facet reflecting a wall cannot also carry a bright sky fleck.
         // Keep the small breaking wave at the contact independent of this.
         let sky_fraction = 1.0 - 0.86 * reflected_edge;
