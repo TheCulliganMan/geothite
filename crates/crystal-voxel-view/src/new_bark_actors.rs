@@ -2363,6 +2363,11 @@ pub(crate) fn sync(
             .facing
             .filter(|f| f.is_finite() && f.length_squared() > 0.5)
             .unwrap_or(Vec2::NEG_Y);
+        let field_pickup = regional
+            && kind == actor_props::PropKind::PokeBall
+            && matches!(actor.id, VisualActorId::Object(_))
+            && tabletop.is_none()
+            && (crate::minnesota::outdoors(&frame.map_id) || crate::minnesota::cave(&frame.map_id));
         let prop_scale = if let Some(rig) = rig {
             let Some(physical) = pokemon_world_scale(&frame, rig, dimensions.as_deref()) else {
                 if let Some(instance) = state.props.remove(&actor.id) {
@@ -2376,6 +2381,10 @@ pub(crate) fn sync(
             // the actor's uniform presentation scale, excluding body width.
             let size = roles[&actor.id].person.map_or(1., crate::bicycle::frame_scale);
             character_scale(actor, frame.tile_size.y) * size
+        } else if field_pickup {
+            // The shell spans 0.46 model units. Keep its diameter close to
+            // seven native pixels, inside the original eight-pixel drawing.
+            scale * 0.92
         } else if kind == actor_props::PropKind::PokeBall {
             scale * 0.5
         } else {
@@ -2422,6 +2431,15 @@ pub(crate) fn sync(
         ))
         .with_rotation(Quat::from_rotation_y(facing_yaw(facing)))
         .with_scale(Vec3::splat(prop_scale));
+        if field_pickup {
+            // Tip the latch toward the sky so the pale lower half reads
+            // from the field camera. Rotate about the shell, keeping its
+            // center and contact with the floor fixed at every facing.
+            let center = Vec3::new(0., 0.23, -0.016531) * prop_scale;
+            let tilt = Quat::from_rotation_x(-0.47);
+            transform.translation += transform.rotation * (center - tilt * center);
+            transform.rotation *= tilt;
+        }
         // A variable sprite/decor/species can change without a new object ID.
         // Replace its cached instance rather than leaving yesterday's mesh.
         if state.props.get(&actor.id).is_some_and(|instance| {
