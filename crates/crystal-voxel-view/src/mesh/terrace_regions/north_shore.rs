@@ -423,6 +423,7 @@ pub(in crate::mesh) fn flowing(map: &str, p: IVec2) -> bool {
 #[derive(Clone, Copy)]
 pub(in crate::mesh) struct Headwater {
     pub row: i32,
+    pub spur: f32,
     banks: [i32; 2],
 }
 
@@ -452,8 +453,23 @@ pub(in crate::mesh) fn headwater(map: &str, wet: IVec2) -> Option<Headwater> {
             river.pool
         };
         if (left..right).contains(&wet.x) {
+            // The exposed end of a basalt rib, in the spring's chart.
+            // Use the wet chart for both faces, including across a seam.
+            // Knife has only a low saddle, while the long ridge over
+            // Stoney Point breaks through at the east end of the pool.
+            let (peak, reach, rise) = match (map, head) {
+                ("MnR11C00R01", _) => (40., 3.7, 1.16),
+                ("MnR11C00R02", 0) => (32.5, 4.5, 1.28),
+                ("MnR11C00R02", _) => (49.5, 2.9, 0.61),
+                ("MnR11C00R03", 0) => (46., 4.1, 1.56),
+                ("MnR11C00R03", _) => (53.5, 3.2, 1.04),
+                _ => (0., 1., 0.),
+            };
+            let row = wet.y - head;
+            let offset = Vec2::new(wet.x as f32 + 0.5 - peak, row as f32 * 1.21);
             return Some(Headwater {
-                row: wet.y - head,
+                row,
+                spur: rise * (1. - ease(0., reach, offset.length())),
                 banks: [wet.x - left, right - 1 - wet.x],
             });
         }

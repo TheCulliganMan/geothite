@@ -280,7 +280,8 @@ fn spring_head(
         || (spring.from_edge(0.) >= 2. && grain > joint(-1.) && grain >= joint(1.)));
     let shelter = (0.96 * fold + 0.91 * grain - 0.54).clamp(0., 1.);
     let shelf = if head { 0.17 + 0.85 * shelter } else { 0.24 + 0.82 * shelter };
-    let stone = granite(Habitat::Superior, 0.26 + 0.55 * grain);
+    let prominence = spring.spur.min(1.);
+    let stone = granite(Habitat::Superior, 0.26 + 0.55 * grain) * (1. - 0.21 * prominence);
     let crown = if snow {
         Vec3::new(0.76, 0.853, 0.92)
     } else {
@@ -299,7 +300,35 @@ fn spring_head(
         grain,
         [stone, crown],
     );
-    if rib || (!head && fold > 0.54 && grain > 0.32) {
+    if spring.spur > 0.11 {
+        // Let one tilted bed rise above the back of the spring. Its
+        // broken tops follow the local ridge rather than the width of
+        // the pool. Even at its tallest, stay between the walk centers.
+        let shoulder = edge.lip + 0.23 + spring.spur * (0.57 + 0.47 * grain);
+        let cap = if snow {
+            crown
+        } else {
+            crown.lerp(Vec3::new(0.19, 0.268, 0.079), fold * 0.72)
+        };
+        edge.stone(
+            mesh,
+            [0.35 - 0.68 * grain, -0.16],
+            [0.48 + 0.66 * fold, 0.56 + 0.22 * prominence],
+            shoulder,
+            1. - grain,
+            [stone * 0.79, cap],
+        );
+        if rib || grain > 0.61 {
+            edge.stone(
+                mesh,
+                [0.2 - 0.67 * fold, 0.28],
+                [0.41 + 0.48 * grain, 0.29 + 0.25 * fold],
+                shoulder * (0.39 + 0.23 * fold),
+                grain,
+                [stone * 0.65, cap * 0.87],
+            );
+        }
+    } else if rib || (!head && fold > 0.54 && grain > 0.32) {
         edge.stone(
             mesh,
             [0.42 - 0.83 * fold, -0.33 - 0.17 * fold],
@@ -322,7 +351,14 @@ fn spring_head(
     for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
         *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
     }
-    if edge.rise < 0.94 && ((!head && grain < 0.34) || (head && !rib && fold < 0.41)) {
+    if !snow && spring.spur > 0.3 && grain < 0.54 {
+        // Bunchberry and fern leaves hang over the wet side of a crack.
+        let root = edge.point(0.28 - 0.46 * grain, 0.31, edge.lip + spring.spur * 0.18);
+        let radius = grid.tile_width.min(grid.tile_height) * (0.54 + 0.22 * fold);
+        crate::mesh::new_bark::crevice_plant(
+            mesh, Habitat::Pine, root, Vec3::Y, radius, grain, 0.,
+        );
+    } else if edge.rise < 0.94 && ((!head && grain < 0.34) || (head && !rib && fold < 0.41)) {
         // Grow out of the wet seam, not a full cell back on the trail.
         let unit = grid.tile_width.min(grid.tile_height);
         crate::understory::append_native_sedge(
