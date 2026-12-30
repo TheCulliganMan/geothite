@@ -260,6 +260,7 @@ fn spring_head(
     grid: &GridGeometry,
     origin: IVec2,
     snow: bool,
+    gravel: bool,
 ) {
     let [x, z] = cell.as_vec2().to_array();
     let joint = |offset: f32| meadow_noise(x + offset - 36., z + 11.) + 0.5;
@@ -268,7 +269,7 @@ fn spring_head(
     let head = edge.out.z > 0. && spring.row <= 1;
     let round = |t: f32| {
         let distance = if head {
-            0.64 * spring.from_edge(t)
+            0.64 * (spring.from_edge(t) - if gravel { 0.86 } else { 0. })
         } else {
             0.38 * (spring.row as f32 - t * edge.out.x.signum())
         };
@@ -291,6 +292,23 @@ fn spring_head(
     };
     let first = mesh.positions.len();
     lake_margin::spring(mesh, edge, cell, round, snow);
+    if gravel {
+        // The dry shoulder is one cell behind the water, tucked under
+        // the mineral walk. Let tilted slabs cross that join in groups.
+        // Taper to a low chip before reaching a walking center or lip.
+        let bed = (0.72 * grain + 0.81 * fold + 0.22 * corner - 0.36).clamp(0., 1.);
+        let ledge = bed * (spring.to_lip as f32 * 0.46).min(1.);
+        if ledge > 0.13 || rib {
+            edge.stone(
+                mesh,
+                [0.73 * (fold - 0.5), -0.85 - 0.13 * grain],
+                [0.57 + 0.65 * bed, 0.44 + 0.49 * ledge],
+                edge.lip + 0.079 + ledge * (0.31 + 0.42 * prominence),
+                grain,
+                [stone * 0.84, crown.lerp(stone * 1.2, if snow { 0. } else { 0.38 })],
+            );
+        }
+    }
     let shoulder = 0.24 + 0.36 * fold + 0.24 * grain;
     let projection = if rib { 0.41 } else { 0. };
     let shift = if head { 0.83 } else { 0.38 };
@@ -1335,7 +1353,7 @@ pub(in crate::mesh) fn finish(
     route13_spring_rim(mesh, frame, cells, shapes, grid);
     finish_iron_existing_walls(mesh, frame, cells, shapes, grid);
     crate::mesh::terrace_regions::shore_rounding::light(&mut mesh.solid, frame, grid);
-    let shoreline = coves::append(mesh, frame, cells, shapes, grid);
+    let mut shoreline = coves::append(mesh, frame, cells, shapes, grid);
     quays::append(mesh, frame, cells, shapes, grid);
     high_falls::append(mesh, frame, cells, shapes, grid);
     agate_beds::append(mesh, frame, cells, shapes, grid);
@@ -1588,7 +1606,25 @@ pub(in crate::mesh) fn finish(
             }
             if let Some(bank) = source {
                 let snow = minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array()) > 0.45;
-                spring_head(&mut mesh.solid, bank, &edge, cell, grid, origin, snow);
+                // Only the five inland rock springs have this one-cell
+                // gravel seam. The cabin and the Kettle have their own
+                // channel widths and bank profiles.
+                let gravel = matches!(owner, "MnR11C00R01" | "MnR11C00R02" | "MnR11C00R03")
+                    && shapes[j] == CellShape::ShoreBand
+                    && neighbor(j, dx, dz).is_some_and(|k| {
+                        crate::mesh::outdoor_mountains::permanent(&cells[k].source, shapes[k])
+                    });
+                if gravel {
+                    shoreline.spring(
+                        grid,
+                        IVec2::new(x as i32, z as i32),
+                        wet_cell,
+                        IVec2::new(dx as i32, dz as i32),
+                        bank.to_lip,
+                        water,
+                    );
+                }
+                spring_head(&mut mesh.solid, bank, &edge, cell, grid, origin, snow, gravel);
                 continue;
             }
             if spring {

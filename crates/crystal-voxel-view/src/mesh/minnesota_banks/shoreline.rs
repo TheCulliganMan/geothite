@@ -61,6 +61,39 @@ impl Shoreline {
             3 => -normal.as_vec2() * (0.406 + 0.072 * grain),
             _ => normal.as_vec2() * (0.188 * grain - 0.038),
         };
+        self.place(grid, [col, row], shift, level);
+    }
+
+    /// A narrow shelf of gravel runs between the springs and the dry
+    /// mineral walk. Bow its two edges together along the rock grain.
+    /// Leave the waterfall lip and the next row of footing unchanged.
+    pub(super) fn spring(
+        &mut self,
+        grid: &GridGeometry,
+        wet: IVec2,
+        chart: IVec2,
+        bank: IVec2,
+        to_lip: i32,
+        level: f32,
+    ) {
+        let end = IVec2::new(bank.y.abs(), bank.x.abs());
+        let corner = bank.max(IVec2::ZERO);
+        for offset in [corner, corner + end, corner + bank, corner + end + bank] {
+            let q = wet + offset;
+            if q.min_element() < 1 || q.x >= grid.width as i32 || q.y >= grid.height as i32 {
+                continue;
+            }
+            let p = (chart + offset).as_vec2();
+            let seam = Vec2::new(0.28 * p.x + 0.12 * p.y, 0.41 * p.y - 0.18 * p.x);
+            let along = meadow_noise(seam.x, seam.y);
+            let cross = meadow_noise(seam.x - 11., seam.y + 71.);
+            let fade = ((to_lip - offset.y) as f32 * 0.55).clamp(0., 1.);
+            let shift = Vec2::new(0.69 * along + 0.26 * cross, 0.71 * cross - 0.22 * along);
+            self.place(grid, [q.x as usize, q.y as usize], shift * fade, level);
+        }
+    }
+
+    fn place(&mut self, grid: &GridGeometry, [col, row]: [usize; 2], shift: Vec2, level: f32) {
         if self.joints.is_empty() {
             self.joints.resize((grid.height + 1) * (grid.width + 1), Joint::default());
             self.active.resize(grid.width * grid.height, false);

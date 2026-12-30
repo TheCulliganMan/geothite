@@ -423,6 +423,7 @@ pub(in crate::mesh) fn flowing(map: &str, p: IVec2) -> bool {
 #[derive(Clone, Copy)]
 pub(in crate::mesh) struct Headwater {
     pub row: i32,
+    pub to_lip: i32,
     pub spur: f32,
     banks: [i32; 2],
 }
@@ -469,6 +470,7 @@ pub(in crate::mesh) fn headwater(map: &str, wet: IVec2) -> Option<Headwater> {
             let offset = Vec2::new(wet.x as f32 + 0.5 - peak, row as f32 * 1.21);
             return Some(Headwater {
                 row,
+                to_lip: drop.lip - wet.y,
                 spur: rise * (1. - ease(0., reach, offset.length())),
                 banks: [wet.x - left, right - 1 - wet.x],
             });
