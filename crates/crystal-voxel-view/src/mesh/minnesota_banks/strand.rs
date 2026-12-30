@@ -1101,8 +1101,8 @@ fn route13_spring_rim(
     }
 }
 
-// The modeled, all-WATER Route15 rock ink is excluded from generic strand
-// dressing. Add only intermittent low mineral relief inside its own cap.
+// Shiner's all-WATER rock drawing owns a narrow sloping face. Keep
+// every layer of relief inside its cap, clear of the channel and ice.
 const SHINER_MAP: &str = "MnR15C00R00";
 fn shiner_reserved(p: IVec2) -> bool {
     use crystal_core::{northstar::winter_water, world::map::TilePosition};
@@ -1164,6 +1164,53 @@ fn shiner_cap_contact(
     }
     Some(p)
 }
+/// Glacial stone grading down to dark wet gravel. The bank can sit a
+/// full course above the lake, so measure the fall after the water pass.
+fn shiner_riprap(
+    mesh: &mut SurfaceMeshData,
+    edge: &Edge,
+    fall: f32,
+    seed: f32,
+    detail: f32,
+    stone: Vec3,
+) {
+    let toe = Edge {
+        origin: edge.origin - fall * edge.up,
+        ..*edge
+    };
+    let color = stone.lerp(Vec3::new(0.265, 0.174, 0.099), detail * 0.62);
+    let thick = 0.28 + 0.31 * detail;
+    let step = fall * (0.56 + 0.32 * detail) + 0.10;
+    toe.stone(
+        mesh,
+        [(seed - 0.5) * 0.39, -0.364],
+        [thick, 0.338],
+        step,
+        seed,
+        [color * 0.72, color * 1.27],
+    );
+    let side = if seed > 0.5 { -1. } else { 1. };
+    toe.stone(
+        mesh,
+        [side * (0.26 + 0.099 * detail), -0.202],
+        [0.229 + seed * 0.078, 0.188],
+        step * (0.42 + seed * 0.24),
+        1. - detail,
+        [color * 0.64, color * 0.97],
+    );
+    // Short runs of lighter broken shale between larger boulders.
+    if detail > 0.34 {
+        toe.stone(
+            mesh,
+            [0.18 * side, -0.114],
+            [0.103 + seed * 0.046, 0.092],
+            0.08 + step * 0.17,
+            1. - seed,
+            [color * 0.88, color * 1.32],
+        );
+    }
+}
+
 fn append_shiner_cap_relief(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -1208,7 +1255,9 @@ fn append_shiner_cap_relief(
             // Stable source coordinates produce irregular gaps and scale.
             let hash = p.x.wrapping_mul(73856093) ^ p.y.wrapping_mul(19349663);
             let seed = hash.rem_euclid(97) as f32 / 96.;
-            if seed < 0.39 {
+            let water = mesh.footing_heights[j] + CellShape::Water.surface_height(grid.tile_height);
+            let fall = (mesh.footing_heights[i] - water) / grid.tile_height;
+            if seed < 0.39 && (fall <= 0.14 || seed < 0.13) {
                 break;
             }
             let detail = (meadow_noise(p.x as f32 * 1.73 + 17., p.y as f32 * 1.19 - 31.) + 0.5)
@@ -1238,6 +1287,9 @@ fn append_shiner_cap_relief(
                 0.49 + detail * 0.36,
             );
             let first = mesh.solid.positions.len();
+            if fall > 0.14 {
+                shiner_riprap(&mut mesh.solid, &edge, fall, seed, detail, shade);
+            }
             edge.stone(
                 &mut mesh.solid,
                 [(seed - 0.5) * 0.29, -0.44 + detail * 0.10],
