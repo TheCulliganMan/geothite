@@ -89,7 +89,9 @@ const TRAIL_SITES: &[TrailSites] = &[
     ]),
     ("MnR08C00R01", "mn_headwaters_thaw", &[[17, 15]]),
     ("MnR08C01R01", "mn_headwaters_thaw", &[[3, 15]]),
-    ("MnR09C00R00", "mn_winter_iron_range", &[[22, 5], [27, 5], [24, 6], [29, 6], [20, 16], [21, 19], [23, 19]]),
+    // The pair on row 19 belongs to the continuous raised quarry bench.
+    // A flat trail plot there would cut through the mineral cap.
+    ("MnR09C00R00", "mn_winter_iron_range", &[[22, 5], [27, 5], [24, 6], [29, 6], [20, 16]]),
     ("MnR09C00R01", "mn_winter_iron_range", &[[29, 2], [31, 2]]),
     ("MnR09C01R00", "mn_winter_iron_range", &[[7, 13], [24, 15]]),
     ("MnR09C01R01", "mn_winter_iron_range", &[[1, 3]]),

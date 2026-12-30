@@ -69,9 +69,15 @@ pub(super) fn place(
     let turn = lattice(p.y - 29, p.x + 85);
     let tilt = lattice(p.x, p.y + 17) - 0.5;
     let iron = area == Habitat::Iron && wooded_terraces::erratic_site(map, p);
-    // The three blocks on the descent alternate along one diagonal.
-    // Their checkerboard parity is identical. Vary the split by bed.
-    let broad = if iron { p.y / 4 % 3 != 1 } else { (p.x / 4 + p.y / 4) % 2 == 0 };
+    // The descent runs diagonally. The lower quarry pair runs along a
+    // single bed. Neither can use the alternating parity of the plains.
+    let broad = if iron && map == "MnR09C00R00" && p.y / 4 == 19 {
+        p.x / 4 == 21
+    } else if iron {
+        p.y / 4 % 3 != 1
+    } else {
+        (p.x / 4 + p.y / 4) % 2 == 0
+    };
     let color = match area {
         Habitat::Iron => Vec3::new(0.81, 0.62, 0.56),
         Habitat::Superior => Vec3::new(0.72, 0.81, 0.86),
