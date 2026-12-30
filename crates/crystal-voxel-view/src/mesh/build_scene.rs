@@ -739,7 +739,7 @@ fn build_terrain_mesh_internal_with_background(
             minnesota_fair::gate_art(frame, original_cells[i])));
     }
     if authored_enabled {
-        // These raw receipt cells have a dedicated connected span/planting owner.
+        // Reserve bridge and fence drawings for the connected rails.
         // Generic profiles must not preclaim a rail as disconnected posts.
         live_placements.retain(|placement| !placement.indices(width).any(|i| {
             let t=original_cells[i];
@@ -925,7 +925,6 @@ fn build_terrain_mesh_internal_with_background(
         valley_joinery::append(&mut mesh, frame, &geometry, &valley_plots, &mut claimed_by_tree);
         shore_walk::append(&mut mesh, &geometry, &shore_walks, &mut claimed_by_tree);
         public_piers::claim(&mut mesh, &geometry, &mut public_decks, &mut claimed_by_tree);
-        voyageurs_causeway::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         public_courts::append(&mut mesh, frame, &original_cells, &geometry, &courts, &mut claimed_by_tree);
         marais_boardwalk::append(&mut mesh,frame,&geometry,&marais_wharf,&mut claimed_by_tree);
         marais_boardwalk::append_cobbles(&mut mesh,frame,&geometry,&marais_cobbles,&mut claimed_by_tree);
@@ -3071,7 +3070,6 @@ fn build_terrain_mesh_internal_with_background(
         minnesota_streets::append(&mut mesh, frame, &original_cells, &geometry);
         atlas_promenade::append(&mut mesh, frame, &original_cells, &geometry);
         beacon_traces::append(&mut mesh, frame, &original_cells, &geometry);
-        voyageurs_causeway::finish_boardwalk(&mut mesh, frame, &original_cells, &geometry);
     }
     if authored_enabled && frame.map_id.starts_with("Mn") {
         minnesota_places::append(&mut mesh, frame, &original_cells, &source_shapes, &geometry);

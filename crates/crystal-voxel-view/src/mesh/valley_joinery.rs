@@ -30,7 +30,7 @@ fn kit() -> &'static pieces::Collection {
 fn trestle_kit() -> &'static pieces::Collection {
     static PARTS: OnceLock<pieces::Collection> = OnceLock::new();
     PARTS.get_or_init(|| {
-        pieces::read(include_model!("models/northstar_furnishings/trestles.glb"), 104_000)
+        pieces::read(include_model!("models/northstar_furnishings/trestles.glb"), 145_000)
             .expect("the route trestles must contain complete deck and railing sections")
     })
 }
@@ -57,6 +57,8 @@ fn add_section(
         "MnR07C00R00" => ("Landing", "LandingSnow", "LandingEnd", "LandingEndSnow"),
         "MnR07C00R01" => ("Channel", "ChannelSnow", "LandingEnd", "LandingEndSnow"),
         "MnR09C00R00" => ("Mine", "MineSnow", "MineEnd", "MineEndSnow"),
+        "MnR14C00R00" => ("Itasca", "ItascaSnow", "ItascaEnd", "ItascaEndSnow"),
+        "MnR20C00R00" => ("Portage", "PortageSnow", "PortageEnd", "PortageEndSnow"),
         "MnR20C01R00" => ("Border", "BorderSnow", "BorderEnd", "BorderEndSnow"),
         _ => unreachable!("a single-bay model is required for {}", span.map),
     };

@@ -95,7 +95,6 @@ mod public_piers;
 mod valley_bridge;
 mod valley_joinery;
 pub(crate) mod headwaters_crossings;
-mod voyageurs_causeway;
 mod stcloud_causeway;
 mod shiner_bridge;
 mod shiner_fishing_dock;

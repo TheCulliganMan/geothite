@@ -62,7 +62,6 @@ mod route20_islands;
 mod bridge_approaches;
 mod lakewalk;
 mod trestles;
-pub(super) mod voyageurs_causeway;
 pub(super) mod stcloud_causeway;
 mod r18_buoy;
 mod stair_landings;

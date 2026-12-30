@@ -1,5 +1,6 @@
 """Walking bridges on Pine Country Road, Leech Lake, the Iron Range,
-Voyageurs and Minnesota Valley. One bay is one complete map column.
+the Mississippi headwaters, Voyageurs and Minnesota Valley.
+One bay is one complete map column.
 
 The four walking courses of a narrow bay double to eight on a broad bay.
 Only the two outer courses on either side carry uprights or bracing.
@@ -35,6 +36,8 @@ decking = {
     "Landing": (32, wood, ash),
     "Mine":    (32, iron, wood),
     "Border":  (32, lake, ash),
+    "Itasca":  (32, spruce, ash),
+    "Portage": (32, ash, wood),
 }
 
 
@@ -111,6 +114,9 @@ def pier(b, ice, hue, y, label):
             b.box(0, y+sign*2.042, 6.333, 1.837, .151, 2.64, p.wheat[5])
         elif label == "Valley":
             star(b, (0, y+sign*1.98, 6.492), 1.359, c.gold)
+        elif label == "Portage":
+            b.box(0, y+sign*1.86, 6.25, 2.64, .27, 3.88, spruce[2])
+            b.box(0, y+sign*2.03, 6.25, 1.8, .14, 1.54, p.wheat[5])
 
 
 def rigging(b, ice, y):
@@ -136,7 +142,22 @@ def spar(b, ice, y, hue, label):
     b.eased((0, y, 9.416), (32, 2.235, 1.733), .141, rail, n=1)
     b.box(0, y, 10.33, 32, 2.414, .387, hue[5] if label != "Pine" else ash[5])
     caught_snow(ice, 0, y, 10.57, 32., 2.411, .625)
-    if label == "Valley":
+    if label == "Itasca":
+        # Two framed brass lozenges suggest the survey pins at the headwaters.
+        for x in (-8, 8):
+            for side in (-1, 1):
+                brace(b, (x+side*5.67, y, 6.13), (x, y, 3.49), .82, .84, ash[5])
+                brace(b, (x+side*5.67, y, 6.13), (x, y, 8.96), .82, .84, ash[5])
+            b.bore((x, y-.69, 6.17), (x, y+.69, 6.17), 1.39, c.gold[4], 8)
+            b.bore((x, y-.76, 6.17), (x, y+.76, 6.17), .78, lake[3], 8)
+    elif label == "Portage":
+        # Paired timbers are joined by green enameled steel fishplates.
+        for side in (-1, 1):
+            brace(b, (side*1.76, y, 3.43), (side*13.97, y, 9.12), 1.47, 1.13, ash[5])
+            b.eased((side*12.45, y, 9.43), (3.23, 2.63, 2.11), .15, spruce[2], n=1)
+            b.bore((side*12.45, y-1.419, 9.42), (side*12.45, y+1.419, 9.42),
+                   .515, c.gold[3], 8)
+    elif label == "Valley":
         for x in (-13, -9, -5, 5, 9, 13):
             b.eased((x, y, 6.23), (.806, .884, 5.21), .113, lake[2], n=1)
             b.bore((x, y-.592, 6.63), (x, y+.592, 6.63), .862, c.gold[4], 4)
@@ -211,11 +232,11 @@ for part in parts.objects:
     label = part.name.removesuffix("Snow")
     base = label.removesuffix("End")
     if base in decking:
-        part.location.x = (list(decking).index(base)-2.5)*47.
+        part.location.x = (list(decking).index(base)-3.5)*47.
         if label.endswith("End"):
             part.location.y = -62.
     else:
-        part.location.x = 145.
+        part.location.x = 205.
         part.location.y = -16. if label == "Turn" else 16.
     if part.name.endswith("Snow"):
         part.hide_set(True)

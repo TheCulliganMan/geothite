@@ -34,6 +34,8 @@ const SPANS: &[Span] = &[
     span("MnR07C00R00", "mn_outdoor_headwaters_stairs", 12, 18, 10, 2),
     span("MnR07C00R01", "mn_headwaters", 13, 9, 9, 3),
     span("MnR09C00R00", "mn_winter_iron_range", 12, 21, 3, 2),
+    span("MnR14C00R00", "mn_itasca_thaw", 21, 18, 6, 2),
+    span("MnR20C00R00", "mn_winter_tamarack", 19, 20, 6, 2),
     span("MnR20C01R00", "mn_tamarack_thaw", 13, 17, 5, 2),
 ];
 
@@ -51,13 +53,14 @@ impl Span {
         if !(0..self.sections).contains(&col) || !(0..self.depth).contains(&row) {
             return false;
         }
+        let itasca = self.map == "MnR14C00R00";
         let east = self.map == "MnR20C01R00";
         if row < 4 {
-            let head = if east && col == 0 { 0xd7 } else { 0x82 };
+            let head = if itasca || (east && col == 0) { 0xd7 } else { 0x82 };
             return block == head && glyph == [0x20, 0x30, 6, 6][row as usize];
         }
         if row >= self.depth - 4 {
-            let foot = if east { 0xd6 } else { 0x81 };
+            let foot = if itasca || east { 0xd6 } else { 0x81 };
             return block == foot && glyph == [6, 6, 0x20, 0x30][(row % 4) as usize];
         }
         if self.map != "MnR06C00R01" {
@@ -144,5 +147,39 @@ pub fn pine_rail(
         ("MnR06C00R00", "mn_outdoor_headwaters_stairs", 80..=81, 72..=79) => Some("MnR06C00R00"),
         ("MnR06C00R01", "mn_headwaters", 88..=89, 8..=23) => Some("MnR06C00R01"),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Span;
+
+    #[test]
+    fn portage_and_itasca_keep_both_rails_out_of_the_walking_course() {
+        for (map, sheet, north, south) in [
+            ("MnR14C00R00", "mn_itasca_thaw", 0xd7, 0xd6),
+            ("MnR20C00R00", "mn_winter_tamarack", 0x82, 0x81),
+        ] {
+            let span = Span::on(map, sheet).expect("the six bays are on this sheet");
+            let [x, y] = span.corner;
+            let mut floor = 0;
+            let mut posts = 0;
+            for (row, glyph) in [32, 48, 6, 6, 6, 6, 32, 48].into_iter().enumerate() {
+                let block = if row < 4 { north } else { south };
+                for column in x..x + 24 {
+                    let line = y + row as i32;
+                    assert!(span.matches(column, line, block, glyph));
+                    assert!(!span.matches(column, line, block ^ 1, glyph));
+                    assert!(!span.matches(column, line, block, glyph ^ 1));
+                    if glyph == 6 {
+                        floor += 1;
+                    } else {
+                        posts += 1;
+                    }
+                }
+            }
+            assert_eq!((floor, posts), (96, 96));
+            assert!(!span.matches(x + 24, y + 2, north, 6));
+        }
     }
 }
