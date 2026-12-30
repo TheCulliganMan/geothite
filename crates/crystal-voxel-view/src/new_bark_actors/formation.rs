@@ -53,7 +53,7 @@ impl Formation {
             // Keep the body at its authored size. Test both the shoulder
             // and the route to it before committing to that side.
             let advance = forward * (0.57 * depth.min(1.));
-            let pitch = camera.pitch_degrees.clamp(5., 52.).to_radians().tan();
+            let slope = camera.pitch_degrees.clamp(5., 52.).to_radians().tan();
             let room = |offset: Vec2| {
                 let point = foot + offset * scale.square;
                 if !open_column(frame, point) || !open_column(frame, foot.lerp(point, 0.5)) {
@@ -80,7 +80,7 @@ impl Formation {
             let route = shoulder(side);
             let open = ease((room(route) - 0.42) / 0.5);
             let mut shift = route * open;
-            let mut rise = 0.41 * breadth + 0.48 * pitch + 0.65 * (1. - open);
+            let mut rise = 0.41 * breadth + 0.48 * slope + 0.65 * (1. - open);
             // A clear floor can still put a tail over the face of a person
             // one row back. Project the row spacing onto the vertical axis.
             // Stay on the same shoulder as that person passes behind us.
@@ -96,15 +96,18 @@ impl Formation {
                     continue;
                 }
                 let Some(height) = modeled_character_height(frame, actor) else { continue; };
-                let projected = height / scale.square + behind * pitch - rise;
+                let projected = height / scale.square + behind * slope - rise;
                 let aligned = ease((projected - 0.83) / 0.56) * ease((3.2 - projected) / 0.85);
                 cover = cover.max(aligned * ease(margin / 0.52) * ease((3. - behind) / 0.7));
             }
             if cover > 0. {
-                let drift = right * (side * 0.27 * breadth);
+                // Reserve room at the top and sides for a full upstroke
+                // as the camera closes in. Preserve the trainer clearance.
+                let room_in_view = 1. - 0.23 * ease((camera.zoom_step - 2.) / 2.);
+                let drift = right * (side * 0.27 * breadth * room_in_view);
                 let space = open * ease((room(route + drift) - 0.42) / 0.5);
                 shift += drift * (cover * space);
-                rise += (0.51 - 0.15 * space) * breadth * cover;
+                rise += (0.51 - 0.15 * space) * breadth * cover * room_in_view;
             }
             goal = shift.extend(rise) * overlap;
         }
