@@ -20,8 +20,6 @@ mod leech_rod_source;
 mod mankato_pond_source;
 #[path = "plunge_basin.rs"]
 mod plunge_basin;
-#[path = "preserve.rs"]
-mod preserve;
 #[path = "quays.rs"]
 mod quays;
 #[path = "shoreline.rs"]
@@ -469,19 +467,14 @@ fn dress(
     snow_ground: Option<bool>,
 ) {
     let [x, z] = cell.as_vec2().to_array();
-    let area = Habitat::at(map, [x, z]);
     let snow = minnesota::snow_at(snow_ground, map, [x, z]) > 0.45;
+    if edge.rise <= 0.24 && lake_margin::northern(map) {
+        lake_margin::append(mesh, edge, map, cell, snow, grid, origin);
+        return;
+    }
+    let area = Habitat::at(map, [x, z]);
     let [ox, oz] = minnesota::habitat::origin(map);
     let (x, z) = (x + ox, z + oz);
-    if edge.rise <= 0.24 && lake_margin::northern(map) {
-        lake_margin::append(mesh, edge, [x, z], area, snow, grid, origin);
-        return;
-    }
-    if minnesota::chunk(map) == Some("MnBoundarySafari")
-        && preserve::shelf(mesh, edge, [x, z], area, snow, grid, origin)
-    {
-        return;
-    }
     let reach = meadow_noise(x * 0.21 + 7., z * 0.21 - 11.) + 0.5;
     // A weathered bed often spans several adjacent cells. Leave short
     // gaps where the foot is exposed and shingle collects in the lee.
@@ -1560,12 +1553,7 @@ pub(in crate::mesh) fn finish(
                 span,
             };
             if frozen && lake_margin::northern(map) && edge.rise <= 0.24 {
-                let point = cell.as_vec2();
-                let chart = point + Vec2::from_array(minnesota::habitat::origin(map));
-                lake_margin::append(
-                    &mut mesh.solid, &edge, chart.to_array(), Habitat::at(map, point.to_array()),
-                    true, grid, origin,
-                );
+                lake_margin::append(&mut mesh.solid, &edge, map, cell, true, grid, origin);
                 continue;
             }
             if frozen {

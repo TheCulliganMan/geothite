@@ -12,7 +12,8 @@ use crate::minnesota::{self, habitat::Habitat};
 pub(super) fn northern(map: &str) -> bool {
     matches!(
         minnesota::chunk(map).unwrap_or(map),
-        "MnBoundaryWaters" | "MnLakeItasca" | "MnRainyRiverIcefields" | "MnR08" | "MnR12" | "MnR13"
+        "MnBoundaryWaters" | "MnBoundarySafari" | "MnLakeItasca" | "MnRainyRiverIcefields"
+            | "MnR08" | "MnR12" | "MnR13"
             | "MnR17" | "MnR20" | "MnLayeredFen" | "MnRootHollow" | "MnBlueClayHollow"
             | "MnWillowInlet"
     )
@@ -87,8 +88,8 @@ pub(super) fn spring(
 pub(super) fn append(
     mesh: &mut SurfaceMeshData,
     edge: &Edge,
-    chart: [f32; 2],
-    area: Habitat,
+    map: &str,
+    cell: IVec2,
     snow: bool,
     grid: &GridGeometry,
     origin: IVec2,
@@ -97,9 +98,22 @@ pub(super) fn append(
     // curves continue through adjacent tiles and do not slide with the camera.
     let outward = Vec2::new(edge.out.x / grid.tile_width, edge.out.z / grid.tile_height);
     let tangent = Vec2::new(outward.y, -outward.x);
-    let center = Vec2::from_array(chart) + Vec2::splat(0.5) + outward * 0.5;
-    let marsh = matches!(area, Habitat::Fen | Habitat::Bottomland | Habitat::Tamarack);
+    let chart = cell.as_vec2() + Vec2::from_array(minnesota::habitat::origin(map));
+    let center = chart + Vec2::splat(0.5) + outward * 0.5;
+    let area = Habitat::at(map, cell.as_vec2().to_array());
+    let preserve = minnesota::chunk(map) == Some("MnBoundarySafari");
+    let marsh = matches!(area, Habitat::Fen | Habitat::Bottomland | Habitat::Tamarack)
+        || (preserve && area == Habitat::Thicket);
+    // The same lake spans six Preserve sections. Eagle Point and the
+    // central granite island stand out from the sheltered Quiet Water bay.
+    let [x, z] = chart.to_array();
     let exposed = match area {
+        Habitat::Granite if preserve => 0.84,
+        Habitat::Pine if preserve => 0.57,
+        Habitat::Fen | Habitat::Thicket if preserve => 0.39,
+        Habitat::Lakes if preserve && (120.0..168.0).contains(&x) && z < 128. => 0.75,
+        Habitat::Lakes if preserve && (180.0..220.0).contains(&x) && z < 180. => 0.67,
+        Habitat::Lakes if preserve => 0.47,
         Habitat::Granite => 0.7,
         Habitat::Pine => 0.53,
         Habitat::Tamarack => 0.38,

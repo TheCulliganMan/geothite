@@ -4,7 +4,7 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use bevy::math::{IVec2, Vec3};
+use bevy::math::{IVec2, Vec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::shoreline::{self, Shoreline};
@@ -183,7 +183,7 @@ pub(super) fn append(
             let northern = lake_margin::northern(map);
             if !northern && !matches!(
                 region,
-                "MnBrainerd" | "MnBoundarySafari" | "MnDetroitLakes"
+                "MnBrainerd" | "MnDetroitLakes"
                     | "MnBemidji" | "MnMilleLacs" | "MnLakeItasca" | "MnLeechLake"
                     | "MnR03" | "MnR06" | "MnR07" | "MnR11" | "MnR18" | "MnR19"
             ) {
@@ -226,7 +226,8 @@ pub(super) fn append(
                 continue;
             }
             if fitted {
-                shoreline.joint(grid, [col, row], cell, wet, water);
+                let chart = Vec2::from_array(minnesota::habitat::origin(map)).as_ivec2();
+                shoreline.joint(grid, [col, row], cell + chart, wet, water);
             }
             if count == 2 {
                 continue;
