@@ -43,6 +43,7 @@ pub(crate) struct Footwork {
     pub(super) shift: f32,
     pub(super) steer: f32,
     pub(super) corner: f32,
+    pub(super) backstep: f32,
 }
 
 pub(super) fn ease(t: f32) -> f32 {
@@ -111,11 +112,11 @@ impl Footwork {
         lift: f32,
         pitch: f32,
     ) -> (f32, f32) {
-        if self.compression <= 1. {
+        if self.compression <= 1. && self.backstep == 0. {
             return (lift, pitch);
         }
         let center = (contact / TAU + side as f32 * 0.5 - 0.27 + 0.5).rem_euclid(1.) - 0.5;
-        let half = 0.5 * stance_fraction(run) / self.compression;
+        let half = 0.5 * stance_fraction(run) / self.compression.max(1.);
         let fast = ease((self.compression - 1.) / 1.8);
         let heel = 1. - ease((center + half + 0.017) / 0.053);
         let toe = ease((center + 0.016) / (half + 0.049));
@@ -125,7 +126,12 @@ impl Footwork {
         // passing foot clear and retain the flight phase on a run.
         let low = 1. - ease((center.abs() - 0.16) / 0.30);
         let clearance = 1. - low * fast * (1. - ease(run));
-        (lift * clearance, pitch + influence * (rocking - pitch))
+        let roll = pitch + influence * (rocking - pitch);
+        // A short backward step touches on the ball of the foot. Let
+        // the heel take the load, then level the shoe before push-off.
+        let brace = 0.23 * (1. - ease((center + half + 0.029) / (half + 0.045)));
+        let near = 1. - ease((center.abs() - half) / 0.14);
+        (lift * clearance, roll + self.backstep * near * (brace - roll))
     }
 
     pub(super) fn landing(self, side: usize, weight: f32) -> (Vec2, f32) {
@@ -151,7 +157,7 @@ impl Contact {
         phase: f32,
         steer: f32,
         corner: f32,
-        extension: f32,
+        sweep: Vec2,
     ) -> Shoe {
         let sign = if side == 0 { 1. } else { -1. };
         let (z, _, _) = step(phase, frame.run);
@@ -159,10 +165,11 @@ impl Contact {
         let stance = stance_fraction(frame.run);
         let t = phase / TAU;
         let planted = t <= stance && frame.flight.is_none();
-        let lateral = (steer.sin() * length * sign).clamp(-0.042, 0.085) + 0.024 * corner;
+        // The outside shoe can reach along the cut. Keep the inside
+        // shoe on its own side of the knee even on a full reversal.
+        let lateral = (sweep.x * length * sign).clamp(-0.042, 0.116) + 0.033 * corner;
         let base = Vec2::new(sign * 0.085 * frame.width, length);
-        let depth = steer.cos() * (1. - 0.30 * corner) * extension;
-        let goal = base + Vec2::new(sign * lateral, (depth - 1.) * length);
+        let goal = base + Vec2::new(sign * lateral, (sweep.y - 1.) * length);
         let heading = 0.72 * steer;
         // Undo the actual root change, including turn, while the supporting
         // foot rolls. Drop the lock if a publication skipped a whole step.
@@ -203,6 +210,7 @@ pub(crate) struct Tracker {
     first: usize,
     rate: f32,
     steering: f32,
+    direction: Option<Vec2>,
 }
 
 impl Tracker {
@@ -239,6 +247,21 @@ impl Tracker {
         let turn = frame.lead * 0.84 + 0.34 * travel.x;
         self.steering += (turn - self.steering) * (1. - (-22. * dt).exp());
         self.pose.steer = self.steering;
+        // Carry the last step into the new hip frame. When the input
+        // reverses, let the stride shorten through zero, then open out
+        // along the new path. Neither the knee nor the shoe turns 180°.
+        let carry = Vec2::from_angle(frame.turn).rotate(self.direction.unwrap_or(Vec2::Y));
+        let direction = if travel == Vec2::ZERO {
+            carry
+        } else {
+            carry.lerp(travel, 1. - (-26. * dt).exp())
+        };
+        self.direction = Some(direction);
+        self.pose.backstep = ease(-direction.y / 0.65);
+        let sweep = Vec2::new(
+            0.76 * direction.x + 0.24 * self.steering.sin(),
+            direction.y.max(-0.65) * extension,
+        );
         self.pose.coast *= (-20. * dt).exp();
         self.pose.load *= (-22. * dt).exp();
         self.pose.shift *= (-18. * dt).exp();
@@ -246,7 +269,7 @@ impl Tracker {
         for (side, pin) in self.contact.iter_mut().enumerate() {
             let phase = timing(frame.phase + side as f32 * PI, frame.run, self.pose.compression);
             let mut next = pin.follow(
-                &frame, side, phase, self.steering, self.pose.corner, extension,
+                &frame, side, phase, self.steering, self.pose.corner, sweep,
             );
             // A new step can interrupt a stop. Rejoin the moving target
             // from the actual foot weights, rather than restarting a blend.
@@ -282,6 +305,8 @@ impl Tracker {
         let side = if self.first == 0 { 1. } else { -1. };
         self.pose.shift = side * 0.017 * self.pose.load;
         self.pose.corner *= (-14. * dt).exp();
+        self.pose.backstep *= (-17. * dt).exp();
+        self.direction = None;
         self.steering *= (-16. * dt).exp();
         self.pose.steer = self.steering;
         for (side, shoe) in self.pose.shoes.iter_mut().enumerate() {

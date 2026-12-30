@@ -739,8 +739,11 @@ impl HumanLocomotion {
         // follow on a walk, then lead the arm drive slightly on a run.
         // Two points on the same periodic curve give the direction of
         // travel even across a phase wrap, without another clock.
-        let reach = arm_swing(phase, run);
-        let follow = arm_swing(phase - 0.38, run);
+        // Open the elbows for balance while the feet change direction.
+        // Resume full arm drive as the hips line up with the new path.
+        let drive = 1. - 0.24 * feet.corner - 0.23 * feet.backstep;
+        let reach = arm_swing(phase, run) * drive;
+        let follow = arm_swing(phase - 0.38, run) * drive;
         let split = 0.5 * (reach.x - reach.y);
         let trailing_split = 0.5 * (follow.x - follow.y);
         let twist = -(0.062 + 0.012 * run) * style.twist * split + 0.20 * feet.steer;
@@ -754,7 +757,7 @@ impl HumanLocomotion {
         let desired = self.fit_hips_to_feet(
             self.hips + Vec3::new(
                 support_sway + lean_into_turn,
-                rise + bounce - 0.030 * feet.corner * units,
+                rise + bounce - (0.042 * feet.corner + 0.018 * feet.backstep) * units,
                 run * units * 0.021,
             ),
             pelvis,
@@ -767,7 +770,8 @@ impl HumanLocomotion {
             .unwrap_or(Mat4::IDENTITY);
         pose[hips].translation = parent.inverse().transform_point3(desired);
         rotate_world(rig, pose, hips, pelvis);
-        let lean = 0.035 + 0.265 * run + style.lean - 0.089 * feet.corner;
+        let lean = 0.035 + 0.265 * run + style.lean
+            - (0.089 * feet.corner + 0.11 * feet.backstep) * (0.6 + 0.4 * run);
         self.turn_chest(
             rig,
             pose,

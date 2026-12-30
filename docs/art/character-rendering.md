@@ -90,6 +90,17 @@ position. The pelvis lowers over that foot as the trailing shoe steps in.
 The arms finish their arc without advancing the actor.
 Jumping, sitting, surfing and cycling have separate presentation paths.
 
+Compare the `corner` and `reverse` sheets in profile. As in
+[Epic's orientation warping](https://dev.epicgames.com/documentation/en-us/unreal-engine/pose-warping-in-unreal-engine),
+the step follows the direction of travel while the chest can still face
+elsewhere. [Dos'Santos and colleagues](https://pubmed.ncbi.nlm.nih.gov/33377421/)
+observed braking over several contacts before a planned reversal. The
+field has no advance notice of a button press. On the first changed
+step the hips drop and the arm swing narrows. The forward sweep passes
+through zero and can briefly reverse, with the ball of the foot taking
+weight before the heel. The outside foot can reach along the new path
+while the inside knee stays on its own side of the body.
+
 Each gait starts from the upright rig with an elbow plane fitted to the
 character's sleeves. A resting gesture can put a hand on the hip without
 steering the next arm swing through the waist. Children, older people,
