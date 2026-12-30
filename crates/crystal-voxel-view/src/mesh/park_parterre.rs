@@ -1,18 +1,22 @@
-//! The actual custom 6d..72 southern rose/brick cells in Route Four.
+//! Route Four's southern rose beds, bronze divider and garden ironwork.
 //! Preserve their mixed movement quadrants; only complete, authenticated
 //! WALL quadrants receive raised border geometry. Their FLOOR quadrants
 //! remain native support planes with matching dressed limestone.
-use super::{boxy, flat, park_ashlar, park_source, snow, PARK};
+use super::{PARK, boxy, flat, park_ashlar, park_source, snow};
+use crate::mesh::housewares;
+use crate::model_storage::{include_model, pieces};
 use crate::mesh::{GridGeometry, SurfaceMeshData, TerrainMeshData};
-use bevy::prelude::{IVec2, Vec3};
+use bevy::prelude::{IVec2, Quat, Vec3};
 use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Role {
     Bed,
     Walk,
     Curb,
+    RoseRail,
 }
 #[derive(Clone, Copy, Debug)]
 struct Drawing {
@@ -63,9 +67,8 @@ const DRAWINGS: [Drawing; 7] = [
         ],
         walls: 0b0011,
     },
-    // Exact east pond-side vertical gold ornament. Only this block at
-    // (17,13) retains WALL in its western movement quadrants; identical
-    // art elsewhere in the native route can have FLOOR after route edits.
+    // The west picnic lawn and the east pond use the same drawing.
+    // Other occurrences now have FLOOR after the park paths were opened.
     Drawing {
         id: 0x14,
         glyphs: [5, 0x1b, 1, 1, 5, 0x43, 1, 1, 5, 0x43, 1, 1, 5, 0x53, 1, 1],
@@ -80,7 +83,7 @@ fn expected(p: IVec2) -> Option<&'static Drawing> {
         (16, 15) => 0x70,
         (17, 15) => 0x71,
         (15, 16) => 0x6e,
-        (17, 13) => 0x14,
+        (2, 13 | 14) | (17, 13) => 0x14,
         _ => return None,
     };
     DRAWINGS.iter().find(|d| d.id == id)
@@ -93,7 +96,7 @@ fn role(p: IVec2) -> Option<Role> {
     let quadrant = (p.y.rem_euclid(4) / 2) * 2 + p.x.rem_euclid(4) / 2;
     let wall = d.walls & (1 << quadrant) != 0;
     if d.id == 0x14 {
-        wall.then_some(Role::Curb)
+        wall.then_some(if p.x == 8 { Role::RoseRail } else { Role::Curb })
     } else {
         Some(if wall { Role::Bed } else { Role::Walk })
     }
@@ -402,6 +405,31 @@ fn curb(
     }
 }
 
+fn rose_rail(
+    mesh: &mut SurfaceMeshData,
+    b: [f32; 4],
+    p: IVec2,
+    base: f32,
+    grid: &GridGeometry,
+    winter: bool,
+) {
+    static KIT: OnceLock<pieces::Collection> = OnceLock::new();
+    let parts = KIT.get_or_init(|| {
+        pieces::read(include_model!("models/northstar_furnishings/rosewalk.glb"), 8_000)
+            .expect("the park fence must contain its ironwork and snow cap")
+    });
+    let first = mesh.positions.len();
+    let grass = if winter { [0.73, 0.81, 0.86, 1.] } else { [0.23, 0.38, 0.14, 1.] };
+    flat(mesh, b, base, grass);
+    tag(mesh, first, b, p, grid, 9.);
+    let center = Vec3::new((b[0] + b[1]) * 0.5, base, (b[2] + b[3]) * 0.5);
+    let scale = housewares::unit(grid);
+    housewares::place(mesh, &parts["Petal"], center, scale, Quat::IDENTITY, false);
+    if winter {
+        housewares::place(mesh, &parts["PetalSnow"], center, scale, Quat::IDENTITY, false);
+    }
+}
+
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -433,6 +461,10 @@ pub(super) fn append(
             Role::Bed => {
                 bed(&mut mesh.solid, bounds, p, plot.base, exposed, g, winter);
                 "northstar/rose-strip-bed"
+            }
+            Role::RoseRail => {
+                rose_rail(&mut mesh.solid, bounds, p, plot.base, g, winter);
+                "northstar/rose-walk-fence"
             }
             Role::Curb => {
                 curb(&mut mesh.solid, bounds, p, plot.base, exposed, g, winter);
@@ -543,6 +575,10 @@ mod tests {
         assert_eq!(p.values().filter(|v| v.role == Role::Curb).count(), 2);
         // Different tiles can carry identical legacy pixels. These old
         // rail placements have actual FLOOR in the current route; preserve.
+        for y in [52, 54, 56, 58] {
+            assert_eq!(role(IVec2::new(8, y)), Some(Role::RoseRail));
+            assert_eq!(role(IVec2::new(10, y)), None);
+        }
         assert_eq!(role(IVec2::new(68, 44)), None);
         assert_eq!(role(IVec2::new(68, 48)), None);
         assert_eq!(role(IVec2::new(44, 52)), None);

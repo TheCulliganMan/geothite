@@ -77,6 +77,17 @@ pub(super) fn draw(
         coping(a, x, y, t);
         return true;
     }
+    if !animated
+        && b == 0x14
+        && bx == 2
+        && (13..=14).contains(&by)
+        && x < 10
+        && a.role(b, x, y) == Role::Wall
+        && g == if x == 8 { 5 } else { [0x1b, 0x43, 0x43, 0x53][y as usize % 4] }
+    {
+        rose_rail(a, x, y, t);
+        return true;
+    }
     // Both the public rose beds and the small raised beds use the
     // same blossoms. Carry the soil colour across the spaces between
     // them. Corner posts, bricks and walking lanes have separate art.
@@ -115,6 +126,37 @@ pub(super) fn draw(
     }
     false
 }
+// Four cast panels in the shaded west corner. Carry the upper rail
+// continuously through the joints, with one gilded post per panel.
+fn rose_rail(a: &Art<'_>, x: i32, y: i32, tile: &mut BattleTransitionTile) {
+    const PANEL: [&[u8; 16]; 16] = [
+        b"0000031230320000",
+        b"0000031233320000",
+        b"0000031231320000",
+        b"0000031330320000",
+        b"0000333333320000",
+        b"0003111111132000",
+        b"0003122222132000",
+        b"0003121122132000",
+        b"0000312221322000",
+        b"0000333333322000",
+        b"0000031233220000",
+        b"0000031330320000",
+        b"0000031231320000",
+        b"0000031233320000",
+        b"0000031230320000",
+        b"0000031230320000",
+    ];
+    tile.palette = a.light.illuminate(if a.snow {
+        [[211, 231, 240], [244, 250, 255], [127, 155, 176], [51, 73, 85]]
+    } else {
+        [[148, 208, 148], [255, 207, 114], [66, 138, 115], [37, 63, 67]]
+    });
+    let u = x.rem_euclid(2) as usize * 8;
+    let v = y.rem_euclid(2) as usize * 8;
+    tile.indices = std::array::from_fn(|i| PANEL[v + i / 8][u + i % 8] - b'0');
+}
+
 fn slabs(a: &Art<'_>, x: i32, y: i32, t: &mut BattleTransitionTile) {
     t.palette = a.light.illuminate(if a.snow { SNOW_STONE } else { STONE });
     for (i, p) in t.indices.iter_mut().enumerate() {
