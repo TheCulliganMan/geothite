@@ -63,6 +63,7 @@ mod bridge_approaches;
 mod lakewalk;
 mod trail_clues;
 mod trestles;
+mod shore_walk;
 pub(super) mod stcloud_causeway;
 mod r18_buoy;
 mod stair_landings;
@@ -444,6 +445,7 @@ pub(super) struct Sheet<'a> {
     bridge_approaches: Option<bridge_approaches::Art>,
     lakewalk: Option<lakewalk::Overlook>,
     trestles: Option<trestles::Art<'a>>,
+    shore_walk: Option<shore_walk::Walks>,
     regional_flowers: Option<regional_flowers::Art<'a>>,
     st_paul: Option<st_paul::Streets<'a>>,
     steps: Option<stone_steps::Flights>,
@@ -493,6 +495,7 @@ impl<'a> Sheet<'a> {
             bridge_approaches: None,
             lakewalk: None,
             trestles: None,
+            shore_walk: None,
             regional_flowers: None,
             st_paul: None,
             steps: None,
@@ -607,6 +610,7 @@ pub(super) fn sheet<'a>(
     classic.bridge_approaches = bridge_approaches::Art::new(source, layout, tiles, ground);
     classic.lakewalk = lakewalk::Overlook::new(source, layout, classic.snow);
     classic.trestles = trestles::Art::new(source, layout, classic.snow);
+    classic.shore_walk = shore_walk::Walks::new(source, layout, classic.snow);
     classic.regional_flowers = regional_flowers::Art::new(source, layout, tiles, ground);
     classic.north_civic = north_civic::Art::new(source, layout, &classic.tiles, classic.snow);
     classic.preserve = classic.meadow.and_then(|index| {
@@ -1064,6 +1068,12 @@ impl Sheet<'_> {
         if !animated
             && let Some(signs) = &self.waysides
             && signs.draw(position, block, glyph, frame)
+        {
+            return Some(Paint { slot, fill: Fill::Tile });
+        }
+        if !animated
+            && let Some(walk) = &self.shore_walk
+            && walk.draw(position, frame)
         {
             return Some(Paint { slot, fill: Fill::Tile });
         }
