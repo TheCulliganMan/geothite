@@ -3,6 +3,9 @@
 //! the stone alone turns planted areas into pits, especially beside stairs.
 //! All coordinates below are in the native map, independent of the camera.
 
+mod canoe_country;
+
+use self::canoe_country::Bluff;
 use super::{GridGeometry, TerraceSourceRegion, cave_cliff};
 use crate::profile::{CellShape, JUMP_LEDGE_HEIGHT, SOURCE_TILE_HEIGHT};
 use bevy::prelude::{IVec2, UVec2, Vec2};
@@ -27,6 +30,7 @@ enum Hill {
     Oak,
     Garden,
     BeachClub,
+    Preserve(Bluff),
 }
 
 impl Hill {
@@ -48,6 +52,9 @@ impl Hill {
             "MnR19C00R00" => Some(Self::Oak),
             "MnBemidji" => Some(Self::Garden),
             "MnBrainerd" => Some(Self::BeachClub),
+            "MnBoundarySafariC01R00" => Some(Self::Preserve(Bluff::Northwind)),
+            "MnBoundarySafariC00R01" => Some(Self::Preserve(Bluff::Palisade)),
+            "MnBoundarySafariC01R01" => Some(Self::Preserve(Bluff::EaglePoint)),
             _ => None,
         }
     }
@@ -143,6 +150,7 @@ impl Hill {
                 (2.53 + roll * 0.50 - bank).max(0.13)
             }
             Self::WindTor => 3.06 + roll,
+            Self::Preserve(bluff) => bluff.height(p, roll),
             // Level shop thresholds and a full-height landing at the foot
             // of each plaza. Brainerd has an open walk behind the club.
             Self::Garden => 2.32,
@@ -162,6 +170,7 @@ impl Hill {
         let z = cell.y.div_euclid(4);
         match self {
             Self::Bench | Self::Valley | Self::Oak | Self::IronSpur => false,
+            Self::Preserve(bluff) => bluff.soil(x, z),
             // The garden narrows by one block beside the northeast
             // return. The cut stone and steps keep their own geometry.
             Self::Garden => match z {
@@ -245,6 +254,9 @@ impl Hill {
     fn lift(self, corner: IVec2) -> f32 {
         if self.meets_soil(corner) {
             self.rise(corner)
+        } else if let Self::Preserve(bluff) = self {
+            let weight = bluff.skirt(corner);
+            if weight > 0. { self.rise(corner) * weight } else { 0. }
         } else if matches!(self, Self::ShoreTrail)
             && (52..56).contains(&corner.x)
             && (76..=86).contains(&corner.y)
@@ -330,6 +342,7 @@ impl Hill {
         let inside = |w, n, e, s| (w..=e).contains(&p.x) && (n..=s).contains(&p.y);
         match self {
             Self::Bench => inside(28, 8, 88, 40),
+            Self::Preserve(bluff) => bluff.rim(p),
             Self::Valley => inside(68, 64, 88, 84),
             Self::Oak => inside(16, 52, 48, 76),
             Self::North => inside(20, 28, 84, 84),
@@ -381,6 +394,14 @@ pub(super) fn plaza_rim(map: &str, p: IVec2, tile: &VisualTileSource) -> bool {
 /// second cliff stands on that soil, the same grass lies at its foot.
 pub(super) fn planted_edge(map: &str, rock: IVec2, ground: IVec2) -> bool {
     Hill::at(map).is_some_and(|hill| hill.soil(ground) && !hill.upper_mouth(rock))
+}
+
+/// The drawn mineral edge meets turf along a shared column. A minimum
+/// wall thickness at this joint reads as a curb around the whole lawn.
+pub(super) fn soil_contact(map: &str, corner: IVec2) -> bool {
+    Hill::at(map).is_some_and(|hill| {
+        matches!(hill, Hill::Preserve(_)) && hill.rim(corner) && hill.meets_soil(corner)
+    })
 }
 
 /// Raise the terrain before its cache is published. Vertex deformation,

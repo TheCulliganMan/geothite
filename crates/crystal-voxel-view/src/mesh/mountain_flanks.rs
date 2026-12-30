@@ -545,6 +545,7 @@ pub(super) fn buried_edge(
 ) -> bool {
     let (source, map) = source_location(point, origin, regions);
     on_erratic_bed(source, map)
+        || map.is_some_and(|id| super::wooded_terraces::soil_contact(id, source.as_ivec2()))
 }
 
 fn slope(fraction: f32, curvature: f32) -> f32 {
