@@ -945,7 +945,7 @@ pub(super) fn seasonal_water_paint<'a>(
             && frame.priority_from_row.is_none()
             && source.tileset.tileset_id == "mn_boundary_safari"
             && (name == "MnBoundaryWaters" || name.starts_with("MnBoundarySafariC"))
-            && lake::boundary::water_glyph(source, layout, block, position, glyph)
+            && lake::water_glyph(&source.tileset.palette_map, layout, block, position, glyph)
             && let Some(light) = landscape::Light::for_time(&source.art_key.time_of_day)
         {
             let (wave, palette) = lake::boundary::surface(source, layout, position, light);

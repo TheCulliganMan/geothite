@@ -12,19 +12,8 @@ const LIP: IVec2 = IVec2::new(36, 40);
 const WIDTH: usize = 4;
 const ROWS: usize = 12;
 
-// Each cross section gives the center, half-width and exposed height in
-// source cells. The upstream tooth divides the first white sheet into two
-// unequal streams, disappearing under the water before the plunge pool.
-const DIVIDE: [[f32; 3]; 8] = [
-    [1.83, 0.17, -0.18],
-    [1.76, 0.34, 0.27],
-    [1.69, 0.50, 0.49],
-    [1.63, 0.46, 0.42],
-    [1.53, 0.41, 0.62],
-    [1.56, 0.29, 0.34],
-    [1.48, 0.22, 0.17],
-    [1.42, 0.09, -0.35],
-];
+// Each bank gives its center, half-width and height in source cells.
+// Leave the whole middle of the sheet open from crest to pool.
 const WEST: [[f32; 3]; ROWS] = [
     [-0.19, 0.41, -0.17],
     [-0.08, 0.48, 0.48],
@@ -101,9 +90,8 @@ pub(super) fn append(
     let basalt = [0.069, 0.076, 0.093, 1.];
     let weathered = [0.217, 0.159, 0.126, 1.];
     for (profile, column, crown) in [
-        (&DIVIDE[..], 1, [0.104, 0.112, 0.122, 1.]),
-        (&WEST[..], 0, weathered),
-        (&EAST[..], WIDTH - 1, [0.166, 0.148, 0.157, 1.]),
+        (&WEST, 0, weathered),
+        (&EAST, WIDTH - 1, [0.166, 0.148, 0.157, 1.]),
     ] {
         let section = |row: usize| {
             let [center, width, height] = profile[row];

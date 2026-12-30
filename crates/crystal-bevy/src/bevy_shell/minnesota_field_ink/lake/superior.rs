@@ -67,10 +67,13 @@ impl<'a> Coast<'a> {
             self.black_beach(x, y, frame);
             return Some(Fill::Tile);
         }
-        if self.field.map.map_name == "MnR11C00R00" {
-            if let Some(fill) = self.baptism(chart, block, glyph, role, frame) {
-                return Some(fill);
-            }
+        // Shore blocks share a movement square between rock and water.
+        // Use the actual drawing on each half, including paired crests.
+        let water = super::water_glyph(&self.field.tileset.palette_map, self.layout, block, [x, y], glyph);
+        if self.field.map.map_name == "MnR11C00R00"
+            && let Some(fill) = self.baptism(chart, block, water, role, frame)
+        {
+            return Some(fill);
         }
         if block == 1 && glyph == 6 && role == "FLOOR"
             && self.layout.get(16..32)? == [6; 16]
@@ -80,7 +83,7 @@ impl<'a> Coast<'a> {
         }
         // Only the coast. The western pools, falls, river channels, buoy
         // line and the native wildlife drawings have their own artists.
-        if glyph == GLYPH && role == "WATER" && chart[0] >= 84 {
+        if water && chart[0] >= 84 {
             let depth = self.depth(x, y);
             let wave = self.swell(chart, depth, frame);
             return Some(Fill::Lake(wave, WaterMask::OPEN));
@@ -134,13 +137,13 @@ impl<'a> Coast<'a> {
         &self,
         [x, y]: [i32; 2],
         block: u16,
-        glyph: u8,
+        water: bool,
         role: &str,
         frame: &mut BattleTransitionTile,
     ) -> Option<Fill<'static>> {
         let point = (x / 2, y / 2);
         if matches!(point, (18..=19, 16..=19) | (18..=21, 26..=29))
-            && glyph == GLYPH && role == "WATER"
+            && water
         {
             let mut wave = Ripples::at([x, y]);
             let water = if y < 40 {

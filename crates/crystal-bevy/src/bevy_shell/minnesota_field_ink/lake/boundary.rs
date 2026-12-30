@@ -31,33 +31,6 @@ const CATSPAW: Strokes = [
     b"................................",
 ];
 
-// Some open-water blocks carry a two-glyph crest on a second blue
-// palette. Bind both halves to the same lake, leaving reeds, lilies,
-// fish and shoreline drawings on their own sheets.
-pub(in crate::bevy_shell::minnesota_field_ink) fn water_glyph(
-    source: &ResolvedRenderSource<'_>,
-    layout: &[u8],
-    block: u16,
-    [x, y]: [i32; 2],
-    glyph: u8,
-) -> bool {
-    if glyph == super::GLYPH {
-        return true;
-    }
-    if !matches!(glyph, 0xe4..=0xe7)
-        || source.tileset.palette_map.get(usize::from(glyph)) != Some(&11)
-    {
-        return false;
-    }
-    let col = x.rem_euclid(4) as usize;
-    let back = usize::from(glyph % 2 == 0);
-    if col < back || col - back >= 3 {
-        return false;
-    }
-    let left = usize::from(block) * 16 + y.rem_euclid(4) as usize * 4 + col - back;
-    layout.get(left..left + 2) == Some(&[glyph | 1, glyph & !1])
-}
-
 pub(in crate::bevy_shell::minnesota_field_ink) fn surface(
     source: &ResolvedRenderSource<'_>,
     layout: &[u8],

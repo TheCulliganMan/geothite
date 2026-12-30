@@ -69,7 +69,6 @@ impl Chute {
 
     pub(super) fn paint(&self, tile: &Falls, tick: usize, put: &mut Pen<'_>) {
         let time = (tick % 1_680) as i32;
-        let split = self.reach == Reach::Baptism;
         let [shadow, water, spray] = match self.reach {
             Reach::Gorge => [0x284363, 0x69a6bc, 0xb4dce1],
             Reach::TemperanceUpper | Reach::TemperanceLower => [0x285565, 0x70b7b7, 0xb8e8dc],
@@ -82,27 +81,21 @@ impl Chute {
             let [left, right] = self.banks(v);
             for x in tile.x..tile.x + 16 {
                 let u = x - self.left;
-                let nose = u - 14 + v / 18;
-                let ledge = 5 - (v - 21).abs() / 6 + (v / 7) % 2;
-                let gap = if split && v < 54 { nose.abs() - ledge } else { 10 };
                 let bank = (u - left).min(31 - u - right) - (u + v / 9).rem_euclid(3).min(1);
                 let grain = variation(x / 2, y / 3);
 
-                // Wet facets and the narrow sunlit seam on the left face.
-                let ink = if gap <= 0 || bank < 0 {
+                // Keep the wet facets on the banks. The center of each
+                // waterfall stays clear all the way down to the spray.
+                let ink = if bank < 0 {
                     let seam = (u + v / 6).rem_euclid(5);
-                    match (gap, nose, seam) {
-                        (0, ..=-1, _) if v < 21 => 0xbc9574,
-                        (_, ..=-1, 0) if bank == -1 && grain % 3 != 0 => 0xa47b61,
-                        (_, ..=-1, 1..=2) if grain % 4 != 0 => 0x745954,
-                        (_, ..=0, _) | (_, _, 2) => 0x494456,
+                    match (u < 16, seam) {
+                        (true, 0) if bank == -1 && grain % 3 != 0 => 0xa47b61,
+                        (true, 1..=2) if grain % 4 != 0 => 0x745954,
+                        (true, _) | (_, 2) => 0x494456,
                         _ => 0x242e41,
                     }
                 } else {
-                    // Follow the narrowing channel. Only High Falls has a
-                    // central buttress. The Knife crosses a low diagonal lip.
                     let curl = match self.reach {
-                        Reach::Baptism => nose.signum() * (5 - (v - 25).abs() / 6).max(0) / 2,
                         Reach::Knife => v / 6,
                         Reach::Lester => (u - 15) * v / (self.height * 3),
                         _ => (left - right) / 2,
@@ -114,7 +107,7 @@ impl Chute {
                     let lip = if self.reach == Reach::Knife { u / 4 } else { 0 };
                     if v <= lip + 1 + (u / 3) % 3 || v > self.height - 7 + froth / 2 {
                         if froth < 2 { 0xb8e7e2 } else { 0xfffee9 }
-                    } else if bank == 0 || gap == 1 || (split && (13..=15).contains(&u) && v < 65) {
+                    } else if bank == 0 {
                         if run > 23 { 0x619caa } else { shadow }
                     } else if run <= 4 || lane.rem_euclid(7) == 1 && run < 21 {
                         0xf6ffff

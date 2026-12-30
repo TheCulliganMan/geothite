@@ -8,6 +8,33 @@ use super::{BattleTransitionTile, Color, Palette, WATER, landscape};
 
 pub(super) const GLYPH: u8 = 0x14;
 
+// Some open-water blocks carry a two-glyph crest on a second blue
+// palette. Bind both halves to the same lake, leaving reeds, lilies,
+// fish and shoreline drawings on their own sheets.
+pub(super) fn water_glyph(
+    palette_map: &[u8],
+    layout: &[u8],
+    block: u16,
+    [x, y]: [i32; 2],
+    glyph: u8,
+) -> bool {
+    if glyph == GLYPH {
+        return true;
+    }
+    if !matches!(glyph, 0xe4..=0xe7)
+        || palette_map.get(usize::from(glyph)) != Some(&11)
+    {
+        return false;
+    }
+    let col = x.rem_euclid(4) as usize;
+    let back = usize::from(glyph % 2 == 0);
+    if col < back || col - back >= 3 {
+        return false;
+    }
+    let left = usize::from(block) * 16 + y.rem_euclid(4) as usize * 4 + col - back;
+    layout.get(left..left + 2) == Some(&[glyph | 1, glyph & !1])
+}
+
 pub(super) fn native_water(tile: &BattleTransitionTile) -> bool {
     // Mixed sheets can override the first ink for the clock. Only the
     // standard day and night ramps share this drawing at the lake address.
