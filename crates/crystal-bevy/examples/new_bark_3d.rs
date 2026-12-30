@@ -175,6 +175,22 @@ fn main() -> Result<()> {
         (None, None) if random_stop => (stops::city(runtime.data())?, None),
         (None, None) => ("NewBarkTown".to_owned(), None),
     };
+    // A shuffled location starts away from the route where Flash is
+    // normally obtained. Use the real lit state in this disposable session.
+    // Named locations still default to their authored lighting.
+    if cave_stop
+        && preview_flag.is_none()
+        && runtime
+            .data()
+            .maps
+            .get(&map)
+            .and_then(|room| room.attributes.time_of_day.as_deref())
+            .is_some_and(|time| {
+                time.eq_ignore_ascii_case("dark") || time.eq_ignore_ascii_case("darkness")
+            })
+    {
+        preview_flag = Some("STATUSFLAGS_FLASH".to_owned());
+    }
     let (width, height) = runtime
         .data()
         .saved_map_tile_bounds(&map)
