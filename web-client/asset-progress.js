@@ -136,7 +136,7 @@ export async function pruneConnectomeCache(graphId) {
   } catch { /* Best-effort cleanup after the current dataset has been stored. */ }
 }
 // Separate caches keep switching views from evicting the other renderer.
-async function gameCache(url, digest) {
+async function gameCache(url, digest, maxBytes) {
   if (!/^[a-f0-9]{64}$/.test(digest) || !globalThis.crypto?.subtle) return;
   const key = new URL(url, location.href);
   const match = /^\/(realtime-clock\.browser\.crystalpack|crystal-(bevy(?:-voxel|-webgpu)?|audio)-[a-f0-9]{64}\.wasm)$/.exec(key.pathname);
@@ -151,7 +151,7 @@ async function gameCache(url, digest) {
     cache = await caches.open('northstar-public-v1-' + (match[2] || 'pack'));
     const response = await cache.match(key);
     if (response) {
-      const bytes = await fetchAsset(key, { response, label: match[2] || 'Game data' });
+      const bytes = await fetchAsset(key, { response, label: match[2] || 'Game data', maxBytes });
       if (await validate(bytes)) return { bytes };
       await cache.delete(key);
     }
@@ -183,7 +183,12 @@ export async function loadPack(url, options, digest) {
 }
 
 export async function loadWasm(init, url, label, report, { idleMs = 0, digest } = {}) {
-  const entry = await gameCache(url, digest);
+  // Only the signed release's on-demand 3D engines include the scenery and
+  // battle meshes. Keep the smaller bound for the classic client and audio.
+  const largeRenderer = /^[a-f0-9]{64}$/.test(digest) &&
+    /^\.\/crystal-bevy-(?:voxel|webgpu)-[a-f0-9]{64}\.wasm$/.test(url);
+  const maxBytes = largeRenderer ? 512 * 1024 * 1024 : undefined;
+  const entry = await gameCache(url, digest, maxBytes);
   if (entry?.bytes) {
     const loaded = entry.bytes.length;
     report({ label, loaded, total: loaded, phase: 'cached' });
@@ -203,7 +208,7 @@ export async function loadWasm(init, url, label, report, { idleMs = 0, digest } 
     // instantiate after the decoded bytes match this release.
     // Retain the progress branch only for a pinned release cache fill.
     const progress = fetchAsset(url, { label, report: progressReport, response: response.clone(),
-      retainBytes: Boolean(entry), download, onError: error => controller.abort(error) });
+      retainBytes: Boolean(entry), maxBytes, download, onError: error => controller.abort(error) });
     const compile = entry
       ? (WebAssembly.compileStreaming && response.headers.get('content-type') === 'application/wasm'
         ? WebAssembly.compileStreaming(response)
