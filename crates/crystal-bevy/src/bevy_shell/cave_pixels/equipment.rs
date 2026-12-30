@@ -259,6 +259,9 @@ pub(super) fn pixel(style: Style, site: Site, x: i32, y: i32) -> Option<Color> {
     if site.outside {
         return None;
     }
+    if let Some(paint) = super::haulage::pixel(style.map, site, x, y) {
+        return Some(paint);
+    }
     let (role, glyphs) = source(style.map, site.block)?;
     let col = site.x.rem_euclid(4);
     let row = site.y.rem_euclid(4);

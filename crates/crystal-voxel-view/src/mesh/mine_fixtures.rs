@@ -105,6 +105,40 @@ impl Machine<'_> {
         }
     }
 
+    // The end wall is a single blocked square beyond the last open tie.
+    // Continue the flanges into two rubber buffers on a braced oak stop.
+    fn buffer_stop(&mut self) {
+        self.rails(true, -8., -16., 6.);
+        self.plate([9.8, 0.19, -8.], [11.2, 0.38, 15.8], IRON);
+        for z in [-13.5, -2.5] {
+            self.plate([9., 3.7, z], [2.4, 7.2, 2.4], STEEL);
+            self.pipe([9., 6., z], [14.5, 0.6, z], 1.48, STEEL);
+            self.plate([9., 0.49, z], [11.8, 0.43, 2.7], RIM);
+            self.plate([5.8, 4.65, z], [1.3, 3.4, 3.6], IRON);
+            self.plate([5.02, 4.65, z], [0.36, 2.3, 2.3], RED);
+        }
+        self.plate([7.35, 4.68, -8.], [1.67, 3.36, 15.74], [0.39, 0.18, 0.069]);
+        self.plate([7.33, 6.42, -8.], [1.8, 0.34, 15.8], AMBER);
+        for z in [-14., -10., -6., -2.] {
+            self.pipe([7.35, 6.61, z + 0.74], [8.09, 6.61, z - 0.62], 0.59, IRON);
+        }
+        for z in [-10.7, -8., -5.3] {
+            self.pipe([6.43, 3.43, z - 0.64], [6.43, 5.84, z + 0.64], 0.87, AMBER);
+        }
+    }
+
+    fn inspection_plate(&mut self) {
+        self.plate([4., 0.16, -12.], [7.94, 0.32, 7.94], STEEL);
+        for z in [-14., -12., -10.] {
+            self.plate([4., 0.39, z], [4.4, 0.15, 0.76], IRON);
+        }
+        for x in [1., 7.] {
+            for z in [-15., -9.] {
+                self.plate([x, 0.44, z], [0.67, 0.28, 0.67], AMBER);
+            }
+        }
+    }
+
     fn drain(&mut self, x: f32, length: f32) {
         self.plate([x, 0.08, -12.], [length, 0.16, 8.], IRON);
         for i in 0..(length / 4.) as usize {
@@ -314,7 +348,16 @@ pub(super) fn append(
             ("MnIronHaulage", _, 0x57, 0x16) => part.rails(true, 8., -16., 16.),
             ("MnIronHaulage", _, 0x58, 1) => part.bend(16., 16.),
             ("MnIronHaulage", _, 0x59, 1) => part.bend(16., -16.),
-            ("MnIronHaulage", _, 0x5b, 0x63) => part.rails(true, -8., -16., 0.),
+            ("MnIronHaulage", [40, 10], 0x5b, 0x63)
+                if [0x71, 0x72, 0x73, 0x74].iter().enumerate().all(|(j, tile)| {
+                    cells[i + 2 + j % 2 + j / 2 * g.width].source.tile_index == *tile
+                }) =>
+            {
+                part.buffer_stop();
+            }
+            ("MnIronHaulage", [38, 6], 0x5c, 1) if cells[i + 2].source.tile_index == 0x75 => {
+                part.inspection_plate();
+            }
             ("MnIronSump", _, 0x4f, 1) => part.rails(false, -8., 0., 16.),
             ("MnIronSump", _, 0x50, 1) => part.rails(false, 8., -16., 16.),
             ("MnIronSump", _, 0x51, 1) => part.rails(false, 8., 0., 16.),

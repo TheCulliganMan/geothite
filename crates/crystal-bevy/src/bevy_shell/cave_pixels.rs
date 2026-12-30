@@ -11,6 +11,7 @@ mod accents;
 mod daylight;
 mod deep_caves;
 mod equipment;
+mod haulage;
 mod ice;
 mod industry;
 mod scenery;

@@ -34,6 +34,17 @@ pub(super) fn mineral_surface(map: &str, s: &VisualTileSource) -> bool {
                     tiles[usize::from(4 * s.subtile_row + s.subtile_column)] == s.tile_index
                 }))
         }
+        "mn_iron_haulage_rock"
+            if crystal_render_api::minnesota_places::haulage::track(
+                map,
+                s.metatile_id,
+                s.subtile_column,
+                s.subtile_row,
+                s.tile_index,
+            ).is_some() =>
+        {
+            true
+        }
         "mn_iron_haulage_rock" | "mn_iron_sump_rock" | "mn_iron_core_rock"
             if matches!(s.metatile_id, 0x44 | 0x4c..=0x4e | 0x61)
                 && matches!(s.tile_index, 0x0c | 0x0d | 0x1c | 0x1d) =>
