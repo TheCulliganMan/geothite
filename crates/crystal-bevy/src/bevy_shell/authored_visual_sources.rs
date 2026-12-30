@@ -749,6 +749,31 @@ pub(super) fn shore_support(
         };
         return true;
     }
+    // Each bank below the farm bridge needs a whole Kanto drawing.
+    // Mixing one row of Johto water into it breaks the bank's 4x4
+    // footprint and exposes the yellow checker pattern on both slopes.
+    if map == "MnR02C00R00" && tileset == "mn_prairie_kanto" && (56..60).contains(&y) {
+        let outlet = match (x, block) {
+            (60..=63, 0x8f) => Some(0x65), // the straight west bank
+            (64..=67, 0x1f) => Some(0x2d), // only the northeast corner is dry
+            _ => None,
+        };
+        if let Some(bank) = outlet {
+            let channel = trestles::channel(map, tileset, [x, y], block, glyph);
+            let tile = if x == 60 || (x == 67 && y == 56) { 0x33 } else { 0x14 };
+            if !channel && glyph != tile {
+                return false;
+            }
+            *source = VisualTileSource {
+                tileset_id: Arc::from("kanto"),
+                metatile_id: bank,
+                subtile_column: x.rem_euclid(4) as u8,
+                subtile_row: y.rem_euclid(4) as u8,
+                tile_index: u16::from(tile),
+            };
+            return true;
+        }
+    }
     if trestles::channel(map, tileset, [x, y], block, glyph) {
         *source = VisualTileSource {
             tileset_id: Arc::from("johto"),
@@ -798,7 +823,7 @@ pub(super) fn shore_support(
 }
 
 /// The lake paintings are static on the LCD. In 3D the water material needs
-/// both the original Johto shape and a real frame from the local ripple cycle.
+/// both the original water shape and a real frame from the local ripple cycle.
 /// Preserve the bank and deck art even where it shares a painted water block.
 pub(super) fn boundary_water(
     sheet: &str,
@@ -823,15 +848,22 @@ pub(super) fn boundary_water(
     let fascia = shape.metatile_id == 0x35 && matches!(
         (sheet, glyph),
         ("mn_outdoor_headwaters_stairs", 0x3b | 0x3c)
-            | ("mn_prairie_kanto", 0x33)
             | ("mn_winter_iron_range" | "mn_winter_tamarack", 0x3c | 0x4c)
             | ("mn_itasca_thaw" | "mn_tamarack_thaw", 0x4c)
     );
-    let water = if sheet == "mn_prairie_kanto" { 0x43 } else { 0x35 };
-    if (!fascia && sheet != "mn_boundary_safari")
-        || glyph == 0x14
-        || shape.tileset_id.as_ref() != "johto"
-        || !matches!(shape.metatile_id, 0x35 | 0x54 | 0x55 | 0x58 | 0x59)
+    let water = if sheet == "mn_prairie_kanto" && glyph == 0x33
+        && shape.tileset_id.as_ref() == "kanto" && matches!(shape.metatile_id, 0x65 | 0x2d)
+    {
+        0x43
+    } else if (fascia || sheet == "mn_boundary_safari")
+        && shape.tileset_id.as_ref() == "johto"
+        && matches!(shape.metatile_id, 0x35 | 0x54 | 0x55 | 0x58 | 0x59)
+    {
+        0x35
+    } else {
+        return None;
+    };
+    if glyph == 0x14
         || shape.tile_index != 0x14
         || art.metatile_layout.get(water * 16) != Some(&0x14)
         || art.animated_tiles.get(&0x14)?.frames.len() < 2
