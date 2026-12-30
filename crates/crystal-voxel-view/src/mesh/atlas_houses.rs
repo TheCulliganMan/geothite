@@ -785,14 +785,9 @@ pub(super) fn cabin_lawn(
         footings::retaining_courses(&mut mesh.solid, [west, east, north, south], [u, v], snow);
     }
     // Southwest source origin. Leave a full step in front of the doorway.
-    footings::contact(
-        &mut mesh.solid,
-        [west + 0.30 * u, east - 0.30 * u, north + 0.40 * v, south - 0.99 * v],
-        [west, east, north, south],
-        [u, v],
-        true,
-        snow,
-    );
+    let sill = [west + 0.30 * u, east - 0.30 * u, north + 0.40 * v, south - 0.99 * v];
+    footings::contact(&mut mesh.solid, sill, [west, east, north, south], [u, v], true, snow);
+    footings::pine_floor(&mut mesh.solid, sill, [u, v], street);
     yards::lawn(mesh, grid, rect, street, snow);
 }
 

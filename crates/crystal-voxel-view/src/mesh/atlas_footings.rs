@@ -127,6 +127,105 @@ pub(super) fn contact(
     }
 }
 
+/// Leave the floor of a home on the terrain when its roof fades. The
+/// perimeter stones own the first quarter course. Slip the joist bed just
+/// under that lip, then orient the woven runner toward the actual doorway.
+pub(super) fn pine_floor(
+    out: &mut SurfaceMeshData,
+    [west, east, back, front]: [f32; 4],
+    [u, v]: [f32; 2],
+    (town, address, entrance): (&str, [i32; 2], usize),
+) {
+    let (x0, x1) = (west + 0.225 * u, east - 0.225 * u);
+    let (z0, z1) = (back + 0.225 * v, front - 0.225 * v);
+    let mut surface = |a, b, n, s, h, [r, g, b0]: [f32; 3]| {
+        let y = h * v;
+        append_quad_colors(
+            out,
+            [[a, y, n], [a, y, s], [b, y, s], [b, y, n]],
+            [0., 1., 0.],
+            [ATLAS_PAINT_UV; 4],
+            [0.77, 0.96, 1., 0.88].map(|light| [r * light, g * light, b0 * light, 1.]),
+        );
+    };
+    surface(x0, x1, z0, z1, 0.105, [0.095, 0.047, 0.028]);
+    let course = ((z1 - z0) / (0.48 * v)).round().max(1.) as usize;
+    let pitch = (z1 - z0) / course as f32;
+    let seed = (address[0] + 7 * address[1]).rem_euclid(23) as usize;
+    let pine = [
+        [0.48, 0.258, 0.123],
+        [0.392, 0.196, 0.089],
+        [0.535, 0.303, 0.153],
+        [0.455, 0.226, 0.103],
+        [0.422, 0.229, 0.122],
+    ];
+    for row in 0..course {
+        let z = z0 + row as f32 * pitch;
+        let shift = [0., 1.55, 0.72, 2.02][(seed + row) % 4];
+        let mut x = x0 - shift * u;
+        let mut piece = seed + row * 3;
+        while x < x1 {
+            let start = x.max(x0);
+            let end = (x + 2.83 * u).min(x1);
+            let shade = if row == 0 || row + 1 == course { 0.64 } else { 1. };
+            let plank = pine[piece % pine.len()].map(|c| c * shade);
+            if end > start + 0.03 * u {
+                surface(start, end - 0.016 * u, z, z + 0.961 * pitch, 0.138, plank);
+                if end - start > 1.2 * u && piece % 3 != 1 {
+                    let h = z + pitch * if piece % 2 == 0 { 0.23 } else { 0.64 };
+                    surface(start + 0.31 * u, end - 0.4 * u, h, h + 0.045 * v, 0.147,
+                        plank.map(|c| c * 0.79));
+                }
+            }
+            piece += 1;
+            x += 2.83 * u;
+        }
+    }
+
+    // Blue wool at the riverside, spruce in the snow belt and russet in
+    // the south. Each rug has an undyed selvage and two rows of fringe.
+    let wool = match town {
+        "MnR01C00R00" | "MnDuluth" | "MnGrandMarais" => [0.039, 0.151, 0.218],
+        "MnR12C00R00" | "MnR17C00R00" | "MnRainyRiverIcefields" => [0.036, 0.139, 0.105],
+        _ => [0.354, 0.066, 0.043],
+    };
+    let cream = [0.825, 0.607, 0.324];
+    let width = (x1 - x0).min(2.44 * u) * 0.5;
+    let x = (west + (entrance as f32 - 0.30) * u).clamp(x0 + width, x1 - width);
+    let end = z1 - 0.37 * v;
+    let begin = (end - 3.12 * v).max(z0 + 0.4 * v);
+    if begin + v > end {
+        return;
+    }
+    surface(x - width, x + width, begin, end, 0.16, wool);
+    for side in [-1., 1.] {
+        let selvage = x + width * side * 0.883;
+        surface(selvage - 0.036 * u, selvage + 0.036 * u, begin, end, 0.171, cream);
+        let edge = if side < 0. { begin } else { end };
+        let hem = edge - side * 0.245 * v;
+        surface(x - width, x + width, hem - 0.052 * v, hem + 0.052 * v, 0.173, cream);
+        for i in -5..=5 {
+            let thread = x + i as f32 * 0.175 * width;
+            let tip = edge + side * (0.149 + 0.019 * (i % 2) as f32) * v;
+            surface(thread - 0.052 * u, thread + 0.052 * u, edge.min(tip), edge.max(tip),
+                0.165, cream);
+        }
+    }
+    let cz = (begin + end) * 0.5;
+    let knot = (end - begin) / 15.;
+    for row in -3_i32..=3 {
+        let span = (3 - row.abs()) as f32 * 0.159 * width;
+        let z = cz + row as f32 * knot;
+        for tip in [x - span, x + span] {
+            surface(tip - 0.118 * u, tip + 0.118 * u, z - 0.5 * knot, z + 0.5 * knot,
+                0.177, cream);
+            if span == 0. {
+                break;
+            }
+        }
+    }
+}
+
 /// The exposed bed is sheltered by the shop, even in winter. Set warm
 /// stone alternating with blue-gray, with a brass strip at the actual door.
 pub(super) fn terrazzo(
