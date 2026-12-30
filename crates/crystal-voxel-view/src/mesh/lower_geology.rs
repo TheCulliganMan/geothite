@@ -26,12 +26,14 @@ pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,g:&GridGe
         if source.tileset_id.as_ref()!=p.bank||source.metatile_id!=p.blocks[at]||usize::from(source.subtile_column)!=sx as usize%4||usize::from(source.subtile_row)!=sz as usize%4{continue;}
         let (w,e,n,s)=g.bounds(col,row);
         let unit=g.tile_height/8.;
-        if matches!(role,b'I'|b'S'){
+        // Ice has a continuous mineral surface and a frosted rim shared by
+        // sliding and dry cells. Only the spillway needs a sediment layer.
+        if role == b'S' && p.map == "MnR13CaveB1F" {
             let i=row*g.width+col;
             if frame.boundary_warps.iter().any(|v|v.x==sx/2&&v.y==sz/2)||mesh.footing_heights[i].abs()>0.06*g.tile_height{continue;}
             let h=unit*0.12;
             let (u,v)=(sx as f32*8.,sz as f32*8.);
-            let uv=|x,y|[88300.+x,55000.+kind as f32*2048.+(if role==b'S'{1024.}else{0.})+y];
+            let uv = |x, y| [88300. + x, 55000. + y];
             append_quad(&mut mesh.solid,[[w,h,n],[w,h,s],[e,h,s],[e,h,n]],[0.,1.,0.],[uv(u,v),uv(u,v+8.),uv(u+8.,v+8.),uv(u+8.,v)],[1.;4]);
         }
         if role==b'W'&&sx%4==1&&sz%4==1{

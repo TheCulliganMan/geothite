@@ -367,6 +367,7 @@ pub(super) fn build(
         }
     }
     let voids = void_cells(frame, g);
+    let fitted = survey::append(&mut out, frame, g, ordered.as_deref(), &voids);
     for &i in &voids {
         let (w, e, n, s) = g.bounds(i % g.width, i / g.width);
         let base = [
@@ -375,6 +376,17 @@ pub(super) fn build(
             Vec3::new(e, 0., s),
             Vec3::new(e, 0., n),
         ];
+        // The freestanding spurs grow out of the frozen lake. Fitted
+        // instruments and wall segments keep their stone foundations.
+        if ice && fitted.contains(&i)
+            && let Some(cells) = ordered.as_deref()
+            && cells[i].source.metatile_id == 0x47
+        {
+            super::ice_ground::append_blended(
+                &mut out, base.map(|p| p.to_array()), true, g, origin, cells,
+            );
+            continue;
+        }
         append_quad_colors(
             &mut out,
             base.map(|p| p.to_array()),
@@ -383,9 +395,7 @@ pub(super) fn build(
             base.map(|p| cave_cliff::pigment(tint, p, g, origin, ice)),
         );
     }
-    // The instrument replaces the blocked volume, keeping its original
-    // stone base. Expose the adjoining walls down to that base.
-    let fitted = survey::append(&mut out, frame, g, ordered.as_deref(), &voids);
+    // Expose adjoining walls down to each fitted base.
     let mut selected = outer_ground_cells(frame, g);
     selected.extend(voids.into_iter().filter(|i| !fitted.contains(i)));
     selected.sort_unstable();
