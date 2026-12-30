@@ -51,14 +51,19 @@ impl<'a> Coast<'a> {
     ) -> Option<Fill<'static>> {
         let (col, row) = (x.div_euclid(2), y.div_euclid(2));
         let sub = (y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize;
-        if self.field.block(col, row)? != block
-            || self.layout.get(usize::from(block) * 16 + sub)? != &glyph
-        {
+        if self.field.block(col, row)? != block {
+            return None;
+        }
+        let role = self.field.cell(col, row)?;
+        // The shore painter resolves a mixed rock tile to animated water
+        // first. Its dry pixels are composited back after this pass. Tint
+        // that backing too, or each bank gets a square of stock blue.
+        let authored = self.layout.get(usize::from(block) * 16 + sub)?;
+        if *authored != glyph && !(glyph == GLYPH && role == "WATER") {
             return None;
         }
         let [left, top] = self.origin;
         let chart = [left + x, top + y];
-        let role = self.field.cell(col, row)?;
         if frame.priority_from_row.is_some() && glyph != GLYPH {
             return None;
         }
