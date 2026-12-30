@@ -335,8 +335,10 @@ pub(super) fn finish(
             // sideways approach and every junction with another stair open.
             let closed = (flight.north..flight.south).rev().take_while(|&row| {
                 let other = &cells[row * g.width + col].source;
+                // Two ore blocks form the west cheek of the quarry
+                // stair. They have the same closed side as a bank.
                 other.tileset_id.as_ref() == "johto"
-                    && matches!(other.metatile_id, 0x68..=0x72)
+                    && matches!(other.metatile_id, 0x0a | 0x68..=0x72)
                     && !super::outdoor_mountains::walking_surface(
                         frame, UVec2::new(col as u32, row as u32),
                     )

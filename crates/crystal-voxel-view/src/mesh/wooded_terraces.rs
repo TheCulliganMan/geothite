@@ -291,6 +291,12 @@ impl Hill {
         matches!(self, Self::North) && (52..=68).contains(&p.x) && (48..=56).contains(&p.y)
     }
 
+    // The two solid ore drawings west of the quarry steps share a
+    // retaining face. The cut is straight on the stair side only.
+    fn stair_cheek(self, p: IVec2) -> bool {
+        matches!(self, Self::Quarry) && p.x == 72 && (70..=74).contains(&p.y)
+    }
+
     // Mixed blocks borrow a plain stone cap for their rock quadrants.
     // Their turns are two plots from a boundary of the drawing. Match the
     // actual ends of the shelf at the sign and behind the eastern stair.
@@ -504,6 +510,15 @@ pub(super) fn rim_height<'a>(
         return Some(cap * grid.tile_height);
     }
     let lift = hill.lift(p);
+    if hill.stair_cheek(p) {
+        // The sleepers descend between the walk above row 70 and the
+        // landing below row 73. Pull the cheek up under their outer ends.
+        let upper = hill.rise(IVec2::new(73, 69));
+        let lower = hill.rise(IVec2::new(73, 75));
+        let t = (p.y - 70) as f32 * 0.25;
+        let bed = upper + (lower - upper) * t;
+        return Some((bed - lift + 0.024).max(0.004) * grid.tile_height);
+    }
     let rise = hill.rise(p);
     if matches!(hill, Hill::North)
         && (70..=72).contains(&p.x)
@@ -608,7 +623,7 @@ pub(super) fn shoulder<'a>(
     // The two rows behind the grass here carry the pine in the top
     // quarter of the same drawing. Its roots sit on the rising bank.
     let pine = matches!(hill, Hill::North) && local.x == 70 && (48..50).contains(&local.y);
-    if (hill.meets_soil(local) || pine) && !hill.upper_mouth(local) {
+    if hill.stair_cheek(local) || ((hill.meets_soil(local) || pine) && !hill.upper_mouth(local)) {
         return (Vec2::ZERO, 0.);
     }
     let corner = hill.chart(corner);
