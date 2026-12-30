@@ -18,8 +18,8 @@ import sys
 import tarfile
 import tempfile
 
-from desktop import replace_outputs, sha256
-from native_job import DMG, updates
+from desktop import replace_outputs, sha256, windows_icon
+from native_job import DMG, create_launcher, updates
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
@@ -28,7 +28,7 @@ CONFIG = ROOT / ".local/native-release.json"
 OUTPUT = ROOT / "target/native-release"
 IMAGE_FILES = ("Dockerfile", "guest.sh", "run.sh", "sdk.py")
 JOB_FILES = ("desktop.py", "northstar-installers.sh", "northstar-updates.py",
-             "native_job.py", "northstar-update.rs")
+             "native_job.py", "northstar-update.rs", "northstar-windows.nsi")
 SOURCE = ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "LICENSE", ".cargo/config.toml",
           "crates", "modpacks", "art/battles/arena-palettes.json", "assets/terrain",
           "assets/open-models/interiors", "assets/open-models/people/kenney",
@@ -268,7 +268,7 @@ def verify_output(root, job):
         if sha256(root / updates.PACK) != job["raw"]:
             raise ValueError("Wrong Linux pack")
         if (root / "linux-update").exists():
-            updates.verify_linux_update(root, job["version"])
+            updates.verify_launcher(root, job["version"], action)
 
 
 def build(opts, job, payload, destination):
@@ -301,7 +301,35 @@ def build(opts, job, payload, destination):
     verify_output(destination, job)
 
 
-def stage(opts, live, platforms, work):
+def package_windows(source, executable, version):
+    """Pair the local Windows build with the already verified Linux pack."""
+    if os.name != "nt" or executable.is_symlink() or not executable.is_file():
+        raise ValueError("Use the Windows signing PC and the local cargo desktop executable")
+    compiler = os.environ.get("MAKENSIS") or shutil.which("makensis")
+    if not compiler:
+        raise ValueError("Set MAKENSIS to the path of the NSIS compiler")
+    game = source / "Northstar.exe"
+    shutil.copyfile(executable, game)
+    updates.check_client(game, "windows", version)
+    files = source / "Geothite"
+    files.mkdir()
+    os.link(game, files / game.name)
+    os.link(source / updates.PACK, files / updates.PACK)
+    shutil.copyfile(ROOT / "LICENSE", files / "LICENSE")
+    windows_icon(files / "geothite.ico")
+    script = "northstar-windows.nsi"
+    shutil.copyfile(TOOLS / script, source / script)
+    subprocess.run([compiler, "/V2", f"/DVERSION={version}", script], cwd=source, check=True)
+    # Use a short temporary profile for the legacy NSIS path length limit.
+    with tempfile.TemporaryDirectory() as temp:
+        if game.stat().st_size > 512 << 20:
+            create_launcher(source, "windows", version, Path(temp))
+        else:
+            subprocess.run([game, "--check-installation"], env=dict(os.environ, LOCALAPPDATA=temp),
+                           check=True)
+
+
+def stage(opts, live, platforms, work, windows_exe, renderer):
     if not live:
         raise ValueError("Staging requires the active release directory on the server")
     key = Path(os.environ.get("SIGNING_KEY") or opts.get("signing_key", "~/.northstar-signing/updates.pem"))
@@ -325,25 +353,36 @@ def stage(opts, live, platforms, work):
             kept[platform] = {k: item[k] for k in ("version", "manifestSha256", "rendererSha256", "views")
                               if k in item}
             continue
-        root = OUTPUT / platform
-        verify_output(root, dict(job, platform=platform))
-        # Same-filesystem links are private and only live through signing.
-        for file in root.iterdir():
-            if file.name in ("receipt.json", "SHA256SUMS.txt", DMG):
-                continue
-            if file.is_dir():
-                shutil.copytree(file, source / file.name, copy_function=os.link)
-            else:
-                os.link(file, source / file.name)
+        if platform == "windows":
+            package_windows(source, windows_exe, version)
+            job["windowsSha256"] = sha256(source / "Northstar.exe")
+        else:
+            root = OUTPUT / platform
+            verify_output(root, dict(job, platform=platform))
+            # Same-filesystem links are private and only live through signing.
+            for file in root.iterdir():
+                if file.name in ("receipt.json", "SHA256SUMS.txt", DMG):
+                    continue
+                if file.is_dir():
+                    shutil.copytree(file, source / file.name, copy_function=os.link)
+                else:
+                    os.link(file, source / file.name)
         os.link(source / name, downloads / name)
         hashes[platform] = sha256(downloads / name)
+    if renderer:
+        # The content-addressed web filename becomes available after compilation.
+        # Leave the original job plan digest intact for both guest receipts.
+        if version <= plan["version"]:
+            raise ValueError("The new web version must advance the published browser release")
+        plan.update(previousVersion=plan["version"], version=version, rendererSha256=renderer)
+        job["rendererSha256"] = renderer
     sums = downloads / "SHA256SUMS.txt"
     lines = {p: f"{hashes[p]}  {n}\n" for p, n in updates.INSTALLERS.items()}
     sums.write_bytes("".join(lines[p] for p in platforms).encode())
     updates.publish(source, downloads / "updates", key, version, downloads, platforms=platforms, plan=plan)
     sums.write_bytes("".join(lines.values()).encode())
     plan["desktop"].update(checksums=sha256(sums), retained=kept)
-    (pending / "northstar-release.json").write_text(json.dumps(plan, indent=2) + "\n")
+    (pending / "northstar-release.json").write_bytes((json.dumps(plan, indent=2) + "\n").encode())
     (pending / "source.json").write_text(json.dumps(dict(job, platforms=platforms), indent=2) + "\n")
     # The server has the same pinned pack. Send only changed installer and feed bytes.
     (downloads / "updates" / job["raw"]).unlink()
@@ -384,9 +423,9 @@ def run_release(opts, args):
     with workspace(args.action) as work:
         live = read_current(opts)
         selection = args.selection or args.action
-        platforms = ["linux", "macos"] if selection == "both" else [selection]
+        platforms = {"both": ["linux", "macos"], "all": list(updates.INSTALLERS)}.get(selection, [selection])
         if args.action == "stage":
-            stage(opts, live, platforms, work)
+            stage(opts, live, platforms, work, args.windows_exe, args.renderer_sha256)
             return
         plan = release_plan(live) if args.action != "dmg" else updates.PLAN
         job = job_inputs(plan, live, args.action)
@@ -407,10 +446,17 @@ def run_release(opts, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["setup", "linux", "macos", "both", "dmg", "stage"])
-    parser.add_argument("selection", nargs="?", choices=["linux", "macos", "both"])
+    parser.add_argument("selection", nargs="?", choices=["linux", "macos", "both", "all"])
+    parser.add_argument("--windows-exe", type=Path, help="Local cargo desktop executable for stage all")
+    parser.add_argument("--renderer-sha256", help="Classic web bundle digest for a complete release")
     args = parser.parse_args()
     if (args.action == "stage") != bool(args.selection):
-        parser.error("Only stage takes a platform (linux, macos or both)")
+        parser.error("Only stage takes a platform (linux, macos, both or all)")
+    if (args.selection == "all") != bool(args.windows_exe):
+        parser.error("Only stage all requires --windows-exe")
+    if args.renderer_sha256 is not None and (
+            args.selection != "all" or not re.fullmatch("[a-f0-9]{64}", args.renderer_sha256)):
+        parser.error("--renderer-sha256 requires stage all and a lowercase SHA-256 digest")
     opts = config()
     if args.action == "setup":
         subprocess.run(host_command(opts, "setup"), input=builder_context(), check=True)

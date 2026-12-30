@@ -2,11 +2,19 @@
 //! The signed feed authenticates this binary, which pins the complete installer
 //! and every game file. A previously verified install works without networking.
 
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use std::env;
-use std::fs::{self, DirBuilder, File};
+use std::fs::{self, DirBuilder};
+#[cfg(unix)]
+use std::fs::File;
 use std::io;
+#[cfg(unix)]
 use std::os::unix::fs::DirBuilderExt;
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
 
@@ -20,6 +28,19 @@ const FILES: &str = env!("NORTHSTAR_FILE_HASHES");
 const EXECUTABLE: &str = "Contents/MacOS/Northstar";
 #[cfg(target_os = "linux")]
 const EXECUTABLE: &str = "Northstar";
+#[cfg(windows)]
+const EXECUTABLE: &str = "Northstar.exe";
+
+#[cfg(windows)]
+fn system_command(name: &str) -> io::Result<Command> {
+    let system = env::var_os("SystemRoot")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .ok_or_else(|| io::Error::other("missing Windows system directory"))?;
+    let mut command = Command::new(system.join("System32").join(name));
+    command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    Ok(command)
+}
 
 fn run(command: &mut Command) -> io::Result<()> {
     if !command.stdout(Stdio::null()).status()?.success() {
@@ -38,9 +59,23 @@ fn check_hash(path: &Path, expected: &str) -> io::Result<()> {
     hash.args(["-a", "256"]);
     #[cfg(target_os = "linux")]
     let mut hash = Command::new("/usr/bin/sha256sum");
+    #[cfg(unix)]
     let result = hash.stdin(File::open(path)?).output()?;
-    let digest = result.stdout.split(|&byte| byte == b' ').next();
-    if !result.status.success() || digest != Some(expected.as_bytes()) {
+    #[cfg(windows)]
+    let result = system_command("certutil.exe")?
+        .arg("-hashfile")
+        .arg(path)
+        .arg("SHA256")
+        .output()?;
+    // Both Unix tools print the digest first. CertUtil prints it on its
+    // own line between localized diagnostics.
+    #[cfg(unix)]
+    let matches = result.stdout.split(|&byte| byte == b' ').next() == Some(expected.as_bytes());
+    #[cfg(windows)]
+    let matches = String::from_utf8_lossy(&result.stdout)
+        .lines()
+        .any(|line| line.replace(' ', "").eq_ignore_ascii_case(expected));
+    if !result.status.success() || !matches {
         return Err(io::Error::other(format!("checksum mismatch for {}", path.display())));
     }
     Ok(())
@@ -90,13 +125,31 @@ fn unpack(package: &Path, scratch: &Path) -> io::Result<PathBuf> {
     Ok(data.join("northstar"))
 }
 
+#[cfg(windows)]
+fn unpack(package: &Path, scratch: &Path) -> io::Result<PathBuf> {
+    let directory = scratch.join("Northstar");
+    // NSIS requires /D= to be last and unquoted, even with spaces. The
+    // extraction path deliberately skips HKCU, Start and uninstaller changes.
+    let mut destination = std::ffi::OsString::from("/D=");
+    destination.push(&directory);
+    run(Command::new(package)
+        .env("NORTHSTAR_EXTRACT_ONLY", VERSION)
+        .arg("/S")
+        .raw_arg(destination))?;
+    Ok(directory)
+}
+
 fn install(scratch: &Path, app: &Path) -> io::Result<()> {
     let package = scratch.join(PACKAGE);
     if let Some(local) = env::var_os("NORTHSTAR_OFFLINE_INSTALLER") {
         fs::copy(local, &package)?;
     } else {
         let url = format!("https://geothite.ryanculligan.com/downloads/{PACKAGE}?v={VERSION}");
-        run(Command::new("/usr/bin/curl")
+        #[cfg(unix)]
+        let mut curl = Command::new("/usr/bin/curl");
+        #[cfg(windows)]
+        let mut curl = system_command("curl.exe")?;
+        run(curl
             .args(["-q", "--fail", "--silent", "--show-error", "--max-time", "1800"])
             .args(["--max-filesize", SIZE, "--output"])
             .arg(&package)
@@ -117,6 +170,7 @@ fn install(scratch: &Path, app: &Path) -> io::Result<()> {
 }
 
 fn prepare() -> io::Result<PathBuf> {
+    #[cfg(unix)]
     let home = env::var_os("HOME")
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
@@ -130,16 +184,27 @@ fn prepare() -> io::Result<PathBuf> {
         .unwrap_or_else(|| home.join(".local/share"))
         .join("geothite/linux-releases")
         .join(HASH);
+    #[cfg(windows)]
+    let root = env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .ok_or_else(|| io::Error::other("missing local application data directory"))?
+        .join("Geothite")
+        .join("windows-releases")
+        .join(HASH);
     #[cfg(target_os = "macos")]
     let app = root.join("Northstar.app");
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     let app = root.join("northstar");
     if app.try_exists()? {
         verify(&app)?;
     } else {
-        DirBuilder::new().recursive(true).mode(0o700).create(&root)?;
+        let mut builder = DirBuilder::new();
+        #[cfg(unix)]
+        builder.mode(0o700);
+        builder.recursive(true).create(&root)?;
         let scratch = root.join(format!(".pending-{}", process::id()));
-        DirBuilder::new().mode(0o700).create(&scratch)?;
+        builder.recursive(false).create(&scratch)?;
         let result = install(&scratch, &app);
         let _ = fs::remove_dir_all(scratch);
         result?;
@@ -148,8 +213,10 @@ fn prepare() -> io::Result<PathBuf> {
 }
 
 fn main() -> io::Result<()> {
-    Err(Command::new(prepare()?)
-        .env_remove("NORTHSTAR_OFFLINE_INSTALLER")
-        .args(env::args_os().skip(1))
-        .exec())
+    let mut command = Command::new(prepare()?);
+    command.env_remove("NORTHSTAR_OFFLINE_INSTALLER").args(env::args_os().skip(1));
+    #[cfg(unix)]
+    return Err(command.exec());
+    #[cfg(windows)]
+    process::exit(command.status()?.code().unwrap_or(1));
 }

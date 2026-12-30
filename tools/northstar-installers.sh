@@ -3,6 +3,7 @@
 # Both views ship in one executable per platform, including the signed Mac app.
 set -euo pipefail
 input=$(realpath "${1:?standalone builds}")
+tools=$(dirname "$(realpath "$0")")
 out=$(realpath -m "${2:?installer output directory}")
 version=${3:?ten-digit NORTHSTAR_RELEASE}
 mode=${4:-all}
@@ -18,45 +19,7 @@ cp "$input"/{core-modular.crystalpack,LICENSE,geothite.png,Northstar} Geothite/
 if [[ $mode == all ]]; then
     cp "$input"/{geothite.ico,Northstar.exe} Geothite/
     cp "$input/Northstar-macOS.pkg" .
-    cat > setup.nsi <<'EOF'
-Unicode true
-RequestExecutionLevel user
-Name "Northstar"
-OutFile "Northstar-Windows.exe"
-InstallDir "$LOCALAPPDATA\Programs\Northstar"
-Icon "Geothite\geothite.ico"
-!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Northstar"
-Page directory
-Page instfiles
-UninstPage uninstConfirm
-UninstPage instfiles
-Section
-  SetOutPath "$INSTDIR"
-  File Geothite\Northstar.exe
-  File Geothite\core-modular.crystalpack
-  File Geothite\LICENSE
-  File Geothite\geothite.ico
-  ReadRegStr $0 HKCU "${KEY}" "UninstallString"
-  StrCmp $0 '"$INSTDIR\Uninstall.exe"' 0 +2
-  Delete "$INSTDIR\Geothite.exe"
-  WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\Northstar.lnk" "$INSTDIR\Northstar.exe" "" "$INSTDIR\geothite.ico"
-  WriteRegStr HKCU "${KEY}" "DisplayName" "Northstar"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\geothite.ico"
-  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-SectionEnd
-Section "Uninstall"
-  Delete "$SMPROGRAMS\Northstar.lnk"
-  Delete "$INSTDIR\Northstar.exe"
-  Delete "$INSTDIR\geothite.ico"
-  Delete "$INSTDIR\LICENSE"
-  Delete "$INSTDIR\core-modular.crystalpack"
-  Delete "$INSTDIR\Uninstall.exe"
-  RMDir "$INSTDIR"
-  DeleteRegKey HKCU "${KEY}"
-SectionEnd
-EOF
+    cp "$tools/northstar-windows.nsi" setup.nsi
     makensis -DVERSION="$version" setup.nsi
 fi
 # An oversized executable uses a signed launcher that pins the original .run.

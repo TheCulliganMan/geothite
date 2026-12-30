@@ -116,7 +116,12 @@ digest into the private release plan. It preserves the external game pack
 and save slot. Keep the current feeds and downloads live until the guarded
 rollout. A new pack needs a separate, verified save migration.
 
-For a release that also replaces Windows, prepare a private build directory `INPUT` with Northstar.exe, Northstar
+For a release that also replaces Windows, use the [full release instructions](native-releases.md#windows-linux-mac-and-browser-together)
+to build the Windows executable, package all three clients, and sign their
+updates against the new browser bundle. This handles executables above the
+legacy 512 MiB update limit.
+
+For manual assembly with prebuilt clients, prepare a private build directory `INPUT` with Northstar.exe, Northstar
 (Linux x86-64), Northstar.app, Northstar-macOS.pkg and the update/ directory from the Mac job,
 core-modular.crystalpack, LICENSE, geothite.ico and geothite.png. Include
 the Linux job's linux-update/ directory and matching installer if present. Use

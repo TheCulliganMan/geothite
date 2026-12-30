@@ -81,8 +81,18 @@ $buildData = $env:LOCALAPPDATA
 $env:LOCALAPPDATA = "$work\profile"
 [void][IO.Directory]::CreateDirectory($saves)
 $current = Test-NorthstarInstall current $env:VERSION $release.raw
-$env:LOCALAPPDATA = $buildData
 $newDigest = (Get-FileHash -LiteralPath "$work\current\Northstar.exe").Hash.ToLowerInvariant()
-if ($update.files[0] -cne $newDigest) { throw 'Windows client differs from the signed executable.' }
-Get-NorthstarDownload "updates/$newDigest" "$cache\Northstar.exe" $newDigest
+$entry = $update.files[0]
+Get-NorthstarDownload "updates/$entry" "$cache\Northstar.exe" $entry
 Get-NorthstarDownload "updates/$($release.raw)" "$cache\core-modular.crystalpack" $release.raw
+if ($entry -cne $newDigest) {
+    # A game over the legacy per-file limit has a signed update launcher.
+    # Exercise its extraction using the installer already authenticated above.
+    $env:NORTHSTAR_OFFLINE_INSTALLER = "$work\current.exe"
+    Invoke-NorthstarProcess "$cache\Northstar.exe" '--check-installation' 'update-check'
+    Remove-Item Env:NORTHSTAR_OFFLINE_INSTALLER
+    $private = "$work\profile\Geothite\windows-releases\$env:EXPECTED\northstar"
+    Assert-NorthstarDigest "$private\Northstar.exe" $newDigest
+    Assert-NorthstarDigest "$private\core-modular.crystalpack" $release.raw
+}
+$env:LOCALAPPDATA = $buildData

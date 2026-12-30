@@ -25,12 +25,22 @@ def stage(live, root):
     desktop = plan["desktop"]
     parent = json.loads((live / "northstar-release.json").read_bytes())
     job = json.loads((candidate / "source.json").read_bytes())
-    for field in ("raw", "hosted", "content", "edition", "rendererSha256"):
+    for field in ("raw", "hosted", "content", "edition"):
         require(plan[field] == parent[field], f"Wrong live {field}")
     require(job["raw"] == desktop["raw"] == plan["raw"], "Wrong native pack")
     require(desktop["previousVersion"] == parent["desktop"]["version"], "Wrong parent release")
     require(job["version"] == desktop["version"] > desktop["previousVersion"], "Stale version")
-    require(set(job["platforms"]) in ({"linux"}, {"macos"}, {"linux", "macos"}), "Wrong targets")
+    platforms = set(job["platforms"])
+    require(platforms in ({"linux"}, {"macos"}, {"linux", "macos"}, set(updates.INSTALLERS)),
+            "Wrong targets")
+    if "rendererSha256" in job:
+        require(platforms == set(updates.INSTALLERS) and plan["rendererSha256"] == job["rendererSha256"],
+                "A new browser renderer needs all three signed feeds")
+        require(plan["version"] == desktop["version"] > plan["previousVersion"] == parent["version"],
+                "Stale browser release")
+    else:
+        require(plan["rendererSha256"] == parent["rendererSha256"] and plan["version"] == parent["version"],
+                "Changed browser identity in desktop-only release")
     origin = live / "image/web/downloads"
     downloads = candidate / "downloads"
     feeds = downloads / "updates"

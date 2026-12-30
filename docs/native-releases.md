@@ -1,8 +1,9 @@
-# Build Northstar on a Linux server
+# Build and sign Northstar desktop releases
 
 Run these recipes from the repository root on the signing PC. The PC sends
 local source over SSH. Docker starts a fresh Ubuntu 22.04 guest under
-QEMU/KVM on the server for each platform. The guest has no network card.
+QEMU/KVM on the server for each Linux or Mac build. The guest has no network card.
+The Windows build runs on the signing PC.
 This path needs no GitHub login, push, hosted runner, artifact or run ID.
 
 | Command | Result |
@@ -106,6 +107,39 @@ just release
 just release-stage both
 ```
 
+### Windows, Linux, Mac and browser together
+
+Start from the same clean commit on the Windows signing PC. Install NSIS 3
+or set `MAKENSIS` to the absolute path of its compiler. Run `just release`
+for Linux and Mac. Use the version in the Linux receipt for Windows.
+When the browser build is ready, set `$renderer` to the 64 hex digits in
+the **classic** `crystal-bevy-<digest>.wasm` filename. This digest covers
+the JavaScript glue and WASM together.
+
+```powershell
+$receipt = Get-Content -Raw target/native-release/linux/receipt.json | ConvertFrom-Json
+$env:NORTHSTAR_RELEASE = [string]$receipt.job.version
+$env:CARGO_INCREMENTAL = '0'
+cargo desktop --release
+if ($LASTEXITCODE) { throw 'Windows build failed' }
+$target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
+py -3 -B tools/native_release.py stage all --windows-exe "$target/release/crystal-bevy.exe" --renderer-sha256 $renderer
+```
+
+This command packages the Windows game with the Linux job's verified pack
+and checks the game in an isolated profile. Large Windows games use the same
+signed launcher scheme as Linux. The launcher authenticates the NSIS installer
+and extracts the game to a private directory without changing the player's
+shortcuts or uninstall registration. The update signature covers the installer
+digest. The Windows executable has no Authenticode signature.
+
+Passing `--renderer-sha256` advances both release numbers together and binds
+all three manifests to the browser build. Omit it when publishing all three
+desktop clients with an unchanged browser. Keep the source plan unchanged
+until staging is complete. Use the candidate's plan for publication.
+
+### Publish the candidate
+
 Staging rechecks the receipts, game markers, pack and current signed feeds.
 It signs only the selected platforms on the PC, then uploads their
 installers, signed manifests and referenced blobs under the build lock.
@@ -118,7 +152,7 @@ It contains one installer and feed per platform and only referenced update
 blobs. The separate DMG stays on the PC. Staging never switches the live
 image. For a requested publication, use that plan and downloads directory
 together in the [guarded service rollout](deployment.md#start-or-update-the-server).
-Preserve the browser, server, mounts, pack and player guard. After the
+Preserve the server, mounts, pack, player guard and any unchanged browser assets. After the
 focused live check, keep the published release plan in sync, remove the
 private candidate and delete the matching local build products. Keep only
 the active installers, feeds, referenced blobs and required release metadata.

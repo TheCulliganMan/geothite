@@ -108,6 +108,11 @@ def linux_executable(data):
     return False
 
 
+def windows_executable(data):
+    offset = int.from_bytes(data[60:64], "little")
+    return data[:2] == b"MZ" and data[offset:offset + 6] == b"PE\0\0\x64\x86"
+
+
 def check_client(path, platform, version):
     """Validate the exact bytes to be signed without running foreign executables."""
     with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
@@ -116,10 +121,8 @@ def check_client(path, platform, version):
             raise ValueError("Expected a native Linux x86-64 executable for Steam Deck")
         elif platform == "macos":
             ranges = mac_slices(data)
-        elif platform == "windows":
-            pe = int.from_bytes(data[60:64], "little")
-            if data[:2] != b"MZ" or data[pe:pe + 6] != b"PE\0\0\x64\x86":
-                raise ValueError("Expected a native Windows x64 executable")
+        elif platform == "windows" and not windows_executable(data):
+            raise ValueError("Expected a native Windows x64 executable")
         marker = re.compile(rb"Northstar release: ([0-9]+)\n")
         for start, end in ranges:
             if set(marker.findall(data, start, end)) != {str(version).encode("ascii")}:
@@ -138,9 +141,9 @@ def stage_release(source, destination, staging, version, platforms=FILES):
         if platform == "macos" and (source / "update").exists():
             root = source / "update"
             verify_mac_update(source, version)
-        if platform == "linux" and (source / "linux-update").exists():
-            root = source / "linux-update"
-            verify_linux_update(source, version)
+        if platform in ("linux", "windows") and (source / (platform + "-update")).exists():
+            root = source / (platform + "-update")
+            verify_launcher(source, version, platform)
         hashes = []
         for name in names:
             file = root / name
@@ -190,17 +193,19 @@ def verify_mac_update(source, version):
                     raise ValueError("Mac launcher is missing a verified package or resource digest")
 
 
-def verify_linux_update(source, version):
-    """For an oversized ELF, bind the small launcher to the installer and game."""
-    root = source / "linux-update"
-    package = source / INSTALLERS["linux"]
-    check_client(source / "Northstar", "linux", version)
-    launcher = (root / "Northstar").read_bytes()
-    if not linux_executable(launcher):
-        raise ValueError("Expected a native Linux update launcher")
-    for file in (package, source / "Northstar", source / PACK):
+def verify_launcher(source, version, platform):
+    """For oversized executables, bind the small launcher to the installer and game."""
+    root = source / (platform + "-update")
+    package = source / INSTALLERS[platform]
+    name = FILES[platform][0]
+    check_client(source / name, platform, version)
+    launcher = (root / name).read_bytes()
+    valid = {"linux": linux_executable, "windows": windows_executable}[platform]
+    if not valid(launcher):
+        raise ValueError(f"Expected a native {platform} update launcher")
+    for file in (package, source / name, source / PACK):
         if sha256(file).encode("ascii") not in launcher:
-            raise ValueError("Linux launcher does not match the installer or game")
+            raise ValueError(f"{platform} launcher does not match the installer or game")
 
 
 def publish(source, destination, key, version, installers, *, platforms=None, mac_only=False, plan=None):
@@ -211,9 +216,14 @@ def publish(source, destination, key, version, installers, *, platforms=None, ma
     if not platforms or len(set(platforms)) != len(platforms) or not set(platforms) <= INSTALLERS.keys():
         raise ValueError("Select each requested desktop platform once")
     release_plan = RELEASE if plan is None else plan["desktop"]
+    renderer = (plan or PLAN)["rendererSha256"]
     if plan is not None and (release_plan["raw"] != SAVE_COMPATIBLE_PACK or
-                             any(plan[k] != PLAN[k] for k in ("rendererSha256", "hosted", "raw"))):
-        raise ValueError("Native handoff cannot change the website or pack identity")
+                             any(plan[k] != PLAN[k] for k in ("hosted", "raw", "content", "edition"))):
+        raise ValueError("Native handoff cannot change the pack identity")
+    if renderer != PLAN["rendererSha256"] and not (
+            set(platforms) == set(INSTALLERS) and re.fullmatch("[a-f0-9]{64}", renderer)
+            and plan["version"] == version > plan["previousVersion"] == PLAN["version"]):
+        raise ValueError("A new renderer requires a complete matched web and desktop release")
     if not 1_000_000_000 <= version < 10_000_000_000:
         raise ValueError("Use the ten-digit NORTHSTAR_RELEASE compiled into the game")
     if version != release_plan["version"] or version <= release_plan["previousVersion"]:
@@ -234,7 +244,7 @@ def publish(source, destination, key, version, installers, *, platforms=None, ma
     for platform in platforms:
         name = INSTALLERS[platform]
         file = installers / name
-        limit = (3 << 30) if platform in ("macos", "linux") else (512 << 20)
+        limit = 3 << 30
         if file.is_symlink() or not file.is_file() or not 0 < file.stat().st_size <= limit:
             raise ValueError(f"Invalid installer: {name}")
         hashes[platform] = sha256(file)
@@ -242,8 +252,10 @@ def publish(source, destination, key, version, installers, *, platforms=None, ma
             raise ValueError(f"Installer checksum mismatch: {name}")
     if len(sums) != len(platforms) or ("macos" in hashes and hashes["macos"] != sha256(source / INSTALLERS["macos"])):
         raise ValueError("Unmatched installer set")
-    if "linux" in hashes and (source / "linux-update").exists() and hashes["linux"] != sha256(source / INSTALLERS["linux"]):
-        raise ValueError("Linux launcher installer mismatch")
+    for platform in ("linux", "windows"):
+        if (platform in hashes and (source / (platform + "-update")).exists()
+                and hashes[platform] != sha256(source / INSTALLERS[platform])):
+            raise ValueError(f"{platform} launcher installer mismatch")
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination) as tmp:
         staging = Path(tmp)
@@ -252,7 +264,7 @@ def publish(source, destination, key, version, installers, *, platforms=None, ma
         for platform, release in releases.items():
             # Older clients ignore the website fields. Production staging requires
             # them on every platform before it can promote the browser bundle.
-            release["rendererSha256"] = PLAN["rendererSha256"]
+            release["rendererSha256"] = renderer
             release["views"] = release_plan["views"]
             release["hosted"] = PLAN["hosted"]
             release["installer"] = hashes[platform]

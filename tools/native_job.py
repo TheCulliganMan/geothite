@@ -1,4 +1,4 @@
-"""Build one offline Northstar desktop target inside the disposable KVM guest."""
+"""Build an offline Northstar desktop target and its signed-update entry point."""
 import importlib.util
 import json
 import os
@@ -19,6 +19,7 @@ updates = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(updates)
 DARWIN = ("aarch64-apple-darwin", "x86_64-apple-darwin")
 LINUX = "x86_64-unknown-linux-gnu"
+WINDOWS = "x86_64-pc-windows-msvc"
 DMG = "Northstar-macOS.dmg"
 SDK = "/opt/MacOSX15.5.sdk"
 
@@ -69,7 +70,7 @@ def create_launcher(out, platform, version, work):
     hashes = {name.removeprefix("Northstar.app/"): sha256(out / name) for name in names}
     pins = dict(packageHash=sha256(installer), packageSize=installer.stat().st_size,
                 releaseNumber=str(version), appHashes=hashes)
-    dest = out / ("update" if mac else "linux-update")
+    dest = out / ("update" if mac else platform + "-update")
     dest.mkdir()
     if mac:
         shutil.copytree(out / "Northstar.app", dest / "Northstar.app",
@@ -78,12 +79,12 @@ def create_launcher(out, platform, version, work):
     else:
         shutil.copyfile(out / updates.PACK, dest / updates.PACK)
     slices = []
-    for target in DARWIN if mac else (LINUX,):
+    for target in {"macos": DARWIN, "linux": (LINUX,), "windows": (WINDOWS,)}[platform]:
         env = environment(target, version)
         env.update(NORTHSTAR_INSTALLER=installer.name, NORTHSTAR_INSTALLER_HASH=pins["packageHash"],
                    NORTHSTAR_INSTALLER_SIZE=str(pins["packageSize"]),
                    NORTHSTAR_FILE_HASHES="".join(f"{h}  {p}\n" for p, h in hashes.items()))
-        executable = work / (target + "-launcher") if mac else dest / "Northstar"
+        executable = work / (target + "-launcher") if mac else dest / names[0]
         run("rustc", "--edition=2024", "--target", target, "-C", "strip=symbols", "-O",
             *(["-C", "linker=rust-lld"] if mac else []), TOOLS / "northstar-update.rs",
             "-o", executable, env=env)
@@ -94,9 +95,10 @@ def create_launcher(out, platform, version, work):
         sign_app(dest / "Northstar.app")
         updates.verify_mac_update(out, version)
     else:
-        updates.verify_linux_update(out, version)
-        env = dict(os.environ, NORTHSTAR_OFFLINE_INSTALLER=str(installer))
-        run(dest / "Northstar", "--check-installation", env=env)
+        updates.verify_launcher(out, version, platform)
+        env = dict(os.environ, NORTHSTAR_OFFLINE_INSTALLER=str(installer), LOCALAPPDATA=str(work),
+                   HOME=str(work), XDG_DATA_HOME=str(work / "data"))
+        run(dest / names[0], "--check-installation", env=env)
 
 
 def build_linux(out, pack, version, work):
