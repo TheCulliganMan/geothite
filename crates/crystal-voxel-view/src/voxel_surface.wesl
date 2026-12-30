@@ -4038,8 +4038,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                     if dot(r,r) < 1.8 {
                         let flow = vec2<f32>(sin(pool_phase), cos(pool_phase));
                         let scour = town_grain(r * 3.83 + 0.26 * flow);
+                        let contact = optics.contact.x + optics.contact.y;
                         let rim = length(r) + (scour - 0.5) * 0.15
-                            + sin(r.y * 6.2 - r.x) * 0.032;
+                            + sin(r.y * 6.2 - r.x) * 0.032 - 0.09 * contact;
                         let hollow = 1.0 - smoothstep(0.52, 1.08, rim);
                         let wash = town_grain(r * 7.4 + flow * 0.58);
                         let arc = sin(rim * 24.0 + pool_phase * 2.0 + wash * 3.7);
@@ -4047,7 +4048,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                             * smoothstep(0.49, 0.92, arc) * (0.14 + 0.86 * wash);
                         let still = deep * vec3<f32>(0.61, 0.54, 0.49)
                             + vec3<f32>(0.006, 0.019, 0.021);
-                        pool = mix(pool, still, 0.78 * hollow);
+                        pool = mix(pool, still, 0.78 * hollow * (1.0 - min(1.0, abs(contact))));
                         pool = mix(pool, crest, lip * 0.38);
                         water_caustic *= 1.0 - 0.82 * hollow;
                         water_reflection.z *= 1.0 - 0.48 * hollow;

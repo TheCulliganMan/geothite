@@ -143,7 +143,15 @@ fn direction(map: &str, local: Vec2) -> Vec2 {
         // The western jet disappears in the pothole. Only the eastern
         // one cuts back across the foot of the island to the common pool.
         "MnDevilsKettle" => match (local.x as i32, local.y as i32) {
-            (16..=23, 8..=23) | (28..=35, 8..=24) => Vec2::Y,
+            (16..=23, 8..=19) | (28..=35, 8..=24) => Vec2::Y,
+            (16..=23, 20..=26) => {
+                // Carry released ripples around the submerged rim and
+                // into the dark center of the western basin. The eastern
+                // tailwater stays entirely outside this drawing.
+                let inward = (Vec2::new(20., 23.5) - local) / Vec2::new(3.5, 3.);
+                let draw = (inward - inward.perp() * 0.72).normalize_or_zero();
+                Vec2::Y.lerp(draw, ((local.y - 20.) * 0.5).clamp(0., 1.)).normalize_or_zero()
+            }
             (24..=35, 25..=33) => {
                 channel_tangent(local, &[[32, 20], [32, 27], [28, 31], [24, 32]], 5.)
             }

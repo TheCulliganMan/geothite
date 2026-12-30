@@ -52,17 +52,22 @@ jump. A dry center or a blocked pressure pair suppresses the push.
 transport from frequency-dependent wave travel. Their bank interaction is
 the useful visual reference here. A wet neighbor stencil reflects the
 wake from the fitted bank while directional packets provide wind waves
-and the river field carries surface texture. The simple stencil has
-numerical dispersion and can show axis bias. It does not solve for
-physical wavelength-dependent group velocities or carry the entire wake
-downstream.
+and the current carries the wake. At each active step, the river samples
+pull both height and vertical velocity from their two upstream neighbors.
+The weights come from the local bearing, bank gradient and fall aeration.
+A dry neighbor returns the original sample. This first-order method softens
+small ripples and can show grid bias. It does not solve for physical
+wavelength-dependent group velocities.
 
 [Vlachos](https://cdn.fastly.steamstatic.com/apps/valve/2010/siggraph2010_vlachos_waterflow.pdf) and [Grimes](https://steamcdn-a.akamaihd.net/apps/valve/2011/gdc_2011_grimes_nonstandard_textures.pdf) show how short offsets and two
 staggered samples limit stretching and conceal the reset of a moving
 normal field. The renderer stores one of 127 headings in the pool mask's
-red byte, reserving 255 for still water. The mask keeps its pool bit,
-cascade role, source phase and impact data. The tangent comes from the
-mapped river courses in `water_surface/river.rs`. A local shore gradient
+red byte. Live water uses 128–254 and reserves 255 for still water.
+A submerged deck or static drawing can use 1–127 for direction while
+borrowing phase from a live tile. Zero carries neither. The mask keeps
+its cascade role, source phase and impact data. The tangent comes from
+the mapped courses in `water_surface/river.rs` and its `channels` module.
+A local shore gradient
 turns the flow along a wall, an upstream lip takes the pressure and the
 sheltered side loses speed. A falling stream uses its authored course.
 Two noise evaluations blend half a cycle apart with a spatial phase offset.
@@ -102,9 +107,11 @@ The target is 16.7 ms for the entire native frame at 60 fps.
 | Work | Previous path | Current path |
 | --- | --- | --- |
 | Fixed steps | Up to 512 × 512 samples across a publication, then no grid above that limit | At most 192 × 192 samples in a 48 × 48 source-cell window. Up to six steps per callback, traversing wet entries only. Settled Minnesota water sleeps. |
-| Retained CPU data | Four floats per sample plus wetness and five u32 values per wet sample | Same layout, at most 576 KiB of float planes and 720 KiB of stencil. At most 64 poses between clocks and four release curls. |
+| Retained CPU data | Four floats per sample plus wetness and five u32 values per wet sample | At most 576 KiB of float planes, 360 KiB of wet neighbors and 432 KiB of current entries before vector capacity. Up to 64 poses and four release curls. |
+| Current transport | Surface direction and isolated drifting curls | Ten bytes per wet sample and twelve more for flowing samples. Two extra loops over flowing entries per active step. Reuse the height scratch plane. |
 | Publishing heights | Re-encode the full supported shore, up to 1 MiB of RGBA8 | A full active window covers 144 KiB of RGBA8 before upload tile rounding. Clear the old footprint on relocation within the same image. No sleeping height updates. |
 | Fragment reads | Four neighbor taps for normals, additional taps for focusing and separate obstacle gradients | Reuse four RGBA neighbors for both gradients and crest. One extra center tap for resolved shallow focusing. Skip height taps away from the active window unless a nearby obstacle needs its gradient. |
+| Falls | Two four-tap impact samples and a nine-cell bubble search | One four-tap impact sample. Use the mapped drop length for the boil. Search for bubble outlines only at resolved pool pixels. A borrowed phase can cost one bearing read outside a registered reach. |
 | Other shading | Wind, shelf, sky, bank traces and rain | A pair of advected fields at river pixels. Sheltered lakes omit the second fine wavelet. No new texture, draw pass or GPU readback during play. |
 
 Only 8 × 8 upload tiles touched by a change to the encoded heights feed
@@ -116,6 +123,33 @@ replacement or a streamer fallback can cost more. The existing bank and
 canopy reflection probes are additional reads. The fixed-time
 [location preview](character-rendering.md) isolates poses and cannot
 establish a frame budget.
+
+## Minnesota rivers and falls
+
+The [Army Corps' description of Upper St. Anthony Falls](https://www.mvp.usace.army.mil/Missions/Navigation/Locks-Dams/Upper-St-Anthony-Falls/)
+informed the horseshoe crest and broad overflow sheet. In Minneapolis the
+center of the lip turns upstream while the two wings meet dressed limestone
+from the city's landing model. The apron flattens into the existing pool
+above the first bridge. The [playable route](../../planning/minnesota/playable/minneapolis-falls.md)
+keeps its gate, Waterfall ascent and forced downstream travel. The current
+moves water and wakes without steering the player or changing a save.
+
+The existing pairs of reach vectors carry both the channel width and the
+length of each descent. A sign distinguishes the mill profile and another
+marks the Baptism's two elbows. Source drawings give each chute its own
+southward bearing. The same continuous source phase drives the approach,
+a wrapping strip of accelerating filaments and the boil at the toe. The
+blade parts the foam immediately. Signed pressure then bends the strands
+and darkens the trough after the paddle lifts.
+
+| Water | How the flow follows the map |
+| --- | --- |
+| St. Anthony Falls | Route 5 enters the mill pond. The current follows the spillway and three Minneapolis bridge openings. |
+| Baptism, gorge, Knife and Lester | Each reach keeps its own spring, narrow channel and landing. |
+| Temperance and Stoney Point | Separate drops leave a flowing shelf in between. The lower Stoney Point chute is offset. |
+| Devil's Kettle | The west branch draws toward its submerged rim. The east branch turns around the island. |
+| Mississippi, Minnesota and Red rivers | The guides follow chart bends and bridge openings, including the Red River's northbound course. |
+| Smaller channels | Route creeks, the Shiner narrows, wetland cuts and lake outlets follow mapped openings. Their directions are visual interpretations where the source specifies no current. |
 
 ## Native field observations
 
