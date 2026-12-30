@@ -317,12 +317,6 @@ pub(super) fn under_bridge(frame: &VisualWorldFrame, tile: &VisualTile) -> bool 
                 Some(NorthTimber::Pier)
             )
         }
-        // The Young Mississippi boardwalk and Voyageurs causeway
-        // both extend past the banks. Continue only the wetted bays.
-        ("MnR14C00R00", "mn_itasca_thaw", 89..=98, 72..=79)
-        | ("MnR20C00R00", "mn_winter_tamarack", 81..=94, 80..=87) => {
-            winter_scenery::causeway_native_source(map, bank, x, y, block, s.tile_index)
-        }
         // The shorter Red River crossing is divided at the sheet seam.
         // Respect the strip of open river in each mixed bridge drawing.
         ("MnR16C00R00", "mn_prairie_headwaters", 21..=50, 46..=49)
@@ -361,6 +355,15 @@ pub(super) fn under_bridge(frame: &VisualWorldFrame, tile: &VisualTile) -> bool 
             let slot = usize::from(s.subtile_row) * 4 + usize::from(s.subtile_column);
             shiner::bridge(block).is_some_and(|drawing| u16::from(drawing[slot]) == s.tile_index)
         }
-        _ => Span::on(map, bank).is_some_and(|span| span.matches(x, y, block, s.tile_index)),
+        _ => Span::on(map, bank).is_some_and(|span| {
+            // The deck continues onto dry ground on the long approaches.
+            let wet = match map {
+                "MnR14C00R00" => (89..=102).contains(&x),
+                "MnR20C00R00" => (81..=94).contains(&x),
+                "MnR20C01R00" => (57..=66).contains(&x),
+                _ => true,
+            };
+            wet && span.matches(x, y, block, s.tile_index)
+        }),
     }
 }

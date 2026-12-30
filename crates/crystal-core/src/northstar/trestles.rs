@@ -119,6 +119,47 @@ pub fn deck_at(
     span.matches(x, y, block, glyph).then_some([west, north, span.sections * 4, span.depth])
 }
 
+/// Water pixels below the downstream girder that share a drawing with the
+/// bank. Preserve both outside corners, pads and real shoreline cells.
+pub fn channel(
+    map: &str,
+    sheet: &str,
+    [x, y]: [i32; 2],
+    block: u16,
+    glyph: u8,
+) -> bool {
+    let (first, last, row, blocks): (_, _, _, &[u16]) = match (map, sheet) {
+        ("MnR02C00R00", "mn_prairie_kanto") => (60, 67, 56, &[0x8f, 0x1f]),
+        ("MnR09C00R00", "mn_winter_iron_range") => (48, 59, 92, &[0x54, 0xba, 0x55]),
+        ("MnR14C00R00", "mn_itasca_thaw") => (88, 103, 80, &[0xc7, 0xd3, 0xd3, 0xc8]),
+        ("MnR20C00R00", "mn_winter_tamarack") => (80, 95, 88, &[0x54, 0xae, 0xae, 0x55]),
+        ("MnR20C01R00", "mn_tamarack_thaw") => (56, 67, 76, &[0xbf, 0xd3, 0xc0]),
+        _ => return false,
+    };
+    if x <= first || x >= last || blocks[((x - first) / 4) as usize] != block {
+        return false;
+    }
+    // The notched stone on the Range and west of the portage spans two rows.
+    match (y - row, block, x % 4) {
+        (0, 0x8f | 0x1f, _) => glyph == 0x33,
+        (0, 0xba | 0xae, 1) => glyph == 0x3c,
+        (1, 0xba | 0xae, 1) | (0, _, _) => glyph == 0x4c,
+        _ => false,
+    }
+}
+
+/// Whether the movement square at this 8px origin carries a bridge rail.
+/// A rail can cast a shadow, but it should never grow a rocky shoreline.
+pub fn rail_at(map: &str, sheet: &str, x: i32, y: i32, block: u16) -> bool {
+    if map == "MnR02C00R00" && sheet == "mn_prairie_kanto" {
+        return (56..72).contains(&x) && matches!((y, block), (44, 0x51) | (54, 0x77));
+    }
+    if !matches!(block, 0x81 | 0x82 | 0xd6 | 0xd7) {
+        return false;
+    }
+    Span::on(map, sheet).is_some_and(|span| span.matches(x, y, block, 0x20))
+}
+
 /// The two blocked columns occupied by a return rail. The neighboring
 /// walking lane is deliberately excluded from the vertical drawing.
 pub fn return_rail(map: &str, sheet: &str, x: i32, y: i32, block: u16, glyph: u16) -> bool {

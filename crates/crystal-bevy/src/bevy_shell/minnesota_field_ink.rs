@@ -1067,6 +1067,14 @@ impl Sheet<'_> {
         }
         if !animated
             && let Some(bridge) = &self.trestles
+            && let Some(water) = self.tiles.get(usize::from(lake::GLYPH))
+            && let Some(mask) = bridge.channel(position, block, glyph, frame, water.palette)
+        {
+            let fill = Fill::Lake(lake::Ripples::at(position), mask);
+            return Some(Paint { slot, fill });
+        }
+        if !animated
+            && let Some(bridge) = &self.trestles
             && bridge.draw(position, block, glyph, frame)
         {
             return Some(Paint { slot, fill: Fill::Tile });

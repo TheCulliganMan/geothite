@@ -38,7 +38,11 @@ impl<'a> Art<'a> {
                     }
                 }
             }
-        } else if map.map_name != "MnR06C00R00" || bank != "mn_outdoor_headwaters_stairs" {
+        } else if !matches!(
+            (map.map_name.as_str(), bank),
+            ("MnR06C00R00", "mn_outdoor_headwaters_stairs")
+                | ("MnR02C00R00", "mn_prairie_kanto")
+        ) {
             return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
@@ -83,6 +87,41 @@ impl<'a> Art<'a> {
             grain: grain.map(|colors| light.illuminate(colors)),
             snow,
         })
+    }
+
+    /// The downstream beam casts a broken reflection into the moving water.
+    pub(super) fn channel(
+        &self,
+        [x, y]: [i32; 2],
+        block: u16,
+        glyph: u8,
+        tile: &mut BattleTransitionTile,
+        water: Palette,
+    ) -> Option<super::lake::WaterMask> {
+        if !trestles::channel(self.map, self.bank, [x, y], block, glyph) {
+            return None;
+        }
+        if y % 4 == 1 {
+            tile.palette = water;
+            tile.indices.fill(2);
+            return Some(super::lake::WaterMask::OPEN);
+        }
+        tile.palette = self.grain[0];
+        let mut wet = 0_u64;
+        for (i, pixel) in tile.indices.iter_mut().enumerate() {
+            let u = (x * 8 + (i % 8) as i32) % 32;
+            let v = i / 8;
+            *pixel = match (u, v) {
+                (13..=18, 0..=3) => 3,
+                (15..=16, 4) | (_, 1) => 2,
+                (_, 0 | 2) => 3,
+                _ => {
+                    wet |= 1 << i;
+                    2
+                }
+            };
+        }
+        Some(super::lake::WaterMask::shoreline(wet, water))
     }
 
     pub(super) fn draw(

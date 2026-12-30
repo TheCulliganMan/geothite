@@ -688,6 +688,16 @@ pub(super) fn shore_support(
         };
         return true;
     }
+    if trestles::channel(map, tileset, [x, y], block, glyph) {
+        *source = VisualTileSource {
+            tileset_id: Arc::from("johto"),
+            metatile_id: 0x35,
+            subtile_column: x.rem_euclid(4) as u8,
+            subtile_row: y.rem_euclid(4) as u8,
+            tile_index: 0x14,
+        };
+        return true;
+    }
     if Course::at(map, tileset, x, y, block, glyph.into()).is_some()
         || trestles::deck_at(map, tileset, x, y, block, glyph.into()).is_some()
         || (map == "MnDuluth" && tileset == "mn_duluth_expanded"
@@ -749,20 +759,25 @@ pub(super) fn boundary_water(
         }
         return None;
     }
-    let fascia = sheet == "mn_outdoor_headwaters_stairs"
-        && shape.metatile_id == 0x35
-        && matches!(glyph, 0x3b | 0x3c);
+    let fascia = shape.metatile_id == 0x35 && matches!(
+        (sheet, glyph),
+        ("mn_outdoor_headwaters_stairs", 0x3b | 0x3c)
+            | ("mn_prairie_kanto", 0x33)
+            | ("mn_winter_iron_range" | "mn_winter_tamarack", 0x3c | 0x4c)
+            | ("mn_itasca_thaw" | "mn_tamarack_thaw", 0x4c)
+    );
+    let water = if sheet == "mn_prairie_kanto" { 0x43 } else { 0x35 };
     if (!fascia && sheet != "mn_boundary_safari")
         || glyph == 0x14
         || shape.tileset_id.as_ref() != "johto"
         || !matches!(shape.metatile_id, 0x35 | 0x54 | 0x55 | 0x58 | 0x59)
         || shape.tile_index != 0x14
-        || art.metatile_layout.get(0x35 * 16) != Some(&0x14)
+        || art.metatile_layout.get(water * 16) != Some(&0x14)
         || art.animated_tiles.get(&0x14)?.frames.len() < 2
     {
         return None;
     }
-    Some((0x14, art.tile_handle_at_frame(0x35, 0, 0, frame, false)?))
+    Some((0x14, art.tile_handle_at_frame(water as u16, 0, 0, frame, false)?))
 }
 
 fn same_drawing(bytes: &[u8], authored: usize, native: usize) -> bool {
@@ -1472,7 +1487,7 @@ mod farm_plot_projection_tests {
 fn actual_causeway_source_does_not_become_disconnected_donor_stakes() {
     let pack=crystal_assets::read_verified_compiled_game_pack(std::path::PathBuf::from(
         std::env::var_os("CRYSTAL_INTERIOR_PACK").expect("native pack"))).expect("verified pack");
-    for (name,expected) in [("MnR20C00R00",240),("MnStCloud",96)] {
+    for (name,expected) in [("MnR20C00R00", 192), ("MnR14C00R00", 192), ("MnStCloud", 96)] {
         let map=&pack.data().maps[name];let bank=&map.attributes.tileset_name;
         let art=&pack.runtime_files()[&format!("data/tilesets/{bank}_metatiles.bin")];
         let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));

@@ -199,10 +199,14 @@ pub(super) fn paint(
             // Resolve across connected rooms before sampling the actual
             // border drawing. Buoys, falls and bridge lanes stay in the water.
             let quadrant = (sy.rem_euclid(4) / 2 * 2 + sx.rem_euclid(4) / 2) as usize;
-            match tileset_collision_tokens(source.tileset, source_block_at(source, sx, sy))
+            let block = source_block_at(source, sx, sy);
+            match tileset_collision_tokens(source.tileset, block)
                 .and_then(|row| row.get(quadrant))
                 .map(String::as_str)
             {
+                Some("WALL") if crystal_core::northstar::trestles::rail_at(
+                    &source.map.map_name, &source.tileset.tileset_id, sx, sy, block,
+                ) => Surface::Other,
                 Some("BUOY") => Surface::Shoal,
                 Some("TALL_GRASS") => Surface::Floor,
                 Some("UP_WALL" | "HOP_DOWN_RIGHT" | "HOP_RIGHT") => Surface::Solid,
