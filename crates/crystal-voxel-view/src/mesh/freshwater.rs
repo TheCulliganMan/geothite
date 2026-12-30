@@ -46,15 +46,16 @@ pub(super) fn fit_piers(
         let Some(claim) = claim else { continue };
         let tile = cells[i];
         let map = frame.scenery_map_at(tile.column, tile.row);
-        let (base, end, dir) = match claim {
-            "northstar/shiner-fishing-pier" => (IVec2::new(68, 28), 0, -1.),
-            "northstar/prairie-fishing-pier" => (IVec2::new(24, 30), 15, 1.),
+        let (base, end, dir, grade) = match claim {
+            "northstar/shiner-fishing-pier" => (IVec2::new(68, 28), 0, -1., 0.),
+            "northstar/prairie-fishing-pier" => (IVec2::new(24, 30), 15, 1., 0.),
             "northstar/exposed-northstar-fishing-pier" => {
                 let Some(pier) = crystal_render_api::winter_scenery::fishing_pier(
                     map, &tile.source.tileset_id,
                 ) else { continue };
                 let (tip, sign) = pier.tip();
-                (IVec2::new(tip, pier.row * 4), 0, sign as f32)
+                let grade = super::north_exposed_piers::gangway_grade(frame, grid, tile);
+                (IVec2::new(tip, pier.row * 4), 0, sign as f32, grade)
             }
             _ => continue,
         };
@@ -71,13 +72,26 @@ pub(super) fn fit_piers(
         let mut place = |name: &str, x: f32, z: f32, yaw: f32, width: f32| {
             let Some(piece) = part(name) else { return };
             let scale = Vec3::new(width, 1., 1.) * unit;
-            let pivot = center + Vec3::new(x, 0., z) * unit;
+            let first = mesh.solid.positions.len();
+            let pivot = center + Vec3::new(x, grade * x, z) * unit;
             piece.append(&mut mesh.solid, pivot, scale, Quat::from_rotation_y(yaw), |v, _, color, _| {
                 let shade = (1. + 1.34 * v.y / unit).clamp(0.46, 1.);
                 let cap = ((v.y / unit - 0.409) * 16.).clamp(0., 1.);
                 let pigment = color.lerp(Vec3::new(0.85, 0.91, 0.99), snow * 0.91 * cap);
                 (pigment * shade, ATLAS_PAINT_UV)
             });
+            // Fascia follows the ramp continuously across plank joints.
+            // A bollard is seated at its own foot and remains upright.
+            if grade.abs() > 0.0001 && name == "Fascia" {
+                let surface = &mut mesh.solid;
+                for i in first..surface.positions.len() {
+                    let p = &mut surface.positions[i];
+                    p[1] += grade * (p[0] - pivot.x);
+                    let mut n = Vec3::from_array(surface.normals[i]);
+                    n.x -= grade * n.y;
+                    surface.normals[i] = n.normalize_or_zero().to_array();
+                }
+            }
         };
         let north = deck.y == 0;
         let side = if north { -1. } else { 1. };

@@ -195,11 +195,14 @@ impl Hill {
         }
     }
 
-    fn lift(self, corner: IVec2) -> f32 {
-        if [IVec2::ZERO, IVec2::X, IVec2::Y, IVec2::ONE]
+    fn meets_soil(self, corner: IVec2) -> bool {
+        [IVec2::ZERO, IVec2::X, IVec2::Y, IVec2::ONE]
             .into_iter()
             .any(|offset| self.soil(corner - offset))
-        {
+    }
+
+    fn lift(self, corner: IVec2) -> f32 {
+        if self.meets_soil(corner) {
             self.rise(corner)
         } else if matches!(self, Self::BeachClub)
             && ((12..16).contains(&corner.x) && (52..=64).contains(&corner.y)
@@ -211,16 +214,20 @@ impl Hill {
             let t = (1. - d * 0.25).clamp(0., 1.);
             self.rise(corner) * t * t * (3. - 2. * t)
         } else if matches!(self, Self::North)
-            && (56..=70).contains(&corner.x)
-            && (44..=50).contains(&corner.y)
+            && (56..=71).contains(&corner.x)
+            && (44..54).contains(&corner.y)
         {
             // The pines behind the upper outcrop continue the slope
             // to the clearing. Use all four forest rows before the lawn.
             let z = (corner.y - 44) as f32;
             let west = (60 - corner.x) as f32;
             let east = (corner.x - 68).max(0) as f32;
+            // Continue under the center of the two-cell stone return.
+            // Otherwise the last tree stands on a single near-vertical
+            // strip between the high meadow and the bottom of the stair.
+            let width = (72 - corner.x).min(2) as f32 * 0.5;
             let t = (z.max(west) / (4. + east)).clamp(0., 1.);
-            self.rise(corner) * t * t * (3. - 2. * t)
+            self.rise(corner) * width * t * t * (3. - 2. * t)
         } else if matches!(self, Self::Quarry)
             && (64..=72).contains(&corner.x)
             && (60..=72).contains(&corner.y)
@@ -518,8 +525,15 @@ pub(super) fn shoulder<'a>(
     source: impl Fn(usize) -> &'a VisualTileSource,
 ) -> (Vec2, f32) {
     let Some(hill) = map.and_then(Hill::at) else { return (cut, 0.) };
-    if !hill.rim(corner.as_ivec2()) || cut.length_squared() < 0.0001 {
+    let local = corner.as_ivec2();
+    if !hill.rim(local) || cut.length_squared() < 0.0001 {
         return (cut, 0.);
+    }
+    // Insetting the top of a freestanding wall rounds its profile. Along
+    // a planted crest it would expose the flat support behind the slope.
+    // Keep the second outcrop free to curve above its own high meadow.
+    if hill.meets_soil(local) && !hill.upper_mouth(local) {
+        return (Vec2::ZERO, 0.);
     }
     let corner = hill.chart(corner);
     let cleft = cave_cliff::slab(0.42 * corner.x + 13., 0.38 * corner.y - 17.);

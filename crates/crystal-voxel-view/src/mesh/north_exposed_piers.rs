@@ -6,9 +6,11 @@ use super::{
     modeled_exteriors::bridge_craft_block, new_bark, prairie_timber,
 };
 use bevy::prelude::IVec2;
-use std::sync::Arc;
 use crystal_core::northstar::winter_scenery::{NorthTimber, fishing_pier, north_timber_source};
 use crystal_render_api::{VisualTerraceDatum, VisualTile, VisualWorldFrame};
+use std::sync::Arc;
+
+use crate::profile::{JUMP_LEDGE_HEIGHT, SOURCE_TILE_HEIGHT};
 
 /// A dry approach is joined to open water on three sides. Shore fitting
 /// lowers the outside corners of those planks, leaving a steep ridge down
@@ -70,31 +72,59 @@ pub(super) fn level_decks(
             let progress = ((x - shore) * direction) as f32 / 4.;
             high + (low - high) * progress.clamp(0., 1.)
         };
-        // A path can flank the first panel. Its outer corners originally
-        // followed the water, leaving a triangular opening once the deck
-        // was levelled. Share this edge with the ramp on the dry side only.
+        // A dry path can meet either side of the ramp, its hinge, or
+        // just a corner. Seat all copies of each shared corner together.
+        // The adjoining water retains its own uninterrupted surface.
         let mut joins = Vec::new();
         let first = shore.min(shore + direction * 4);
-        for (y, corners) in [(start.y - 1, [1, 2]), (start.y + 4, [0, 3])] {
-            for x in first..first + 4 {
-                let Some((i, source, true)) = plot(IVec2::new(x, y)) else { continue };
-                if source.tile_index == 6
-                    && new_bark::ground_material(source) == Some(new_bark::GroundMaterial::Path)
+        for y in start.y - 1..=start.y + 4 {
+            for x in first - 1..=first + 4 {
+                if (first..first + 4).contains(&x) && (start.y..start.y + 4).contains(&y) {
+                    continue;
+                }
+                let Some((i, source, true)) = plot(IVec2::new(x, y)) else {
+                    continue;
+                };
+                if source.tile_index != 6
+                    || new_bark::ground_material(source) != Some(new_bark::GroundMaterial::Path)
                 {
-                    joins.push((i, corners, x));
+                    continue;
+                }
+                let corners = [(x, y), (x, y + 1), (x + 1, y + 1), (x + 1, y)];
+                for (corner, (cx, cy)) in corners.into_iter().enumerate() {
+                    if (first..=first + 4).contains(&cx) && (start.y..=start.y + 4).contains(&cy) {
+                        joins.push((i, corner, level(cx)));
+                    }
                 }
             }
         }
         let levels = Arc::make_mut(&mut Arc::make_mut(datum).levels);
-        for (i, [west, east], x) in joins {
-            levels[i][west] = level(x);
-            levels[i][east] = level(x + 1);
+        for (i, corner, height) in joins {
+            levels[i][corner] = height;
         }
         for (j, i) in deck.into_iter().enumerate() {
             let x = start.x + (j % length) as i32;
             levels[i] = [level(x), level(x), level(x + 1), level(x + 1)];
         }
     }
+}
+
+/// Return rise per unit eastward run at the center of a fitted plank.
+/// Use only this plank, even for a rail on the very edge of the water.
+pub(super) fn gangway_grade(
+    frame: &VisualWorldFrame,
+    grid: &GridGeometry,
+    tile: &VisualTile,
+) -> f32 {
+    let Some(datum) = frame.terrace_datum.as_deref() else { return 0. };
+    let cell = frame.grid_origin + IVec2::new(tile.column as i32, tile.row as i32) - datum.origin;
+    if cell.min_element() < 0 || cell.as_uvec2().cmpge(datum.size).any() {
+        return 0.;
+    }
+    let i = cell.y as usize * datum.size.x as usize + cell.x as usize;
+    let Some(&[nw, sw, se, ne]) = datum.levels.get(i) else { return 0. };
+    let rise = (ne - nw + se - sw) * 0.5 * JUMP_LEDGE_HEIGHT / SOURCE_TILE_HEIGHT;
+    rise * grid.tile_height / grid.tile_width
 }
 
 fn deck(surface: &mut SurfaceMeshData, b: [f32; 4], base: f32, p: IVec2, snow: bool, tip: i32) {

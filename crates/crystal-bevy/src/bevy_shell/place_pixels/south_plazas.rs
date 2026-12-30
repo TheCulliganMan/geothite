@@ -235,6 +235,21 @@ fn pattern(d: Surface, bx: i32, by: i32, x: i32, y: i32, snow: bool) -> usize {
         }
     }
 }
+#[cfg(test)]
+#[test]
+fn mankato_seed_rows_stop_behind_campus_hall() {
+    use crystal_render_api::mankato::{boardwalk_block, campus_block};
+
+    for y in 0..36 {
+        for x in 0..48 {
+            if let Some(block) = campus_block(x, y).or_else(|| boardwalk_block(x, y)) {
+                assert!(surface("MnMankato", x / 2, y / 2, block).is_none());
+            }
+        }
+    }
+    assert!(matches!(surface("MnMankato", 16, 3, 4), Some(Surface::SeedBeds)));
+}
+
 pub(super) fn paint(
     source: &ResolvedRenderSource<'_>,
     col: i32,

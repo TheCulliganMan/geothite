@@ -95,7 +95,7 @@ fn register(
             let value = 0.2126 * red / 0.35 + 0.7152 * green / 0.245 + 0.0722 * blue / 0.12;
             // The regional shader uses red only for contact shadow,
             // saturating before white. Reserve values above white for
-            // windblown trail dust on the final walkable stone.
+            // windblown dust or packed snow on the last walkable stone.
             let shade = if mineral > 0. { value.min(1.) } else { value };
             surface.colors[i] = [shade, cover, mineral, alpha];
             if mineral > 0. {

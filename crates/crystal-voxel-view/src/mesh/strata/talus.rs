@@ -175,10 +175,10 @@ pub(super) fn append(
             let contact = Vec2::splat(0.5) + delta.as_vec2() * 0.5;
             let point = local.as_vec2() + contact;
             let snow = minnesota::frame_snow_cover(frame, map, point.to_array());
-            if upper && !forest && snow < 1. {
+            if upper && !forest {
                 let turf = lawn.then_some(if ground == Surface::TallGrass { 1. } else { 0.94 });
                 let spread = 0.21 + seam * 0.35 + scatter * 0.17;
-                sod.join(g, grid, delta, turf, spread, 1. - snow);
+                sod.join(g, grid, delta, turf, spread, snow);
             }
             let stone = scatter < if upper { 0.23 + seam * 0.56 } else { 0.59 + seam * 0.87 };
             let tuft_density = if upper { 0.82 } else { 0.68 };

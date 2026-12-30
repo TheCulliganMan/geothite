@@ -126,6 +126,44 @@ mod tests {
     use crate::mesh::tests::{frame, source_with_tile};
 
     #[test]
+    fn campus_hall_mosaic_covers_every_source_cell_without_raising_the_walk() {
+        let g = GridGeometry {
+            width: 1,
+            height: 1,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for z in 24..32 {
+            for x in 60..72 {
+                let block = campus_block(x / 2, z / 2).expect("installed Campus Hall paving");
+                let glyph = if block == 1 { 6 } else { 5 };
+                let t = source_with_tile(block, (x % 4) as u8, (z % 4) as u8, glyph);
+                let mut view = frame(1, 1, vec![t]);
+                view.map_id = "MnMankato".into();
+                view.grid_origin = bevy::math::IVec2::new(x, z);
+                view.source_map_size_core_tiles = Some(bevy::math::UVec2::new(48, 36));
+                let mut mesh = TerrainMeshData {
+                    authored_cells: vec![None],
+                    footing_heights: vec![0.],
+                    ..Default::default()
+                };
+                assert!(append(&mut mesh, &view, &view.tiles[0], &g, 0, CellShape::Flat));
+                assert_eq!(mesh.footing_heights, [0.]);
+                let art = &mesh.solid;
+                assert!(art.positions.iter().all(|v| v[1] == 0.));
+                let area: f32 = art.indices.chunks_exact(3).map(|indices| {
+                    let [a, b, c] = [indices[0], indices[1], indices[2]]
+                        .map(|i| bevy::math::Vec3::from_array(art.positions[i as usize]));
+                    (b - a).cross(c - a).y * 0.5
+                }).sum();
+                assert!((area - 64.).abs() < 0.001, "court cell ({x}, {z}) covers {area}");
+            }
+        }
+    }
+
+    #[test]
     fn actual_mankato_gravel_owners_keep_floor_and_existing_flower_cutout() {
         for (p, block, glyph) in [([24, 44], 1, 6), ([28, 44], 2, 5), ([25, 53], 4, 3), ([53, 53], 1, 6)] {
             let mut f = frame(

@@ -3294,7 +3294,11 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 vec3<f32>(0.2126, 0.7152, 0.0722)), base.r, winter);
             let kind = select(0.0, 4.0 * base.b, winter);
             let deposit = select(0.0, base.g, winter);
-            let dust = select(0.0, max(value - 1.0, 0.0), winter && kind > 0.0);
+            // Red above white carries the material crossing a level join.
+            // The green channel already tells us whether the cap is snowed in.
+            let crust = select(0.0, max(value - 1.0, 0.0), winter && kind > 0.0);
+            let drift = crust * smoothstep(0.0, 0.42, deposit);
+            let dust = crust - drift;
             let paint = x_layer * weights.x + y_layer * weights.y + z_layer * weights.z;
             let chips = clamp(0.68 + dot(paint, vec3<f32>(0.20, 0.67, 0.07)), 0.73, 1.30);
             let unit = 32.0 / max(terrain.water_enabled.y, 0.001);
@@ -3315,7 +3319,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             // of the rock. At contact it has the same field coordinates,
             // diffuse ink and light response as the adjoining ground.
             let grass_edge = max(-deposit, 0.0);
-            let contact = smoothstep(0.42, 0.93, max(grass_edge, dust))
+            let contact = smoothstep(0.42, 0.93, max(grass_edge, crust))
                 * smoothstep(0.62, 0.94, surface.world_normal.y);
             if contact > 0.0 && terrain.sun_plane.z > 0.0 && !promenade && !retaining {
                 let site = surface.world_position.xz * terrain.sun_plane.z + terrain.sun_plane.xy;
@@ -3324,7 +3328,21 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 let grade = smoothstep(-0.66, 0.42, dust - grass_edge);
                 let soil = mix(vec3<f32>(0.144, 0.213, 0.058), vec3<f32>(0.51, 0.37, 0.214), grade);
                 let stain = field_pigment(site, footprint, grass);
-                finished_rock = mix(finished_rock, soil * stain, 0.87 * contact);
+                var finish = soil * stain;
+                if drift > 0.0 {
+                    // Packed snow across the joint has the same grain and
+                    // filter width as the trail. Retain powder on the rise.
+                    let phase = terrain.sun_plane.z * 0.5;
+                    let grain = sample_detail(painted_bedrock, painted_bedrock_sampler,
+                        site * 0.5, world_dx.xz * phase, world_dy.xz * phase).rgb;
+                    let pigment = clamp(grain / vec3<f32>(0.25, 0.21, 0.16),
+                        vec3<f32>(0.4), vec3<f32>(1.6));
+                    let tone = dot(pigment, vec3<f32>(0.2126, 0.7152, 0.0722));
+                    let ice = vec3<f32>(0.70, 0.818, 0.935) * mix(vec3<f32>(1.0), stain, 0.23);
+                    let powder = ice * mix(0.821, 1.106, smoothstep(0.45, 1.48, tone));
+                    finish = mix(finish, powder, smoothstep(0.0, 0.58, drift));
+                }
+                finished_rock = mix(finished_rock, finish, 0.87 * contact);
                 bedding_slope *= 1.0 - 0.93 * contact;
                 if contact > 0.61 {
                     ground_role = select(6.0, 9.0, grass);
