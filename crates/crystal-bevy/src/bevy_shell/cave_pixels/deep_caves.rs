@@ -38,9 +38,7 @@ pub(super) fn paint(s: Style, site: Site, rgb: &mut [Color; 64]) {
             } else if matches!(site.block, 0x03 | 0x07) {
                 *c = ladder(s, u - 16, v - 16, bench(s, x, y));
             } else if site.block == 0x47 && site.rock.iter().all(|b| !b) {
-                // Full 32px solid crystal spur, not an undersized square
-                // pretending its surrounding ice is walkable.
-                *c = pillar(s, u, v, *c);
+                *c = pillar(s, u, v, ice(s, site, x, y));
             }
         } else {
             let floor = lower_passage::dust(site.block).is_some();
@@ -265,9 +263,9 @@ fn station_marks(s: Style, bx: i32, by: i32, u: i32, v: i32, base: Color) -> Col
 fn ice(s: Style, site: Site, x: i32, y: i32) -> Color {
     let granite = s.map == "MnR17CaveB2F";
     let (deep, mid, shine) = if granite {
-        ([65, 107, 143], [112, 164, 194], [190, 221, 231])
+        ([31, 82, 119], [94, 170, 185], [189, 246, 241])
     } else {
-        ([78, 92, 143], [132, 153, 190], [209, 214, 237])
+        ([45, 57, 123], [112, 146, 200], [214, 224, 255])
     };
     // Broad translucent planes and a few tapered pressure fractures. No
     // per-tile checkerboards or dense diagonal stripes; direction changes
@@ -277,7 +275,7 @@ fn ice(s: Style, site: Site, x: i32, y: i32) -> Color {
     let mut color = mix(
         deep,
         mid,
-        20 + (28 - plane.abs()).max(0) / 5 + (plane - 87).max(0) / 3,
+        13 + (37 - plane).max(0) / 3 + (plane - 76).max(0) / 2,
     );
     let slant = (x + if granite { y * 2 } else { -y * 2 }).rem_euclid(113);
     if (9..=13).contains(&slant) && plane > 40 && plane < 69 {
@@ -296,6 +294,19 @@ fn ice(s: Style, site: Site, x: i32, y: i32) -> Color {
             color = mix(color, deep, 15);
         }
     }
+    // Small lenses of trapped air below the surface. Staggered groups
+    // echo the 3D bubbles and stay fixed as the player changes direction.
+    let cell = (x.div_euclid(43), y.div_euclid(37));
+    let hash = seed(cell.0, cell.1);
+    if hash % 3 == 0 {
+        let dx = x.rem_euclid(43) - 7 - hash % 26;
+        let dy = y.rem_euclid(37) - 6 - (hash / 31) % 23;
+        match (dx, dy) {
+            (0 | 1, -1) | (-1, 0) | (4, -3) | (-3, 4) => color = mix(mid, shine, 23),
+            (0 | 1, 1) | (2, 0) | (4, -2) => color = deep,
+            _ => {}
+        }
+    }
     let (u, v) = (x.rem_euclid(8), y.rem_euclid(8));
     let d = [v, 7 - u, 7 - v, u]
         .into_iter()
@@ -303,12 +314,11 @@ fn ice(s: Style, site: Site, x: i32, y: i32) -> Color {
         .filter_map(|(d, b)| b.then_some(d))
         .min()
         .unwrap_or(8);
-    if d == 0 {
-        mix(color, deep, 17)
-    } else if d == 1 {
-        mix(color, shine, 13)
-    } else {
-        color
+    match d {
+        0 => mix(color, deep, 24),
+        1 => mix(color, shine, 25),
+        2..=4 if d < 3 + seed(x / 3, y / 3) % 3 => mix(color, shine, 14 - d * 2),
+        _ => color,
     }
 }
 fn bench(s: Style, x: i32, y: i32) -> Color {
@@ -324,42 +334,65 @@ fn bench(s: Style, x: i32, y: i32) -> Color {
         (2..=6, 2) if h % 3 == 0 => mix(base, s.sun, 13),
         (1..=7, 3) if h % 3 == 0 => mix(base, s.rock, 15),
         (2..=5, 4) if h % 3 == 0 => mix(base, s.rock, 8),
-        _ => base,
+        _ => {
+            let band = fold(y + x / 3 + fold(x, 39) / 3, 48);
+            mix(base, s.ground, band / 2)
+        }
     }
 }
-fn pillar(s: Style, u: i32, v: i32, base: Color) -> Color {
-    // A faceted ice-covered spur of solid granite with a broad footprint and
-    // separate small shard along its shoulder. The dark contact base spans
-    // the cell, not a floating little ornament players can mistake for ice.
-    let (f, h) = ((u - 15).abs(), v - 3);
-    if v >= 26 && (2..=29).contains(&u) && v <= 30 {
-        return mix(s.shadow, base, (v - 26) * 4);
-    }
-    let width = if h < 0 {
-        0
-    } else if h < 9 {
-        3 + h
-    } else {
-        14 - (h - 17).abs() / 4
+
+fn pillar(s: Style, u: i32, v: i32, ice: Color) -> Color {
+    // Overlapping hexagonal prisms share a low, irregular contact shadow
+    // across the two movement cells. The corners still show the lake bed.
+    let jade = s.map == "MnR17CaveB2F";
+    let blue = if jade { [43, 139, 150] } else { [74, 100, 183] };
+    let light = if jade { [147, 250, 235] } else { [201, 194, 255] };
+    let mut color = match (u - 16).pow(2) + (2 * (v - 23)).pow(2) {
+        0..=177 => mix(s.shadow, s.rock, 8),
+        178..=241 => mix(ice, s.shadow, 13),
+        242..=257 if v >= 23 => mix(ice, light, 15),
+        _ => ice,
     };
-    if f > width || v > 27 || v < 3 {
-        return mix(base, s.shadow, 8);
+    // Rear spine, leaning shoulders, and the short fan across the toe.
+    for (center, top, foot, radius, lean) in [
+        (21, 5, 25, 6, 2),
+        (9, 8, 24, 5, -2),
+        (15, 1, 27, 6, 0),
+        (25, 13, 25, 4, 2),
+        (7, 15, 27, 4, -3),
+        (19, 12, 28, 4, 2),
+        (12, 20, 29, 4, -1),
+    ] {
+        let height = foot - top;
+        let y = v - top;
+        if !(0..=height).contains(&y) {
+            continue;
+        }
+        let x = u - center - lean * (height - y) / height;
+        let crown = (x.abs() * 3 + 2) / 4;
+        let bottom = height - x.abs() / 3;
+        if y < crown || y > bottom || x.abs() > radius {
+            continue;
+        }
+        color = if x.abs() == radius || y == bottom {
+            s.shadow
+        } else if y == crown || y == radius + 1 - x.abs() / 2 {
+            s.sun
+        } else if y < radius + 1 - x.abs() / 2 {
+            if x < 1 { light } else { s.glow }
+        } else if x == 1 - radius {
+            mix(s.glow, s.sun, 9)
+        } else if x < 0 {
+            mix(blue, light, 22 - 17 * y / height)
+        } else if x == 0 && y < height * 2 / 3 {
+            light
+        } else if x < radius - 2 {
+            mix(blue, s.water, 19 * y / height)
+        } else {
+            mix(s.rock, s.shadow, 6 + 14 * y / height)
+        };
     }
-    if f == width || v == 27 {
-        return s.shadow;
-    }
-    let seam = 12 + v / 5;
-    let seam2 = 26 - v / 4;
-    if u == seam || u == seam2 || v == 4 + f / 2 {
-        return mix(s.rock, s.sun, 22);
-    }
-    if u < seam {
-        return mix(s.rock, s.sun, 7 + ((u + v) / 6) % 6);
-    }
-    if u < seam2 {
-        return mix(s.rock, s.glow, 13 + ((u + v) / 5) % 4);
-    }
-    mix(s.rock, s.shadow, 12)
+    color
 }
 
 fn ladder(s: Style, u: i32, v: i32, base: Color) -> Color {

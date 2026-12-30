@@ -69,6 +69,11 @@ impl Site {
             let Some(block) = at(u.div_euclid(4), v.div_euclid(4)) else {
                 return true;
             };
+            if matches!(style.map, "MnR17CaveB2F" | "MnR20CaveB1F")
+                && matches!(tile, 0xc6 | 0xc7 | 0xd6 | 0xd7)
+            {
+                return block != 0x1f;
+            }
             if solid(block) {
                 return true;
             }
