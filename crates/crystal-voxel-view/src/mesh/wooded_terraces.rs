@@ -532,7 +532,10 @@ pub(super) fn shoulder<'a>(
     // Insetting the top of a freestanding wall rounds its profile. Along
     // a planted crest it would expose the flat support behind the slope.
     // Keep the second outcrop free to curve above its own high meadow.
-    if hill.meets_soil(local) && !hill.upper_mouth(local) {
+    // The two rows behind the grass here carry the pine in the top
+    // quarter of the same drawing. Its roots sit on the rising bank.
+    let pine = matches!(hill, Hill::North) && local.x == 70 && (48..50).contains(&local.y);
+    if (hill.meets_soil(local) || pine) && !hill.upper_mouth(local) {
         return (Vec2::ZERO, 0.);
     }
     let corner = hill.chart(corner);

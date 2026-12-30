@@ -268,9 +268,11 @@ pub(super) fn escarpments(
             continue;
         }
         let noise = meadow_noise(x as f32 * 0.081, z as f32 * 0.081);
-        if sample < 0.085 && seat.slope < 0.013
+        let area = Habitat::at(map, local.as_vec2().to_array());
+        let grit_limit = if area == Habitat::Iron { 0.15 } else { 0.085 };
+        if sample < grit_limit && seat.slope < 0.013
             && (local.x % 2 == 0 || local.y % 2 == 0)
-            && talus::grit(mesh, frame, cells, g, i, seat, local, chart, noise)
+            && talus::grit(mesh, frame, cells, g, i, seat, local, chart, noise, area)
         {
             continue;
         }
@@ -300,7 +302,6 @@ pub(super) fn escarpments(
         if !clear(1) {
             continue;
         }
-        let area = Habitat::at(map, local.as_vec2().to_array());
         let age = lattice(x + 19, z - 32);
         let snow = minnesota::frame_snow_cover(frame, map, local.as_vec2().to_array());
         if sheltered {

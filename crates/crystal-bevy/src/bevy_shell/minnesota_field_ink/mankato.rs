@@ -37,6 +37,12 @@ fn surface(x: i32, y: i32) -> Option<Surface> {
     })
 }
 
+// Some paved blocks still use the meadow glyph in the map atlas.
+// Keep the final scenery pass off the stonework and the pond decks.
+pub(super) fn paved(x: i32, y: i32) -> bool {
+    surface(x, y).is_some()
+}
+
 impl Surface {
     fn palette(self) -> Palette {
         match self {

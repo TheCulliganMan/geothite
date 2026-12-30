@@ -1006,7 +1006,7 @@ fn prepare_image_target(
             // This newly allocated exact output exists only for the opt-in
             // fixture. Normal target usages and camera routing stay unchanged.
             let handle = &capture.image_target.as_ref().expect("new diagnostic target").handle;
-            let image = images.get_mut(handle).expect("new diagnostic target image");
+            let mut image = images.get_mut(handle).expect("new diagnostic target image");
             image.texture_descriptor.usage |= bevy::render::render_resource::TextureUsages::COPY_SRC;
         }
         // A callback submitted to an old resized image cannot validate the

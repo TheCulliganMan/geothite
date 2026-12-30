@@ -108,6 +108,9 @@ impl Plants {
             }
             "FLOOR" | "TALL_GRASS" if ground && !snow => {
                 let grass = cell == "TALL_GRASS";
+                if !grass && field.map.map_name == "MnMankato" && super::mankato::paved(x, y) {
+                    return None;
+                }
                 if !grass && on(&self.meadow, x, y)
                     && (seed % 13 == 1 || near_trees && seed % 4 == 0)
                 {

@@ -53,6 +53,74 @@ impl Layer {
                 && (-1.0..=1.1).contains(&p[9])
         })
     }
+
+    /// Settle only the closed sprays in the permanent crown. Each lobe
+    /// occupies a contiguous run of vertices. The last triangle touching
+    /// that run determines the next boundary, regardless of face order.
+    fn shape_sprays(&mut self) {
+        let [vertices, indices] = self.cuts[0];
+        let mut end: Vec<_> = (1..=vertices).collect();
+        for face in self.indices[..indices].chunks_exact(3) {
+            let (a, b, c) = (face[0] as usize, face[1] as usize, face[2] as usize);
+            let first = a.min(b).min(c);
+            end[first] = end[first].max(a.max(b).max(c) + 1);
+        }
+        let mut start = 0;
+        while start < vertices {
+            let mut next = start + 1;
+            let mut i = start;
+            while i < next {
+                next = next.max(end[i]);
+                i += 1;
+            }
+            // The narrow pendant leaves, twig tips and needle sprays
+            // have no second ring. Keep their points and vein folds.
+            if next - start >= 20 {
+                round_lobe(&mut self.vertices[start..next]);
+            }
+            start = next;
+        }
+    }
+}
+
+// Fit each spray to its own proportions. Retain the offsets that distinguish
+// a drooping birch from a spreading oak, easing the deep alternating folds
+// between adjacent buds. Both levels of detail sample this same surface.
+fn round_lobe(vertices: &mut [[f32; 10]]) {
+    let mut low = Vec3::splat(f32::INFINITY);
+    let mut high = Vec3::splat(f32::NEG_INFINITY);
+    let mut paint = Vec3::ZERO;
+    for v in vertices.iter() {
+        let point = Vec3::from_slice(v);
+        low = low.min(point);
+        high = high.max(point);
+        paint += Vec3::from_slice(&v[6..]);
+    }
+    let center = (high + low) * 0.5;
+    let radius = (high - low) * 0.5;
+    if radius.min_element() < 0.12 {
+        return;
+    }
+    paint /= vertices.len() as f32;
+    for v in vertices {
+        let p = Vec3::from_slice(v);
+        let n = Vec3::from_slice(&v[3..]);
+        let color = Vec3::from_slice(&v[6..]);
+        let ray = (p - center) / radius;
+        let Some(out) = ray.try_normalize() else {
+            continue;
+        };
+        let offset = ((out - ray) * radius).clamp_length_max(0.14);
+        let shape = p + offset * 0.56;
+        let normal = n.lerp((out / radius).normalize(), 0.59).normalize_or(n);
+        // A little shared light across the lobe softens dark wedges at
+        // the joins. Keep the sunward tips lighter than the lower curls.
+        let wash = paint * (1. + out.y * 0.55);
+        let ink = color.lerp(wash, 0.23).min(Vec3::ONE);
+        v[0..3].copy_from_slice(&shape.to_array());
+        v[3..6].copy_from_slice(&normal.to_array());
+        v[6..9].copy_from_slice(&ink.to_array());
+    }
 }
 
 #[derive(Deserialize)]
@@ -89,6 +157,7 @@ impl Model {
         let height = model.height;
         let point = |v: &[f32; 10]| Vec3::new(v[0] * 0.5, v[1] / height, v[2] * 0.5);
         let leaves = &mut model.leaves;
+        leaves.shape_sprays();
         let light = CanopyLight::new(&leaves.indices, |i| {
             let v = &leaves.vertices[i];
             (v[9] >= 0.).then(|| point(v))

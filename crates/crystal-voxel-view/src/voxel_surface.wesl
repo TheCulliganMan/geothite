@@ -287,7 +287,7 @@ fn cel_key(cosine: f32, footprint: f32) -> f32 {
 // Use the angular size of one ground cell to separate distant tree lines
 // and hills. Local play stays in the first, untouched range. The response
 // follows the actual lens, so a tight portrait keeps its original contrast.
-fn outdoor_distance(rgb: vec3<f32>, position: vec4<f32>, sun: f32) -> vec3<f32> {
+fn outdoor_distance(rgb: vec3<f32>, position: vec4<f32>, sun: f32, open_water: bool) -> vec3<f32> {
     if terrain.sun_plane.z <= 0.0 || terrain.guide_survey.x > 0.5 {
         return rgb;
     }
@@ -309,8 +309,15 @@ fn outdoor_distance(rgb: vec3<f32>, position: vec4<f32>, sun: f32) -> vec3<f32> 
         + amber * vec3<f32>(0.152, 0.068, 0.018);
     let luminance = dot(rgb, vec3<f32>(0.22, 0.69, 0.09));
     let receding = mix(rgb, vec3<f32>(luminance), 0.40 * distance);
-    let skyline = sky * mix(vec3<f32>(1.0), vec3<f32>(0.68, 0.84, 0.82), beyond * daylight);
-    return mix(receding, skyline, distance);
+    let vapor = sky * mix(vec3<f32>(1.0), vec3<f32>(0.68, 0.84, 0.82), beyond * daylight);
+    // The lower horizon over land is a dark line of trees. Matching it
+    // to reflected sky would bleach an entire island before it recedes
+    // behind the ridge. Leave snow and sunlit stone a higher value.
+    let woods = mix(vec3<f32>(0.006, 0.014, 0.032), vec3<f32>(0.061, 0.139, 0.173), daylight)
+        + amber * vec3<f32>(0.012, 0.008, 0.006);
+    let pale = smoothstep(0.052, 0.62, luminance);
+    let inland = select((0.51 * distant + 0.49 * beyond) * (0.92 - 0.61 * pale), 0.0, open_water);
+    return mix(receding, mix(vapor, woods, inland), distance);
 }
 
 // Matte diffuse response shared by painted scenery and field figures.
@@ -787,6 +794,22 @@ fn cliff_finish(p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, n: vec3<f32>,
     let ore = mix(host, vec3<f32>(0.476, 0.174, 0.077), oxide * (0.095 + 0.66 * wall)
         * smoothstep(0.18, 0.62, weather * 0.57 + level * 0.43));
     pigment = mix(pigment, ore, iron);
+    // A level cut runs across the folded layers. Let broad patches of
+    // slate carry narrower seams of red jasper out onto the walking plane.
+    // These stop at worn sections and travel with the underlying faults.
+    if iron * crown > 0.0 {
+        let sweep = 1.91 * bed + 0.0084 * q.x + 0.064 * (chip.w - 0.5);
+        let stripe = fract(sweep + 0.5) - 0.5;
+        let exposed = smoothstep(0.31, 0.66, 0.47 * fold.w + 0.28 * (1.0 - mass.w)
+            + 0.25 * chip.w + 0.08 * grit);
+        let seam_width = 0.072 + 0.080 * core + min(pixel, 2.0) * 0.016;
+        let red = 1.0 - smoothstep(0.014, seam_width, abs(stripe));
+        let slate = 1.0 - smoothstep(0.042, 0.22, abs(stripe + 0.19));
+        let ironstone = mix(pigment, vec3<f32>(0.055, 0.073, 0.091), slate * 0.69);
+        let jasper = mix(vec3<f32>(0.275, 0.077, 0.038), vec3<f32>(0.625, 0.275, 0.115), weather);
+        let flint = mix(ironstone, jasper, red * 0.78);
+        pigment = mix(pigment, flint, iron * crown * exposed * (0.37 + 0.49 * resolved));
+    }
     // Feldspar breaks up the gray shield in warm, weathered outcrops.
     // Keep a cool blue-gray in the recesses and an oxidized sunward skin.
     let feldspar = smoothstep(0.24, 0.78, 0.49 * level + 0.28 * weather
@@ -2411,7 +2434,7 @@ fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: 
     }
     let weight = max(0.10 + 0.75 * matte, select(0.0, 0.63, hair || leather));
     let amount = day * weight * (1.0 - 0.22 * water_cloud_cover());
-    return outdoor_distance(mix(lit, figure, amount), surface.world_position, gain);
+    return outdoor_distance(mix(lit, figure, amount), surface.world_position, gain, false);
 }
 
 @fragment
@@ -4825,7 +4848,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
 }
     }
     if outdoors && registered {
-        shaded = outdoor_distance(shaded, surface.world_position, sun_gain);
+        shaded = outdoor_distance(shaded, surface.world_position, sun_gain,
+            wind_water && water_reflection.w > 0.5);
     }
     let darkened = mix(shaded, vec3<f32>(0.0), clamp(terrain.cutaway.fade.y, 0.0, 1.0));
     let palette_color = mix(darkened, vec3<f32>(1.0), clamp(terrain.cutaway.fade.z, 0.0, 1.0));

@@ -78,6 +78,7 @@ pub(super) fn grit(
     local: IVec2,
     chart: IVec2,
     noise: f32,
+    area: Habitat,
 ) -> bool {
     if seat.offset > 0.19 || i < g.width || i % g.width == 0 {
         return false;
@@ -103,20 +104,41 @@ pub(super) fn grit(
     if age < 0.84 * snow {
         return true;
     }
-    let pigment = chip(Habitat::at(map, at), snow);
+    let pigment = chip(area, snow);
     let yaw = 0.41 + 2.73 * noise + 1.12 * lattice(z + 13, x - 12);
     let axis = Vec3::new(yaw.cos(), 0., yaw.sin());
     let radius = g.tile_width.min(g.tile_height) * (0.088 + 0.119 * age);
     let first = mesh.solid.positions.len();
-    let count = if age > 0.59 { 4 } else { 2 };
+    // Thin ironstone shatters in a fan. Most of the larger chip
+    // stays intact, with smaller flakes settling along its edges.
+    let split = area == Habitat::Iron;
+    let count = if split {
+        2 + (lattice(x + 33, z - 12) * 4.) as i32
+    } else if age > 0.59 {
+        4
+    } else {
+        2
+    };
     for n in 0..count {
         let drift = lattice(z + 13 * n, x + 21 * n) - 0.5;
         let roll = lattice(x + 57 - n, z + n);
-        let span = radius * (1. - 0.22 * n as f32);
-        let run = (n as f32 - 0.74) * (1.15 + 0.53 * roll);
-        let offset = axis * run + axis.cross(Vec3::Y) * (drift * 2.1);
+        let (span, offset, tint) = if split {
+            let t = n as f32;
+            let r = if n == 0 { 0. } else { 1.14 + 0.32 * t + drift * 0.69 };
+            let (sn, cs) = (t * 2.4 + drift * 0.91).sin_cos();
+            let arc = axis * cs + axis.cross(Vec3::Y) * (sn * 0.82);
+            let oxide = Vec3::new(1.64, 1.14, 0.73);
+            let slate = Vec3::new(0.49, 0.85, 1.23);
+            let mixture = oxide.lerp(slate, lattice(x - 23 * n, z + 37 * n));
+            let extent = if n == 0 { 1.06 } else { 0.68 - 0.078 * t };
+            (radius * extent, arc * r, Vec3::ONE.lerp(mixture, 1. - snow))
+        } else {
+            let run = (n as f32 - 0.74) * (1.15 + 0.53 * roll);
+            let line = axis * run + axis.cross(Vec3::Y) * (drift * 2.1);
+            (radius * (1. - 0.22 * n as f32), line, Vec3::ONE)
+        };
         let root = seat.point + radius * offset - Vec3::Y * (span * 0.074);
-        let color = pigment * (0.72 + 0.89 * roll);
+        let color = pigment * tint * (0.72 + 0.89 * roll);
         pebble(&mut mesh.solid, root, span, yaw + drift * 1.4, color);
     }
     let turn = Quat::from_rotation_arc(Vec3::Y, seat.up.normalize());
