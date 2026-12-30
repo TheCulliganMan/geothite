@@ -270,6 +270,7 @@ impl GameDataSet {
                     sprite: address.sprite,
                     layout: interiors::layout(address.suffix),
                     guest: None,
+                    exhibits: &[],
                 },
                 sidewalk,
             )?;
