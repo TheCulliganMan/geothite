@@ -80,6 +80,7 @@ mod marais_boardwalk;
 mod public_courts;
 mod winona_plaza;
 mod winona_retaining;
+mod winona_riverbank_firs;
 mod leech_erratic;
 mod fallen_cedar;
 mod mill_waterfront;
