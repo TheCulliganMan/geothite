@@ -1,4 +1,4 @@
-//! MnMankato's native $04 garden beds, authenticated against the dd083 world.
+//! Mankato flower plots remaining after the valley streets are installed.
 //! Four dormant flower phases in every complete all-FLOOR plot.
 
 pub(super) fn native_bed(
@@ -20,17 +20,13 @@ pub(super) fn native_bed(
     }
     let [x, y] = p.map(|v| v.div_euclid(4));
     match y {
-        3 => matches!(x, 6 | 9 | 16),
-        4 => matches!(x, 3 | 7 | 15 | 16),
+        3 => x == 16,
+        4 => matches!(x, 3 | 7),
         5 => x == 9,
-        6 => matches!(x, 14 | 18 | 19),
-        7 => matches!(x, 4 | 10 | 14 | 16 | 18),
-        8 => x == 13,
-        9 => x == 15,
-        10 => matches!(x, 14 | 20),
-        11 => x == 15,
-        12 => matches!(x, 5 | 14),
-        13 => matches!(x, 6 | 13 | 14),
+        7 => matches!(x, 4 | 10 | 14 | 18),
+        10 => x == 20,
+        12 => x == 14,
+        13 => x == 6,
         14 => x == 13,
         15 => matches!(x, 2 | 6 | 7 | 16 | 19),
         _ => false,
@@ -41,7 +37,7 @@ pub(super) fn native_bed(
 mod tests {
     use super::*;
     #[test]
-    fn exact_32_native_beds_keep_128_flower_roots_only() {
+    fn each_valley_bed_keeps_four_flower_roots() {
         let mut count = 0;
         for y in -4i32..76 {
             for x in -4i32..100 {
@@ -57,6 +53,6 @@ mod tests {
                 }
             }
         }
-        assert_eq!(count, 128);
+        assert_eq!(count, 17 * 4);
     }
 }

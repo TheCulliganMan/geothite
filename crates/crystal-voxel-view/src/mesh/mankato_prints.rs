@@ -466,13 +466,6 @@ impl TileArt<'_> {
     }
 }
 
-fn wheel_source(x: i32, y: i32, b: u16, glyph: u16) -> bool {
-    (60..62).contains(&x)
-        && (44..46).contains(&y)
-        && b == 4
-        && glyph == if x == 61 && y == 45 { 3 } else { 5 }
-}
-
 fn winona_slab_cell(s: &crystal_render_api::VisualTileSource, x: i32, y: i32) -> bool {
     if !(24..=25).contains(&y) {
         return false;
@@ -579,7 +572,6 @@ pub(super) fn append(
     {
         return true;
     }
-    let wheel = moorhead.is_none() && matches!(kind, Some(MankatoPrint::Millwheel));
     let (b, glyph) = if slabs
         || rochester
         || matches!(
@@ -589,6 +581,7 @@ pub(super) fn append(
                     | MankatoPrint::Arch
                     | MankatoPrint::Braid
                     | MankatoPrint::Care
+                    | MankatoPrint::Millwheel
                     | MankatoPrint::Shop
             )
         ) {
@@ -629,9 +622,6 @@ pub(super) fn append(
                         matches!(s.tileset_id.as_ref(), "johto" | "johto_modern")
                             && s.metatile_id == 1
                             && s.tile_index == 6
-                    } else if wheel {
-                        s.tileset_id.as_ref() == "johto"
-                            && wheel_source(local.x + x, local.y + y, s.metatile_id, s.tile_index)
                     } else {
                         s.tileset_id.as_ref() == "johto"
                             && s.metatile_id == b
@@ -642,18 +632,10 @@ pub(super) fn append(
                             (local.x + x).rem_euclid(4) as u8,
                             (local.y + y).rem_euclid(4) as u8,
                         ]
-                    && (matches!(
+                    && matches!(
                         surface.shapes[i],
                         CellShape::Flat | CellShape::PlaneAt { height: 0. }
-                    ) || (wheel
-                        && s.tile_index == 3
-                        && matches!(
-                            surface.shapes[i],
-                            CellShape::Cutout {
-                                solid: crate::profile::SolidKind::Flower,
-                                ..
-                            }
-                        )))
+                    )
                     && (surface.heights[i] - base).abs() < unit * 0.005
             })
         })
@@ -795,6 +777,7 @@ mod tests {
                     | MankatoPrint::Braid
                     | MankatoPrint::Care
                     | MankatoPrint::Shop
+                    | MankatoPrint::Millwheel
             ) {
                 (1, 6)
             } else {
@@ -807,11 +790,6 @@ mod tests {
                     .map(|i| {
                         let x = i % width + print.x as u32 * 2;
                         let y = i / width + print.y as u32 * 2;
-                        let (b, glyph) = if kind == MankatoPrint::Millwheel {
-                            (4, if x == 61 && y == 45 { 3 } else { 5 })
-                        } else {
-                            (b, glyph)
-                        };
                         source_with_tile(b, (x % 4) as u8, (y % 4) as u8, glyph)
                     })
                     .collect(),

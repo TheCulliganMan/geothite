@@ -94,6 +94,7 @@ enum Role {
     Grass,
     GroveFloor,
     Sapling,
+    Understory,
     Wall,
     Water,
     Other,
@@ -161,11 +162,13 @@ impl<'a> Art<'a> {
                 let grove = cells.is_some_and(|roles| {
                     route_geology::island_grove(bank, block, art, roles).is_some()
                 });
+                let plant = cells.and_then(|roles| understory(bank, block, art, roles));
                 std::array::from_fn(|q| {
                     let Some(token) = cells.and_then(|s| s.get(q)) else {
                         return Role::Other;
                     };
                     match token.as_str() {
+                        "WALL" if plant == Some(q) => Role::Understory,
                         "CUT_TREE" if grove => Role::Sapling,
                         "FLOOR" if grove => Role::GroveFloor,
                         _ => role(token),
@@ -516,14 +519,29 @@ impl<'a> Art<'a> {
         if animated {
             return false;
         }
-        if self.role(b, x, y) == Role::Sapling
-            && self.block(x, y) == Some(b)
-            && self.glyph(x, y) == Some(g)
-        {
-            grove::sapling(frame, x, y, self.snow);
-            frame.palette = self.light.illuminate(frame.palette);
-            frame.palette[0] = self.base_lawn;
-            return true;
+        if self.block(x, y) == Some(b) && self.glyph(x, y) == Some(g) {
+            match self.role(b, x, y) {
+                Role::Sapling => {
+                    grove::sapling(frame, x, y, self.snow);
+                    frame.palette = self.light.illuminate(frame.palette);
+                    frame.palette[0] = self.base_lawn;
+                    return true;
+                }
+                Role::Understory => {
+                    // Only change the backing ink in the original art. The
+                    // colors above and below the flower heads use different
+                    // ramps, but the outer corner is clear on all four tiles.
+                    let corner = (x & 1) * 7 + (y & 1) * 56;
+                    let paper = usize::from(frame.indices[corner as usize]);
+                    if matches!(g, 0xec..=0xef | 0x6e | 0x6f) && !self.snow {
+                        let shade = self.light.illuminate([[32, 81, 57]; 4])[0];
+                        frame.palette = frame.palette.map(|c| tint(c, shade, 5));
+                    }
+                    frame.palette[paper] = self.base_lawn;
+                    return true;
+                }
+                _ => {}
+            }
         }
         if !matches!(
             self.region,
@@ -956,6 +974,32 @@ pub(super) fn chart_origin(name: &str) -> [i32; 2] {
     }
     [col * 128, row * 96]
 }
+// A fern, pair of flowers or mushrooms can occupy one lower quadrant of
+// the native forest drawing. Leave the adjoining crowns and their shade.
+fn understory(bank: &str, id: u16, art: &[u8; 16], roles: &[String]) -> Option<usize> {
+    if bank != "mn_outdoor_headwaters_stairs"
+        || roles.len() != 4
+        || !roles.iter().all(|role| role == "WALL")
+    {
+        return None;
+    }
+    let (column, plant) = match id {
+        0xc7 | 0xd4 | 0xde => (0, [0xef, 0xee, 0xed, 0xec]),
+        0xd5 => (0, [0x73, 0x70, 0x6f, 0x6e]),
+        0xd1 | 0xdb => (2, [0x73, 0x70, 0x6f, 0x6e]),
+        0xd9 => (0, [0xe1, 0xe0, 0xd5, 0xd4]),
+        0xca | 0xd7 => (2, [0xe1, 0xe0, 0xd5, 0xd4]),
+        _ => return None,
+    };
+    let quad = |x: usize| [art[8 + x], art[9 + x], art[12 + x], art[13 + x]];
+    (quad(column) == plant
+        && art[..8]
+            .iter()
+            .chain(&quad(2 - column))
+            .all(|g| matches!(g, 0xf0..=0xfe)))
+        .then_some(2 + column / 2)
+}
+
 fn forest_recipe(bank: &str, id: u16, glyphs: &[u8]) -> bool {
     if bank=="mn_outdoor_headwaters_stairs"&&crystal_core::northstar::tree_seasons::route3_north::known_recipe(id) {
         return crystal_core::northstar::tree_seasons::route3_north::exact_recipe(id,glyphs);

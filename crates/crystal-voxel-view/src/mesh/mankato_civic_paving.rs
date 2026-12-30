@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn actual_mankato_gravel_owners_keep_floor_and_existing_flower_cutout() {
-        for (p, block, glyph) in [([24, 44], 1, 6), ([28, 44], 2, 5), ([53, 53], 4, 3)] {
+        for (p, block, glyph) in [([24, 44], 1, 6), ([28, 44], 2, 5), ([25, 53], 4, 3), ([53, 53], 1, 6)] {
             let mut f = frame(
                 1,
                 1,

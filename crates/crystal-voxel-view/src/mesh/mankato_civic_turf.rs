@@ -4,14 +4,8 @@
 use super::*;
 fn block(p: [i32; 2]) -> Option<u16> {
     Some(match (p[0].div_euclid(4), p[1].div_euclid(4)) {
-        (14 | 18 | 19, 9) | (13 | 15, 10) | (16, 12) | (14, 14) | (17 | 18 | 20, 15) => 2,
-        (15, 9)
-        | (14 | 20, 10)
-        | (15, 11)
-        | (14, 12)
-        | (13 | 14, 13)
-        | (13, 14)
-        | (16 | 19, 15) => 4,
+        (18 | 19, 9) | (13, 10) | (16, 12) | (17 | 18 | 20, 15) => 2,
+        (20, 10) | (14, 12) | (13, 14) | (16 | 19, 15) => 4,
         _ => return None,
     })
 }
@@ -122,7 +116,8 @@ mod tests {
             .flat_map(|x| (0..72).map(move |z| [x, z]))
             .filter(|&p| block(p).is_some())
             .count();
-        assert_eq!(count, 320);
+        assert_eq!(count, 12 * 16);
+        assert_eq!(block([60, 44]), None, "millwheel is on the brick walk");
         assert_eq!(block([72, 36]), Some(2));
         assert_eq!(block([64, 48]), Some(2));
         assert_eq!(block([64, 44]), None);
@@ -142,7 +137,7 @@ mod tests {
         }
     }
     #[test]
-    fn source_authenticates_exact_native_280_grass_and_40_flower_roots() {
+    fn civic_grass_and_flower_roots_keep_their_native_sources() {
         let mut counts = [0, 0];
         for z in 0..72 {
             for x in 0..96 {
@@ -169,6 +164,6 @@ mod tests {
                 }
             }
         }
-        assert_eq!(counts, [280, 40]);
+        assert_eq!(counts, [172, 20]);
     }
 }
