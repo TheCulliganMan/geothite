@@ -5048,6 +5048,19 @@ fn polish_world_surfaces_from_sources(
                         && ice_rim::has_edge(&cells[ni].source))
                     .then_some(&cells[ni].source)
                 });
+                if matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F")
+                    && ice_rim::voyageurs::append(
+                        &mut mesh.solid,
+                        positions,
+                        normal,
+                        geometry,
+                        map_origin,
+                        cells,
+                        neighbors,
+                    )
+                {
+                    return true;
+                }
                 ice_rim::append(
                     &mut mesh.solid,
                     positions,

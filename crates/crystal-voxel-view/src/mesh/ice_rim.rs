@@ -3,6 +3,9 @@
 //! producer's original datum. Ladders and unknown drawings stay live.
 use super::*;
 
+#[path = "ice_rim/voyageurs.rs"]
+pub(super) mod voyageurs;
+
 // Bits point toward the outer edge of the native four-cell shelf drawing.
 const WEST: u8 = 1;
 const EAST: u8 = 2;
@@ -239,15 +242,7 @@ fn contour_push(neighbors: &Neighborhood<'_>, u: f32, v: f32) -> [f32; 2] {
     [influence[0] - influence[2], influence[3] - influence[1]]
 }
 
-pub(super) fn append(
-    out: &mut SurfaceMeshData,
-    points: [[f32; 3]; 4],
-    normal: [f32; 3],
-    source: &VisualTileSource,
-    g: &GridGeometry,
-    origin: [i32; 2],
-    neighbors: Neighborhood<'_>,
-) -> bool {
+fn on_floor(points: [[f32; 3]; 4], normal: [f32; 3], g: &GridGeometry) -> bool {
     if normal[1] < 0.999 || points.iter().any(|p| p[1].abs() > 0.001) {
         return false;
     }
@@ -258,11 +253,22 @@ pub(super) fn append(
         [p[0] + g.tile_width, 0.0, p[2] + g.tile_height],
         [p[0] + g.tile_width, 0.0, p[2]],
     ];
-    if points
+    points
         .iter()
         .zip(expected)
-        .any(|(a, b)| Vec3::from_array(*a).distance(Vec3::from_array(b)) > 0.001)
-    {
+        .all(|(a, b)| Vec3::from_array(*a).distance(Vec3::from_array(b)) <= 0.001)
+}
+
+pub(super) fn append(
+    out: &mut SurfaceMeshData,
+    points: [[f32; 3]; 4],
+    normal: [f32; 3],
+    source: &VisualTileSource,
+    g: &GridGeometry,
+    origin: [i32; 2],
+    neighbors: Neighborhood<'_>,
+) -> bool {
+    if !on_floor(points, normal, g) {
         return false;
     }
     let Some(_) = edges(source) else {
