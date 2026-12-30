@@ -91,6 +91,7 @@ pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
     world_art_south::red_river_winter_palette(time)
 }
 mod dynamic_ice;
+mod pond_rim;
 mod r3_ornamental_pond;
 mod r18_corner;
 /// The fixed map-space pressure fracture field, also used by the blocked
@@ -980,8 +981,17 @@ pub(super) fn seasonal_water_paint<'a>(
         // Authenticated outdoor seasonal legacy ponds share the same real winter
         // pressure-crack field as frozen water. Preserve the legacy art of
         // every other authored ice course and all permanent indoor puzzles.
-        let legacy_pond=phase.frozen()&&frame.priority_from_row.is_none()&&dynamic_ice::legacy_seasonal_source(
-            name,&source.tileset.tileset_id,layout,&source.tileset.palette_map,block,glyph,sub_x,sub_y,raw,&frame.indices);
+        let legacy_pond = !hole
+            && frame.priority_from_row.is_none()
+            && dynamic_ice::legacy_seasonal_source(
+                name, &source.tileset.tileset_id, layout, &source.tileset.palette_map,
+                block, glyph, sub_x, sub_y, raw, &frame.indices,
+            );
+        if legacy_pond
+            && let Some(fill) = pond_rim::edge(source, position, frame, phase.frozen(), snow, water, ice)
+        {
+            return Some(Paint { slot, fill });
+        }
         if phase.frozen() && !hole && !park_edge && !legacy_pond && !matches!(permission, permissions::WATER | permissions::WATER_21) { return None; }
         // Former ice cells are real open water in the thaw. Use the regional
         // animated ripple field, not a uniform arithmetic stipple that repeats
