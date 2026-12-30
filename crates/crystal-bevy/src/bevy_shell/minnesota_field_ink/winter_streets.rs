@@ -638,6 +638,17 @@ impl<'a> Native<'a> {
         let at=usize::from(block)*16+y.rem_euclid(2) as usize*8+x.rem_euclid(2) as usize*2;
         [0,1,4,5].iter().filter(|&&i|self.layout.get(at+i).is_some_and(|&g|super::snow_trail::donor(g,self.trail_donors))).count()>=3
     }
+    // The dedicated Prairie ground artist reconstructs the road's indices
+    // and palette. This one authentic six-fleck donor has to be admitted
+    // before that destructive resampling; the ordinary final-paint guard
+    // still protects every other road and biome.
+    pub(super) fn prairie_trail_source(&self, [u,v]:[i32;2], glyph:u8) -> bool {
+        self.field.map.map_name == "MnR02C00R00"
+            && self.field.tileset.tileset_id == "mn_prairie_kanto"
+            && glyph == 0x39
+            && !((56..=71).contains(&u) && (44..=55).contains(&v))
+    }
+
     pub(super) fn draw_trail(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
         use super::{snow_meadow,snow_trail};
         let x=u.div_euclid(2);let y=v.div_euclid(2);

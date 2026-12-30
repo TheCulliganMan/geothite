@@ -3057,6 +3057,7 @@ fn native_packed_winter_trails_keep_real_paths_and_distinct_geographic_snow() ->
             for &(x,y) in &floor {let art=patch(x,y);if is_packed(&art){painted+=1;variants.insert(art);}}
             let leakage=protected.iter().filter(|&&(x,y)|is_packed(&patch(x,y))).count();
             eprintln!("{name} {phase}: packed native FLOOR glyphs={painted}, variants={}, nonfloor packed={leakage}",variants.len());
+            if let Some(path)=env::var_os("NORTHSTAR_PACKED_TRAIL_PROOF_DIR") {let path=PathBuf::from(path);fs::create_dir_all(&path)?;write_png(&path.join(format!("{name}-{phase}.png")),pixels.clone())?;}
             if frozen {ensure!(painted>40 && variants.len()>20,"native path stayed repeated {name}");ensure!(leakage<4,"packed path crossed native traversal role");}
             else {ensure!(painted<8,"clear season received winter path {name}");}
             if name=="MnR02C00R00" {
@@ -3080,7 +3081,7 @@ fn native_packed_winter_trails_keep_real_paths_and_distinct_geographic_snow() ->
                         "actual Prairie lane received winter palette in {phase}");
                 }
             }
-            if let Some(path)=env::var_os("NORTHSTAR_PACKED_TRAIL_PROOF_DIR") {let path=PathBuf::from(path);fs::create_dir_all(&path)?;write_png(&path.join(format!("{name}-{phase}.png")),pixels)?;}
+
         }
         ensure!(runtime.data().maps[name].blocks==original,"packed winter trail changed native terrain {name}");
     }

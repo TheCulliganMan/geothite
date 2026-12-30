@@ -1137,6 +1137,24 @@ impl Sheet<'_> {
         if !animated && !stair && self.bridge_approaches.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)) {
             return Some(Paint {slot,fill:Fill::Tile});
         }
+        // The Farm Road's authentic Kanto 0x39 trail is resampled by the
+        // southern ground artist below. Give exactly that source its packed
+        // snow on the original indices (and ordinary seasonal palette),
+        // rather than accepting an already repainted tile. A failed probe
+        // leaves the original frame and all dedicated owners untouched.
+        if !animated && !stair
+            && let Some(streets) = &self.snow_paving
+            && streets.prairie_trail_source(position, glyph)
+        {
+            let mut native = frame.clone();
+            let ordinary = self.apply(slot, glyph, &mut native);
+            if matches!(ordinary, None | Some(Paint {fill:Fill::Tile,..}))
+                && streets.draw_trail(position, block, glyph, &mut native)
+            {
+                *frame = native;
+                return Some(Paint {slot, fill:Fill::Tile});
+            }
+        }
         let southern = !stair && self.south.as_ref().is_some_and(|south|
             south.draw(position,block,glyph,animated,frame));
         let mut terrain = if stair || southern
