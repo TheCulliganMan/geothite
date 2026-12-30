@@ -234,7 +234,8 @@ pub fn ice_cave(map: &str) -> bool {
     crate::mesh::glacier::chamber(map).is_some()
 }
 
-pub(crate) fn cave(map: &str) -> bool {
+/// Whether this Minnesota map uses the cave cutaway and its underground lighting.
+pub fn cave(map: &str) -> bool {
     mine(map)
         || ice_cave(map)
         || matches!(

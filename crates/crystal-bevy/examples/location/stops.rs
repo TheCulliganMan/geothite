@@ -43,19 +43,44 @@ pub(super) fn route(data: &GameDataSet, selector: &str) -> Result<(String, (i16,
     fastrand::shuffle(&mut routes);
     for route in routes {
         let prefix = format!("MnR{route:02}C");
-        let mut sections: Vec<_> = data.maps.keys().filter(|key| {
-            key.strip_prefix(&prefix).is_some_and(|rest| {
-                matches!(rest.as_bytes(), [b'0'..=b'9', b'0'..=b'9', b'R', b'0'..=b'9', b'0'..=b'9'])
+        let mut sections: Vec<_> = data
+            .maps
+            .keys()
+            .filter(|key| {
+                key.strip_prefix(&prefix).is_some_and(|rest| {
+                    matches!(rest.as_bytes(), [b'0'..=b'9', b'0'..=b'9', b'R', b'0'..=b'9', b'0'..=b'9'])
+                })
             })
-        }).collect();
-        fastrand::shuffle(&mut sections);
-        for section in sections {
-            if let Some(position) = open_point(data, section)? {
-                return Ok((section.clone(), position));
-            }
+            .collect();
+        if let Some(stop) = first_walk(data, &mut sections)? {
+            return Ok(stop);
         }
     }
     anyhow::bail!("no connected walk on Minnesota route {selector}")
+}
+
+/// Pick an installed chamber using the same set as the actual 3D cutaway.
+/// Frozen floors and ladders never qualify as a dry starting square.
+pub(super) fn cave(data: &GameDataSet) -> Result<(String, (i16, i16))> {
+    let mut rooms: Vec<_> = data
+        .maps
+        .keys()
+        .filter(|key| crystal_voxel_view::minnesota_cave(key))
+        .collect();
+    first_walk(data, &mut rooms)?.context("no connected walk in a Minnesota cave")
+}
+
+fn first_walk(
+    data: &GameDataSet,
+    maps: &mut [&String],
+) -> Result<Option<(String, (i16, i16))>> {
+    fastrand::shuffle(maps);
+    for &name in maps.iter() {
+        if let Some(position) = open_point(data, name)? {
+            return Ok(Some((name.clone(), position)));
+        }
+    }
+    Ok(None)
 }
 
 pub(super) fn point(data: &GameDataSet, name: &str) -> Result<(i16, i16)> {

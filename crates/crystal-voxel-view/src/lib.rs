@@ -11,7 +11,7 @@ mod day_cycle;
 #[cfg(test)]
 mod material_borrow_tests;
 mod minnesota;
-pub use minnesota::ice_cave as minnesota_ice_cave;
+pub use minnesota::{cave as minnesota_cave, ice_cave as minnesota_ice_cave};
 mod north_light;
 mod regional_atmosphere;
 mod scene_setup;

@@ -28,6 +28,7 @@ fn main() -> Result<()> {
     let mut map = None;
     let mut random_stop = false;
     let mut route_stop = None;
+    let mut cave_stop = false;
     let mut tile_x = None;
     let mut tile_y = None;
     let mut screenshot = None;
@@ -48,6 +49,10 @@ fn main() -> Result<()> {
     while let Some(flag) = args.next() {
         if flag == "--random-stop" {
             random_stop = true;
+            continue;
+        }
+        if flag == "--cave-stop" {
+            cave_stop = true;
             continue;
         }
         if flag == "--partner" {
@@ -116,9 +121,14 @@ fn main() -> Result<()> {
         "--random-stop requires a fresh location without --x, --y or --save-path"
     );
     anyhow::ensure!(
-        route_stop.is_none() || (!random_stop && map.is_none() && tile_x.is_none()
-            && tile_y.is_none() && save_path.is_none()),
-        "--route-stop chooses a fresh map and position"
+        !(cave_stop && route_stop.is_some()),
+        "choose one of --route-stop or --cave-stop"
+    );
+    anyhow::ensure!(
+        (!cave_stop && route_stop.is_none())
+            || (!random_stop && map.is_none() && tile_x.is_none()
+                && tile_y.is_none() && save_path.is_none()),
+        "--route-stop and --cave-stop choose a fresh map and position"
     );
     let default_position = match map.as_deref().unwrap_or("NewBarkTown") {
         "NewBarkTown" => Some((13, 6)),
@@ -158,6 +168,10 @@ fn main() -> Result<()> {
             (name, Some(position))
         }
         (Some(name), None) => (name, None),
+        (None, None) if cave_stop => {
+            let (name, position) = stops::cave(runtime.data())?;
+            (name, Some(position))
+        }
         (None, None) if random_stop => (stops::city(runtime.data())?, None),
         (None, None) => ("NewBarkTown".to_owned(), None),
     };
