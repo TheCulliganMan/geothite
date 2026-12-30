@@ -61,6 +61,7 @@ mod basin_cliff;
 mod route20_islands;
 mod bridge_approaches;
 mod lakewalk;
+mod trail_clues;
 mod trestles;
 pub(super) mod stcloud_causeway;
 mod r18_buoy;
@@ -450,6 +451,7 @@ pub(super) struct Sheet<'a> {
     snow_paving: Option<winter_streets::Native<'a>>,
     urban_signs: Option<urban_signs::Signs>,
     waysides: Option<waysides::Signs>,
+    trail_clues: Option<trail_clues::Clues>,
     urban_fences: Option<urban_fences::Fences>,
     urban_benches: Option<urban_benches::Benches>,
 }
@@ -498,6 +500,7 @@ impl<'a> Sheet<'a> {
             snow_paving: None,
             urban_signs: None,
             waysides: None,
+            trail_clues: None,
             urban_fences: None,
             urban_benches: None,
         }
@@ -587,6 +590,7 @@ pub(super) fn sheet<'a>(
     }
     classic.south = world_art_south::Art::new(source, layout, &classic.tiles, classic.snow);
     classic.waysides = waysides::Signs::new(source, layout, classic.snow);
+    classic.trail_clues = trail_clues::Clues::new(source, layout, &classic.tiles, classic.snow);
     classic.urban_signs =
         urban_signs::Signs::new(source, tiles, layout, classic.snow, classic.south.as_ref());
     classic.northern_floor = northern_floor::Art::new(source, layout, tiles, ground);
@@ -1051,6 +1055,12 @@ impl Sheet<'_> {
         animated: bool,
         frame: &mut BattleTransitionTile,
     ) -> Option<Paint<'_>> {
+        if !animated
+            && let Some(clues) = &self.trail_clues
+            && clues.draw(position, block, glyph, frame)
+        {
+            return Some(Paint { slot, fill: Fill::Tile });
+        }
         if !animated
             && let Some(signs) = &self.waysides
             && signs.draw(position, block, glyph, frame)
