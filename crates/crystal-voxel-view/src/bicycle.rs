@@ -144,6 +144,12 @@ mod tests {
         let hub = banked.transform_point(Vec3::new(0., WHEEL_HEIGHT, REAR_AXLE));
         assert!(rear.x < hub.x && rear.x > back.x);
         assert!((rear.y - back.y).abs() < 0.01);
+        let pitch = Quat::from_rotation_x(-0.34);
+        let incline = banked.with_rotation(pitch * banked.rotation);
+        for (flat, tilted) in ride.tires(&banked).into_iter().zip(ride.tires(&incline)) {
+            let expected = pitch * (flat - frame.translation) + frame.translation;
+            assert!(tilted.abs_diff_eq(expected, 0.0001));
+        }
     }
 
     #[test]

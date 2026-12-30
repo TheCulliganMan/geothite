@@ -14,15 +14,45 @@ const REAR: Vec3 = Vec3::new(0., WHEEL_HEIGHT, REAR_AXLE);
 const FRONT: Vec3 = Vec3::new(0., WHEEL_HEIGHT, FRONT_AXLE);
 
 impl Ride {
+    /// Align both the frame and its rider before applying the seat, pedal
+    /// and bar targets. The body's width must never change the wheelbase.
+    pub(crate) fn align(
+        self,
+        root: &mut Transform,
+        size: f32,
+        grade: Option<crate::mesh::ridge_steps::Grade>,
+    ) {
+        let heading = root.rotation;
+        root.rotation *= Quat::from_rotation_z(-self.bank);
+        let Some(grade) = grade else { return };
+        let frame = Transform::from_rotation(root.rotation).with_scale(Vec3::splat(size));
+        let [back, front] = self.tires(&frame);
+        let span = (front - back).dot(heading * Vec3::Z);
+        let slope = grade.rise(back.z) - grade.rise(front.z) + front.y - back.y;
+        let pitch = slope.atan2(span).clamp(-0.46, 0.46);
+        let incline = Quat::from_axis_angle(heading * Vec3::X, pitch);
+        root.rotation = incline * root.rotation;
+        // A wheel can already be on the landing while its partner is
+        // climbing. Use the higher constraint when the pitch is limited.
+        let [rear, nose] = [back, front].map(|tire| {
+            let contact = incline * tire;
+            grade.rise(contact.z) - contact.y
+        });
+        root.translation.y += rear.max(nose).clamp(-0.18 * size, 0.22 * size);
+    }
+
     /// Points on the tire tread closest to the road. The fork pivots
     /// under the bar and both wheels lean with the rider.
     pub(crate) fn tires(self, frame: &Transform) -> [Vec3; 2] {
         let steer = self.handlebar();
         let front = HEADSET + steer * (FRONT - HEADSET);
+        // The contact plane follows the incline, independent of banking.
+        let forward = frame.rotation * Vec3::Z;
+        let normal = (Vec3::Y - forward * forward.y).normalize_or(Vec3::Y);
         let contact = |hub: Vec3, orientation: Quat| {
             let axle = orientation * Vec3::X;
-            let down = (Vec3::NEG_Y + axle * axle.y).normalize_or(Vec3::NEG_Y);
-            let tread = down * (WHEEL_HEIGHT - TIRE_RADIUS) - Vec3::Y * TIRE_RADIUS;
+            let down = (-normal + axle * axle.dot(normal)).normalize_or(-normal);
+            let tread = down * (WHEEL_HEIGHT - TIRE_RADIUS) - normal * TIRE_RADIUS;
             frame.transform_point(hub) + frame.scale.x * tread
         };
         [contact(REAR, frame.rotation), contact(front, frame.rotation * steer)]

@@ -2401,6 +2401,12 @@ pub(crate) fn sync(
             }
         } else {
             let key = (kind, stone, gold_gym_stone, actor.model_palette, perched);
+            if regional && kind.is_bicycle() {
+                let grade = crate::mesh::ridge_steps::Grade::near(
+                    &frame, render_foot, height, &footing.footing_heights,
+                );
+                crate::bicycle::Ride::default().align(&mut transform, prop_scale, grade);
+            }
             if let Some(rig) = rig {
                 let _trace = crate::loading_trace::span("pokemon.world_placement", || {
                     let cell = crate::tile_at_visual_point(
@@ -2937,7 +2943,7 @@ pub(crate) fn sync(
                         }
                         stroke.float_rider(&mut next, scale);
                     } else if let Some(ride) = person.bicycle {
-                        next.rotation *= Quat::from_rotation_z(-ride.bank);
+                        ride.align(&mut next, scale * person.bike_scale, grade);
                     }
                     next.translation += person.sitting.offset * person.sitting.eased_weight();
                     if let Some(yaw) = person.sitting.yaw {
@@ -3109,40 +3115,24 @@ pub(crate) fn sync(
                     }
                     pose
                 });
-                let entity = commands
-                    .spawn((
-                        (
-                            if actor.id == VisualActorId::Player {
-                                player_visibility
-                            } else {
-                                Visibility::Inherited
-                            },
-                            model_transform(
-                                &frame,
-                                actor,
-                                height,
-                                motion.yaw,
-                                scale * person_height(kind) / imported.height,
-                            ),
-                        ),
-                        ModeledActor,
-                    ))
-                    .id();
-                commands.entity(entity).insert(
-                    model_transform(
-                        &frame,
-                        actor,
-                        height,
-                        motion.yaw,
-                        scale * person_height(kind) / imported.height,
-                    )
-                    .with_scale(Vec3::new(
-                        scale * person_height(kind) / imported.height
-                            * crate::npc_appearance::look(kind).width,
-                        scale * person_height(kind) / imported.height,
-                        scale * person_height(kind) / imported.height,
-                    )),
+                let mut root = model_transform(
+                    &frame,
+                    actor,
+                    height,
+                    motion.yaw,
+                    scale * person_height(kind) / imported.height,
                 );
+                root.scale.x *= crate::npc_appearance::look(kind).width;
+                if bicycle {
+                    let size = scale * crate::bicycle::frame_scale(kind);
+                    crate::bicycle::Ride::default().align(&mut root, size, grade);
+                }
+                let visible = if actor.id == VisualActorId::Player {
+                    player_visibility
+                } else {
+                    Visibility::Inherited
+                };
+                let entity = commands.spawn((visible, root, ModeledActor)).id();
                 let initial_stairs = stairs(motion.yaw, imported.height);
                 let mut person = people_gpu.spawn_on_layer(
                     name,
