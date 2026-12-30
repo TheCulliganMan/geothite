@@ -151,6 +151,9 @@ pub(super) struct Ripples {
     delay: usize,
     sparkle: Option<(usize, usize)>,
     reflected: u64,
+    // Tile corners in NW, NE, SW, SE order. Both the native paint
+    // and the moving strokes must sample exactly the same depth.
+    water: Option<[Color; 4]>,
 }
 
 impl Ripples {
@@ -173,6 +176,7 @@ impl Ripples {
             top: y.rem_euclid(2) * 8 - (choice / 5 % 9) as i32,
             delay: choice / 45 % 32,
             reflected: 0,
+            water: None,
         }
     }
 
@@ -194,19 +198,31 @@ impl Ripples {
             left: self.left,
             delay: self.delay,
             reflected: (self.reflected >> (y * 8)) as u8,
+            water: self.water.map(|c| water_row(c, y)),
         })
     }
 
     pub(super) fn color(self, x: usize, y: usize, ink: u8, palette: &Palette) -> Color {
         let depth = if self.reflected & (1 << (y * 8 + x)) != 0 { 3 } else { 2 };
+        let base = self.water.map_or(palette[depth], |c| interpolate(water_row(c, y), x));
         let Some(strokes) = self.strokes.get((self.top + y as i32) as usize) else {
-            return palette[depth];
+            return base;
         };
-        shade(strokes[self.left + x], ink, palette, 0, depth)
+        shade(strokes[self.left + x], ink, palette, 0, base)
     }
 }
 
+fn interpolate([a, b]: [Color; 2], offset: usize) -> Color {
+    let t = (offset * 2 + 1) as u16;
+    std::array::from_fn(|i| ((u16::from(a[i]) * (16 - t) + u16::from(b[i]) * t + 8) / 16) as u8)
+}
+
+fn water_row([nw, ne, sw, se]: [Color; 4], y: usize) -> [Color; 2] {
+    [interpolate([nw, sw], y), interpolate([ne, se], y)]
+}
+
 pub(super) struct Line {
+    water: Option<[Color; 2]>,
     strokes: &'static [u8; 32],
     flash: Option<(usize, usize)>,
     reflected: u8,
@@ -235,7 +251,8 @@ impl Line {
             let glint = 6_usize.saturating_sub(distance) as u16;
             let ink = if crest & (1 << x) != 0 { 1 } else { 2 };
             let depth = if self.reflected & (1 << x) != 0 { 3 } else { 2 };
-            pixel[..3].copy_from_slice(&shade(cell, ink, palette, glint, depth));
+            let base = self.water.map_or(palette[depth], |ends| interpolate(ends, x));
+            pixel[..3].copy_from_slice(&shade(cell, ink, palette, glint, base));
             // Only the two sharpest crest drawings catch a four-point glint.
             // Keep the moon's reflection cooler than the midday sun.
             if let Some((center, dy)) = self.flash {
@@ -253,19 +270,19 @@ impl Line {
     }
 }
 
-fn shade(stroke: u8, ink: u8, palette: &Palette, glint: u16, base: usize) -> Color {
+fn shade(stroke: u8, ink: u8, palette: &Palette, glint: u16, base: Color) -> Color {
     let moving = matches!(ink, 0 | 1);
     let (light, shade): (u16, u16) = match stroke {
         b'*' => (if moving { 16 } else { 13 }, 0),
         b'+' => (if moving { 13 } else { 9 }, 0),
         b':' => (if moving { 9 } else { 4 }, 0),
         b'-' => (if moving { 3 } else { 0 }, 2),
-        _ => return palette[base],
+        _ => return base,
     };
     let light = (light + glint).min(16 - shade);
     std::array::from_fn(|i| {
         let sky = u16::from(palette[0][i]) + glint * 10;
-        let depth = u16::from(palette[base][i]);
+        let depth = u16::from(base[i]);
         ((depth * (16 - light - shade) + sky * light + 8) / 16).min(255) as u8
     })
 }

@@ -58,6 +58,24 @@ pub fn shingle(map: &str) -> &'static [(i32, i32)] {
     }
 }
 
+/// Body and band colors for common Lake Superior stones in both views.
+/// The palette belongs to the shoreline. It never changes battle rarity.
+pub const AGATE_INKS: [[u32; 2]; 16] = [
+    [0xc75532, 0xffca8d], [0x9a4241, 0xf4c1a4], [0xaa6728, 0xffcf6b], [0x75627a, 0xe2c5bb],
+    [0x447b84, 0xade0d2], [0xba6879, 0xffdbcc], [0x86402c, 0xe88a4e], [0x617699, 0xc6ddee],
+    [0xcd822f, 0xffecab], [0x8b547d, 0xe5b8db], [0x5f795d, 0xcbd58f], [0x7c3841, 0xea8577],
+    [0x969692, 0xf6ebd1], [0x6a4750, 0xc8a69b], [0xb77954, 0xf7d5b4], [0x835d9a, 0xdac9f9],
+];
+
+/// The three larger stones have identifiable bands even before they blink.
+pub fn shell_inks(x: i32, y: i32) -> [u32; 2] {
+    AGATE_INKS[match (x, y) {
+        (48, 30) => 4,
+        (53, 10) => 9,
+        _ => 0,
+    }]
+}
+
 /// Pixel offsets from the center of a walking square, size and color
 /// variety. Irregular clusters follow the same distribution in both views.
 pub fn pebbles(x: i32, y: i32) -> impl Iterator<Item = (i32, i32, i32, usize)> {
@@ -70,5 +88,5 @@ pub fn pebbles(x: i32, y: i32) -> impl Iterator<Item = (i32, i32, i32, usize)> {
         .into_iter()
         .take(count)
         .enumerate()
-        .map(move |(i, (dx, dy, size))| (dx, dy, size, (seed / 11 + i) % 4))
+        .map(move |(i, (dx, dy, size))| (dx, dy, size, (seed / 11 + i * 5) % AGATE_INKS.len()))
 }

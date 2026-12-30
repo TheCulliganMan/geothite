@@ -35,7 +35,7 @@ pub(super) fn append(
         let floor = mesh.footing_heights[i] + shapes[i].surface_height(grid.tile_height);
         let center = Vec3::new(west, floor, north);
         if hidden {
-            stone(&mut mesh.solid, center, grid.tile_width);
+            stone(&mut mesh.solid, center, grid.tile_width, agatot::shell_inks(x, y));
         } else {
             for (dx, dy, size, color) in agatot::pebbles(x, y) {
                 let offset = Vec3::new(dx as f32, 0., dy as f32) * (grid.tile_width / 8.);
@@ -45,25 +45,29 @@ pub(super) fn append(
     }
 }
 
+fn pigment(ink: u32) -> [f32; 4] {
+    let [_, r, g, b] = ink.to_be_bytes();
+    let linear = |v| (f32::from(v) / 255.).powf(2.2);
+    [linear(r), linear(g), linear(b), 1.]
+}
+
 fn chip(out: &mut SurfaceMeshData, center: Vec3, radius: f32, color: usize) {
-    let body = [
-        [0.52, 0.107, 0.041, 1.], [0.34, 0.098, 0.078, 1.],
-        [0.30, 0.131, 0.041, 1.], [0.21, 0.14, 0.16, 1.],
-    ][color];
-    let band = if color == 3 { [0.72, 0.57, 0.52, 1.] } else { [0.93, 0.57, 0.28, 1.] };
+    let [body, band] = agatot::AGATE_INKS[color].map(pigment);
+    let pitch = [-0.15, 0.17, 0.04, 0.11][color % 4];
     let ring = |scale: f32, height: f32| {
         [[1., 0.09], [0.4, 0.78], [-0.52, 0.83], [-1., 0.12], [-0.46, -0.76], [0.61, -0.68]]
-            .map(|[x, z]| center + Vec3::new(x * scale, height + x * 0.09, z * scale) * radius)
+            .map(|[x, z]| center + Vec3::new(x * scale, height + x * pitch, z * scale) * radius)
     };
     let low = ring(1., -0.25);
     let middle = ring(0.89, 0.49);
-    let top = ring(0.58, 0.64);
+    let top = ring(0.42 + 0.095 * (color % 4) as f32, 0.64);
     margins::course(out, low, middle, body, body);
     margins::course(out, middle, top, band, band);
     margins::cap(out, top, body);
 }
 
-fn stone(out: &mut SurfaceMeshData, center: Vec3, unit: f32) {
+fn stone(out: &mut SurfaceMeshData, center: Vec3, unit: f32, inks: [u32; 2]) {
+    let [body, band] = inks.map(pigment);
     // The band follows the tilted cap, pinching to a point on the west.
     let ring = |radius: f32, y: f32| {
         [[1., 0.04], [0.46, 0.83], [-0.42, 0.95], [-1., 0.24], [-0.6, -0.73], [0.53, -0.8]]
@@ -72,14 +76,14 @@ fn stone(out: &mut SurfaceMeshData, center: Vec3, unit: f32) {
             })
     };
     let mut low = ring(0.48, -0.11);
-    let mut color = [0.105, 0.039, 0.04, 1.];
+    let mut color = [0.059, 0.037, 0.05, 1.];
     for (radius, height, next) in [
-        (0.53, 0.15, [0.47, 0.11, 0.04, 1.]),
-        (0.49, 0.22, [0.74, 0.26, 0.08, 1.]),
-        (0.43, 0.23, [0.96, 0.75, 0.46, 1.]),
-        (0.38, 0.27, [0.93, 0.67, 0.39, 1.]),
-        (0.32, 0.30, [0.46, 0.095, 0.046, 1.]),
-        (0.22, 0.33, [0.86, 0.36, 0.09, 1.]),
+        (0.53, 0.15, body),
+        (0.49, 0.22, body),
+        (0.43, 0.23, band),
+        (0.38, 0.27, band),
+        (0.32, 0.30, body),
+        (0.22, 0.33, body),
     ] {
         let high = ring(radius, height);
         margins::course(out, low, high, color, next);

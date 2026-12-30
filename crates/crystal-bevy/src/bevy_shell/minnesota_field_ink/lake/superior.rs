@@ -64,7 +64,11 @@ impl<'a> Coast<'a> {
         }
         let [left, top] = self.origin;
         let chart = [left + x, top + y];
-        if frame.priority_from_row.is_some() && glyph != GLYPH {
+        let lake_drawing = role == "WATER"
+            && matches!((block, glyph),
+                (0x97, 0xee..=0xef) | (0x98, 0x75..=0x76)
+                | (0x99, 0xec..=0xed) | (0x9a, 0x77..=0x7c));
+        if frame.priority_from_row.is_some() && glyph != GLYPH && !lake_drawing {
             return None;
         }
         if self.field.map.map_name == "MnR11C00R01"
@@ -93,9 +97,21 @@ impl<'a> Coast<'a> {
         // The little fish, ducks and wake drawings have opaque blue
         // backings. Match their water ink to the depth here, retaining
         // every pixel of the drawing instead of painting waves over it.
-        if chart[0] >= 84 && (water || super::native_water(frame)) {
+        if chart[0] >= 84 && (water || lake_drawing || super::native_water(frame)) {
             let depth = self.depth(x, y);
             let wave = self.swell(chart, depth, frame);
+            if lake_drawing {
+                // The water key is on the outer edge of the drawing. Read
+                // the resolved ink, since the clock can remap a blank tile.
+                let key = frame.indices[if matches!(glyph, 0x77..=0x79) { 63 } else { 0 }];
+                let mut wet = 0;
+                for (i, ink) in frame.indices.iter().enumerate() {
+                    if *ink == key {
+                        wet |= 1_u64 << i;
+                    }
+                }
+                return Some(Fill::Lake(wave, WaterMask::ship(wet)));
+            }
             return Some(if water { Fill::Lake(wave, WaterMask::OPEN) } else { Fill::Tile });
         }
         if !matches!(block, 0x0a | 0x68..=0x72 | 0x83 | 0x88 | 0xf0..=0xf2)
@@ -289,22 +305,29 @@ impl<'a> Coast<'a> {
 
     fn swell(&self, [x, y]: [i32; 2], depth: i32, frame: &mut BattleTransitionTile) -> Ripples {
         let mut wave = Ripples::at([x, y]);
-        let band = contour(x + y / 3, y, 25, 13, 192) as i32;
         let wind = contour(x - (wave.left / 8) as i32, y.div_euclid(2), 18, 7, 91);
-        let shallows = (13 - depth).pow(2) / 5;
-        let far = (x - 118).clamp(0, 90) / 5;
-        let light = (band - 128) / 10;
-        let water = [
-            (31 + light + shallows / 3 - far / 2) as u8,
-            (111 + light + shallows - far) as u8,
-            (171 + light + shallows / 4 - far) as u8,
+        let [ox, oy] = self.origin;
+        let corner = |a: i32, b: i32, d: i32| {
+            let shoal = (13 - d).pow(2) / 7;
+            let far = (a - 118).clamp(0, 90) / 6;
+            let light = (contour(a + b / 3, b, 25, 13, 192) as i32 - 128) / 14;
+            let pigment = [
+                (31 + light + shoal / 3 - far / 2) as u8,
+                (111 + light + shoal - far) as u8,
+                (171 + light + shoal / 4 - far) as u8,
+            ];
+            self.light.illuminate([pigment; 4])[2]
+        };
+        let sample = |a, b| corner(a, b, self.depth(a - ox, b - oy));
+        let corners = [
+            corner(x, y, depth), sample(x + 1, y),
+            sample(x, y + 1), sample(x + 1, y + 1),
         ];
+        wave.water = Some(corners);
         frame.palette = self.light.illuminate([
-            if depth <= 4 { [214, 237, 227] } else { [145, 202, 222] },
-            [76, 157, 191],
-            water,
-            [19, 66, 112],
+            [181, 220, 226], [76, 157, 191], [0; 3], [19, 66, 112],
         ]);
+        frame.palette[2] = super::interpolate(super::water_row(corners, 4), 4);
         // Breakers follow the shelves. Give the open lake broad patches
         // of calm and a few bright lines where the gusts touch down.
         if depth <= 4 || wind > 164 {

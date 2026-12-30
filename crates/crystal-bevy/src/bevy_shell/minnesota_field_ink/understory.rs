@@ -101,6 +101,15 @@ impl Plants {
                 }
             }
             "WATER" if !snow && seed % 3 != 2 && matches!(id, 0x35 | 0x54 | 0x58 | 0x59 | 0x76 | 0x97) => {
+                // Match the open-water edge in lake::superior. Each walking
+                // square spans two chart cells. The inland ponds stay reedy.
+                let map = &field.map.map_name;
+                if field.tileset.tileset_id == "mn_north_shore"
+                    && map.starts_with("MnR11C")
+                    && super::world_art_south::chart_origin(map)[0] + 2 * x >= 84
+                {
+                    return None;
+                }
                 let side = if bank(x - 1, y) { 4 } else if bank(x + 1, y) { 11 }
                     else if bank(x, y - 1) { 8 } else { return None };
                 cattails(u + side, v + if side == 8 { 8 } else { 13 }, seed, put);

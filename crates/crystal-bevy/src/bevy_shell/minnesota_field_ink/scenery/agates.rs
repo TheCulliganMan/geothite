@@ -15,19 +15,22 @@ pub(super) fn scatter(field: &Field<'_>, window: Window, snow: bool, put: &mut P
         }
         for (dx, dy, size, color) in agatot::pebbles(x, y) {
             let (cx, cy) = (center[0] + dx, center[1] + dy);
-            let [body, band] = [
-                [0xad4c32, 0xffc481], [0x8d4e49, 0xf5d1b2],
-                [0x84553d, 0xe8984c], [0x79676e, 0xe2c5bb],
-            ][color];
+            let [body, band] = agatot::AGATE_INKS[color];
             let rad = size / 2;
             let high = (size - 1) / 2;
             for v in -high..=high {
                 let cut = i32::from(v.abs() == high);
                 for u in -rad + cut..size - rad - cut {
+                    let stripe = match color % 4 {
+                        0 => (u + v).abs() == 1,
+                        1 => v == u.signum(),
+                        2 => u - v == 0,
+                        _ => u.abs() + v.abs() == high - 1,
+                    };
                     let ink = if v == high { 0x181825 }
                         else if snow && v == -high { 0xdbe5ed }
                         else if v == -high && u == -1 { 0xffe8bf }
-                        else if size > 3 && (u + v).abs() == 1 { band }
+                        else if size > 3 && stripe { band }
                         else { body };
                     put(cx + u, cy + v, ink, 255);
                 }
@@ -83,18 +86,20 @@ pub(super) struct Stone {
 impl Stone {
     pub(super) fn draw(&self, window: Window, tick: usize, asleep: bool, put: &mut Pen<'_>) {
         let [x, y] = self.at;
+        let [body, band] = agatot::shell_inks(x / 16, y / 16);
+        let shade = (body >> 1) & 0x7f7f7f;
         let phase = (tick + variation(x, y)) % 112;
         let blink = asleep || matches!(phase, 0..=2 | 9..=10);
         for (v, row) in STONE.iter().enumerate() {
             for (u, ink) in row.iter().enumerate() {
                 let color = match ink {
                     b'#' => 0x37313b,
-                    b'b' => 0x673e39,
-                    b'o' => 0xab5b3c,
-                    b'r' => 0xd97e48,
-                    b'c' => 0xf4b077,
-                    b'w' => 0xffedbc,
-                    b'e' if blink => 0xbe6b4c,
+                    b'b' => shade,
+                    b'o' => body,
+                    b'r' => shade + ((band >> 1) & 0x7f7f7f),
+                    b'c' => band,
+                    b'w' => 0xfff3d5,
+                    b'e' if blink => body,
                     b'e' => 0x211d2c,
                     _ => continue,
                 };

@@ -355,6 +355,20 @@ fn frozen_rim(
     }
 }
 
+// The east end of each three-block footbridge marks the transition
+// from a sheltered riverbank to Superior. Use the dry tile's local
+// metatile so a connected camera sees the same open shore.
+fn exposed_superior(map: &str, cell: IVec2) -> bool {
+    let [x, y] = cell.to_array().map(|v| v.div_euclid(4));
+    match map {
+        "MnR11C00R02" if (11..=15).contains(&y) => x >= 19, // Knife River
+        "MnR11C00R03" if y >= 16 => x >= 25, // Lester River
+        "MnR11C00R00" | "MnR11C00R01" | "MnR11C00R02" | "MnR11C00R03" => x >= 22,
+        "MnR11C01R00" | "MnR11C01R01" | "MnR11C01R02" | "MnR11C01R03" => true,
+        _ => false,
+    }
+}
+
 fn dress(
     mesh: &mut SurfaceMeshData,
     edge: &Edge,
@@ -488,7 +502,7 @@ fn dress(
     }
     let rooted = !bend || edge.rise < 0.76;
     let patch = (steep && (reach > 0.49 || v < 0.32)) || (bend && v < 0.21 && bed > 0.52);
-    if rooted && patch {
+    if rooted && patch && !exposed_superior(map, cell) {
         edge.sedge(mesh, (hue - 0.5) * 0.35, v, snow);
     }
 }
