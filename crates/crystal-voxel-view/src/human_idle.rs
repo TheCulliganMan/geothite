@@ -354,6 +354,7 @@ impl HumanIdle {
             .filter(|_| trainer.is_some_and(TrainerPose::is_opponent));
         if let Some(staging) = portrait {
             staging.plant(self.hips, &mut feet);
+            staging.direct(&mut gesture);
             gesture.dip += staging.crouch / units;
         }
         let hips = rig.skin_nodes[rig.hips_joint];
@@ -534,6 +535,13 @@ impl HumanIdle {
                 arm_reach::present(rig, pose, self.arms[side], side, cue * roll);
                 self.hands.unfurl(side, cue * unfold, pose);
             }
+        }
+        if let Some(side) = portrait.and_then(BattlePortrait::lead) {
+            let cue = gesture.challenge;
+            let roll = 0.49 * cue.open - 0.16 * cue.draw;
+            arm_reach::present(rig, pose, self.arms[side], side, roll);
+            self.hands.sample_hand(0.64 * cue.draw, breath, Some(side), pose);
+            self.hands.unfurl(side, cue.open, pose);
         }
         if let Some(action) = delivery {
             self.hands.sample_hand(action.grip, breath, Some(1), pose);

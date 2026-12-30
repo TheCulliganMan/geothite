@@ -373,8 +373,11 @@ For the send-out, set `CRYSTAL_PEOPLE_REVIEW_MOTION=throw` and
 sheet uses the battle renderer's hand contact, ball and flight path.
 It samples frames 0, 4, 8, 12, 15, 16, 20 and 26 of the controller's
 27-frame exit. Compare frames 15 and 16 to see when the ball leaves
-the fingers. Use `challenge` on a named opponent to
-study their own battle stance and command.
+the fingers. Use `challenge` on a named opponent to study their own
+battle stance and command. Varel leads with the left arm and Torven
+with the right. In each case the shoulder turns forward before the
+hand opens. Norek keeps a crossed guard through the same beat. The
+photographer raises both hands together.
 
 The hips start the throw and the elbow leads the wrist through the
 release. [Hirashima and colleagues](https://www.sciencedirect.com/science/article/pii/S0021929008003102)

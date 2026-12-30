@@ -2,7 +2,7 @@ use super::BattlePortrait;
 use crate::human_idle::HumanIdle;
 use crate::human_locomotion::{self, HumanLocomotion};
 use crate::new_bark_actors::character_meshes::CharacterKind;
-use crate::new_bark_actors::trainer_motion::TrainerPose;
+use crate::new_bark_actors::trainer_motion::{Challenge, Gesture, TrainerPose};
 use crate::northstar_people::Model;
 use crate::open_people;
 use crystal_render_api::VisualBattleSide;
@@ -40,6 +40,39 @@ fn portraits_select_trainers_by_model_identity() {
         );
     }
     assert!(BattlePortrait::for_kind(CharacterKind::Teacher).is_none());
+}
+
+#[test]
+fn challenge_leads_with_the_drawn_hand_and_preserves_a_closed_guard() {
+    let portrait = |source| {
+        BattlePortrait::for_kind(regional(source)).expect("authored challenge pose")
+    };
+    let mut cue = Gesture {
+        shoulder: -0.27,
+        look: 0.25,
+        shift: -0.023,
+        ..Gesture::default()
+    };
+    let left = portrait("mn_leader_varel");
+    let right = portrait("mn_leader_torven");
+    assert_eq!(left.lead(), Some(0));
+    assert_eq!(right.lead(), Some(1));
+    left.direct(&mut cue);
+    assert!(cue.shoulder < 0. && cue.look > 0. && cue.shift < 0.);
+    right.direct(&mut cue);
+    assert!(cue.shoulder > 0. && cue.look < 0. && cue.shift > 0.);
+
+    let point = Challenge { extend: 1., drive: 1., ..Challenge::default() };
+    let hands = right.targets(point);
+    assert_eq!(hands[0], right.hands[0]);
+    assert!(hands[1].z > right.hands[1].z + 0.2);
+    for source in ["mn_trail_photographer", "mn_leader_norek", "mn_elite_flint"] {
+        let pair = portrait(source);
+        assert_eq!(pair.lead(), None);
+        let [a, b] = pair.targets(point);
+        let start = pair.hands[0] - pair.hands[1];
+        assert!((a - b).distance(start) < 1e-6);
+    }
 }
 
 #[test]

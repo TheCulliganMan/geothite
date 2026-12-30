@@ -361,8 +361,21 @@ impl TrainerMotion {
 #[cfg(feature = "people-review")]
 #[path = "trainer_motion/review.rs"]
 pub(crate) mod review;
+
+/// Timing shared by the opponent's torso, forearm and fingers. The
+/// shoulder drives the command before the palm turns toward the field.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Challenge {
+    pub(crate) draw: f32,
+    pub(crate) drive: f32,
+    pub(crate) extend: f32,
+    pub(crate) open: f32,
+    pub(crate) recover: f32,
+}
+
 #[derive(Default)]
 pub(crate) struct Gesture {
+    pub(crate) challenge: Challenge,
     pub(crate) shift: f32,
     pub(crate) dip: f32,
     pub(crate) look: f32,
@@ -662,6 +675,13 @@ fn battle_gesture(side: VisualBattleSide, seconds: f32, period: f32, phase: f32)
     reach[arm] += 0.85 * prepare + 0.25 * ready + 0.42 * recover;
     reach[1 - arm] += 0.63 * brace;
     Gesture {
+        challenge: Challenge {
+            draw: prepare,
+            drive,
+            extend,
+            open: ease((t - contact + 0.13) / 0.21) * ease((1.36 - t) / (1.23 - release)),
+            recover,
+        },
         shift: sign * (0.027 * prepare - 0.022 * drive + 0.014 * recover - 0.012 * ready),
         dip: 0.024 * prepare + 0.012 * drive + 0.011 * recover + 0.008 * ready,
         shoulder,
