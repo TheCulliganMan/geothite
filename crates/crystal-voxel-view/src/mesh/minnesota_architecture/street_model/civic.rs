@@ -180,7 +180,7 @@ pub(super) fn select(town: &str, door: [i32; 2], site: Facade) -> Option<&'stati
         ("MnMankato", [32, 11], (Style::Gym, 12, 8, 4, 4)) => Some(&CAMPUS_HALL),
         ("MnMinneapolis", [15, 3], (Style::Mill, 12, 8, 4, 6)) => Some(&RETURNS),
         ("MnMinneapolis", [47, 3], (Style::Mill, 12, 8, 4, 6)) => Some(&SUPPER),
-        ("MnMinneapolis", [53, 3], (Style::Mill, 20, 8, 4, 2)) => Some(&PLAYER),
+        ("MnMinneapolis", [51, 3], (Style::Mill, 20, 8, 4, 2)) => Some(&PLAYER),
         ("MnMinneapolis", [77, 3], (Style::Mill, 16, 8, 4, 10)) => Some(&MILLINER),
         ("MnMinneapolis", [44, 43], (Style::Timber, 8, 8, 4, 4)) => Some(&SODA_WORKS),
         ("MnMinneapolis", [56, 43], (Style::Timber, 8, 8, 4, 4)) => Some(&LAMP_REPAIR),

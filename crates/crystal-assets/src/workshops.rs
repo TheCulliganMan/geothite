@@ -117,7 +117,8 @@ fn court(shop: &Workshop) -> &'static [(u16, u16)] {
     match shop.room {
         "MnMinneapolisFoundDesk" => &[(6, 2), (7, 2), (8, 2), (6, 3), (6, 4), (6, 5)],
         "MnMinneapolisSupperHouse" => &[(22, 2), (23, 2), (24, 2), (25, 2), (25, 3), (25, 4)],
-        "MnMinneapolisPianoFlat" => &[(26, 2), (26, 3), (26, 4)],
+        // Both front doors face the same lane beside the music room.
+        "MnMinneapolisPianoFlat" => &[(25, 2), (25, 3), (25, 4)],
         "MnMinneapolisHatShop" => &[(36, 2), (37, 2), (38, 2), (39, 2), (38, 3), (38, 4)],
         // The studio closes the south wall. The court turns north to the brick walk.
         "MnMinneapolisPottery" => &[(8, 8), (9, 8), (10, 8), (10, 7)],

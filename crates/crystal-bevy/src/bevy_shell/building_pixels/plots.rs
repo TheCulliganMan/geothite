@@ -414,6 +414,31 @@ pub(super) fn build(
             ("MnMilleLacs", 17, 7, "MN_WCN_MILLE_LAKE_OBSERVATORY") if !double => (3, 8, 6, Kind::Civic),
             ("MnDetroitLakes", 7, 17, "MN_WCN_DETROIT_SHORECRAFT") if !double => (5, 6, 4, Kind::Shop),
             ("MnEly", 21, 27, "MN_WCN_ELY_PORTAGE_WORKSHOP") if !double => (1, 6, 4, Kind::Lodge),
+            ("MnMinneapolis", 17, 15, "MN_MINNEAPOLIS_POTTERY") if !double => {
+                (1, 4, 2, Kind::Shop)
+            }
+            ("MnMinneapolis", 15, 3, "MN_MINNEAPOLIS_FOUND_DESK") if !double => {
+                (3, 6, 4, Kind::Shop)
+            }
+            ("MnMinneapolis", 47, 3, "MN_MINNEAPOLIS_SUPPER_HOUSE") if !double => {
+                (3, 6, 4, Kind::Shop)
+            }
+            ("MnMinneapolis", 51, 3, "MN_MINNEAPOLIS_PIANO_FLAT") if !double => {
+                (1, 10, 4, Kind::Shop)
+            }
+            ("MnMinneapolis", 77, 3, "MN_MINNEAPOLIS_HAT_SHOP") if !double => {
+                (5, 8, 4, Kind::Shop)
+            }
+            ("MnMinneapolis", 44, 43, "MN_MINNEAPOLIS_SODA_WORKS")
+            | ("MnMinneapolis", 56, 43, "MN_MINNEAPOLIS_LAMP_REPAIR") if !double => {
+                (2, 4, 4, Kind::Shop)
+            }
+            ("MnMinneapolis", 46, 35, "MN_MINNEAPOLIS_FLOUR_MILL") if !double => {
+                (4, 6, 8, Kind::FlourMill)
+            }
+            ("MnRochester", 11, 25, "MN_ROCHESTER_CHIME_ROOM") if !double => (1, 4, 6, Kind::ClockTower),
+            ("MnR01C00R00", 47, 11, "MN_R01_NELSON_PRESS") if !double => (3, 6, 8, Kind::NelsonFarm),
+            ("MnDuluth", 12, 35, "MN_DULUTH_RIGGING_LOFT") if !double => (2, 6, 6, Kind::Hall),
             ("MnDuluth", 33, 85, "MN_DULUTH_ORE_DECK") if !double => (3, 30, 8, Kind::OreCarrier),
             ("MnDuluth", 83, 29, "MN_DULUTH_MANOR_HALL") if !double => (5, 14, 8, Kind::Manor),
             _ => {
