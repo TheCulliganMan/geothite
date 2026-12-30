@@ -1,0 +1,891 @@
+{
+  "MnMinneapolisAnglerHome": {
+    "bank": "mn_home_house_minneapolisanglerhome",
+    "palette": "mplsLakes",
+    "installed": [
+      [4, 30, 5, 29, 4],
+      [15, 66, 15, 68, 7],
+      [66, 68, 68, 68, 7],
+      [6, 11, 68, 68, 7]
+    ],
+    "blocks": [
+      [4, 30, 5, 29, 4, 3, 3],
+      [15, 66, 15, 68, 7, 15, 7],
+      [66, 68, 68, 68, 7, 10, 15],
+      [6, 11, 68, 68, 15, 15, 15]
+    ],
+    "drawing": [
+      "mplsPier displaybait mplsPrint chart riverView4x1A riverView4x1B riverView4x1C riverView4x1D mplsPier mplsTruss mplsFanlight mplsSash mplsSash mplsPier",
+      "ledger sideboard screen oakShadeJoin oakShade oakShadeJoin oakShade receiver nets mplsEndTable oakShade oakShadeJoin oakShade oakEastShade",
+      "oakWestShade oakShadeJoin oakShade oakJoin oakBoard oakJoin oakBoard oakShadeJoin oakShade pillow oakBoard oakJoin oakBoard pillow",
+      "oakWest oakBoard selvedge4x1LA wovenreel4A wovenreel4B selvedge4x1RA oakJoin oakBoard oakJoin bedSpread4 oakJoin oakBoard oakJoin bedSpread2",
+      "oakWest oakJoin selvedge4x1LB wovenreel4C wovenreel4D selvedge4x1RB oakBoard oakJoin oakBoard displayreel displaykettle displaybread oakBoard oakEastShade",
+      "oakWest oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin portrait stove pickles oakJoin oakEast",
+      "displayboots oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakShadeJoin oakShade oakShadeJoin oakBoard oakEast",
+      "travelChest joistsSE spruceExitL spruceExitR joistsSW joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW oakEastCorner"
+    ]
+  },
+  "MnMinneapolisArrivalInfo": {
+    "bank": "mn_home_house_minneapolisarrivalinfo",
+    "palette": "mplsLakes",
+    "blocks": [
+      [4, 30, 5, 29, 4, 4],
+      [15, 1, 2, 68, 6, 7],
+      [66, 68, 68, 15, 6, 7],
+      [6, 11, 68, 68, 68, 68]
+    ],
+    "drawing": [
+      "mplsPier mplsBike mplsPrint chart mplsSash mplsFanlight mplsPier mplsTruss railClockLeft railClockRight displaytrain mplsPier",
+      "books sideboard screen paversShade paversShade paversShade paversShade receiver paper mixedBooks books ledger",
+      "paversWest paversShade paversShade pavers pavers pavers pavers paversShade displayticket paversShade paversShade displayclock",
+      "paversWest pavers pavers displayticket mplsService wovenmap2A wovenmap2B pavers paper pavers pavers mplsLocker",
+      "paversWest pavers pavers paversShade paversShade wovenmap2C wovenmap2D pavers displaymap pavers pavers displaytrain",
+      "paversWest pavers pavers pavers pavers pavers pavers pavers sideboard pavers pavers mplsLocker",
+      "displayclock pavers pavers pavers pavers pavers pavers pavers paversShade pavers pavers paversEast",
+      "travelChest hallRail spruceExitL spruceExitR hallRail hallRail hallRail hallRail hallRail hallRail hallRail galleryEastCorner"
+    ]
+  },
+  "MnMinneapolisArtsStudio": {
+    "bank": "mn_home_house_minneapolisartsstudio",
+    "palette": "mplsCedar",
+    "installed": [
+      [4, 30, 5, 41],
+      [31, 15, 46, 65],
+      [66, 67, 45, 7],
+      [6, 11, 68, 69]
+    ],
+    "blocks": [
+      [4, 30, 5, 41, 3, 3],
+      [31, 15, 46, 65, 15, 7],
+      [66, 67, 45, 7, 10, 15],
+      [6, 11, 68, 69, 15, 15]
+    ],
+    "drawing": [
+      "mplsPier mplsPrint displaypaint chart mplsFanlight mplsSash mplsArchLeft mplsArchRight mplsPier mplsFanlight mplsFanlight mplsPier",
+      "books spools screen herringboneShade herringboneShade herringboneShade herringboneShade herringboneShade herringboneShade herringboneShade herringboneShade herringboneEast",
+      "mplsEasel displaypaint herringboneShade wovenpaint7A wovenpaint7B herringbone herringbone herringbone herringbone herringbone herringbone mplsEasel",
+      "sideboard pitcher herringbone wovenpaint7C wovenpaint7D herringbone herringbone herringbone herringbone herringbone herringbone sideboard",
+      "herringboneWest herringboneShade herringbone herringbone displaycanvas displayjar herringbone potdaisy leftBenchcanvas rightBenchbrushes herringbone herringboneEast",
+      "herringboneWest herringbone herringbone herringbone herringboneShade herringboneShade herringbone hymnals leftApronpaint rightApronjar herringbone herringboneEast",
+      "displayboots herringbone herringbone herringbone herringbone herringbone herringbone potdaisy herringboneShade herringboneShade herringbone herringboneEast",
+      "travelChest hallRail violetExitL violetExitR hallRail hallRail hallRail sideboard hallRail hallRail hallRail galleryEastCorner"
+    ]
+  },
+  "MnMinneapolisBattleClub": {
+    "bank": "underground",
+    "palette": "mplsLakes",
+    "blocks": [
+      [78, 79, 78, 78, 80, 81, 78, 79, 78, 78],
+      [78, 11, 11, 82, 82, 82, 82, 82, 82, 78],
+      [78, 83, 83, 83, 83, 83, 83, 83, 83, 78],
+      [78, 83, 83, 83, 83, 83, 83, 83, 83, 78],
+      [78, 11, 83, 83, 83, 83, 83, 83, 11, 78],
+      [78, 11, 83, 83, 83, 83, 83, 83, 11, 78],
+      [78, 83, 83, 83, 83, 83, 83, 83, 83, 78],
+      [78, 79, 78, 78, 79, 84, 78, 79, 78, 78]
+    ],
+    "drawing": [
+      "shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow",
+      "shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow shadow",
+      "shadow mplsPier mplsGlove mplsGlove mplsPier mplsTruss mplsArchLeft mplsArchRight marqueeARENAA marqueeARENAB marqueeARENAC marqueeARENAD mplsArchLeft mplsArchRight mplsPier mplsTruss mplsArchLeft mplsArchRight mplsPier shadow",
+      "shadow mplsTruss mplsLocker mplsLocker displayclock mplsAmp oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard mplsTruss shadow",
+      "shadow mplsPier oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin mplsPier shadow",
+      "shadow mplsPier oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard mplsPier shadow",
+      "shadow mplsPier oakBoard oakJoin oakBoard oakJoin mplsRingside mplsRingside mplsRingside mplsRingside mplsRingside mplsRingside mplsRingside mplsRingside oakBoard oakJoin oakBoard oakJoin mplsPier shadow",
+      "shadow mplsTruss oakJoin oakBoard oakJoin oakBoard mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet oakJoin oakBoard oakJoin oakBoard mplsTruss shadow",
+      "shadow mplsPier casecupA casecupB oakBoard oakJoin mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet oakBoard oakJoin casegearA casegearB mplsPier shadow",
+      "shadow mplsPier casecupC casecupD oakJoin oakBoard mplsLine mplsLine mplsLine mplsSpotLeft mplsSpotRight mplsLine mplsLine mplsLine oakJoin oakBoard casegearC casegearD mplsPier shadow",
+      "shadow mplsPier mplsGlove mplsGlove oakBoard oakJoin mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet oakBoard oakJoin displaybottle displaybottle mplsPier shadow",
+      "shadow mplsPier sideboard sideboard oakJoin oakBoard mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet mplsCarpet oakJoin oakBoard mplsLocker mplsLocker mplsPier shadow",
+      "shadow mplsTruss oakBoard oakJoin oakBoard oakJoin mplsRingside mplsRingside mplsRingside mplsRingside mplsRingside mplsRingside mplsRingside mplsRingside oakBoard oakJoin oakBoard oakJoin mplsTruss shadow",
+      "shadow mplsPier oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard mplsPier shadow",
+      "shadow shadow shadow shadow shadow shadow shadow mplsAmp mplsBunting mplsPanel oakBoard oakJoin mplsBunting mplsGlove mplsAmp shadow shadow shadow shadow shadow",
+      "shadow shadow shadow shadow shadow shadow shadow mplsPanel mplsPanel mplsPanel cranberryExitL cranberryExitR mplsPanel mplsPanel mplsPanel shadow shadow shadow shadow shadow"
+    ]
+  },
+  "MnMinneapolisBoatHouse": {
+    "bank": "mn_home_house_minneapolisboathouse",
+    "palette": "mplsLakes",
+    "blocks": [
+      [4, 30, 5, 29, 5, 29],
+      [15, 66, 68, 68, 1, 2],
+      [66, 15, 68, 68, 12, 13],
+      [6, 11, 68, 68, 68, 7]
+    ],
+    "drawing": [
+      "mplsPier canoeRackLeft canoeRackRight chart mplsFanlight mplsSash mplsTruss mplsPier mplsMill mplsFalls mplsArch mplsSkyline",
+      "nets sideboard screen oakShadeJoin oakShade oakShadeJoin oakShade receiver oakShade oakShadeJoin oakShade receiver",
+      "oakWestShade oakShadeJoin oakShade oakJoin oakBoard oakJoin oakBoard oakShadeJoin oakBoard oakJoin oakBoard oakEastShade",
+      "oakWest selvedge4x1LA wovenboat4A wovenboat4B selvedge4x1RA oakBoard oakJoin oakBoard oakJoin leftBenchboat rightBenchpaddle oakEast",
+      "oakWest selvedge4x1LB wovenboat4C wovenboat4D selvedge4x1RB oakJoin oakBoard oakJoin oakBoard leftAprongear rightApronmallet oakEast",
+      "oakWest oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakShadeJoin oakShade oakEast",
+      "displayboots oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard displayreel",
+      "nets joistsSE cranberryExitL cranberryExitR joistsSW joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW travelChest"
+    ]
+  },
+  "MnMinneapolisBookbinder": {
+    "bank": "mn_home_house_minneapolisbookbinder",
+    "palette": "mplsCedar",
+    "blocks": [
+      [4, 30, 5, 26],
+      [65, 15, 45, 66],
+      [67, 68, 69, 70],
+      [6, 11, 71, 7]
+    ],
+    "drawing": [
+      "mplsPier mplsShears mplsPrint chart mplsSash mplsFanlight mplsTruss mplsPier",
+      "books galleryhymnals screen herringboneShade herringboneShade herringboneShade books mixedBooks",
+      "mplsPressHead displaythread wovenstack3A wovenstack3B displaystack paper displayquill mplsBook",
+      "mplsPressBed spools wovenstack3C wovenstack3D herringboneShade herringboneShade mixedBooks ledger",
+      "herringboneWest herringboneShade herringbone herringbone herringbone herringbone leftBenchbook rightBenchthread",
+      "herringboneWest herringbone herringbone herringbone herringbone herringbone leftApronquill rightAproncloth",
+      "mplsParcel herringbone herringbone herringbone herringbone herringbone herringboneShade potagave",
+      "travelChest hallRail cranberryExitL cranberryExitR hallRail hallRail hallRail galleryhymnals"
+    ]
+  },
+  "MnMinneapolisBridgeHome": {
+    "bank": "mn_home_traditional_house_minneapolisbridgehome",
+    "palette": "mplsLakes",
+    "installed": [
+      [19, 1, 8, 41],
+      [4, 27, 28, 64],
+      [65, 24, 25, 66],
+      [5, 6, 7, 42]
+    ],
+    "blocks": [
+      [19, 1, 8, 41, 9, 9],
+      [4, 27, 28, 64, 11, 10],
+      [65, 24, 25, 66, 4, 4],
+      [5, 6, 7, 42, 10, 11]
+    ],
+    "drawing": [
+      "railClockLeft railClockRight mplsMill mplsFalls mplsArch mplsSkyline kitchenNW kitchenNE mplsPier mplsFanlight mplsFanlight mplsPier",
+      "pitcher mixedBooks receiver oakShadeJoin oakShade oakShadeJoin kitchenSW kitchenSE mplsTruss sideboard books mplsEndTable",
+      "oakWestShade oakShadeJoin oakShade oakJoin oakBoard oakJoin oakShade oakShadeJoin pillow oakShadeJoin oakShade displayclock",
+      "oakWest oakBoard oakJoin leftBenchclock rightBenchgear oakBoard oakJoin oakBoard bedSpread4 oakBoard oakJoin mixedBooks",
+      "oakWest oakJoin oakBoard leftApronmap rightApronbox oakJoin oakBoard oakJoin oakShade oakJoin oakBoard oakEastShade",
+      "oakWest woventrain4A woventrain4B oakShadeJoin oakShade oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakEast",
+      "oakWest woventrain4C woventrain4D oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard displayboat displaymap oakEast",
+      "oakWestCorner joistsSE joistsSW indigoExitL indigoExitR joistsSE joistsSW joistsSE joistsSW sideboard ledger oakEastCorner"
+    ]
+  },
+  "MnMinneapolisCedarHome": {
+    "bank": "mn_home_traditional_house_minneapoliscedarhome",
+    "palette": "mplsCedar",
+    "installed": [
+      [19, 1, 8, 41],
+      [4, 27, 28, 64],
+      [65, 24, 25, 66],
+      [5, 6, 7, 42]
+    ],
+    "blocks": [
+      [19, 1, 8, 41, 9, 3],
+      [4, 4, 4, 64, 4, 10],
+      [65, 24, 25, 66, 4, 10],
+      [5, 6, 7, 42, 4, 4]
+    ],
+    "drawing": [
+      "displaykettle mplsPier mplsSash mplsSkyline mplsSash mplsPier kitchenNW kitchenNE mplsPier mplsTruss mplsFanlight mplsFanlight",
+      "pitcher mixedBooks receiver oakShadeJoin oakShade oakShadeJoin kitchenSW kitchenSE displaypie mplsEndTable oakShade oakEastShade",
+      "oakWestShade wovenfruit4A wovenfruit4B oakJoin oakBoard oakJoin oakShade oakShadeJoin oakShade oakShadeJoin oakBoard pillow",
+      "oakWest wovenfruit4C wovenfruit4D oakBoard oakJoin oakBoard oakJoin oakBoard wovenpine2A wovenpine2B oakJoin bedSpread3",
+      "oakWest oakJoin oakBoard displaypie displaymug oakJoin oakBoard oakJoin wovenpine2C wovenpine2D oakBoard displayrose",
+      "oakWest oakBoard oakJoin oakShadeJoin oakShade oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin travelChest",
+      "oakWest oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakEastShade",
+      "oakWestCorner joistsSE joistsSW spruceExitL spruceExitR joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW oakEastCorner"
+    ]
+  },
+  "MnMinneapolisCommunityKitchen": {
+    "bank": "mn_home_game_corner_minneapoliscommunitykitchen",
+    "palette": "mplsCedar",
+    "installed": [
+      [2, 64, 65, 19],
+      [42, 21, 6, 22],
+      [1, 25, 66, 23],
+      [67, 12, 68, 69]
+    ],
+    "blocks": [
+      [2, 64, 65, 19, 11, 11],
+      [42, 21, 6, 22, 29, 30],
+      [1, 25, 66, 23, 1, 1],
+      [67, 12, 68, 69, 1, 1]
+    ],
+    "drawing": [
+      "mplsPier mplsMill mplsTower mplsSkyline mplsSash mplsTruss mplsFlour mplsPier mplsKettleLeft mplsKettleRight mplsArchLeft mplsArchRight",
+      "oakWestShade oakShadeJoin oakShade oakShadeJoin oakShade oakShadeJoin counter oakShadeJoin mplsIron mplsIron displaybread flourBin",
+      "displayfruit oakJoin kitchenNW kitchenNE oakBoard oakJoin displaybread oakJoin oakShade leftBenchbowl rightBenchteapot oakEastShade",
+      "pickles oakBoard kitchenSW kitchenSE oakJoin oakBoard mplsService oakBoard oakJoin leftApronbread rightApronbowl oakEast",
+      "oakWestShade oakJoin oakShade oakShadeJoin oakBoard oakJoin displaybowl oakJoin oakBoard oakShadeJoin oakShade oakEast",
+      "oakWest oakBoard oakJoin oakBoard oakJoin oakBoard counter counter wovenbowl3A wovenbowl3B oakJoin oakEast",
+      "displaybowl oakJoin oakBoard oakJoin oakBoard oakJoin oakShade oakShadeJoin wovenbowl3C wovenbowl3D oakBoard oakEast",
+      "flourBin joistsSE cranberryExitL cranberryExitR joistsSW joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW oakEastCorner"
+    ]
+  },
+  "MnMinneapolisCommunityLibrary": {
+    "bank": "mn_home_traditional_house_minneapoliscommunitylibrary",
+    "palette": "mplsLakes",
+    "blocks": [
+      [2, 8, 20, 64, 65, 26],
+      [66, 32, 67, 14, 68, 69],
+      [70, 32, 71, 72, 73, 74],
+      [75, 14, 21, 17, 76, 77],
+      [78, 79, 33, 34, 80, 81]
+    ],
+    "drawing": [
+      "mplsPier mplsPrint mplsTruss mplsMill mplsFalls mplsArch mplsSkyline mplsPier mplsFanlight mplsFanlight displaybook mplsPier",
+      "galleryhymnals mixedBooks oakShade oakShadeJoin oakShade oakShadeJoin oakShade oakShadeJoin oakShade oakShadeJoin mixedBooks ledger",
+      "souvenirShelf paper oakBoard oakJoin displaymap mixedBooks oakBoard wovenbook4A wovenbook4B oakJoin souvenirShelf mixedBooks",
+      "books displaymap oakJoin oakBoard books ledger oakJoin wovenbook4C wovenbook4D oakBoard books ledger",
+      "souvenirShelf mixedBooks oakBoard oakJoin mixedBooks paper oakBoard oakJoin oakBoard oakJoin displayquill paper",
+      "books ledger oakJoin oakBoard books mixedBooks oakJoin oakBoard oakJoin oakBoard displayhouse mixedBooks",
+      "mixedBooks paper oakBoard oakJoin oakShade readingLedgerL readingLedgerR oakJoin oakBoard oakJoin souvenirShelf paper",
+      "books mixedBooks oakJoin oakBoard oakJoin oakShadeJoin oakShade oakBoard oakJoin oakBoard books displayleaf",
+      "oakWestShade oakShadeJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakShade oakEastShade",
+      "oakWestCorner joistsSE joistsSW joistsSE joistsSW indigoExitL indigoExitR joistsSE joistsSW joistsSE joistsSW oakEastCorner"
+    ]
+  },
+  "MnMinneapolisCooperativeFlat": {
+    "bank": "mn_home_house_minneapoliscooperativeflat",
+    "palette": "mplsGarden",
+    "installed": [
+      [4, 30, 5, 29, 4],
+      [15, 1, 2, 68, 7],
+      [66, 12, 13, 68, 7],
+      [6, 11, 68, 15, 68]
+    ],
+    "blocks": [
+      [4, 30, 5, 29, 4, 10, 10],
+      [15, 1, 2, 68, 7, 6, 7],
+      [66, 12, 13, 68, 7, 15, 15],
+      [15, 11, 68, 15, 68, 15, 7]
+    ],
+    "drawing": [
+      "mplsPier mplsMailbox mplsKeys chart mplsSash mplsTower mplsSash mplsSash mplsPier mplsPier mplsCrewLeft mplsCrewRight mplsSash mplsPier",
+      "paper sideboard screen oakShadeJoin oakShade oakShadeJoin oakShade receiver mplsEndTable pickles displaykettle mplsEndTable displaybook books",
+      "oakWestShade oakShadeJoin oakShade oakJoin oakBoard oakJoin oakBoard oakShadeJoin oakShade pillow mplsEndTable oakShadeJoin oakShade displaylamp",
+      "oakWest oakBoard oakJoin leftBenchpie rightBenchbread oakBoard oakJoin oakBoard oakJoin bedSpread3 sideboard oakBoard oakJoin mixedBooks",
+      "oakWest oakJoin oakBoard leftApronfruit rightAproncrock oakJoin oakBoard oakJoin oakBoard displaycloth oakShade oakJoin oakBoard oakEastShade",
+      "oakWest oakBoard oakJoin oakShadeJoin oakShade oakBoard wovencup4A wovencup4B oakJoin travelChest oakJoin oakBoard oakJoin oakEast",
+      "oakWest oakJoin oakBoard oakJoin oakBoard oakJoin wovencup4C wovencup4D oakBoard oakShadeJoin oakBoard oakJoin oakBoard pillow",
+      "oakWestCorner joistsSE indigoExitL indigoExitR joistsSW joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW bedSpread4"
+    ]
+  },
+  "MnMinneapolisCornerHome": {
+    "bank": "mn_home_game_corner_minneapoliscornerhome",
+    "palette": "mplsCedar",
+    "blocks": [
+      [14, 43, 64, 28, 2, 47, 48, 19, 4, 65],
+      [9, 66, 67, 27, 1, 68, 69, 20, 39, 70],
+      [71, 72, 73, 8, 74, 75, 76, 77, 78, 79],
+      [42, 80, 5, 7, 6, 5, 81, 82, 83, 84],
+      [42, 85, 5, 86, 6, 5, 87, 88, 89, 90],
+      [42, 91, 5, 11, 6, 5, 92, 93, 94, 95],
+      [96, 12, 97, 98, 99, 100, 101, 102, 103, 104]
+    ],
+    "drawing": [
+      "mplsPier mplsCrown mplsArchLeft mplsArchRight mplsSkyline mplsTower mplsPier mplsTruss marqueeCORNERA marqueeCORNERB marqueeCORNERC marqueeCORNERD mplsTruss mplsPier mplsArch mplsSkyline mplsArchLeft mplsArchRight mplsCrown mplsPier",
+      "mplsLocker travelChest paversShade mplsLocker ledger mplsLocker paversShade receiver paversShade paversLight paversLight sideboard sideboard paversShade counter hallmorningLightSW hallmorningLightSE paversShade paversShade galleryEastShade",
+      "galleryWestShade paversShade pavers paversShade paversShade paversShade pavers counter paversEdge pavers pavers paversShade paversShade pavers counter paversEdge pavers pavers pavers galleryEast",
+      "counter displaybell counter mplsService counter counter displaycup counter paversEdge pavers pavers pavers pavers pavers displaycup counter displayprize counter mplsCrown counter",
+      "galleryWestShade paversShade paversShade paversShade paversShade paversShade paversShade paversShade pavers pavers pavers pavers pavers pavers paversShade paversShade paversShade paversShade paversShade galleryEastShade",
+      "galleryWest pavers pavers pavers pavers pavers counter counter paversEdge pavers pavers pavers counter counter paversEdge pavers pavers pavers counter counter",
+      "potdaisy paversEdge pavers pavers pavers cranberryRunner slotFace0 slotFace1 cranberryRunner pavers pavers cranberryRunner slotFace0 cardFace1 indigoRunner pavers pavers indigoRunner cardFace0 cardFace1",
+      "sideboard paversEdge pavers pavers pavers cranberryRunner slotFace1 slotFace2 cranberryRunner pavers pavers cranberryRunner slotFace1 cardFace2 indigoRunner pavers pavers indigoRunner cardFace1 cardFace2",
+      "potdaisy paversEdge pavers pavers pavers cranberryRunner slotFace2 slotFace0 cranberryRunner pavers pavers cranberryRunner slotFace2 cardFace0 indigoRunner pavers pavers indigoRunner cardFace2 cardFace0",
+      "sideboard paversEdge pavers pavers pavers cranberryRunner slotFace0 slotFace1 cranberryRunner pavers pavers cranberryRunner slotFace0 cardFace1 indigoRunner pavers pavers indigoRunner cardFace0 cardFace1",
+      "potdaisy paversEdge pavers pavers pavers cranberryRunner slotFace1 slotFace2 cranberryRunner pavers pavers cranberryRunner slotFace1 cardFace2 indigoRunner pavers pavers indigoRunner cardFace1 cardFace2",
+      "sideboard paversEdge pavers pavers pavers cranberryRunner slotFace2 slotFace0 cranberryRunner pavers pavers cranberryRunner slotFace2 cardFace0 indigoRunner pavers pavers indigoRunner cardFace2 cardFace0",
+      "galleryWestShade pavers pavers pavers pavers pavers paversShade paversShade pavers pavers pavers pavers paversShade paversShade pavers pavers pavers pavers paversShade galleryEastShade",
+      "galleryWestCorner hallRail indigoExitL indigoExitR hallRail hallRail hallRail hallRail hallRail hallRail hallRail hallRail hallRail hallRail hallRail hallRail hallRail hallRail hallRail galleryEastCorner"
+    ]
+  },
+  "MnMinneapolisCouriersDesk": {
+    "bank": "mn_home_house_minneapoliscouriersdesk",
+    "palette": "mplsCedar",
+    "blocks": [
+      [4, 30, 5, 29, 4, 4],
+      [15, 1, 2, 68, 1, 2],
+      [66, 12, 13, 68, 12, 13],
+      [6, 11, 68, 68, 68, 7]
+    ],
+    "drawing": [
+      "mplsPier mplsBike mplsMailbox chart mplsSash mplsFanlight mplsPier mplsTruss mplsMailbox mplsMailbox mplsKeys mplsPier",
+      "books sideboard screen oakShadeJoin oakShade oakShadeJoin oakShade receiver paper ledger mplsParcel mplsParcel",
+      "oakWestShade oakShadeJoin oakShade oakJoin oakBoard oakJoin wovenletters3A wovenletters3B oakShade oakShadeJoin oakShade oakEastShade",
+      "oakWest oakBoard oakJoin leftBenchlog rightBenchstamp oakBoard wovenletters3C wovenletters3D oakJoin mplsParcel mplsParcel oakEast",
+      "oakWest oakJoin oakBoard mplsDeskLeft mplsDeskRight oakJoin oakBoard oakJoin oakBoard displayletters displaystamp oakEast",
+      "oakWest oakBoard oakJoin oakShadeJoin oakShade oakBoard oakJoin oakBoard oakJoin oakShadeJoin oakShade oakEast",
+      "displayclock oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard mplsParcel",
+      "travelChest joistsSE cranberryExitL cranberryExitR joistsSW joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW sideboard"
+    ]
+  },
+  "MnMinneapolisDispatcherHouse": {
+    "bank": "mn_home_traditional_house_minneapolisdispatcherhouse",
+    "palette": "mplsMill",
+    "installed": [
+      [2, 8, 20, 64, 26],
+      [27, 28, 32, 65, 66],
+      [24, 25, 67, 68, 69],
+      [70, 71, 33, 34, 72]
+    ],
+    "blocks": [
+      [2, 8, 20, 64, 26, 9, 9],
+      [27, 28, 32, 65, 66, 11, 10],
+      [24, 25, 67, 68, 69, 4, 4],
+      [70, 71, 33, 34, 72, 4, 9]
+    ],
+    "drawing": [
+      "mplsPier mplsTower mplsMill mplsArch mplsSkyline mplsPier mplsCrewLeft mplsCrewRight railClockLeft railClockRight mplsPier mplsArchLeft mplsArchRight mplsPier",
+      "galleryhymnals mixedBooks oakShade oakShadeJoin oakShade oakShadeJoin oakShade oakShadeJoin gallerydispatch mixedBooks displayletters mplsEndTable displaylamp mixedBooks",
+      "oakWestShade oakShadeJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin displayletters galleryclockwork mplsKeys oakShadeJoin oakShade displaybook",
+      "oakWest leftBenchtrain rightBenchticket selvedge3x1LA wovenletters3A wovenletters3B selvedge3x1RA oakBoard ledger books travelChest oakBoard oakJoin travelChest",
+      "oakWest leftApronlog rightApronstamp selvedge3x1LB wovenletters3C wovenletters3D selvedge3x1RB oakJoin oakShade oakShadeJoin oakShade oakJoin oakBoard oakEastShade",
+      "oakWest oakShadeJoin oakShade oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakEast",
+      "oakWest oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin mplsHeadboardLeft mplsHeadboardRight",
+      "oakWestCorner joistsSE joistsSW joistsSE joistsSW flaxExitL flaxExitR joistsSE joistsSW joistsSE joistsSW joistsSE mplsQuiltLeft mplsQuiltRight"
+    ]
+  },
+  "MnMinneapolisFieldClub": {
+    "bank": "mn_home_traditional_house_minneapolisfieldclub",
+    "palette": "mplsGarden",
+    "blocks": [
+      [2, 8, 20, 64, 65, 26],
+      [27, 28, 32, 32, 32, 66],
+      [24, 25, 67, 68, 32, 69],
+      [70, 32, 32, 32, 32, 71],
+      [72, 73, 33, 34, 74, 75]
+    ],
+    "drawing": [
+      "mplsPier displayowl mplsPier mplsFanlight mplsFanlight mplsTruss mplsPier mplsSash mplsSash mplsPier displaycamera mplsPier",
+      "displaycamera mixedBooks herringboneShade herringboneShade herringboneShade herringboneShade herringboneShade herringboneShade herringboneShade herringboneShade mixedBooks books",
+      "herringboneWest herringboneShade herringbone herringbone herringbone herringbone herringbone herringbone herringbone herringbone displaytent displayboots",
+      "herringboneWest leftBenchleaf rightBenchglass herringbone herringbone herringbone herringbone herringbone herringbone herringbone books travelChest",
+      "herringboneWest leftApronbook rightAproncamera herringbone herringbone herringbone herringbone herringbone herringbone herringbone herringboneShade herringboneEast",
+      "herringboneWest herringboneShade herringboneShade herringbone herringbone herringbone herringbone herringbone herringbone herringbone herringbone herringboneEast",
+      "herringboneWest herringbone herringbone herringbone herringbone selvedge5x1LA wovenowl5A wovenowl5B selvedge5x1RA herringbone herringbone herringboneEast",
+      "herringboneWest herringbone herringbone herringbone herringbone selvedge5x1LB wovenowl5C wovenowl5D selvedge5x1RB herringbone herringbone herringboneEast",
+      "herringboneWest herringbone herringbone herringbone herringbone herringbone herringbone herringbone herringbone herringbone herringbone herringboneEast",
+      "galleryWestCorner hallRail hallRail hallRail hallRail flaxExitL flaxExitR hallRail hallRail hallRail hallRail galleryEastCorner"
+    ]
+  },
+  "MnMinneapolisFoundryMuseum": {
+    "bank": "facility",
+    "palette": "mplsFoundry",
+    "installed": [
+      [101, 102, 103, 104],
+      [8, 105, 105, 25],
+      [105, 40, 41, 6],
+      [106, 107, 105, 108]
+    ],
+    "blocks": [
+      [101, 102, 103, 104, 2, 1, 2],
+      [8, 105, 105, 7, 3, 3, 2],
+      [105, 40, 41, 6, 2, 3, 3],
+      [106, 107, 105, 108, 3, 3, 2]
+    ],
+    "drawing": [
+      ". . . . . . . . mplsTruss mplsArchLeft mplsArchRight mplsPier mplsMill mplsTower",
+      ". . mplsStone . mplsStone mplsStone workRailLeft workRailRight displaygear displaymallet mplsStone mplsStone mplsCrewLeft mplsCrewRight",
+      ". . mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsTracks mplsTracks mplsTracks mplsTracks casetrainA casetrainB",
+      "mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone casetrainC casetrainD",
+      "mplsStone mplsStone . . . . . . mplsLatheLeft mplsLatheRight mplsStone mplsStone mplsStone mplsStone",
+      "mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone . . mplsIron mplsIron mplsStone mplsStone mplsStone mplsStone",
+      ". mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone . mplsStone mplsStone mplsStone mplsStone caseboatA caseboatB",
+      ". mplsStone . . mplsStone mplsStone mplsStone . hallRail hallRail hallRail hallRail caseboatC caseboatD"
+    ]
+  },
+  "MnMinneapolisGardenFlat": {
+    "bank": "mn_home_house_minneapolisgardenflat",
+    "palette": "mplsGarden",
+    "installed": [
+      [14, 50, 22, 65],
+      [48, 15, 66, 47],
+      [44, 46, 45, 7],
+      [6, 11, 67, 68]
+    ],
+    "blocks": [
+      [14, 50, 22, 65],
+      [48, 15, 66, 7],
+      [6, 46, 45, 7],
+      [6, 11, 67, 68]
+    ],
+    "drawing": [
+      "mplsMailbox chart mplsKeys mplsSash mplsSkyline mplsSash mplsPier mplsSash",
+      "oakWestShade oakShadeJoin troughpotrose troughpotiris oakShade oakShadeJoin displaykettle pickles",
+      "mplsEndTable oakJoin wovenrose2A wovenrose2B oakBoard oakJoin oakShade stove",
+      "travelChest oakBoard wovenrose2C wovenrose2D oakJoin oakBoard oakJoin flourBin",
+      "pillow oakJoin oakBoard oakJoin displaypie displaymug oakBoard displaybread",
+      "bedSpread2 oakBoard oakJoin oakBoard oakShade oakShadeJoin oakJoin sideboard",
+      "potleaf oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard potrose",
+      "sideboard joistsSE spruceExitL spruceExitR joistsSW joistsSE joistsSW travelChest"
+    ]
+  },
+  "MnMinneapolisGardenShop": {
+    "bank": "mn_shop_minneapolisgardenshop",
+    "palette": "mplsGarden",
+    "installed": [
+      [66, 67, 68, 69, 70, 71],
+      [43, 34, 43, 72, 43, 43],
+      [73, 41, 74, 43, 75, 76],
+      [43, 43, 43, 42, 43, 77]
+    ],
+    "blocks": [
+      [66, 67, 68, 69, 70, 71, 28, 28, 28],
+      [43, 34, 43, 43, 43, 43, 43, 43, 43],
+      [73, 41, 74, 43, 75, 43, 28, 43, 76],
+      [43, 43, 43, 42, 43, 43, 43, 43, 77]
+    ],
+    "drawing": [
+      "mplsTruss mplsSash mplsSash mplsTruss . . . . . . . . mplsTruss mplsSash mplsSash mplsSash mplsSash mplsTruss",
+      "potrose mplsVine . potleaf troughpotleaf troughpotdaisy mplsVine mplsVine troughpotiris potrose troughpotleaf troughpotagave potrose troughpotleaf troughpotdaisy troughpotiris potleaf potrose",
+      ". . . . . . mplsDrainWest mplsDrainEast . . . . . . . . . .",
+      ". . . . . . mplsDrainWest mplsDrainEast . . . . . . . . . .",
+      ". . . . mplsBlooms mplsBlooms mplsDrainWest mplsDrainEast mplsFern mplsFern . . mplsBlooms mplsFern . . . displayspade",
+      "mplsPlanterLeft mplsPlanterRight . . mplsPotStand mplsPotEnd mplsDrainWest mplsDrainEast mplsPotStand mplsPotEnd . . mplsPotStand mplsPotEnd . . . displaykettle",
+      ". . . . . . mplsDrainWest mplsDrainEast . . . . . . . . . potiris",
+      ". . . . . . . . . . . . . . . . . potrose"
+    ]
+  },
+  "MnMinneapolisGardenersHome": {
+    "bank": "mn_home_house_minneapolisgardenershome",
+    "palette": "mplsLakes",
+    "installed": [
+      [14, 50, 22, 65],
+      [48, 15, 66, 47],
+      [44, 46, 45, 7],
+      [6, 11, 67, 68]
+    ],
+    "blocks": [
+      [14, 50, 22, 65, 10, 10],
+      [48, 15, 66, 7, 15, 7],
+      [6, 46, 45, 15, 15, 7],
+      [6, 11, 67, 68, 15, 15]
+    ],
+    "drawing": [
+      "displayrose chart mplsPier mplsSash mplsSash mplsPier displayleaf mplsSash kitchenNW kitchenNE mplsFanlight mplsPier",
+      "oakWestShade oakShadeJoin potdaisy displaysprouts oakShade oakShadeJoin displaykettle pickles kitchenSW kitchenSE mplsEndTable books",
+      "potdaisy oakJoin oakShade oakShadeJoin oakBoard oakJoin oakShade potrose oakShade oakShadeJoin oakShade pillow",
+      "potleaf oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin troughpotiris wovensprouts2A wovensprouts2B oakJoin bedSpread4",
+      "displayboots oakJoin oakBoard oakJoin galleryorchidShelf displayspade oakBoard oakShadeJoin wovensprouts2C wovensprouts2D oakBoard displaybook",
+      "sideboard oakBoard oakJoin oakBoard oakShade oakShadeJoin oakJoin oakBoard oakJoin oakBoard oakJoin mixedBooks",
+      "pillow oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard potleaf oakBoard oakJoin oakBoard oakEastShade",
+      "bedSpread3 joistsSE flaxExitL flaxExitR joistsSW joistsSE joistsSW travelChest joistsSW joistsSE joistsSW oakEastCorner"
+    ]
+  },
+  "MnMinneapolisGrainExchange": {
+    "bank": "mn_home_traditional_house_minneapolisgrainexchange",
+    "palette": "mplsMill",
+    "installed": [
+      [2, 8, 20, 64, 26],
+      [27, 28, 32, 65, 66],
+      [24, 25, 67, 68, 69],
+      [70, 71, 33, 34, 72]
+    ],
+    "blocks": [
+      [2, 8, 20, 64, 26, 9, 3, 9],
+      [27, 28, 32, 65, 66, 4, 4, 9],
+      [24, 25, 67, 68, 69, 10, 11, 4],
+      [70, 71, 33, 34, 72, 4, 4, 9]
+    ],
+    "drawing": [
+      "mplsPier mplsMill mplsTower mplsFalls mplsArch mplsSkyline mplsPier mplsTruss mplsQuoteUp mplsQuoteDown mplsPier mplsPier mplsArchLeft mplsArchRight mplsPier mplsTruss",
+      "galleryhymnals mixedBooks paversShade paversShade paversShade paversShade paversShade paversShade ledger books displaylog displayclock paversShade paversShade displaywheat displaywheat",
+      "paversWest paversShade selvedge5x1LA wovenwheat5A wovenwheat5B selvedge5x1RA pavers pavers mplsFlour displaywheat paversShade paversShade pavers pavers mplsModelLeft mplsModelRight",
+      "paversWest leftBenchwheat selvedge5x1LB wovenwheat5C wovenwheat5D selvedge5x1RB pavers pavers ledger mixedBooks pavers pavers pavers pavers ledger mplsBook",
+      "paversWest leftApronlog rightApronstamp pavers pavers pavers pavers pavers paversShade paversShade pavers leftBenchlog rightBenchquill pavers paversShade paversEast",
+      "paversWest paversShade paversShade pavers pavers pavers pavers pavers pavers pavers pavers leftApronstamp rightApronbook pavers pavers paversEast",
+      "paversWest pavers pavers pavers pavers pavers pavers pavers pavers pavers pavers paversShade paversShade pavers mplsFlour mplsFlour",
+      "galleryWestCorner hallRail hallRail hallRail hallRail flaxExitL flaxExitR hallRail hallRail hallRail hallRail hallRail hallRail hallRail flourBin flourBin"
+    ]
+  },
+  "MnMinneapolisGreenhouse": {
+    "bank": "mn_home_house_minneapolisgreenhouse",
+    "palette": "mplsGarden",
+    "installed": [
+      [14, 50, 22, 65],
+      [48, 15, 66, 47],
+      [44, 46, 45, 7],
+      [6, 11, 67, 68]
+    ],
+    "blocks": [
+      [14, 50, 22, 65, 10, 3],
+      [48, 15, 66, 47, 15, 7],
+      [44, 46, 45, 7, 7, 6],
+      [6, 11, 67, 15, 15, 15]
+    ],
+    "drawing": [
+      "mplsPier chart mplsTruss mplsSash mplsSash mplsSkyline mplsTruss mplsSash mplsFanlight mplsFanlight mplsSash mplsSash",
+      "paversWest paversShade troughpotagave troughpotleaf paversShade paversShade displaysprouts potiris displaykettle displaysprouts paversShade paversEast",
+      "potleaf pavers paversShade paversShade pavers pavers potleaf displaysprouts paversShade paversShade pavers potiris",
+      "potiris pavers pavers pavers pavers pavers paversShade potiris pavers pavers pavers potleaf",
+      "potrose displayspade pavers pavers troughpotrose troughpotleaf pavers displayspade pavers troughpotrose troughpotiris paversEast",
+      "troughpotrose sideboard pavers pavers paversShade paversShade pavers sideboard pavers troughpotdaisy troughpotleaf paversEast",
+      "displayboots paversShade pavers pavers pavers pavers pavers paversShade pavers paversShade paversShade paversEast",
+      "travelChest hallRail cranberryExitL cranberryExitR hallRail hallRail hallRail hallRail hallRail hallRail hallRail galleryEastCorner"
+    ]
+  },
+  "MnMinneapolisLakeCabin": {
+    "bank": "mn_home_house_minneapolislakecabin",
+    "palette": "mplsLakes",
+    "installed": [
+      [4, 30, 5, 29],
+      [15, 66, 68, 65],
+      [66, 68, 15, 67],
+      [6, 11, 68, 7]
+    ],
+    "blocks": [
+      [4, 30, 5, 29, 10, 3],
+      [15, 66, 68, 65, 6, 7],
+      [66, 68, 15, 67, 15, 15],
+      [6, 11, 68, 7, 15, 15]
+    ],
+    "drawing": [
+      "mplsPier canoeRackLeft canoeRackRight chart lakeView4x1A lakeView4x1B lakeView4x1C lakeView4x1D mplsPier mplsSash mplsSash mplsPier",
+      "ledger sideboard screen oakShadeJoin oakShade oakShadeJoin oakShade receiver displayteapot sideboard oakShade oakEastShade",
+      "oakWestShade oakShadeJoin selvedge4x1LA wovenloon4A wovenloon4B selvedge4x1RA oakBoard oakShadeJoin pillow oakShadeJoin oakBoard displaylamp",
+      "oakWest oakBoard selvedge4x1LB wovenloon4C wovenloon4D selvedge4x1RB oakJoin oakBoard bedSpread4 oakBoard oakJoin mixedBooks",
+      "oakWest oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakShade oakJoin oakBoard oakEastShade",
+      "oakWest oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakEast",
+      "displayboots oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard mplsBook oakBoard oakJoin oakBoard oakEast",
+      "travelChest joistsSE indigoExitL indigoExitR joistsSW joistsSE joistsSW ledger joistsSW joistsSE joistsSW oakEastCorner"
+    ]
+  },
+  "MnMinneapolisMillForemanHome": {
+    "bank": "mn_home_house_minneapolismillforemanhome",
+    "palette": "mplsMill",
+    "installed": [
+      [4, 30, 5, 29, 4],
+      [15, 1, 2, 68, 65],
+      [66, 68, 68, 15, 67],
+      [6, 11, 68, 68, 7]
+    ],
+    "blocks": [
+      [4, 30, 5, 29, 4, 10, 10, 10],
+      [15, 1, 2, 68, 65, 6, 15, 10],
+      [66, 68, 68, 15, 67, 15, 15, 7],
+      [6, 11, 68, 68, 7, 10, 15, 10]
+    ],
+    "drawing": [
+      "mplsPier mplsPrint displayclock chart mplsTower mplsMill mplsFalls mplsArch mplsPier mplsTruss mplsTruss mplsArchLeft mplsArchRight mplsPier mplsFanlight mplsPier",
+      "ledger sideboard screen oakShadeJoin oakShade oakShadeJoin oakShade receiver folio books displaywheat mplsEndTable displayclock books mplsEndTable displaylamp",
+      "oakWestShade oakShadeJoin oakShade oakJoin oakBoard oakJoin oakBoard oakShadeJoin oakShade oakShadeJoin mplsKeys oakShadeJoin oakShade oakShadeJoin mplsHeadboardLeft mplsHeadboardRight",
+      "oakWest oakBoard oakJoin displayclock mplsBook oakBoard oakJoin oakBoard oakJoin oakBoard sideboard wovenwheat3A wovenwheat3B oakBoard mplsQuiltLeft mplsQuiltRight",
+      "oakWest wovengear3A wovengear3B oakShadeJoin oakShade oakJoin oakBoard oakJoin oakBoard oakJoin oakShade wovenwheat3C wovenwheat3D oakJoin oakShade displaybook",
+      "oakWest wovengear3C wovengear3D oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin mixedBooks",
+      "displayhouse oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard mixedBooks kitchenNW kitchenNE oakBoard oakJoin pillow displaylamp",
+      "travelChest joistsSE cranberryExitL cranberryExitR joistsSW joistsSE joistsSW joistsSE joistsSW displaylamp kitchenSW kitchenSE joistsSW joistsSE bedSpread4 travelChest"
+    ]
+  },
+  "MnMinneapolisMillWorkersHouse": {
+    "bank": "mn_home_house_minneapolismillworkershouse",
+    "palette": "mplsMill",
+    "installed": [
+      [4, 30, 5, 29, 4, 4],
+      [15, 66, 68, 68, 15, 7],
+      [66, 68, 68, 68, 1, 2],
+      [6, 11, 68, 68, 12, 13]
+    ],
+    "blocks": [
+      [4, 30, 5, 29, 4, 4, 10, 3],
+      [15, 66, 68, 68, 15, 7, 6, 7],
+      [66, 68, 68, 68, 1, 2, 15, 15],
+      [6, 11, 68, 68, 12, 13, 15, 15]
+    ],
+    "drawing": [
+      "mplsPier mplsKeys mplsBike chart mplsArchLeft mplsArchRight mplsPier mplsTruss mplsCrewLeft mplsCrewRight mplsKettleLeft mplsKettleRight mplsPier mplsPier mplsArchLeft mplsArchRight",
+      "ledger sideboard screen oakShadeJoin oakShade oakShadeJoin oakShade receiver flourBin pickles mplsIron mplsIron displayclock mplsEndTable oakShade oakEastShade",
+      "oakWestShade oakShadeJoin selvedge5x1LA wovenbread5A wovenbread5B selvedge5x1RA oakBoard oakShadeJoin oakShade oakShadeJoin oakShade mplsLocker pillow oakShadeJoin oakBoard pillow",
+      "oakWest oakBoard selvedge5x1LB wovenbread5C wovenbread5D selvedge5x1RB oakJoin oakBoard oakJoin oakBoard oakJoin travelChest bedSpread3 oakBoard oakJoin bedSpread4",
+      "oakWest oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakShadeJoin oakShade oakJoin oakBoard oakEastShade",
+      "oakWest oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin leftBenchwheat rightBenchbread oakBoard wovenmitten3A wovenmitten3B oakJoin oakEast",
+      "displaykettle oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard leftApronmug rightApronmug oakJoin wovenmitten3C wovenmitten3D oakBoard oakEast",
+      "travelChest joistsSE flaxExitL flaxExitR joistsSW joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW oakEastCorner"
+    ]
+  },
+  "MnMinneapolisMusicRoom": {
+    "bank": "mn_home_traditional_house_minneapolismusicroom",
+    "palette": "mplsCedar",
+    "installed": [
+      [45, 64, 65, 66, 67, 68],
+      [44, 69, 70, 71, 72, 73],
+      [46, 48, 48, 48, 48, 47],
+      [16, 74, 21, 17, 14, 75],
+      [16, 76, 4, 4, 14, 77],
+      [16, 78, 4, 4, 14, 79],
+      [5, 42, 6, 7, 43, 80]
+    ],
+    "blocks": [
+      [45, 64, 65, 66, 67, 68],
+      [4, 69, 70, 71, 72, 4],
+      [46, 48, 48, 48, 48, 47],
+      [16, 74, 21, 17, 14, 75],
+      [16, 76, 4, 4, 14, 77],
+      [16, 78, 4, 4, 14, 79],
+      [5, 42, 6, 7, 43, 80]
+    ],
+    "drawing": [
+      "mplsAmp mplsArchLeft mplsArchRight mplsNote marqueeMUSICA marqueeMUSICB marqueeMUSICC marqueeMUSICD mplsNote mplsArchLeft mplsArchRight mplsAmp",
+      "oakWestShade oakShadeJoin oakShade oakShadeJoin selvedge3x1LA wovenbell3A wovenbell3B selvedge3x1RA oakShade oakShadeJoin oakShade oakEastShade",
+      "oakWest oakJoin oakBoard oakJoin selvedge3x1LB wovenbell3C wovenbell3D selvedge3x1RB oakBoard oakJoin oakBoard oakEast",
+      "oakWest oakBoard apron apron apron apron apron apron apron apron oakJoin oakEast",
+      "mplsBunting oakJoin mplsAmp mplsBunting keys keys keys keys mplsBunting mplsAmp oakBoard mplsBunting",
+      "oakWestShade oakBoard oakShade oakShadeJoin oakShade oakShadeJoin oakShade oakShadeJoin oakShade oakShadeJoin oakJoin oakEastShade",
+      "oakWest oakJoin oakBoard oakJoin oakBoard mplsBook mplsService oakJoin oakBoard oakJoin oakBoard oakEast",
+      "oakWest oakBoard oakJoin oakBoard oakJoin oakShadeJoin oakShade oakBoard oakJoin oakBoard oakJoin oakEast",
+      "oakWest oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakEast",
+      "oakWest oakBoard oakJoin oakBoard selvedge7x1LA wovencup7A wovencup7B selvedge7x1RA oakJoin oakBoard oakJoin oakEast",
+      "oakWest oakJoin oakBoard oakJoin selvedge7x1LB wovencup7C wovencup7D selvedge7x1RB oakBoard oakJoin oakBoard oakEast",
+      "oakWest oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakEast",
+      "oakWest oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakEast",
+      "oakWestCorner joistsSE joistsSW joistsSE joistsSW indigoExitL indigoExitR joistsSE joistsSW joistsSE joistsSW oakEastCorner"
+    ]
+  },
+  "MnMinneapolisNortheastHome": {
+    "bank": "mn_home_house_minneapolisnortheasthome",
+    "palette": "mplsCedar",
+    "installed": [
+      [4, 30, 5, 29, 4, 4],
+      [15, 1, 2, 68, 68, 7],
+      [66, 68, 68, 68, 1, 2],
+      [6, 11, 15, 68, 12, 13]
+    ],
+    "blocks": [
+      [4, 30, 5, 29, 4, 4],
+      [15, 15, 15, 68, 68, 7],
+      [66, 68, 68, 68, 1, 2],
+      [6, 11, 15, 68, 12, 13]
+    ],
+    "drawing": [
+      "mplsPier mplsBike mplsPrint chart mplsSash mplsTower mplsSkyline mplsSash kitchenNW kitchenNE mplsPier mplsSash",
+      "books sideboard screen oakShadeJoin oakShade oakShadeJoin oakShade receiver kitchenSW kitchenSE spools mplsEndTable",
+      "oakWestShade oakShadeJoin oakShade oakJoin oakBoard oakJoin oakBoard oakShadeJoin oakShade oakShadeJoin oakShade pillow",
+      "oakWest selvedge7x1LA wovenloom7A wovenloom7B selvedge7x1RA oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin bedSpread5",
+      "oakWest selvedge7x1LB wovenloom7C wovenloom7D selvedge7x1RB oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakEastShade",
+      "oakWest oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin leftBenchlayer rightBenchteapot oakEast",
+      "displayboots oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard leftApronmug rightAproncloth oakEast",
+      "travelChest joistsSE violetExitL violetExitR joistsSW joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW oakEastCorner"
+    ]
+  },
+  "MnMinneapolisPatternStudio": {
+    "bank": "mn_home_traditional_house_minneapolispatternstudio",
+    "palette": "mplsGarden",
+    "installed": [
+      [19, 1, 8, 41],
+      [4, 27, 28, 64],
+      [65, 24, 25, 66],
+      [5, 6, 7, 42]
+    ],
+    "blocks": [
+      [19, 1, 8, 41, 9, 9],
+      [4, 27, 28, 64, 4, 4],
+      [65, 4, 4, 66, 10, 11],
+      [5, 6, 7, 42, 4, 4]
+    ],
+    "drawing": [
+      "mplsPier mplsShears displaythread mplsSash mplsTower mplsFanlight displayloom mplsTruss mplsFanlight mplsFanlight mplsPier mplsPier",
+      "pitcher mixedBooks receiver oakShadeJoin oakShade oakShadeJoin loom spools spools displaythread displaycloth sideboard",
+      "oakWestShade oakShadeJoin oakShade oakJoin oakBoard oakJoin oakShade oakShadeJoin wovencloth3A wovencloth3B oakShade oakEastShade",
+      "oakWest oakBoard oakJoin loom spools oakBoard oakJoin oakBoard wovencloth3C wovencloth3D oakJoin oakEast",
+      "oakWest oakJoin oakBoard oakShadeJoin oakShade oakJoin oakBoard oakJoin oakBoard leftBenchloom rightBenchcloth oakEast",
+      "oakWest oakBoard oakJoin oakBoard woventhread3A woventhread3B oakJoin oakBoard oakJoin leftApronthread rightAproncloth oakEast",
+      "oakWest oakJoin oakBoard oakJoin woventhread3C woventhread3D oakBoard oakJoin oakBoard oakShadeJoin oakShade oakEast",
+      "oakWestCorner joistsSE joistsSW cranberryExitL cranberryExitR joistsSE joistsSW joistsSE joistsSW joistsSE joistsSW oakEastCorner"
+    ]
+  },
+  "MnMinneapolisPrintShop": {
+    "bank": "mn_home_house_minneapolisprintshop",
+    "palette": "mplsPress",
+    "blocks": [
+      [4, 30, 28, 29],
+      [15, 65, 20, 26],
+      [66, 67, 45, 68],
+      [6, 11, 69, 7]
+    ],
+    "drawing": [
+      "mplsPier mplsPrint mplsTruss chart mplsArchLeft mplsArchRight mplsPier mplsPier",
+      "paper books screen mplsStone mplsStone keyboard mplsStone receiver",
+      "mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsRoll mplsRoll",
+      "mplsStone mplsStone mplsStone mplsStone mplsStone mplsPressHead mixedBooks ledger",
+      "mplsStone mplsStone mplsStone mplsStone mplsRoll mplsPressBed displayquill paper",
+      "mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone books books",
+      "mplsParcel mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone potagave",
+      "travelChest hallRail cranberryExitL cranberryExitR hallRail hallRail hallRail sideboard"
+    ]
+  },
+  "MnMinneapolisRiverFamilyHome": {
+    "bank": "mn_home_house_minneapolisriverfamilyhome",
+    "palette": "mplsLakes",
+    "installed": [
+      [4, 30, 5, 29, 5, 29],
+      [15, 1, 2, 68, 68, 65],
+      [66, 12, 13, 15, 68, 67],
+      [6, 11, 68, 68, 6, 7]
+    ],
+    "blocks": [
+      [4, 30, 5, 29, 5, 29, 10, 10],
+      [15, 1, 2, 68, 68, 65, 15, 15],
+      [66, 12, 13, 15, 68, 67, 15, 7],
+      [6, 11, 68, 68, 6, 7, 15, 7]
+    ],
+    "drawing": [
+      "mplsPier mplsPrint displaypaddle chart riverView4x1A riverView4x1B riverView4x1C riverView4x1D mplsMill mplsFalls mplsArch mplsSkyline mplsArchLeft mplsArchRight mplsSash mplsPier",
+      "folio sideboard screen oakShadeJoin oakShade oakShadeJoin oakShade receiver oakShade oakShadeJoin oakShade receiver displaykettle pickles mixedBooks mplsEndTable",
+      "oakWestShade oakShadeJoin oakShade oakJoin oakBoard oakJoin selvedge2x1LA wovenboat2A wovenboat2B selvedge2x1RA oakBoard oakShadeJoin oakShade oakShadeJoin oakShade oakEastShade",
+      "oakWest oakBoard oakJoin leftBenchboat rightBenchpaddle oakBoard selvedge2x1LB wovenboat2C wovenboat2D selvedge2x1RB oakJoin oakBoard oakJoin oakBoard oakJoin oakEast",
+      "oakWest oakJoin oakBoard leftAprongear rightApronmallet oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin wovenpaddle4A wovenpaddle4B oakBoard pillow",
+      "oakWest oakBoard oakJoin oakShadeJoin oakShade oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard wovenpaddle4C wovenpaddle4D oakJoin bedSpread5",
+      "displayloon oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin displaylamp oakJoin oakBoard pillow oakBoard oakJoin oakBoard displaybook",
+      "travelChest joistsSE spruceExitL spruceExitR joistsSW joistsSE joistsSW joistsSE travelChest joistsSE joistsSW bedSpread2 joistsSW joistsSE joistsSW sideboard"
+    ]
+  },
+  "MnMinneapolisRiverInn": {
+    "bank": "mn_mill_inn",
+    "palette": "mplsCedar",
+    "installed": [
+      [65, 66, 67, 41],
+      [68, 69, 70, 71],
+      [68, 72, 73, 68],
+      [5, 6, 7, 42]
+    ],
+    "blocks": [
+      [65, 66, 67, 41, 9, 9],
+      [68, 69, 70, 71, 11, 10],
+      [68, 72, 73, 68, 4, 4],
+      [5, 6, 7, 42, 4, 9]
+    ],
+    "drawing": [
+      ". . . . . . . . mplsTruss mplsArchLeft mplsArchRight mplsPier",
+      "pitcher . receiver . . . . . mplsKeys mplsEndTable displaylamp sideboard",
+      ". . . . . . . . displaycloth oakShadeJoin oakShade pillow",
+      ". . . leftBenchbook rightBenchbell . . . travelChest oakBoard oakJoin bedSpread3",
+      ". . . . . . . . oakShade oakJoin oakBoard oakEastShade",
+      ". . . . . . . . oakJoin oakBoard oakJoin oakEast",
+      ". . . . . . . . oakBoard oakJoin mplsHeadboardLeft mplsHeadboardRight",
+      ". . . . . . . . joistsSW joistsSE mplsQuiltLeft mplsQuiltRight"
+    ]
+  },
+  "MnMinneapolisRiverNaturalist": {
+    "bank": "mn_home_house_minneapolisrivernaturalist",
+    "palette": "mplsGarden",
+    "installed": [
+      [4, 30, 5, 41],
+      [15, 65, 66, 31],
+      [48, 67, 44, 49],
+      [6, 11, 68, 7]
+    ],
+    "blocks": [
+      [4, 30, 5, 41],
+      [15, 65, 66, 31],
+      [48, 67, 7, 49],
+      [6, 11, 68, 7]
+    ],
+    "drawing": [
+      "mplsPier mplsArch mplsFalls chart riverView4x1A riverView4x1B riverView4x1C riverView4x1D",
+      "paper orchidShelf screen oakShadeJoin oakShade oakShadeJoin oakShade oakEastShade",
+      "oakWestShade oakShadeJoin wovenleaf3A wovenleaf3B oakBoard oakJoin caseowlA caseowlB",
+      "oakWest oakBoard wovenleaf3C wovenleaf3D oakJoin oakBoard caseowlC caseowlD",
+      "displaycamera oakJoin oakBoard oakJoin oakBoard displaybook oakShade potleaf",
+      "mixedBooks oakBoard oakJoin oakBoard oakJoin potiris oakJoin potagave",
+      "potleaf oakJoin oakBoard oakJoin oakBoard oakShadeJoin oakBoard potleaf",
+      "travelChest joistsSE cranberryExitL cranberryExitR joistsSW joistsSE joistsSW sideboard"
+    ]
+  },
+  "MnMinneapolisSouthMarket": {
+    "bank": "mn_shop_minneapolissouthmarket",
+    "palette": "mplsCedar",
+    "installed": [
+      [66, 67, 68, 69, 70, 71],
+      [43, 34, 43, 72, 43, 43],
+      [73, 41, 74, 43, 75, 76],
+      [43, 43, 43, 42, 43, 77]
+    ],
+    "blocks": [
+      [66, 67, 68, 69, 70, 71, 28, 28],
+      [43, 34, 43, 43, 43, 43, 43, 32],
+      [73, 41, 74, 43, 76, 43, 75, 32],
+      [43, 43, 43, 42, 43, 43, 28, 77]
+    ],
+    "drawing": [
+      "mplsPier mplsFanlight mplsFanlight mplsPier . . . . . . . . mplsPier mplsFanlight mplsFanlight mplsPier",
+      "displaybread displaypie . pickles mplsProduceLeft mplsProduceRight mplsSquash mplsBeets mplsProduceLeft mplsProduceRight displaybread displaypie displayfruit pickles displaysprouts displaykettle",
+      ". . . . . . . . . . . . . . oakShade potleaf",
+      ". . . . . . . . . . . . . . oakBoard displayfruit",
+      ". . . . mplsOrchard mplsGreens . . . mplsBarrow . . displaybread displaypie oakBoard displaysprouts",
+      "mplsProduceLeft mplsProduceRight . . mplsSquash mplsBeets . . . mplsRolls . . sideboard pickles oakJoin pickles",
+      ". . . . . . . . . . . . mplsKettleLeft mplsKettleRight . displaykettle",
+      ". . . . . . . . . . . . mplsIron mplsIron . stove"
+    ]
+  },
+  "MnMinneapolisSupplyCoop": {
+    "bank": "mn_shop_minneapolissupplycoop",
+    "palette": "mplsMill",
+    "installed": [
+      [66, 67, 68, 69, 70, 71],
+      [43, 34, 43, 72, 43, 43],
+      [73, 41, 74, 43, 75, 76],
+      [43, 43, 43, 42, 43, 77]
+    ],
+    "blocks": [
+      [66, 67, 68, 69, 70, 71, 28, 28],
+      [43, 34, 43, 43, 43, 43, 43, 43],
+      [73, 41, 3, 43, 75, 76, 43, 74],
+      [43, 43, 43, 42, 43, 77, 43, 43]
+    ],
+    "drawing": [
+      "mplsPier mplsTruss mplsArchLeft mplsArchRight . . . . mplsTruss mplsArchLeft mplsArchRight mplsTruss mplsPier mplsArchLeft mplsArchRight mplsPier",
+      "mplsGrain mplsSack . mplsScoop mplsHopper mplsHopper mplsHopper mplsHopper mplsScoop mplsGrain mplsSack mplsScoop mplsLocker mplsLocker mplsParcel mplsParcel",
+      ". . . . . . . . . . . . . . . .",
+      ". . . . . . . . . . . . . . . .",
+      ". . . . mplsSack mplsGrain . . mplsWeighNW mplsWeighNE . mplsSack . . mplsLatheLeft mplsLatheRight",
+      "mplsSack mplsGrain . . mplsBulkMat mplsBulkMat . . mplsWeighSW mplsWeighSE . mplsGrain . . mplsIron mplsIron",
+      ". . . . . . . . . . . mplsSack . . . .",
+      ". . . . . . . . . . . mplsSack . . . ."
+    ]
+  },
+  "MnMinneapolisToolFlat": {
+    "bank": "mn_home_house_minneapolistoolflat",
+    "palette": "mplsMill",
+    "installed": [
+      [4, 30, 5, 29, 4],
+      [15, 66, 68, 68, 7],
+      [66, 12, 13, 15, 7],
+      [6, 11, 68, 68, 7]
+    ],
+    "blocks": [
+      [4, 30, 5, 29, 4, 10, 3],
+      [15, 66, 68, 68, 7, 15, 7],
+      [66, 12, 13, 15, 15, 15, 15],
+      [6, 11, 68, 68, 15, 10, 15]
+    ],
+    "drawing": [
+      "mplsPier mplsMailbox mplsKeys chart mplsSkyline mplsArch mplsMill mplsBike mplsPier mplsTruss kitchenNW kitchenNE mplsArchLeft mplsArchRight",
+      "ledger sideboard screen oakShadeJoin oakShade oakShadeJoin oakShade receiver ledger sideboard kitchenSW kitchenSE oakShade oakEastShade",
+      "oakWestShade oakShadeJoin oakShade oakJoin oakBoard wovenmallet3A wovenmallet3B oakShadeJoin oakShade planes oakShade oakShadeJoin oakBoard pillow",
+      "oakWest oakBoard oakJoin oakBoard oakJoin wovenmallet3C wovenmallet3D oakBoard oakJoin spools oakJoin oakBoard oakJoin bedSpread5",
+      "oakWest oakJoin oakBoard toolsTable planes oakJoin oakBoard oakJoin oakBoard oakShadeJoin oakBoard oakJoin oakBoard oakEastShade",
+      "oakWest oakBoard oakJoin oakShadeJoin oakShade oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakEast",
+      "displayboots oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin oakBoard oakJoin displayboots mplsEndTable oakBoard oakEast",
+      "travelChest joistsSE indigoExitL indigoExitR joistsSW joistsSE joistsSW joistsSE joistsSW joistsSE travelChest sideboard joistsSW oakEastCorner"
+    ]
+  },
+  "MnMinneapolisToolWorkshop": {
+    "bank": "mn_home_house_minneapolistoolworkshop",
+    "palette": "mplsFoundry",
+    "blocks": [
+      [4, 30, 5, 29, 4, 4, 4, 4],
+      [15, 66, 68, 68, 1, 2, 1, 2],
+      [66, 15, 68, 68, 12, 13, 12, 13],
+      [6, 11, 68, 68, 68, 68, 68, 7]
+    ],
+    "drawing": [
+      "mplsPier mplsBike displaygear chart mplsArchLeft mplsArchRight mplsPier mplsTruss mplsPier displaygear displaymallet mplsTruss mplsArchLeft mplsArchRight mplsPier displayclock",
+      "ledger sideboard screen mplsStone mplsStone mplsStone mplsStone receiver workRailLeft workRailRight planes toolsTable mplsLocker mplsLocker planes toolsTable",
+      "mplsStone mplsStone wovengear3A wovengear3B mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone",
+      "mplsStone mplsStone wovengear3C wovengear3D mplsStone mplsStone mplsStone mplsStone mplsStone leftBenchmallet rightBenchspade mplsStone mplsStone mplsLatheLeft mplsLatheRight mplsStone",
+      "mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone leftAprongear rightApronbox mplsStone mplsStone mplsIron mplsIron mplsStone",
+      "mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsTracks mplsTracks mplsTracks mplsTracks mplsTracks mplsTracks mplsTracks mplsTracks mplsTracks mplsTracks",
+      "displayjar mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone mplsStone displayboots",
+      "travelChest hallRail spruceExitL spruceExitR hallRail hallRail hallRail hallRail hallRail hallRail hallRail hallRail hallRail hallRail hallRail travelChest"
+    ]
+  }
+}

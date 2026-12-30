@@ -307,6 +307,14 @@ impl PublicRoom {
         }
         if !self.stock.is_empty() {
             shop::furnish(art, width, blocks, layout, &mut cells, self.side_counter)?;
+            if let Some(finish) = &self.floor_palette {
+                let palette = art.palettes.get(finish)?;
+                for cell in cells.iter_mut().flatten() {
+                    if cell.name.starts_with("storeOak") {
+                        cell.palette = palette;
+                    }
+                }
+            }
         }
         if width == 5 && tileset.starts_with("mn_clinic_") {
             art.clinic_lobby(blocks, &mut cells)?;
@@ -343,7 +351,13 @@ pub fn resolve(
         "MnMinneapolisMillPokecenter1F" => "MnMinneapolisPokecenter1F",
         other => other,
     };
-    let mut interior = if super::headquarters(map) {
+    let mut interior = if let Some(plan) = art.minneapolis.get(map)
+        && plan.fits(tileset, width, blocks)
+    {
+        let foyer = art.public.get(map)
+            .and_then(|room| room.project(art, tileset, width, blocks, layout));
+        plan.project(art, map, foyer)
+    } else if super::headquarters(map) {
         super::hq::project(art, map, tileset, width, blocks)
     } else if let Some(room) = art.rooms.get(map) {
         super::homes::project(art, room, map, tileset, width, blocks)?.map(|(room, _)| room)
@@ -529,7 +543,7 @@ mod tests {
                         "moved home fixture in {name} at {x},{y}"
                     );
                 } else if cell.name.starts_with("porcelain")
-                    || cell.palette == &art.palettes["shopFloor"]
+                    || cell.name.starts_with("storeOak")
                 {
                     // Floor can run under actors and passive arrival markers.
                     assert_eq!(
@@ -540,6 +554,7 @@ mod tests {
                 } else if !matches!(
                     name.as_str(),
                     "MnWinonaHome1F" | "MnWinonaHome2F" | "MnR01Farmhouse"
+                        | "MnMinneapolisRiverInn" | "MnMinneapolisFoundryMuseum"
                 ) {
                     if tileset.starts_with("mn_shop_") {
                         let collision = &data.tilesets[tileset].collision[&format!("{id:02x}")];
