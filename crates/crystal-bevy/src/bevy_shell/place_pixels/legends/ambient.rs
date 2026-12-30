@@ -50,14 +50,7 @@ impl Coverage {
         };
         match source.map.map_name.as_str() {
             "MnDevilsKettle" => add(Kind::Falls, &[(160, 129), (256, 129)]),
-            "MnTallTaleTrail" => {
-                add(
-                    Kind::Glint(0x9dfbff),
-                    &[(219, 252), (271, 149), (250, 69), (116, 246), (188, 261)],
-                );
-                add(Kind::Glint(0xffdf75), &[(254, 197), (332, 205)]);
-                add(Kind::Leaves, &[(488, 144)]);
-            }
+            "MnCedarHollow" => add(Kind::Leaves, &[(161, 78), (227, 108)]),
             "MnStillrootGrove" => {
                 add(
                     Kind::Glint(0x98fffa),

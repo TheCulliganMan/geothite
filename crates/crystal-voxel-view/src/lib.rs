@@ -2411,6 +2411,10 @@ fn voxel_clear_color(frame: &VisualWorldFrame) -> Color {
         .map(|tile| tile.source.tileset_id.as_ref());
     if tileset.is_some_and(|tileset| interior::open_air_roof(&frame.map_id, tileset)) {
         Color::srgb(0.72, 0.83, 0.78)
+    } else if interior::timber_room(frame) {
+        // One continuous dusk-colored surround, even above the horizon of
+        // the cutaway when looking across a room at eye level.
+        Color::srgb(0.105, 0.091, 0.155)
     } else if tileset == Some("game_corner") {
         // The casino wall backs onto unlit interior void, not an outdoor
         // horizon. This also matches the black source course above the wall.
@@ -3017,6 +3021,7 @@ fn apply_built_terrain(
         material.extension.water_mask = water_mask;
         material.extension.water_shore = water_shore;
         material.extension.water_bounds = water_surface::bounds(frame);
+        material.extension.headwater = mesh::baptism_reach(frame);
         material.extension.water_style = water_surface::style(frame);
         material.extension.water_phase = Vec4::ZERO;
         material.extension.water_motion.y = material.extension.water_motion.x;
@@ -3672,6 +3677,9 @@ struct VoxelSurface {
     clock_hands: Vec4,
     #[uniform(100)]
     beacon: Vec4,
+    /// Winding channel in source coordinates. Width zero leaves lake motion alone.
+    #[uniform(100)]
+    headwater: Vec4,
     #[uniform(111)]
     grass_rustle: grass_rustle::GrassUniform,
     // CPU-only constructor proof; no new GPU uniform/binding. Current opacity

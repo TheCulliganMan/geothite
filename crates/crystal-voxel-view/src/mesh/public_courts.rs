@@ -16,6 +16,8 @@ pub(super) const FLOOR: &str = "northstar/public-court";
 
 #[derive(Clone, Copy)]
 enum Surface {
+    Capitol,
+    Planter,
     Exchange,
     Cedar,
     GateRunner,
@@ -32,7 +34,7 @@ fn cell(frame: &VisualWorldFrame, tile: &VisualTile, index: usize) -> Option<Cel
         return None;
     }
     let a = &tile.source;
-    if !matches!(a.metatile_id, 1 | 6 | 0x0b | 0x0e | 0x55 | 0x88 | 0xbb) {
+    if !matches!(a.metatile_id, 1 | 6 | 0x0b | 0x0e | 0x13 | 0x55 | 0x88 | 0xbb) {
         return None;
     }
     let map = frame.scenery_map_at(tile.column, tile.row);
@@ -58,9 +60,23 @@ fn cell(frame: &VisualWorldFrame, tile: &VisualTile, index: usize) -> Option<Cel
     let (finish, glyph) = match (map, bank, x, z, a.metatile_id) {
         // Only the active half of each side door. The passive arrival strip
         // keeps its own trail surface, including the seam along the lake.
+        ("MnMaraisCedarApproach", "mn_mothlight_exterior", 38..=39, 28..=31, 0x0e)
+        | ("MnMaraisCedarApproach", "mn_mothlight_exterior", 48..=49, 28..=31, 0x0b) => {
+            (Surface::GateRunner, 0x12)
+        }
         ("MnLakeItasca", "mn_headwaters" | "johto", 86..=87, 48..=51, 0x0e)
         | ("MnR14C00R00", "mn_itasca_thaw" | "johto", 8..=9, 84..=87, 0x0b) => {
             (Surface::GateRunner, 0x40)
+        }
+        ("MnStPaul", "kanto" | "kanto_glacier_rail", 64..=87, 24..=27 | 32..=35, 0x55) => {
+            (Surface::Capitol, 0x5b)
+        }
+        ("MnStPaul", "kanto" | "kanto_glacier_rail", 64..=87, 24..=27 | 32..=35, 1) => {
+            (Surface::Capitol, if matches!(phase, 4 | 14) { 0x39 } else { 0x23 })
+        }
+        ("MnStPaul", "kanto" | "kanto_glacier_rail", 64..=87, 28..=31, 0x13) => {
+            let tile = 0x2a + (phase % 2) + 0x10 * (phase / 4 % 2);
+            (Surface::Planter, tile as u16)
         }
         ("MnStPaul", "kanto" | "kanto_glacier_rail", 60..=79, 80..=83, 0x55) => {
             (Surface::Exchange, 0x5b)
@@ -116,9 +132,13 @@ pub(super) fn append(
         let bounds = grid.bounds(index % grid.width, index / grid.width).into();
         let base = mesh.footing_heights[index];
         match finish {
+            Surface::Capitol => super::capitol_mall::landing(&mut mesh.solid, bounds, base, point, snow),
+            Surface::Planter => super::capitol_mall::bed(&mut mesh.solid, bounds, base, point, snow),
             Surface::Exchange => exchange(&mut mesh.solid, bounds, base, point, snow),
             Surface::Cedar => marais_boardwalk::cell(&mut mesh.solid, bounds, base, point, snow),
-            Surface::GateRunner => runner(&mut mesh.solid, bounds, base, point, snow),
+            Surface::GateRunner => runner(
+                &mut mesh.solid, bounds, base, point, snow, owner == "MnMaraisCedarApproach",
+            ),
         }
         mesh.authored_cells[index] = Some(FLOOR);
         claimed[index] = true;
@@ -134,6 +154,7 @@ fn runner(
     base: f32,
     at: IVec2,
     snow: bool,
+    cedar_gate: bool,
 ) {
     let across = at.x.rem_euclid(2);
     let lane = at.y.rem_euclid(4);
@@ -156,15 +177,15 @@ fn runner(
     let pine = [0.034, 0.134, 0.128, 1.];
     let ochre = [0.85, 0.46, 0.105, 1.];
     let linen = [0.97, 0.828, 0.545, 1.];
-    let dye = [0.41, 0.066, 0.043, 1.];
+    let dye = if cedar_gate { [0.023, 0.238, 0.244, 1.] } else { [0.41, 0.066, 0.043, 1.] };
     let hem = if snow { [0.55, 0.61, 0.63, 1.] } else { [0.15, 0.065, 0.042, 1.] };
     // Each course shares the exact outline of the next one. The runner
     // replaces the old floor face, so feet and snow keep the same height.
     let mut inner = [[0., 0.]; 3];
     for (edge, corner, tint) in [
-        (0.26, 0.14, ochre),
-        (0.68, 0.22, linen),
-        (0.80, 0.31, pine),
+        (0.26, 0.14, if cedar_gate { dye } else { ochre }),
+        (0.68, 0.22, if cedar_gate { ochre } else { linen }),
+        (0.80, 0.31, if cedar_gate { linen } else { pine }),
         (0.85, 0.85, dye),
         (0.89, 0.89, ochre),
         (0.97, 0.97, pine),

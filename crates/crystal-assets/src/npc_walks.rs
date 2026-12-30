@@ -116,7 +116,6 @@ const DEPARTURES: [Departure; 8] = [
 ];
 
 const REED: &str = "MN_ARC_SP_REED";
-const KEEPER: &str = "MN_TALE_BUNJANT";
 
 impl GameDataSet {
     /// Adds walking programs to otherwise instantaneous NPC scene changes.
@@ -132,9 +131,6 @@ impl GameDataSet {
         }
         if let Some(room) = self.maps.get_mut("MnStPaulUnionDepot") {
             depot_arrival(room, &mut self.map_scripts)?;
-        }
-        if let Some(room) = self.maps.get_mut("MnTallTaleTrail") {
-            keeper_visits_log(room, &mut self.map_scripts)?;
         }
         Ok(())
     }
@@ -268,61 +264,6 @@ fn depot_arrival(room: &mut MapModule, scripts: &mut BTreeMap<String, Value>) ->
             (
                 "MnDepotReedEnters".into(),
                 steps(&[(Up, 4), (Right, 5), (Up, 2)]),
-            ),
-        ],
-    )
-}
-
-fn keeper_visits_log(room: &mut MapModule, scripts: &mut BTreeMap<String, Value>) -> Result<()> {
-    const ARRIVE: &str = "MnTaleKeeperAtLog";
-    const LEAVE: &str = "MnTaleKeeperReturnsToCamp";
-    if !starts_at(room, KEEPER, (30, 8))
-        || room.scripts.contains_key("MnTaleFromCamp")
-        || room.scripts.contains_key("MnTaleToCamp")
-        || room.scripts.get(ARRIVE)
-            != Some(&json!([
-                {"command":"moveobject","args":[KEEPER,"29","15"]},
-                {"command":"appear","args":[KEEPER]},
-                {"command":"turnobject","args":[KEEPER,"DOWN"]},
-                {"command":"end","args":[]}
-            ]))
-        || room.scripts.get(LEAVE)
-            != Some(&json!([
-                {"command":"disappear","args":[KEEPER]},
-                {"command":"moveobject","args":[KEEPER,"30","8"]},
-                {"command":"end","args":[]}
-            ]))
-    {
-        return Ok(());
-    }
-    install(
-        room,
-        scripts,
-        [
-            (
-                ARRIVE.into(),
-                json!([
-                    {"command":"appear","args":[KEEPER]},
-                    {"command":"applymovement","args":[KEEPER,"MnTaleFromCamp"]},
-                    {"command":"end","args":[]}
-                ]),
-            ),
-            (
-                LEAVE.into(),
-                json!([
-                    {"command":"applymovement","args":[KEEPER,"MnTaleToCamp"]},
-                    {"command":"writeobjectxy","args":[KEEPER]},
-                    {"command":"disappear","args":[KEEPER]},
-                    {"command":"end","args":[]}
-                ]),
-            ),
-            (
-                "MnTaleFromCamp".into(),
-                steps(&[(Down, 1), (Left, 1), (Down, 6)]),
-            ),
-            (
-                "MnTaleToCamp".into(),
-                steps(&[(Up, 6), (Right, 1), (Up, 1)]),
             ),
         ],
     )

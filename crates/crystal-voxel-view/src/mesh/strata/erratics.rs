@@ -77,7 +77,7 @@ pub(super) fn place(
     };
     // Leave room for the rotated body and lean even at its widest
     // point. Burial hides the underside on the slight grade of the walk.
-    let material = if ravine {
+    let material = if ravine || map == "MnFieldMargin" {
         Habitat::Bluffs
     } else if mapped && area == Habitat::Superior {
         Habitat::Superior

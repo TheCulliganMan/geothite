@@ -1,4 +1,4 @@
-//! Painted wooden pond yachts. Model units are source pixels, with the
+//! Painted wooden boats. Model units are source pixels, with the
 //! waterline at y=0, bow toward positive X and the mast at x=1.
 
 use std::f32::consts::PI;
@@ -18,7 +18,8 @@ const LAGOON: Paint = [0.009, 0.51, 0.47, 1.];
 const BLUE: Paint = [0.029, 0.255, 0.91, 1.];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Yacht {
+pub(super) enum Hull {
+    Canoe,
     Sunfish,
     Cutter,
     Catboat,
@@ -36,10 +37,19 @@ fn panel(mesh: &mut SurfaceMeshData, points: [Vec3; 4], color: Paint) {
     mesh.indices.extend([i, i + 1, i + 2, i, i + 2, i + 3]);
 }
 
-impl Yacht {
+impl Hull {
+    pub(super) const ALL: [Self; 5] = [
+        Self::Canoe,
+        Self::Catboat,
+        Self::Sloop,
+        Self::Cutter,
+        Self::Sunfish,
+    ];
+
     pub(super) fn model(self) -> SurfaceMeshData {
         let mut mesh = SurfaceMeshData::default();
         let (paint, trim, beam, mast, rake) = match self {
+            Self::Canoe => return crate::new_bark_actors::canoe::moored(),
             Self::Sunfish => (HONEY, CHERRY, 2.3, 11.8, 0.55),
             Self::Cutter => (CHERRY, BLUE, 2.7, 13.8, 0.19),
             Self::Catboat => (LAGOON, HONEY, 3.1, 11.2, 0.43),
@@ -154,7 +164,7 @@ impl Yacht {
 }
 
 // Broken arcs leave the water and its actual reflection visible through
-// the wake. The wake remains level even when the yacht heels.
+// the wake. The wake remains level even when the hull heels.
 pub(super) fn wake() -> SurfaceMeshData {
     let mut mesh = SurfaceMeshData::default();
     for side in [-1., 1.] {

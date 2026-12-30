@@ -147,6 +147,7 @@ enum Landscape {
     Town(Swatches),
     Country(Swatches),
     PrairieForest,
+    BoundaryWaters,
     Preserve,
 }
 
@@ -259,7 +260,7 @@ impl Landscape {
                 RIVER,
                 mix(FERN, HEATH, 0.42),
             ),
-            "MnMississippiLowerWoods" | "MnMississippiUpstreamWoods" => (
+            "MnMississippiLowerWoods" | "MnMississippiUpstreamWoods" | "MnWillowInlet" => (
                 [0.127, 0.357, 0.165],
                 [0.545, 0.414, 0.232],
                 RIVER,
@@ -311,7 +312,9 @@ impl Landscape {
                 SEDGE,
             ),
             "MnBoundarySafari" => return Self::Preserve,
-            "MnLayeredFen" => return Self::Country(REEDS),
+            "MnLayeredFen" | "MnRootHollow" => return Self::Country(REEDS),
+            "MnBlueClayHollow" => (PINE, [0.321, 0.29, 0.232], LAKE, BLUEGRASS),
+            "MnCedarHollow" => (PINE, [0.467, 0.297, 0.156], RIVER, HEATH),
             "MnStaplesRailJunction" => (PINE, [0.57, 0.443, 0.351], RIVER, HEATH),
             _ => return Self::Country(PORTAGE),
         };
@@ -327,6 +330,22 @@ impl Landscape {
         match self {
             Self::Town(habitat) | Self::Country(habitat) => habitat,
             Self::PrairieForest => PORTAGE.blend(ROUTE19_MEADOW, habitat::prairie_weight([x, z])),
+            Self::BoundaryWaters => {
+                let [rock, marsh] = habitat::boundary_waters([x, z]);
+                let duff = Swatches {
+                    lawn: [0.113, 0.252, 0.102],
+                    path: [0.471, 0.322, 0.182],
+                    water: [0.027, 0.192, 0.223],
+                    tips: [0.67, 0.88, 0.37],
+                };
+                let ridge = Swatches {
+                    lawn: [0.168, 0.296, 0.151],
+                    path: [0.475, 0.409, 0.354],
+                    tips: HEATH,
+                    ..duff
+                };
+                duff.blend(ridge, rock).blend(REEDS, marsh * 0.74)
+            }
             Self::Preserve => {
                 let area = Preserve::at([x, z]);
                 let pines = PORTAGE.blend(
@@ -356,6 +375,7 @@ impl Palette {
         match self.landscape {
             Landscape::PrairieForest => Some(Habitat::oak_openings(self.coordinates(local))),
             Landscape::Preserve => Some(Habitat::preserve(self.coordinates(local))),
+            Landscape::BoundaryWaters => Some(Habitat::at("MnBoundaryWaters", local)),
             Landscape::Town(_) | Landscape::Country(_) => self.habitat,
         }
     }
@@ -380,6 +400,8 @@ impl Palette {
                 _ => Gravel,
             };
             (Landscape::route(region), paving)
+        } else if map == "MnBoundaryWaters" {
+            (Landscape::BoundaryWaters, Gravel)
         } else {
             let (lawn, path, water, paving) = match map {
                 "NewBarkTown" => (
@@ -410,7 +432,6 @@ impl Palette {
                 "MnBemidji" | "MnGrandRapids" => (PINE, [0.519, 0.339, 0.233], LAKE, Brick),
                 "MnInternationalFalls" | "MnEly" => (PINE, [0.475, 0.532, 0.583], LAKE, Granite),
                 "MnLeechLake" => ([0.233, 0.423, 0.157], [0.736, 0.616, 0.392], LAKE, Gravel),
-                "MnBoundaryWaters" => (PINE, [0.602, 0.473, 0.304], LAKE, Gravel),
                 _ => return None,
             };
             (

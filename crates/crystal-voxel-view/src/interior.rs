@@ -5,7 +5,7 @@
 //! rise in another.  The low relief retains Crystal's compact top-down rooms
 //! while giving desks, beds, shelves, appliances, and displays a visible lip.
 
-use crystal_render_api::VisualTileSource;
+use crystal_render_api::{VisualTileSource, VisualWorldFrame};
 
 use crate::profile::{CellShape, GROUND_HEIGHT, SolidKind};
 
@@ -174,6 +174,18 @@ pub(crate) fn trainer_house_b1f_stair_shape(
         west_height,
         east_height,
     })
+}
+
+/// Enclosed Minnesota homes and shops use a room-specific atlas. The padding
+/// around a small room is a flat map border, never a continuation of its floor.
+pub(crate) fn timber_room(frame: &VisualWorldFrame) -> bool {
+    frame.map_id.starts_with("Mn")
+        && frame.source_map_size_core_tiles.is_some()
+        && !crate::minnesota::outdoors(&frame.map_id)
+        && frame.tiles.iter().any(|tile| {
+            let bank = tile.source.tileset_id.as_ref();
+            bank.starts_with("mn_home_") || bank.starts_with("mn_shop_")
+        })
 }
 
 /// Tilesets whose maps are authored as enclosed rooms. Their northern map

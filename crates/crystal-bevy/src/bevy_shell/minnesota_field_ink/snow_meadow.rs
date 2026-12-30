@@ -15,14 +15,15 @@ pub(super) struct Chart {
     pub(super) region: Region,
     pub(super) seed: u32,
 }
-// Exact composed native section offsets and dimensions from the verified
-// a6703662 outdoor Guide, not camera-relative connection coordinates. Every
-// route chunk shares its owning view's world phase. A resized/unknown source
-// is safely omitted until its authenticated chart is refreshed.
+// Composed section offsets and dimensions from the outdoor Guide. The
+// four woodland clearings use their authored 12 × 11 plots. Register the
+// south step at (12, 19) against the parent trail's north opening so snow
+// and shade continue through the passage. Offsets use half-steps.
 #[rustfmt::skip]
 const CHARTS:&[(&str,[u16;2],[i32;2],Region,u32)]=&[
     ("MnBemidji", [24,24], [0,0], Region::Pine, 0xb9df0e3b),
     ("MnBemidjiNorthwoods", [8,14], [0,0], Region::Pine, 0x642f80f9),
+    ("MnBlueClayHollow", [12,11], [20,-30], Region::Pine, 0x68cbf365),
     ("MnBoundarySafariC00R00", [32,24], [0,0], Region::Pine, 0xb71f9f16),
     ("MnBoundarySafariC00R01", [32,24], [0,96], Region::Pine, 0xb71f9f16),
     ("MnBoundarySafariC00R02", [32,8], [0,192], Region::Pine, 0xb71f9f16),
@@ -31,6 +32,7 @@ const CHARTS:&[(&str,[u16;2],[i32;2],Region,u32)]=&[
     ("MnBoundarySafariC01R02", [32,8], [128,192], Region::Pine, 0xb71f9f16),
     ("MnBoundaryWaters", [64,24], [0,0], Region::Pine, 0x74d06d8e),
     ("MnBrainerd", [32,24], [0,0], Region::Pine, 0x63e3f6fc),
+    ("MnCedarHollow", [12,11], [28,-34], Region::Pine, 0x68cbf365),
     ("MnDetroitLakes", [24,18], [0,0], Region::Prairie, 0x56698855),
     ("MnDetroitLakesApproach", [24,18], [0,0], Region::Prairie, 0x88702bb4),
     ("MnDevilsKettle", [20,18], [0,0], Region::Shore, 0x61f0633e),
@@ -123,12 +125,15 @@ const CHARTS:&[(&str,[u16;2],[i32;2],Region,u32)]=&[
     ("MnR20C01R01", [32,8], [128,96], Region::Pine, 0xdfd47c43),
     ("MnRainyRiverIcefields", [32,24], [0,0], Region::Pine, 0x45e1436e),
     ("MnRochester", [20,16], [0,0], Region::Meadow, 0xc1996c74),
+    ("MnRootHollow", [12,11], [44,-34], Region::Pine, 0x1da23da2),
+    ("MnSoudan", [20,18], [-80,0], Region::Shore, 0x738873a7),
     ("MnStCloud", [24,18], [0,0], Region::Meadow, 0xce19f726),
     ("MnStPaul", [40,34], [0,0], Region::Meadow, 0x9980069b),
     ("MnStaplesRailJunction", [16,10], [0,0], Region::Meadow, 0x3d9e9eef),
     ("MnStateFairgrounds", [48,36], [0,0], Region::Meadow, 0x0756dadd),
     ("MnStillrootGrove", [16,17], [0,0], Region::Pine, 0xe50c0a9b),
     ("MnTallTaleTrail", [20,20], [0,0], Region::Pine, 0x68cbf365),
+    ("MnWillowInlet", [12,11], [156,2], Region::Meadow, 0xa9a18191),
     ("MnWinona", [16,14], [0,0], Region::Meadow, 0x893a92ff),
 ];
 pub(super) fn chart(name: &str, w: u16, h: u16) -> Option<Chart> {

@@ -29,6 +29,36 @@ pub(crate) struct BoatMeshes {
     foam: Handle<StandardMaterial>,
 }
 
+/// The same solo canoe as the rider's, empty with a paddle laid across
+/// the rails. Moorings measure in source pixels, bow towards positive X.
+pub(crate) fn moored() -> crate::mesh::SurfaceMeshData {
+    let mut hull = geometry::hull();
+    let paddle = geometry::paddle();
+    let base = hull.positions.len() as u32;
+    let shaft = Quat::from_rotation_y(-0.61)
+        * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
+    let grip = Vec3::new(0.251, 0.331, -0.403);
+    hull.positions.extend(paddle.positions.into_iter().map(|p| {
+        (grip + shaft * Vec3::from_array(p)).to_array()
+    }));
+    hull.normals.extend(paddle.normals.into_iter().map(|n| {
+        (shaft * Vec3::from_array(n)).to_array()
+    }));
+    hull.colors.extend(paddle.colors);
+    hull.uvs.extend(paddle.uvs);
+    hull.indices.extend(paddle.indices.into_iter().map(|i| base + i));
+
+    // At this scale the gunwales sit inside the pier's 48px clear patch,
+    // including movement at the full extent of the mooring.
+    for [x, y, z] in &mut hull.positions {
+        (*x, *y, *z) = (*z * 16.8, *y * 16.8, -*x * 16.8);
+    }
+    for [x, _, z] in &mut hull.normals {
+        (*x, *z) = (*z, -*x);
+    }
+    hull
+}
+
 pub(super) fn resting_stroke() -> PaddleStroke {
     PaddleStroke::sample(0., 0.)
 }

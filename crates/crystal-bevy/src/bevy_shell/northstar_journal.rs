@@ -1982,9 +1982,9 @@ mod tests {
         flags.insert("EVENT_MN_TALL_TALE_LOG_ACCOUNT_READ".into());
         assert!(card(trail, &flags).contains("ROAD WORKER"));
         flags.insert(super::legends::PAIR.into());
-        assert!(card(trail, &flags).contains("BY THE POOL"));
-        assert!(card(trail, &flags).contains("OLD CAMP"));
-        for (caught, remaining) in [("BUNJANT", "BY THE POOL"), ("BABEHEMOTH", "OLD CAMP")] {
+        assert!(card(trail, &flags).contains("UP THE BANK"));
+        assert!(card(trail, &flags).contains("BEYOND THE CAMP"));
+        for (caught, remaining) in [("BUNJANT", "UP THE BANK"), ("BABEHEMOTH", "BEYOND THE CAMP")] {
             let mut visit = flags.clone();
             visit.insert(format!("EVENT_MN_TALL_TALE_{caught}_CAUGHT"));
             let text = card(trail, &visit);

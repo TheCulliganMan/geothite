@@ -13,6 +13,8 @@ use super::r10_gallery::settle;
 use super::winona::{at, load, press, travel};
 
 const MAP: &str = "MnTallTaleTrail";
+const CLAY: &str = "MnBlueClayHollow";
+const CEDAR: &str = "MnCedarHollow";
 const OUTSIDE: &str = "MnBemidjiNorthwoods";
 const GATE: &str = "MnTallTaleForestGate";
 
@@ -209,7 +211,34 @@ fn discover(c: &mut VisibleShellController, root: &AssetRoot, r: &CrystalRuntime
     assert!(event(c, &flag("LOG_ACCOUNT_READ")));
     read(c, r, (10, 35), GameButton::Up);
     assert!(event(c, &flag("OX_REVEALED")) && event(c, &flag("CAMP_KEEPER_REVEALED")));
+    assert!(!visible(c, "BABEHEMOTH") && !visible(c, "BUNJANT"));
 }
+
+fn leave_hollow(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    let location = c.snapshot().expect("woodland location").overworld;
+    let back = match location.map_name.as_str() {
+        CLAY => (23, 7),
+        CEDAR => (26, 5),
+        MAP => return,
+        _ => panic!("unexpected location on the discovery trail"),
+    };
+    walk(c, r, (12, 18));
+    travel(c, GameButton::Down, MAP, back);
+    assert!(!visible(c, "BABEHEMOTH") && !visible(c, "BUNJANT"));
+}
+
+fn approach(c: &mut VisibleShellController, r: &CrystalRuntime, species: &str) {
+    leave_hollow(c, r);
+    let (gap, room, beside) = match species {
+        "BABEHEMOTH" => ((23, 5), CLAY, (14, 11)),
+        "BUNJANT" => ((26, 3), CEDAR, (10, 9)),
+        _ => panic!("unexpected trail encounter"),
+    };
+    walk(c, r, gap);
+    travel(c, GameButton::Up, room, (12, 17));
+    walk(c, r, beside);
+}
+
 fn encounter(c: &mut VisibleShellController, r: &CrystalRuntime, species: &str) {
     let party: Vec<_> = c
         .shell
@@ -231,12 +260,10 @@ fn encounter(c: &mut VisibleShellController, r: &CrystalRuntime, species: &str) 
                 .collect()
         },
     );
-    let (to, facing) = if species == "BABEHEMOTH" {
-        ((19, 13), GameButton::Left)
-    } else {
-        ((30, 9), GameButton::Up)
-    };
-    open(c, r, to, facing);
+    approach(c, r, species);
+    assert!(visible(c, species));
+    press(c, GameButton::Up);
+    press(c, GameButton::A);
     choice(c, true);
     for _ in 0..128 {
         if let Some(b) = c.snapshot().expect("native encounter").battle {
@@ -377,25 +404,9 @@ fn northwoods_discovery_controller_earned_local_report_capture_and_other_retry()
         assert!(!visible(&mut c, second));
         leave_trail(&mut c, &r);
         enter_trail(&mut c, &r);
-        walk(
-            &mut c,
-            &r,
-            if first == "BABEHEMOTH" {
-                (19, 13)
-            } else {
-                (30, 9)
-            },
-        );
+        approach(&mut c, &r, first);
         assert!(!visible(&mut c, first));
-        walk(
-            &mut c,
-            &r,
-            if second == "BABEHEMOTH" {
-                (19, 13)
-            } else {
-                (30, 9)
-            },
-        );
+        approach(&mut c, &r, second);
         assert!(visible(&mut c, second));
         c = continued(
             &mut c,
@@ -562,9 +573,9 @@ fn northwoods_discovery_controller_full_party_selected_box_delivery_and_continue
     assert!(c.shell.shell.session().state().storage == stored);
     leave_trail(&mut c, &r);
     enter_trail(&mut c, &r);
-    walk(&mut c, &r, (30, 9));
+    approach(&mut c, &r, "BUNJANT");
     assert!(!visible(&mut c, "BUNJANT"));
-    travel(&mut c, GameButton::Up, MAP, (30, 8));
+    travel(&mut c, GameButton::Up, CEDAR, (10, 8));
     assert!(
         c.shell.shell.session().state().storage == stored,
         "physical reentry must not duplicate capture"
@@ -824,6 +835,7 @@ fn enter_trail(c: &mut VisibleShellController, r: &CrystalRuntime) {
 }
 
 fn leave_trail(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    leave_hollow(c, r);
     walk(c, r, (3, 34));
     travel(c, GameButton::Up, GATE, (9, 4));
     walk(c, r, (1, 4));

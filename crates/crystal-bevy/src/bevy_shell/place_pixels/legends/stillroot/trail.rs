@@ -1,4 +1,4 @@
-//! Birch Bank's snowbound gate and the three marks along the grove trail.
+//! The three marks along the grove trail.
 
 use super::Art;
 
@@ -6,72 +6,17 @@ const INK: u32 = 0x172f49;
 const FROST: u32 = 0xeaffff;
 const ICE: u32 = 0x9cc6dc;
 
-pub(super) fn gate(art: &mut Art) {
-    // A dark opening behind the cross-braced timber keeps the rails legible
-    // against both the snow and the evergreen boughs of the bank.
-    art.oval(936, 349, 12, 2, 0x496887);
-    art.rect(927, 331, 18, 17, INK);
-    for x in [928, 933, 938, 943] {
-        art.rect(x, 332, 4, 15, 0x644245);
-        art.rect(x, 332, 1, 13, 0xa56741);
-        art.dot(x + 2, 346, 0xb88054);
-    }
-    for offset in 0..5 {
-        let color = [INK, 0x5bbde5, 0x287bb3, 0x21508b, INK][offset as usize];
-        art.line(928, 344 + offset, 943, 332 + offset, color);
-    }
-    for y in [332, 341] {
-        art.rect(926, y, 20, 6, INK);
-        art.rect(927, y + 1, 18, 4, 0x245792);
-        art.rect(927, y + 1, 18, 2, 0x318ed3);
-        art.rect(929, y + 1, 10, 1, 0x73d3f1);
-        for x in [929, 941] {
-            art.rect(x, y + 2, 2, 2, INK);
-            art.dot(x, y + 2, ICE);
-        }
-    }
-    art.rect(928, 330, 16, 2, ICE);
-    art.rect(928, 329, 7, 2, FROST);
-    art.rect(933, 330, 9, 1, FROST);
-    art.dot(931, 332, FROST);
-    for x in [923, 942] {
-        art.rect(x, 325, 7, 25, INK);
-        art.rect(x + 1, 326, 5, 22, 0x734143);
-        art.rect(x + 1, 328, 3, 19, 0xbe7448);
-        art.rect(x + 1, 329, 1, 9, 0xffc075);
-        art.rect(x + 3, 334, 1, 5, 0x864a3b);
-        art.dot(x + 2, 343, 0x774337);
-        for y in [331, 344] {
-            art.rect(x, y, 7, 3, INK);
-            art.rect(x + 1, y, 4, 1, 0x537490);
-            art.dot(x + 2, y + 1, ICE);
-        }
-        art.oval(x + 3, 325, 4, 4, INK);
-        art.oval(x + 3, 325, 3, 3, ICE);
-        art.oval(x + 3, 324, 3, 2, FROST);
-        art.rect(x + 1, 325, 2, 4, FROST);
-        art.oval(x + 3, 349, 3, 1, ICE);
-        art.rect(x + 1, 348, 3, 1, FROST);
-    }
-    // One brass clasp at the face of the gate.
-    art.oval(936, 340, 3, 4, INK);
-    art.oval(936, 340, 2, 3, 0xffcc56);
-    art.oval(936, 340, 1, 2, INK);
-    art.rect(932, 340, 9, 7, INK);
-    art.rect(933, 341, 7, 5, 0xc36c2e);
-    art.rect(933, 341, 6, 4, 0xffc53b);
-    art.rect(933, 341, 5, 1, 0xfff4a2);
-    art.rect(936, 343, 1, 2, INK);
-    art.dot(934, 342, FROST);
-}
-
 pub(super) fn clues(art: &mut Art) {
-    rock(art, 160, 256);
-    birch(art);
-    rock(art, 224, 320);
-    footprint(art);
-    rock(art, 320, 224);
-    moss(art);
+    use crystal_render_api::minnesota_places::stillroot::{Clue, STONES};
+
+    for (x, y, clue) in STONES {
+        rock(art, x, y);
+        match clue {
+            Clue::Timber => birch(art),
+            Clue::Cast => footprint(art),
+            Clue::Moss => moss(art),
+        }
+    }
 }
 
 fn rock(art: &mut Art, x: i32, y: i32) {

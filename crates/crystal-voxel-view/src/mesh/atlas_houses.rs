@@ -779,6 +779,11 @@ pub(super) fn cabin_lawn(
     let (west, _, north, _) = grid.bounds(left, top);
     let (_, east, _, south) = grid.bounds(left + width - 1, top + depth - 1);
     let (u, v) = (grid.tile_width, grid.tile_height);
+    // The Baptism River lot straddles the inner edge of the gorge.
+    // Keep the retaining wall attached to the lawn during a cutaway.
+    if yards::river_bank(street.0, street.1) {
+        footings::retaining_courses(&mut mesh.solid, [west, east, north, south], [u, v], snow);
+    }
     // Southwest source origin. Leave a full step in front of the doorway.
     footings::contact(
         &mut mesh.solid,

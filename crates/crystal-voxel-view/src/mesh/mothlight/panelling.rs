@@ -139,6 +139,15 @@ pub(in crate::mesh) fn append(
                 let panel = if apron { trim.low } else { trim.panel };
                 let center = Vec3::new(edge, 0., mid_z);
                 place(Suite::Panelling, panel, center, angle);
+                // Keep the keepsakes on the panel they belong to so that
+                // the wall and its frame cut away together as the camera orbits.
+                if !apron && frame.map_id.as_ref() == "MnRyansHouse" {
+                    match (p.x, p.y, direction) {
+                        (0, 3, -1) => place(Suite::ShopMarks, "Postcards", center, angle),
+                        (9, 4, 1) => place(Suite::ShopMarks, "Compass", center, angle),
+                        _ => {}
+                    }
+                }
                 if !apron && bank.starts_with("mn_shop_") && p.y % 4 == 2
                     && (p.x == 0 || p.x + 1 == size.x as i32)
                 {

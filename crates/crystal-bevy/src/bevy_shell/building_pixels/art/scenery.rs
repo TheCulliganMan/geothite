@@ -99,6 +99,13 @@ impl Sprite {
             Kind::WindPump => self.wind_pump(morning),
             Kind::Paddock => self.paddock(),
             Kind::PressureRidge => self.pressure_ridge(plot.x),
+            Kind::Granite if plot.width == 4 => {
+                if let Some(site) = crystal_core::northstar::tree_seasons::boundary::outcrop(
+                    "MnBoundaryWaters", plot.x, plot.y,
+                ) {
+                    self.island_ledge(site);
+                }
+            }
             Kind::Granite => self.granite(plot.x + plot.y),
             Kind::Portage => self.portage(plot.x == 24 || plot.x == 68),
             Kind::Tent => self.camp(),

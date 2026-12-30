@@ -2746,6 +2746,14 @@
     }
   },
   "scene_dialogue": {
+    "MnHollowsWakeText": [["One last whisker", "slips under."], ["Walk back through", "the willows."], ["You can try again", "when you return."]],
+    "MnHollowsSkipperText": [["It went straight", "through the foam?"], ["There's a place", "I can't take my"], ["boat. Go north,", "then west around"], ["the bend."], ["See the low spot", "on the north bank?"], ["Land there. Walk", "under the trees."], ["I'll wait here."]],
+    "MnHollowsLandingText": [["My boat won't fit", "under those limbs."], ["Head north, then", "west at the bend."], ["Land in the gap", "on the north bank."], ["Go north on foot."]],
+    "MnHollowsWorkerText": [["Three cuts mean", "leave it standing."], ["BUNJANT's mark!"], ["And the crescent", "is a hoofprint."], ["BABEHEMOTH!"], ["Those two built", "our dam."], ["See where the", "blue clay stops?"], ["Follow the east", "bank north."], ["The pines bend", "over a worn path."], ["Up at camp,", "there's another"], ["gap in the cedars", "past the cuts."]],
+    "MnHollowsPieText": [["Dad sent a pie", "for keeping his"], ["floor dry."], ["Two slices gone."], ["Blue clay on the", "plate. Pine bark"], ["in the crust."], ["One trail up the", "east bank. One"], ["past the cuts", "at camp."]],
+    "MnHollowsRetryText": [["A branch lifts.", "Then it's quiet."], ["Leave the hollow."], ["You can try again", "when you return."]],
+    "MnHollowsFenText": [["The pines part", "at the north end."], ["Past the last fir", "to the northeast,"], ["a mitten waves", "from a hollow."]],
+    "MnHollowsMittenText": [["MITWIST slips", "under the roots."], ["Leave the hollow", "and step back in."], ["Maybe it'll wave", "again."]],
     "MnWHomeIntroText": [["MOM: Hold still.", "Both feet down."], ["One boot.", "Other boot."], ["There.", "Double knot."], ["DR TAMARACK", "called."], ["Water POKEMON are", "stuck in the mud."], ["She needs you at", "the FIELD STATION,"], ["southeast of here."], ["Wait! Take this."]],
     "MnRCDeliveryText": [["IVY: TAMARACK's", "chart! Let's see."], ["Her river fell", "at dawn?"], ["Look at mine."], ["Same hour."], ["Here. Come look", "at my patient."]],
     "MnN2SouthIvyReportText": [["IVY: An angler", "brought in this"], ["LOOBIT with mud", "all over its bill."], ["It tried to dive."], ["There was no water", "left to dive into."], ["HALE said the", "pumps were idle."], ["Take these", "readings back"], ["to TAMARACK now!", "Route 1 east,"], ["back to WINONA.", "I'll call VAREL."]],
@@ -4230,14 +4238,14 @@
     "MnStillrootRumorText": [
       ["A birch walked by."],
       ["Barefoot."],
-      ["Followed", "it to the blue"],
-      ["gate up northeast."],
-      ["Only a CHAMPION", "gets in."],
+      ["Its tracks end", "in the saplings."],
+      ["Only a CHAMPION", "gets through."],
       ["Unless you're", "a birch."]
     ],
     "MnStillrootTipText": [
       ["CHAMPION!"],
-      ["See the blue gate", "to the northeast?"],
+      ["Northeast of here,", "see the gap?"],
+      ["Walk between", "the saplings."],
       ["Snow all year."],
       ["Look at the log,", "the print"],
       ["and the moss."]
@@ -4246,17 +4254,6 @@
       ["Five toes!"],
       ["Wait till I", "tell my nephew."],
       ["'Snowshoe,'", "he said."]
-    ],
-    "MnStillrootClosedText": [
-      ["STILLROOT GROVE", "Wildlife refuge"],
-      ["LEAGUE", "CHAMPIONS ONLY"],
-      ["Bare tracks pass", "under the gate."]
-    ],
-    "MnStillrootOpenText": [
-      ["STILLROOT GROVE", "Champions' trail"],
-      ["Snow all year."],
-      ["Look for a log,", "a print and moss."],
-      ["Follow the trail?"]
     ],
     "MnAncientTimberText": [
       ["A fallen birch."],

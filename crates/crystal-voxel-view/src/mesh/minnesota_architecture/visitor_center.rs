@@ -2,6 +2,9 @@
 //! The four native block courses and paired door are from boundary_landing.
 use super::*;
 
+#[path = "visitor_front.rs"]
+mod front;
+
 const COURSES: [[u16; 6]; 4] = [
     [0x18, 0x1f, 0x1f, 0x1f, 0x1f, 0x19],
     [0x13, 0x0f, 0x13, 0x0f, 0x13, 0x0f],
@@ -146,6 +149,7 @@ pub(super) fn append(
         south,
     };
     sculpted_hall(&mut h, true, snowy, site.width as f32, site.height as f32);
+    front::append(&mut h, snowy);
     let (x, _, z, _) = grid.bounds(site.left + 11, site.top + 15);
     paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
     super::super::mark_authored_rect(

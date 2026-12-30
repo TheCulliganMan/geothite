@@ -61,6 +61,58 @@ impl Sprite {
         }
     }
 
+    // Short ledges in the two Boundary Waters lakes occupy one 32px
+    // block. Keep the low end facing the same shore as the modeled slab.
+    pub(super) fn island_ledge(
+        &mut self,
+        site: crystal_core::northstar::tree_seasons::boundary::Outcrop,
+    ) {
+        use crystal_core::northstar::tree_seasons::boundary::Cover;
+
+        let [x, y] = site.at;
+        let seed = x * 11 + y * 7;
+        let side = if site.aspect[0] < 0 { -1 } else { 1 };
+        let rise = 7 + i32::from(site.rise) / 2;
+        self.shelf(15, 28, 15, rise, seed);
+        self.shelf(15 - side * 5, 27 - rise / 2, 9, 7, seed + 3);
+        self.shelf(15 + side * 6, 31, 8, 6, seed + 11);
+        let foot = 27 - rise;
+        for i in -11_i32..=11 {
+            let v = foot + 4 + (i * side + i.abs() / 3).div_euclid(5);
+            self.dot(15 + i, v, if i < 5 { 0xe5d8c7 } else { 0xbcb3ad });
+            if self.snow {
+                self.courses(15 + i, foot + i * i / 64, 1, &[SNOW, 0xc5e1e9]);
+            }
+        }
+        self.depth = PORCH;
+        let root = 14 - side * 4;
+        if site.cover != Cover::Juniper {
+            for j in 0..foot {
+                let u = root + side * (j * j / 40 - j / 6);
+                let v = foot + 1 - j;
+                self.rect(u - 1, v, 3, 1, LINE);
+                self.dot(u, v, if j % 3 == 0 { CEDAR[1] } else { CEDAR[3] });
+                if j % 4 == 1 && j > 2 {
+                    let length = 3 + (seed + j).rem_euclid(4);
+                    let end = u + if j % 8 == 1 { side * length } else { -side * 3 };
+                    self.girder((u, v), (end, v - 2), BEAM);
+                    if site.cover == Cover::Pine {
+                        for i in -4_i32..=4 {
+                            self.courses(end + i, v - 4 + i.abs() / 3, 1, &[
+                                PINE[0], if self.snow { SNOW } else { PINE[3] },
+                                PINE[2], PINE[1], LINE,
+                            ]);
+                        }
+                    }
+                }
+            }
+        }
+        self.greenery(root, foot + 3, 1);
+        if site.cover == Cover::Juniper {
+            self.greenery(16, foot + 2, 1);
+        }
+    }
+
     pub(super) fn granite(&mut self, seed: i32) {
         let (w, h) = (self.w, self.h);
         if (w, h) == (64, 32) {

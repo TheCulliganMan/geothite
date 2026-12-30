@@ -6,6 +6,7 @@ use super::super::super::route_geology::{self, iron};
 use super::{Drawing, Sheet};
 
 pub(super) enum Face {
+    Buttress,
     Crest,
     Corner,
     Wall,
@@ -17,6 +18,7 @@ pub(super) enum Face {
 impl Face {
     pub(super) fn drawing(self, roles: &[String], donor: &Sheet<'_>) -> Option<Drawing<'static>> {
         let (block, expected) = match self {
+            Self::Buttress => (0x0a, ["WALL"; 4]),
             Self::Crest => (0x71, ["FLOOR"; 4]),
             Self::Corner => (0x6e, ["FLOOR", "FLOOR", "WALL", "FLOOR"]),
             Self::Wall => (0x72, ["FLOOR", "FLOOR", "WALL", "WALL"]),
@@ -28,14 +30,20 @@ impl Face {
             return None;
         }
         let glyphs = *donor.layout.get(usize::from(block))?;
+        let top = if block == 0x0a {
+            [0x2b, 0x2c, 0x2c, 0x2d, 0x3b, 0x3c, 0x3c, 0x3d]
+        } else {
+            [0x3c; 8]
+        };
         let face = match block {
+            0x0a => [0x3b, 0x3c, 0x3c, 0x3d, 0x4b, 0x4c, 0x4c, 0x4d],
             0x71 => [0x3c; 8],
             0x6e => [0x4c, 0x4c, 0x3c, 0x3c, 0x4c, 0x3b, 0x3c, 0x3c],
             0x72 => [0x4c; 8],
             0x73 => [0x46, 0x47, 0x4c, 0x4c, 0x56, 0x57, 0x4c, 0x4c],
             _ => return None,
         };
-        (glyphs[..8] == [0x3c; 8] && glyphs[8..] == face).then_some(Drawing {
+        (glyphs[..8] == top && glyphs[8..] == face).then_some(Drawing {
             tileset: "johto",
             block,
             glyphs,
@@ -132,6 +140,15 @@ pub(super) fn surface(bank: &str, block: u16, art: &[u8; 16]) -> Option<Face> {
     // belongs to the wall. Only the right block contains the warp.
     let high = |top, lip| art[..12] == [top; 12] && art[12..] == [lip; 4];
     match (bank, block) {
+        // The two short west abutments below Knife River and Stoney Point
+        // have an inset crown, but every quadrant is solid rock.
+        ("mn_north_shore", 0x88)
+            if art[..4] == [0x3b, 0x3b, 0x3d, 0x3d]
+                && art[4..8] == art[..4]
+                && art[8..] == [0x3b, 0x4b, 0x4d, 0x3d, 0x4b, 0x4c, 0x4c, 0x4d] =>
+        {
+            Some(Face::Buttress)
+        }
         ("mn_winter_iron_range", 0x8e) if art == &iron::SUPPORT => Some(Face::Wall),
         ("mn_winter_iron_range", 0x8f) if art == &iron::MOUTH => Some(Face::Mouth),
         ("mn_outdoor_johto_stairs", 0x81) | ("mn_outdoor_winter_stairs", 0x8d)

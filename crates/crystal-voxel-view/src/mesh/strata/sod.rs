@@ -86,23 +86,53 @@ impl Margin {
             if amount.max(snow) <= 0. {
                 continue;
             }
-            let moss = Vec3::new(0.144, 0.213, 0.058);
+            let moss = Vec3::new(0.126, 0.272, 0.119);
             let clay = Vec3::new(0.51, 0.37, 0.214);
             let mix = ((path - grass + 0.66) / 1.08).clamp(0., 1.);
             let bed = moss.lerp(clay, mix * mix * (3. - 2. * mix));
             let old = Vec3::new(color[0], color[1], color[2]);
-            let pigment = old.lerp(bed, amount * amount * (3. - 2. * amount) * 0.86);
+            let pigment = old.lerp(bed, amount * amount * (3. - 2. * amount));
             let ice = Vec3::new(0.70, 0.818, 0.935);
             let drift = pigment.lerp(ice, snow * snow * (3. - 2. * snow) * 0.91);
             color[..3].copy_from_slice(&drift.to_array());
         }
     }
 
-    pub(super) fn paint(self, mesh: &mut TerrainMeshData, g: &GridGeometry) {
+    // At a turn, the stone just touching the tip of a grass patch
+    // can have no shared edge of its own. Join its two shoulders at
+    // that corner. Record the additions first so they never propagate
+    // along a path or around a second bend.
+    fn turn_corners(&mut self, g: &GridGeometry) {
+        if self.turf.is_empty() {
+            return;
+        }
+        let stride = g.width + 1;
+        let mut tips = Vec::new();
+        for z in 1..g.height {
+            for x in 1..g.width {
+                let i = z * stride + x;
+                if self.turf[i] >= 0.91 || self.dust.get(i).is_some_and(|&v| v > 0.55) {
+                    continue;
+                }
+                let across = self.turf[i - 1].max(self.turf[i + 1]);
+                let along = self.turf[i - stride].max(self.turf[i + stride]);
+                let cover = across.min(along);
+                if cover >= 0.91 {
+                    tips.push((i, cover));
+                }
+            }
+        }
+        for (i, cover) in tips {
+            self.turf[i] = cover;
+        }
+    }
+
+    pub(super) fn paint(mut self, mesh: &mut TerrainMeshData, g: &GridGeometry) {
         let Some(ranges) = &mesh.mineral_cap_ranges else { return };
         if self.turf.is_empty() && self.dust.is_empty() && self.drift.is_empty() {
             return;
         }
+        self.turn_corners(g);
         self.ground(&mut mesh.solid, g);
         for i in ranges.iter().flat_map(|r| r.clone()) {
             let uv = mesh.solid.uvs[i];

@@ -307,23 +307,48 @@ pub(in crate::mesh) fn continue_shore_cap_ground(
             area,
         });
     }
-    // Two triangles share cap vertices. Keep eligibility immutable while
-    // assigning their new material, so the second triangle cannot lose it.
+    // Preserve the authored surface on both halves of a quad. They share
+    // vertices, and the first material assignment overwrites the UV marker.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum BankPart {
+        Ground,
+        Crown,
+        Wall,
+        Other,
+    }
     let shore_vertices = mesh
         .solid
         .uvs
         .iter()
-        .map(|uv| *uv == BANK_GROUND_UV || (uv[0] > 87000. && uv[0] < 90000. && uv[1] < -65000.))
+        .map(|uv| {
+            if *uv == BANK_GROUND_UV {
+                BankPart::Ground
+            } else if uv[0] > 87000. && uv[0] < 90000. && uv[1] < -65000. {
+                if uv[1] < -75_000. {
+                    BankPart::Crown
+                } else {
+                    BankPart::Wall
+                }
+            } else {
+                BankPart::Other
+            }
+        })
         .collect::<Vec<_>>();
     let mut chosen = vec![None::<Option<Floor>>; cells.len()];
     for tri in mesh.solid.indices.chunks_exact(3) {
         let ids = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
-        if !ids.iter().all(|&i| shore_vertices[i]) {
+        if ids.iter().any(|&i| shore_vertices[i] == BankPart::Other) {
             continue;
         }
         let p = ids.map(|i| Vec3::from_array(mesh.solid.positions[i]));
         let center = (p[0] + p[1] + p[2]) / 3.;
-        let cap = ids.iter().all(|&i| mesh.solid.normals[i][1] > 0.95);
+        // A sloping dry approach can be steeper than the normal threshold.
+        // Keep projecting the lawn or sand over it up to the actual stone lip.
+        let cap = ids.iter().all(|&i| mesh.solid.normals[i][1] > 0.95)
+            || (ids.iter().all(|&i| shore_vertices[i] == BankPart::Ground)
+                && cell_at(center).is_some_and(|i| {
+                    mesh.authored_cells[i] == Some("outdoor/johto-shore")
+                }));
         let normal = Vec3::from_array(mesh.solid.normals[ids[0]]);
         let inside = center
             - if cap {
@@ -360,6 +385,22 @@ pub(in crate::mesh) fn continue_shore_cap_ground(
         // A fractured crown includes steep facets as well as upward caps.
         // Keep their native mineral paint; elevated banks and flat contacts
         // still receive the existing adjacent-ground continuation.
+        if mesh.authored_cells[cell] == Some("outdoor/johto-shore")
+            && shore_vertices[ids[0]] == BankPart::Crown
+        {
+            // The fractured nose beside the chute is part of the rock
+            // behind it. Register the grain after the bank has settled
+            // so the crest carries the same stone and winter snow line.
+            for &i in &ids {
+                let [x, _, z] = mesh.solid.positions[i];
+                let u = x - g.origin_x + origin[0] as f32 * g.tile_width;
+                let v = z - g.origin_z + origin[1] as f32 * g.tile_height;
+                mesh.solid.uvs[i] = [-10_000. - u, -40_000. - v];
+                let tone = 0.73 + 0.16 * meadow_noise(u * 0.15, v * 0.15);
+                mesh.solid.colors[i] = [0.35 * tone, 0.245 * tone, 0.12 * tone, 1.];
+            }
+            continue;
+        }
         if mesh.authored_cells[cell] == Some("outdoor/kanto-shore")
             && mesh.footing_heights[cell].abs() < g.tile_height * 0.001
             && p.iter().any(|point| point.y > g.tile_height * 0.001)

@@ -1,5 +1,5 @@
 //! A sandy point rounds off more than a sheltered cove. Grade the first
-//! dry row above the water, with one height shared by all four dry plots.
+//! dry rows above the water, with one height shared by all four dry plots.
 use std::collections::BTreeMap;
 
 use bevy::math::{IVec2, Vec2, Vec3};
@@ -9,20 +9,29 @@ use super::TerraceSourceRegion;
 use crate::mesh::new_bark::{self, GroundMaterial};
 use crate::mesh::{GridGeometry, SurfaceMeshData, terrace_datum};
 use crate::minnesota;
-use crate::profile::{JUMP_LEDGE_HEIGHT, SOURCE_TILE_HEIGHT};
+use crate::profile::{CellShape, JUMP_LEDGE_HEIGHT, SOURCE_TILE_HEIGHT, SolidKind, shape_for_source};
 
 fn beach(map: &str) -> bool {
-    minnesota::chunk(map) == Some("MnR18") || map == "MnR06C00R00"
+    beach_lawn(map) || minnesota::chunk(map) == Some("MnR18")
 }
 
-/// At Needle Lake only the headlands below the lookout and the wooded
-/// point west of the boathouse recede. Keep the pier and high rim level.
+fn beach_lawn(map: &str) -> bool {
+    matches!(map, "MnR06C00R00" | "MnR07C00R00") || minnesota::chunk(map) == Some("MnR11")
+}
+
+/// Ease the headlands below the lookout, the bends at the boathouse
+/// and the wooded bank opposite the long pier. Keep the high rim,
+/// stairs and the actual decks level.
 pub(in crate::mesh) fn graded(map: &str, p: IVec2) -> bool {
     if map == "MnR06C00R00" {
         ((24..60).contains(&p.x) && (64..76).contains(&p.y))
             || ((60..72).contains(&p.x) && (68..82).contains(&p.y))
+            || ((75..84).contains(&p.x) && (88..95).contains(&p.y))
+    } else if map == "MnR07C00R00" {
+        (64..104).contains(&p.x) && (20..26).contains(&p.y)
     } else {
         minnesota::chunk(map) == Some("MnR18")
+            || super::north_shore::outlet(map, p)
     }
 }
 
@@ -48,17 +57,27 @@ pub(super) fn slope(
         // The grove uses the same fitted lawn beneath the trunks. Its
         // complete tree drawing is blocked, so use its ground even when
         // the source carries no walkable plots.
-        let needle = region.map == "MnR06C00R00";
-        let grove = needle
+        let lawn = beach_lawn(&region.map);
+        let grove = lawn
             && matches!(source.tileset_id.as_ref(), "johto" | "forest")
             && source.metatile_id == 5
             && matches!(source.tile_index, 0x1e | 0x1f | 0x2e | 0x2f | 0x3e | 0x3f);
         let ground = land && match source.tile_index {
             6 => new_bark::ground_material(source) == Some(GroundMaterial::Path),
-            5 if needle => new_bark::ground_material(source) == Some(GroundMaterial::Lawn),
+            5 if lawn => new_bark::ground_material(source) == Some(GroundMaterial::Lawn),
             _ => false,
         };
-        if grove || ground {
+        // In the bends a drawn tree can include a flower, stump or
+        // sign at ground level. The whole wooded plot follows the bank.
+        let shape = shape_for_source(source);
+        let wooded = minnesota::chunk(&region.map) == Some("MnR11")
+            && !crate::mesh::outdoor_mountains::permanent(source, shape);
+        // A blocked strip can still be the first dry cell that shares
+        // the grade. Excluding it forced the whole descent onto a single
+        // vertical face at the edge of the trail.
+        let bank = matches!(region.map.as_str(), "MnR06C00R00" | "MnR07C00R00")
+            && (shape == CellShape::ShoreBand || shape.solid_kind() == SolidKind::Tree);
+        if grove || ground || wooded || bank {
             let p = point - origin;
             let i = p.y as usize * w + p.x as usize;
             soil[i] = !wet[i];
@@ -82,6 +101,43 @@ pub(super) fn slope(
             continue;
         }
 
+        let p = origin + IVec2::new(x as i32, z as i32);
+        let Some(&(owner, _, _)) = native.get(&(p.y, p.x)) else { continue };
+        let region = &regions[owner];
+        let chart = (p - region.cells[0].0).as_vec2()
+            + Vec2::from_array(minnesota::habitat::origin(&region.map));
+        let ripple = new_bark::meadow_noise(chart.x * 0.46 + 7., chart.y * 0.43);
+
+        if beach_lawn(&region.map) {
+            // A tree-lined bend may be two full courses above the pool.
+            // Share the descent over the last few dry cells. At Needle
+            // Point the sand is only two walking tiles deep, so use a
+            // shorter run there than on the wooded North Shore.
+            let (reach, lip) = if minnesota::chunk(&region.map) == Some("MnR11") {
+                (3.68 + ripple * 0.92, 0.23)
+            } else {
+                (3.09 + ripple * 0.53, 0.42)
+            };
+            let mut cut = 0_f32;
+            for row in z.saturating_sub(5)..(z + 5).min(size.y as usize) {
+                for col in x.saturating_sub(5)..(x + 5).min(w) {
+                    let j = row * w + col;
+                    if !wet[j] || levels[j][0] >= high {
+                        continue;
+                    }
+                    let dx = x.abs_diff(x.clamp(col, col + 1)) as f32;
+                    let dz = z.abs_diff(z.clamp(row, row + 1)) as f32;
+                    let t = ((dx.hypot(dz) + lip) / reach).min(1.);
+                    let weight = (1. - t) * (1. - t) * (1. + 2. * t);
+                    cut = cut.max(weight * (high - levels[j][0]));
+                }
+            }
+            for (j, c) in shared {
+                levels[j][c] = high - cut;
+            }
+            continue;
+        }
+
         // Look one row past the toe. A straight run has four wet
         // neighbors, a projecting point has seven and a sheltered
         // inlet has one. The shared corner recedes accordingly.
@@ -98,12 +154,6 @@ pub(super) fn slope(
             continue;
         }
 
-        let p = origin + IVec2::new(x as i32, z as i32);
-        let Some(&(owner, _, _)) = native.get(&(p.y, p.x)) else { continue };
-        let region = &regions[owner];
-        let chart = (p - region.cells[0].0).as_vec2()
-            + Vec2::from_array(minnesota::habitat::origin(&region.map));
-        let ripple = new_bark::meadow_noise(chart.x * 0.46 + 7., chart.y * 0.43);
         let level = high - (exposure * (0.071 + ripple * 0.044)).min(high * 0.64);
         for (j, corner) in shared {
             levels[j][corner] = level;
@@ -146,7 +196,9 @@ pub(in crate::mesh) fn light(
         }
         let map = frame.scenery_map_at(coord.x, coord.y);
         let local = frame.scenery_grid_origin_at(coord.x, coord.y) + coord.as_ivec2();
-        if (sod && map != "MnR06C00R00") || !graded(map, local) {
+        let river = minnesota::chunk(map) == Some("MnR11")
+            && super::north_shore::flowing(map, local);
+        if !river && ((sod && !beach_lawn(map)) || !graded(map, local)) {
             continue;
         }
         let at = frame.grid_origin.as_vec2() + cell;
@@ -162,6 +214,23 @@ pub(in crate::mesh) fn light(
         // A shared normal keeps the light continuous even at that crossing.
         if n.y > 0.18 && grade.dot(n) > 0.12 {
             surface.normals[i] = grade.to_array();
+            if river && sod && grade.y < 0.95 {
+                // A forest drawing beside the rapids can climb almost
+                // vertically up the rock. Mottle only the sloping, wet
+                // part of that turf into the blue-grey of the basalt.
+                let point = local.as_vec2() + cell.fract();
+                let wet = super::north_shore::exposure(map, point.to_array());
+                if wet > 0. {
+                    let seep = new_bark::meadow_noise(point.x * 0.71 + 4., point.y * 0.49);
+                    let shade = Vec3::new(0.154, 0.178, 0.186) * (0.96 + 0.47 * seep);
+                    let [r, g, b, a] = surface.colors[i];
+                    let grade = ((0.95 - grade.y) * 3.1).clamp(0., 1.);
+                    let deposit = wet * grade * (0.87 - 0.34 * seep).min(1.);
+                    let bare = (1. - 1.5 * (b - 0.27).max(0.)).max(0.);
+                    let color = Vec3::new(r, g, b).lerp(shade, bare * deposit);
+                    surface.colors[i] = color.extend(a).to_array();
+                }
+            }
         }
     }
 }

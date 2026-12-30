@@ -67,6 +67,8 @@ mod minnesota_architecture;
 mod shore_lights;
 mod winter_landmarks;
 mod shore_walk;
+mod prairie_beds;
+mod capitol_mall;
 mod minnesota_banks;
 mod minnesota_fair;
 pub(crate) mod berry_tree;
@@ -101,6 +103,7 @@ mod shiner_trail_objects;
 mod shiner_shore;
 mod mixed_forest;
 mod tall_tale_rock;
+mod tall_tale_clearings;
 mod minnesota_places;
 mod minnesota_skyline;
 mod minnesota_streets;
@@ -345,6 +348,7 @@ mod terrace_levels;
 pub use terrace_datum::source_terrace_datum;
 #[path = "mesh/terrace_regions.rs"]
 mod terrace_regions;
+pub(crate) use terrace_regions::north_shore::{baptism_reach, spray_landing};
 pub use terrace_regions::{TerraceSourceRegion, connected_source_terrace_datum};
 /// Saffron and the Seafoam coast are level ground; Tin Tower hops cross
 /// barriers on one floor. The three source-authored Minnesota indoor

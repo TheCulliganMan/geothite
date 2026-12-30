@@ -81,6 +81,9 @@ pub(super) fn sky(map: &str, time: &TimeState) -> Sky {
         "MnStillrootGrove" => "MnR08C00R00",
         "MnMaraisCedarApproach" => "MnGrandMarais",
         "MnPreservePineEntry" => "MnBoundaryWaters",
+        "MnBlueClayHollow" | "MnCedarHollow" => "MnTallTaleTrail",
+        "MnRootHollow" => "MnLayeredFen",
+        "MnWillowInlet" => "MnMississippiLowerWoodsC01R00",
         _ => map,
     };
     let mut sky = Sky::at(time, zone);

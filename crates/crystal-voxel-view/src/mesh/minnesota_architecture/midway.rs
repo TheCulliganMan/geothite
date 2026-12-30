@@ -7,6 +7,7 @@ use bevy::prelude::Vec2;
 
 use super::{CREAM, GOLD, IRON, Paint, Structure};
 
+pub(super) mod arcade;
 pub(super) mod avenue;
 pub(super) mod horticulture;
 pub(super) mod kitchen;

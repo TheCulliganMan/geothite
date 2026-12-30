@@ -92,6 +92,30 @@ fn water_neighbor(i: usize, shapes: &[CellShape], g: &GridGeometry, dx: isize, d
         && shapes[z as usize * g.width + x as usize] == CellShape::Water
 }
 
+// Where an inlet cuts into bedrock, the water drawing can leave a
+// one-cell nose two columns out from the cliff. Keep those cap cells
+// rocky, even if the nearest actual grass is on the opposite bank.
+fn stone_margin(i: usize, cells: &[&VisualTile], shapes: &[CellShape], g: &GridGeometry) -> bool {
+    if shapes[i] != CellShape::ShoreBand {
+        return false;
+    }
+    Direction::ALL.into_iter().any(|direction| {
+        let (dx, dz) = direction.offset();
+        for step in 1..=2 {
+            let Some(x) = (i % g.width).checked_add_signed(dx * step) else { return false };
+            let Some(z) = (i / g.width).checked_add_signed(dz * step) else { return false };
+            if x >= g.width || z >= g.height {
+                return false;
+            }
+            let j = z * g.width + x;
+            if shapes[j] != CellShape::ShoreBand {
+                return super::outdoor_mountains::permanent(&cells[j].source, shapes[j]);
+            }
+        }
+        false
+    })
+}
+
 fn bank(i: usize, cells: &[&VisualTile], shapes: &[CellShape], g: &GridGeometry) -> bool {
     shapes[i] == CellShape::ShoreBand
         || (shapes[i] == CellShape::Flat
@@ -183,15 +207,24 @@ pub(super) fn finish(
         else {
             continue;
         };
+        // The Headwaters lakes have a thin stone course below both
+        // grass and sand. Keep these drawn stones at the dock and on
+        // frozen banks. The North Shore also has soft river margins.
+        let stone = match crate::minnesota::chunk(map) {
+            Some("MnR06" | "MnR07") => shapes[i] == CellShape::ShoreBand,
+            Some("MnR11") => stone_margin(i, cells, shapes, g),
+            _ => false,
+        };
         for &q in &faces[i] {
-            new_bark::ledge_finish::append_natural_bank(
-                &mut mesh.solid,
-                old.positions[q * 4..q * 4 + 4].try_into().unwrap(),
-                old.normals[q * 4],
-                g,
-                origin,
-                palette,
-            );
+            let corners = old.positions[q * 4..q * 4 + 4].try_into().expect("complete bank quad");
+            let normal = old.normals[q * 4];
+            if stone && normal == [0., 1., 0.] {
+                super::rocky_shore_cap::append(&mut mesh.solid, corners, g, origin, palette);
+            } else {
+                new_bark::ledge_finish::append_natural_bank(
+                    &mut mesh.solid, corners, normal, g, origin, palette,
+                );
+            }
             removed.insert(q);
         }
         mesh.authored_cells[i] = Some(LABEL);

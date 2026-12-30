@@ -265,12 +265,6 @@ impl Art {
     }
 }
 
-pub(super) fn trailhead() -> Vec<Tile> {
-    let mut art = Art::default();
-    trail::gate(&mut art);
-    art.0.into_values().collect()
-}
-
 pub(super) fn grove(blocks: &[u16], night: bool) -> Vec<Tile> {
     let mut art = Art::default();
     art.spring(blocks);
@@ -320,21 +314,9 @@ pub(super) fn grove(blocks: &[u16], night: bool) -> Vec<Tile> {
     ] {
         art.bells(x, y);
     }
-    // Follow the prints from the gate toward the large intact cast. The
+    // Follow the prints from the trees toward the large intact cast. The
     // last few steps turn toward the water and stop short of the actor.
-    for (x, y, side) in [
-        (272, 426, -1),
-        (282, 411, 1),
-        (265, 398, -1),
-        (271, 382, 1),
-        (257, 371, -1),
-        (263, 356, 1),
-        (238, 304, -1),
-        (246, 288, 1),
-        (239, 266, -1),
-        (254, 248, 1),
-        (251, 226, -1),
-    ] {
+    for &(x, y, side) in crystal_render_api::minnesota_places::stillroot::TRACKS {
         art.tracks(x, y, side);
     }
     trail::clues(&mut art);
@@ -358,19 +340,6 @@ pub(super) fn grove(blocks: &[u16], night: bool) -> Vec<Tile> {
         ] {
             art.wisp(x, y);
         }
-    }
-    // Look back toward the blue gate from inside the grove. Leave the
-    // entire width of the two return tiles clear.
-    for x in [249, 289] {
-        art.rect(x, 460, 6, 19, BARK);
-        art.rect(x + 1, 461, 4, 16, 0x9b5a39);
-        art.rect(x + 1, 461, 1, 16, 0xf9c177);
-        art.rect(x, 462, 6, 6, 0x21508b);
-        art.rect(x, 462, 6, 3, 0x318ed3);
-        art.rect(x - 1, 459, 8, 3, SNOW);
-    }
-    for i in 0..4 {
-        art.rect(268 + i, 471 + i, 8 - 2 * i, 1, 0x31679b);
     }
     art.0.into_values().collect()
 }

@@ -63,6 +63,10 @@ pub(super) fn branch_name(map: &str) -> Option<&'static str> {
         "MnRainyRiverIcefields" => "RAINY RIVER ICEFIELDS",
         "MnStateFairgrounds" => "STATE FAIRGROUNDS",
         "MnTallTaleTrail" => "BEMIDJI TALL TALE TRAIL",
+        "MnBlueClayHollow" => "BLUE CLAY HOLLOW",
+        "MnCedarHollow" => "CEDAR HOLLOW",
+        "MnRootHollow" => "ROOT HOLLOW",
+        "MnWillowInlet" => "WILLOW INLET",
         _ => return None,
     })
 }

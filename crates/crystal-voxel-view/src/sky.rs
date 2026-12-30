@@ -383,7 +383,13 @@ fn sync(
             let horizon = storm_color(DayCycle::at_seconds(second).horizon, cover);
             sky.horizon = horizon.to_linear().to_vec4().truncate().extend(sky.horizon.w);
             let amount = 0.92 + 0.08 * sky.cloud.w;
-            sky.parameters.w = northstar::shore_dip(-camera.forward().y, amount);
+            // A yaw toward the far corner of the flat apron can otherwise
+            // put its straight edge above the entire distant treeline.
+            // Limit the dip by the eye's height above the water plane,
+            // keeping distant ridges behind the last real crowns.
+            let height = camera.translation.y.max(0.) / frame.tile_size.y.max(0.001);
+            let dip = northstar::shore_dip(-camera.forward().y, amount);
+            sky.parameters.w = dip.min(0.004 + height / 380.);
         } else if crate::summit_vista::enabled(&frame) {
             sky.parameters.w = 1.0;
         }

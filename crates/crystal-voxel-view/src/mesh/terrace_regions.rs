@@ -9,6 +9,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 #[path = "terrace_regions/forest_margin.rs"]
 mod forest_margin;
+#[path = "terrace_regions/rail_grade.rs"]
+mod rail_grade;
+#[path = "terrace_regions/north_shore.rs"]
+pub(super) mod north_shore;
 #[path = "terrace_regions/shore_rounding.rs"]
 pub(super) mod shore_rounding;
 
@@ -45,7 +49,13 @@ pub fn connected_source_terrace_datum(
         return result;
     }
     let mut datum = build(map, regions, edges);
+    // Settle the channel before seating the planted ledge beside it.
+    north_shore::fit(regions, &mut datum);
+    super::prairie_beds::fit(regions, &mut datum);
+    super::capitol_mall::fit(regions, &mut datum);
+    rail_grade::fit(regions, &mut datum);
     super::wooded_terraces::lift_ground(regions, &mut datum);
+    super::shore_walk::level_decks(regions, &mut datum);
     super::north_exposed_piers::level_decks(regions, &mut datum);
     super::park_basin::level_landings(regions, &mut datum);
     if regions.iter().map(|r| r.cells.len()).sum::<usize>() <= 65_536 {

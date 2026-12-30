@@ -478,6 +478,7 @@ mod local_habitat_variety;
 mod northstar_trades;
 mod exploration_quality;
 mod route_berries;
+mod woodland_hollows;
 mod route_hidden_items_south;
 pub mod world_quests_south;
 mod runtime_script_authoring;

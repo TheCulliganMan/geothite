@@ -1,4 +1,4 @@
-//! Outdoor whitewater has a level support and borrows a local water clock.
+//! Outdoor whitewater follows the local bed and borrows a local water clock.
 //! Its foam footprint belongs to the original drawing, not the donor UV.
 
 use crystal_render_api::VisualWorldFrame;

@@ -8,8 +8,11 @@ use super::{
     GridGeometry, MAP, SurfaceMeshData, TerrainMeshData, VisualTile, VisualWorldFrame,
     append_formal_pool, point,
 };
-use crate::{mesh::append_quad, profile::CellShape};
-use bevy::prelude::IVec2;
+use crate::mesh::append_quad;
+use crate::mesh::housewares::Suite;
+use crate::mesh::modeled_exteriors::bridge_craft_block;
+use crate::profile::CellShape;
+use bevy::prelude::{IVec2, Quat, Vec3};
 use crystal_render_api::VisualTerraceDatum;
 
 pub(in crate::mesh) const OWNER: &str = "northstar/formal-north-pool";
@@ -349,6 +352,58 @@ pub(super) fn render(
                 _ => {}
             }
         }
+    }
+}
+
+/// The small landing on each side of the north pool has the same cedar
+/// piles and brass tackle as the lake piers. Leave the two middle rows
+/// completely clear for fishing and getting onto the water.
+pub(super) fn fittings(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+) {
+    let unit = grid.tile_width.min(grid.tile_height);
+    for (i, tile) in cells.iter().enumerate() {
+        if mesh.authored_cells.get(i).copied().flatten() != Some(OWNER)
+            || role(frame, tile) != Some(Role::Pier)
+        {
+            continue;
+        }
+        let p = point(frame, tile);
+        let (east, north) = match (p.x, p.y) {
+            (51 | 64, 20 | 23) => (p.x == 64, p.y == 20),
+            _ => continue,
+        };
+        let (w, e, n, s) = grid.bounds(i % grid.width, i / grid.width);
+        let x = if east { w + unit * 0.29 } else { e - unit * 0.29 };
+        let z = if north { n + unit * 0.28 } else { s - unit * 0.28 };
+        let y = mesh.footing_heights[i];
+        let cold = crate::minnesota::frame_snow_cover(frame, MAP, p.as_vec2().to_array()) > 0.5;
+        let mut seat = |r: f32, bottom: f32, top: f32, pigment| {
+            let d = r * unit;
+            bridge_craft_block(
+                &mut mesh.solid,
+                [x - d, x + d, y + bottom * unit, y + top * unit, z - d, z + d],
+                unit * 0.026,
+                pigment,
+                0.,
+                unit,
+            );
+        };
+        seat(0.218, -0.043, 0.146, [0.215, 0.119, 0.065]);
+        let cap = if cold { [0.789, 0.866, 0.93] } else { [0.1, 0.205, 0.19] };
+        seat(0.245, 0.107, 0.177, cap);
+        let turn = if north { Quat::from_rotation_y(std::f32::consts::PI) } else { Quat::IDENTITY };
+        let name = if north == east { "Hitch" } else { "SeaGlass" };
+        Suite::Keelson.attach(
+            &mut mesh.solid,
+            name,
+            Vec3::new(x, y + 0.016 * unit, z),
+            Vec3::splat(unit * 0.092),
+            turn,
+        );
     }
 }
 

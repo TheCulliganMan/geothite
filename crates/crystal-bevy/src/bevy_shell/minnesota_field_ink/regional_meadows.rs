@@ -87,7 +87,10 @@ impl Region {
         if env == "TOWN" {
             return Self::Civic;
         }
-        if map.starts_with("MnMississippi") || map.starts_with("MnR03") || map.starts_with("MnR05")
+        if map.starts_with("MnMississippi")
+            || map == "MnWillowInlet"
+            || map.starts_with("MnR03")
+            || map.starts_with("MnR05")
         {
             return Self::Valley;
         }

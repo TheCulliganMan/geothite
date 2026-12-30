@@ -617,7 +617,19 @@ pub(super) fn build(
         }
         "MnR16C01R00" => add(12, 0, 8, 4, 0xeb, 0xea, Kind::Paddock, -1, 64),
         "MnFieldMargin" => add(24, 2, 4, 6, 0xee, 0xee, Kind::Paddock, -1, 96),
-        "MnBoundaryWaters" => add(20, 20, 4, 4, 0xc7, 0x90, Kind::Portage, -1, 64),
+        "MnBoundaryWaters" => {
+            use crystal_core::northstar::tree_seasons::boundary;
+            add(20, 20, 4, 4, 0xc7, 0x90, Kind::Portage, -1, 64);
+            if tileset.tileset_id == "mn_boundary_safari" {
+                for site in boundary::OUTCROPS {
+                    let [x, y] = site.at;
+                    if let Some(native) = boundary::half_at(id, x * 2, y * 2) {
+                        let raw = native.raw_block;
+                        add(x, y, 2, 2, raw, raw, Kind::Granite, -1, 32);
+                    }
+                }
+            }
+        }
         "MnBoundarySafariC00R00" => {
             add(30, 16, 6, 4, 0xd8, 0xd4, Kind::FallenCedar, -1, 64);
             add(38, 44, 6, 2, 0xa8, 0xd8, Kind::Portage, -1, 32);

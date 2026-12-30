@@ -3,6 +3,7 @@
 
 use bevy::prelude::Vec3;
 
+use crate::mesh::modeled_dungeons::cave_stones;
 use crate::mesh::{SurfaceMeshData, append_quad_colors};
 use crate::scenery_finish::ATLAS_PAINT_UV;
 
@@ -65,7 +66,9 @@ pub(super) fn contact(
         let s = (front + pad * v).min(south);
         [[a, n], [a, s], [b, s], [b, n]].map(|[a, b]| [a, h * v, b])
     };
-    let outer = ring(0.437, 0.074);
+    // Turf falls away from the sill. Let the cast shade sink into the
+    // grass before the border, while stone forecourts stay level.
+    let outer = ring(0.437, if lawn { 0.012 } else { 0.074 });
     let base = ring(0., 0.074);
     let rim = ring(0., 0.211);
     let wall = ring(-0.237, 0.211);
@@ -175,6 +178,90 @@ pub(super) fn terrazzo(
     for j in -3..=3 {
         let t = x + j as f32 * u * 0.21;
         slab(t - 0.026 * u, t + 0.026 * u, z1 - 0.81 * v, z1 - 0.13 * v, 0.18, brass);
+    }
+}
+
+/// Close the exposed underside of a lawn cut into the river bank. The
+/// downhill courses widen at the toe, with broken joints under the sod.
+pub(super) fn retaining_courses(
+    out: &mut SurfaceMeshData,
+    [west, east, north, south]: [f32; 4],
+    [u, v]: [f32; 2],
+    snow: bool,
+) {
+    let ring = |drop: f32| {
+        let inset = 0.075 * drop;
+        let (x, z) = (inset * u, inset * v);
+        // The level path meets the southern border at grade. Stop the
+        // masonry there, under the thin cover of turf or snow.
+        let y = -drop * v;
+        [
+            Vec3::new(west - x, y, north - z),
+            Vec3::new(west - x, y, south - 0.018 * v),
+            Vec3::new(east + x, y, south - 0.018 * v),
+            Vec3::new(east + x, y, north - z),
+        ]
+    };
+    let mut top = ring(0.);
+    for (row, drop) in [0.11, 0.53, 1.03, 1.46, 1.99, 2.45].into_iter().enumerate() {
+        let bottom = ring(drop);
+        for i in 0..4 {
+            let j = (i + 1) % 4;
+            let edge = top[j] - top[i];
+            let normal = edge.cross(top[i] - bottom[i]).normalize().to_array();
+            let count = (edge.length() / (1.08 * if i % 2 == 0 { v } else { u })).round();
+            let mut a = 0.;
+            let mut k = 0;
+            while a < 1. {
+                let tone = [0.95, 0.79, 1.11, 0.87, 1.][(k + 3 * row + i) % 5];
+                let next = if k == 0 && row % 2 == 0 { 0.5 } else { tone };
+                let b = if a + (next + 0.31) / count >= 1. { 1. } else { a + next / count };
+                let light = tone * (1. - 0.19 * drop);
+                let face = if row == 0 {
+                    [0.097, 0.073, 0.043, 1.]
+                } else {
+                    [0.215 * light, 0.20 * light, 0.184 * light, 1.]
+                };
+                let [r, g, b_stone, _] = face;
+                let shade = [0.65 * r, 0.65 * g, 0.67 * b_stone, 1.];
+                append_quad_colors(
+                    out,
+                    [
+                        bottom[i].lerp(bottom[j], a).to_array(),
+                        bottom[i].lerp(bottom[j], b).to_array(),
+                        top[i].lerp(top[j], b).to_array(),
+                        top[i].lerp(top[j], a).to_array(),
+                    ],
+                    normal,
+                    [ATLAS_PAINT_UV; 4],
+                    [shade, shade, face, face],
+                );
+                a = b;
+                k += 1;
+            }
+        }
+        top = bottom;
+    }
+
+    // Low fieldstones where the spray channel cuts under the west
+    // planter. Taper them out at the first lawn cell, clear of the door.
+    for (seed, x, z, radius, base, h) in [
+        (43, -0.06, -0.03, 0.49, -0.26, 0.64),
+        (44, 0.37, 0.09, 0.42, -0.14, 0.53),
+        (45, 0.76, 0.04, 0.25, -0.07, 0.33),
+    ] {
+        let x = west + u * x;
+        let z = south + v * z;
+        let (dx, dz) = (u * radius, v * radius * 0.82);
+        cave_stones::append(
+            out,
+            [x - dx, x + dx, z - dz, z + dz],
+            base * v,
+            h * v,
+            snow,
+            true,
+            [seed, 44],
+        );
     }
 }
 

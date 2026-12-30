@@ -1,4 +1,4 @@
-//! Small model yachts moored off Minnesota's public piers. These are
+//! Boats moored off Minnesota's public piers. These are
 //! decorative meshes with no actor, controller or collision footprint.
 
 mod model;
@@ -12,7 +12,7 @@ use bevy::prelude::{
 };
 use crystal_render_api::{VisualWorldFrame, WorldRenderSet};
 
-use self::model::Yacht;
+use self::model::Hull;
 use crate::profile::CellShape;
 use crate::{
     ReducedMotion, TerrainCacheKey, TerrainRevisionCache, VOXEL_RENDER_LAYER, VoxelViewStatus,
@@ -21,11 +21,11 @@ use crate::{
 
 // Addresses are in each town's own 16px movement squares. Keep the far
 // wilderness quiet and the boats near the beaches, ferry slips and promenades.
-fn moorings(map: &str) -> &'static [(i32, i32, Yacht)] {
-    use Yacht::{Catboat, Cutter, Sloop, Sunfish};
+fn moorings(map: &str) -> &'static [(i32, i32, Hull)] {
+    use Hull::{Canoe, Catboat, Cutter, Sloop, Sunfish};
     match map {
         "MnBemidji" => &[(32, 33, Cutter)],
-        "MnBoundaryWaters" => &[(18, 14, Catboat)],
+        "MnBoundaryWaters" => &[(18, 14, Canoe), (87, 14, Canoe)],
         "MnBrainerd" => &[(45, 13, Sunfish), (55, 20, Sloop)],
         "MnDetroitLakes" => &[(15, 28, Sloop), (23, 31, Sunfish)],
         "MnDuluth" => &[
@@ -56,7 +56,7 @@ fn moorings(map: &str) -> &'static [(i32, i32, Yacht)] {
 
 #[derive(Clone, Copy)]
 struct Mooring {
-    yacht: Yacht,
+    hull: Hull,
     position: Vec3,
     phase: f32,
     marais: bool,
@@ -72,7 +72,7 @@ impl Harbor {
     fn collect(&mut self, frame: &VisualWorldFrame, heights: &[f32]) {
         self.sites.clear();
         let mut inspect = |map: &str, origin: IVec2, size: UVec2| {
-            for &(x, y, yacht) in moorings(map) {
+            for &(x, y, hull) in moorings(map) {
                 let local = IVec2::new(x, y) * 2 + IVec2::ONE;
                 let center = local + origin - frame.grid_origin;
                 // The entire 3x3 play-square patch must be live, unobscured
@@ -117,7 +117,7 @@ impl Harbor {
                 if clear {
                     let p = (center.as_vec2() - frame.grid_size.as_vec2() * 0.5) * frame.tile_size;
                     self.sites.push(Mooring {
-                        yacht,
+                        hull,
                         position: Vec3::new(
                             p.x,
                             support + CellShape::Water.surface_height(frame.tile_size.y),
@@ -142,7 +142,7 @@ impl Harbor {
 
 #[derive(Component)]
 struct Craft {
-    yacht: Yacht,
+    hull: Hull,
     wake: bool,
     original: Handle<Mesh>,
     harbor: Option<Handle<Mesh>>,
@@ -150,10 +150,10 @@ struct Craft {
 
 // Keep the hull, its full swing and its wake within the same authenticated
 // 48px mooring. Each boat has room for 20px of hull on either side.
-fn marais_hull(yacht: Yacht) -> Option<crate::mesh::SurfaceMeshData> {
-    let (key, size) = match yacht {
-        Yacht::Sloop => ("sailboat", 13.5),
-        Yacht::Cutter => ("cutter", 9.),
+fn marais_hull(hull: Hull) -> Option<crate::mesh::SurfaceMeshData> {
+    let (key, size) = match hull {
+        Hull::Sloop => ("sailboat", 13.5),
+        Hull::Cutter => ("cutter", 9.),
         _ => return None,
     };
     let mut hull = crate::mesh::SurfaceMeshData::default();
@@ -174,19 +174,19 @@ fn setup(
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let spray = meshes.add(model::wake().into_mesh());
-    for yacht in [Yacht::Catboat, Yacht::Sloop, Yacht::Cutter, Yacht::Sunfish] {
+    for hull in Hull::ALL {
         let material = materials.add(StandardMaterial {
             double_sided: true,
             cull_mode: None,
             perceptual_roughness: 0.78,
             ..Default::default()
         });
-        let boat = meshes.add(yacht.model().into_mesh());
-        let harbor = marais_hull(yacht).map(|hull| meshes.add(hull.into_mesh()));
+        let boat = meshes.add(hull.model().into_mesh());
+        let harbor = marais_hull(hull).map(|hull| meshes.add(hull.into_mesh()));
         for (mesh, wake) in [(boat, false), (spray.clone(), true)] {
             commands.spawn((
                 Craft {
-                    yacht,
+                    hull,
                     wake,
                     original: mesh.clone(),
                     harbor: harbor.clone(),
@@ -205,10 +205,13 @@ fn setup(
 fn pose(site: Mooring, origin: Vec3, unit: f32, t: f32) -> (Transform, Transform) {
     let drift = t * 0.48 + site.phase;
     let wave = t * 2.1 + site.phase;
-    let swing = if site.marais { 0.36 } else { 1. };
-    let course = if site.marais {
-        (match site.yacht {
-            Yacht::Sloop => -0.48,
+    let canoe = site.hull == Hull::Canoe;
+    let swing = if canoe { 0.21 } else if site.marais { 0.36 } else { 1. };
+    let course = if canoe {
+        0.146 + 0.063 * drift.sin()
+    } else if site.marais {
+        (match site.hull {
+            Hull::Sloop => -0.48,
             _ => 1.29,
         }) + 0.11 * drift.sin()
     } else {
@@ -228,11 +231,13 @@ fn pose(site: Mooring, origin: Vec3, unit: f32, t: f32) -> (Transform, Transform
     let wake = Transform {
         translation: position,
         rotation: heading,
-        scale: if site.marais {
+        scale: if canoe {
+            Vec3::new(2.05, 1., 1.51) * (unit * (1. + 0.024 * wave.cos()))
+        } else if site.marais {
             Vec3::new(
                 2.12,
                 1.,
-                if site.yacht == Yacht::Sloop {
+                if site.hull == Hull::Sloop {
                     1.8
                 } else {
                     2.12
@@ -292,7 +297,7 @@ fn sync(
         let nearest = harbor
             .sites
             .iter()
-            .filter(|s| s.yacht == craft.yacht)
+            .filter(|s| s.hull == craft.hull)
             .min_by(|a, b| distance(a).total_cmp(&distance(b)));
         let Some(&site) = nearest else {
             if *visibility != Visibility::Hidden {
@@ -309,7 +314,7 @@ fn sync(
             mesh.0 = selected.clone();
         }
         let (boat, wake) = pose(site, offset.translation, unit, t);
-        // Fade out before a canoe or swimmer reaches the yacht.
+        // Fade out before a canoe or swimmer reaches the hull.
         // The same material serves the hull and its waterline.
         let point = Vec2::new(boat.translation.x, -boat.translation.z);
         let clearance = frame

@@ -3,6 +3,8 @@
 use super::*;
 use bevy::prelude::{IVec2, Vec2};
 
+#[path = "terraces/bank_normals.rs"]
+mod bank_normals;
 #[path = "terraces/rail_cut.rs"]
 mod rail_cut;
 #[path = "terraces/stcloud_river_support.rs"]
@@ -139,7 +141,11 @@ pub(super) fn support_correction(
         .tiles
         .get(cell.y as usize * g.width + cell.x as usize)
         .is_some_and(|t| {
-            water_owns_height(&t.source)
+            (water_owns_height(&t.source)
+                && !north_shore::flowing(
+                    frame.scenery_map_at(t.column, t.row),
+                    frame.scenery_grid_origin_at(t.column, t.row) + cell.as_ivec2(),
+                ))
                 || super::elevated_piers::level_surface(&frame.map_id, &t.source)
         })
     {
@@ -179,6 +185,7 @@ pub(super) fn support_correction(
     support - field.map_height(start + Vec2::splat(0.5))
 }
 use crystal_render_api::VisualJumpLedge;
+use super::terrace_regions::north_shore;
 #[path = "town_ledge_lip.rs"]
 mod town_ledge_lip;
 
@@ -342,7 +349,34 @@ impl<'a> Field<'a> {
         };
         level * crate::profile::JUMP_LEDGE_HEIGHT * self.g.tile_height / SOURCE_TILE_HEIGHT
     }
+    // A fall and its upstream pool meet the land at the same vertices.
+    // The native region owns the profile even if only its foot is visible
+    // through a neighboring map connection.
+    fn flowing(&self, index: usize) -> bool {
+        if self.datum.is_none() || !self.owner_map.starts_with("Mn") {
+            return false;
+        }
+        let p = IVec2::from_array(self.origin)
+            + IVec2::new((index % self.g.width) as i32, (index / self.g.width) as i32);
+        // At the upstream seam a pool can start in the neighboring
+        // chunk. Query the same spans the terrace builder raised.
+        if self.source_regions.is_empty() {
+            north_shore::flowing(self.owner_map, p)
+        } else {
+            self.source_regions.iter().any(|r| north_shore::flowing(&r.map_id, p - r.origin))
+        }
+    }
+
+    fn follows_current(&self, i: usize, cells: &[&VisualTile]) -> bool {
+        let source = &cells[i].source;
+        (level_water(source) || super::buoy_course::source(source)) && self.flowing(i)
+    }
+
     pub(super) fn water_offset(&self, i: usize, cells: &[&VisualTile]) -> f32 {
+        if self.follows_current(i, cells) {
+            let (w, e, n, s) = self.g.bounds(i % self.g.width, i / self.g.width);
+            return self.height(Vec2::new((w + e) * 0.5, (n + s) * 0.5));
+        }
         if self.datum.is_none()
             || !self.water_owned(i, cells)
             || matches!(shape_for_source(&cells[i].source), CellShape::Waterfall)
@@ -1234,6 +1268,19 @@ fn shape_surface_excluding_with_lips_on_map(
         if owner.is_some_and(|i| field.water_owned(i, cells))
             && !ids.iter().all(|&i| surface.uvs[i][0] < -9000.)
         {
+            if owner.is_some_and(|i| field.follows_current(i, cells)) {
+                // The same continuous grade carries the water sheet, its
+                // standing waves and the actors supported above it. A
+                // per-cell offset would split the chute into floating steps.
+                for &i in &ids {
+                    if !changed[i] {
+                        let [x, y, z] = old[i];
+                        surface.positions[i][1] = y + field.height(Vec2::new(x, z));
+                        changed[i] = true;
+                    }
+                }
+                continue;
+            }
             // A complete enclosed lake receives one constant offset, including
             // ripple accents. Open seas and authored waterfall pools stay put.
             let offset = field.water_offset(owner.unwrap(), cells);
@@ -1560,11 +1607,18 @@ fn shape_surface_excluding_with_lips_on_map(
         }
     }
     surface.indices = indices;
+    let mut banks = bank_normals::BankNormals::default();
+    let outdoors = crate::minnesota::outdoors(map);
     for (i, n) in normals.into_iter().enumerate() {
         if deformed[i] && n.length_squared() > 0.00000001 {
-            surface.normals[i] = n.normalize().to_array();
+            let normal = n.normalize();
+            if outdoors {
+                banks.add(surface, i, normal);
+            }
+            surface.normals[i] = normal.to_array();
         }
     }
+    banks.finish(surface);
 }
 
 fn mineral_contact_cells(point: Vec2) -> Option<(IVec2, IVec2)> {

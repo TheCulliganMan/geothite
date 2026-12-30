@@ -330,7 +330,20 @@ pub(super) fn escarpments(
         let yaw = strike + noise * 1.87 + (lattice(z + 82, x) - 0.5) * 0.98;
         let turn = Quat::from_rotation_y(yaw);
         let scale = Vec3::new(width, rise, width * depth);
-        let at = seat.point - Vec3::Y * (0.072 + 0.36 * seat.slope) * rise;
+        let mut embed = (0.072 + 0.36 * seat.slope) * rise;
+        if area == Habitat::Superior {
+            // A level joint can be the very tip of a much steeper ridge.
+            // Sink the outside columns into the slope beneath the whole
+            // foot. The mineral neighborhood above includes all four cells.
+            let lip = [i - 1, i + 1, i - g.width, i + g.width]
+                .into_iter()
+                .filter_map(|j| joints.get(j).copied().flatten())
+                .map(|next| seat.point.y - next.point.y)
+                .fold(0_f32, f32::max);
+            let cut = (lip * radius.min(1.28)).min(0.43 * rise);
+            embed = embed.max(0.15 * rise + cut);
+        }
+        let at = seat.point - Vec3::Y * embed;
         model.append(&mut mesh.solid, at, scale, turn, |p, n, rgb, _| {
             let h = p.y / rise;
             let color = pigment(rgb, n, h, snow);

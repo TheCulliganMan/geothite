@@ -665,6 +665,7 @@ pub(super) fn finish_north_pool_relics(
     remove_cherry_relics(&mut mesh.animated_textured,&mask,g,true);
     remove_cherry_relics(&mut mesh.solid,&mask,g,false);
     remove_cherry_relics(&mut mesh.animated_solid,&mask,g,false);
+    north_pool::fittings(mesh, frame, cells, g);
 }
 
 #[cfg(test)]

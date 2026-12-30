@@ -133,6 +133,11 @@ fn supported(map: &str, bank: &str) -> bool {
         || matches!(
             map,
             "MnPreservePineEntry"
+                | "MnTallTaleTrail"
+                | "MnBlueClayHollow"
+                | "MnCedarHollow"
+                | "MnLayeredFen"
+                | "MnWillowInlet"
                 | "MnLeechLake"
                 | "MnDetroitLakesApproach"
                 | "MnMilleLacs"

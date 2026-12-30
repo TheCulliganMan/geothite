@@ -172,7 +172,27 @@ impl Tree {
         // a material/leaf-state transform of that exact species, never a
         // second ecological draw. Route 2's actual 2D crowns are oak/maple,
         // selected by the same movement-square hash as the orchard painter.
-        let clear = if map == "MnR02C00R00" {
+        let clear = if map == "MnCedarHollow" || (map == "MnTallTaleTrail" && x >= 48) {
+            if mix > 0.51 {
+                Self::AtlasMaple
+            } else if mix < -0.23 {
+                Self::WhitePine
+            } else {
+                Self::AtlasCedar
+            }
+        } else if map == "MnWillowInlet" {
+            if z < 24 && x >= 8 && x < 40 {
+                Self::Willow
+            } else if mix > 0.29 {
+                Self::AtlasElm
+            } else {
+                Self::WhitePine
+            }
+        } else if map == "MnRootHollow" {
+            if mix > 0.11 { Self::Tamarack } else { Self::AtlasSpruce }
+        } else if map == "MnBlueClayHollow" || map == "MnTallTaleTrail" {
+            if mix > 0.26 { Self::Birch } else { Self::WhitePine }
+        } else if map == "MnR02C00R00" {
             Self::orchard([x,z])
         } else {
             crate::mesh::atlas_groves::pick(map, area, seed, mix)
@@ -298,7 +318,8 @@ impl Tree {
         }
     }
 
-    pub(super) fn append(
+    /// Grow one tree in a plot, returning its branch tips for optional fringe detail.
+    pub(crate) fn append(
         self,
         mesh: &mut SurfaceMeshData,
         bounds: [f32; 4],

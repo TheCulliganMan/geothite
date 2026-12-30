@@ -52,6 +52,8 @@ mod kanto_capped_posts;
 mod kanto_rock_mound;
 #[path = "kanto_yard_fence.rs"]
 mod kanto_yard_fence;
+#[path = "mill_bridge.rs"]
+mod mill_bridge;
 #[path = "park_flowers.rs"]
 pub(super) mod park_flowers;
 #[path = "park_gate.rs"]
@@ -2390,6 +2392,19 @@ pub(super) fn append_props_with_frame(
                     continue;
                 }
             }
+        }
+        if p.kind == Kind::TimberFence
+            && let Some(view) = frame
+            && mill_bridge::append(
+                &mut mesh.solid,
+                cells[p.rect[1] * g.width + p.rect[0]],
+                view,
+                b,
+                g.tile_height,
+            )
+        {
+            mark_authored_rect(mesh, g, p.rect, p.kind.label());
+            continue;
         }
         if let (Some(at), Some(frame)) = (native_route19, frame) {
             let snow = crate::minnesota::frame_snow_cover(frame,"MnR19C00R00",at.map(|v|v as f32)) >= 0.5;

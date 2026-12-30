@@ -162,6 +162,17 @@ impl Panel {
             let at = Vec3::from_array(self.point(x, y, z));
             Suite::Keelson.attach(surface, node, at, unit * scale, turn);
         };
+        if map == "MnBoundaryWaters" {
+            // Rope around alternate pile caps. Leave the two landing lanes clear.
+            let back = Quat::from_rotation_y(std::f32::consts::PI);
+            if tip || index % 2 == 1 {
+                place("Hitch", 2., 0., -0.06, 1., back);
+            }
+            if index % 3 == 0 {
+                place("Hitch", 2., 0., 4.06, 1., Quat::IDENTITY);
+            }
+            return;
+        }
         let leech = map == "MnLeechLake";
         let lamp = if leech { "Cranberry" } else { "SeaGlass" };
         for (z, turn) in [(-0.06, Quat::from_rotation_y(std::f32::consts::PI)), (4.06, Quat::IDENTITY)] {

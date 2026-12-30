@@ -8,7 +8,7 @@ use super::{GridGeometry, Seat, TerrainMeshData, outdoor_mountains, pigment, spe
 use crate::mesh::new_bark::{
     GroundMaterial, crevice_plant, ground_material, lattice, meadow_noise, pebble, straw,
 };
-use crate::mesh::wooded_terraces;
+use crate::mesh::{mountain_flanks, wooded_terraces};
 use crate::minnesota;
 use crate::minnesota::habitat::{self, Habitat};
 use crate::profile::{CellShape, SolidKind};
@@ -172,6 +172,15 @@ pub(super) fn append(
             continue;
         }
         let chart = local + Vec2::from_array(habitat::origin(map)).as_ivec2();
+        let erratic = tile.source.metatile_id == 0x0a
+            && mountain_flanks::mapped_erratic(
+                map,
+                &tile.source.tileset_id,
+                [
+                    local.x - i32::from(tile.source.subtile_column),
+                    local.y - i32::from(tile.source.subtile_row),
+                ],
+            );
         for delta in [IVec2::X, IVec2::Y, IVec2::NEG_X, IVec2::NEG_Y] {
             let q = grid + delta;
             if q.x < 0 || q.y < 0 || q.x >= g.width as i32 || q.y >= g.height as i32 {
@@ -183,6 +192,13 @@ pub(super) fn append(
                 continue;
             }
             let Some(ground) = surface(dry, shapes[j], mesh.authored_cells[j]) else {
+                // A free-standing erratic can touch the dry sand of
+                // a mixed bank. Deposit sand on the boulder side only.
+                if erratic && mesh.authored_cells[j] == Some("outdoor/johto-shore") {
+                    let point = local.as_vec2() + Vec2::splat(0.5) + delta.as_vec2() * 0.5;
+                    let snow = minnesota::frame_snow_cover(frame, map, point.to_array());
+                    sod.join(g, grid, delta, None, 0.92, snow);
+                }
                 continue;
             };
             let forest = ground == Surface::Grove;
@@ -197,7 +213,25 @@ pub(super) fn append(
             let contact = Vec2::splat(0.5) + delta.as_vec2() * 0.5;
             let point = local.as_vec2() + contact;
             let snow = minnesota::frame_snow_cover(frame, map, point.to_array());
-            if upper && !forest {
+            let wet = crate::mesh::terrace_regions::north_shore::exposure(map, point.to_array());
+            if wet > 0. {
+                // The stone walk can touch a steep cross-slope at the
+                // spillway. Soil and loose pebbles cannot cling to it.
+                let at = grid.as_vec2() + contact;
+                let along = delta.as_vec2().perp() * 0.5;
+                let level = |p| outdoor_mountains::datum_offset(
+                    g, frame.grid_origin.to_array(), frame.terrace_datum.as_deref(), p,
+                );
+                let grade = (level(at + along) - level(at - along)).abs() / unit;
+                if grade > 0.38 {
+                    continue;
+                }
+                if !upper && lawn && !forest {
+                    let moss = wet * (1. - grade / 0.38) * (0.7 + 0.22 * seam);
+                    sod.join(g, grid, delta, Some(moss), moss * 0.37, snow * moss);
+                }
+            }
+            if (upper || erratic) && !forest {
                 let turf = lawn.then_some(if ground == Surface::TallGrass { 1. } else { 0.94 });
                 let spread = 0.21 + seam * 0.35 + scatter * 0.17;
                 sod.join(g, grid, delta, turf, spread, snow);

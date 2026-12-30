@@ -80,6 +80,14 @@ fn register(
                     match Habitat::at(owner, local.to_array()) {
                         Habitat::Iron => 0.25,
                         Habitat::Bluffs | Habitat::Bottomland => 0.5,
+                        // The two offshore stacks weather below the spray line.
+                        // Keep a one-cell margin for sculpted cap and foot vertices.
+                        Habitat::Superior
+                            if super::mountain_flanks::offshore_center(owner)
+                                .is_some_and(|center| (local - center).abs().max_element() < 9.) =>
+                        {
+                            1.25
+                        }
                         Habitat::Superior => 1.,
                         _ => 0.75,
                     }

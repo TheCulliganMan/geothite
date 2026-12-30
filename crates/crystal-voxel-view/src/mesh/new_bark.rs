@@ -2207,6 +2207,19 @@ fn modern_quiet_path(source: &VisualTileSource) -> bool {
 /// The atlas sample, not an object's plot, identifies the exposed ground under
 /// a modeled tree, house, sign or flower. Unknown art stays untouched.
 pub(super) fn ground_material(source: &VisualTileSource) -> Option<GroundMaterial> {
+    if source.tileset_id.as_ref() == crystal_render_api::WOODLAND_CLUE {
+        return Some(if matches!(source.metatile_id, 0x81 | 0x84 | 0x85) {
+            GroundMaterial::Path
+        } else {
+            GroundMaterial::Lawn
+        });
+    }
+    if matches!(
+        source.tileset_id.as_ref(),
+        crystal_render_api::SHELL_RIDGE | crystal_render_api::FIELD_EARTH
+    ) {
+        return Some(GroundMaterial::Path);
+    }
     // Authenticated private Minnesota banks otherwise fall through to a raw
     // 8px atlas stretched over the 3D ground. These exact FLOOR phases have
     // native plain ground art; never derive them from a guessed bank prefix.
@@ -3372,7 +3385,7 @@ pub(super) use native_floor_recovery::recover_native_floor;
 mod ground_blend;
 #[path = "ground_cover.rs"]
 mod ground_cover;
-pub(super) use ground_cover::wildflowers::{crevice_plant, seedheads};
+pub(super) use ground_cover::wildflowers::{crevice_plant, planter, seedheads};
 pub(super) use ground_cover::{pebble, straw};
 #[path = "ice_rim.rs"]
 mod ice_rim;
@@ -4645,6 +4658,9 @@ fn polish_world_surfaces_from_sources(
         let column = ((p[0] - geometry.origin_x) / geometry.tile_width).floor() as isize;
         let row = ((p[2] - geometry.origin_z) / geometry.tile_height).floor() as isize;
         let material = *bank_materials.entry((column, row)).or_insert_with(|| {
+            if crate::minnesota::chunk(map) == Some("MnR11") {
+                return finish.blend.wooded_bank(column, row, geometry);
+            }
             let mut nearest = None;
             for dz in -4isize..=4 {
                 for dx in -4isize..=4 {

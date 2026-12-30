@@ -4,7 +4,6 @@ use super::{
     GridGeometry, GroundMaterial, SurfaceMeshData, append_quad_colors, face_bounds,
     ground_blend::GroundBlend,
 };
-use crystal_render_api::VisualWorldFrame;
 
 #[path = "minnesota_mosaic/campus.rs"]
 pub(in crate::mesh) mod campus;
@@ -46,7 +45,7 @@ impl Inlay {
             // on the level east apron, clear of the stair and door seams.
             "MnStCloud" => ([79, 15], Compass, RUSSET, BLUE, [0.565, 0.452, 0.446]),
             "MnMinneapolis" => ([45, 22], Water, BLUE, RUSSET, [0.54, 0.357, 0.248]),
-            "MnStPaul" => ([82, 26], Star, JADE, BLUE, [0.76, 0.663, 0.497]),
+            "MnStPaul" => ([80, 34], Star, JADE, BLUE, [0.648, 0.63, 0.584]),
             "MnRochester" => ([47, 22], Bloom, JADE, BLUE, [0.68, 0.63, 0.54]),
             "MnDuluth" => ([145, 86], Star, BLUE, JADE, [0.442, 0.481, 0.509]),
             _ => return None,
@@ -123,46 +122,25 @@ impl Inlay {
         }
     }
 
+    /// The North Star spans the joint between two drawings below the stairs.
+    pub(in crate::mesh) fn capitol_section(
+        mesh: &mut SurfaceMeshData,
+        bounds: [f32; 4],
+        point: [i32; 2],
+    ) -> bool {
+        let Some(inlay) = Self::for_map("MnStPaul") else { return false };
+        let dx = point[0] - inlay.center[0];
+        let dz = point[1] - inlay.center[1];
+        if !(-2..2).contains(&dx) || !(-2..2).contains(&dz) {
+            return false;
+        }
+        inlay.section(mesh, bounds, dx, dz);
+        true
+    }
+
     fn section(self, mesh: &mut SurfaceMeshData, bounds: [f32; 4], dx: i32, dz: i32) {
         compass::append(mesh, bounds, [dx, dz], self);
     }
-}
-
-// St Paul's walk is a native two-course brick drawing. It never enters
-// GroundBlend. Only the brick finisher can authenticate all sixteen faces.
-pub(in super::super) fn brick_inlay(
-    frame: &VisualWorldFrame,
-    grid: &GridGeometry,
-    indices: &[usize; 16],
-    mesh: &mut SurfaceMeshData,
-) -> bool {
-    let x = (indices[0] % grid.width) as u32;
-    let y = (indices[0] / grid.width) as u32;
-    let owner = frame.scenery_map_at(x, y);
-    let Some(inlay) = Inlay::for_map(owner) else {
-        return false;
-    };
-    let origin = frame.scenery_grid_origin_at(x, y);
-    if [origin.x + x as i32 + 2, origin.y + y as i32 + 2] != inlay.center
-        || indices.iter().any(|i| {
-            let col = (i % grid.width) as u32;
-            let row = (i / grid.width) as u32;
-            frame.scenery_map_at(col, row) != owner
-                || frame.scenery_grid_origin_at(col, row) != origin
-        })
-    {
-        return false;
-    }
-    for (offset, &i) in indices.iter().enumerate() {
-        let bounds = grid.bounds(i % grid.width, i / grid.width);
-        inlay.section(
-            mesh,
-            bounds.into(),
-            (offset % 4) as i32 - 2,
-            (offset / 4) as i32 - 2,
-        );
-    }
-    true
 }
 
 #[cfg(test)]

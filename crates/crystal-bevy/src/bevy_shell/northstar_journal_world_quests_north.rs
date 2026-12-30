@@ -337,6 +337,8 @@ pub(super) fn nearby(pack: &str, map: &str, flags: &BTreeSet<String>) -> Option<
                 "MnBemidjiHeritageHouse",
                 "MnBemidjiTallTaleTrail",
                 "MnTallTaleTrail",
+                "MnBlueClayHollow",
+                "MnCedarHollow",
                 "MnTallTaleForestGate",
             ][..],
         ),

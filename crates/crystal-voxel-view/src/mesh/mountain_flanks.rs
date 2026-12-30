@@ -106,6 +106,15 @@ pub(super) fn crest_distance(
     distance + (rounded - distance) * amount
 }
 
+// Centers of the two offset, four-metatile basalt polygons, in 8px cells.
+pub(super) fn offshore_center(map: &str) -> Option<Vec2> {
+    match map {
+        "MnR11C01R01" => Some(Vec2::new(32., 88.)),
+        "MnR11C01R03" => Some(Vec2::new(48., 24.)),
+        _ => None,
+    }
+}
+
 pub(super) fn height(
     point: Vec2,
     origin: [i32; 2],
@@ -129,9 +138,32 @@ pub(super) fn height(
             (offset.max_element() == 2.).then_some(offset.min_element() * 0.5)
         })
     {
-        return (0.22 + 0.08 * bed - 0.12 * corner * corner) * tile;
+        // A glacial boulder has a buried edge, including on the sand.
+        // Only a thin, irregular lip should emerge outside the stone.
+        let lip = 0.014 + 0.017 * bed + 0.011 * ridge;
+        return (lip * (1. - 0.74 * corner * corner)).max(0.004) * tile;
     }
     let toe = 0.32 + bed * 0.12;
+    if distance > 0.
+        && let Some(center) = map.and_then(offshore_center)
+    {
+        let p = source - center;
+        if p.abs().max_element() < 8. {
+            // The overlapping lobes of Gull Rock share one walking shelf.
+            // Continue its joints across the narrow waist. The southern
+            // tooth has steeper bedding and a higher northeastern shoulder.
+            let (grade, span, height) = if map == Some("MnR11C01R03") {
+                (p.x * 0.093 - p.y * 0.066, 3.61, 4.25)
+            } else {
+                (p.x * 0.027 - p.y * 0.052, 3.03, 3.45)
+            };
+            let t = (distance / (span + 0.44 * bed)).clamp(0., 1.);
+            let shoulder = t * (2. - t);
+            let flake = cave_cliff::slab(p.x * 0.60 - p.y * 0.36, p.y * 0.42);
+            let bedrock = height + grade + 0.22 * bed + 0.12 * ridge + 0.068 * flake;
+            return tile * (toe * (1. - shoulder) + shoulder * bedrock);
+        }
+    }
     let rise = distance * (1.40 + bed * 0.65);
     // Shape the complete body. Keeping a native two/four-tile shaft beneath
     // this field made even a low summit read as a box with a pointed lid.
@@ -144,7 +176,19 @@ pub(super) fn height(
         let fold = cave_cliff::slab(p.x * 0.29 + p.y * 0.16, p.y * 0.23 - 34.);
         let reach = 1.72 + 0.86 * fold;
         let bend = (reach - (rise - ceiling).abs()).max(0.);
-        return body - tile * bend * bend / (4. * reach);
+        let dry = body - tile * bend * bend / (4. * reach);
+        if id.starts_with("MnR11C") && distance > 0. {
+            // Narrow cap strips beside a plunge already stand on the
+            // high river bed. Wear down their spines into unequal rock
+            // shoulders while retaining the same seated edge at d = 0.
+            let spray = super::terrace_regions::north_shore::exposure(id, source.to_array());
+            if spray > 0. {
+                let apron = 1. - (-1.47 * distance).exp();
+                let crown = toe + apron * (1.11 + 0.82 * fold + 0.47 * bed);
+                return dry + (crown * tile - dry).min(0.) * spray;
+            }
+        }
+        return dry;
     }
     if map == Some("Route36") {
         // The narrow ridge lost its native two-cell body in the shared
@@ -160,24 +204,26 @@ pub(super) fn height(
 
 // The five rock blocks beside Minneapolis's waterfall form a straight
 // west bank and an L-shaped east bank. Include the joins at row 16 and
-// column 76 in the relief. The outer rim stays on the native mountain toe.
+// column 76 in the relief. At the head, the river datum already raises
+// the rock. Settle the first course into it so the two banks fall in
+// broad steps, with a level side to the spillway instead of twin peaks.
 fn waterfall_shelf([x, z]: [i32; 2]) -> Option<f32> {
     let row = usize::try_from(z - 13).ok()?;
     let west = [
-        [0.72, 1.02, 1.08],
-        [0.98, 1.43, 1.58],
-        [1.05, 1.54, 1.44],
-        [0.91, 1.36, 1.29],
-        [0.86, 1.31, 1.32],
-        [0.95, 1.19, 1.24],
+        [0.45, 0.58, 0.42],
+        [0.56, 0.76, 0.51],
+        [0.71, 0.85, 0.68],
+        [0.79, 1.08, 0.91],
+        [0.86, 1.22, 1.06],
+        [0.93, 1.11, 1.14],
         [0.64, 0.80, 0.95],
     ];
     let east = [
-        [1.00, 0.94, 0.76],
-        [1.29, 1.14, 0.85],
-        [1.22, 1.31, 0.93],
-        [1.57, 1.41, 1.04],
-        [1.58, 1.49, 1.28],
+        [0.47, 0.48, 0.42],
+        [0.54, 0.61, 0.55],
+        [0.69, 0.82, 0.58],
+        [0.86, 1.15, 0.76],
+        [1.16, 1.29, 1.19],
         [1.31, 1.35, 1.34],
         [0.91, 1.02, 0.85],
     ];
@@ -254,6 +300,7 @@ pub(super) fn mapped_erratics(map: &str) -> Option<(&'static str, &'static [[i32
             [32, 44], [36, 44], [40, 44], [8, 48], [4, 52],
         ])),
         "MnDetroitLakes" => Some(("johto", &[[48, 48]])),
+        "MnFieldMargin" => Some(("johto", &[[16, 12], [16, 20]])),
         // The isolated boulder beside the cut tree on Birch Island.
         "MnR08C00R00" => Some(("johto", &[[16, 40]])),
         "MnBrainerd" => Some(("johto", &[[76, 20], [76, 24], [84, 36]])),
@@ -304,7 +351,7 @@ pub(super) fn lakeside_outcrop(
     let (p, map) = source_location(point, origin, regions);
     let base = [p.x as i32 - col as i32, p.y as i32 - row as i32];
     if map == Some("MnMinneapolis")
-        && cell.tileset_id.as_ref() == "johto_modern"
+        && matches!(cell.tileset_id.as_ref(), "johto_modern" | "johto")
         && matches!(base, [60 | 72, 12 | 16] | [76, 16])
     {
         return waterfall_shelf([p.x as i32, p.y as i32]);
@@ -319,8 +366,10 @@ pub(super) fn lakeside_outcrop(
     // stone on a low knuckle of rock rather than a four-sided mound.
     let grain = cave_cliff::slab(p.x * 0.314, p.y * 0.278);
     let lip = cave_cliff::slab(p.x * 0.911, p.y * 0.834);
-    let relief = if (col, row) == (2, 2) { 0.65 } else { 0.44 };
-    Some(relief + 0.18 * grain + 0.09 * lip)
+    // Recede into the soil diagonally as well as on the four sides.
+    // The fragment seats follow this same rounded shoulder.
+    let radius_squared = (col.abs_diff(2).pow(2) + row.abs_diff(2).pow(2)) as f32;
+    Some((0.45 - 0.149 * radius_squared + 0.16 * grain + 0.09 * lip).max(0.049))
 }
 
 impl Field {

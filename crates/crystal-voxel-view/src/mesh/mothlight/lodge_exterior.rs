@@ -1,6 +1,9 @@
 //! The Cedar Approach frontage, in glyphs from the northwest corner of the
 //! matched 32 × 16 drawing. The crest and the door have different centerlines.
 
+#[path = "lodge_front.rs"]
+mod front;
+
 use bevy::prelude::{Quat, Vec2, Vec3};
 
 use super::{BRASS, CEDAR, CREAM, HONEY, Joinery, TEAL, WALNUT, Wood};
@@ -93,27 +96,14 @@ impl Lodge<'_> {
 
     fn walls(&mut self) {
         self.frame.timber([16., 4., 7.65], [31.2, 8., 13.2], CEDAR);
-        // Separate the entrance from the two wings. The crest stays on the
-        // plane above the porch while the small door returns into its recess.
-        for (left, right, top, bottom, depth) in [
-            (0., 12., 6.75, 16., WALL),
-            (20., 32., 6.75, 16., WALL),
-            (12., 20., 6.75, 12., 15.08),
-            (12., 16., 12., 16., 15.08),
-            (16., 18., 12., 16., WALL),
-            (18., 20., 12., 16., 15.08),
-        ] {
-            let height = |v: f32| (16. - v) * (EAVE / 9.25);
-            self.paint(
-                [[left, top], [left, bottom], [right, bottom], [right, top]],
-                [
-                    [left, height(top), depth],
-                    [left, height(bottom), depth],
-                    [right, height(bottom), depth],
-                    [right, height(top), depth],
-                ],
-            );
-        }
+        self.frontage();
+        // The crest is one uninterrupted panel. Only the transom uses
+        // the original facade painting. The door sits in its own reveal.
+        let sill = 4. * EAVE / 9.25;
+        self.paint(
+            [[12., 6.75], [12., 12.], [20., 12.], [20., 6.75]],
+            [[12., EAVE, 15.08], [12., sill, 15.08], [20., sill, 15.08], [20., EAVE, 15.08]],
+        );
         for x in [0.28, 31.72] {
             self.frame.timber([x, 4., 7.63], [0.44, 8., 13.4], WALNUT);
             // A second bank of leaded windows faces each side path.
@@ -181,10 +171,10 @@ impl Lodge<'_> {
     }
 
     fn gable(&mut self, x: f32, entrance: bool) {
-        let (half, peak, shoulder, front, apex, hem) = if entrance {
-            (4., 12.35, EAVE, 15.9, 1.75, 7.0)
+        let (half, peak, shoulder, front) = if entrance {
+            (4., 12.35, EAVE, 15.9)
         } else {
-            (1.81, 11.65, 10.07, 14.05, 2.18, 3.45)
+            (1.81, 11.65, 10.07, 14.05)
         };
         // Use a narrow ridge flat so both triangles of every quad have
         // nonzero area and can receive the material's normal lighting.
@@ -197,15 +187,8 @@ impl Lodge<'_> {
             [right, shoulder, inset],
             [x + 0.09, peak, inset],
         ];
-        self.paint(
-            [
-                [x - 0.09, apex],
-                [left, hem],
-                [right, hem],
-                [x + 0.09, apex],
-            ],
-            gable,
-        );
+        self.frame.face(gable, WALNUT);
+        self.pediment(x, shoulder, inset, entrance);
         let mut back = gable.map(|[u, v, _]| [u, v, 7.6]);
         back.reverse();
         self.frame.face(back, SPRUCE);
@@ -213,14 +196,10 @@ impl Lodge<'_> {
             let sill = 8.81;
             self.frame
                 .timber([x, 9.35, 11.85], [half * 2., 1.44, 4.], WALNUT);
-            self.paint(
-                [[left, hem], [left, 5.55], [right, 5.55], [right, hem]],
-                [
-                    [left, shoulder, inset],
-                    [left, sill, inset],
-                    [right, sill, inset],
-                    [right, shoulder, inset],
-                ],
+            self.frame.face(
+                [[left, shoulder, inset], [left, sill, inset],
+                    [right, sill, inset], [right, shoulder, inset]],
+                RED,
             );
             self.frame
                 .timber([x, sill, inset], [half * 2., 0.16, 0.36], RED);

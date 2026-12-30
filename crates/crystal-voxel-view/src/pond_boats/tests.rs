@@ -7,7 +7,7 @@ use crystal_render_api::{
     VisualActor, VisualActorId, VisualSourceRegion, VisualTile, VisualTileSource, VisualWorldFrame,
 };
 
-use super::{Craft, Harbor, Yacht, model};
+use super::{Craft, Harbor, Hull, model};
 use crate::{ReducedMotion, TerrainCacheKey, TerrainRevisionCache, VoxelViewStatus};
 
 fn river() -> VisualWorldFrame {
@@ -139,17 +139,18 @@ fn fleet_is_bounded_reduced_motion_is_still_and_swimmers_win() {
         });
     app.update();
     assert!(visible(&app).is_empty());
-    assert_eq!(fleet.iter(app.world()).count(), 8);
+    assert_eq!(fleet.iter(app.world()).count(), Hull::ALL.len() * 2);
 }
 
 #[test]
 fn boats_and_ripples_fit_in_the_clear_patch_at_full_swing() {
-    for hull in [Yacht::Cutter, Yacht::Sloop, Yacht::Sunfish, Yacht::Catboat] {
+    for hull in Hull::ALL {
         for surface in [hull.model(), model::wake()] {
             assert!(surface.normals.iter().flatten().all(|c| c.is_finite()));
             assert!(!surface.indices.is_empty());
             for p in surface.positions {
-                assert!(Vec3::from_array(p).length() * 1.073 + 5. < 24.);
+                let drift = if hull == Hull::Canoe { 1.1 } else { 5. };
+                assert!(Vec3::from_array(p).length() * 1.073 + drift < 24.);
             }
         }
     }

@@ -2,6 +2,7 @@
 // 32-pixel square. No overlapping decal planes, extra height or collision.
 
 use crate::profile::CellShape;
+use crate::scenery_finish::ROAD_GRAIN_BASE;
 use crystal_render_api::fair_surface::{self, Paving};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
@@ -252,7 +253,7 @@ pub(super) fn append_course(
         let (span, run, base, mortar) = match style {
             Paving::Avenue => (16, 8, [0.61, 0.34, 0.25], [0.37, 0.19, 0.15]),
             Paving::Walk => (32, 16, [0.64, 0.59, 0.50], [0.44, 0.41, 0.35]),
-            Paving::Food => (32, 16, [0.55, 0.56, 0.50], [0.38, 0.40, 0.36]),
+            Paving::Food => (32, 16, [0.495, 0.541, 0.451], [0.32, 0.36, 0.301]),
             Paving::Midway => (16, 8, [0.60, 0.50, 0.39], [0.42, 0.34, 0.28]),
             Paving::Stock => (24, 12, [0.62, 0.43, 0.26], [0.55, 0.37, 0.22]),
             Paving::Court => (24, 12, [0.66, 0.55, 0.39], [0.56, 0.46, 0.34]),
@@ -299,8 +300,7 @@ pub(super) fn append_course(
                     let rem = global.rem_euclid(span * 8);
                     let joint = rem < 3;
                     let e = (u + if joint { 3 - rem } else { span * 8 - rem }).min(64);
-                    let tone = [0.95, 1.00, 1.065, 0.985, 1.027]
-                        [(band.wrapping_mul(13) + line.wrapping_mul(7)).rem_euclid(5) as usize];
+                    let tone = 0.953 + super::new_bark::lattice(band, line) * 0.094;
                     let ink = if joint && !soften {
                         mortar
                     } else {
@@ -319,7 +319,24 @@ pub(super) fn append_course(
             v = end;
         }
     }
-    mesh.solid.positions.len() != start
+    // Register the joint, slab and queue paint in one continuous grain
+    // field. The source coordinate survives connected-map rebasing, so
+    // aggregate marks stay still when the camera or the player moves.
+    let surface = &mut mesh.solid;
+    for i in start..surface.positions.len() {
+        let [east, _, south] = surface.positions[i];
+        let u = x as f32 + (east - west) / grid.tile_width;
+        let v = z as f32 + (south - north) / grid.tile_height;
+        surface.uvs[i] = [ROAD_GRAIN_BASE[0] + u, ROAD_GRAIN_BASE[1] - v];
+        let wear = super::new_bark::meadow_noise(u * 0.39, v * 0.39);
+        let clay = super::new_bark::meadow_noise(v * 0.129 + 7., u * 0.162);
+        let strength = (1. - 0.75 * snow) * if queue.is_some() { 0.62 } else { 1. };
+        let color = &mut surface.colors[i];
+        color[0] *= 1. + strength * (0.125 * wear + 0.14 * clay);
+        color[1] *= 1. + strength * (0.12 * wear + 0.04 * clay);
+        color[2] *= 1. + strength * (0.115 * wear - 0.096 * clay);
+    }
+    surface.positions.len() != start
 }
 
 struct Square<'a> {

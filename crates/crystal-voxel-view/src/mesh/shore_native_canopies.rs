@@ -20,7 +20,15 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
         ShoreTree::Spruce=>(Tree::ScreenSpruce,1.),
         ShoreTree::Tamarack=>(Tree::Tamarack,0.86),
     };
-    Some((GroveFamily::Minnesota{tree:if snow{clear.winter_form()}else{clear},kanto:false},scale))
+    // Shorter, wind-pruned leaders flank the exposed lip. Preserve the
+    // species, seasonal form and original stand on both sides of the river.
+    let spray = super::terrace_regions::north_shore::exposure(
+        map,
+        [p[0] as f32 + 1., p[1] as f32 + 2.],
+    );
+    let height = scale * (1. - 0.36 * spray);
+    let tree = if snow { clear.winter_form() } else { clear };
+    Some((GroveFamily::Minnesota { tree, kanto: false }, height))
 }
 #[cfg(test)]
 mod tests{

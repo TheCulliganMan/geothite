@@ -19,6 +19,9 @@ enum Hill {
     Birch,
     Quarry,
     SpoilBank,
+    LookoutRim,
+    ShoreTrail,
+    Lester,
     WindTor,
     Oak,
     Garden,
@@ -36,6 +39,9 @@ impl Hill {
             "MnR08C00R00" => Some(Self::Birch),
             "MnR09C00R00" => Some(Self::Quarry),
             "MnR09C01R00" => Some(Self::SpoilBank),
+            "MnR11C00R00" => Some(Self::LookoutRim),
+            "MnR11C00R01" => Some(Self::ShoreTrail),
+            "MnR11C00R03" => Some(Self::Lester),
             "MnR13C00R00" => Some(Self::WindTor),
             "MnR19C00R00" => Some(Self::Oak),
             "MnBemidji" => Some(Self::Garden),
@@ -53,10 +59,11 @@ impl Hill {
     }
 
     fn chart(self, local: Vec2) -> Vec2 {
-        if matches!(self, Self::SpoilBank) {
-            local + Vec2::new(128., 0.)
-        } else {
-            local
+        match self {
+            Self::SpoilBank => local + Vec2::new(128., 0.),
+            // The lookout's rear wall sits across the northern map join.
+            Self::LookoutRim => local - Vec2::new(0., self.extent().y as f32),
+            _ => local,
         }
     }
 
@@ -111,6 +118,19 @@ impl Hill {
                     (p.y - 70).max(across) as f32 / 4.
                 }.clamp(0., 1.);
                 arch(81., 83., 4.75 + roll + wall - 1.52 * run * run * (3. - 2. * run))
+            }
+            Self::ShoreTrail if p.y >= 76 => {
+                // The second rise is open to the meadow on the north
+                // side. Walk up through the grass to the stair landing.
+                let t = ((pos.y - 76.) / 6.).clamp(0., 1.);
+                (2.36 + 0.66 * roll) * t * t * (3. - 2. * t)
+            }
+            Self::LookoutRim | Self::ShoreTrail => 2.48 + 0.76 * roll,
+            Self::Lester => {
+                // Meet the spring at the high end. Its bank is already
+                // part of the common grade, including under the grass.
+                let bank = super::terrace_regions::north_shore::lester_approach(p);
+                (2.53 + roll * 0.50 - bank).max(0.13)
             }
             Self::WindTor => 3.06 + roll,
             // Level shop thresholds and a full-height landing at the foot
@@ -185,6 +205,17 @@ impl Hill {
                 _ => false,
             },
             Self::SpoilBank => x == 8 && (15..17).contains(&z),
+            // At the shared edge both map owners see the same first
+            // row of tall grass, even when only the north map is loaded.
+            Self::LookoutRim => z == 24 && (8..11).contains(&x),
+            Self::ShoreTrail => match z {
+                0 | 1 => (8..11).contains(&x),
+                19 | 20 => (14..18).contains(&x),
+                _ => false,
+            },
+            // The six grass panels between the spring and the
+            // two-column stair landing in the southeast corner.
+            Self::Lester => (16..19).contains(&x) && (12..14).contains(&z),
             Self::WindTor => match z {
                 4 => (19..25).contains(&x),
                 5..=7 => (19..27).contains(&x),
@@ -204,6 +235,15 @@ impl Hill {
     fn lift(self, corner: IVec2) -> f32 {
         if self.meets_soil(corner) {
             self.rise(corner)
+        } else if matches!(self, Self::ShoreTrail)
+            && (52..56).contains(&corner.x)
+            && (76..=86).contains(&corner.y)
+        {
+            // A grove instead of a rock wall closes the western end.
+            // Continue the hillside under its trunks into the lower path.
+            let d = Vec2::new((56 - corner.x) as f32, 1.6 * (corner.y - 84).max(0) as f32);
+            let t = (1. - d.length() * 0.25).max(0.);
+            self.rise(corner) * t * t * (3. - 2. * t)
         } else if matches!(self, Self::BeachClub)
             && ((12..16).contains(&corner.x) && (52..=64).contains(&corner.y)
                 || (49..=52).contains(&corner.x) && (52..=68).contains(&corner.y))
@@ -289,6 +329,9 @@ impl Hill {
                     || inside(8, 48, 40, 60)
                     || inside(28, 60, 40, 84)
             }
+            Self::LookoutRim => inside(24, 92, 52, 96),
+            Self::ShoreTrail => inside(24, 0, 52, 12) || inside(56, 80, 76, 88),
+            Self::Lester => inside(56, 44, 80, 52) || inside(60, 52, 80, 60),
             Self::WindTor => inside(72, 12, 116, 52),
             Self::Garden => inside(8, 8, 36, 12) || inside(8, 12, 40, 44),
             Self::BeachClub => inside(12, 64, 16, 84)
@@ -395,7 +438,7 @@ fn erratic(source: &VisualTileSource, p: IVec2, map: &str) -> f32 {
 // Take a little more off an exposed end than off a straight run. Measure
 // from the tip in the native drawing, including the last row and column
 // of the tile. An inside turn, a doorway and a stair all keep their seats.
-fn corner_wear<'a>(
+pub(super) fn corner_wear<'a>(
     corner: IVec2,
     grid: &GridGeometry,
     source: impl Fn(usize) -> &'a VisualTileSource,
@@ -524,11 +567,41 @@ pub(super) fn shoulder<'a>(
     grid: &GridGeometry,
     source: impl Fn(usize) -> &'a VisualTileSource,
 ) -> (Vec2, f32) {
-    let Some(hill) = map.and_then(Hill::at) else { return (cut, 0.) };
-    let local = corner.as_ivec2();
-    if !hill.rim(local) || cut.length_squared() < 0.0001 {
+    if cut.length_squared() < 0.0001 {
         return (cut, 0.);
     }
+    let local = corner.as_ivec2();
+    let Some(hill) = map.and_then(Hill::at).filter(|hill| hill.rim(local)) else {
+        // On a narrow river spur the inside quarter can be walkable.
+        // Round only its outside tip, leaving both straight banks seated.
+        let turn = (cut.abs().min_element() * 6.).min(1.);
+        if map.is_some_and(|id| id.starts_with("MnR11C")) {
+            if turn > 0. {
+                let wear = corner_wear(cell, grid, &source);
+                if wear > 0. {
+                    return (cut.lerp(cut.signum() * 0.68, wear * turn), 0.44);
+                }
+            }
+            // Broad northern ledges above the trees have two blocked
+            // rows. Scallop the shoulder between the ends, leaving the
+            // shared walking edge of the upper shelf where it was.
+            if cut.y > 0.
+                && cell.min_element() >= 0
+                && cell.x < grid.width as i32
+                && cell.y < grid.height as i32
+            {
+                let tile = source(cell.y as usize * grid.width + cell.x as usize);
+                if tile.tileset_id.as_ref() == "johto"
+                    && tile.metatile_id == 0x70 && tile.subtile_row < 2
+                {
+                    let flute = cave_cliff::slab(0.28 * corner.x - 19., 0.24 * corner.y);
+                    let bend = (cut.y * (2.3 + 1.27 * flute)).min(0.79);
+                    return (Vec2::new(cut.x, bend), 0.43 + 0.21 * flute);
+                }
+            }
+        }
+        return (cut, 0.);
+    };
     // Insetting the top of a freestanding wall rounds its profile. Along
     // a planted crest it would expose the flat support behind the slope.
     // Keep the second outcrop free to curve above its own high meadow.

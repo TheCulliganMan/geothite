@@ -22,9 +22,6 @@ pub(crate) fn has_track(frame: &VisualWorldFrame, p: IVec2, point: [f32; 3]) -> 
     let (x, y) = (p.x as u32, p.y as u32);
     let owner = frame.scenery_map_at(x, y);
     let local = frame.scenery_grid_origin_at(x, y) + p;
-    let Some(kind) = track(owner, local.x.div_euclid(4), local.y.div_euclid(4)) else {
-        return false;
-    };
     let here = |tile: &&VisualTile| tile.column == x && tile.row == y;
     let index = y as usize * frame.grid_size.x as usize + x as usize;
     frame
@@ -32,11 +29,19 @@ pub(crate) fn has_track(frame: &VisualWorldFrame, p: IVec2, point: [f32; 3]) -> 
         .get(index)
         .filter(here)
         .or_else(|| frame.tiles.iter().find(here))
-        .is_some_and(|tile| {
-            drawing(owner, kind, &tile.source).is_some_and(|art| {
-                art.get(usize::from(tile.source.subtile_row)) == Some(&tile.source.tile_index)
-            })
-        })
+        .is_some_and(|tile| track_cell(owner, local, &tile.source))
+}
+
+// Terrain fitting and the train must recognize the same projection.
+// A plain track drawing can resolve to its Modern donor even when the
+// end stop alongside it retains the extended regional sheet.
+pub(in crate::mesh) fn track_cell(owner: &str, local: IVec2, source: &VisualTileSource) -> bool {
+    let Some(kind) = track(owner, local.x.div_euclid(4), local.y.div_euclid(4)) else {
+        return false;
+    };
+    drawing(owner, kind, source).is_some_and(|art| {
+        art.get(usize::from(source.subtile_row)) == Some(&source.tile_index)
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

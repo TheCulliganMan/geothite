@@ -25,6 +25,7 @@ pub(super) enum Shape {
     Crown,
     Flat,
     Foot,
+    Buttress,
     Boulder,
     Scree,
 }
@@ -80,6 +81,9 @@ pub(super) fn shape(bank: &str, id: u16) -> Option<Shape> {
         0x70 => Shape::Crown,
         0x71 => Shape::Flat,
         0x72 => Shape::Foot,
+        // The blind end beside Knife River and Stoney Point is all
+        // exposed basalt. It has no walkable half or flat cap.
+        0x88 if bank == "mn_north_shore" => Shape::Buttress,
         0x0a | 0x90 if (normal == 0x0a || bank == "mn_winter_iron_range") => Shape::Boulder,
         _ => return None,
     })
@@ -213,7 +217,7 @@ fn resolve(shape: Shape, x: i32, y: i32) -> bool {
         Shape::Crown => y >= 5,
         Shape::Flat => true,
         Shape::Foot => y < 16,
-        Shape::Boulder | Shape::Scree => false,
+        Shape::Buttress | Shape::Boulder | Shape::Scree => false,
     }
 }
 

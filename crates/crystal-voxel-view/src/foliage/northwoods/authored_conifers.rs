@@ -65,6 +65,8 @@ impl Model {
             .filter_map(|(&position, &needle)| (!needle).then_some(position))
             .max_by(|a, b| a[1].total_cmp(&b[1]))
             .map(Vec3::from_array)?;
+        support_leader(&mut model);
+        fill_sprays(&mut model);
         let light = canopy_light::CanopyLight::new(&model.indices, |i| {
             model.needles[i].then(|| Vec3::from_array(model.positions[i]))
         });
@@ -86,6 +88,109 @@ impl Model {
     }
 }
 
+// At the horizon the last few inches of the leader used to disappear
+// between the upper whorls. Keep the natural taper around the center of
+// each of the four highest trunk rings. The mesh shares these rings
+// between near and distant foliage, including winter.
+fn support_leader(model: &mut Model) {
+    const SIDES: usize = 9;
+    let top = 6 * SIDES..10 * SIDES;
+    if model.needles[top.clone()].contains(&true) {
+        return;
+    }
+    for (ring, radius) in model.positions[top]
+        .chunks_exact_mut(SIDES)
+        .zip([0.045, 0.041, 0.035, 0.018])
+    {
+        let center = ring.iter().copied().map(Vec3::from_array).sum::<Vec3>() / SIDES as f32;
+        let radial = |v: [f32; 3]| (Vec3::from_array(v) - center) * Vec3::new(1., 0., 1.);
+        let mean = ring.iter().map(|&v| radial(v).length()).sum::<f32>() / SIDES as f32;
+        if mean > 0. && mean < radius {
+            for p in ring {
+                *p = (Vec3::from_array(*p) + radial(*p) * (radius / mean - 1.)).to_array();
+            }
+        }
+    }
+}
+
+// The export ends in a narrow, upright bud. Thicken that last spray
+// around the leader and give the lower tufts more depth, particularly
+// when viewed edge-on. Keep the branch attachment and both LOD envelopes.
+fn fill_sprays(model: &mut Model) {
+    let split = model.far_vertices;
+    let count = model.positions.len();
+    if !(count - split).is_multiple_of(48)
+        || count - split < 48
+        || !model.needles[split - 12..].iter().all(|&n| n)
+    {
+        return;
+    }
+    let leader = model.leader;
+    // The terminal ring and its cap sit inside the uppermost bud.
+    for tip in &mut model.positions[81..=90] {
+        tip[1] -= 0.023;
+    }
+    let swell = |points: &mut [[f32; 3]], normals: &mut [[f32; 3]], bud: bool| {
+        let center = points.iter().copied().map(Vec3::from_array).sum::<Vec3>()
+            / points.len() as f32;
+        let radial = (center - leader) * Vec3::new(1., 0., 1.);
+        let inner = (1. - radial.length()).clamp(0., 1.);
+        let spread = if bud { 1.38 } else { 0.12 + 0.36 * inner };
+        let depth = if bud { 0.28 } else { 0.21 + 0.37 * inner };
+        let size = Vec3::new(spread, depth, spread);
+        let pivot = if bud { center - radial * 0.71 } else { center };
+        for (point, normal) in points.iter_mut().zip(normals) {
+            let p = Vec3::from_array(*point);
+            // The outermost needles mark the original silhouette and
+            // the limits of the shared bounds used for wind and culling.
+            let horizontal = ((1.18 - p.x.abs().max(p.z.abs())) * 4.).clamp(0., 1.);
+            let vertical = ((1. - p.y) * 12.).clamp(0., 1.);
+            let expansion = size * Vec3::new(horizontal, vertical, horizontal);
+            let mut tip = p + (p - pivot) * expansion;
+            let mut n = Vec3::from_array(*normal) / (Vec3::ONE + expansion);
+            if bud {
+                // A sideways view used to show bare wood between the tiny
+                // top tuft and the last tier of branches. Spread the lower
+                // half of the bud down the leader, leaving its apex still.
+                let t = ((0.988 - tip.y) / 0.112).clamp(0., 1.);
+                let sweep = t * t * (3. - 2. * t);
+                let shoulder = 1. + 0.52 * sweep;
+                let arm = (tip - leader) * Vec3::new(1., 0., 1.);
+                tip += arm * (shoulder - 1.) - Vec3::Y * (sweep * 0.122);
+                n.x /= shoulder;
+                n.z /= shoulder;
+                let slope = 6. * t * (1. - t) / 0.112;
+                n.y = (n.y + 0.52 * slope * arm.dot(n)) / (1. + 0.122 * slope);
+            }
+            *point = tip.to_array();
+            *normal = n.normalize().to_array();
+        }
+    };
+    // The far mesh interleaves six-vertex sprays and woody branches.
+    // Near groups use three eight-vertex lobes and six smaller tips.
+    let mut at = 0;
+    while at < count {
+        if !model.needles[at] {
+            at += 1;
+            continue;
+        }
+        let (vertices, bud) = if at < split {
+            (6, at >= split - 12)
+        } else {
+            (if (at - split) % 48 < 24 { 8 } else { 4 }, at >= count - 48)
+        };
+        if at + vertices > count || model.needles[at..at + vertices].contains(&false) {
+            return;
+        }
+        swell(
+            &mut model.positions[at..at + vertices],
+            &mut model.normals[at..at + vertices],
+            bud,
+        );
+        at += vertices;
+    }
+}
+
 // The outer sprays on a full crown sit slightly below its upright leader.
 // Apply the same curve to bark and needles so the twigs stay attached.
 // The derivative with respect to height stays positive even at full drop.
@@ -99,10 +204,14 @@ fn settle_boughs(mut p: Vec3, mut n: Vec3, leader: Vec3, drop: f32) -> (Vec3, Ve
     let radius_sq = arm.length_squared();
     let spread = (radius_sq + 0.24).recip();
     let bend = drop * radius_sq * spread;
-    p.y -= tip * bend;
+    // Close some of the space between the leader and last whorl,
+    // leaving the apex fixed and the long lower branches open.
+    let lift = 0.18 * height * height * (1. - height);
+    p.y += lift - tip * bend;
     // Inverse transpose of the vertical displacement, before the whole
     // tree takes its lean. Snow settles on the resulting branch normal.
-    n.y /= 1. - bend * (6. / 0.43) * height * (1. - height);
+    let slope = 0.18 * height * (2. - 3. * height) - 6. * bend * height * (1. - height);
+    n.y /= 1. + slope / 0.43;
     n += arm * (n.y * tip * 0.48 * drop * spread * spread);
     (p, n)
 }

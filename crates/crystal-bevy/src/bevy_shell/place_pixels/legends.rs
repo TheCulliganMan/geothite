@@ -1,6 +1,6 @@
 //! Map-anchored illustrations below actors, shared by the LCD and world atlas.
 
-use std::sync::{LazyLock, OnceLock};
+use std::sync::OnceLock;
 
 use image::ImageFormat;
 
@@ -16,11 +16,8 @@ mod landings;
 mod stillroot;
 mod works;
 
-static TALL_TALE: LazyLock<Vec<Tile>> =
-    LazyLock::new(|| decode([48, 0], include_bytes!("legends/tall-tale.png")));
 static TWIN_FALLS: [OnceLock<Vec<Tile>>; 2] = [const { OnceLock::new() }; 2];
 static WALKING_BIRCH: [OnceLock<Vec<Tile>>; 2] = [const { OnceLock::new() }; 2];
-static TRAILHEAD: LazyLock<Vec<Tile>> = LazyLock::new(stillroot::trailhead);
 
 struct Tile {
     x: i32,
@@ -55,12 +52,7 @@ fn decode([left, top]: [i32; 2], png: &[u8]) -> Vec<Tile> {
 
 fn landmark(source: &ResolvedRenderSource<'_>, snow: bool) -> &'static [Tile] {
     match source.map.map_name.as_str() {
-        "MnTallTaleTrail" => &TALL_TALE,
         "MnDevilsKettle" => TWIN_FALLS[usize::from(snow)].get_or_init(|| kettle::tiles(snow)),
-        "MnR08C00R00"
-            if source.map.events.bg_events.iter().any(|e| {
-                (e.x, e.y) == (58, 21) && e.script == "MnStillrootTrail"
-            }) => &TRAILHEAD,
         "MnStillrootGrove" => {
             let night = source.art_key.time_of_day == "nite";
             WALKING_BIRCH[usize::from(night)]

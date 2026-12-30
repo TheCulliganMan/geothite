@@ -1387,10 +1387,26 @@ impl VisualSeasonCache {
         let name=source.map.map_name.as_str();
         if !outdoors(name,source.map.attributes.environment.as_deref()) {return None;}
         if position[0]<0 || position[1]<0 || position[0]>=source.width || position[1]>=source.height {return None;}
-        let raw=super::tileset_collision_tokens(source.tileset,block)?.get(sub_y/2*2+sub_x/2)?.as_str();
+        let quadrants = super::tileset_collision_tokens(source.tileset, block)?;
+        let raw = quadrants.get(sub_y / 2 * 2 + sub_x / 2)?.as_str();
         let permission=match raw {"WATER"=>permissions::WATER,"WATER_21"=>permissions::WATER_21,
             "ICE"|"ICE_23"=>permissions::ICE,"ICE_2B"=>permissions::ICE_2B,_=>0xff};
         let p=TilePosition::new((position[0]/2) as i16,(position[1]/2) as i16);
+        // Around the Headwaters lakes a blocked half-tile contains both
+        // granite and a strip of water. Carry the adjacent ice over just
+        // that strip. The stone glyphs and BUOY collision stay in place.
+        let frozen_margin = phase.frozen()
+            && raw == "BUOY"
+            && glyph == 0x14
+            && matches!(block, 0x89..=0x8f)
+            && source.tileset.tileset_id == "mn_outdoor_headwaters_stairs"
+            && quadrants.iter().enumerate().any(|(i, kind)| {
+                let wet = TilePosition::new(
+                    p.x + (i % 2) as i16 - (sub_x / 2) as i16,
+                    p.y + (i / 2) as i16 - (sub_y / 2) as i16,
+                );
+                kind == "WATER" && winter::standing_basin(name, wet)
+            });
         let seasonal=phase!=winter::Phase::Native && winter::seasonal_raw_at(name,p,permission);
         let hole=phase.frozen() && seasonal && winter::ice_hole(name,p,source.map.attributes.width*2,source.map.attributes.height*2);
         let native_water=matches!(permission,permissions::WATER|permissions::WATER_21);
@@ -1415,7 +1431,7 @@ impl VisualSeasonCache {
             shape.metatile_id=variant;
             shape.subtile_column=glyph[0]; shape.subtile_row=glyph[1];
             shape.tile_index=variant*16+u16::from(glyph[1])*4+u16::from(glyph[0]);
-        } else if seasonal && (phase.frozen() || !native_water) && (!shore || hole) {
+        } else if frozen_margin || (seasonal && (phase.frozen() || !native_water) && (!shore || hole)) {
             let night=matches!(source.art_key.time_of_day.as_str(),"nite"|"night");
             shape.tileset_id=(if hole {"mn_live_ice_hole"} else if phase.frozen(){"mn_live_ice"}else{"mn_live_water"}).into();
             frame.palette=if hole || phase.frozen() {if night{[[115,135,174],[89,120,162],[57,97,148],[24,53,86]]}else{[[227,244,250],[170,207,229],[81,156,193],[35,102,153]]}}else if night{[[91,148,183],[63,119,165],[42,88,143],[29,67,114]]}else{[[148,216,244],[95,184,225],[49,145,208],[34,113,178]]};

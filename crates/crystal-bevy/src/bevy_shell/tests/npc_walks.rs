@@ -181,7 +181,7 @@ fn departures_walk_around_each_approach_before_removal() {
 
 #[test]
 #[ignore = "requires the photography campaign in CRYSTAL_WINONA_TEST_PACK"]
-fn arrivals_walk_in_and_the_keeper_walks_back_to_camp() {
+fn depot_courier_walks_in_before_dialogue() {
     let (root, runtime) = winona::load();
     let depot = "MnStPaulUnionDepot";
     let mut c = interior_life::fixture(&root, &runtime, depot, (19, 16));
@@ -207,25 +207,6 @@ fn arrivals_walk_in_and_the_keeper_walks_back_to_camp() {
         TilePosition::new(22, 17)
     );
     assert!(after.ui.text.is_some());
-
-    let mut c = interior_life::fixture(&root, &runtime, "MnTallTaleTrail", (29, 17));
-    let actor = "MN_TALE_BUNJANT";
-    let camp = TilePosition::new(30, 8);
-    let log = TilePosition::new(29, 15);
-    run_walk(&mut c.shell, actor, "MnTaleKeeperAtLog", 0, camp, log);
-    assert_eq!(
-        c.snapshot().expect("at log").visible_object_runtime_tiles[actor],
-        log
-    );
-    run_walk(
-        &mut c.shell,
-        actor,
-        "MnTaleKeeperReturnsToCamp",
-        0,
-        log,
-        camp,
-    );
-    assert!(!c.has_pending_script_work());
 }
 
 #[cfg(feature = "voxel-view")]

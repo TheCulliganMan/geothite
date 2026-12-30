@@ -71,6 +71,42 @@ pub(in crate::mesh) fn seedheads(
     });
 }
 
+/// A dense, cultivated bed on a level planter. Keep the stems behind the
+/// coping and stagger the front row to leave the taller flowers visible.
+pub(in crate::mesh) fn planter(
+    mesh: &mut SurfaceMeshData,
+    center: Vec3,
+    unit: f32,
+    [x, z]: [i32; 2],
+    snow: bool,
+) {
+    for (i, dx, dz) in [(0, -0.24, -0.18), (1, 0.23, -0.1), (2, -0.05, 0.25)] {
+        let seed = |k| lattice(x * 19 + i * 3 + k, z * 23 + 21);
+        let name = match (snow, i) {
+            (true, 0) => "Frostfruit",
+            (true, _) => "Sedge",
+            (false, 0 | 1) if seed(0) > 0.24 => "Coneflower",
+            (false, 2) if seed(0) < 0.45 => "Trillium",
+            _ => "Columbine",
+        };
+        let Some(model) = specimen(name) else { continue };
+        let root = center + Vec3::new(dx, -0.015, dz) * unit;
+        let scale = (0.86 + seed(1) * 0.41) * unit;
+        let size = Vec3::new(scale, scale * if i == 2 { 0.88 } else { 1.24 }, scale);
+        let turn = Quat::from_rotation_y(TAU * seed(2));
+        model.append(mesh, root, size, turn, |local, _, color, _| {
+            let height = local.y.max(0.);
+            let tip = (height / size.y * 1.7).clamp(0., 1.);
+            let pigment = if snow {
+                color.lerp(Vec3::new(0.79, 0.86, 0.98), 0.78 * tip)
+            } else {
+                color
+            };
+            (pigment * (0.52 + 0.56 * tip), [NATIVE_SWAY_TAG, height * 0.045 * tip])
+        });
+    }
+}
+
 /// Small plants anchored in joints of a finished rock surface. Their
 /// spread includes the sway at the tips. The root stays fixed on the
 /// named surface, even on a tilted slab.

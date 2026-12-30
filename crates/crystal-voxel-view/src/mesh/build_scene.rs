@@ -837,8 +837,13 @@ fn build_terrain_mesh_internal_with_background(
         authored_cells: vec![None; cell_count],
         ..Default::default()
     };
+    let room_bounds = frame.source_map_size_core_tiles
+        .filter(|_| crate::interior::timber_room(frame))
+        .map(|size| size.as_ivec2() * 2);
     let mut coastal_apron = SurfaceMeshData::default();
-    if background_apron && let Some(tileset) = cells.first().map(|tile| tile.source.tileset_id.as_ref()) {
+    if background_apron && room_bounds.is_none()
+        && let Some(tileset) = cells.first().map(|tile| tile.source.tileset_id.as_ref())
+    {
         if !crate::interior::has_back_wall(tileset)
             && !crate::interior::has_room_perimeter(&frame.map_id,tileset)
             && !crate::interior_cutaway::is_cave(frame) {
@@ -2500,6 +2505,21 @@ fn build_terrain_mesh_internal_with_background(
     if authored_enabled && images.is_some() {
         elevated_piers::append(&mut mesh,&frame.map_id,&original_cells,&geometry,&mut claimed_by_tree,images,pier_field.as_ref(),frame.grid_origin.to_array());
     }
+    // Clip only the host's exterior padding. Preserve adjacent sources, actual
+    // shadow drawings inside the footprint, and every occupied cell. The same
+    // claim also prevents side faces being extruded around the discarded halo.
+    if let Some(limit) = room_bounds {
+        for (i, claimed) in claimed_by_tree.iter_mut().enumerate() {
+            let p = frame.grid_origin + bevy::math::IVec2::new((i % width) as i32, (i / width) as i32);
+            if (p.min_element() < 0 || p.cmpge(limit).any())
+                && frame.source_region_at((i % width) as u32, (i / width) as u32)
+                    .is_none_or(|r| r.map_id == frame.map_id)
+                && mesh.authored_cells[i].is_none()
+            {
+                *claimed = true;
+            }
+        }
+    }
     // Resolve scenery first: sky may retire only unowned border/blank cells,
     // never a roof, prop, custom floor, or an authored part spanning a blank.
     if authored_enabled {
@@ -3033,6 +3053,8 @@ fn build_terrain_mesh_internal_with_background(
         if minnesota {
             ridge_steps::finish(&mut mesh, frame, &original_cells, &geometry, &ridge_flights);
             strata::escarpments(&mut mesh, frame, &original_cells, &source_shapes, &geometry);
+            prairie_beds::finish(&mut mesh.solid, frame, &original_cells, &geometry);
+            tall_tale_clearings::finish(&mut mesh, frame, &original_cells, &geometry);
             notices.append(&mut mesh, &geometry);
         }
     }

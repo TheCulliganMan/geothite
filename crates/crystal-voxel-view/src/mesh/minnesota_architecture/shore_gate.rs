@@ -89,43 +89,105 @@ fn shelter(m: &mut SurfaceMeshData, b: [f32; 4], base: f32, snow: bool) {
             )
         };
     // Original blocked core only; neither side walkway nor warp extends here.
-    block(m, 0.15, 7.85, 0., 0.15, 0.15, 7.85, [0.36, 0.29, 0.22]);
-    for x in [0.45, 3.82, 7.15] {
-        for z in [0.55, 7.0] {
-            block(m, x, x + 0.40, 0.15, 3.52, z, z + 0.40, cedar);
-            block(
-                m,
-                x - 0.08,
-                x + 0.48,
-                0.15,
-                0.38,
-                z - 0.08,
-                z + 0.48,
-                shadow,
-            );
+    let ink = [0.083, 0.102, 0.138];
+    let pine = [0.025, 0.225, 0.245];
+    let red = [0.475, 0.118, 0.058];
+    let amber = [1., 0.669, 0.239];
+    let sky = [0.348, 0.665, 0.722];
+    block(m, 0.15, 7.85, 0., 0.18, 0.15, 7.85, [0.38, 0.31, 0.25]);
+    block(m, 0.55, 7.45, 0.17, 3.71, 0.55, 7.45, shadow);
+    for j in 0..10 {
+        let y = 0.35 + j as f32 * 0.302;
+        let timber = if j % 3 == 0 { [0.51, 0.225, 0.11] } else { cedar };
+        block(m, 0.51, 7.49, y, y + 0.293, 0.51, 7.49, timber);
+    }
+    for x in [0.37, 7.24] {
+        for z in [0.37, 7.24] {
+            block(m, x, x + 0.39, 0.18, 3.57, z, z + 0.39, red);
+            block(m, x - 0.05, x + 0.44, 0.16, 0.48, z - 0.05, z + 0.44, ink);
+            block(m, x - 0.04, x + 0.43, 3.07, 3.18, z - 0.04, z + 0.43, brass);
         }
     }
-    // Two real glazed counter bays with individual trim, mullions, brass and
-    // timber apron. Open sides are bounded by the native impassable plot.
-    block(m, 0.6, 7.4, 0.2, 1.20, 3.20, 6.48, cedar);
-    block(m, 0.55, 7.45, 1.20, 1.42, 3.1, 6.6, shadow);
-    block(m, 0.8, 7.2, 1.42, 3.25, 3.28, 3.48, shadow);
-    for x in [1.1, 4.25] {
-        block(m, x, x + 2.65, 1.62, 3.08, 3.24, 3.48, glass);
-        block(m, x + 1.27, x + 1.38, 1.62, 3.08, 3.16, 3.28, cedar);
-        block(m, x, x + 2.65, 2.30, 2.43, 3.16, 3.28, cedar);
+
+    // Build the same divided lights from either approach. Depth increases
+    // outwards from the centre of the room. The long south and north walls
+    // have continuous sills, the short east and west bays face the warps.
+    for (side, positive) in [(true, true), (true, false), (false, true), (false, false)] {
+        let mut trim = |a, b, low, high, inner: f32, outer: f32, paint| {
+            let (near, far) = if positive {
+                (4. + inner, 4. + outer)
+            } else {
+                (4. - outer, 4. - inner)
+            };
+            if side {
+                block(m, near, far, low, high, a, b, paint);
+            } else {
+                block(m, a, b, low, high, near, far, paint);
+            }
+        };
+        let centres: &[f32] = if side { &[2.22] } else { &[2.38, 5.62] };
+        for &c in centres {
+            trim(c - 1.40, c + 1.40, 1.11, 2.97, 3.43, 3.62, ink);
+            for dx in [-0.61, 0.61] {
+                trim(c + dx - 0.535, c + dx + 0.535, 1.32, 2.78, 3.57, 3.64, glass);
+                trim(c + dx - 0.535, c + dx + 0.535, 2.27, 2.78, 3.63, 3.65, sky);
+                trim(c + dx - 0.035, c + dx + 0.035, 1.30, 2.79, 3.61, 3.71, shadow);
+            }
+            trim(c - 1.21, c + 1.21, 2.19, 2.29, 3.64, 3.72, shadow);
+            trim(c - 0.07, c + 0.07, 1.17, 2.96, 3.59, 3.74, red);
+            trim(c - 1.48, c + 1.48, 1.03, 1.18, 3.43, 3.81, brass);
+            trim(c - 1.45, c + 1.45, 2.96, 3.10, 3.45, 3.72, red);
+            trim(c - 1.36, c + 1.36, 0.45, 0.94, 3.47, 3.56, pine);
+            for offset in [-1.17, -0.88, 0.88, 1.17] {
+                trim(c + offset - 0.051, c + offset + 0.051, 0.48, 0.91, 3.54, 3.59, brass);
+            }
+        }
+        if side {
+            // Two lanes enter the gate from the side. The brass hardware,
+            // light and sill stay on the wall side of the collision line.
+            trim(4.39, 7.15, 0.18, 3.33, 3.46, 3.65, ink);
+            for c in [5.17, 6.37] {
+                trim(c - 0.56, c + 0.56, 0.24, 3.12, 3.62, 3.72, pine);
+                trim(c - 0.41, c + 0.41, 1.51, 2.81, 3.70, 3.74, glass);
+                trim(c - 0.43, c + 0.43, 2.24, 2.34, 3.71, 3.78, ink);
+                trim(c - 0.04, c + 0.04, 1.51, 2.81, 3.73, 3.79, ink);
+                trim(c - 0.40, c + 0.40, 0.39, 0.49, 3.70, 3.76, brass);
+            }
+            for c in [5.54, 6.0] {
+                trim(c - 0.05, c + 0.05, 1.04, 1.43, 3.69, 3.86, brass);
+            }
+            trim(4.40, 7.15, 0.09, 0.24, 3.45, 3.98, [0.53, 0.47, 0.36]);
+            trim(4.34, 7.22, 3.13, 3.24, 3.59, 3.82, brass);
+            // The slatted vent follows the roof peak, above the entry lamp.
+            for i in 0..4 {
+                let mid = 3.96 + i as f32 * 0.16;
+                let extent = 0.99 - i as f32 * 0.205;
+                trim(4. - extent, 4. + extent, mid, mid + 0.105, 3.88, 3.966, pine);
+            }
+        } else {
+            trim(3.86, 4.14, 0.19, 3.51, 3.45, 3.62, red);
+        }
+        for y in [1.98, 2.75] {
+            trim(3.71, 4.29, y, y + 0.11, 3.52, 3.94, ink);
+        }
+        trim(3.956, 4.044, 2.06, 2.77, 3.88, 3.92, brass);
+        trim(0.18, 7.82, 3.39, 3.62, 3.40, 3.82, shadow);
+        trim(0.14, 7.86, 3.59, 3.72, 3.64, 3.87, brass);
+        let wick = m.positions.len();
+        let [a, b] = if positive { [7.59, 7.89] } else { [0.11, 0.41] };
+        if side {
+            block(m, a, b, 2.05, 2.78, 3.78, 4.22, amber);
+        } else {
+            block(m, 3.78, 4.22, 2.05, 2.78, a, b, amber);
+        }
+        m.uvs[wick..].fill([crate::scenery_finish::ATLAS_LIGHT_UV[0], 0.53]);
     }
-    for x in [0.92, 7.08] {
-        block(m, x - 0.12, x + 0.12, 2.75, 3.10, 6.80, 7.03, brass);
-    }
-    block(m, 0.18, 7.82, 3.40, 3.62, 0.18, 0.50, shadow);
-    block(m, 0.18, 7.82, 3.40, 3.62, 7.50, 7.82, shadow);
-    // Standing-seam hip roof, strongly copper in clear weather; powder on
-    // the true upward surfaces only. Dark valleys and flashing stay legible.
+    // Copper standing seams remain visible through the light snow cover.
     let north = base + 3.72 * unit;
     let ridge = base + 4.95 * unit;
-    let roof = [0.055, 0.25, 0.29];
+    let roof = [0.047, 0.255, 0.295];
     let point = |x: f32, y: f32, z: f32| Vec3::new(w + x * u, y, n + z * v);
+    block(m, 0.03, 7.97, 4.89, 5.04, 3.83, 4.17, pine);
     for i in 0..10 {
         let a = 0.08 + 7.84 * i as f32 / 10.;
         let b = 0.08 + 7.84 * (i + 1) as f32 / 10.;
@@ -136,7 +198,8 @@ fn shelter(m: &mut SurfaceMeshData, b: [f32; 4], base: f32, snow: bool) {
                 [0.77, 0.85, 0.88]
             }
         } else {
-            roof
+            let patina = (i as f32 * 2.75 + 0.73).cos() * 0.07;
+            roof.map(|channel| channel * (1. + patina))
         };
         face(
             m,

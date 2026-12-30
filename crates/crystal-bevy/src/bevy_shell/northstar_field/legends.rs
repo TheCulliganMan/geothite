@@ -22,8 +22,8 @@ impl Sheet {
     pub(super) fn for_actor(map: &str, object: &ObjectEvent) -> Option<Self> {
         let id = object.object_identifier.as_deref()?;
         match (map, id, object.sprite.as_str()) {
-            ("MnTallTaleTrail", "MN_TALE_BABEHEMOTH", "SPRITE_BABEHEMOTH") => Some(Self::Babehemoth),
-            ("MnTallTaleTrail", "MN_TALE_BUNJANT", "SPRITE_BUNJANT") => Some(Self::Bunjant),
+            ("MnBlueClayHollow" | "MnTallTaleTrail", "MN_TALE_BABEHEMOTH", "SPRITE_BABEHEMOTH") => Some(Self::Babehemoth),
+            ("MnCedarHollow" | "MnTallTaleTrail", "MN_TALE_BUNJANT", "SPRITE_BUNJANT") => Some(Self::Bunjant),
             ("MnDevilsKettle", "MN_DEVILS_KETTLURK", "SPRITE_KETTLURK") => Some(Self::Kettlurk),
             ("MnBoundaryIntake", "MN_ARC_KETTLURK", "SPRITE_KETTLURK") => {
                 Some(Self::KettlurkIntake)

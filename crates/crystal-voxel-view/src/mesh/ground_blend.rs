@@ -42,6 +42,27 @@ impl GroundBlend {
     pub(super) fn material_at(&self, p: [f32; 3], g: &GridGeometry) -> Option<GroundMaterial> {
         cell_at(g, p[0], p[2]).and_then(|i| self.materials.get(i).copied().flatten())
     }
+    /// Keep a wooded shore green until a path actually reaches its rim.
+    /// The ground below a tree is in this field even when the source
+    /// drawing itself has no grass pixels. Never borrow across the inlet.
+    pub(super) fn wooded_bank(&self, x: isize, z: isize, g: &GridGeometry) -> GroundMaterial {
+        let mut path = false;
+        for row in [z - 1, z] {
+            for col in [x - 1, x] {
+                if row < 0 || col < 0 || row >= g.height as isize || col >= g.width as isize {
+                    continue;
+                }
+                let i = row as usize * g.width + col as usize;
+                match self.materials.get(i) {
+                    Some(Some(GroundMaterial::Lawn)) => return GroundMaterial::Lawn,
+                    Some(Some(GroundMaterial::Path)) => path = true,
+                    _ => {}
+                }
+            }
+        }
+        if path { GroundMaterial::Path } else { GroundMaterial::Lawn }
+    }
+
     /// Return the path's west, east, north and south level lawn boundaries.
     pub(super) fn lawn_sides(&self, bounds: [f32; 4], g: &GridGeometry) -> [bool; 4] {
         self.sides(bounds, g, false)

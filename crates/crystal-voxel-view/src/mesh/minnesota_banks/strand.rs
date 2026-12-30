@@ -2,12 +2,14 @@
 //! and the lake. This is decorative geometry in the existing solid batch.
 //! Nothing here owns a tile or changes the ground supporting an actor.
 
-use bevy::prelude::{IVec2, Vec3};
+use bevy::prelude::{IVec2, Vec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::margins;
 #[path = "coves.rs"]
 mod coves;
+#[path = "high_falls.rs"]
+mod high_falls;
 #[path = "iron_shore_source.rs"]
 mod iron_shore_source;
 #[path = "leech_rod_source.rs"]
@@ -19,7 +21,8 @@ mod preserve;
 #[path = "quays.rs"]
 mod quays;
 use crate::mesh::new_bark::{GroundMaterial, ground_material, ledge_finish, meadow_noise};
-use crate::mesh::{Direction, GridGeometry, SurfaceMeshData, TerrainMeshData, kanto_shore};
+use crate::mesh::terrace_regions::north_shore;
+use crate::mesh::{Direction, GridGeometry, SurfaceMeshData, TerrainMeshData, kanto_shore, strata};
 use crate::minnesota::{self, habitat::Habitat};
 use crate::profile::CellShape;
 use crate::water_surface;
@@ -127,6 +130,220 @@ fn granite(area: Habitat, hue: f32) -> Vec3 {
     Vec3::from_array(dark).lerp(Vec3::from_array(light), hue)
 }
 
+// The falls touch bare basalt on the North Shore and pale limestone
+// by the mill. Break the joint with talus. Keep the channel center open
+// and sample the final liquid height, including in a connected map crop.
+fn riffle(
+    mesh: &mut SurfaceMeshData,
+    edge: &Edge,
+    cell: IVec2,
+    grid: &GridGeometry,
+    origin: IVec2,
+    snow: bool,
+    area: Habitat,
+) {
+    let [x, z] = cell.as_vec2().to_array();
+    let shelf = meadow_noise(x * 0.38 + 6., z * 0.41) + 0.5;
+    let chip = meadow_noise(z + 73., x - 7.) + 0.5;
+    let seam = meadow_noise(x * 0.41 + 18., z * 0.57 + 19.) + 0.5;
+    // Leave gaps of bare rock between runs of broken stone. Broader
+    // joints make long shelves, fine ones leave just a chip in the water.
+    let fracture = meadow_noise(x * 0.93 + 12., z * 1.27 - 8.) + 0.5;
+    let mass = (shelf * 1.08 + chip * 0.37 + fracture * 0.51 - seam * 0.68 - 0.32)
+        .clamp(0., 1.);
+    if mass < 0.16 || fracture < 0.21 {
+        return;
+    }
+    let first = mesh.positions.len();
+    let stone = granite(area, 0.09 + 0.54 * chip);
+    // Seat each fragment in the current rather than projecting a
+    // broad slab out of a plunging wall at walking height.
+    let fall = (edge.along.y.abs() / edge.up.y).min(1.);
+    let height = (0.05 + mass * (0.32 + 0.40 * seam)) * (1. - 0.41 * fall);
+    let cap = if snow {
+        Vec3::new(0.743, 0.821, 0.894)
+    } else {
+        stone * 1.31 + Vec3::new(0.041, 0.034, 0.028)
+    };
+    edge.stone(
+        mesh,
+        [(0.5 - chip) * 0.62, -0.18 + 0.19 * fracture - 0.044 * fall],
+        [(0.14 + 0.71 * mass) * (1. - 0.17 * fall), 0.11 + 0.41 * mass],
+        height,
+        chip,
+        [stone, cap],
+    );
+    if mass > 0.38 {
+        edge.stone(
+            mesh,
+            [chip - 0.5, 0.06 + 0.23 * mass],
+            [0.18 + 0.18 * seam, 0.12 + 0.13 * chip],
+            height * 0.48,
+            1. - chip,
+            [stone * 0.58, stone * 0.95],
+        );
+    }
+    for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
+        *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
+    }
+}
+
+// The upper springs leave flat, sandy strips between the current and the
+// wall. Low, overlapping fins break up that straight step without changing
+// the shore or obstructing the rock path one row back.
+fn spring_rim(
+    mesh: &mut SurfaceMeshData,
+    edge: &Edge,
+    cell: IVec2,
+    grid: &GridGeometry,
+    origin: IVec2,
+    snow: bool,
+    ledge: bool,
+) {
+    let [x, z] = cell.as_vec2().to_array();
+    let bed = meadow_noise(0.38 * x - 6., 0.31 * z + 9.) + 0.5;
+    let seam = meadow_noise(z - 13., x + 19.) + 0.5;
+    let reach = (bed * 0.85 + 0.64 * seam - 0.23).clamp(0., 1.);
+    if !ledge && reach < 0.15 {
+        return;
+    }
+    let first = mesh.positions.len();
+    let shade = granite(Habitat::Superior, seam * 0.55 + 0.11);
+    let cap = if snow {
+        Vec3::new(0.78, 0.868, 0.927)
+    } else {
+        shade.lerp(Vec3::new(0.204, 0.269, 0.117), (bed - 0.35).max(0.)) * 1.22
+    };
+    edge.stone(
+        mesh,
+        [(0.5 - seam) * 0.71, if ledge { 0.08 - 0.23 * bed } else { -0.73 }],
+        [0.29 + 0.81 * reach, if ledge { 0.34 + 0.24 * reach } else { 0.32 + 0.47 * reach }],
+        edge.lip + 0.12 + reach * if ledge { 0.37 + 0.16 * seam } else { 0.49 },
+        seam,
+        [shade, cap],
+    );
+    if reach > 0.39 {
+        edge.stone(
+            mesh,
+            [seam * 0.87 - 0.37, if ledge { 0.13 } else { -0.17 }],
+            [0.23 + 0.31 * seam, 0.27 + 0.34 * bed],
+            edge.lip + reach * 0.26,
+            1. - seam,
+            [shade * 0.61, cap * 0.84],
+        );
+    }
+    for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
+        *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
+    }
+    if !ledge && bed > 0.45 && seam < 0.52 {
+        edge.sedge(mesh, 0.39 - 0.24 * seam, bed, snow);
+    }
+}
+
+// A shaded spring wells up between offset slabs under the spruce. Bury
+// the backs in the bank and let the toes run out into the first wet row.
+// Smaller stones and pockets of sedge follow both sides into the elbows.
+fn spring_head(
+    mesh: &mut SurfaceMeshData,
+    edge: &Edge,
+    cell: IVec2,
+    grid: &GridGeometry,
+    origin: IVec2,
+    snow: bool,
+) {
+    let [x, z] = cell.as_vec2().to_array();
+    let grain = meadow_noise(x - 36., z + 11.) + 0.5;
+    let fold = meadow_noise(0.33 * z + 8., 0.23 * x - 3.) + 0.5;
+    let head = edge.out.z > 0. && z < 16.;
+    let corner = if head {
+        ((x - 37.5).abs() - 0.5).max(0.)
+    } else {
+        (1. - (z - 16.) * 0.41).clamp(0., 1.)
+    };
+    let stone = granite(Habitat::Superior, 0.26 + 0.55 * grain);
+    let crown = if snow {
+        Vec3::new(0.76, 0.853, 0.92)
+    } else {
+        (stone * 1.35).lerp(Vec3::new(0.152, 0.225, 0.078), 0.7 * fold)
+    };
+    let first = mesh.positions.len();
+    let shoulder = 0.29 + 0.36 * fold + 0.21 * grain;
+    edge.stone(
+        mesh,
+        [0.38 * (grain - 0.5), -0.14 - 0.23 * fold],
+        [shoulder + 0.41 * corner, 0.39 + 0.44 * grain + 0.36 * corner],
+        edge.lip + 0.13 + 0.21 * fold + 0.39 * corner,
+        grain,
+        [stone, crown],
+    );
+    if head || fold > 0.46 {
+        edge.stone(
+            mesh,
+            [0.26 - 0.63 * fold, -0.65],
+            [0.38 + 0.63 * grain, 0.71 + 0.28 * fold],
+            edge.lip + 0.48 * shoulder + if head { 0.42 + 0.31 * corner } else { 0.11 },
+            1. - grain,
+            [stone * 0.84, crown * 0.88],
+        );
+    }
+    if grain > 0.42 || corner > 0. {
+        edge.stone(
+            mesh,
+            [0.29 - 0.63 * grain, 0.12 + 0.36 * corner],
+            [0.17 + 0.28 * fold, 0.16 + 0.23 * grain],
+            edge.lip + 0.15 * fold + 0.08 * corner,
+            fold,
+            [stone * 0.7, crown * 0.75],
+        );
+    }
+    for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
+        *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
+    }
+    if !head && (grain < 0.34 || fold < 0.29) {
+        edge.sedge(mesh, 0.36 - 0.77 * fold, grain, snow);
+    }
+}
+
+// Rime gathers on the landward side of the ice. Preserve both
+// the walking surface and the width of the break in the ice.
+fn frozen_rim(
+    mesh: &mut SurfaceMeshData,
+    edge: &Edge,
+    cell: IVec2,
+    grid: &GridGeometry,
+    origin: IVec2,
+) {
+    let [x, z] = cell.as_vec2().to_array();
+    let bed = meadow_noise(0.52 * x + 2., 0.54 * z + 9.) + 0.5;
+    let cut = meadow_noise(z * 1.3 + 7., x * 0.96 - 5.) + 0.5;
+    let size = (bed * 0.74 + cut * 0.82 - 0.29).clamp(0., 1.);
+    let first = mesh.positions.len();
+    let stone = granite(Habitat::Granite, 0.11 + 0.33 * cut);
+    let ice = Vec3::new(0.65, 0.78, 0.88);
+    let snow = Vec3::new(0.82, 0.89, 0.95);
+    edge.stone(
+        mesh,
+        [0.51 * (0.5 - cut), -0.12 - 0.11 * bed],
+        [0.27 + 0.68 * size, 0.21 + 0.16 * bed],
+        0.063 + size * (0.18 + 0.32 * edge.rise),
+        cut,
+        [stone, ice.lerp(snow, bed)],
+    );
+    if size > 0.45 {
+        edge.stone(
+            mesh,
+            [0.33 - 0.82 * bed, -0.034],
+            [0.21 + 0.18 * cut, 0.16],
+            0.046 + 0.11 * cut,
+            1. - bed,
+            [stone.lerp(ice, 0.32), snow],
+        );
+    }
+    for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
+        *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
+    }
+}
+
 fn dress(
     mesh: &mut SurfaceMeshData,
     edge: &Edge,
@@ -156,7 +373,8 @@ fn dress(
     let marsh = matches!(area, Habitat::Fen | Habitat::Tamarack | Habitat::Bottomland);
     // Sheltered reaches retain exposed sand or aquatic planting. Steep
     // reaches have a second, staggered shelf above the water-worn toe.
-    if !steep && reach + v * 0.27 < if marsh { 0.78 } else { 0.43 } {
+    let bend = wooded_edge(map, cell);
+    if !steep && !bend && reach + v * 0.27 < if marsh { 0.78 } else { 0.43 } {
         return;
     }
     let first = mesh.positions.len();
@@ -169,6 +387,7 @@ fn dress(
     };
     let mineral = granite(area, hue);
     let columnar = matches!(area, Habitat::Superior | Habitat::Iron);
+    let plunge = steep && bend;
     let width = 0.21 + reach * 0.32 + v * 0.16 + 0.19 * bed;
     let toe = edge.lip * (0.62 + 0.57 * reach + 0.23 * bed) + v * 0.13;
     edge.stone(
@@ -179,27 +398,62 @@ fn dress(
         v,
         [mineral, cap(mineral)],
     );
-    if steep && bed + v * 0.36 > if columnar { 0.24 } else { 0.46 } {
+    let joint = if plunge { 0.48 } else if columnar { 0.24 } else { 0.46 };
+    if steep && bed + v * 0.36 > joint {
         let rock = granite(area, 0.17 + v * 0.76);
-        let size = if columnar {
+        let size = if plunge {
+            0.32 + hue * 0.55 + (1. - v) * 0.29
+        } else if columnar {
             0.38 + hue * 0.34 + v * 0.26
         } else {
             0.57 + hue * 0.35 + bed * 0.29
         };
         let raised = if columnar { 0.29 } else { 0.07 };
-        let crest = (raised + 0.36 * reach + 0.43 * bed + 0.21 * v).min(0.96);
+        let crest = if plunge {
+            // A few tilted slabs reach well up the bank. Most are
+            // wider than they are tall where the current undercuts them.
+            (0.19 + 0.42 * v * v + 0.31 * bed - 0.13 * hue).max(0.18)
+        } else {
+            (raised + 0.36 * reach + 0.43 * bed + 0.21 * v).min(0.96)
+        };
         let moss = if snow || marsh {
             0.
         } else {
             (reach - 0.46).max(0.) * 1.41
         };
+        // A headland can stand much higher than one deposited stone.
+        // Expose its broad toe rather than a row of narrow upright fins.
+        let headland = plunge && minnesota::chunk(map) != Some("MnR11");
+        let height = if headland {
+            (edge.rise * crest).min(0.15 + 0.55 * size)
+        } else {
+            edge.rise * crest
+        };
+        let depth = if headland { -0.078 - v * 0.13 } else { -0.13 - v * 0.19 };
         edge.stone(
             mesh,
-            [(0.5 - v) * 0.67, -0.13 - v * 0.19],
+            [(0.5 - v) * 0.67, depth],
             [size, 0.37 + reach * 0.18 + 0.08 * bed],
-            edge.lip + edge.rise * crest,
+            edge.lip + height,
             hue,
             [rock, cap(rock).lerp(Vec3::new(0.138, 0.236, 0.053), moss)],
+        );
+    }
+    if bend && !steep {
+        // The outlet meanders through level sod under the spruce. Keep
+        // rounded, overlapping stone at the waterline. A deep fin like
+        // those on the bare upper wall cuts a furrow across the grass.
+        let grain = meadow_noise(0.74 * z - 3.2, x + 91.) + 0.5;
+        let size = (0.29 * reach + 0.33 * bed + 0.61 * grain - 0.08).clamp(0., 1.);
+        let rock = granite(area, 0.14 + 0.5 * (1. - hue));
+        let moss = if snow { 0. } else { (v - 0.34).max(0.) * 0.83 };
+        edge.stone(
+            mesh,
+            [0.36 - v * 0.72, -0.04 - 0.18 * hue],
+            [0.39 + 0.62 * size, 0.26 + 0.34 * size],
+            edge.lip + 0.052 + 0.37 * size * size,
+            grain,
+            [rock, cap(rock).lerp(Vec3::new(0.13, 0.23, 0.083), moss)],
         );
     }
     if hue < 0.54 || bed < 0.32 {
@@ -217,7 +471,9 @@ fn dress(
     for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
         *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
     }
-    if steep && (reach > 0.49 || v < 0.32) {
+    let rooted = !bend || edge.rise < 0.76;
+    let patch = (steep && (reach > 0.49 || v < 0.32)) || (bend && v < 0.21 && bed > 0.52);
+    if rooted && patch {
         edge.sedge(mesh, (hue - 0.5) * 0.35, v, snow);
     }
 }
@@ -601,6 +857,17 @@ fn deck(map: &str, cell: IVec2) -> bool {
             || ((36..48).contains(&cell.x) && (60..62).contains(&cell.y))))
 }
 
+fn wooded_edge(map: &str, p: IVec2) -> bool {
+    if matches!(map, "MnBlueClayHollow" | "MnRootHollow" | "MnWillowInlet") {
+        return true;
+    }
+    match minnesota::chunk(map) {
+        Some("MnR06" | "MnR07" | "MnR08") => true,
+        Some("MnR11") => crate::mesh::terrace_regions::shore_rounding::graded(map, p),
+        _ => false,
+    }
+}
+
 fn natural(tile: &VisualTile, shape: CellShape, claim: Option<&str>) -> bool {
     if tile.priority
         || !matches!(
@@ -929,12 +1196,26 @@ pub(in crate::mesh) fn finish(
     crate::mesh::terrace_regions::shore_rounding::light(&mut mesh.solid, frame, grid);
     coves::append(mesh, frame, cells, shapes, grid);
     quays::append(mesh, frame, cells, shapes, grid);
+    high_falls::append(mesh, frame, cells, shapes, grid);
     crate::mesh::north_shore_life::append(mesh, frame, cells, shapes, grid);
+    // At the Headwaters the lake freezes around the same stone
+    // foundations. Keep holes, huts and the gaps beneath piers clear.
+    let ice = |i: usize| {
+        let t = cells[i];
+        t.source.tileset_id.as_ref() == "mn_live_ice"
+            && matches!(
+                minnesota::chunk(frame.scenery_map_at(t.column, t.row)),
+                Some("MnR06" | "MnR07")
+            )
+    };
     let open = |i: usize| {
-        shapes[i] == CellShape::Water
+        (shapes[i] == CellShape::Water || ice(i))
             && !cells[i].priority
             && mesh.authored_cells[i].is_none()
-            && !minnesota::rapids(&cells[i].source)
+            && (!minnesota::rapids(&cells[i].source) || {
+                let map = frame.scenery_map_at(cells[i].column, cells[i].row);
+                map == "MnMinneapolis" || minnesota::chunk(map) == Some("MnR11")
+            })
             && !minnesota::kettle_channel(&cells[i].source)
     };
     let neighbor = |index: usize, dx: isize, dz: isize| {
@@ -961,33 +1242,104 @@ pub(in crate::mesh) fn finish(
             let Some(j) = neighbor(i, dx, dz) else {
                 continue;
             };
-            let dry = cells[j];
-            if !natural(dry, shapes[j], mesh.authored_cells[j]) {
+            if matches!(shapes[j], CellShape::Water | CellShape::Waterfall) {
                 continue;
             }
+            let dry = cells[j];
+            let frozen = ice(i);
+            if frozen && (ice(j) || dry.source.tileset_id.as_ref() == "mn_live_ice_hole") {
+                continue;
+            }
+            let rapids = minnesota::rapids(&cells[i].source);
+            // A modeled cliff may own the dry tile beside the chute.
+            // Only line the two outer edges, never the lip or the pool.
+            if rapids && dx == 0 {
+                continue;
+            }
+            let ledge = !rapids && crate::mesh::outdoor_mountains::permanent(&dry.source, shapes[j]);
             let map = frame.scenery_map_at(dry.column, dry.row);
             let origin = frame.scenery_grid_origin_at(dry.column, dry.row);
             let cell = origin + IVec2::new(dry.column as i32, dry.row as i32);
             if !minnesota::outdoors(map) || deck(map, cell) {
                 continue;
             }
+            // A tree drawing can end directly on open water. Only the
+            // earth under the tree meets the river, never its canopy.
+            let same_bank = frame.scenery_map_at(cells[i].column, cells[i].row) == map;
+            let wet_cell = cell - IVec2::new(dx as i32, dz as i32);
+            let row = north_shore::baptism_row(map, wet_cell).filter(|_| same_bank);
+            let headwater = row.is_some();
+            let bend = !rapids && !ledge && same_bank
+                && (headwater || wooded_edge(map, cell));
+            if frozen && !bend {
+                continue;
+            }
+            let grove = !rapids && !ledge && !natural(dry, shapes[j], mesh.authored_cells[j]);
+            if grove && !(bend && strata::dry_contact(dry, shapes[j], mesh.authored_cells[j])) {
+                continue;
+            }
+            // Where there is no strip of sand the walking ledge meets
+            // the spring directly. Keep the toe out on the water side.
+            let spring = !rapids
+                && (ledge || shapes[j] == CellShape::ShoreBand)
+                && minnesota::chunk(map) == Some("MnR11")
+                && frame.scenery_map_at(cells[i].column, cells[i].row) == map
+                && north_shore::gravel(map, cell);
+            if ledge && !spring {
+                continue;
+            }
             // Liquid lies one native half-pixel below actor support. The
             // final fit lowered support and liquid together on sea-level
             // maps, while raised pools retained the native separation.
-            let water = mesh.footing_heights[i] + CellShape::Water.surface_height(grid.tile_height);
-            let lip = (-water / grid.tile_height)
-                .max(-crate::profile::WATER_HEIGHT / crate::profile::SOURCE_TILE_HEIGHT);
-            let rise = 2. * ((mesh.footing_heights[j] - water) / grid.tile_height - lip);
-            if !(-0.001..=1.5).contains(&rise) {
+            let water = mesh.footing_heights[i] + if frozen {
+                0.
+            } else {
+                CellShape::Water.surface_height(grid.tile_height)
+            };
+            let lip = if frozen {
+                0.
+            } else {
+                (-water / grid.tile_height)
+                    .max(-crate::profile::WATER_HEIGHT / crate::profile::SOURCE_TILE_HEIGHT)
+            };
+            let land = if grove {
+                let floor = Vec2::new(dry.column as f32, dry.row as f32) + Vec2::splat(0.5);
+                crate::mesh::outdoor_mountains::datum_offset(
+                    grid, frame.grid_origin.to_array(), frame.terrace_datum.as_deref(), floor,
+                )
+            } else {
+                mesh.footing_heights[j]
+            };
+            let rise = 2. * ((land - water) / grid.tile_height - lip);
+            // At a stream cut the soil above the foot can stand more
+            // than one course high. Keep the talus at the toe of the
+            // slope instead of stretching individual rocks up the wall.
+            let cut = rise > 1.5 && bend;
+            if !rapids && !(headwater || cut || ledge || (-0.001..=1.5).contains(&rise)) {
                 continue;
             }
+            let rise = if cut { rise.min(1.85) } else { rise };
             let span = [-1, 1].map(|side| {
                 let (a, b) = (-dz * side, dx * side);
+                if rapids
+                    && neighbor(i, a, b).is_some_and(|wet| minnesota::rapids(&cells[wet].source))
+                    && neighbor(j, a, b).is_some_and(|dry| shapes[dry] != CellShape::Water)
+                {
+                    return side as f32 * 0.83;
+                }
+                if (bend || spring) && neighbor(i, a, b).is_some_and(open)
+                    && neighbor(j, a, b).is_some_and(open)
+                {
+                    // A projecting point has water on both sides.
+                    return side as f32 * 0.94;
+                }
                 let continuous = neighbor(i, a, b).is_some_and(|wet| {
-                    open(wet) && mesh.footing_heights[wet] == mesh.footing_heights[i]
+                    open(wet) && (headwater || mesh.footing_heights[wet] == mesh.footing_heights[i])
                 }) && neighbor(j, a, b).is_some_and(|land| {
                     let t = cells[land];
-                    natural(t, shapes[land], mesh.authored_cells[land])
+                    (natural(t, shapes[land], mesh.authored_cells[land])
+                        || (bend && strata::dry_contact(t, shapes[land], mesh.authored_cells[land]))
+                        || (spring && crate::mesh::outdoor_mountains::permanent(&t.source, shapes[land])))
                         && frame.scenery_map_at(t.column, t.row) == map
                         && !deck(map, cell + IVec2::new(a as i32, b as i32))
                 });
@@ -1000,11 +1352,23 @@ pub(in crate::mesh) fn finish(
                 0.,
                 -dz as f32 * grid.tile_height,
             );
+            let grade = if rapids || headwater {
+                // The shore turns twice before the drop. Follow the local
+                // tangent on the cross-stream edges as well as the sides.
+                let level = |a, b| {
+                    neighbor(i, a, b)
+                        .filter(|&k| open(k))
+                        .map_or(mesh.footing_heights[i], |k| mesh.footing_heights[k])
+                };
+                (level(-dz, dx) - level(dz, -dx)) * 0.5
+            } else {
+                0.
+            };
             let edge = Edge {
-                origin: center - out * 0.5,
+                origin: center - out * 0.5 - Vec3::Y * (0.085 * grade.abs()),
                 along: Vec3::new(
                     -dz as f32 * grid.tile_width,
-                    0.,
+                    grade,
                     dx as f32 * grid.tile_height,
                 ),
                 out,
@@ -1013,6 +1377,28 @@ pub(in crate::mesh) fn finish(
                 rise,
                 span,
             };
+            if frozen {
+                frozen_rim(&mut mesh.solid, &edge, cell, grid, origin);
+                continue;
+            }
+            if rapids {
+                if frame.scenery_map_at(cells[i].column, cells[i].row) == map {
+                    let snow = minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array()) > 0.45;
+                    let area = if map == "MnMinneapolis" { Habitat::Bluffs } else { Habitat::Superior };
+                    riffle(&mut mesh.solid, &edge, cell, grid, origin, snow, area);
+                }
+                continue;
+            }
+            if !ledge && row.is_some_and(|step| step < 8 || shapes[j] != CellShape::ShoreBand) {
+                let snow = minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array()) > 0.45;
+                spring_head(&mut mesh.solid, &edge, cell, grid, origin, snow);
+                continue;
+            }
+            if spring {
+                let snow = minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array()) > 0.45;
+                spring_rim(&mut mesh.solid, &edge, cell, grid, origin, snow, ledge);
+                continue;
+            }
             if matches!(map, "MnR10C00R00" | "MnR10C01R00")
                 && frame.scenery_map_at(cells[i].column, cells[i].row) == map
                 && shapes[j] == CellShape::ShoreBand

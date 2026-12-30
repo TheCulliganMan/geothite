@@ -21,7 +21,7 @@ pub(super) fn nearby_flag(map: &str) -> Option<&'static str> {
     match map {
         "MnR08C00R01" | "MnR08C00R00" | "MnStillrootGrove" => Some(VERGLOOM_CAUGHT),
         "MnBemidjiHeritageHouse" | "MnBemidjiNorthwoods" | "MnTallTaleForestGate"
-        | "MnTallTaleTrail" => Some(PAIR),
+        | "MnTallTaleTrail" | "MnBlueClayHollow" | "MnCedarHollow" => Some(PAIR),
         "MnBoundaryWaters" | "MnBoundaryWatersSurveyShelter" | "MnBoundaryIntake" => {
             Some(CONTAINED)
         }
@@ -56,9 +56,9 @@ pub(super) fn stillroot(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     } else {
         [
             "ON ROUTE 8, ASK THE BIRCH",
-            "WALKER OR CHECK THE",
-            "TRAILHEAD. INSPECT ONE",
-            "CLUE IN STILLROOT GROVE.",
+            "WALKER. SLIP BETWEEN THE",
+            "SAPLINGS. CHECK THE LOG,",
+            "THE PRINT AND THE MOSS.",
         ]
     };
     Trip {
@@ -119,14 +119,18 @@ pub(super) fn tall_tales(flags: &BTreeSet<String>) -> [&'static str; 4] {
             if ox {
                 "BABEHEMOTH CAUGHT."
             } else {
-                "BABEHEMOTH BY THE POOL."
+                "BABEHEMOTH UP THE BANK."
             },
             if keeper {
                 "BUNJANT CAUGHT."
             } else {
-                "BUNJANT AT THE OLD CAMP."
+                "BUNJANT BEYOND THE CAMP."
             },
-            "THE HOUSE STAYED DRY.",
+            if ox && keeper {
+                "THE WOODS ARE QUIET."
+            } else {
+                "LOOK NORTH FOR A GAP."
+            },
         ];
     }
     if has("EVENT_MN_TALL_TALE_LOG_ACCOUNT_READ") {

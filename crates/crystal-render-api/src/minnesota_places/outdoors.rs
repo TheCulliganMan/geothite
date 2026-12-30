@@ -112,6 +112,15 @@ const OUTDOORS: &[Scene] = &[
         ],
     },
     Scene {
+        map: "MnBlueClayHollow",
+        details: &[
+            (FERN, &[(15, 7), (8, 12), (15, 15)]),
+            (LILY, &[(7, 8), (12, 5)]),
+            (SHIMMER, &[(9, 6)]),
+            (WAKE, &[(12, 10)]),
+        ],
+    },
+    Scene {
         map: "MnBoundarySafariC00R00",
         details: &[
             (SEAMS, &[(28, 20)]),
@@ -233,6 +242,14 @@ const OUTDOORS: &[Scene] = &[
             (WAKE, &[(45, 16), (55, 16)]),
             (SHOAL, &[(44, 5), (43, 11)]),
             (EDDY, &[(50, 12), (50, 18)]),
+        ],
+    },
+    Scene {
+        map: "MnCedarHollow",
+        details: &[
+            (FERN, &[(9, 4), (9, 10), (14, 15)]),
+            (MAPLE, &[(6, 7), (12, 11)]),
+            (CLOVER, &[(16, 6)]),
         ],
     },
     Scene {
@@ -1796,6 +1813,16 @@ const OUTDOORS: &[Scene] = &[
         ],
     },
     Scene {
+        map: "MnRootHollow",
+        details: &[
+            (SEDGE, &[(10, 7), (13, 11)]),
+            (LILY, &[(7, 9), (18, 10)]),
+            (SHOAL, &[(8, 12)]),
+            (WAKE, &[(16, 9)]),
+            (FERN, &[(9, 15), (15, 12)]),
+        ],
+    },
+    Scene {
         map: "MnStCloud",
         details: &[
             (CARE, &[(7, 11)]),
@@ -1926,6 +1953,16 @@ const OUTDOORS: &[Scene] = &[
         ],
     },
     Scene {
+        map: "MnWillowInlet",
+        details: &[
+            (SEDGE, &[(8, 12), (16, 12), (5, 10)]),
+            (LILY, &[(7, 7), (16, 10), (9, 5)]),
+            (WAKE, &[(13, 9)]),
+            (SHOAL, &[(15, 11)]),
+            (FERN, &[(8, 15), (15, 14)]),
+        ],
+    },
+    Scene {
         map: "MnWinona",
         details: &[
             (CARE, &[(17, 9)]),
@@ -1952,7 +1989,7 @@ mod tests {
 
     #[test]
     fn outdoor_sites_are_distinct_well_formed_and_searchable() {
-        assert_eq!(OUTDOORS.len(), 108);
+        assert_eq!(OUTDOORS.len(), 112);
         assert!(OUTDOORS.windows(2).all(|pair| pair[0].map < pair[1].map));
         for scene in OUTDOORS {
             let mut used = BTreeSet::new();

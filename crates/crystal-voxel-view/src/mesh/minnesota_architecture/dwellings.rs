@@ -10,6 +10,9 @@ use crate::mesh::housewares::{self, Prop, Suite};
 use crate::mesh::{BuildingPlacement, GridGeometry, SurfaceMeshData, TerrainMeshData};
 use crate::model_storage::include_model;
 
+#[path = "baptism_gable.rs"]
+mod baptism_gable;
+
 #[path = "mill_houses.rs"]
 mod mill_houses;
 
@@ -191,10 +194,15 @@ pub(super) fn install(
     snow: bool,
 ) -> bool {
     let Some(parts) = model.parts() else { return false };
+    let first = out.positions.len();
     if !model.place_shell(out, parts, anchor, unit, snow, ["Dwelling", "DwellingSnow"]) {
         return false;
     }
-    if std::ptr::eq(model, &mill_houses::SUNDOWN) {
+    crate::city_lights::mark_dwelling_glass(out, first);
+    if std::ptr::eq(model, &BAPTISM) {
+        baptism_gable::append(out, anchor, unit);
+        planter_spruce(out, anchor, unit, snow, [44, 43], Vec3::new(5.65, 4.85, -5.05), 17.4);
+    } else if std::ptr::eq(model, &mill_houses::SUNDOWN) {
         planter_spruce(out, anchor, unit, snow, [9, 45], Vec3::new(86.17, 5.89, -6.78), 24.1);
     }
     if let Some(disc) = parts.get("CutDisc") {

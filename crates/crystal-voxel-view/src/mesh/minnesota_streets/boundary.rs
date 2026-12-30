@@ -3,11 +3,15 @@
 //! terrace elevation alongside the notice boards.
 
 mod camp;
+mod carry;
 mod palisade;
+mod pine;
+mod shield;
 
 use std::f32::consts::TAU;
 
 use bevy::prelude::{IVec2, Vec3};
+use crystal_core::northstar::tree_seasons::boundary::{Outcrop, outcrop};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::super::{
@@ -30,6 +34,8 @@ enum Landmark {
     Landing,
     DryingLine,
     Outfitter,
+    PortageStand,
+    Shield(Outcrop),
 }
 
 fn landmark(frame: &VisualWorldFrame, tile: &VisualTile) -> Option<Landmark> {
@@ -47,11 +53,13 @@ fn landmark(frame: &VisualWorldFrame, tile: &VisualTile) -> Option<Landmark> {
             Landmark::DryingLine
         }
         ("MnBoundaryWaters", [52, 16]) => Landmark::Outfitter,
+        ("MnBoundaryWaters", [40, 44]) => Landmark::PortageStand,
         _ if crystal_core::northstar::boundary_tents::campsite(map)
             .is_some_and(|site| local == IVec2::from_array(site.origin.map(i32::from)) * 2) =>
         {
             Landmark::Tent
         }
+        ("MnBoundaryWaters", [x, y]) => Landmark::Shield(outcrop(map, x, y)?),
         _ => return None,
     })
 }
@@ -84,17 +92,24 @@ pub(in crate::mesh) fn reserve(
         let bench = source.metatile_id == 0x83
             && source.tileset_id.as_ref() == "mn_boundary_safari"
             && (map == "MnBoundaryWaters" || map.starts_with("MnBoundarySafari"));
-        let tent = matches!(landmark(frame, tile), Some(Landmark::Tent))
+        let site = landmark(frame, tile);
+        let tent = matches!(site, Some(Landmark::Tent))
             && source.tileset_id.as_ref() == "mn_boundary_safari"
             && source.metatile_id == crystal_core::northstar::boundary_tents::BOUNDARY_TENT_DOOR;
         if !bench && !tent
             && (source.metatile_id != 5
                 || source.tileset_id.as_ref() != "johto"
-                || landmark(frame, tile).is_none())
+                || site.is_none())
         {
             continue;
         }
-        let plot = (0..16).map(|n| (index + n / 4 * grid.width + n % 4, n % 4, n / 4));
+        // The inverted canoe stands across two complete plots. Claim the
+        // whole pair or leave it forested when a crop bisects the stand.
+        let width = if matches!(site, Some(Landmark::PortageStand)) { 8 } else { 4 };
+        if x + width > grid.width {
+            continue;
+        }
+        let plot = (0..4 * width).map(|n| (index + n / width * grid.width + n % width, n % width, n / width));
         if plot.clone().any(|(i, dx, dz)| {
             let cell = cells[i];
             let s = &cell.source;
@@ -108,7 +123,7 @@ pub(in crate::mesh) fn reserve(
                 || frame.source_map_at(cell.column, cell.row) != map
                 || s.tileset_id != source.tileset_id
                 || s.metatile_id != source.metatile_id
-                || usize::from(s.subtile_column) != dx
+                || usize::from(s.subtile_column) != dx % 4
                 || usize::from(s.subtile_row) != dz
                 || (!tent && s.tile_index != expected)
         }) {
@@ -169,7 +184,9 @@ pub(super) fn append(
         Landmark::Crag => model.crag(),
         Landmark::Landing => model.rack(false),
         Landmark::Outfitter => model.rack(true),
+        Landmark::PortageStand => model.portage_stand(),
         Landmark::DryingLine => model.drying_line(),
+        Landmark::Shield(plot) => model.shield(plot),
     }
     let range = first..mesh.solid.positions.len();
     mesh.solid.cutaway_ranges.push(range.clone());
@@ -560,24 +577,17 @@ impl Model<'_> {
             }
         }
         if stacked {
-            self.canoe(1.47, LAKE,false);
+            self.canvas_pack();
+            self.canoe(1.47, LAKE, false);
         }
         self.canoe(height + 0.12, OXIDE,true);
         for s in [-1., 1.] {
             let h = if stacked { 2.32 } else { 3.15 };
             let z = 1.12 + s * 0.15;
-            self.stave([-s * 0.82, 0., z], [s * 0.54, h, z], [0.058; 2], BIRCH);
-            self.stave(
-                [s * 0.5, h - 0.05, z],
-                [s * 0.87, h + 0.68, z],
-                [0.128, 0.197],
-                BIRCH,
-            );
-            self.stave(
-                [s * 0.85, h + 0.64, z],
-                [s * 0.97, h + 0.85, z],
-                [0.197, 0.131],
-                LAKE,
+            self.paddle(
+                Vec3::new(-s * 0.82, 0.08, z),
+                Vec3::new(s * 0.97, h + 0.85, z),
+                0.247,
             );
         }
         self.flowers(-1.42, 1.34, [1., 0.66, 0.07]);

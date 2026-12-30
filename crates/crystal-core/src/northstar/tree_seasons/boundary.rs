@@ -45,6 +45,80 @@ const PLOTS:[&[u8;32];24]=[
     b"2524443442304350.336344046701307",
 ];
 
+/// Forest growing out of the rock, from low juniper to exposed white pine.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Cover {
+    Juniper,
+    Pine,
+    Snag,
+}
+
+/// Upper left movement square of a solid granite shoulder. The aspect
+/// points downhill towards the water. Rise is measured in source pixels.
+#[derive(Clone, Copy, Debug)]
+pub struct Outcrop {
+    pub at: [i32; 2],
+    pub aspect: [i32; 2],
+    pub rise: u8,
+    pub cover: Cover,
+}
+
+const fn ledge(at: [i32; 2], aspect: [i32; 2], rise: u8, cover: Cover) -> Outcrop {
+    Outcrop { at, aspect, rise, cover }
+}
+
+/// The two landings, the island and the ridges around the south carry.
+/// Keep the old footpaths, berry bushes, cedars, survey cabin and all
+/// channels intact. Both views use the same two-by-two wall footprints.
+pub const OUTCROPS: &[Outcrop] = {
+    use Cover::{Juniper, Pine, Snag};
+    &[
+        // West bay. A run of three slabs descends into the north channel.
+        ledge([2, 6], [1, 1], 11, Juniper),
+        ledge([0, 12], [1, 0], 18, Pine),
+        ledge([2, 14], [1, 0], 9, Juniper),
+        ledge([2, 18], [1, 0], 13, Snag),
+        ledge([4, 20], [1, -1], 8, Juniper),
+        ledge([6, 2], [1, 1], 16, Pine),
+        ledge([20, 2], [0, 1], 17, Pine),
+        ledge([22, 2], [0, 1], 12, Juniper),
+        ledge([24, 4], [-1, 1], 8, Juniper),
+        ledge([26, 6], [-1, 0], 14, Snag),
+        ledge([26, 10], [-1, 0], 9, Juniper),
+        ledge([26, 12], [-1, 1], 16, Pine),
+        // A low flank of stone behind the survey cabin and the trail.
+        ledge([38, 18], [-1, 1], 12, Juniper),
+        ledge([38, 20], [-1, 0], 8, Pine),
+        ledge([50, 20], [-1, 1], 11, Juniper),
+        ledge([54, 22], [0, 1], 13, Pine),
+        // East lake. Leave the back and center of the island wooded.
+        ledge([70, 10], [1, 1], 12, Snag),
+        ledge([76, 2], [0, 1], 14, Juniper),
+        ledge([78, 2], [0, 1], 20, Pine),
+        ledge([80, 12], [-1, 1], 10, Juniper),
+        ledge([82, 12], [1, 1], 15, Pine),
+        ledge([84, 10], [0, 1], 10, Juniper),
+        ledge([86, 10], [1, 0], 7, Snag),
+        ledge([72, 20], [1, -1], 11, Pine),
+        ledge([88, 20], [0, -1], 15, Juniper),
+        // The tilted outcrop below the portage, facing the smaller lake.
+        ledge([94, 24], [0, 1], 11, Juniper),
+        ledge([96, 24], [1, 1], 21, Pine),
+        ledge([98, 26], [1, 1], 9, Juniper),
+        ledge([92, 28], [1, 1], 12, Snag),
+    ]
+};
+
+/// Find a rock only on a complete, authored forest block. Coordinates
+/// are in each map's own 8-pixel source grid, including on a joined map.
+pub fn outcrop(map: &str, x: i32, y: i32) -> Option<Outcrop> {
+    if x % 4 != 0 || y % 4 != 0 {
+        return None;
+    }
+    half_at(map, x, y)?;
+    OUTCROPS.iter().copied().find(|plot| plot.at == [x / 2, y / 2])
+}
+
 /// This exact private recipe is legal only on an already-proved all-WALL
 /// forest block. Mixed shrubs, logs, water and landmark ink cannot qualify.
 pub fn recipe(raw:u16,layout:&[u8])->bool {

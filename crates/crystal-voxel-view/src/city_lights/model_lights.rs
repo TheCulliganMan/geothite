@@ -144,7 +144,9 @@ impl Sources<'_> {
                     if light.night.z > 0. {
                         add(Sample::room(source, Vec3::ZERO, tile, true));
                     } else {
-                        let tint = Vec3::new(1., 0.59, 0.26) * light.night.x;
+                        let warm = Vec3::new(1., 0.59, 0.26);
+                        let amber = Vec3::new(1., 0.51, 0.18);
+                        let tint = warm.lerp(amber, light.night.w) * light.night.x;
                         let reach = 96. + 2. * source.position.w.max(source.direction.w);
                         add(Sample::window(source, tint, reach));
                     }

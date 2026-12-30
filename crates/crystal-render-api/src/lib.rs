@@ -41,6 +41,15 @@ pub mod minnesota_places;
 /// Geometry identity for a complete stair quadrant in a Minnesota cliff.
 /// The original block, glyph and texture still belong to the regional sheet.
 pub const RIDGE_TREAD: &str = "mn_ridge_tread";
+/// Sand, shingle or a survey shell on one of the three former shorelines.
+/// The block and tile numbers still identify the original prairie drawing.
+pub const SHELL_RIDGE: &str = "mn_shell_ridge";
+/// Exposed prairie soil in the two tilled strips at Field Margin.
+/// The west half of each edge drawing is solid and carries the field clues.
+pub const FIELD_EARTH: &str = "mn_field_earth";
+/// Original source of an outdoor clue. Retain the live drawing so felling
+/// timber clears its model and lookalike rocks keep their own geometry.
+pub const WOODLAND_CLUE: &str = "mn_woodland_clue";
 /// A trail notice in a mixed plot. The block and glyph describe its
 /// supporting terrain. The four live textures carry the inscription.
 pub const RIDGE_NOTICE: &str = "mn_ridge_notice";

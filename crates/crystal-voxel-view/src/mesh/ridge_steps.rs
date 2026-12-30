@@ -288,6 +288,15 @@ pub(super) fn finish(
         let base = profile.lower.min(profile.upper) - unit * 0.147;
         let reverse = profile.upper < profile.lower;
         let turn = if reverse { Quat::from_rotation_y(std::f32::consts::PI) } else { Quat::IDENTITY };
+        if owner == "MnStPaul" {
+            for j in 0..profile.count {
+                let z = n + j as f32 * run;
+                let h = profile.at(j);
+                let bounds = [w, e, z, z + run];
+                super::capitol_mall::tread(&mut mesh.solid, bounds, base, h, snow, at.x, j);
+            }
+            continue;
+        }
         let parts = kit();
         for j in 0..profile.count {
             let h = profile.at(j);

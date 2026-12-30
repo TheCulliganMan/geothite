@@ -23,6 +23,19 @@ pub(crate) fn prairie_weight([x, z]: [f32; 2]) -> f32 {
     (z - x * 0.5 + 16.) / 75.
 }
 
+/// The west landing and the island stand on high rock. A low saddle
+/// crosses the trail to the sedge meadow below the second lake. These
+/// coordinates remain local when a route sees the shore over a seam.
+pub(crate) fn boundary_waters([x, z]: [f32; 2]) -> [f32; 2] {
+    let saddle = ((x - 117.).abs() - 33.) / 24.;
+    let dry = (43. - z + (x * 0.16).sin() * 5.) / 17.;
+    let rock = saddle.min(dry).clamp(0., 1.);
+    let marsh = ((z - 47. + (x * 0.071).sin() * 8.) / 16.)
+        .min((x - 140.) / 37.)
+        .clamp(0., 1.);
+    [rock, marsh]
+}
+
 /// Preserve habitat boundaries bisect two of its six chunks. The four
 /// main habitats meet at core x=64, y=72 (west) and y=56 (east). The
 /// thicket covers x=0..16, y=30..38. One core square is two cells.
@@ -122,8 +135,11 @@ impl Habitat {
             | "MnMississippiWinonaMouth"
             | "MnMississippiConfluence"
             | "MnMississippiLowerWoods"
+            | "MnWillowInlet"
             | "MnMississippiUpstreamWoods" => Self::Bottomland,
-            "MnLayeredFen" | "MnR14" | "MnLakeItasca" => Self::Fen,
+            "MnLayeredFen" | "MnRootHollow" | "MnR14" | "MnLakeItasca" => Self::Fen,
+            "MnCedarHollow" => Self::Pine,
+            "MnBlueClayHollow" => Self::Lakes,
             "MnR09" | "MnR10" => Self::Iron,
             "MnR11"
             | "MnDevilsKettle"
@@ -132,6 +148,16 @@ impl Habitat {
             | "MnMaraisCedarApproach"
             | "MnElyShorePass" => Self::Superior,
             "MnR12" | "MnR13" => Self::Granite,
+            "MnBoundaryWaters" => {
+                let [rock, marsh] = boundary_waters([x, z]);
+                if marsh > 0.48 {
+                    Self::Fen
+                } else if rock > 0.41 {
+                    Self::Granite
+                } else {
+                    Self::Pine
+                }
+            }
             "MnR07"
             | "MnR08"
             | "MnR15"

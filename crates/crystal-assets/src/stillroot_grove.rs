@@ -148,25 +148,22 @@ impl GameDataSet {
         });
         let index = events
             .iter()
-            .position(|op| op["command"] == "def_object_events")
-            .context("Route 8 object section")?;
-        events.insert(
-            index,
-            op(
-                "bg_event",
-                &["58", "21", "BGEVENT_READ", "MnStillrootTrail"],
-            ),
-        );
+            .position(|op| op["command"] == "def_bg_events")
+            .context("end of Route 8 step triggers")?;
+        for lane in ["59", "58"] {
+            events.insert(index, op("coord_event", &[lane, "20", "-1", "MnStillrootTrail"]));
+        }
         self.npcs
             .get_mut(ROAD)
             .and_then(Value::as_array_mut)
             .context("Route 8 cast")?
             .retain(|npc| npc["script"] != ACTOR);
-        self.map_scripts
+        let callbacks = self.map_scripts
             .get_mut("MnR08C00R00_MapScripts")
             .and_then(Value::as_array_mut)
-            .context("Route 8 callbacks")?
-            .retain(|op| op["args"][1] != "MnAncientRestore");
+            .context("Route 8 callbacks")?;
+        callbacks.retain(|op| op["args"][1] != "MnAncientRestore");
+        callbacks.push(op("callback", &["MAPCALLBACK_TILES", "MnStillrootThaw"]));
 
         let (actor, object) = street_homes::resident(ACTOR, "SPRITE_VERGLOOM", (16, 12), "DOWN");
         self.npcs.insert(GROVE.into(), json!([actor]));
@@ -239,23 +236,21 @@ impl GameDataSet {
                 vec![
                     op("checkevent", &[CHAMPION]),
                     op("iffalse", &["MnStillrootClosed"]),
-                    op("opentext", &[]),
-                    op("writetext", &["MnStillrootOpenText"]),
-                    op("yesorno", &[]),
-                    op("iffalse", &["MnStillrootStay"]),
-                    op("closetext", &[]),
                     op("warp", &[CONSTANT, "16", "28"]),
                     op("end", &[]),
                 ],
             ),
+            ("MnStillrootClosed", vec![op("end", &[])]),
             (
-                "MnStillrootStay",
-                vec![op("closetext", &[]), op("end", &[])],
+                "MnStillrootThaw",
+                vec![
+                    op("checkevent", &[CHAMPION]),
+                    op("iffalse", &["MnStillrootThawEnd"]),
+                    op("changeblock", &["58", "20", "2"]),
+                    op("endcallback", &[]),
+                ],
             ),
-            (
-                "MnStillrootClosed",
-                vec![op("jumptext", &["MnStillrootClosedText"])],
-            ),
+            ("MnStillrootThawEnd", vec![op("endcallback", &[])]),
             (
                 "MnStillrootExit",
                 vec![op("warp", &[ROAD, "58", "22"]), op("end", &[])],

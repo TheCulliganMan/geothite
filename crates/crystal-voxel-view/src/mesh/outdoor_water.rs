@@ -133,7 +133,16 @@ fn mineral_bank_faces(
                 && !crate::minnesota::kettle_channel(s)
                 && shape_for_source(s) != CellShape::Waterfall
         });
-        if !water_bank {
+        // North Shore rapids borrow the clock UV of an ordinary pond.
+        // Identify the actual bed under the falling sheet before turning
+        // a steep water texture into a dry retaining face.
+        let cascade = water_bank && normal.y.abs() > 0.01 && {
+            let center = (a + b + c) / 3.;
+            cell_at(g, center.to_array())
+                .and_then(|i| cells.get(i))
+                .is_some_and(|t| crate::minnesota::rapids(&t.source))
+        };
+        if !water_bank || cascade {
             indices.extend_from_slice(tri);
             continue;
         }

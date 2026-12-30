@@ -1,4 +1,4 @@
-//! Low bedrock crowns inside authenticated Kanto bank cells.
+//! Low bedrock crowns inside the stone margin of a bank.
 use bevy::math::Vec3;
 
 use super::{GridGeometry, SurfaceMeshData};
@@ -18,11 +18,13 @@ pub(super) fn append(
     });
     let first = mesh.positions.len();
     super::new_bark::ledge_finish::append_shore(mesh, corners, [0., 1., 0.], grid, origin, palette);
-    // Retain the current source exposure while using the common bedrock grain.
+    // Distinguish this crown from an ordinary upright bank (70,000)
+    // through terrain fitting. Its normals may tilt all the way to the
+    // vertical. Register the final rock coordinates after that tilt.
     for (position, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
         *uv = [
             88000. + (position[0] - grid.origin_x + origin[0] as f32 * grid.tile_width) / 8.,
-            -70000. - (position[2] - grid.origin_z + origin[1] as f32 * grid.tile_height) / 8.,
+            -80000. - (position[2] - grid.origin_z + origin[1] as f32 * grid.tile_height) / 8.,
         ];
     }
 }

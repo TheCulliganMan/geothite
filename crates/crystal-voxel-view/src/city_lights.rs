@@ -20,6 +20,24 @@ pub(crate) const MAX_LIGHTS: usize = 32;
 pub(crate) const UV_BASE: f32 = 1248.;
 pub(crate) const SOURCE_UV_BASE: f32 = 1280.;
 
+// Keep the lamp material's exact emission on the second coordinate.
+// The quarter step stays inside its existing half-unit shader band.
+const DWELLING_GLASS: f32 = crate::scenery_finish::ATLAS_LIGHT_UV[0] + 0.25;
+
+/// Let outward-facing lit glass on an authored dwelling illuminate the
+/// sill and the ground beside it. Window collection measures the actual
+/// connected faces after the house has been placed on its terrace.
+pub(crate) fn mark_dwelling_glass(mesh: &mut SurfaceMeshData, start: usize) {
+    for (uv, n) in mesh.uvs[start..].iter_mut().zip(&mesh.normals[start..]) {
+        if uv[0] == crate::scenery_finish::ATLAS_LIGHT_UV[0]
+            && uv[1] > 0.
+            && (n[2] > 0.95 || n[0].abs() > 0.95)
+        {
+            uv[0] = DWELLING_GLASS;
+        }
+    }
+}
+
 pub(crate) fn enabled(map: &str) -> bool {
     crate::cave_water::outdoor(map)
         && map.strip_prefix("Route").is_none_or(|route| {
@@ -155,7 +173,11 @@ pub(crate) fn collect(mesh: &SurfaceMeshData) -> Vec<Emitter> {
         let source_glass = crate::scenery_finish::source_glass_coordinates(mesh.uvs[i]);
         let native =
             native || (source_glass.is_some_and(|(_, lit)| lit) && mesh.normals[i][2] > 0.9);
-        if mesh.uvs[i][1] != UV_BASE && mesh.uvs[i][1] != SOURCE_UV_BASE && !native {
+        if mesh.uvs[i][1] != UV_BASE
+            && mesh.uvs[i][1] != SOURCE_UV_BASE
+            && mesh.uvs[i][0] != DWELLING_GLASS
+            && !native
+        {
             continue;
         }
         let n = Vec3::from_array(mesh.normals[i]);
@@ -332,7 +354,11 @@ pub(crate) fn sync(
             p
         }
     });
-    let night = Vec4::new(strength, emitter_span(&positions) as f32, room_mode, 0.);
+    // A rural window is usually the only light along the trail. Give its
+    // reflected light more weight than under the streetlights in a town.
+    let count = emitter_span(&positions);
+    let rural = count > 0 && room_mode == 0. && crate::minnesota::route(&frame.map_id);
+    let night = Vec4::new(strength, count as f32, room_mode, if rural { 1. } else { 0. });
     // Summit materials use the existing isolated-town lighting mode. Their
     // authored windows still emit at night even though the foreground atlas
     // belongs to a tower room. No rooftop-local spill rectangles belong below.

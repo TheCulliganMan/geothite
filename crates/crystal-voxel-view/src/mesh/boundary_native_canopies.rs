@@ -37,11 +37,11 @@ pub(super) fn screen(
     let individual = age(x + 21, z + 41);
     let cohort = age((x + 2) / 9, (z + 5) / 11);
     let growth = cohort * 0.44 + individual * 0.56;
-    let mature = !half.short && growth > 0.365;
+    let mature = !half.short && growth > 0.30;
     let (clear, scale) = match (half.tree, mature) {
-        (WindbreakTree::Spruce, true) if growth > 0.715 => (Tree::Spruce, 0.89 + growth * 0.11),
-        (WindbreakTree::Spruce, true) => (Tree::AtlasSpruce, 0.82 + growth * 0.38),
-        (WindbreakTree::Cedar, true) => (Tree::AtlasCedar, 0.86 + growth * 0.42),
+        (WindbreakTree::Spruce, true) if growth > 0.602 => (Tree::Spruce, 0.91 + growth * 0.33),
+        (WindbreakTree::Spruce, true) => (Tree::AtlasSpruce, 0.81 + growth * 0.55),
+        (WindbreakTree::Cedar, true) => (Tree::AtlasCedar, 0.84 + growth * 0.57),
         (WindbreakTree::Spruce, false) => (Tree::ScreenSpruce, 0.94 + individual * 0.11),
         (WindbreakTree::Cedar, false) => (Tree::ScreenCedar, 0.95 + individual * 0.13),
         _ => return None,

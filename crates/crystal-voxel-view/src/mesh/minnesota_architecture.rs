@@ -23,6 +23,7 @@ mod shore_gate;
 pub(in crate::mesh) mod fair_wheel_motion;
 mod cottages;
 mod detroit_gate;
+mod forest_gate;
 pub(super) mod depots;
 pub(super) mod dwellings;
 mod elevation;
@@ -63,6 +64,7 @@ pub(super) fn append_landmarks(
 ) {
     north_districts::append_landmarks(mesh, frame, cells, g, claimed);
     mill_benches::append(mesh, frame, cells, g, claimed);
+    depots::barrier::append(mesh, frame, cells, g);
     super::winter_landmarks::append(mesh, frame, cells, g, claimed);
     rochester_clock::append(mesh,frame,cells,g,claimed);
     super::shore_lights::append(mesh, frame, cells, g, claimed);
@@ -76,6 +78,7 @@ pub(super) fn append_landmarks(
     rochester_clinic::append(mesh,frame,cells,g,claimed);
 }
 mod mankato_canoe;
+mod mankato_canoe_art;
 mod mankato_press;
 mod mankato_bakery;
 mod mankato_river_house;
@@ -258,6 +261,11 @@ const MINNEAPOLIS: &[Drawing] = &[
 ];
 
 const ST_PAUL: &[Drawing] = &[
+    shop(
+        Civic,
+        &[R(0xa5), R(0xa6), R(0xa7), R(0xa8)],
+        &[R(0xac), R(0xad), R(0xae), R(0xaf)],
+    ),
     shop(Timber, &[K(0x02), K(0x03)], &[]),
     shop(Timber, &[K(0x02)], &[]),
     shop(Civic, &[K(0x20), K(0x21)], &[K(0x7c), K(0x7e)]),
@@ -441,6 +449,9 @@ fn drawings(owner: &str) -> &'static [Drawing] {
                 &[K(0x20), K(0x54), K(0x21)],
                 &[K(0x37), K(0x3a), K(0x7e)],
             )]
+        },
+        "MnBemidjiNorthwoods" | "MnTallTaleTrail" => const {
+            &[shop(Timber, &[J(0x08), J(0x09)], &[J(0x1a), J(0x11)])]
         },
         "MnStPaul" => ST_PAUL,
         "MnMinneapolis" => MINNEAPOLIS,
@@ -691,6 +702,9 @@ fn match_drawing(
         if owner == "MnMinneapolis" && matches!(drawing.roof[0], R(0xc6 | 0xc0 | 0xda)) {
             return glyphs(x) == [0x6a, 0x6b, 0x6c, 0x6d];
         }
+        if owner == "MnStPaul" && drawing.roof[0] == R(0xa5) {
+            return x == 4 && glyphs(x) == [0x6d, 0x6e, 0x6f, 0x70];
+        }
         matches!(
             glyphs(x),
             [0x37, 0x38, 0x39, 0x3a]
@@ -766,6 +780,11 @@ impl Facade {
                 || super::atlas_houses::mankato_home_address(door);
         }
         match (owner, self.style) {
+            ("MnBemidjiNorthwoods" | "MnTallTaleTrail", Timber) => {
+                let address = if owner == "MnBemidjiNorthwoods" { [13, 11] } else { [3, 33] };
+                door == address && (self.width, self.height, self.door) == (8, 8, 2)
+                    && !self.double
+            }
             ("MnR13C00R02", Civic) => {
                 door == [27, 17] && self.width == 24 && self.height == 16 && self.double
             }
@@ -1402,6 +1421,10 @@ fn build(
     paintings: &mut northstar::Paintings,
     local_snow: bool,
 ) {
+    if matches!(owner, "MnTallTaleTrail" | "MnBemidjiNorthwoods") && site.style == Timber {
+        forest_gate::append(mesh, grid, site, paintings, local_snow, owner == "MnBemidjiNorthwoods");
+        return;
+    }
     if owner == "MnBoundarySafariC01R01"
         && door == [7, 7]
         && site.style == Timber
@@ -1631,6 +1654,9 @@ fn stall(
     } else {
         stand.block([0.08, span - 0.08], [0., 0.55], [0.1, 1.76], color);
         stand.block([0., span], [0.54, 0.74], [0.04, 1.86], CREAM);
+        if width == 8 {
+            midway::arcade::dress(&mut stand, address);
+        }
     }
     for x in [0.48, span - 0.48] {
         stand.block([x - 0.19, x + 0.19], [0., 2.68], [2.98, 4.42], TIMBER);

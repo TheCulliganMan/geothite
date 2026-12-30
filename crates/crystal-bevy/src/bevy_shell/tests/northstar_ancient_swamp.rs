@@ -114,10 +114,8 @@ fn visible(c: &mut VisibleShellController) -> bool {
 
 fn enter(c: &mut VisibleShellController) {
     at(c, ROUTE, (58, 22));
-    talk(c, GameButton::Up);
-    choice(c, true);
-    finish(c);
-    at(c, GROVE, (16, 28));
+    travel(c, GameButton::Up, ROUTE, (58, 21));
+    travel(c, GameButton::Up, GROVE, (16, 28));
     if !event(c,WELCOME) {
         travel(c,GameButton::Up,GROVE,(16,27));
         super::winona::cinematic_read(c,"MnN2OptionalStillText",&["west of the pond","footprint","Moss hangs east","Examine all three","decide what moved","read a clue again"]);
@@ -203,9 +201,7 @@ fn ancient_swamp_trail_blocks_non_champions_even_with_legacy_tracks() {
                 .iter()
                 .all(|o| o.object_identifier.as_deref() != Some(ACTOR))
         );
-        talk(&mut c, GameButton::Up);
-        page(&mut c, "MnStillrootClosedText");
-        finish(&mut c);
+        press(&mut c, GameButton::Up);
         at(&mut c, ROUTE, (58, 22));
         assert_eq!(event(&c, READY), flags.contains(&READY));
         assert!(!visible(&mut c) && !event(&c, CAUGHT));
@@ -248,10 +244,8 @@ fn select_grove_answer(c:&mut VisibleShellController,index:usize) {
 #[ignore = "requires regional Stillroot Grove pack and isolated Save/Continue directory"]
 fn ancient_swamp_three_clues_deduction_refusal_flee_reentry_capture_and_continue() {
     let (root, r, mut c) = setup(&[CHAMPION], false, true);
-    talk(&mut c, GameButton::Up);
-    choice(&mut c, false);
-    finish(&mut c);
-    at(&mut c, ROUTE, (58, 22));
+    travel(&mut c, GameButton::Up, ROUTE, (58, 21));
+    travel(&mut c, GameButton::Down, ROUTE, (58, 22));
     enter(&mut c);
     assert!(!event(&c, READY) && !event(&c, CAUGHT) && !visible(&mut c));
     talk(&mut c, GameButton::Left);

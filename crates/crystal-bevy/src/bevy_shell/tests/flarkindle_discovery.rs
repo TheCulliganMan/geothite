@@ -13,6 +13,7 @@ use super::winona::{at, load, press, travel};
 
 const PARENT: &str = "MnBemidjiNorthwoods";
 const FIELD: &str = "MnLayeredFen";
+const HOLLOW: &str = "MnRootHollow";
 const ACTOR: &str = "MN_FEN_FLARKINDLE";
 fn flag(name: &str) -> String {
     format!("EVENT_MN_FEN_{name}")
@@ -153,7 +154,21 @@ fn enter(c: &mut VisibleShellController, r: &CrystalRuntime) {
     walk(c, r, (0, 16));
     travel(c, GameButton::Left, FIELD, (39, 16));
 }
+fn find_hollow(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    let map = c.snapshot().expect("fen location").overworld.map_name;
+    if map == FIELD {
+        assert!(!visible(c));
+        walk(c, r, (34, 3));
+        travel(c, GameButton::Up, HOLLOW, (12, 17));
+    }
+    walk(c, r, (11, 9));
+    at(c, HOLLOW, (11, 9));
+}
+
 fn leave(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    walk(c, r, (13, 18));
+    travel(c, GameButton::Down, FIELD, (34, 5));
+    assert!(!visible(c));
     walk(c, r, (39, 16));
     travel(c, GameButton::Right, PARENT, (0, 16));
 }
@@ -168,7 +183,8 @@ fn read(
     press(c, GameButton::A);
 }
 fn ask(c: &mut VisibleShellController, r: &CrystalRuntime, yes: bool) {
-    read(c, r, (32, 6), GameButton::Up);
+    find_hollow(c, r);
+    read(c, r, (11, 9), GameButton::Up);
     choice(c, yes);
 }
 #[test]
@@ -204,7 +220,7 @@ fn mitwist_current_three_visible_observations_open_the_real_hollow_once() {
             if text.label == "MnFenText_hollow_open" {
                 super::winona::cinematic_read(
                     &mut c, &text.label,
-                    &["east of the central clearing", "north end", "through the gap", "hollow"],
+                    &["pines part", "north end", "northeast", "a mitten waves", "hollow"],
                 );
                 opening_read = true;
                 break;
@@ -217,75 +233,31 @@ fn mitwist_current_three_visible_observations_open_the_real_hollow_once() {
     assert!(event(&c, &flag("FOLDED_PATH_REVEALED")));
     walk(&mut c, &r, (25, 8));
     travel(&mut c, GameButton::Right, FIELD, (26, 8));
-    walk(&mut c, &r, (32, 6));
+    find_hollow(&mut c, &r);
     assert!(visible(&mut c));
     assert!(!event(&c, &flag("CAUGHT")));
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with native layered-fen discovery"]
-fn flarkindle_controller_clues_wrong_order_held_solution_and_restored_native_path() {
-    let (root, r, mut c) = setup(&[], false, false);
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with native three-observation MITWIST circuit"]
+fn fen_hollow_retains_both_paths_after_reentry_and_continue() {
+    let (root, r, mut c) = setup(&["FOLDED_PATH_REVEALED"], false, false);
     enter(&mut c, &r);
-    read(&mut c, &r, (35, 17), GameButton::Right);
-    assert!(!event(&c, &flag("OBSERVER_READ")));
-    settle(&mut c, "fen observer account");
-    assert!(event(&c, &flag("OBSERVER_READ")));
-    walk(&mut c, &r, (25, 8));
-    press(&mut c, GameButton::Right);
-    at(&mut c, FIELD, (25, 8));
-    for (point, direction, key) in [
-        ((11, 12), GameButton::Right, "ROOT_READ"),
-        ((11, 18), GameButton::Right, "POOL_READ"),
-        ((29, 12), GameButton::Right, "RIB_READ"),
-    ] {
-        read(&mut c, &r, point, direction);
-        assert!(!event(&c, &flag(key)));
-        press(&mut c, GameButton::Left);
-        at(&mut c, FIELD, point);
-        settle(&mut c, "acknowledged fen layer");
-        assert!(event(&c, &flag(key)));
-    }
-    read(&mut c, &r, (35, 17), GameButton::Right);
-    assert!(!event(&c, &flag("LAYERS_COMPARED")));
-    c = continued(&mut c, &root, &r, "flarkindle-held-comparison.crystalsave");
-    settle(&mut c, "layer comparison");
-    assert!(event(&c, &flag("LAYERS_COMPARED")));
-    let bag = c.shell.shell.session().state().bag.clone();
-    read(&mut c, &r, (11, 20), GameButton::Right);
-    settle(&mut c, "wrong sequence feedback");
-    assert!(!event(&c, &flag("SEQUENCE_ROOT")) && !event(&c, &flag("SEQUENCE_POOL")));
-    assert!(c.shell.shell.session().state().bag == bag);
-    assert!(
-        event(&c, &flag("ROOT_READ"))
-            && event(&c, &flag("POOL_READ"))
-            && event(&c, &flag("RIB_READ"))
-    );
-    read(&mut c, &r, (11, 15), GameButton::Right);
-    assert!(!event(&c, &flag("SEQUENCE_ROOT")));
-    settle(&mut c, "older root selected");
-    assert!(event(&c, &flag("SEQUENCE_ROOT")));
-    read(&mut c, &r, (11, 20), GameButton::Right);
-    settle(&mut c, "pool selected");
-    assert!(event(&c, &flag("SEQUENCE_POOL")));
-    read(&mut c, &r, (27, 14), GameButton::Right);
-    assert!(!event(&c, &flag("FOLDED_PATH_REVEALED")));
-    c = continued(&mut c, &root, &r, "flarkindle-held-folded-path.crystalsave");
-    assert!(!event(&c, &flag("FOLDED_PATH_REVEALED")));
-    settle(&mut c, "living peat and folded path acknowledged");
-    assert!(event(&c, &flag("FOLDED_PATH_REVEALED")));
     walk(&mut c, &r, (25, 8));
     travel(&mut c, GameButton::Right, FIELD, (26, 8));
-    walk(&mut c, &r, (32, 6));
+    find_hollow(&mut c, &r);
     assert!(visible(&mut c));
-    c = continued(&mut c, &root, &r, "flarkindle-open-hollow.crystalsave");
-    walk(&mut c, &r, (25, 8));
+    c = continued(&mut c, &root, &r, "mitwist-open-hollow.crystalsave");
+    at(&mut c, HOLLOW, (11, 9));
     leave(&mut c, &r);
     enter(&mut c, &r);
-    walk(&mut c, &r, (32, 6));
+    walk(&mut c, &r, (35, 3));
+    travel(&mut c, GameButton::Up, HOLLOW, (12, 17));
+    find_hollow(&mut c, &r);
     assert!(visible(&mut c));
     assert!(!event(&c, &flag("CAUGHT")));
 }
+
 #[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK with native layered-fen discovery"]
 fn flarkindle_controller_refusal_run_withdrawn_continue_reentry_selected_pc_capture_once() {
@@ -302,26 +274,26 @@ fn flarkindle_controller_refusal_run_withdrawn_continue_reentry_selected_pc_capt
     assert!(!visible(&mut c));
     leave(&mut c, &r);
     enter(&mut c, &r);
-    walk(&mut c, &r, (32, 6));
+    find_hollow(&mut c, &r);
     assert!(visible(&mut c));
     ask(&mut c, &r, true);
     capture(&mut c);
     assert!(event(&c, &flag("CAUGHT")) && !visible(&mut c));
     let state = c.shell.shell.session().state();
-    assert!(state.pokedex.has_caught("FLARKINDLE"));
+    assert!(state.pokedex.has_caught("MITWIST"));
     assert!(
         state.storage.pc_boxes[3]
             .pokemon
             .iter()
             .flatten()
-            .any(|p| p.species.id == "FLARKINDLE")
+            .any(|p| p.species.id == "MITWIST")
     );
     assert_eq!(state.bag.quantity(&r.data().items["MASTER_BALL"]), 0);
     c = continued(&mut c, &root, &r, "flarkindle-caught.crystalsave");
     leave(&mut c, &r);
     enter(&mut c, &r);
+    find_hollow(&mut c, &r);
     assert!(event(&c, &flag("CAUGHT")) && !visible(&mut c));
-    walk(&mut c, &r, (32, 6));
 }
 #[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK with native Flarkindle field branch"]
@@ -402,6 +374,6 @@ fn flarkindle_controller_full_storage_preserves_ball_and_retry() {
     assert!(!visible(&mut c));
     leave(&mut c, &r);
     enter(&mut c, &r);
-    walk(&mut c, &r, (32, 6));
+    find_hollow(&mut c, &r);
     assert!(visible(&mut c));
 }

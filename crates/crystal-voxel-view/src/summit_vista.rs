@@ -367,6 +367,7 @@ fn prepare_map(
     material.extension.water_mask = water.mask.map(|i| images.add(i));
     material.extension.water_shore = water.shore.map(|i| images.add(i));
     material.extension.water_bounds = crate::water_surface::bounds(frame);
+    material.extension.headwater = crate::mesh::baptism_reach(frame);
     material.extension.water_style = crate::water_surface::style(frame);
     material.extension.water_contact = crate::water_surface::contact(frame);
     if let Some(palette) = crate::cave_water::native_palette(frame, images) {

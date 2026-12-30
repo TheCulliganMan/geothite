@@ -10,6 +10,8 @@ use crystal_runtime::CrystalRuntime;
 
 #[path = "authored_visual_sources/regional_drawings.rs"]
 mod regional_drawings;
+#[path = "authored_visual_sources/wetland_mosaic.rs"]
+mod wetland_mosaic;
 
 /// The northern towns reuse native streets. Keep the repainted ski track
 /// and thaw boundary in their own banks so the 3D floor can match their
@@ -258,6 +260,27 @@ impl<'a> Projection<'a> {
             };
             return;
         }
+        // Both forest gates share the Johto lintel and the inset entry.
+        // The winter sheet changes the paint without moving a single bay.
+        let gate = match (map, tileset) {
+            ("MnBemidjiNorthwoods", "mn_winter_bemidji_northwoods") => Some((24, 16)),
+            ("MnTallTaleTrail", "johto") => Some((4, 60)),
+            _ => None,
+        };
+        if let Some((left, top)) = gate
+            && (left..left + 8).contains(&x)
+            && (top..top + 8).contains(&y)
+            && block == [0x08, 0x09, 0x1a, 0x11][((y - top) / 4 * 2 + (x - left) / 4) as usize]
+        {
+            *source = VisualTileSource {
+                tileset_id: Arc::from("johto"),
+                metatile_id: block,
+                subtile_column: column as u8,
+                subtile_row: row as u8,
+                tile_index: u16::from(glyph),
+            };
+            return;
+        }
         // The Reading Hall and west bluff stairs pass over one more
         // walkable rock block before returning to the rear sidewalk.
         if map == "MnDuluth"
@@ -281,6 +304,13 @@ impl<'a> Projection<'a> {
         // Lowertown includes four repeated window courses. Keep the native
         // painting intact so the whole six-course Exchange can be recognized
         // before the shorter department store drawing claims its facade.
+        // The Capitol shares several painted window and lintel tiles with
+        // the town clinic. Keep both full courses with their actual door.
+        let capitol = map == "MnStPaul"
+            && tileset == "kanto_glacier_rail"
+            && (76..92).contains(&x)
+            && (16..24).contains(&y)
+            && block == (0xa5 + (x - 76) / 4 + 7 * ((y - 16) / 4)) as u16;
         let exchange = map == "MnStPaul"
             && tileset == "kanto_glacier_rail"
             && matches!(
@@ -289,10 +319,9 @@ impl<'a> Projection<'a> {
                     | (60..=79, 60..=75, 0x93..=0x95)
                     | (60..=79, 76..=79, 0xcc..=0xcf)
             );
-        if exchange || crystal_render_api::shore_lights::Light::at(map)
+        if capitol || exchange || crystal_render_api::shore_lights::Light::at(map)
             .is_some_and(|light| light.matches(tileset, x, y, block, glyph.into()))
             || crystal_render_api::northern_districts::native_cell(map, tileset, x, y, block, glyph.into())
-            || crystal_render_api::shore_walk::Course::at(map, tileset, x, y, block, glyph.into()).is_some()
             || crystal_core::northstar::tall_tale_rock::capture(map,tileset,x,y,block,column,row,glyph.into())
         {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
@@ -317,8 +346,7 @@ impl<'a> Projection<'a> {
         if crystal_core::northstar::winter_scenery::cedar_shore_gate_source(map,tileset,x,y,block,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
-        if crystal_core::northstar::winter_scenery::causeway_panel(map,tileset,x,y,block,glyph.into())
-            || crystal_core::northstar::winter_scenery::north_timber_source(map,tileset,x,y,block,glyph.into()).is_some() {
+        if crystal_core::northstar::winter_scenery::causeway_panel(map,tileset,x,y,block,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
         // The complete native Glacier homes otherwise lose the lower-left
@@ -493,6 +521,24 @@ pub(super) fn shore_support(
     glyph: u8,
     source: &mut VisualTileSource,
 ) -> bool {
+    use crystal_core::northstar::winter_scenery::{NorthTimber, north_timber_source};
+    use crystal_render_api::shore_walk::Course;
+
+    // The lower six cells of the Staples windbreak are a rail. Preserve
+    // their native drawing before the upper trees borrow Johto's canopy.
+    if map == "MnStaplesRailJunction" && tileset == "johto_modern" && block == 0xa0
+        && (16..=18).contains(&x) && (14..=15).contains(&y)
+        && i32::from(glyph) == 0xc1 - (y - 14) * 3 - (x - 16)
+    {
+        *source = VisualTileSource {
+            tileset_id: Arc::from(tileset),
+            metatile_id: block,
+            subtile_column: x.rem_euclid(4) as u8,
+            subtile_row: y.rem_euclid(4) as u8,
+            tile_index: u16::from(glyph),
+        };
+        return true;
+    }
     // St. Paul's south bank shares a block with the walking surface.
     // Only its river half takes the same moving water as the deep channel.
     if map == "MnStPaul"
@@ -515,6 +561,128 @@ pub(super) fn shore_support(
         return true;
     }
 
+    // The two woven entrance strips at Mothlight are outside the gate's
+    // blocked core. Preserve these native phases for the shared runner.
+    if map == "MnMaraisCedarApproach"
+        && tileset == "mn_mothlight_exterior"
+        && (28..32).contains(&y)
+        && matches!((x, block, glyph), (38..=39, 0x0e, 0x12) | (48..=49, 0x0b, 0x12))
+    {
+        *source = VisualTileSource {
+            tileset_id: Arc::from(tileset),
+            metatile_id: block,
+            subtile_column: x.rem_euclid(4) as u8,
+            subtile_row: y.rem_euclid(4) as u8,
+            tile_index: u16::from(glyph),
+        };
+        return true;
+    }
+    // The western two lanes still use ladder permission. The adjoining
+    // four lanes are the east extension of the same Capitol stair, drawn
+    // over walkable pavers. Do not extend the flight into a planted block.
+    if map == "MnStPaul"
+        && tileset == "kanto_glacier_rail"
+        && (28..32).contains(&y)
+        && matches!(
+            (x, block, glyph),
+            (72..=75, 0x05, 0x4b) | (76..=83, 0x55, 0x5b) | (76..=83, 1, 0x23 | 0x39)
+        )
+    {
+        *source = VisualTileSource {
+            tileset_id: Arc::from(crystal_render_api::RIDGE_TREAD),
+            metatile_id: block,
+            subtile_column: x.rem_euclid(4) as u8,
+            subtile_row: y.rem_euclid(4) as u8,
+            tile_index: u16::from(glyph),
+        };
+        return true;
+    }
+    let trail = tileset == "johto"
+        && matches!(map, "MnTallTaleTrail" | "MnBlueClayHollow" | "MnCedarHollow" | "MnRootHollow");
+    // These three snow shelves carry physical clues in the same places
+    // as the native drawing. Keep ordinary winter rock faces untouched.
+    let shelf = map == "MnStillrootGrove"
+        && tileset == "mn_winter_headwaters_stairs"
+        && block == 0x0a
+        && crystal_render_api::minnesota_places::stillroot::stone(x, y).is_some()
+        && matches!(glyph, 0x2b..=0x2d | 0x3b..=0x3d | 0x4b..=0x4d);
+    if shelf || trail && wetland_mosaic::trail_landmark(block, glyph) {
+        *source = VisualTileSource {
+            tileset_id: Arc::from(crystal_render_api::WOODLAND_CLUE),
+            metatile_id: block,
+            subtile_column: x.rem_euclid(4) as u8,
+            subtile_row: y.rem_euclid(4) as u8,
+            tile_index: u16::from(glyph),
+        };
+        return true;
+    }
+    let fen = map == "MnLayeredFen" && tileset == "johto";
+    if (trail && (0x81..=0x89).contains(&block)
+        || fen && matches!(block, 0xa8..=0xd5 | 0xfa..=0xfd))
+        && let Some(cell) = wetland_mosaic::cell(block, [x, y], glyph)
+    {
+        *source = cell;
+        return true;
+    }
+    if map == "MnFieldMargin"
+        && tileset == "mn_prairie_headwaters"
+        && matches!(
+            (block, glyph),
+            (0x68, 0x3b | 0x3c) | (0xfa..=0xfc, 0x60 | 0x3c)
+        )
+    {
+        // These are the exposed earth faces at the ends of two tracks.
+        // Only the adjacent pair of 0x0a drawings are stones.
+        *source = VisualTileSource {
+            tileset_id: Arc::from(crystal_render_api::FIELD_EARTH),
+            metatile_id: block,
+            subtile_column: x.rem_euclid(4) as u8,
+            subtile_row: y.rem_euclid(4) as u8,
+            tile_index: u16::from(glyph),
+        };
+        return true;
+    }
+    if map == "MnFormerShores"
+        && tileset == "mn_prairie_headwaters"
+        && matches!(block, 0x70 | 0x85..=0xbd | 0xc3 | 0xce | 0xd0..=0xd4)
+    {
+        // Shoreline edits can put half a shell, a grass tuft and a dry
+        // opening in the same drawing. Resolve each phase at its original
+        // cell in both the mesh and the continuous ground under the player.
+        let (sheet, drawing, tile) = match glyph {
+            0x03 => ("johto", 0x04, glyph),
+            0x04 => ("johto", 0x03, glyph),
+            0x05 => ("johto", 0x02, glyph),
+            0x1e | 0x1f | 0x2e | 0x2f | 0x3e | 0x3f => ("johto", 0x05, glyph),
+            0x2b..=0x2d | 0x3c | 0x3d | 0x4b..=0x4d | 0xc0..=0xcc => {
+                (crystal_render_api::SHELL_RIDGE, block, glyph)
+            }
+            // The enclosed swale is separate from the dry ridges.
+            0xcd..=0xd1 => ("johto", 0x58, 0x4c),
+            0xd2 => ("johto", 0x35, 0x14),
+            _ => return false,
+        };
+        *source = VisualTileSource {
+            tileset_id: Arc::from(sheet),
+            metatile_id: drawing,
+            subtile_column: x.rem_euclid(4) as u8,
+            subtile_row: y.rem_euclid(4) as u8,
+            tile_index: u16::from(tile),
+        };
+        return true;
+    }
+    if Course::at(map, tileset, x, y, block, glyph.into()).is_some()
+        || north_timber_source(map, tileset, x, y, block, glyph.into()) == Some(NorthTimber::Pier)
+    {
+        *source = VisualTileSource {
+            tileset_id: Arc::from(tileset),
+            metatile_id: block,
+            subtile_column: x.rem_euclid(4) as u8,
+            subtile_row: y.rem_euclid(4) as u8,
+            tile_index: glyph.into(),
+        };
+        return true;
+    }
     // The thin line at Pine Country and its adjacent point touches
     // a bank already modeled in 3D. Keep water under the fascia.
     if map != "MnR06C00R00"

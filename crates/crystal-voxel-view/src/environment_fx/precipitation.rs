@@ -18,7 +18,7 @@ use crate::{TerrainRevisionCache, footing};
 pub(super) struct Paint {
     snow: Handle<StandardMaterial>,
     drop: Handle<StandardMaterial>,
-    spray: Handle<StandardMaterial>,
+    pub(super) spray: Handle<StandardMaterial>,
 }
 
 fn translucent(
@@ -124,6 +124,13 @@ impl<'a> Ground<'a> {
             heights: &cache.built_footing_heights,
             origin: crate::retained_terrain_transform(frame, cache)?.translation,
         })
+    }
+
+    /// Follow the retained river surface through a camera or region change.
+    /// A pending terrain revision may not yet contain the requested fall.
+    pub(super) fn rapid(&self, point: Vec3) -> Option<Vec3> {
+        let site = Site::field(point, 1., Some(self));
+        crate::minnesota::rapids(site.contact?).then_some(site.point)
     }
 
     /// A flat, supported landing on this terrain revision, clear of water,

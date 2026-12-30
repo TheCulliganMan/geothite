@@ -79,6 +79,7 @@ struct VoxelSurfaceUniform {
     ground_contacts: array<vec4<f32>, 8>,
     clock_hands: vec4<f32>,
     beacon: vec4<f32>,
+    headwater: vec4<f32>,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> terrain: VoxelSurfaceUniform;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var water_mask: texture_2d<f32>;
@@ -443,38 +444,44 @@ fn foam_clusters(p: vec2<f32>) -> f32 {
     return clamp(foam, 0.0, 1.0);
 }
 
-// Frozen lake plates break along sparse connected pressure ridges, not
-// intersecting sinusoidal loops. A row of displaced deterministic knots spans
-// the lake, with a finite branch growing from occasional shared nodes. The
-// field is in absolute source pixels and independent of tile/stream boundaries.
+// The contacting faces of drifting plates form finite seams. The strength
+// belongs to the pair, so a line keeps its width on either side of the join.
+// Register everything in source pixels to keep the cracks still on a pan.
 fn lake_pressure_field(p:vec2<f32>, footprint:f32)->vec2<f32> {
-    let q=vec2<f32>(dot(p,vec2<f32>(0.906,0.423)),dot(p,vec2<f32>(-0.423,0.906)));
-    let row=floor((q.y+31.0)/72.0);
-    let segment=floor(q.x/27.0);
-    let along=q.x-segment*27.0;
-    let base=row*72.0-4.0;
-    let offset0=(mineral_hash(vec3<f32>(segment,row,19.3))-0.5)*17.0;
-    let offset1=(mineral_hash(vec3<f32>(segment+1.0,row,19.3))-0.5)*17.0;
-    let rise=offset1-offset0;
-    let ridge=base+mix(offset0,offset1,along/27.0);
-    let distance=abs(q.y-ridge)/sqrt(1.0+(rise/27.0)*(rise/27.0));
-    var branch_distance=100.0;
-    let chance=mineral_hash(vec3<f32>(segment,row,43.2));
-    if chance>0.68 {
-        let len=13.0+mineral_hash(vec3<f32>(segment,row,81.7))*11.0;
-        let direction=select(-1.0,1.0,chance>0.85);
-        let endpoint=vec2<f32>(len,rise*len/27.0+direction*(9.0+chance*7.0));
-        let delta=vec2<f32>(along,q.y-base-offset0);
-        let t=clamp(dot(delta,endpoint)/dot(endpoint,endpoint),0.0,1.0);
-        // A narrower branch tapers to a visible stop rather than curling.
-        branch_distance=length(delta-endpoint*t)+t*0.18;
+    let fold = water_noise_gradient(p * 0.022, 26.7);
+    let hair = water_noise_gradient(p * 0.078, 119.4);
+    let shift = vec2<f32>(fold.x - 0.5, 0.23 * fold.z) * 10.0
+        + vec2<f32>(hair.x - 0.5, 0.24 * hair.y) * 2.1;
+    let grid = (p + shift) / 131.0;
+    let cell = floor(grid);
+    let local = fract(grid);
+    var a = vec4<f32>(0.0, 0.0, 12.0, 0.0);
+    var b = a;
+    for (var j = -1; j <= 1; j = j + 1) {
+        for (var i = -1; i <= 1; i = i + 1) {
+            let neighbor = vec2<f32>(f32(i), f32(j));
+            let seed = mineral_hash(vec3<f32>(cell + neighbor, 19.3));
+            let center = neighbor + vec2<f32>(0.10)
+                + 0.80 * vec2<f32>(seed, fract(59.37 * seed));
+            let v = center - local;
+            let candidate = vec4<f32>(v, dot(v,v), seed);
+            if candidate.z < a.z {
+                b = a;
+                a = candidate;
+            } else if candidate.z < b.z {
+                b = candidate;
+            }
+        }
     }
-    let antialias=clamp(footprint*0.62,0.055,1.25);
-    let resolved=1.0-smoothstep(1.15,2.6,footprint);
-    let primary=1.0-smoothstep(0.20,0.39+antialias,distance);
-    let subsidiary=(1.0-smoothstep(0.11,0.22+antialias,branch_distance))*0.62;
-    let edge=1.0-smoothstep(0.50,0.92+antialias,min(distance,branch_distance));
-    return vec2<f32>(max(primary,subsidiary),edge)*resolved;
+    let width = 65.5 * (b.z-a.z) / max(length(b.xy-a.xy), 0.1);
+    let stress = fract(13.013 * (a.w + b.w));
+    let pressure = smoothstep(0.22, 0.88, stress + 0.39 * (fold.x-0.5));
+    let core = 0.09 + 0.21 * pressure + 0.12 * hair.x;
+    let aa = clamp(footprint * 0.62, 0.055, 1.25);
+    let resolved = 1.0 - smoothstep(1.15, 2.6, footprint);
+    let line = 1.0 - smoothstep(core*0.38, core+aa, width);
+    let shadow = 1.0 - smoothstep(core, core*2.45+aa, width);
+    return vec2<f32>(line, shadow) * (0.07 + 0.92 * pressure) * resolved;
 }
 
 fn mineral_field(p: vec3<f32>) -> f32 {
@@ -534,6 +541,16 @@ fn relief_fade(footprint:f32) -> f32 {
     // reads at normal game zoom; pores disappear cleanly in a distant vista.
     return 1.0-smoothstep(0.30,0.85,footprint);
 }
+// Preserve the same light and dark strokes where a grass or dirt
+// surface crosses the crown of a rock.
+fn ground_grain(tone: f32, path: bool) -> vec3<f32> {
+    if path {
+        return mix(vec3<f32>(0.85, 0.81, 0.74), vec3<f32>(1.07, 1.05, 0.99),
+            smoothstep(0.45, 1.45, tone));
+    }
+    return mix(vec3<f32>(0.80), vec3<f32>(1.16), smoothstep(0.45, 1.5, tone));
+}
+
 // Worn clearings and fresh grass share the same changing soil beneath
 // them. Lay the strokes in the regional chart so a trail can cross a map
 // join, curve through a shadow or pass behind the camera without a seam.
@@ -628,12 +645,12 @@ struct CliffFinish {
 // drawings. Use a single cross-section across those joins. Dip the
 // clay beds under the roots, keeping the fine cuts in the near field.
 fn earthen_bank(p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, frost: f32) -> CliffFinish {
-    let fold_rate = vec3<f32>(0.37, 0.64, 0.31);
+    let fold_rate = vec3<f32>(0.61, 0.83, 0.51);
     let fold = relief_field(p * fold_rate + vec3<f32>(4.7, 1.8, 6.9));
-    let clast_rate = vec3<f32>(1.83, 2.71, 1.75);
+    let clast_rate = vec3<f32>(3.17, 4.13, 3.53);
     let clast = relief_field(p * clast_rate + vec3<f32>(1.5, 13.8, 2.1));
     let pixel = max(length(dx), length(dy));
-    let resolved = relief_fade(pixel * 2.4);
+    let resolved = relief_fade(pixel * 3.6);
     let grit = (clast.w - 0.5) * resolved;
     let tilt = fold.xyz * fold_rate;
     let grain = clast.xyz * clast_rate * resolved;
@@ -641,33 +658,33 @@ fn earthen_bank(p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, frost: f32) -> Cliff
     // The banks are soft till with occasional tilted slabs. Follow the
     // same shear around a point, breaking it up where roots hold the soil.
     let rake = vec2<f32>(0.14, -0.18);
-    let axis = vec2<f32>(0.46, 0.37);
-    let warp = vec2<f32>(0.21, -0.15);
+    let axis = vec2<f32>(0.71, 0.53);
+    let warp = vec2<f32>(0.29, -0.21);
     let cut = rock_joint((p.xz + rake * p.y) * axis + warp * (fold.w + 0.17 * grit));
     let planar = cut.xy * axis;
     let split = vec3<f32>(planar.x, dot(planar, rake), planar.y)
         + dot(cut.xy, warp) * (tilt + 0.17 * grain);
     let parting = split_rock(cut.z, split, dx, dy, 0.023);
-    let intact = smoothstep(0.24, 0.71, 0.67 * fold.w + 0.33 * clast.w);
+    let intact = smoothstep(0.24, 0.71, 0.52 * fold.w + 0.48 * clast.w);
     let core = mix(0.5, cut.w, max(intact, smoothstep(0.0, 0.15, cut.z)));
-    let dip = vec3<f32>(0.061, 0.78, -0.098);
-    let bed = dot(p, dip) + fold.w * 0.67 + grit * 0.094 + core * 0.24;
-    let normal = dip + tilt * 0.67 + grain * 0.094;
-    let line = split_rock(fract(bed + 0.5) - 0.5, normal, dx, dy, 0.046);
+    let dip = vec3<f32>(0.103, 1.18, -0.153);
+    let bed = dot(p, dip) + fold.w * 0.67 + grit * 0.11 + core * 0.24;
+    let normal = dip + tilt * 0.67 + grain * 0.11;
+    let line = split_rock(fract(bed + 0.5) - 0.5, normal, dx, dy, 0.034);
     let lens = smoothstep(0.24, 0.66, 0.43 * clast.w + 0.27 * core + 0.30 * (1.0 - fold.w));
     let groove = max(line.x * lens, parting.x * intact);
     let lip = max(line.y * lens, parting.y * intact);
     let wear = smoothstep(0.07, 0.89, fold.w * 0.78 + core * 0.22 + 0.39 * grit);
     let pocket = smoothstep(0.08, 0.46, clast.w + 0.2 * fold.w);
-    let damp = vec3<f32>(0.145, 0.107, 0.088);
-    let silt = vec3<f32>(0.442, 0.305, 0.198);
+    let damp = vec3<f32>(0.135, 0.109, 0.099);
+    let silt = vec3<f32>(0.416, 0.299, 0.215);
     var pigment = mix(damp, silt, wear);
     pigment = mix(pigment, vec3<f32>(0.254, 0.265, 0.256), frost * 0.68 + 0.19 * core);
-    pigment *= (0.93 + 0.22 * grit + 0.16 * lip - 0.42 * groove)
+    pigment *= (0.93 + 0.37 * grit + 0.26 * lip - 0.37 * groove)
         * (1.0 - (1.0 - pocket) * relief_fade(pixel * 3.2) * 0.29);
     let slope = normal / max(length(normal), 0.0001) * (0.21 * line.z * lens)
         + split / max(length(split), 0.0001) * (0.25 * parting.z * intact)
-        + clast.xyz * (0.126 * relief_fade(pixel * 3.0));
+        + clast.xyz * (0.177 * relief_fade(pixel * 3.6));
     return CliffFinish(pigment, slope);
 }
 
@@ -864,6 +881,29 @@ fn cliff_finish(p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, n: vec3<f32>,
         * (0.19 + 0.81 * crown) * (0.66 - 0.37 * iron);
     let lichen = mix(vec3<f32>(0.101, 0.149, 0.065), vec3<f32>(0.313, 0.355, 0.151), weather);
     pigment = mix(pigment, lichen * (1.0 - 0.22 * crack), moss);
+    // Superior's offshore stacks have graphite faces and polished shelves.
+    // Soak the low joints, with a narrow, uneven splash line on the lip.
+    // Mineral coordinates use 32 units per native cell, even after sculpting.
+    if kind > 4.0 {
+        let offshore = smoothstep(4.0, 4.9, kind);
+        let strand = p.y + (fold.w - 0.5) * 13.0 + (chip.w - 0.5) * 5.2 + grit * 2.4;
+        let wet = 1.0 - smoothstep(9.0, 26.0, strand - 7.0 * crack);
+        let crest = smoothstep(26.0, 62.0, strand);
+        let ribbons = q.x * 0.0067 + q.z * 0.017 + p.y * 0.0042
+            + 0.32 * fold.w + 0.14 * core + 0.056 * chip.w;
+        let vein_width = 0.028 + min(pixel, 2.0) * 0.015;
+        let trace = 1.0 - smoothstep(0.0, vein_width, abs(fract(ribbons) - 0.5));
+        let mineral = smoothstep(0.19, 0.65, 0.66 * weather + 0.34 * chip.w);
+        let iron_lichen = smoothstep(0.595, 0.71, pocket + 0.04 * grit - 0.17 * crack);
+        let crustose = mix(vec3<f32>(0.393, 0.255, 0.082), vec3<f32>(0.72, 0.474, 0.126), weather);
+        let polished = mix(pigment, column * (0.75 + 0.39 * core), 0.18 + 0.22 * crown);
+        let bloom = mix(polished, crustose, iron_lichen * crest * (0.18 + 0.49 * crown));
+        let calcite_edge = mix(bloom, vec3<f32>(0.73, 0.68, 0.55), trace * mineral * 0.56 * resolved);
+        let wash_line = (1.0 - smoothstep(0.0, 2.5, abs(strand - 23.0))) * (0.17 + 0.45 * chip.w);
+        let slate = calcite_edge * (1.0 + 0.52 * wash_line - 0.22 * crack);
+        pigment = mix(pigment, slate * mix(vec3<f32>(0.87, 0.93, 0.99),
+            vec3<f32>(0.32, 0.45, 0.56), wet), offshore);
+    }
     // The exposed stone walk can meet high grass on one side and
     // bare stone on the other. Carry soil and moss over the actual
     // grass contact with an uneven, weathered edge, below winter snow.
@@ -874,7 +914,7 @@ fn cliff_finish(p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, n: vec3<f32>,
         * (1.0 - 0.72 * smoothstep(0.64, 0.98, margin));
     let mat = smoothstep(0.14, 0.85, edge_mix) * crown;
     let soil = smoothstep(0.05, 0.39, edge_mix) * crown;
-    let turf = mix(vec3<f32>(0.069, 0.093, 0.032), vec3<f32>(0.205, 0.312, 0.081),
+    let turf = mix(vec3<f32>(0.063, 0.103, 0.042), vec3<f32>(0.185, 0.344, 0.139),
         smoothstep(0.21, 0.81, growth + fleck + grit * 0.16));
     pigment = mix(pigment, pigment * vec3<f32>(0.83, 0.85, 0.69), soil);
     let clay = mix(vec3<f32>(0.39, 0.260, 0.150), vec3<f32>(0.62, 0.483, 0.291),
@@ -1164,8 +1204,13 @@ fn lake_shelf(map: vec2<f32>, path: f32, refracted: vec3<f32>, swell: f32,
     // Red light fades first through a clear shelf. Vary the submerged
     // slope with the gravel bars, but leave the actual waterline fixed.
     let depth = path * (0.53 + bar * 0.94);
-    let transmission = exp(-depth * vec3<f32>(1.20, 0.49, 0.62));
-    let shallows = deep * vec3<f32>(1.0, 1.28, 0.70) + silver * vec3<f32>(0.12, 0.29, 0.20);
+    let boreal = terrain.water_deep.w > 4.5;
+    // Cedar-stained shallows show warm stone close to the surface.
+    // They fall to cool ink blue over the deeper channels.
+    let absorption = select(vec3<f32>(1.20, 0.49, 0.62), vec3<f32>(1.34, 0.73, 0.92), boreal);
+    let transmission = exp(-depth * absorption);
+    let shoal = select(vec3<f32>(0.12, 0.29, 0.20), vec3<f32>(0.179, 0.179, 0.076), boreal);
+    let shallows = deep * vec3<f32>(1.0, 1.28, 0.70) + silver * shoal;
     var body = mix(deep, shallows, transmission);
     body *= 0.93 + bar * 0.13 + swell * 0.095;
     var focus = 0.0;
@@ -1393,6 +1438,19 @@ fn rain_ripple(map:vec2<f32>,phase:f32,pixel:f32) -> vec3<f32> {
     return vec3<f32>(direction*slope*intensity,ring*intensity);
 }
 
+// The two open elbows at the head of the Baptism are one channel. Its
+// middle shifts one channel width east, then back west above the lip.
+// Keep the downstream coordinate increasing all the way around both turns.
+// Returns distance across, distance along and the local unit tangent.
+fn spring_channel(q: vec2<f32>, width: f32) -> vec4<f32> {
+    let t = clamp((vec2<f32>(q.y) - vec2<f32>(6.7, 14.7)) / 6.6, vec2<f32>(0.0), vec2<f32>(1.0));
+    let bend = t * t * (vec2<f32>(3.0) - 2.0 * t);
+    let slope = t * (vec2<f32>(1.0) - t) * (6.0 * width / 6.6);
+    let center = width * (0.5 + bend.x - bend.y);
+    let path = q.y + 1.2 * (bend.x + bend.y);
+    return vec4<f32>(q.x - center, path, normalize(vec2<f32>(slope.x - slope.y, 1.0)));
+}
+
 fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase: f32, pixel: f32, blend: f32,
     deep: vec3<f32>, shallow: vec3<f32>, crest: vec3<f32>,
     style: vec4<f32>, view: vec3<f32>) -> WaterOptics {
@@ -1413,7 +1471,38 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
     var crest_field = sin(c) * 0.65 + sin(b) * 0.35;
     var slope = long0.yz * 0.56 + long1.yz * 0.28
         + (d2 * cos(c) * 0.12 + d3 * cos(d) * 0.04) * fine;
-    if style.w > 0.25 {
+    let q = map - terrain.headwater.xy;
+    let width = terrain.headwater.w;
+    let spring = width > 0.0 && q.x >= 0.0 && q.x <= width * 2.0
+        && q.y >= 0.0 && q.y <= terrain.headwater.z + 1.0;
+    var threads = 0.0;
+    if spring {
+        let channel = spring_channel(q, width);
+        let flow = channel.zw;
+        let lateral = vec2<f32>(flow.y, -flow.x);
+        // Narrow ripples follow the bed. Transport the silver as well as
+        // the normals, so a downstream camera sees the same direction.
+        let along = channel.y;
+        let cross = channel.x;
+        let run = along * 1.32 - phase * 2.0;
+        let fast = along * 2.88 - phase * 5.0;
+        let lane = cross + 0.075 * sin(run + cross * 2.1) + 0.036 * cos(fast - cross);
+        let drift = mineral_field(vec3<f32>(lane * 2.1, sin(run), cos(run)));
+        let light = mineral_field(vec3<f32>(lane * 6.7, sin(fast) * 1.36, cos(fast) * 1.36));
+        let wave = run + 0.71 * sin(cross * 3.8) + 1.68 * drift;
+        let tip = fast - 2.8 * cross + 1.39 * light;
+        long0 = vec3<f32>(sin(wave), flow * cos(wave)) * 0.49;
+        long1 = vec3<f32>(sin(tip), flow * cos(tip)) * 0.37;
+        ripple = (light - 0.5) * 1.68;
+        crest_field = 0.59 * long1.x + ripple * 0.66;
+        slope = flow * (0.18 * cos(wave) + 0.11 * cos(tip) - 0.30)
+            + lateral * (0.43 * (drift - 0.5) + 0.29 * ripple * fine);
+        let broken = smoothstep(0.55, 0.87, 0.64 * light + 0.36 * drift);
+        let thread = smoothstep(0.26, 0.88, sin(tip) + 0.35 * sin(wave));
+        let central = 1.0 - smoothstep(1.15, 2.66, abs(cross));
+        threads = (broken * (0.28 + 0.72 * thread) + 0.08 * smoothstep(0.12, 0.37, long1.x))
+            * central * smoothstep(0.0, 1.7, q.y) * fine;
+    } else if style.w > 0.25 {
         // All outdoor ponds and seas share stochastic crossing wavelets.
         // Sampling global map coordinates keeps cropped region seams stable.
         // Independent seeds avoid the regular rows of a sinusoidal envelope.
@@ -1446,7 +1535,7 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
     let weather=water_cloud_cover();
     let rain=rain_ripple(map,phase,pixel);
     let combined_slope = slope*strength*(1.0+weather*0.28)
-        + field.xy*bank_damping + rain.xy*bank_damping*0.115;
+        + field.xy*bank_damping*select(1.0, 0.24, spring) + rain.xy*bank_damping*0.115;
     let normal = normalize(vec3<f32>(-combined_slope.x, 1.0, -combined_slope.y));
     let facing = clamp(dot(normal, view), 0.0, 1.0);
     let fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
@@ -1460,7 +1549,8 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
     // Short broken silver crests leave broad quiet areas between wavelets.
     // Periodic drift stays continuous when the retained motion wraps at TAU.
     let breakup = town_grain(p * 0.72 + vec2<f32>(sin(phase), cos(phase)) * 0.22);
-    let silver_crests = lake && terrain.water_motion.w >= 0.0;
+    let boreal = terrain.water_deep.w > 4.5;
+    let silver_crests = lake && terrain.water_motion.w >= 0.0 && !boreal && !spring;
     let ridge = smoothstep(select(0.72, 0.26, silver_crests), select(0.97, 0.65, silver_crests), crest_field);
     var glint = ridge * smoothstep(0.38, 0.75, breakup) * fine;
     let rock_contact = smoothstep(0.05, 0.75, depth_distance - distance);
@@ -1499,12 +1589,27 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
             let weight = clamp(0.46 + ripple * 0.29 + fresnel * 0.47 + 0.18 * vertical, 0.0, 0.84);
             color = mix(color, reflected_bank * crest, cover * weight);
         }
+        if boreal && distance < 7.7 {
+            // Trace two longer rays into the real bank mask. The higher
+            // canopy shelters the edge of the island. A dry pier on its
+            // own is too narrow to produce a stripe of forest.
+            let ray = reflect(-view, normal);
+            let reach = min(9.8, 4.45 / max(ray.y, 0.16));
+            let spot = map + ray.xz * reach;
+            let woods = shore_distances(spot).y;
+            let middle = shore_distances(mix(map, spot, 0.53)).y;
+            let fringe = smoothstep(0.04, 0.46 + pixel, min(woods, middle));
+            let trees = (1.0 - fringe) * (1.0 - smoothstep(2.8, 7.7, distance));
+            let shadow = vec3<f32>(0.019, 0.058, 0.047) * (0.77 + 0.46 * breakup);
+            color = mix(color, shadow * crest, trees * (0.32 + 0.43 * fresnel));
+            reflected_edge = max(reflected_edge, trees * 0.89);
+        }
         color = mix(color, crest, wash * style.z * 0.68);
         // Fine crossing ripples split the silver into short illuminated
         // facets. Filter them out well before the horizon to avoid shimmer.
         let flecks = smoothstep(0.42, 0.72, town_grain(p * vec2<f32>(4.6, 9.0)
             + vec2<f32>(ripple, swell) * 0.64));
-        let silver = select(0.12, 0.095 + style.y * 0.65, silver_crests);
+        let silver = select(select(0.12, 0.095 + style.y * 0.65, silver_crests), 0.065, boreal);
         let fringe_light = smoothstep(0.13, 0.42, crest_field) * fine * flecks;
         // A facet reflecting a wall cannot also carry a bright sky fleck.
         // Keep the small breaking wave at the contact independent of this.
@@ -1582,6 +1687,9 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
         reflected_slope = outward * (arrival - 0.35) * sheet * exposed * 0.12;
         color = mix(color, crest, rock_foam * min(style.z * select(1.7, 0.75, lake), 0.88));
     }
+    if spring {
+        color = mix(color, crest, threads * bank_damping * 0.38);
+    }
     var result: WaterOptics;
     result.color = color;
     result.normal = normalize(normal + vec3<f32>(reflected_slope.x, 0.0, reflected_slope.y));
@@ -1592,23 +1700,47 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
     return result;
 }
 
-// Water tumbles down the two authored channels of Devil's Kettle and over
-// the falls in Minneapolis. Different integer phase rates let the main
-// current overtake individual curls without a jump when motion wraps.
-fn river_froth(map: vec2<f32>, phase: f32, pixel: f32, impact: f32) -> f32 {
-    let eddy = town_grain(map * vec2<f32>(0.68, 0.56)
-        + vec2<f32>(cos(phase * 2.0), sin(phase * 2.0)) * 0.31);
-    let channel = map.x + (eddy - 0.5) * 1.15;
-    let finger = town_grain(vec2<f32>(channel * 2.6, map.y * 0.59));
-    let surge = sin(map.y * 2.8 - phase * 9.0 + eddy * 7.0 + finger * 2.0);
-    let drift = sin(map.y * 6.4 - phase * 15.0 + channel * 1.7);
-    let crest = smoothstep(0.31, 0.95, surge * 0.71 + drift * 0.31);
-    let fleck = town_grain(map * vec2<f32>(5.4, 4.7)
-        + vec2<f32>(surge * 0.37, drift * 0.58));
-    let fine = 1.0 - smoothstep(0.09, 0.26, pixel);
-    let froth = smoothstep(0.32, 0.88, finger + crest * 0.35 + (fleck - 0.5) * fine);
-    let feather = smoothstep(0.0, 1.0, impact + (eddy - 0.5) * 0.72 * impact);
-    return feather * (0.13 + froth * 0.53 + crest * 0.26);
+// Aerated water takes the phase of the native stream. Map distance plus
+// lost height lets a curl travel down the face without stretching into a
+// blurred patch. Integer phase rates close cleanly at the source loop.
+fn river_froth(map: vec2<f32>, height: f32, phase: f32, pixel: f32,
+    impact: f32, downstream: f32) -> vec3<f32> {
+    let s = map.y - height * 0.63;
+    let eddy = town_grain(vec2<f32>(map.x * 0.82, s * 0.49)
+        + vec2<f32>(cos(phase), sin(phase)) * 0.19);
+    let pool = 1.0 - smoothstep(0.03, 0.90, downstream);
+    let curl = sin(s * 2.8 + eddy * 6.8 - phase * 5.0);
+    let x = map.x + (eddy - 0.5) * 0.56 + curl * (0.023 + pool * 0.09);
+    // Broad channels split into faster, thinner ribbons on the way down.
+    let fold = town_grain(vec2<f32>(x * 2.25, s * 0.43));
+    let run = s * 2.35 - phase * 7.0 + fold * 4.3;
+    let stream = town_grain(vec2<f32>(x * 5.83, s * 0.77 + 0.33 * sin(run)));
+    let fine = 1.0 - smoothstep(0.062, 0.204, pixel);
+    let surge = sin(run + 4.2 * stream + eddy * 3.0);
+    let drift = sin(s * 5.1 - phase * 13.0 + 3.1 * fold + curl);
+    let bead = smoothstep(0.44, 0.82, stream + 0.22 * surge);
+    let front = smoothstep(0.27, 0.91, surge * 0.70 + drift * 0.39);
+    // The crest outlines only catch light in patches as the faster
+    // filaments overtake a breaking wave.
+    let thread = sin(x * 29.8 + fold * 5.6 + stream * 2.4 + 0.36 * drift);
+    let gleam = smoothstep(0.66, 0.97, thread) * fine * (0.51 + 0.49 * front);
+
+    // The last few cells churn into round overlapping white caps. Their
+    // lee sides open into the receiving water at irregular intervals.
+    let p = vec2<f32>(x * 3.28 - s * 1.46, x * 1.94 + s * 2.71);
+    let lace = foam_clusters(p + vec2<f32>(surge * 0.23, curl * 0.27));
+    let rim = smoothstep(0.28, 0.53, lace) * (1.0 - smoothstep(0.61, 0.85, lace));
+    let tuft = mix(0.48, lace, fine);
+    // Long translucent strands on the descent. Reserve the round
+    // bubbles for the rebound at the foot of the fall.
+    let veil = smoothstep(0.28, 0.78, fold * 0.54 + stream * 0.46 + 0.079 * surge);
+    let foam = 0.08 + veil * 0.44 + front * 0.059 + bead * 0.23
+        + gleam * (0.15 + bead * 0.19);
+    let crest = smoothstep(0.24, 0.81, tuft + 0.25 * surge + 0.17 * bead);
+    let boil = 0.26 + crest * 0.53 + rim * fine * 0.18 + bead * 0.10;
+    let cover = smoothstep(0.0, 1.0, impact * (0.82 + 0.37 * eddy)
+        + (tuft - 0.5) * 0.31 * impact);
+    return vec3<f32>(cover, min(1.0, mix(foam, boil, pool)), stream);
 }
 
 // Original Northstar interior floor pigments: use physical source pixel
@@ -2976,7 +3108,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             uv_dx / grain_scale, uv_dy / grain_scale).rgb;
         let pigment = clamp(grain / vec3<f32>(0.25, 0.21, 0.16), vec3<f32>(0.4), vec3<f32>(1.6));
         let tone = dot(pigment, vec3<f32>(0.2126, 0.7152, 0.0722));
-        var craft = mix(vec3<f32>(0.80), vec3<f32>(1.16), smoothstep(0.45, 1.5, tone));
+        var craft = ground_grain(tone, role == 6.0 || role == 11.0);
         if role == 7.0 {
             if source_forest_floor {
                 // Live pigment already contains the forest's source palette;
@@ -2992,11 +3124,6 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             woodland_floor_light = mix(vec3<f32>(0.78, 0.88, 0.90),
                 vec3<f32>(1.08, 1.03, 0.92), smoothstep(0.85, 1.30, tone));
             }
-        } else if role == 6.0 || role == 11.0 {
-            // Packed dusty ground has darker, warmer worn patches, rather
-            // than the former uniformly pale slab between scattered specks.
-            craft = mix(vec3<f32>(0.85, 0.81, 0.74), vec3<f32>(1.07, 1.05, 0.99),
-                smoothstep(0.45, 1.45, tone));
         } else if role == 8.0 {
             craft = mix(vec3<f32>(0.85), vec3<f32>(1.10), smoothstep(0.45, 1.5, tone));
         }
@@ -3017,14 +3144,14 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             // Clip the earth to the fitted slope. Level decks, planting
             // beds and the crest of a walk stay in their source colors.
             let upright = abs(surface.world_normal.y);
-            if upright < 0.85 {
+            if upright < 0.90 {
                 let unit = terrain.sun_plane.z;
                 let p = surface.world_position.xyz * unit
                     + vec3<f32>(terrain.sun_plane.x, 0.0, terrain.sun_plane.y);
                 let base = surface.material.base_color.rgb;
                 let frost = smoothstep(0.32, 0.57, base.b);
                 let bank = earthen_bank(p, world_dx * unit, world_dy * unit, frost);
-                let bare = 1.0 - smoothstep(0.54, 0.85, upright);
+                let bare = 1.0 - smoothstep(0.34, 0.90, upright);
                 surface.material.base_color = vec4<f32>(mix(base, bank.pigment, bare),
                     surface.material.base_color.a);
                 styled_outdoor_rock = true;
@@ -3397,24 +3524,22 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 let footprint = max(length(world_dx), length(world_dy)) * terrain.sun_plane.z;
                 let grass = grass_edge > dust;
                 let grade = smoothstep(-0.66, 0.42, dust - grass_edge);
-                let soil = mix(vec3<f32>(0.144, 0.213, 0.058), vec3<f32>(0.51, 0.37, 0.214), grade);
+                let soil = mix(vec3<f32>(0.126, 0.272, 0.119), vec3<f32>(0.51, 0.37, 0.214), grade);
                 let stain = field_pigment(site, footprint, grass);
-                var finish = soil * stain;
+                let phase = terrain.sun_plane.z * 0.5;
+                let grain = sample_detail(painted_bedrock, painted_bedrock_sampler,
+                    site * 0.5, world_dx.xz * phase, world_dy.xz * phase).rgb;
+                let pigment = clamp(grain / vec3<f32>(0.25, 0.21, 0.16),
+                    vec3<f32>(0.4), vec3<f32>(1.6));
+                let tone = dot(pigment, vec3<f32>(0.2126, 0.7152, 0.0722));
+                var finish = soil * stain * ground_grain(tone, !grass);
                 if drift > 0.0 {
-                    // Packed snow across the joint has the same grain and
-                    // filter width as the trail. Retain powder on the rise.
-                    let phase = terrain.sun_plane.z * 0.5;
-                    let grain = sample_detail(painted_bedrock, painted_bedrock_sampler,
-                        site * 0.5, world_dx.xz * phase, world_dy.xz * phase).rgb;
-                    let pigment = clamp(grain / vec3<f32>(0.25, 0.21, 0.16),
-                        vec3<f32>(0.4), vec3<f32>(1.6));
-                    let tone = dot(pigment, vec3<f32>(0.2126, 0.7152, 0.0722));
                     let ice = vec3<f32>(0.70, 0.818, 0.935) * mix(vec3<f32>(1.0), stain, 0.23);
                     let powder = ice * mix(0.821, 1.106, smoothstep(0.45, 1.48, tone));
                     finish = mix(finish, powder, smoothstep(0.0, 0.58, drift));
                 }
-                finished_rock = mix(finished_rock, finish, 0.87 * contact);
-                bedding_slope *= 1.0 - 0.93 * contact;
+                finished_rock = mix(finished_rock, finish, contact);
+                bedding_slope *= 1.0 - contact;
                 if contact > 0.61 {
                     ground_role = select(6.0, 9.0, grass);
                 }
@@ -3674,14 +3799,60 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 terrain.water_style.w, select(1.0, 0.0, kind.y > 0.75));
             var pool_impact = 0.0;
             if terrain.water_foam.w > 4.5 {
+                if terrain.water_foam.w > 5.5 {
+                    // The pothole in the 2D Kettle drawing is at (160, 188)
+                    // with radii of 28 and 24 source pixels. Its drowned
+                    // lip catches the current in broken arcs under the foam.
+                    let r = (map - vec2<f32>(20.0, 23.5)) / vec2<f32>(3.5, 3.0);
+                    if dot(r,r) < 1.8 {
+                        let flow = vec2<f32>(sin(pool_phase), cos(pool_phase));
+                        let scour = town_grain(r * 3.83 + 0.26 * flow);
+                        let rim = length(r) + (scour - 0.5) * 0.15
+                            + sin(r.y * 6.2 - r.x) * 0.032;
+                        let hollow = 1.0 - smoothstep(0.52, 1.08, rim);
+                        let wash = town_grain(r * 7.4 + flow * 0.58);
+                        let arc = sin(rim * 24.0 + pool_phase * 2.0 + wash * 3.7);
+                        let lip = (1.0 - smoothstep(0.04, 0.26, abs(rim - 0.91)))
+                            * smoothstep(0.49, 0.92, arc) * (0.14 + 0.86 * wash);
+                        let still = deep * vec3<f32>(0.61, 0.54, 0.49)
+                            + vec3<f32>(0.006, 0.019, 0.021);
+                        pool = mix(pool, still, 0.78 * hollow);
+                        pool = mix(pool, crest, lip * 0.38);
+                        water_caustic *= 1.0 - 0.82 * hollow;
+                        water_reflection.z *= 1.0 - 0.48 * hollow;
+                    }
+                }
                 // The local atlas sample may supply a neighboring clock.
                 // Locate the actual falls by the water's retained position.
                 let uv = (map - terrain.water_bounds.xy) / max(terrain.water_bounds.zw, vec2<f32>(1.0));
-                let aeration = water_impact(uv);
+                var aeration = water_impact(uv);
+                if terrain.headwater.w > 0.0 {
+                    let spring = map - terrain.headwater.xy;
+                    if abs(spring.x - terrain.headwater.w * 0.5) < terrain.headwater.w {
+                        // Glassy water rolls over the lip before it starts
+                        // to break up. A white stripe here reads as a weir.
+                        aeration *= smoothstep(-1.12, 1.65, spring.y - terrain.headwater.z);
+                    }
+                }
                 if aeration > 0.001 {
-                    let bubbles = river_froth(map, pool_phase, water_pixel, aeration);
-                    let whitewater = mix(crest * vec3<f32>(0.52, 0.91, 1.0), crest, bubbles);
-                    pool = mix(pool, whitewater, bubbles);
+                    let height = surface.world_position.y / max(terrain.water_enabled.y, 0.001);
+                    // The mask's downstream plume extends 17 source pixels
+                    // past the last wet stone. Sample just beyond it to start
+                    // churning at the foot, even on short drops. Vary the
+                    // edge across the flow, independent of mesh triangles.
+                    let reach = 2.26 + 0.20 * sin(map.x * 3.72 + pool_phase * 2.0)
+                        + 0.13 * sin(map.x * 8.84 - pool_phase * 3.0);
+                    let ahead = water_impact(uv + vec2<f32>(0.0, reach / max(terrain.water_bounds.w, 1.0)));
+                    let bubbles = river_froth(map, height, pool_phase, water_pixel, aeration, ahead);
+                    let channel = mix(deep * vec3<f32>(0.71, 1.34, 1.08),
+                        crest * vec3<f32>(0.27, 0.61, 0.77), 0.18 + bubbles.z * 0.36);
+                    let white = mix(crest, vec3<f32>(max(max(crest.r, crest.g), crest.b)), 0.48);
+                    let light = mix(channel, white, bubbles.y);
+                    pool = mix(pool, light, bubbles.x);
+                    // An opaque sheet of bubbles scatters light instead of
+                    // mirroring the horizontal sky over the whole waterfall.
+                    water_reflection.z *= 1.0 - 0.82 * bubbles.x;
+                    water_caustic *= 1.0 - bubbles.x;
                 }
             } else if terrain.water_deep.w <= 3.5 {
                 // Other Minnesota lakes have constant opaque mask alpha.
@@ -4201,6 +4372,12 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                     horizon * 0.76 + cloud * 0.22);
                 sky_response = 0.13 + water_reflection.x * 0.86 + horizon * 0.23
                     + water_reflection.y * 0.15;
+                if terrain.water_deep.w > 4.5 {
+                    let green = mix(vec3<f32>(0.091, 0.188, 0.189), vec3<f32>(0.32, 0.42, 0.46), cloud);
+                    sky = mix(sky, green, 0.81 * horizon);
+                    sky_response = 0.073 + water_reflection.x * 0.93 + horizon * 0.145
+                        + water_reflection.y * 0.11;
+                }
             }
             if formal_park {
                 // A sheltered garden sees sky overhead and the muted green
@@ -4783,6 +4960,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             let rim = pow(grazing, 3.0);
             let tint = mix(vec3<f32>(0.23, 0.68, 0.94), vec3<f32>(0.80, 0.96, 1.0), soft);
             let throughput = select(0.38, 1.0, facet);
+
             shaded += (tint * (rim * 0.21 + glint * 0.24 + soft * 0.08)
                 + surface.material.base_color.rgb * 0.21) * throughput;
         }
@@ -4872,8 +5050,11 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 surface.world_position.xyz,identity,corners),0.0);
             window_light+=irradiance*(1.0-smoothstep(reach*0.45,reach,distance));
         }
-        shaded+=surface.material.base_color.rgb*vec3<f32>(1.0,0.72,0.36)
-            *(window_light/(1.0+6.0*window_light))*(6.0*terrain.city_night.x);
+        let country = terrain.city_night.w;
+        let warmth = mix(vec3<f32>(1.0,0.72,0.36),vec3<f32>(1.0,0.51,0.18),country);
+        let bounce = window_light / (1.0 + (6.0 - country) * window_light);
+        shaded += surface.material.base_color.rgb * warmth
+            * (bounce * (6.0 + 10.0 * country) * terrain.city_night.x);
         shaded += vec3<f32>(0.94,0.46,0.15) * (glints / (1.0 + glints)) * terrain.city_night.x;
 @if(VERTEX_UVS_A) {
         let fair_ride_lamp = abs(in.uv.x-86501.0)<0.5 || abs(in.uv.x-86503.0)<0.5;
@@ -4899,9 +5080,29 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         }
 }
     }
-    if outdoors && registered {
-        shaded = outdoor_distance(shaded, surface.world_position, sun_gain,
-            wind_water && water_reflection.w > 0.5);
+    // Small props and field actors can have no terrain grid. They still
+    // share the skyline of the world that surrounds them.
+    if outdoors {
+        let lake_surface = wind_water && water_reflection.w > 0.5;
+        shaded = outdoor_distance(shaded, surface.world_position, sun_gain, lake_surface);
+        // Past Superior's last registered source cell the flat apron runs
+        // another 96 cells. Dissolve only that continuation into the moving
+        // reflection on the sky dome before its square edge enters view.
+        if lake_surface && terrain.water_deep.w > 3.5 && terrain.water_style.w > 0.5
+            && terrain.guide_survey.x < 0.5 && terrain.sun_plane.z > 0.0
+            && min(terrain.water_bounds.z, terrain.water_bounds.w) > 0.0 {
+            let map = (surface.world_position.xz + terrain.water_enabled.zw) * terrain.sun_plane.z;
+            let corner = terrain.water_bounds.xy;
+            let offset = map - clamp(map, corner, corner + terrain.water_bounds.zw);
+            let span = length(offset);
+            if span > 10.0 {
+                let day_mix = smoothstep(0.16, 0.97, sun_gain);
+                let ridge = mix(vec3<f32>(0.009, 0.017, 0.043), vec3<f32>(0.086, 0.187, 0.237), day_mix);
+                shaded = mix(shaded, ridge, smoothstep(10.0, 79.0, span) * 0.79);
+                let coverage = fract(52.9829189 * fract(dot(floor(in.position.xy), vec2<f32>(0.06711056, 0.00583715))));
+                if coverage < smoothstep(32.0, 91.0, span) { discard; }
+            }
+        }
     }
     let darkened = mix(shaded, vec3<f32>(0.0), clamp(terrain.cutaway.fade.y, 0.0, 1.0));
     let palette_color = mix(darkened, vec3<f32>(1.0), clamp(terrain.cutaway.fade.z, 0.0, 1.0));

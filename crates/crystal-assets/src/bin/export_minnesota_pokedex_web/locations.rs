@@ -65,6 +65,10 @@ fn place(world: &GameDataSet, map: &str) -> String {
         "MnDevilsKettle" => return "Devil's Kettle".into(),
         "MnStillrootGrove" => return "Stillroot Grove".into(),
         "MnTallTaleTrail" => return "Bemidji · Tall Tale Trail".into(),
+        "MnBlueClayHollow" => return "Bemidji · Blue Clay Hollow".into(),
+        "MnCedarHollow" => return "Bemidji · Cedar Hollow".into(),
+        "MnRootHollow" => return "Bemidji · Root Hollow".into(),
+        "MnWillowInlet" => return "Lower Mississippi Woods · Willow Inlet".into(),
         "MnFieldMargin" => return "Prairie Field Margin".into(),
         "MnInnerBasin" => return "Former Shores · Inner Basin".into(),
         "MnLayeredFen" => return "Bemidji · Layered Fen".into(),
@@ -151,11 +155,11 @@ fn discovery_note(species: &str, map: &str) -> String {
              paired grooves from the pool to the pillar and the branch on the dry bank."
         }
         ("VERGLOOM", "MnStillrootGrove") => {
-            "After becoming Champion in Ely, check the trailhead northeast of Birch Bank on \
+            "After becoming Champion in Ely, walk between the saplings northeast of Birch Bank on \
              Route 8. Inspect the fallen log, footprint and hanging moss. Answer the deduction about \
              what moved, then approach Vergloom along the raised path by the pool."
         }
-        ("BABEHEMOTH" | "BUNJANT", "MnTallTaleTrail") => {
+        ("BABEHEMOTH", "MnBlueClayHollow") | ("BUNJANT", "MnCedarHollow") => {
             let spot = if species == "BABEHEMOTH" {
                 "pool"
             } else {
@@ -164,14 +168,14 @@ fn discovery_note(species: &str, map: &str) -> String {
             return format!(
                 "Ask the road crew on Tall Tale Trail in the Bemidji Northwoods about the flooded \
                  road. Check the pipe, hoofprint and log pile. Report back, move the loose log and \
-                 tell the worker about the marks at camp. Look by the {spot}. Either encounter can \
-                 come first. Leave the trail and return if it retreats."
+                 tell the worker about the marks at camp. Walk through the trees north of the \
+                 {spot}. Either encounter can come first. Leave the hollow and return if it retreats."
             );
         }
-        ("BARBELISK", "MnMississippiLowerWoodsC01R00") => {
+        ("BARBELISK", "MnWillowInlet") => {
             "One boat left two wakes in the Lower Mississippi Woods. Check the artist's sketch \
              and the foam. Look under the low pines from a canoe or while surfing, then tell the \
-             skipper and follow the bend to the wooded bay."
+             skipper. Paddle north, then west around the bend. Land in the gap on the north bank and walk in."
         }
         ("KENSIGARD", "MnFieldMargin") => {
             "Who spared the seedlings? At the seed plots on eastern Route 16, inspect the bare \
@@ -183,9 +187,10 @@ fn discovery_note(species: &str, map: &str) -> String {
              rows with the surveyor. Turn each dial at least once to match the old waterlines, \
              then pull the outlet lever."
         }
-        ("MITWIST", "MnLayeredFen") => {
+        ("MITWIST", "MnRootHollow") => {
             "Follow a lost mitten west from the Bemidji Northwoods into Layered Fen. Check the \
-             root, pool edge and low fir branch in any order, then look in the northern hollow."
+             root, pool edge and low fir branch in any order. Take the gap between the firs \
+             at the northeast edge of the fen."
         }
         ("KETTLURK", "MnDevilsKettle") => {
             "After Kettlurk is free and the survey is restored, take the stairs on the cedar \
@@ -865,6 +870,7 @@ fn materialize_location_world(
         world.materialize_quality_creature_progression()?;
         world.materialize_local_habitat_variety()?;
         world.materialize_superior_ice_cave()?;
+        world.materialize_woodland_hollows()?;
     }
     Ok(())
 }

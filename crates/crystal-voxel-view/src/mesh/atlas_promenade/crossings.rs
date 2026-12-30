@@ -29,7 +29,11 @@ fn sites(map: &str) -> &'static [([i32; 2], usize, Span)] {
         // The two inner floor rows of the Young Mississippi crossing.
         // Both outer stake rows stay with their original post models.
         "MnR14C00R00" => &[([42, 37], 6, Span::Boardwalk)],
-        "MnBoundaryWaters" => &[([42, 24], 3, Span::CampWalk), ([12, 16], 6, Span::WestPier)],
+        "MnBoundaryWaters" => &[
+            ([42, 24], 3, Span::CampWalk),
+            ([12, 16], 6, Span::WestPier),
+            ([90, 12], 6, Span::WestPier),
+        ],
         "MnR18C00R00" => &[
             ([16, 22], 8, Span::EastPier),
             ([12, 34], 5, Span::EastPier),
@@ -130,7 +134,7 @@ pub(super) fn append(
                 }) {
                     continue;
                 }
-                let fitted = pier || boardwalk;
+                let fitted = pier || boardwalk || matches!(span, Span::WestPier);
                 if fitted && !indices.clone().all(|k| {
                     mesh.footing_heights.get(k).is_some_and(|h| h.is_finite())
                 }) {
@@ -161,6 +165,7 @@ pub(super) fn append(
                     Span::EastPier => fishing::append(&panel, out, seed, i + 1 == count),
                     Span::WestPier => {
                         fishing::append(&panel, out, seed, false);
+                        panel.moorings(out, map, i, i == 0);
                         if i == 0 {
                             panel.timber(out, [-0.07, 0.064, -2.25, 0.083, 0., 4.], CEDAR);
                         }

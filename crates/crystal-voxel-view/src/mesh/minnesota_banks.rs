@@ -245,32 +245,45 @@ fn cascade(
     let section = |t: f32| {
         let x = cell.x as f32 + t;
         let z = cell.y as f32;
-        let bend = new_bark::meadow_noise(x * 0.83, z * 1.21 + 7.);
-        let pulse = new_bark::meadow_noise(x * 0.94 + 19., z * 1.73);
+        // Sample more finely along the lip than along the current. The
+        // short ribs curl and trail off instead of spanning the entire
+        // chute in rows. Use the same profile on both sides of a join.
+        let curl = new_bark::meadow_noise(x * 1.87, z * 1.21 + 7.);
+        let bend = new_bark::meadow_noise(x * 0.83, z * 1.21 + 7.) + curl * 0.29;
+        let pulse = new_bark::meadow_noise(x * 1.37 + 19., z * 1.73) + curl * 0.19;
         let height = if (t == 0. && !left) || (t == 1. && !right) {
             -0.02
         } else {
-            (pulse * 0.41 - 0.028).max(-0.02)
+            (pulse * 0.39 - 0.018).clamp(-0.02, 0.17)
         };
         let point = |offset: f32, y: f32| {
             Vec3::new(
                 w + t * grid.tile_width,
                 water + y * grid.tile_height,
-                n + (0.5 + bend * 0.64 + offset) * grid.tile_height,
+                n + (0.5 + bend * 0.53 + offset) * grid.tile_height,
             )
         };
-        [point(-0.16, -0.025), point(0., height), point(0.12, -0.018)]
+        [
+            point(-0.15, -0.025),
+            point(-0.047, height * 0.83),
+            point(0., height),
+            point(0.044 + pulse * 0.033, height * 0.57),
+            point(0.15, -0.018),
+        ]
     };
     let cool = [0.063, 0.32, 0.43, 1.];
     let wave = [0.16, 0.46, 0.60, 1.];
-    let white = [0.62, 0.88, 0.96, 1.];
+    let spray = [0.36, 0.68, 0.76, 1.];
+    let white = [0.56, 0.82, 0.91, 1.];
     let mut start = section(0.);
-    for t in [0.5, 1.] {
+    for t in [0.25, 0.5, 0.75, 1.] {
         let end = section(t);
-        if start[1].y > water || end[1].y > water {
+        if start[2].y > water || end[2].y > water {
             for (i, colors) in [
                 (0, [cool, wave, wave, cool]),
-                (1, [white, wave, wave, white]),
+                (1, [wave, spray, spray, wave]),
+                (2, [white, spray, spray, white]),
+                (3, [spray, cool, cool, spray]),
             ] {
                 let corners = [start[i], start[i + 1], end[i + 1], end[i]];
                 let normal = (corners[1] - corners[0])
@@ -308,13 +321,15 @@ pub(super) fn append(
         }
         if minnesota::rapids(&tile.source) {
             let origin = frame.scenery_grid_origin_at(tile.column, tile.row);
-            cascade(
-                &mut mesh.solid,
-                grid,
-                i,
-                origin + IVec2::new(tile.column as i32, tile.row as i32),
-                cells,
-            );
+            let cell = origin + IVec2::new(tile.column as i32, tile.row as i32);
+            let owner = frame.scenery_map_at(tile.column, tile.row);
+            // Standing waves sit across a level current. On a falling
+            // sheet the water material carries the foam down the face.
+            if frame.terrace_datum.is_none()
+                || !super::terrace_regions::north_shore::flowing(owner, cell)
+            {
+                cascade(&mut mesh.solid, grid, i, cell, cells);
+            }
             continue;
         }
         let owner = frame.scenery_map_at(tile.column, tile.row);

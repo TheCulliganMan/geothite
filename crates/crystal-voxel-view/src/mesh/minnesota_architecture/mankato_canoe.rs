@@ -2,8 +2,7 @@
 //! native timber parcel; it is a cedar canoe workshop, not the generic
 //! boathouse shared by the nearby River House.
 use super::*;
-#[path = "mankato_canoe_art.rs"]
-mod art;
+use super::mankato_canoe_art as art;
 const CEDAR: Paint = [0.34, 0.17, 0.078];
 const BEAM: Paint = [0.105, 0.043, 0.019];
 const COPPER: Paint = [0.049, 0.26, 0.21];

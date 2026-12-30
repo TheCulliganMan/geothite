@@ -10,6 +10,7 @@ use crystal_render_api::snowfall;
 mod falling_leaves;
 mod leaf_bed;
 mod precipitation;
+mod spray;
 
 use crate::foliage::calendar::Leaf;
 use crystal_render_api::CanopyStage;
@@ -76,10 +77,11 @@ struct Emitters {
     grove_key: Option<TerrainCacheKey>,
     leaf_sites: std::collections::HashMap<[u32; 3], falling_leaves::Site>,
     water: Vec<Vec3>,
+    impacts: Vec<Vec3>,
     precipitation: Vec<Vec3>,
     frost: Vec<Vec3>,
     meadows: Vec<Vec3>,
-    visible: [Vec<Vec3>; 5],
+    visible: [Vec<Vec3>; 6],
     candidates: Vec<Vec3>,
     view_offset: Option<Vec3>,
 }
@@ -120,6 +122,7 @@ fn rebuild(frame: &VisualWorldFrame, emitters: &mut Emitters) {
     emitters.leaves.clear();
     emitters.leaf_sites.clear();
     emitters.water.clear();
+    emitters.impacts.clear();
     emitters.precipitation.clear();
     emitters.frost.clear();
     emitters.meadows.clear();
@@ -200,6 +203,13 @@ fn rebuild(frame: &VisualWorldFrame, emitters: &mut Emitters) {
                 }
             } else {
                 emitters.leaves.push(p);
+            }
+        }
+        if crate::minnesota::rapids(&tile.source) {
+            let cell = frame.scenery_grid_origin_at(tile.column, tile.row)
+                + IVec2::new(tile.column as i32, tile.row as i32);
+            if crate::mesh::spray_landing(source_map, cell) {
+                emitters.impacts.push(p);
             }
         }
         if coastal_map(source_map) && shape == CellShape::Water {
@@ -295,6 +305,7 @@ fn update_visible(emitters: &mut Emitters, relative_offset: Vec3) {
         (Kind::Mist, &emitters.water),
         (Kind::Frost, &emitters.frost),
         (Kind::Glow, &emitters.meadows),
+        (Kind::Mist, &emitters.impacts),
     ]) {
         // Keep each particle attached to its source while the camera pans.
         // Resorting all slots when one distant tree exits makes snow jump.
@@ -491,15 +502,20 @@ fn setup(
             (mesh, material)
         };
         if kind == Kind::Mist {
-            let paint = std::array::from_fn(|i| materials.add(StandardMaterial {
-                base_color: Color::srgba(1., 1., 1., (i + 1) as f32 * 0.1),
-                base_color_texture: Some(mist.clone()),
-                alpha_mode: AlphaMode::Blend,
-                unlit: true,
-                double_sided: true,
-                cull_mode: None,
-                ..default()
-            }));
+            let paint = std::array::from_fn(|i| {
+                if i == 9 {
+                    return material.clone();
+                }
+                materials.add(StandardMaterial {
+                    base_color: Color::srgba(1., 1., 1., (i + 1) as f32 * 0.1),
+                    base_color_texture: Some(mist.clone()),
+                    alpha_mode: AlphaMode::Blend,
+                    unlit: true,
+                    double_sided: true,
+                    cull_mode: None,
+                    ..default()
+                })
+            });
             commands.insert_resource(Vapor { plane: mesh.clone(), paint });
         }
         if kind == Kind::Precipitation {
@@ -584,6 +600,7 @@ fn pose(kind: Kind, slot: usize, anchor: Vec3, t: f32, camera: Quat) -> Transfor
 #[derive(bevy::ecs::system::SystemParam)]
 struct WeatherView<'w, 's> {
     paint: Res<'w, precipitation::Paint>,
+    vapor: Res<'w, Vapor>,
     leaves: ResMut<'w, falling_leaves::Palette>,
     drifts: leaf_bed::Drifts<'w, 's>,
     materials: ResMut<'w, Assets<StandardMaterial>>,
@@ -719,7 +736,10 @@ fn animate(
             Vec2::ZERO
         }
     });
-    if intensity.max_element() > 0. {
+    // Use the same bounded set of mist particles over rough and calm
+    // water. Only a visible cascade needs the heavier splash droplets.
+    let impact = arena.is_none() && !emitters.visible[5].is_empty();
+    if intensity.max_element() > 0. || impact {
         let opacity = arena
             .and_then(|_| view.sky.single().ok())
             .map_or(1., crate::sky::BattleSky::weather_opacity);
@@ -735,6 +755,7 @@ fn animate(
         let anchors = match particle.kind {
             Kind::Leaf => &emitters.visible[0],
             Kind::Precipitation => &emitters.visible[1],
+            Kind::Mist if impact => &emitters.visible[5],
             Kind::Mist => &emitters.visible[2],
             Kind::Frost => &emitters.visible[3],
             Kind::Glow => &emitters.visible[4],
@@ -810,7 +831,25 @@ fn animate(
                     continue;
                 }
                 *transform = next;
+            } else if particle.kind == Kind::Mist && impact {
+                let Some(base) = ground.as_ref().and_then(|g| g.rapid(point)) else {
+                    visibility.set_if_neq(Visibility::Hidden);
+                    continue;
+                };
+                let (next, fine) = spray::pose(slot, base, frame.tile_size.y, seconds, camera);
+                let paint = if fine {
+                    &view.vapor.paint[(8. - 4. * night) as usize]
+                } else {
+                    &view.paint.spray
+                };
+                if material.0 != *paint {
+                    material.0 = paint.clone();
+                }
+                *transform = next;
             } else {
+                if particle.kind == Kind::Mist && material.0 != view.vapor.paint[9] {
+                    material.0 = view.vapor.paint[9].clone();
+                }
                 *transform = pose(particle.kind, slot, point, seconds, camera);
             }
             visibility.set_if_neq(Visibility::Visible);

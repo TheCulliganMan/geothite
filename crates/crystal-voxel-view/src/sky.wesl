@@ -103,32 +103,45 @@ fn northern_stars(ray: vec3<f32>) -> vec3<f32> {
 // Low-frequency volume with a sharper, warped scalloped fringe. Separate
 // heights give the banks parallax in angular space instead of flat airbrushed
 // noise. The density gradient toward the actual sun forms self-shadowing.
-fn cloud_mass(p: vec2<f32>) -> vec3<f32> {
-    let warp = vec2<f32>(sheet_noise(p*0.55+vec2<f32>(17.3,9.4)),
-        sheet_noise(p*0.61+vec2<f32>(-6.8,24.1)));
-    let q=p+(warp-vec2<f32>(0.5))*0.58;
-    let trunk=sheet_noise(q);
-    let lobes=sheet_noise(q*2.21+vec2<f32>(9.3,-12.4));
-    let fringe=sheet_noise(q*5.37+vec2<f32>(-3.2,7.6));
+// Sample the large folds of the same cloud for both the light and
+// the eye. Rotate the lobes away from the axes of the main updraft.
+fn cloud_mass(q: vec2<f32>) -> vec3<f32> {
+    let across=vec2<f32>(-q.y,q.x);
+    let trunk=sheet_noise(q*0.942+across*0.335);
+    let lobes=sheet_noise(q*1.65-across*1.47+vec2<f32>(9.3,-12.4));
+    let fringe=sheet_noise(q*2.66+across*4.66+vec2<f32>(-3.2,7.6));
     return vec3<f32>(trunk*0.55+lobes*0.30+fringe*0.15,lobes,fringe);
 }
 
 fn cloud_volume(p: vec2<f32>, light: vec2<f32>, overcast: f32,
     height: f32, threshold: f32, direct: f32, night: f32) -> vec4<f32> {
-    let mass=cloud_mass(p);
-    let density=mass.x-threshold+overcast*0.24;
-    let opacity=1.0-exp(-max(0.0,density)*10.0);
-    let shade_probe=cloud_mass(p+light*0.27).x;
-    let scatter=smoothstep(-0.14,0.12,mass.x-shade_probe);
-    let pocket=smoothstep(0.18,0.84,mass.y*0.68+mass.z*0.32);
-    // The lofted rim catches directional light; the thicker underside
-    // takes diffuse blue-gray illumination through the whole cloud body.
-    let rim=(1.0-smoothstep(0.02,0.16,abs(density)))*scatter;
-    let under=mix(sky.horizon.rgb*0.69,sky.cloud.rgb*vec3<f32>(0.39,0.48,0.60),0.64);
+    let warp=vec2<f32>(sheet_noise(p*0.55+vec2<f32>(17.3,9.4)),
+        sheet_noise(p*0.61+vec2<f32>(-6.8,24.1)));
+    let q=p+(warp-vec2<f32>(0.5))*0.88;
+    let mass=cloud_mass(q);
+    let shade_probe=cloud_mass(q+light*0.24).x;
+
+    // Resolve two smaller rolls on the lit edge in place of warping
+    // the shadow sample a second time. A soft skirt surrounds the denser
+    // painted body. The underside stays cool even in full sun.
+    let across=vec2<f32>(-q.y,q.x);
+    let roll=sheet_noise(q*9.65-across*4.71+vec2<f32>(1.3,18.7));
+    let floss=sheet_noise(q*8.27+across*18.16+vec2<f32>(15.8,-3.7));
+    let detail=(roll-0.5)*0.093+(floss-0.5)*0.043;
+    let density=mass.x+detail-threshold+overcast*0.24;
+    let skirt=smoothstep(-0.022,0.13,density);
+    let form=smoothstep(0.013,0.055,density);
+    let opacity=(0.35*skirt+0.65*form)*(0.91-0.24*night);
+    let scatter=smoothstep(-0.105,0.085,mass.x-shade_probe+detail*0.53);
+    let pocket=smoothstep(0.21,0.82,mass.y*0.52+mass.z*0.34+roll*0.14);
+    let rim=(1.0-smoothstep(0.022,0.10,density))*scatter;
+    let under=mix(sky.horizon.rgb*0.64,sky.cloud.rgb*vec3<f32>(0.37,0.46,0.65),0.64);
     let lit=sky.cloud.rgb*(0.74+0.30*scatter*direct+0.11*pocket);
-    let body=mix(under,lit,clamp(height*0.27+0.34*scatter*direct+0.32*pocket,0.0,1.0));
-    let silver=sky.cloud.rgb*rim*(0.22*direct+0.06);
-    return vec4<f32>(body+silver,opacity*(0.89-0.20*night));
+    let exposure=height*0.27+0.34*scatter*direct+0.32*pocket;
+    let band=smoothstep(0.39,0.51,exposure);
+    let body=mix(under,lit,clamp(mix(exposure,band,0.41*direct),0.0,1.0));
+    let silver=sky.cloud.rgb*rim*(0.19*direct+0.05);
+    return vec4<f32>(body+silver,opacity);
 }
 
 fn northstar(ray: vec3<f32>) -> vec3<f32> {
@@ -198,8 +211,11 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     let unit=sky.sun.xz/max(length(sky.sun.xz),0.001);
     let plane=ray.xz/max(0.115,h+0.105);
     let high=plane*2.36+wind*1.44;
-    let strands=high*vec2<f32>(2.2,13.8)+vec2<f32>(11.1,5.6);
-    let cirrus=sheet_noise(strands);
+    // Curve the high wisps across the wind rather than stretching
+    // long parallel streaks toward the camera at cardinal bearings.
+    let strands=vec2<f32>(dot(high,vec2<f32>(1.52,0.68)),
+        dot(high,vec2<f32>(-1.87,4.16))+0.86*sin(high.x*1.83+high.y*0.93));
+    let cirrus=sheet_noise(strands+vec2<f32>(11.1,5.6));
     let cirrus_mask=smoothstep(0.54,0.89,cirrus)*smoothstep(0.10,0.41,h);
     color=mix(color,sky.cloud.rgb, cirrus_mask*(0.12-0.075*night)*(1.0-0.62*storm));
     let upper=cloud_volume(plane*1.82+wind*2.7+vec2<f32>(23.3,-6.5),
@@ -237,8 +253,10 @@ fn treeline(lane: f32, seed: f32, forest: f32) -> f32 {
     let offset = 0.37 + hash(vec3<f32>(cell, 8.1, seed)) * 0.26;
     let flank = abs(fract(lane) - offset) / (0.20 + 0.16 * size);
     let pine = max(0.0, 1.0 - flank);
-    let crown = mix(max(0.0, 1.0 - flank * flank), pine * pine, forest);
-    return crown * (0.21 + 0.79 * size) * mix(0.006, 0.018, forest);
+    let broad = max(0.0, 1.0 - flank * flank);
+    let compact = mix(pine, pine * pine, 0.45 * size);
+    let crown = mix(broad, compact, forest * (0.62 + 0.38 * size));
+    return crown * (0.21 + 0.79 * size) * mix(0.006, 0.015, forest);
 }
 
 // Project the bottom of the dome onto a distant plain. Using only the
@@ -308,8 +326,11 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     let forest = smoothstep(0.12, 0.62, relief);
     let turn = fract(atan2(dir.y, dir.x) / 6.283185307 + 1.0);
     let filter_width = 1.0 - smoothstep(0.003, 0.011, pixel);
-    let pines = max(treeline(turn * 460.0, 17.0, forest),
-        0.68 * treeline(turn * 705.0, 21.4, forest)) * filter_width;
+    // Vary the density with the folds in the land. Tree placement
+    // remains periodic through the north seam during an orbit.
+    let lane = 460.0 * turn + 1.83 * r1 + 0.75 * r2;
+    let pines = max(treeline(lane, 17.0, forest),
+        0.71 * treeline(turn * 705.0 - 1.42 * r2, 21.4, forest)) * filter_width;
     let stand = smoothstep(0.22, 0.71, r2);
     let nearline = 0.001 + (0.004 + 0.023 * relief) * r2 + pines * (0.33 + 0.67 * stand);
     let midline = max(nearline + 0.001, 0.005 + relief * (0.004 + 0.048 * r1) + pines * 0.27);
@@ -324,9 +345,22 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     let ground = mix(blue_hour, hills, light) * (0.94 - 0.13 * facing);
     let air = sky.horizon.rgb;
     let warmth = max(facing, 0.0) * sky.zenith.w * day;
-    let distant = mix(ground, air, 0.39 + 0.21 * warmth);
-    let middle = mix(ground, air, 0.17 + 0.12 * warmth);
-    let close = ground * (0.87 + 0.13 * r2);
+    // Thin valley haze at the feet of the hills. The nearest silhouette
+    // is still beyond the last physical grove and its distance fog.
+    let fold = smoothstep(0.012, 0.071, farline - height);
+    let haze = day * forest * (0.06 + 0.058 * fold);
+    let distant = mix(ground, air, 0.41 + 0.21 * warmth + 0.075 * fold);
+    // Pools of light track the actual hillside, including in the
+    // lake reflection. Fade them into blue air below the skyline.
+    let crest = vec2<f32>(q.x * 3.14 - q.y * 1.32, q.x * 1.32 + q.y * 3.14);
+    let ravine = sheet_noise(crest + vec2<f32>(height * 13.0, -height * 22.0));
+    let exposure = 0.68 * ravine + 0.32 * r1;
+    let sunlit = day * smoothstep(0.36, 0.71, exposure);
+    let slope = mix(ground * 0.92, ground * vec3<f32>(1.31,1.19,1.08), sunlit);
+    let middle = mix(slope, air, 0.19 + 0.12 * warmth + haze);
+    let base = slope * (0.86 + 0.18 * r2);
+    let vapor = 1.0 - smoothstep(0.0, 0.025, abs(height));
+    let close = mix(base, air, haze * (1.0 - 0.26 * r2) + 0.11 * day * vapor);
     var hills_color = mix(distant, sky_color, smoothstep(farline - edge, farline + edge, height));
     hills_color = mix(middle, hills_color, smoothstep(midline - edge, midline + edge, height));
     hills_color = mix(close, hills_color, smoothstep(nearline - edge, nearline + edge, height));

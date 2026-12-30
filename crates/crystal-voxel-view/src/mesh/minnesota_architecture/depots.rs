@@ -4,6 +4,7 @@ use super::{CREAM, GOLD, IRON, OXIDE, Paint, SLATE, SPRUCE, STONE, Structure, TI
 use crate::city_lights;
 use crate::mesh::{BuildingPlacement, GridGeometry, SurfaceMeshData};
 
+pub(super) mod barrier;
 pub(in crate::mesh) mod station;
 
 pub(in crate::mesh) fn dress(

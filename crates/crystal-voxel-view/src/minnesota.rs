@@ -87,6 +87,10 @@ pub(crate) fn route(map: &str) -> bool {
             | "RainyRiverIcefields"
             | "StaplesRailJunction"
             | "TallTaleTrail"
+            | "BlueClayHollow"
+            | "CedarHollow"
+            | "RootHollow"
+            | "WillowInlet"
             | "StillrootGrove"
     )
 }

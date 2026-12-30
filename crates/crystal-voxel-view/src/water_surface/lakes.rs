@@ -59,6 +59,7 @@ pub(crate) enum Basin {
     Superior,
     Pond,
     Shield,
+    BoundaryWaters,
     Marsh,
     River,
     Lake,
@@ -73,7 +74,8 @@ impl Basin {
             return None;
         }
         Some(match minnesota::chunk(map).unwrap_or(map) {
-            "MnBoundarySafari" | "MnBoundaryWaters" | "MnR19" => Self::Shield,
+            "MnBoundaryWaters" | "MnBoundarySafari" | "MnPreservePineEntry" => Self::BoundaryWaters,
+            "MnR19" => Self::Shield,
             "MnR04" => Self::Pond,
             "MnWinona" | "MnMinneapolis" | "MnStPaul" | "MnStCloud" => Self::River,
             _ => match Habitat::at(map, [0.; 2]) {
@@ -94,6 +96,7 @@ impl Basin {
             // open lake swell. Ripples are shorter, wash is almost absent.
             Self::Pond => Vec4::new(1.38, 0.081, 0.035, 0.36),
             Self::Shield => Vec4::new(0.93, 0.16, 0.25, 0.42),
+            Self::BoundaryWaters => Vec4::new(0.84, 0.086, 0.069, 0.445),
             Self::Marsh => Vec4::new(1.18, 0.085, 0.06, 0.28),
             Self::River => Vec4::new(0.97, 0.17, 0.31, 0.36),
             Self::Lake => Vec4::new(0.85, 0.19, 0.33, 0.47),
@@ -109,14 +112,22 @@ impl Basin {
             Self::Superior => Vec3::new(0.011, 0.10, 0.39),
             Self::Pond => Vec3::new(0.018, 0.14, 0.24),
             Self::Shield => Vec3::new(0.008, 0.14, 0.29),
+            Self::BoundaryWaters => Vec3::new(0.009, 0.077, 0.158),
             Self::Marsh => Vec3::new(0.034, 0.145, 0.14),
             Self::River => Vec3::new(0.013, 0.17, 0.235),
             Self::Lake => Vec3::new(0.012, 0.15, 0.35),
         };
         let water = scatter * deep.z + Vec3::new(0.19 * deep.x, 0.30 * deep.y, 0.09 * deep.y);
         let silver = foam * Vec3::new(0.74, 0.91, 0.98) + deep * 0.02;
-        let role = if matches!(self, Self::Pond) { 3. } else { 4. };
-        [water.extend(role), silver.extend(role)]
+        let role = match self {
+            Self::Pond => 3.,
+            // A lake with tea-colored shallows and a wooded horizon.
+            Self::BoundaryWaters => 5.,
+            _ => 4.,
+        };
+        // Foam roles above four select the whitewater impact atlas.
+        // Only the depth swatch identifies the boreal lake palette.
+        [water.extend(role), silver.extend(role.min(4.))]
     }
 }
 

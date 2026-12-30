@@ -1,0 +1,551 @@
+//! North Shore cascades and the St. Anthony spillway. Heights are in visual cells above
+//! the receiving pool. Short shelves stay level between successive falls.
+//! Banks, trees and actor supports share the same grade as the stream.
+
+use std::sync::Arc;
+
+use bevy::math::{IVec2, Vec2, Vec4};
+use crystal_render_api::{VisualSourceRegion, VisualTerraceDatum, VisualWorldFrame};
+
+use super::TerraceSourceRegion;
+use crate::mesh::new_bark::meadow_noise;
+use crate::minnesota;
+use crate::profile::{JUMP_LEDGE_HEIGHT, SOURCE_TILE_HEIGHT};
+
+/// Each channel is a half-open span across the same 2D waterfall drawing.
+#[derive(Clone, Copy)]
+struct Fall {
+    channels: &'static [[i32; 2]],
+    lip: i32,
+    rows: i32,
+    height: f32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Bank {
+    Gorge,
+    Cabin,
+    Mill,
+}
+
+struct River {
+    // Source coordinates are 8-pixel cells in the local route chunk.
+    // Outer edges of the upper catchment, including both bends.
+    pool: [i32; 2],
+    // First rising bank and first wet edge, measured downstream.
+    approach: [i32; 2],
+    banks: [i32; 2],
+    drops: &'static [Fall],
+    bank: Bank,
+}
+
+const BAPTISM_MAP: &str = "MnR11C00R00";
+const BAPTISM: River = River {
+    pool: [36, 44],
+    approach: [0, 16],
+    banks: [21, 64],
+    drops: &[Fall { channels: &[[36, 40]], lip: 40, rows: 12, height: 6.6 }],
+    bank: Bank::Cabin,
+};
+const GORGE: River = River {
+    pool: [36, 48],
+    // The forest behind the spring begins below the north lookout.
+    // Carry the slope through those trees up to the first wet edge.
+    approach: [12, 28],
+    banks: [27, 60],
+    drops: &[Fall { channels: &[[40, 44]], lip: 36, rows: 12, height: 5.8 }],
+    bank: Bank::Gorge,
+};
+const TEMPERANCE: River = River {
+    pool: [32, 40],
+    approach: [-12, 0],
+    banks: [24, 53],
+    drops: &[
+        Fall { channels: &[[36, 40]], lip: 8, rows: 4, height: 2.9 },
+        Fall { channels: &[[36, 40]], lip: 16, rows: 4, height: 2.4 },
+    ],
+    bank: Bank::Gorge,
+};
+const KNIFE: River = River {
+    pool: [44, 52],
+    // There is another outlet immediately north of this dividing ridge.
+    approach: [32, 36],
+    banks: [33, 62],
+    drops: &[Fall { channels: &[[48, 52]], lip: 44, rows: 4, height: 2.6 }],
+    bank: Bank::Gorge,
+};
+const STONEY_POINT: River = River {
+    pool: [36, 48],
+    approach: [-12, 0],
+    banks: [24, 59],
+    drops: &[
+        Fall { channels: &[[40, 44]], lip: 8, rows: 8, height: 4.4 },
+        Fall { channels: &[[44, 48]], lip: 20, rows: 4, height: 2.3 },
+    ],
+    bank: Bank::Gorge,
+};
+const LESTER: River = River {
+    pool: [48, 60],
+    approach: [44, 56],
+    banks: [40, 68],
+    drops: &[Fall { channels: &[[56, 60]], lip: 64, rows: 12, height: 5.2 }],
+    bank: Bank::Gorge,
+};
+
+const KETTLE: River = River {
+    pool: [16, 36],
+    approach: [0, 8],
+    banks: [6, 48],
+    drops: &[Fall {
+        channels: &[[16, 24], [28, 36]],
+        lip: 12,
+        rows: 8,
+        height: 4.6,
+    }],
+    bank: Bank::Gorge,
+};
+
+// The reach behind the floating boom extends eight cells north of the
+// city boundary. Carry the same level back to its Route 5 headwall.
+const ST_ANTHONY: River = River {
+    pool: [64, 76],
+    approach: [-15, -8],
+    banks: [57, 80],
+    drops: &[Fall { channels: &[[64, 72]], lip: 12, rows: 8, height: 2.6 }],
+    bank: Bank::Mill,
+};
+
+fn rivers(map: &str) -> &'static [River] {
+    match map {
+        "MnMinneapolis" => &[ST_ANTHONY],
+        "MnDevilsKettle" => &[KETTLE],
+        BAPTISM_MAP => &[BAPTISM],
+        "MnR11C00R01" => &[GORGE],
+        "MnR11C00R02" => &[TEMPERANCE, KNIFE],
+        "MnR11C00R03" => &[STONEY_POINT, LESTER],
+        _ => &[],
+    }
+}
+
+fn ease(a: f32, b: f32, p: f32) -> f32 {
+    let t = ((p - a) / (b - a)).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
+/// Source corner, length and channel width of the crooked spring behind Ryan's cabin.
+/// Use the same chart as the banks when a neighboring chunk is the camera owner.
+pub(crate) fn baptism_reach(frame: &VisualWorldFrame) -> Vec4 {
+    if frame.terrace_datum.is_none() {
+        return Vec4::ZERO;
+    }
+    let origin = frame
+        .source_regions
+        .iter()
+        .find(|r| r.map_id.as_ref() == BAPTISM_MAP)
+        .map(|r| r.origin)
+        .or_else(|| (frame.map_id.as_ref() == BAPTISM_MAP).then_some(IVec2::ZERO));
+    let Some(origin) = origin else { return Vec4::ZERO };
+    let head = BAPTISM.approach[1];
+    let fall = BAPTISM.drops[0];
+    let [left, right] = fall.channels[0];
+    Vec4::new(
+        (origin.x + left) as f32,
+        (origin.y + head) as f32,
+        (fall.lip - head) as f32,
+        (right - left) as f32,
+    )
+}
+
+// MN_R11's first water is in the woods at (18, 8). The stream turns
+// east across rows 12–13 and west across 16–17 before the lip at 20.
+// Two diagonal riffles fall with those turns. Both terms decrease south
+// at every x, including the outside corners of the two wide water blocks.
+fn baptism_spring(x: f32, z: f32) -> f32 {
+    let offset = (x - 40.).clamp(-4., 4.);
+    let east = ease(21., 29., z + 0.64 * offset);
+    let west = ease(29., 37., z - 0.64 * offset);
+    let channel = 0.025 * (40. - z).clamp(0., 24.) + 0.54 * (1. - east) + 0.56 * (1. - west);
+    // Crest the wooded divide north of the spring. Trees behind the
+    // first water stand above it, then descend away on the far side.
+    let ridge = (1. - ease(10., 16., z)) * (1.9 + 0.6 * meadow_noise(x * 0.21, z * 0.16));
+    // A little ground rises on both dry sides before the hill rolls
+    // away. Include the dry spur *between* the turns. Each term is zero
+    // on all four corners of every wet source cell.
+    let outer = (x - x.clamp(36., 44.)).abs();
+    let upper = (x - 40.).min(24. - z).max(0.);
+    let spur = (40. - x).min(2. - (z - 30.).abs()).max(0.);
+    let dry = outer.max(upper).max(spur);
+    let margin = ease(0., 2.5, dry) * (1. - ease(3., 8., dry));
+    let rim = margin * (1. - ease(32., 38., z))
+        * (1.08 + 0.32 * meadow_noise(0.23 * x + 10., 0.31 * z));
+    channel + ridge + rim
+}
+
+impl Fall {
+    fn remaining(self, x: f32, z: f32) -> f32 {
+        // The swifter central tongue carries farther before it falls.
+        // Pin the curve at both banks and both ends of the run.
+        let mut bow = 0.;
+        for span in self.channels {
+            let [left, right] = span.map(|v| v as f32);
+            if x > left && x < right {
+                let across = (x - left) * 2. / (right - left) - 1.;
+                bow = (1. - across * across) * (0.078 + 0.043 * across);
+                break;
+            }
+        }
+        let t = ((z - self.lip as f32) / self.rows as f32).clamp(0., 1.);
+        let plunge = ease(0.13 + bow, 0.68 + bow, t);
+        self.height * (1. - 0.88 * plunge * plunge - 0.12 * t)
+    }
+
+    fn complete(self, region: &TerraceSourceRegion, origin: IVec2) -> bool {
+        // Source regions are row-major. Check the coordinates as well
+        // so a clipped or unrelated drawing cannot raise the whole basin.
+        let stride = region.cells.iter().take_while(|(p, _, _)| p.y == origin.y).count();
+        self.channels.iter().all(|&[left, right]| {
+            (self.lip..self.lip + self.rows).all(|z| {
+                (left..right).all(|x| {
+                    let i = z as usize * stride + x as usize;
+                    region.cells.get(i).is_some_and(|(at, source, _)| {
+                        *at == origin + IVec2::new(x, z) && minnesota::rapids(source)
+                    })
+                })
+            })
+        })
+    }
+}
+
+impl River {
+    fn pool_start(&self) -> i32 {
+        let last = self.drops.last().expect("a river has a downstream drop");
+        last.lip + last.rows
+    }
+
+    fn end(&self) -> i32 {
+        self.pool_start() + if self.bank == Bank::Cabin { 8 } else { 0 }
+    }
+
+    fn covers(&self, p: IVec2) -> bool {
+        (self.banks[0]..self.banks[1]).contains(&p.x)
+            && (self.approach[0]..self.end()).contains(&p.y)
+    }
+
+    // Keep the steepest water inside the gorge. On a trail alongside
+    // the channel, spend the same descent over a much longer approach.
+    fn bank_height(&self, x: f32, z: f32, water: f32) -> f32 {
+        let [west, east] = self.pool.map(|v| v as f32);
+        let mut distance = (x - x.clamp(west, east)).abs();
+        // The broad headwater narrows over the rock face. A middle
+        // pool between two drops stays level across its full width.
+        if let [fall] = self.drops
+            && let [[left, right]] = fall.channels
+        {
+            let lip = fall.lip as f32;
+            let turn = ease(lip, lip + 3.5, z);
+            let bank = (x - x.clamp(*left as f32, *right as f32)).abs();
+            distance += (bank - distance) * turn;
+        }
+        let start = self.drops[0].lip as f32;
+        let high: f32 = self.drops.iter().map(|d| d.height).sum();
+        let trail = high * 0.47 * (1. - ease(start - 5., self.end() as f32, z));
+        // A high, straight turf seam along the chute leaves a pronounced
+        // diagonal from one corner of a trail tile to the next. Once
+        // past the lip, put most of the fall into the narrow rock margin
+        // so a walker beside the water descends more gradually.
+        let beside = ease(start - 1., start + 3., z);
+        let margin = ease(-0.88 * beside, 4. - 1.24 * beside, distance);
+        let near = ease(-0.88 * beside, 4. - 1.24 * beside, 0.);
+        let blend = (margin - near) / (1. - near);
+        water + (trail - water).min(0.) * blend
+    }
+
+    fn approach_weight(&self, z: f32) -> f32 {
+        let [start, head] = self.approach.map(|v| v as f32);
+        let crest = if self.bank == Bank::Cabin { head - 5. } else { head };
+        ease(start, crest, z)
+    }
+
+    // The ledge solver on either side of a gorge can extrapolate a
+    // different terrace through its upper spring. Bring that background
+    // relief to the same datum as the lower pool before adding the drop.
+    // The river meets every surrounding slope at its untouched height.
+    fn basin(&self, p: IVec2) -> f32 {
+        let [x, z] = p.as_vec2().to_array();
+        let [west, east] = self.pool.map(|v| v as f32);
+        let end = self.end() as f32;
+        let across = ease(self.banks[0] as f32, west, x)
+            * (1. - ease(east, self.banks[1] as f32, x));
+        across * self.approach_weight(z) * (1. - ease(end - 5., end, z))
+    }
+
+    fn height(&self, p: IVec2) -> f32 {
+        let [x, z] = p.as_vec2().to_array();
+        let [west, east] = self.pool.map(|v| v as f32);
+        let [start, head] = self.approach.map(|v| v as f32);
+        // Recess the bank behind the forest spring in broad folds.
+        // Keep the waterline and both ends of the slope pinned.
+        let mut inflow = self.approach_weight(z);
+        if self.bank == Bank::Gorge && head - start >= 16. && z < head {
+            let fold = meadow_noise(0.22 * x + 17., 0.07 * z + 6.);
+            inflow += inflow * (1. - inflow) * (0.87 * fold - 0.12);
+        }
+        let mut water: f32 = self.drops.iter().map(|d| d.remaining(x, z)).sum();
+        if self.bank == Bank::Cabin && z < self.drops[0].lip as f32 {
+            water += baptism_spring(x, z);
+        }
+        let mut left = ease(self.banks[0] as f32, west, x);
+        if self.bank == Bank::Cabin && x < west {
+            // The spruce on the west bank sit on a lower shoulder.
+            // Let the last few cells of basalt carry more of the rise.
+            let reach = 6.8 + 2.1 * meadow_noise(5., z * 0.23);
+            let weight = 0.53 * ease(25., 40., z);
+            left += (ease(west - reach, west, x) - left) * weight;
+        }
+        let right = if self.bank == Bank::Cabin {
+            // Keep Ryan's foundation, the threshold and the sign on one
+            // level shelf. The rock wall drops from the walkable lip onto
+            // this bench. Bring the lawn back to the water below the falls.
+            // Round the lawn into the cove over several walking tiles.
+            // Let the descent widen within the wall below the lookout.
+            // The first half-step beyond the timber sill must still
+            // meet the rigid building at its full height.
+            let cove = ease(45., 52., z) * (1. - ease(east, east + 8., x));
+            let bench = 2.2 * (1. - cove) * (1. - ease(50., 60., z))
+                * (1. - ease(55., self.banks[1] as f32, x));
+            // The last wide block owns the entire corner at (44, 36).
+            // Round the bluff *after* the turn, in the dry retaining
+            // courses above the sill. Upstream the granite fans out into
+            // the woods instead of tracing a tall, straight channel wall.
+            let turn = ease(36., 39., z);
+            let forest = 1. - ease(29., 38., z);
+            let wall = east + 2.3 * forest - 2. * turn - 2. * ease(39., 42., z);
+            let breadth = 11.3 + 2. * meadow_noise(8., 0.18 * z);
+            let foot = east + 2. * (1. - turn) + breadth * forest;
+            let shoulder = ease(wall, foot, x);
+            water + (bench - water) * shoulder
+        } else {
+            let slope = self.bank_height(x, z, water) * (1. - ease(east, self.banks[1] as f32, x));
+            if self.bank == Bank::Mill && z < 0. && x > east {
+                // At -8..-4 the entire Route 5 bridge separates the high
+                // spillway pool from its eastern pond. Spend the descent
+                // over the full deck, with both iron rails kept level.
+                let deck = water * (1. - ease(east, east + 12., x));
+                deck + (slope - deck) * ease(-4., 0., z)
+            } else {
+                slope
+            }
+        };
+        inflow * left * right
+    }
+}
+
+/// Height under the western end of the grass shelf above Lester River.
+/// The first stone on the shelf also forms the lip of the upper pool.
+pub(in crate::mesh) fn lester_approach(p: IVec2) -> f32 {
+    if LESTER.covers(p) { LESTER.height(p) } else { 0. }
+}
+
+/// True on the first low row beyond the steepest part of a fall.
+/// Split channels and offset terraces have separate impact lines.
+pub(crate) fn spray_landing(map: &str, p: IVec2) -> bool {
+    rivers(map).iter().any(|river| {
+        river.drops.iter().any(|drop| {
+            p.y == drop.lip + drop.rows * 4 / 5
+                && drop.channels.iter().any(|&[left, right]| (left..right).contains(&p.x))
+        })
+    })
+}
+
+/// These reaches follow the shared corner field. Unrelated lakes and
+/// Superior itself keep the ordinary level-water rules.
+pub(in crate::mesh) fn flowing(map: &str, p: IVec2) -> bool {
+    rivers(map).iter().any(|river| river.covers(p))
+}
+
+/// Distance from the first wet row on the crooked upper reach. Callers
+/// supply a water cell, so both the side banks and the back of the spring
+/// share the same origin even when the dry neighbor lies outside the pool.
+pub(in crate::mesh) fn baptism_row(map: &str, wet: IVec2) -> Option<i32> {
+    let head = BAPTISM.approach[1];
+    let [left, right] = BAPTISM.pool;
+    (map == BAPTISM_MAP
+        && (left..right).contains(&wet.x)
+        && (head..BAPTISM.drops[0].lip).contains(&wet.y))
+    .then_some(wet.y - head)
+}
+
+/// The narrow strip of gravel around the springs, intermediate pools
+/// and the elbows below the gorges. The cabin's wooded cove has a
+/// low, water-worn bank all the way from the plunge to the outlet.
+pub(in crate::mesh) fn gravel(map: &str, p: IVec2) -> bool {
+    rivers(map).iter().any(|river| {
+        let bottom = river.pool_start();
+        if river.bank == Bank::Gorge && (bottom..bottom + 6).contains(&p.y) {
+            return (river.pool[0] - 3..=river.pool[1] + 4).contains(&p.x);
+        }
+        river.covers(p)
+            && (river.pool[0] - 1..=river.pool[1]).contains(&p.x)
+            && p.y >= river.approach[1]
+            && river.drops.iter().any(|d| p.y < d.lip)
+    })
+}
+
+/// Grade each winding outlet through its crossing. The neighboring
+/// spring and high trail keep their own rock profile.
+pub(super) fn outlet(map: &str, p: IVec2) -> bool {
+    rivers(map).iter().any(|river| {
+        let foot = river.pool_start();
+        let end = match (map, foot) {
+            (BAPTISM_MAP, 52) => 89,
+            ("MnR11C00R01", 48) => 65,
+            ("MnR11C00R02", 20) => 36,
+            ("MnR11C00R02", 48) => 61,
+            ("MnR11C00R03", 24) => 44,
+            ("MnR11C00R03", 76) => 93,
+            _ => return false,
+        };
+        (foot - 4..end).contains(&p.y) && p.x >= river.banks[0]
+            && (p.y >= foot || p.x < river.banks[1] + 5)
+    })
+}
+
+/// Wear the ridge down to the traversable stone at the spring. Blend
+/// across the last few blocked cells, including around the back of a
+/// ledge. A binary mask there leaves a thin fin beside a gentle slope.
+pub(in crate::mesh) fn landing(
+    p: IVec2,
+    regions: &[VisualSourceRegion],
+    datum: Option<&VisualTerraceDatum>,
+) -> f32 {
+    let Some(datum) = datum else { return 0. };
+    let mut margin = 0_f32;
+    for region in regions {
+        let local = p - region.origin;
+        for river in rivers(&region.map_id) {
+            // Include the back of a freestanding spring. Sampling only
+            // its shoreline left the first two solid rows at full
+            // mountain height on top of the already raised catchment.
+            let [start, head] = river.approach;
+            let back = if river.bank == Bank::Gorge {
+                start.max(head - 8)
+            } else {
+                head - 2
+            };
+            let west = IVec2::new(river.pool[0] - 4, back);
+            let east = IVec2::new(river.pool[1] + 4, river.end());
+            let d = local - local.clamp(west, east);
+            margin = margin.max(1. - ease(0., 16., d.length_squared() as f32));
+        }
+    }
+    if margin == 0. {
+        return 0.;
+    }
+
+    // Footprints are row-major and extend one cell east and south.
+    let plots = &datum.walkable_mineral;
+    let start = plots.partition_point(|q| q.y < p.y - 4);
+    let mut nearest = 16;
+    for &q in &plots[start..] {
+        if q.y > p.y + 3 {
+            break;
+        }
+        let d = p - p.clamp(q, q + IVec2::ONE);
+        nearest = nearest.min(d.length_squared());
+        if nearest == 0 {
+            break;
+        }
+    }
+    margin * (1. - ease(0., 4., (nearest as f32).sqrt()))
+}
+
+/// Exposure to spray along a fall, fading into the woods and upper bank.
+/// Use the drawn channel in map coordinates even in a cropped scene.
+pub(in crate::mesh) fn exposure(map: &str, [x, z]: [f32; 2]) -> f32 {
+    let mut wet = 0_f32;
+    for river in rivers(map) {
+        for drop in river.drops {
+            let start = drop.lip as f32;
+            let end = start + drop.rows as f32;
+            let along = ease(start - 6., start + 0.5, z) * (1. - ease(end, end + 4., z));
+            for span in drop.channels {
+                let [left, right] = span.map(|v| v as f32);
+                let bank = (x - x.clamp(left, right)).abs();
+                wet = wet.max((1. - ease(1.2, 6., bank)) * along);
+            }
+        }
+    }
+    wet
+}
+
+pub(super) fn fit(regions: &[TerraceSourceRegion], datum: &mut Option<Arc<VisualTerraceDatum>>) {
+    let Some(datum) = datum else { return };
+    for region in regions {
+        let Some((origin, _, _)) = region.cells.first() else { continue };
+        let origin = *origin;
+        for river in rivers(&region.map) {
+            // Require every source drawing, including offset cascades.
+            // Reject synthetic border water and partial source rectangles.
+            if !river.drops.iter().all(|d| d.complete(region, origin)) {
+                continue;
+            }
+            let bed = river.drops.last().and_then(|drop| {
+                if river.bank == Bank::Gorge && minnesota::chunk(&region.map) != Some("MnR11") {
+                    return None;
+                }
+                let [left, right] = drop.channels[0];
+                // The cabin reach includes the receiving pool. Tie the
+                // whole winding course to its bed, through both elbows
+                // and all the way back to the first wet cell.
+                let row = river.pool_start().min(river.end() - 1);
+                let contact = IVec2::new((left + right) / 2, row);
+                super::super::terrace_datum::sample(
+                    Some(datum.as_ref()),
+                    (origin + contact).as_vec2() + Vec2::splat(0.5),
+                )
+            });
+            let data = Arc::make_mut(datum);
+            let heights = Arc::make_mut(&mut data.levels);
+            // Some upper pools cross a chunk seam. Include the headwall
+            // just north of them on the same continuous coordinate chart.
+            for z in river.approach[0]..river.end() {
+                let east = if river.bank == Bank::Mill && z < 0 {
+                    river.pool[1] + 12
+                } else {
+                    river.banks[1]
+                };
+                for x in river.banks[0]..east {
+                    let local = IVec2::new(x, z);
+                    let q = origin + local - data.origin;
+                    if q.min_element() < 0 || q.as_uvec2().cmpge(data.size).any() {
+                        continue;
+                    }
+                    let i = q.y as usize * data.size.x as usize + q.x as usize;
+                    let corners = [IVec2::ZERO, IVec2::Y, IVec2::ONE, IVec2::X];
+                    for (h, corner) in heights[i].iter_mut().zip(corners) {
+                        let p = local + corner;
+                        let rise = river.height(p);
+                        if let Some(base) = bed {
+                            // Minneapolis already stands on a high terrace. At
+                            // the lip replace its rise with the water level.
+                            // Keep the existing pavement at the tail and use
+                            // the same cross-slope as the Route 5 bridge.
+                            let weight = if river.bank == Bank::Mill {
+                                rise / river.drops[0].height
+                            } else {
+                                river.basin(p)
+                            };
+                            *h += (base - *h) * weight;
+                        }
+                        *h += rise * SOURCE_TILE_HEIGHT / JUMP_LEDGE_HEIGHT;
+                    }
+                }
+            }
+            if let Some(sea) = &mut data.open_water {
+                sea.cells = sea.cells.iter().copied()
+                    .filter(|p| !river.covers(*p - origin))
+                    .collect();
+            }
+        }
+    }
+}

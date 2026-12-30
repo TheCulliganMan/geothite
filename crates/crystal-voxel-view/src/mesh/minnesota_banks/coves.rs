@@ -127,7 +127,7 @@ pub(super) fn append(
                 region,
                 "MnBrainerd" | "MnBoundaryWaters" | "MnBoundarySafari" | "MnDetroitLakes"
                     | "MnBemidji" | "MnMilleLacs" | "MnLakeItasca" | "MnLeechLake"
-                    | "MnR03" | "MnR06" | "MnR07" | "MnR18" | "MnR19"
+                    | "MnR03" | "MnR06" | "MnR07" | "MnR11" | "MnR18" | "MnR19"
             ) {
                 continue;
             }

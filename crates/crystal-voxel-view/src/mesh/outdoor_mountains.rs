@@ -361,7 +361,25 @@ fn geometry_corner<'a>(
         super::mountain_flanks::crest_distance(point, origin, regions, distance, section.edges)
     };
     let height = |d| super::mountain_flanks::height(point, origin, regions, d, g.tile_height);
-    let rise = height(depth);
+    let mut rise = height(depth);
+    if roof == 0. {
+        let wear = super::terrace_regions::north_shore::landing(
+            point.as_ivec2() + bevy::math::IVec2::from_array(origin),
+            regions,
+            datum,
+        );
+        if wear > 0. {
+            // Keep the low waterline and retain part of the natural shoulder
+            // farther in. Both feet and the cap sample this same worn slope.
+            let foot = height(0.);
+            let shoulder = (rise - foot).max(0.) * (0.21 + 0.18 * (depth * 0.5).min(1.));
+            rise += (foot * 0.72 + shoulder - rise) * wear;
+            // The very end of a ledge is farthest from its walkable
+            // quarter. Ease it back down where two sides meet the pool.
+            let tip = super::wooded_terraces::corner_wear(point.as_ivec2(), g, |i| source(i).0);
+            rise *= 1. - 0.73 * tip * (wear * 5.).min(1.);
+        }
+    }
     // The arch and its backing are one body. A second peak piled onto
     // the lintel produces a sharp fin at the jamb. Blend the two profiles
     // with a smooth envelope, preserving the complete roof clearance.

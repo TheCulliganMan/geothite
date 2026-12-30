@@ -7,7 +7,7 @@ use super::{
     south_districts::mobility_authored::{self, Asset},
 };
 use crate::mesh::{GridGeometry, TerrainMeshData};
-use bevy::prelude::Vec2;
+use bevy::prelude::{Vec2, Vec3};
 
 fn select(owner: &str, door: [i32; 2], site: Facade) -> Option<Asset> {
     let signature = (
@@ -43,6 +43,13 @@ pub(super) fn append(
     let start = mesh.solid.positions.len();
     if !mobility_authored::append(asset, &mut mesh.solid, grid, west, south, snowy) {
         return false;
+    }
+    if asset == Asset::Capitol {
+        super::super::capitol_mall::flags(
+            &mut mesh.solid,
+            Vec3::new(west, 0., south),
+            Vec3::new(grid.tile_width, grid.tile_height, grid.tile_height),
+        );
     }
     let range = start..mesh.solid.positions.len();
     mesh.solid.cutaway_ranges.push(range.clone());

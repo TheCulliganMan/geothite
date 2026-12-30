@@ -31,6 +31,16 @@ pub(crate) fn pick(map: &str, area: Habitat, seed: f32, stand: f32) -> Tree {
             Tree::AtlasSpruce
         };
     }
+    if matches!(region, "MnBoundaryWaters" | "MnPreservePineEntry" | "MnBoundarySafari" | "MnR13") {
+        return match area {
+            Habitat::Fen if seed < -0.2 => Tree::Tamarack,
+            Habitat::Fen | Habitat::Thicket => Tree::AtlasCedar,
+            _ if stand + 0.27 * seed > 0.53 => Tree::Birch,
+            _ if seed < -0.56 || stand < -0.48 => Tree::WhitePine,
+            _ if stand < 0.04 => Tree::Spruce,
+            _ => Tree::AtlasCedar,
+        };
+    }
     if matches!(region, "MnR07" | "MnR08") && area == Habitat::Lakes {
         return if stand < -0.64 {
             Tree::Willow

@@ -1977,7 +1977,17 @@ fn palette_from_sources(
             // Only these source drawings can write a nonuniform lake
             // aeration mask. Keep the four bilinear taps off other lakes.
             if rapids {
-                palette[1].w = 5.;
+                // The twin falls have a dark receiving pothole under
+                // their west channel. Only the native divider identifies
+                // this basin, even on maps that share the same sheet.
+                let kettle = frame.map_id.as_ref() == "MnDevilsKettle"
+                    && frame.tiles.iter().any(|t| {
+                        t.source.metatile_id == 0x8b
+                            && crate::minnesota::kettle_divider(&t.source)
+                            && frame.grid_origin + IVec2::new(t.column as i32, t.row as i32)
+                                == IVec2::new(24, 16)
+                    });
+                palette[1].w = if kettle { 6. } else { 5. };
             }
             return Some(palette);
         }

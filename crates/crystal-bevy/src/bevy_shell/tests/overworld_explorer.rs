@@ -1785,7 +1785,7 @@ fn stillroot_trail(
         })
         .context("Stillroot trail League gate")?;
     for (from, target, script, label) in [
-        (ROUTE, GROVE, "MnStillrootTrail", "Trailhead · After the League"),
+        (ROUTE, GROVE, "MnStillrootTrail", "Birch thicket · After the League"),
         (GROVE, ROUTE, "MnStillrootExit", "Route 8 · Birch Bank"),
     ] {
         let room = &data.maps[from];
@@ -1813,8 +1813,8 @@ fn stillroot_trail(
             view["postgame"] = json!(true);
             view["subtitle"] = json!("After the League · Route 8");
             view["note"] = json!(
-                "Win the League in Ely, then check the trailhead northeast of Birch Bank on \
-                 Route 8. Inspect any one clue and look by the pool. Take the south trail back."
+                "Win the League in Ely, then slip between the saplings northeast of Birch Bank on \
+                 Route 8. Inspect the log, footprint and moss. Follow the south trail back."
             );
             let clues = view["landmarks"].as_array_mut().context("grove clues")?;
             for event in &room.events.bg_events {

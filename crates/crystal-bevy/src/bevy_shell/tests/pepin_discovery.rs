@@ -17,7 +17,8 @@ use super::winona::{at, load, press, travel};
 
 const BANK: &str = "MnMississippiLowerWoodsC00R01";
 const REEDS: &str = "MnMississippiLowerWoodsC01R01";
-const INLET: &str = "MnMississippiLowerWoodsC01R00";
+const WOODS: &str = "MnMississippiLowerWoodsC01R00";
+const INLET: &str = "MnWillowInlet";
 const ACTOR: &str = "MN_PEPIN_PEPIVERN";
 
 fn flag(name: &str) -> String {
@@ -122,7 +123,7 @@ fn pepin_controller_land_observations_wait_for_acknowledgment_and_continue() {
     assert!(!event(&c, &flag("REEDS_OBSERVED")));
     assert!(!event(&c, &flag("SAFE_INLET_IDENTIFIED")));
     for (map,direction,target) in [(BANK,"north","MnMississippiLowerWoodsC00R00"),
-        ("MnMississippiLowerWoodsC00R00","east",INLET),(INLET,"south",REEDS)] {
+        ("MnMississippiLowerWoodsC00R00","east",WOODS),(WOODS,"south",REEDS)] {
         assert!(r.data().maps[map].attributes.connections.iter().any(|e|
             e.direction==direction && e.target_map==target));
     }
@@ -268,7 +269,7 @@ fn ask(c: &mut VisibleShellController, yes: bool) {
 
 fn capture(c: &mut VisibleShellController) {
     for _ in 0..256 {
-        let snapshot = c.snapshot().expect("native Pepivern capture menus");
+        let snapshot = c.snapshot().expect("native Barbelisk capture menus");
         if event(c, &flag("CAUGHT")) && snapshot.battle.is_none() {
             settle(c, "capture continuation");
             return;
@@ -301,26 +302,23 @@ fn capture(c: &mut VisibleShellController) {
         };
         press(c, button);
     }
-    panic!("native Pepivern capture did not finish");
+    panic!("native Barbelisk capture did not finish");
 }
 
 #[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK with native Pepin discovery"]
 fn pepin_controller_refusal_run_hidden_continue_physical_retry_and_capture() {
-    let (root, r, mut c) = setup(INLET, (33, 32), &["SAFE_INLET_IDENTIFIED"]);
-    super::minneapolis_falls::mount(&mut c, GameButton::Right, INLET, (34, 32));
-    // The fixture declares a comparison earned elsewhere after its initial
-    // placement callback has already run. Enter the inlet physically so its
-    // normal OBJECTS callback sees that prior comparison, just as in play.
+    let (root, r, mut c) = setup(WOODS, (33, 32), &["SAFE_INLET_IDENTIFIED"]);
+    super::minneapolis_falls::mount(&mut c, GameButton::Right, WOODS, (34, 32));
+    // Re-enter after earning the skipper's directions in the fixture.
     paddle(&mut c, &r, (0, 30));
-    travel(
-        &mut c,
-        GameButton::Left,
-        "MnMississippiLowerWoodsC00R00",
-        (63, 30),
-    );
-    travel(&mut c, GameButton::Right, INLET, (0, 30));
-    paddle(&mut c, &r, (24, 22));
+    travel(&mut c, GameButton::Left, "MnMississippiLowerWoodsC00R00", (63, 30));
+    travel(&mut c, GameButton::Right, WOODS, (0, 30));
+    paddle(&mut c, &r, (26, 22));
+    assert!(!visible(&mut c));
+    travel(&mut c, GameButton::Up, WOODS, (26, 21));
+    travel(&mut c, GameButton::Up, INLET, (12, 17));
+    walk(&mut c, &r, (12, 12));
     assert!(visible(&mut c));
     let bag = c.shell.shell.session().state().bag.clone();
     ask(&mut c, false);
@@ -336,32 +334,28 @@ fn pepin_controller_refusal_run_hidden_continue_physical_retry_and_capture() {
     }
     assert!(
         c.snapshot()
-            .expect("actual Pepivern encounter")
+            .expect("actual Barbelisk encounter")
             .battle
             .is_some()
     );
     super::rochester::flee(&mut c);
-    settle(&mut c, "optional Pepivern escape");
+    settle(&mut c, "optional Barbelisk escape");
     assert!(!event(&c, &flag("CAUGHT")));
     assert!(!visible(&mut c));
     c = continued(&mut c, &root, &r, "pepin-withdrawn-visit.crystalsave");
     assert!(!visible(&mut c));
-    paddle(&mut c, &r, (0, 30));
-    travel(
-        &mut c,
-        GameButton::Left,
-        "MnMississippiLowerWoodsC00R00",
-        (63, 30),
-    );
-    travel(&mut c, GameButton::Right, INLET, (0, 30));
-    paddle(&mut c, &r, (24, 22));
+    walk(&mut c, &r, (12, 18));
+    travel(&mut c, GameButton::Down, WOODS, (26, 21));
+    assert!(!visible(&mut c));
+    travel(&mut c, GameButton::Up, INLET, (12, 17));
+    walk(&mut c, &r, (12, 12));
     assert!(visible(&mut c));
     ask(&mut c, true);
     capture(&mut c);
     assert!(event(&c, &flag("CAUGHT")));
     assert!(!visible(&mut c));
     let state = c.shell.shell.session().state();
-    assert!(state.pokedex.has_caught("PEPIVERN"));
+    assert!(state.pokedex.has_caught("BARBELISK"));
     assert!(
         state
             .storage
@@ -369,7 +363,7 @@ fn pepin_controller_refusal_run_hidden_continue_physical_retry_and_capture() {
             .pokemon
             .iter()
             .flatten()
-            .any(|pokemon| pokemon.species.id == "PEPIVERN")
+            .any(|pokemon| pokemon.species.id == "BARBELISK")
     );
     assert_eq!(state.bag.quantity(&r.data().items["MASTER_BALL"]), 0);
     c = continued(&mut c, &root, &r, "pepin-caught.crystalsave");

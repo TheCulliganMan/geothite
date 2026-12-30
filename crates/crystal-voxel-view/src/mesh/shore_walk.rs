@@ -1,12 +1,13 @@
 //! The rail and deck form one piece at the native walking datum. Avoid
 //! borrowing isolated fence posts off the neighboring Johto wall sheet.
 use std::f32::consts::FRAC_PI_2;
+use std::sync::Arc;
 
 use bevy::math::{IVec2, Quat, Vec3};
-use crystal_render_api::{VisualTile, VisualWorldFrame, shore_walk::Course};
+use crystal_render_api::{VisualTerraceDatum, VisualTile, VisualWorldFrame, shore_walk::Course};
 
 use super::housewares::{self, Suite};
-use super::{GridGeometry, TerrainMeshData};
+use super::{GridGeometry, TerraceSourceRegion, TerrainMeshData};
 
 pub(super) struct Walk {
     start: usize,
@@ -20,6 +21,82 @@ fn indices(start: usize, width: usize) -> impl Iterator<Item = usize> {
         let at = start + row * width;
         at..at + 12
     })
+}
+
+/// The two long planks in each row, their fasteners and the underlying
+/// stringer have different vertex spacing. A bank that slopes sideways
+/// toward open water bends them through one another. Seat each complete
+/// span on a single plane through the two trail landings, including the
+/// shared dry corners, before either the mesh or a walker samples it.
+pub(super) fn level_decks(
+    regions: &[TerraceSourceRegion],
+    datum: &mut Option<Arc<VisualTerraceDatum>>,
+) {
+    let Some(datum) = datum else { return };
+    for region in regions {
+        if crate::minnesota::chunk(&region.map) != Some("MnR11") {
+            continue;
+        }
+        let Some(&(origin, _, _)) = region.cells.first() else { continue };
+        let width = region.cells.iter().take_while(|(p, _, _)| p.y == origin.y).count();
+        for (start, (at, s, _)) in region.cells.iter().enumerate() {
+            if !matches!(s.metatile_id, 0x85 | 0x48) || s.subtile_column != 0
+                || s.subtile_row != 0 || start % width + 12 > width
+            {
+                continue;
+            }
+            let p = *at - origin;
+            let Some((course, 0)) = Course::at(
+                &region.map, &s.tileset_id, p.x, p.y, s.metatile_id, s.tile_index,
+            ) else { continue };
+            let valid = indices(start, width).enumerate().all(|(k, i)| {
+                let x = k % 12;
+                let q = p + IVec2::new(x as i32, (k / 12) as i32);
+                region.cells.get(i).is_some_and(|(pos, source, _)| {
+                    *pos == origin + q && Course::at(
+                        &region.map, &source.tileset_id, q.x, q.y,
+                        source.metatile_id, source.tile_index,
+                    ) == Some((course, x))
+                })
+            });
+            let offset = *at - datum.origin;
+            if !valid || offset.min_element() < 0
+                || (offset + IVec2::new(12, 4)).cmpgt(datum.size.as_ivec2()).any()
+            {
+                continue;
+            }
+            let size = datum.size;
+            let stride = size.x as usize;
+            let center = offset.y as usize * stride + offset.x as usize + 6;
+            let north = datum.levels[center][0];
+            let south = datum.levels[center + 3 * stride][1];
+            let levels = Arc::make_mut(&mut Arc::make_mut(datum).levels);
+            for z in -1..=4 {
+                for x in -1..=12 {
+                    let q = p + IVec2::new(x, z);
+                    if q.min_element() < 0 || q.x as usize >= width {
+                        continue;
+                    }
+                    let Some((pos, source, _)) = region.cells.get(q.y as usize * width + q.x as usize)
+                    else { continue };
+                    if *pos != origin + q || super::terraces::water_owns_height(source) {
+                        continue;
+                    }
+                    let cell = offset + IVec2::new(x, z);
+                    if cell.min_element() < 0 || cell.as_uvec2().cmpge(size).any() {
+                        continue;
+                    }
+                    let index = cell.y as usize * stride + cell.x as usize;
+                    let corners = [(x, z), (x, z + 1), (x + 1, z + 1), (x + 1, z)];
+                    for (h, (cx, cz)) in levels[index].iter_mut().zip(corners) {
+                        if (0..=12).contains(&cx) && (0..=4).contains(&cz) {
+                            *h = north + (south - north) * (cz as f32 * 0.25);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 pub(super) fn reserve(

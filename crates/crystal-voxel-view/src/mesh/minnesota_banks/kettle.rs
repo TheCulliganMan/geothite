@@ -37,11 +37,23 @@ pub(super) fn append(
             (0..4).all(|column| {
                 let i = start + column;
                 let rock = &cells[i].source;
-                rock.tileset_id == s.tileset_id
+                // In the mixed toe only the open southeast quadrant
+                // borrows the ordinary animated river drawing. The
+                // submerged corner itself keeps its original glyph.
+                let water = custom
+                    && s.metatile_id == 0x8c
+                    && row >= 2 && column >= 2
+                    && (row, column) != (2, 2)
+                    && rock.tileset_id.as_ref() == "johto"
+                    && rock.metatile_id == 0x35
+                    && rock.tile_index == 0x14
+                    && shapes[i] == CellShape::Water;
+                let stone = rock.tileset_id == s.tileset_id
                     && rock.metatile_id == s.metatile_id
+                    && (!custom || minnesota::kettle_divider(rock));
+                (stone || water)
                     && rock.subtile_column as usize == column
                     && rock.subtile_row as usize == row
-                    && (!custom || minnesota::kettle_divider(rock))
                     && !cells[i].priority
                     && mesh.authored_cells[i].is_none()
             })
@@ -145,13 +157,46 @@ pub(super) fn append(
             (0.89, 2.73, 0.87, 1.22, 1.65),
             (1.54, 3.31, 0.42, 0.55, 0.84),
         ];
+        let start = mesh.solid.positions.len();
+        let rubble: &[[f32; 5]] = match s.metatile_id {
+            // Join the broken column ends to the talus below.
+            0x8b => &[
+                [0.55, 0.31, 0.49, 1.15, 0.71],
+                [1.59, 0.13, 0.78, 0.88, 1.43],
+                [2.46, 0.43, 0.63, 1.07, 1.13],
+                [3.62, 0.24, 0.38, 0.94, 0.60],
+                [3.48, 1.78, 0.44, 0.93, 0.54],
+            ],
+            // Low cobbles around the tip. Keep the southeast swimming
+            // channel open even where the stone flares below the water.
+            0x8c => &[
+                [0.09, 0.78, 0.37, 0.92, 0.55],
+                [0.13, 1.98, 0.52, 0.84, 0.62],
+                [0.14, 3.39, 0.48, 0.79, 0.41],
+                [0.83, 3.87, 0.73, 0.43, 0.31],
+                [1.75, 3.89, 0.22, 0.26, 0.18],
+                [1.61, 2.71, 0.37, 0.66, 0.33],
+                [2.21, 1.49, 0.82, 0.47, 0.56],
+                [3.24, 1.77, 0.6, 0.21, 0.22],
+                [3.87, 1.44, 0.39, 0.49, 0.34],
+                [3.92, 0.24, 0.54, 0.95, 0.65],
+            ],
+            _ => &[],
+        };
+        let (foot, turn) = if tip { (-0.068, 0.74) } else { (0., 0.19) };
+        for (i, &[x, z, w, d, h]) in rubble.iter().enumerate() {
+            let center = origin + Vec3::new(x, foot, z) * scale;
+            let seed = (turn + 0.381 * i as f32).fract();
+            rock(&mut mesh.solid, center, Vec3::new(w, h, d) * scale, seed, true);
+        }
         for (i, (x, z, w, d, h)) in (if tip { toe } else { crown }).into_iter().enumerate() {
             let grain = new_bark::meadow_noise(course * 0.76, i as f32 * 1.33) + 0.5;
             let center = origin + Vec3::new(x, 0., z) * scale;
             let size = Vec3::new(w, drop * (h + grain * 0.54), d) * scale;
-            let start=mesh.solid.positions.len();
             rock(&mut mesh.solid, center, size, grain, true);
-            if snowy {snow_finish(&mut mesh.solid,start,true); }
+        }
+        if snowy {
+            snow_finish(&mut mesh.solid, start, true);
         }
     }
 }

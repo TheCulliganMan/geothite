@@ -5,6 +5,7 @@ mod landmarks;
 pub mod lower_passage;
 mod outdoors;
 mod rooms;
+pub mod stillroot;
 mod survey;
 
 pub use landmarks::{Inlay, inlay};
