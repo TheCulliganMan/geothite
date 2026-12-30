@@ -844,15 +844,21 @@ pub(super) fn boundary_water(
     glyph: u8,
     frame: u64,
 ) -> Option<(u8, bevy::prelude::Handle<bevy::prelude::Image>)> {
+    // Shiner's base sheet leaves $90 still between three moving ripples.
+    // Use the local ripple cycle for that phase too. Otherwise the mooring
+    // footprint and the angler's float both fail the live water check.
     if sheet == "mn_shiner_narrows"
-        && matches!(glyph, 0x94..=0x9f | 0xb7..=0xbe)
+        && matches!(glyph, 0x90 | 0x94..=0x9f | 0xb7..=0xbe)
         && shape.tileset_id.as_ref()=="johto" && shape.metatile_id==0x35 && shape.tile_index==0x14
     {
         const RIPPLE:[u8;16]=[0x90,0x91,0x90,0x92,0x90,0x90,0x93,0x90,0x92,0x90,0x90,0x91,0x90,0x93,0x90,0x90];
         if art.metatile_layout.get(0x97*16..0x98*16)!=Some(RIPPLE.as_slice()) {return None;}
-        for (i,&donor) in RIPPLE.iter().enumerate() {
-            if art.animated_tiles.get(&(usize::from(donor))).is_some_and(|a|a.frames.len()>=2) {
-                return Some((donor,art.tile_handle_at_frame(0x97,i%4,i/4,frame,false)?));
+        let offset = (usize::from(shape.subtile_column) + 2 * usize::from(shape.subtile_row)) % 3;
+        for step in 0..3 {
+            let i = [1, 3, 6][(offset + step) % 3];
+            let donor = RIPPLE[i];
+            if art.animated_tiles.get(&usize::from(donor)).is_some_and(|a| a.frames.len() >= 2) {
+                return Some((donor, art.tile_handle_at_frame(0x97, i % 4, i / 4, frame, false)?));
             }
         }
         return None;
