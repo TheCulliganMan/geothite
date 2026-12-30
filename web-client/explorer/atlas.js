@@ -99,7 +99,8 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
   const viewParams=nativeOverviews?{render:'3d'}:{};
   const atlasPeriod=weather==='snow' && sheet['snow-'+period] ? 'snow-'+period : period;
   const preview = guideAsset('atlas-'+atlasPeriod+(data.addressed?'-'+sheet[atlasPeriod]:'')+'.png');
-  const priority = p => data.focus?.includes(p.id) ? 10-data.focus.indexOf(p.id) : 0;
+  const featured = data.focus ?? (gallery ? [] : ['ely-shore-pass','ely','boundary-waters']);
+  const priority = p => featured.includes(p.id) ? featured.length-featured.indexOf(p.id) : 0;
   const byPriority = [...panels].sort((a,b)=>priority(b)-priority(a) || Number(b.town)-Number(a.town) ||
     Number(!!views.get(b.id).route)-Number(!!views.get(a.id).route) || b.width*b.height-a.width*a.height);
   for (const p of byPriority) {
@@ -150,6 +151,13 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
     onFailure,
   });
   const audit=get('audit-areas'), kind=get('area-kind');
+  function highlight(row,id) {
+    const cell=nodes.get(id)?.a;
+    if (!cell) return;
+    row.onpointerenter=row.onfocusin=()=>cell.classList.add('locating');
+    row.onpointerleave=row.onfocusout=()=>cell.classList.remove('locating');
+  }
+  for (const row of get('shore-sizes').children) highlight(row,row.dataset.map);
   audit.hidden=gallery;
   const matches=p=>gallery || !audit.open || !kind.value || (kind.value==='champion'?p?.champion:p?.category===kind.value);
   const locations = new Map(panels.map(p=>[p.id,p]));
@@ -165,6 +173,7 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
     row.dataset.route = view.route || '';
     row.dataset.search = [view.name,view.id,view.subtitle].join(' ').toLowerCase().replace(/[^a-z0-9]/g,'');
     if (p) {
+      highlight(row,p.id);
       const size=document.createElement('small');
       size.textContent=p.width+' × '+p.height+' tiles';
       a.append(size);
@@ -320,7 +329,17 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
       label.hidden=true;
       if (!labels || a.classList.contains('dim') || (gallery ? pw<width+8 || ph<32 : !priority(p) && !p.town && pw<35)) continue;
       const offset=pw/2+width/2+9;
-      const choices=pw<width+14 ? (cx<w/2?[-offset,offset,0]:[offset,-offset,0]) : [0];
+      const side=cx<w/2?-1:1;
+      const choices=pw<width+14 ? [side*offset,-side*offset] : [];
+      // Leave the pass visible even when the adjacent coast fills the usual
+      // label space. Extend the leader to the first clear margin at this scale.
+      if (choices.length && priority(p) && !data.focus) {
+        const row=panels.filter(q=>q.y*unit-top<cy+10 && (q.y+q.height)*unit-top>cy-10);
+        const right=Math.max(...row.map(q=>(q.x+q.width)*unit-left));
+        const west=Math.min(...row.map(q=>q.x*unit-left));
+        choices.push(right+width/2+10-cx,west-width/2-10-cx);
+      }
+      choices.push(0);
       for (const dx of choices) {
         const lx=cx+dx-width/2, ly=cy-10;
         if (lx<1||lx+width>w-1||ly<1||ly+20>h-1 || (lx<Math.min(w*.25,125)+28 && ly+20>h-48) ||
@@ -328,9 +347,10 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
         if (dx && byPriority.some(q=>q!==p && lx+width>q.x*unit-left && lx<(q.x+q.width)*unit-left &&
             ly+20>q.y*unit-top && ly<(q.y+q.height)*unit-top)) continue;
         label.style.marginLeft=dx+'px';
+        label.style.setProperty('--leader',Math.max(10,Math.abs(dx)-(pw+width)/2+1)+'px');
         label.className=dx<0?'west':dx>0?'east':'';
         label.hidden=false;
-        used.push({x:lx,right:lx+width,y:ly});
+        used.push({x:dx>0?cx+pw/2:lx,right:dx<0?cx-pw/2:lx+width,y:ly});
         break;
       }
     }

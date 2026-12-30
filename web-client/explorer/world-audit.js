@@ -75,7 +75,9 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
     if (post) return trainerName(post);
     if (r.kind !== 'NPCs' && r.kind !== 'Events') return r.label;
     if (r.payload?.toView) return (r.payload.kind === 'walk over' ? 'Trail → ' : 'Door → ') + title(r.payload.toView);
-    return readable(r.label.replace(/^MN_[A-Z0-9]+_|^Mn(?:R\d+|[A-Z]{2}(?=[A-Z]))?/,''))
+    const role = r.kind==='NPCs' && /_NPC\d+$/i.test(r.label) && r.source?.startsWith(r.room.id)
+      ? r.source.slice(r.room.id.length) : '';
+    return readable((role || r.label).replace(/^MN_[A-Z0-9]+_|^Mn(?:R\d+|[A-Z]{2}(?=[A-Z]))?/,''))
       .replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
   }
   function entry(room, kind, id, label, content, x, y, source, payload) {

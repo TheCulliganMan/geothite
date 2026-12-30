@@ -304,8 +304,10 @@ export function storyRoute(world, spatial, practice) {
     'ICE_HOLDING_POWER_OFF', ['REED_RELAY_DEFEATED', 'ICE_CARGO_FEED_OFF']);
   const office = 'MnMinneapolisDispatchOffice';
   stage(3, 'enforcer', 'Defeat the Dispatch enforcer', office, 'MN_ICE_ENFORCER', 'ICE_ENFORCER_DEFEATED', [badgeFlags[1]]);
-  stage(3, 'rescue', 'Free Ellis and take the sketch', office, 'MnMPCellLatch',
-    ['ICE_CAPTIVE_RESCUED', 'DISPATCH_NOTE'], ['ICE_HOLDING_POWER_OFF', 'ICE_ENFORCER_DEFEATED']);
+  stage(3, 'rescue', 'Free Ellis at the cell latch', office, 'MnMPCellLatch',
+    'ICE_CAPTIVE_RESCUED', ['ICE_HOLDING_POWER_OFF', 'ICE_ENFORCER_DEFEATED']);
+  stage(3, 'dispatch-sketch', 'Read the sketch on the Dispatch desk at (9, 11)', office,
+    'MnMPDispatchCopy', 'DISPATCH_NOTE', ['ICE_CAPTIVE_RESCUED', 'ICE_HOLDING_POWER_OFF', 'ICE_ENFORCER_DEFEATED']);
   if (cinematic) scene(3,'ellis-reunion','Return to Minneapolis and reunite Ellis and Jo',
     'MnMinneapolis','MnN2SouthMetroEntry','N2_ELLIS_REUNION',['ICE_CAPTIVE_RESCUED','N2_JO_MET'],
     {via:['MnN2SouthMetroRescued','MnN2SouthReunite','MnN2SouthReuniteActed']});

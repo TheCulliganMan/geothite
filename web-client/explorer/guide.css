@@ -104,8 +104,8 @@ body.overview-mode { grid-template-columns:minmax(0,1fr) auto; grid-template-row
 .atlas-cell.irregular { pointer-events:none }
 .atlas-cell.irregular i { position:absolute; display:block; pointer-events:auto }
 .atlas-cell.irregular span { pointer-events:auto }
-.atlas-cell.irregular:is(:focus-visible,:hover) { outline:none; background-color:transparent }
-.atlas-cell.irregular:is(:focus-visible,:hover) i { box-shadow:inset 0 0 0 1px var(--gold) }
+.atlas-cell.irregular:is(:focus-visible,:hover,.locating) { outline:none; background-color:transparent }
+.atlas-cell.irregular:is(:focus-visible,:hover,.locating) i { box-shadow:inset 0 0 0 1px var(--gold) }
 .atlas-cell.inset { outline:1px dashed #a4b9d8; outline-offset:2px }
 .atlas-cell img { width:100%; height:100%; display:block; pointer-events:none }
 #atlas.native-scale .atlas-cell:not(.native-atlas-cell) img { image-rendering:pixelated }
@@ -114,7 +114,7 @@ body.overview-mode { grid-template-columns:minmax(0,1fr) auto; grid-template-row
 .atlas-cell.native-atlas-cell:not([data-terrain="ready"]) { background:repeating-linear-gradient(135deg,#172237 0 5px,#1b2b40 5px 10px); outline:1px solid #39536b }
 .atlas-cell.native-atlas-cell[data-terrain="failed"] { outline:2px dashed #e5a36a }
 
-.atlas-cell:is(:focus-visible,:hover) { z-index:4; outline:2px solid var(--gold) }
+.atlas-cell:is(:focus-visible,:hover,.locating) { z-index:4; outline:2px solid var(--gold) }
 .atlas-cell span { position:absolute; z-index:2; top:50%; left:50%; transform:translate(-50%,-50%); white-space:nowrap; font:700 12px/20px system-ui; color:#ffdd8e; background:#041124da; box-shadow:0 1px 4px #0006; border-radius:5px; padding:0 6px }
 .atlas-cell.town span { color:white }
 #regions input { width:100%; position:sticky; top:0; z-index:2 }
@@ -172,6 +172,6 @@ body.expanded-map main { grid-template:100%/100% }
 #area-kind { width:100% }
 #audit-areas summary { padding:12px 0 }
 .atlas-cell.dim { opacity:.22 }
-.atlas-cell span:is(.east,.west)::before { content:""; position:absolute; top:9px; width:10px; height:1px; background:#83adbf }
+.atlas-cell span:is(.east,.west)::before { content:""; position:absolute; top:9px; width:var(--leader,10px); height:1px; background:#b7d1dd; box-shadow:0 1px 2px #081325; pointer-events:none }
 .atlas-cell .east::before { right:100% }
 .atlas-cell .west::before { left:100% }

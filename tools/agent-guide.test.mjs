@@ -449,7 +449,7 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     assert.deepEqual(stageById('badge-7').requires,['ENGINE_MINERALBADGE','EVENT_MN_GYM_7_COURT_OPEN',...(cinematic?['EVENT_MN_HEADWATERS_REPORT']:[])]);
     if(cinematic) {
       const mandatory=['parcel','tamarack-report','badge-1','varel-handoff','route2-witness','mankato-blockade','badge-2',
-        'convoy-left','convoy-tail','jo-meet','jo-search','recruitment','rescue','ellis-reunion','badge-3','mina-tip',
+        'convoy-left','convoy-tail','jo-meet','jo-search','recruitment','rescue','dispatch-sketch','ellis-reunion','badge-3','mina-tip',
         'sera','brainerd-crisis','badge-6','brainerd-expedition','leech-handoff','itasca-request','itasca','proof','report','badge-7',
         'rail-warning','nell-warning','mine-crew','rapids-arrival','depot','ship-brief','ship-deck','ship-guard','ship-manifest',
         'signal','radio-alert','depot-arrival','sorting-cue','studio-cue','yard-cue','tower-cue','radio-clear','gale-handoff',
