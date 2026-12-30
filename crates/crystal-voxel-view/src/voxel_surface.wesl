@@ -1013,7 +1013,16 @@ fn retained_water_optics(map: vec2<f32>, blend: f32, depth: f32, pixel: f32,
     if !nearby && !(distance < 2.5 && (flowing || terrain.water_style.w > 0.39)) {
         return field;
     }
-    let uv = (map-terrain.water_bounds.xy)/max(terrain.water_bounds.zw,vec2<f32>(1.0));
+    // Let small wind facets bend a long moving pressure front by less
+    // than half a sample. Never move the obstacle gradient at the bank.
+    var probe = map;
+    if nearby && terrain.water_deep.w > 3.5 && distance > 0.45 && pixel < 0.23 {
+        let p = map + terrain.water_chart.xy;
+        let gust = vec2<f32>(dot(p,vec2<f32>(1.34,2.81)),dot(p,vec2<f32>(2.23,-1.17)));
+        let fade = smoothstep(0.45,1.6,distance)*(1.0-smoothstep(0.07,0.23,pixel));
+        probe += sin(gust)*fade*0.088;
+    }
+    let uv = (probe-terrain.water_bounds.xy)/max(terrain.water_bounds.zw,vec2<f32>(1.0));
     if min(uv.x,uv.y) < 0.0 || max(uv.x,uv.y) > 1.0 { return field; }
     let texel = 1.0/vec2<f32>(textureDimensions(water_shore));
     let cell = terrain.water_bounds.zw*texel;
@@ -1025,7 +1034,10 @@ fn retained_water_optics(map: vec2<f32>, blend: f32, depth: f32, pixel: f32,
     field.bank = gradient/max(length(gradient),0.014);
     if !nearby { return field; }
     // A cascade-only phase change cannot replay the last pool transition.
-    let t = select(1.0,blend,terrain.water_phase.z > 0.0);
+    // The pressure is already behind the displayed hull when a source
+    // frame arrives. Favor the new slope early without extrapolating it.
+    let response = select(blend,blend*(2.0-blend),terrain.water_deep.w > 3.5);
+    let t = select(1.0,response,terrain.water_phase.z > 0.0);
     let ba = vec2<f32>(t,1.0-t)*terrain.water_motion.z;
     let resolved = 1.0-smoothstep(0.12,0.36,pixel);
     field.slope = vec2<f32>(dot((right-left).ba,ba),dot((front-back).ba,ba))
@@ -1561,7 +1573,11 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
             let shear = flank*dot(flank,advected.yz);
             slope = (advected.yz*0.29 + shear*0.33 - velocity*0.17)*(1.0-lee*0.68)
                 + field.bank*head*0.66;
-            threads = smoothstep(0.34,0.84,advected.x)*length(velocity)*0.31;
+            // Highlight narrow streaks with a cross-current gradient.
+            // Broad patches of high noise read as reflected clouds.
+            let filament = 1.0-smoothstep(0.028,0.15+pixel,abs(advected.x-0.25));
+            let parallel = smoothstep(0.12,0.75,abs(dot(flank,advected.yz)));
+            threads = filament*parallel*length(velocity)*fine*0.67;
         }
     }
     if spring {
@@ -1805,11 +1821,11 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
         // Both faces share the same retained slopes that tilt the sky.
         // Preserve a narrow dark trough in overcast and in the reed shadow.
         let facet = dot(field.slope,vec2<f32>(0.42,-0.91));
-        let rise = smoothstep(0.004,0.040,field.crest+facet*0.32);
-        let trough = smoothstep(0.003,0.035,-field.crest-facet*0.22);
-        color *= 1.0-trough*bank_damping*0.30;
-        let silver = rise*(0.21+breakup*0.28)*bank_damping;
-        color = mix(color,crest,clamp(silver+blade*0.76,0.0,0.85));
+        let rise = smoothstep(0.0015,0.028,field.crest+facet*0.39);
+        let trough = smoothstep(0.0015,0.023,-field.crest-facet*0.33);
+        color *= 1.0-trough*bank_damping*0.46;
+        let silver = rise*(0.14+breakup*0.27+smoothstep(-0.22,0.25,ripple)*0.18)*bank_damping;
+        color = mix(color,crest,clamp(silver+blade*0.84,0.0,0.88));
     }
     var result: WaterOptics;
     result.color = color;
