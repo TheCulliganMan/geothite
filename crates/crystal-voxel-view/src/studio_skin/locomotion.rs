@@ -8,7 +8,7 @@ use bevy::prelude::{Mat4, Quat, Transform, Vec3};
 #[cfg(not(target_arch = "wasm32"))]
 use super::{Bounds, Focus, Joint};
 use super::{Boundary, Performance};
-use crate::regional_species::{Gait, HopPose};
+use crate::regional_species::{Gait, HopPose, PawSteps};
 use crate::species_rig::SpeciesRig;
 
 const BEATS: f32 = 2.;
@@ -118,6 +118,33 @@ impl Pad {
 }
 
 impl Performance {
+    /// Steer the chest above the supports. Re-express each paw under
+    /// its new parent so banking can't drag a planted leg sideways.
+    pub(crate) fn corner(
+        &self,
+        rig: &SpeciesRig,
+        pose: &mut [Transform],
+        lead: f32,
+        stride: f32,
+        steps: Option<PawSteps>,
+    ) {
+        let before = pose[self.focus.body];
+        self.focus.corner(pose, lead, stride);
+        let Some(steps) = steps else { return };
+        if before.scale.abs().min_element() < 1e-5 {
+            return;
+        }
+        let inverse = pose[self.focus.body].rotation.inverse();
+        for &joint in &self.paws {
+            let (yaw, lift) = steps.foot(self.gait, rig.joints[joint].bind.translation);
+            let relative = inverse * yaw * before.rotation;
+            let paw = &mut pose[joint];
+            paw.translation = (relative * (before.scale * paw.translation) + inverse * lift)
+                / before.scale;
+            paw.rotation = (relative * paw.rotation).normalize();
+        }
+    }
+
     /// Offset the trunk under the head while leaving each planted paw
     /// where its idle or travel take put it. Use the actual parent frames
     /// so different shoulder widths and front/rear spacing stay intact.

@@ -64,7 +64,7 @@ impl Focus {
         pose[joint].rotation = (turn * pose[joint].rotation).normalize();
     }
 
-    pub(crate) fn corner(&self, pose: &mut [Transform], lead: f32, stride: f32) {
+    fn corner(&self, pose: &mut [Transform], lead: f32, stride: f32) {
         let bank = -lead * stride * 0.12;
         let chest = Quat::from_rotation_y(lead * 0.17) * Quat::from_rotation_z(bank);
         pose[self.body].rotation = (chest * pose[self.body].rotation).normalize();

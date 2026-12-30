@@ -8,7 +8,7 @@ use crystal_render_api::VisualBattleSide;
 
 use super::Motion;
 use super::town_gesture::TownGesture;
-use super::travel::turn_arc;
+use super::turn_steps::{Support, TurnSteps, angle, ease};
 use crate::human_locomotion::footwork::{Footwork, Frame, Tracker};
 
 #[path = "trainer_motion/delivery.rs"]
@@ -18,80 +18,9 @@ pub(crate) use delivery::THROW_RELEASE;
 mod secondary;
 use secondary::{SecondaryMotion, Swing};
 
-fn angle(yaw: f32) -> f32 {
-    (yaw + PI).rem_euclid(TAU) - PI
-}
-
-fn ease(t: f32) -> f32 {
-    let t = t.clamp(0., 1.);
-    t * t * (3. - 2. * t)
-}
-
-// During an in-place turn, give each foot half the beat to move. The
-// supporting shoe cancels the actor's yaw around the floor anchor. A full
-// reversal takes two such pairs so the knees never have to cross.
-#[derive(Clone, Copy)]
-struct Pivot {
-    target: f32,
-    arc: f32,
-    carry: [Vec2; 2],
-}
-
-impl Pivot {
-    fn steps(self, yaw: f32) -> [Vec2; 2] {
-        // A shoe that was already turning the other way has further to
-        // travel than the hips. Split its return before the knees cross.
-        let long_turn =
-            self.arc.abs() > 2. || self.carry.iter().any(|step| (self.arc - step.x).abs() > 2.);
-        let beats = if long_turn { 2. } else { 1. };
-        // Unwrap about the midpoint, so an arc just past 180 degrees
-        // does not look complete at its first sample.
-        let mut left = angle(self.target - yaw);
-        if (left - self.arc * 0.5).abs() > PI {
-            left -= TAU.copysign(left);
-        }
-        let progress = 1. - left / self.arc;
-        if progress < 0. {
-            // An interrupted pivot can coast a few degrees in the old
-            // direction before the hips reverse. Keep the stance planted.
-            return self.carry.map(|step| Vec2::new(step.x + left - self.arc, step.y));
-        }
-        if progress >= 1. {
-            return [Vec2::ZERO; 2];
-        }
-        let beat = (progress * beats).fract();
-        let arc = self.arc / beats;
-        // Start with the outside shoe, unless the other foot is still
-        // airborne from an interrupted pivot. Finish that step first.
-        let carry = if progress * beats < 1. {
-            self.carry
-        } else {
-            [Vec2::ZERO; 2]
-        };
-        let first = if carry[0].y != carry[1].y {
-            usize::from(carry[1].y > carry[0].y)
-        } else {
-            usize::from(arc > 0.)
-        };
-        std::array::from_fn(|side| {
-            let t = (beat * 2. - if side == first { 0. } else { 1. }).clamp(0., 1.);
-            let from = carry[side];
-            // Interpolate the world bearing only during this shoe's swing.
-            // Dropping the old offset earlier slides a planted foot as the
-            // root turns, especially if the player changes direction twice.
-            let landing = ease(t);
-            let rotation = from.x * (1. - landing) + (landing - beat) * arc;
-            let height = from.y * (1. - landing);
-            let peak = (0.065 * (arc - from.x).abs().min(1.)).max(from.y);
-            let lift = height + (peak - height) * (4. * t * (1. - t)).powi(2);
-            Vec2::new(rotation, lift)
-        })
-    }
-}
-
 #[derive(Default)]
 pub(super) struct TrainerMotion {
-    pivot: Option<Pivot>,
+    pivot: TurnSteps,
     stride: Tracker,
     turn_age: Option<f32>,
     secondary: SecondaryMotion,
@@ -101,7 +30,6 @@ pub(super) struct TrainerMotion {
     attention: Vec2,
     torso_attention: Vec2,
     pitch: f32,
-    steps: [Vec2; 2],
     speech: SpeechMotion,
 }
 
@@ -300,28 +228,10 @@ impl TrainerMotion {
         // A large pivot earns a single blink after the initial eye dart.
         // Keep the cooldown through direction changes and through release.
         self.turn_age = self.turn_age.map(|age| age + dt).filter(|&age| age < 1.8);
-        let braking = motion.ground.is_some_and(|ground| ground.stopping);
-        let planted = walk < 0.05 || braking;
-        if motion.turn_lead == 0. || (walk > 0.98 && !braking) {
-            self.pivot = None;
-        } else if let Some(facing) = facing.filter(|v| v.is_finite() && v.length_squared() > 0.5) {
-            let target = super::facing_yaw(facing);
-            if self
-                .pivot
-                .is_none_or(|p| angle(target - p.target).abs() > 0.02)
-            {
-                let arc = turn_arc(angle(target - previous.yaw), previous.yaw_rate);
-                if self.turn_age.is_none() && arc.abs() > 1.10 && walk < 0.05 && dt <= 0.18 {
-                    self.turn_age = Some(dt);
-                }
-                self.pivot = (arc.abs() > 0.12 && planted).then_some(Pivot {
-                    target,
-                    arc,
-                    carry: self.steps,
-                });
-            }
+        let turn = self.pivot.advance(previous, motion, facing, Support::Shoes);
+        if self.turn_age.is_none() && turn > 1.10 && walk < 0.05 && dt <= 0.18 {
+            self.turn_age = Some(dt);
         }
-        self.steps = self.pivot.map_or([Vec2::ZERO; 2], |p| p.steps(motion.yaw));
         let target = Vec2::new(subject.yaw, 1.) * subject.weight;
         let pitch = subject.pitch * subject.weight;
         if self.pitch != pitch {
@@ -378,7 +288,7 @@ impl TrainerMotion {
             attention: self.attention,
             torso_attention: self.torso_attention,
             pitch: self.pitch,
-            steps: self.steps,
+            steps: self.pivot.steps,
             variation,
             battle: None,
             throw_progress: None,
@@ -886,7 +796,7 @@ mod tests {
                         peaks.iter().all(|&lift| lift > 0.028 && lift <= 0.066),
                         "{hz}Hz {peaks:?}"
                     );
-                    assert_eq!(trainer.steps, [Vec2::ZERO; 2]);
+                    assert_eq!(trainer.pivot.steps, [Vec2::ZERO; 2]);
                     assert_eq!(motion.phase, 0.);
                 }
             }

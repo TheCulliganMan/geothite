@@ -27,6 +27,7 @@ pub(super) mod tracks;
 #[path = "trainer_motion.rs"]
 pub(crate) mod trainer_motion;
 mod travel;
+mod turn_steps;
 
 use crate::footing::actor_ground_point;
 use crate::{
@@ -463,6 +464,7 @@ struct RegionalTravel {
     gait: crate::regional_species::Gait,
     feet: Option<[Vec3; 2]>,
     stride: StridePlayback,
+    pivot: turn_steps::TurnSteps,
 }
 
 /// Render-only playback of the same canonical skeleton used in battle.
@@ -593,6 +595,7 @@ impl WorldPokemonSkin {
                 gait,
                 feet: None,
                 stride: StridePlayback::default(),
+                pivot: turn_steps::TurnSteps::default(),
             }),
             attention,
             motion: Motion::new(foot, facing),
@@ -679,13 +682,15 @@ impl WorldPokemonSkin {
         hop: Option<crystal_render_api::VisualCompanionHop>,
         transforms: &mut Query<&mut Transform, With<ModeledActor>>,
     ) {
+        use crate::regional_species::{Gait, PawSteps};
+
         if !delta.is_finite() || delta < 0. {
             return;
         }
         let previous = self.motion;
         let gait = self.regional.as_ref().map(|travel| {
             if swimming {
-                crate::regional_species::Gait::Swim
+                Gait::Swim
             } else {
                 travel.gait
             }
@@ -694,11 +699,26 @@ impl WorldPokemonSkin {
         // Smooth the authored strip only. The true position, travel phase,
         // visitor, and rider seat are never extrapolated or delayed.
         let mut phase = self.motion.phase;
+        let mut steps = None;
         if let Some(travel) = &mut self.regional {
             if expressive_turn {
                 phase = travel.stride.sample(&previous, &self.motion, delta);
             } else {
                 travel.stride = StridePlayback::default();
+            }
+            if expressive_turn
+                && !swimming
+                && self.motion.turn_lead != 0.
+                && matches!(travel.gait, Gait::Bound | Gait::Step | Gait::Hop)
+            {
+                travel.pivot.advance(
+                    &previous, &self.motion, actor.facing, turn_steps::Support::Paws,
+                );
+                let lift = hop.filter(|cue| cue.peak != 0.).map_or(0., |cue| cue.lift() / cue.peak);
+                let influence = 1. - turn_steps::ease((self.motion.walk_weight + lift) / 0.75);
+                steps = Some(PawSteps(travel.pivot.steps.map(|step| step * influence)));
+            } else {
+                travel.pivot = turn_steps::TurnSteps::default();
             }
         }
         self.sample(swimming, phase);
@@ -719,9 +739,12 @@ impl WorldPokemonSkin {
             let lead = self.motion.turn_lead;
             let weight = self.motion.walk_weight;
             if let Some(performance) = &self.rig.studio {
-                performance.focus.corner(&mut self.pose, lead, weight);
-            } else if self.regional.is_some() {
+                performance.corner(self.rig, &mut self.pose, lead, weight, steps);
+            } else if let Some(gait) = gait {
                 crate::regional_species::look_into_turn(&mut self.pose, lead, weight);
+                if let Some(steps) = steps {
+                    steps.compact(gait, self.rig, &mut self.pose);
+                }
             }
         }
         if let Some(interest) = &mut self.attention {

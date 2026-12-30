@@ -8,12 +8,48 @@ mod hop;
 
 pub(crate) use hop::HopPose;
 
-use bevy::prelude::{Quat, Transform, Vec3};
+use bevy::prelude::{Quat, Transform, Vec2, Vec3};
 
 use super::{
     BODY, BRUSH, CREST, Gait, HEAD, LEFT, LEFT_FOOT, LEFT_HIND, LEFT_TIP, RIGHT, RIGHT_CREST,
     RIGHT_FOOT, RIGHT_HIND, RIGHT_TIP, smooth,
 };
+
+/// Alternating supports under a turning trunk. The front and opposite
+/// hind paw lift together. Left and right stay on their own sides even
+/// on a long, narrow animal with both feet close to the center line.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct PawSteps(pub(crate) [Vec2; 2]);
+
+impl PawSteps {
+    pub(crate) fn foot(self, gait: Gait, bind: Vec3) -> (Quat, Vec3) {
+        let hind = gait == Gait::Bound && bind.z < 0.;
+        let step = self.0[usize::from((bind.x < 0.) ^ hind)];
+        if step == Vec2::ZERO {
+            return (Quat::IDENTITY, Vec3::ZERO);
+        }
+        let limit = (0.8 * bind.x.abs()).atan2(bind.z.abs()).min(0.52);
+        let yaw = Quat::from_rotation_y(step.x.clamp(-limit, limit));
+        (yaw, Vec3::Y * step.y)
+    }
+
+    pub(crate) fn compact(
+        self,
+        gait: Gait,
+        rig: &crate::species_rig::SpeciesRig,
+        pose: &mut [Transform],
+    ) {
+        if self.0 == [Vec2::ZERO; 2] {
+            return;
+        }
+        for joint in [LEFT_FOOT, RIGHT_FOOT, LEFT_HIND, RIGHT_HIND] {
+            let (yaw, lift) = self.foot(gait, rig.joints[joint].bind.translation);
+            let foot = &mut pose[joint];
+            foot.translation = yaw * foot.translation + lift;
+            foot.rotation = yaw * foot.rotation;
+        }
+    }
+}
 
 /// Let the gaze reach a corner first. Preserve all four foot contacts.
 pub(crate) fn look_into_turn(pose: &mut [Transform], lead: f32, stride: f32) {
