@@ -329,6 +329,7 @@ fn ledge_shadow_deletes_before_the_final_landing_frame_is_drawn() {
             from: TilePosition::new(2, 2),
             to: TilePosition::new(2, 6),
             frame,
+            departure: Vec2::ZERO,
         })
     };
 

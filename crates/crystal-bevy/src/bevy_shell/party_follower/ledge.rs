@@ -6,9 +6,9 @@ use crystal_assets::minnesota_small_sprite::FieldPose;
 use crystal_core::world::map::TilePosition;
 
 use super::super::VisibleLedgeJump;
-use super::{Pose, State, position};
+use super::{Pose, STEP, State, position};
 #[cfg(feature = "voxel-view")]
-use super::{STEP, VisualCompanionHop};
+use super::VisualCompanionHop;
 
 pub(super) struct Crossing {
     from: Vec2,
@@ -57,7 +57,7 @@ impl State {
         dt: f32,
     ) -> Option<Pose> {
         if let Some(jump) = jump {
-            let start = position(jump.from);
+            let start = position(jump.from) + jump.departure / STEP;
             let end = position(jump.to);
             if self.crossing.as_ref().is_none_or(|c| c.from != start || c.to != end || c.arrived) {
                 self.trail.record(start);

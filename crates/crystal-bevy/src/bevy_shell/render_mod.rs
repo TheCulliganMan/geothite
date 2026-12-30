@@ -442,6 +442,8 @@ fn publish_visual_world_frame(
     // Keep actors and traversal endpoints in the same anchored map space.
     let anchored_center = grid_origin.as_vec2() * Vec2::new(TILE_SIZE, -TILE_SIZE);
     let view_center = anchored_center - center;
+    let subframe = tick_timer.as_ref().map_or(0., |timer| timer.presentation_subframe());
+    let jump = runtime_shell.visible_ledge_jump;
     // The classic jump uses integer LCD ticks. The trainer and the
     // following partner both need the same retained camera correction.
     let jump_scroll = if runtime_shell.visible_ledge_jump.is_some() {
@@ -515,12 +517,11 @@ fn publish_visual_world_frame(
         // Strip source LCD lift from the ground coordinate before pitching it
         // into 3D. Height is rendered independently from map displacement.
         actor.center.y -= visible_ledge_jump_y_offset(runtime_shell.visible_ledge_jump);
-        actor.center += jump_scroll;
+        actor.center += jump_scroll + jump.map_or(Vec2::ZERO, |step| step.ground_offset(subframe));
         if let Some(traversal) = traversal.as_mut() {
             if traversal.map_id.as_ref() != map_id {
                 traversal.map_id = Arc::from(map_id);
             }
-            let jump = runtime_shell.visible_ledge_jump;
             let from = jump.map(|jump| jump.from).or(runtime_shell.player_walk_from);
             let to = jump.map(|jump| jump.to).or(rendered.tile);
             let (remaining, total) = jump.map_or(
@@ -546,13 +547,12 @@ fn publish_visual_world_frame(
             if let (Some(from), Some(to)) = (from, to) {
                 if remaining > 0 {
                     let progress = jump.map_or_else(
-                        || visible_movement_progress_with_subframe(
-                            remaining, total, tick_timer.as_ref().map_or(0.0, |timer| timer.presentation_subframe()),
-                        ),
-                        |jump| f32::from(jump.frame) / 16.0,
+                        || visible_movement_progress_with_subframe(remaining, total, subframe),
+                        |jump| jump.progress(subframe),
                     );
                     let delta = Vec2::new(f32::from(to.x - from.x), -f32::from(to.y - from.y))
-                        * (TILE_SIZE * f32::from(RENDER_TILES_PER_RUNTIME_TILE));
+                        * (TILE_SIZE * f32::from(RENDER_TILES_PER_RUNTIME_TILE))
+                        - jump.map_or(Vec2::ZERO, |step| step.departure);
                     let foot = actor.center - Vec2::Y * actor.size.y * 0.5;
                     traversal.step = Some(crystal_render_api::VisualTraversalStep {
                         from: foot - delta * progress + view_center,
@@ -784,7 +784,14 @@ fn publish_visual_world_frame(
     // Keep the retained terrain hierarchy fixed in source-map space. Camera,
     // actors and traversal endpoints receive the same translation; classic
     // sprite transforms and authoritative controller state remain untouched.
-    let camera_movement = rendered.tile.map_or(Vec2::ZERO, |tile| runtime_shell.natural_movement.displacement(map_id,tile));
+    let camera_movement = if let Some(step) = jump {
+        // The ordinary scroll already includes the fractional tick.
+        step.departure * (1. - step.progress(subframe))
+    } else {
+        rendered.tile.map_or(Vec2::ZERO, |tile| {
+            runtime_shell.natural_movement.displacement(map_id, tile)
+        })
+    };
     let center = anchored_center;
     for actor in &mut actors { actor.center += view_center; }
     // The retained Surf mount already has anchored map coordinates. Applying

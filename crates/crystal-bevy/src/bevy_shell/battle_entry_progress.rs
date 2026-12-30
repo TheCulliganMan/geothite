@@ -4148,7 +4148,8 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
     runtime_shell.party_menu_open.hash(&mut hasher);
     runtime_shell.visible_overworld_emote.hash(&mut hasher);
     runtime_shell.visible_earthquake.hash(&mut hasher);
-    runtime_shell.visible_ledge_jump.hash(&mut hasher);
+    // Classic playfield caching depends only on the LCD step.
+    runtime_shell.visible_ledge_jump.map(|jump| (jump.from, jump.to, jump.frame)).hash(&mut hasher);
     runtime_shell.visible_script_movement.hash(&mut hasher);
     runtime_shell
         .visible_player_sprite_y_offset

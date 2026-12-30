@@ -223,6 +223,10 @@ planted. Front paws tuck first and reach down before the rear pair.
 Winged and floating partners only dip and lift their head and body.
 
 The trainer keeps the distance-driven stride through a ledge jump.
+Free movement can reach the lip halfway across the departure tile.
+Start the 3D path at the last foot position and sample the arc between
+ticks. The camera and partner take the same offset. Both the centered
+LCD step and the shorter free-movement jump land after 16 ticks.
 Only the foot locks release. The authored jump rotates the limbs over
 that stride while the field step supplies the travel and clearance.
 The free knee at push-off leads through the apex. The opposite arm

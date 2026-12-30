@@ -1905,6 +1905,7 @@ fn apply_keyboard_input(
     let mut player_facing_changed = false;
     let mut remaining_catch_up_ticks = 0;
     let mut natural_step = false;
+    let mut departure = Vec2::ZERO;
     for tick_index in 0..elapsed_ticks {
         // A patrol may start its next stride on the very tick this one lands.
         // Keep its interpolation and occupied origin in sync with core, even
@@ -1914,6 +1915,10 @@ fn apply_keyboard_input(
             advance_visible_object_walk_timers(&mut runtime_shell, 1, false);
         }
         if plain_input && !shell_consumes_direction {
+            // Crossing a cell can clear the continuous offset inside
+            // finish(). Remember the last foot before this source tick.
+            let world = runtime_shell.shell.session().overworld();
+            departure = runtime_shell.natural_movement.displacement(&world.map.name, world.player.tile);
             match natural_movement::prepare(&mut runtime_shell, movement_vector, &mut buttons) {
                 Ok(active) => natural_step = active,
                 Err(error) => { tick_error = Some(error); break; }
@@ -2305,6 +2310,14 @@ fn apply_keyboard_input(
                 runtime_shell.visible_ledge_jump = Some(VisibleLedgeJump {
                     from,
                     to,
+                    departure: if natural_step {
+                        // Sample the upper lip, even when the last toe
+                        // was exactly on its half-cell boundary.
+                        let limit = Vec2::splat(TILE_SIZE * f32::from(RENDER_TILES_PER_RUNTIME_TILE) * 0.499);
+                        departure.clamp(-limit, limit)
+                    } else {
+                        Vec2::ZERO
+                    },
                     frame: u8::try_from(remaining_catch_up_ticks)
                         .unwrap_or(u8::MAX)
                         .min(15),

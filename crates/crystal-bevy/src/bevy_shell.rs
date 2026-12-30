@@ -4456,11 +4456,29 @@ impl VisibleEarthquake {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct VisibleLedgeJump {
     from: TilePosition,
     to: TilePosition,
     frame: u8,
+    // Last continuous foot position relative to the departure tile in
+    // playfield pixels. A grid step always starts at the center.
+    departure: Vec2,
+}
+
+impl VisibleLedgeJump {
+    fn progress(self, subframe: f32) -> f32 {
+        (f32::from(self.frame) + subframe.clamp(0., 1.)) / 16.
+    }
+
+    /// Correction from the LCD's integer-tick position to the modeled
+    /// foot. Both paths meet at the exact same landing.
+    fn ground_offset(self, subframe: f32) -> Vec2 {
+        let span = Vec2::new(f32::from(self.to.x - self.from.x), f32::from(self.from.y - self.to.y))
+            * (TILE_SIZE * f32::from(RENDER_TILES_PER_RUNTIME_TILE));
+        let p = self.progress(subframe);
+        self.departure * (1. - p) + span * (p - self.progress(0.))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

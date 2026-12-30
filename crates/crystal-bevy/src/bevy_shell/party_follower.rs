@@ -617,19 +617,21 @@ impl Scene<'_, '_> {
         // Follow the same interpolated step as the trainer. A newly composed
         // viewport can change its origin and scroll transform independently.
         // Neither should ever add a segment to the walking trail.
-        let offset = shell.natural_movement.displacement(map, world.player.tile);
         let from = shell.player_walk_from.filter(|_| shell.player_walk_frame_ticks > 0);
         let target = position(world.player.tile);
         let jump = shell.visible_ledge_jump;
+        let subframe = self.timer.as_ref().map_or(0., |timer| timer.presentation_subframe());
+        let offset = jump.map_or_else(
+            || shell.natural_movement.displacement(map, world.player.tile),
+            |step| step.ground_offset(subframe),
+        );
         let here = if let Some(step) = jump {
-            position(step.from).lerp(position(step.to), f32::from(step.frame) / 16.)
+            position(step.from).lerp(position(step.to), step.progress(0.)) + offset / STEP
         } else if let Some(start) = from {
             let progress = visible_movement_progress_with_subframe(
                 shell.player_walk_frame_ticks,
                 shell.player_walk_total_ticks,
-                self.timer
-                    .as_ref()
-                    .map_or(0., |timer| timer.presentation_subframe()),
+                subframe,
             );
             position(start).lerp(target, progress) + offset / STEP
         } else {
