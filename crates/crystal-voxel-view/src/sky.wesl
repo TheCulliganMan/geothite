@@ -407,12 +407,24 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     let base = slope * (0.86 + 0.18 * r2);
     let vapor = 1.0 - smoothstep(0.0, 0.025, abs(height));
     let close = mix(base, air, haze * (1.0 - 0.26 * r2) + 0.11 * day * vapor);
+    // Seen across the valley, the lowest band of spruce dissolves into
+    // the same blue air as the finite ground mesh. Let it dip down at
+    // the gullies. A hard switch to the dry plain at height zero made
+    // an unbroken green line hover above the last real trees.
+    let inland = highlands * (1.0 - coast);
+    let valley = height + 0.041 * (r2 - 0.46) + 0.009 * (ravine - 0.5);
+    let basin = mix(blue_hour, vec3<f32>(0.156, 0.285, 0.344), light)
+        + vec3<f32>(0.11, 0.052, 0.024) * sky.zenith.w * day;
+    let mist = mix(basin, air, 0.22 * snow + 0.06 * day * ravine);
+    let spruce = mix(mist, close, smoothstep(-0.018, 0.046, valley));
     var hills_color = mix(distant, sky_color, smoothstep(farline - edge, farline + edge, height));
     hills_color = mix(middle, hills_color, smoothstep(midline - edge, midline + edge, height));
-    hills_color = mix(close, hills_color, smoothstep(nearline - edge, nearline + edge, height));
+    hills_color = mix(mix(close, spruce, inland), hills_color,
+        smoothstep(nearline - edge, nearline + edge, height));
     // Across open Superior the last two bands dissolve into cool air.
     hills_color = mix(hills_color, sky_color, open_lake * 0.98);
-    if height >= edge { return hills_color; }
+    let join = edge + 0.026 * inland;
+    if height >= join { return hills_color; }
     let depth = max(-height, 0.0);
     var lower = close;
     if shore < 1.0 { lower = lowland(ray, depth, forest, snow, ground, day); }
@@ -421,7 +433,8 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
             close, distant, day, pixel);
         lower = mix(lower, lake, shore);
     }
-    return mix(lower, hills_color, smoothstep(-edge, edge, height));
+    lower = mix(lower, spruce, inland * (1.0 - smoothstep(0.065, 0.21, depth)));
+    return mix(lower, hills_color, smoothstep(-join, join, height));
 }
 
 @fragment
