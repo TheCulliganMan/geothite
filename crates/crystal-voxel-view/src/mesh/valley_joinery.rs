@@ -86,7 +86,7 @@ fn add_section(
 enum Lot {
     Bridge(Span),
     Return(&'static str),
-    Cedar,
+    Cedar(&'static str),
     Rock(&'static str, leech_erratic::Erratic),
 }
 
@@ -99,7 +99,7 @@ impl Lot {
                 (bays * 4, span.depth as usize)
             }
             Self::Return(_) => (2, 4),
-            Self::Cedar => (2, 2),
+            Self::Cedar(_) => (2, 2),
             Self::Rock(..) => (4, 4),
         }
     }
@@ -108,7 +108,7 @@ impl Lot {
         match self {
             Self::Bridge(span) => span.map,
             Self::Return(map) => map,
-            Self::Cedar => FARM,
+            Self::Cedar(map) => map,
             Self::Rock(map, _) => map,
         }
     }
@@ -118,7 +118,8 @@ impl Lot {
             Self::Bridge(span) if span.map == VALLEY => "northstar/valley-tied-arch",
             Self::Bridge(_) => "northstar/trestle",
             Self::Return(_) => "northstar/valley-bank-rail",
-            Self::Cedar => "northstar/prairie-split-rail",
+            Self::Cedar(FARM) => "northstar/prairie-split-rail",
+            Self::Cedar(_) => "northstar/pine-split-rail",
             Self::Rock(..) => "northstar/trail-erratic",
         }
     }
@@ -133,7 +134,10 @@ impl Lot {
         let glyph = s.tile_index;
         match self {
             Self::Rock(map, _) => rocks::trail(map, bank, p.to_array(), block, glyph).is_some(),
-            Self::Cedar => {
+            Self::Cedar(map) if map != FARM => {
+                trestles::pine_rail(map, bank, p.to_array(), block, glyph).is_some()
+            }
+            Self::Cedar(_) => {
                 matches!(bank, "mn_prairie_kanto" | "kanto")
                     && glyph == if y % 2 == 0 { 0x0e } else { 0x55 }
                     && match block {
@@ -183,7 +187,16 @@ pub(super) fn reserve(
         let at = frame.scenery_grid_origin_at(t.column, t.row)
             + IVec2::new(t.column as i32, t.row as i32);
         let lot = match frame.scenery_map_at(t.column, t.row) {
-            FARM if t.source.tile_index == 0x0e => Lot::Cedar,
+            FARM if t.source.tile_index == 0x0e => Lot::Cedar(FARM),
+            map if map.starts_with("MnR06") && t.source.tile_index == 0x4a => {
+                let s = &t.source;
+                let Some(owner) = trestles::pine_rail(
+                    map, &s.tileset_id, at.to_array(), s.metatile_id, s.tile_index,
+                ) else {
+                    continue;
+                };
+                Lot::Cedar(owner)
+            }
             map @ (VALLEY | UPPER) if t.source.subtile_row == 0
                 && matches!(t.source.metatile_id, 0x44 | 0x46) =>
             {
@@ -277,8 +290,8 @@ pub(super) fn append(
     }
     let unit = Vec3::new(grid.tile_width, grid.tile_height, grid.tile_height) / 8.;
     let posts: std::collections::HashMap<_, _> = plots.iter()
-        .filter(|p| matches!(p.lot, Lot::Cedar))
-        .map(|p| (p.at, mesh.footing_heights[p.index]))
+        .filter(|p| matches!(p.lot, Lot::Cedar(_)))
+        .map(|p| ((p.lot.owner(), p.at), mesh.footing_heights[p.index]))
         .collect();
     for plot in plots {
         let (width, depth) = plot.lot.size();
@@ -336,12 +349,15 @@ pub(super) fn append(
                 let cell = [plot.index % grid.width, plot.index / grid.width];
                 leech_erratic::stamp(out, frame, grid, cell, owner, plot.at.to_array(), &stone, base);
             }
-            Lot::Cedar => {
+            Lot::Cedar(owner) => {
                 path(out, frame, grid, plot, base);
                 put(out, "Cedar", mid, Quat::IDENTITY);
                 let mut adjacent = 0;
                 for d in [IVec2::X, IVec2::Y, IVec2::NEG_X, IVec2::NEG_Y] {
-                    if posts.get(&(plot.at + d * 2)).is_some_and(|h| (h - base).abs() < 0.001) {
+                    if posts
+                        .get(&(owner, plot.at + d * 2))
+                        .is_some_and(|h| (h - base).abs() < 0.001)
+                    {
                         let turn = Quat::from_rotation_y(-(d.y as f32).atan2(d.x as f32));
                         put(out, "Rails", mid, turn);
                         if snow {

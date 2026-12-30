@@ -7,7 +7,9 @@ use super::landscape::Light;
 use super::{BattleTransitionTile, Palette, ResolvedRenderSource};
 
 pub(super) struct Art<'a> {
-    span: Span,
+    span: Option<Span>,
+    map: &'a str,
+    cedar: Palette,
     bank: &'a str,
     rail: Palette,
     grain: [Palette; 3],
@@ -22,20 +24,22 @@ impl<'a> Art<'a> {
     ) -> Option<Self> {
         let map = source.map;
         let bank = source.tileset.tileset_id.as_str();
-        let span = Span::on(&map.map_name, bank)?;
-        let [left, top] = span.corner;
-        let width = i32::from(map.attributes.width);
-        // A changed bay must not acquire a plank surface over a missing
-        // entrance or an opening onto the water.
-        for y in top..top + span.depth {
-            for x in left..left + span.sections * 4 {
-                let block = *map.blocks.get((y / 4 * width + x / 4) as usize)?;
-                let index = usize::from(block) * 16 + (y % 4 * 4 + x % 4) as usize;
-                let glyph = *layout.get(index)?;
-                if !span.matches(x, y, block, glyph.into()) {
-                    return None;
+        let span = Span::on(&map.map_name, bank);
+        if let Some(bridge) = span {
+            let [left, top] = bridge.corner;
+            let width = i32::from(map.attributes.width);
+            // Keep any edited openings onto the water and any missing bays.
+            for y in top..top + bridge.depth {
+                for x in left..left + bridge.sections * 4 {
+                    let block = *map.blocks.get((y / 4 * width + x / 4) as usize)?;
+                    let index = usize::from(block) * 16 + (y % 4 * 4 + x % 4) as usize;
+                    if !bridge.matches(x, y, block, u16::from(*layout.get(index)?)) {
+                        return None;
+                    }
                 }
             }
+        } else if map.map_name != "MnR06C00R00" || bank != "mn_outdoor_headwaters_stairs" {
+            return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
         let mut rail = match span.map {
@@ -63,8 +67,15 @@ impl<'a> Art<'a> {
                 colors[3] = [89, 85, 102];
             }
         }
+        let cedar = if snow {
+            [[233, 246, 249], [174, 207, 222], [139, 104, 90], [71, 59, 70]]
+        } else {
+            [[255, 242, 207], [231, 178, 105], [162, 102, 65], [85, 55, 53]]
+        };
         Some(Self {
             span,
+            map: &map.map_name,
+            cedar: light.illuminate(cedar),
             bank,
             rail: light.illuminate(rail),
             grain: grain.map(|colors| light.illuminate(colors)),
@@ -79,7 +90,18 @@ impl<'a> Art<'a> {
         glyph: u8,
         tile: &mut BattleTransitionTile,
     ) -> bool {
-        let span = self.span;
+        if block == 0x44
+            && trestles::pine_rail(self.map, self.bank, [x, y], block, glyph.into()).is_some()
+        {
+            let col = x.rem_euclid(2) as usize * 8;
+            let row = y.rem_euclid(2) as usize * 8;
+            tile.palette = self.cedar;
+            tile.indices = std::array::from_fn(|i| CEDAR[row + i / 8][col + i % 8] - b'0');
+            return true;
+        }
+        let Some(span) = self.span else {
+            return false;
+        };
         if glyph == 0x4a && trestles::return_rail(span.map, self.bank, x, y, block, glyph.into()) {
             tile.palette = self.rail;
             tile.indices = std::array::from_fn(|i| {
@@ -118,6 +140,27 @@ impl<'a> Art<'a> {
         true
     }
 }
+
+// The top and side of one split cedar post, a pair of spiked rails and
+// the shadow on the gravel. Each post stays within its single blocked step.
+const CEDAR: [&[u8; 16]; 16] = [
+    b"0000031232300000",
+    b"0000031232300000",
+    b"0000333333330000",
+    b"0003100000113000",
+    b"0003101211113000",
+    b"0003111121223000",
+    b"0000333333332000",
+    b"0000311223232000",
+    b"0000313022232000",
+    b"0000312221232000",
+    b"0000311222232000",
+    b"0000312122232000",
+    b"0000331232332000",
+    b"0000031232320000",
+    b"0000031232300000",
+    b"0000031232300000",
+];
 
 // Capped posts use the same brass collar on both sides of a corner.
 fn post(x: i32, y: i32) -> u8 {

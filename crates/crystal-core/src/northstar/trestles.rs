@@ -85,3 +85,22 @@ pub fn return_rail(map: &str, sheet: &str, x: i32, y: i32, block: u16, glyph: u1
     };
     glyph == if x == edge { 0x4a } else { 6 }
 }
+
+/// Owner of a blocked split-rail square along Pine Country Road.
+/// The last two columns in each source block are the open walking lane.
+pub fn pine_rail(
+    map: &str,
+    sheet: &str,
+    [x, y]: [i32; 2],
+    block: u16,
+    glyph: u16,
+) -> Option<&'static str> {
+    if block != 0x44 || glyph != if x % 2 == 0 { 0x4a } else { 6 } {
+        return None;
+    }
+    match (map, sheet, x, y) {
+        ("MnR06C00R00", "mn_outdoor_headwaters_stairs", 80..=81, 72..=79) => Some("MnR06C00R00"),
+        ("MnR06C00R01", "mn_headwaters", 88..=89, 8..=23) => Some("MnR06C00R01"),
+        _ => None,
+    }
+}
