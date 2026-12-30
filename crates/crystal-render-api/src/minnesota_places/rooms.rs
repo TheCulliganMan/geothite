@@ -14,6 +14,14 @@ use patterns::{
 };
 use service::{CHECKOUT, LANDING};
 
+impl Print {
+    /// Whether this floor drawing is the four-point spindle marquetry,
+    /// independent of which wood palette was used for it.
+    pub fn is_spindle(&self) -> bool {
+        self.art == SPINDLE
+    }
+}
+
 type Inks = [[u8; 3]; 4];
 
 const MAPLE: Inks = [
