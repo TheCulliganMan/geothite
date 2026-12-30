@@ -43,6 +43,7 @@ struct Transition {
     boarding: bool,
     water: bool,
     support: Option<usize>,
+    paddle_motion: Option<Transform>,
     departure: Vec<(Quat, Vec3)>,
     contacts: Contacts,
     velocity: Velocity,
@@ -104,6 +105,18 @@ fn ease(t: f32) -> f32 {
 }
 
 impl Person {
+    /// Keep the short step on and off a mount at the moving pose rate.
+    pub(crate) fn transferring(&self) -> bool {
+        self.handoff.current.is_some()
+    }
+
+    /// Guide the paddle onto the rails with the remaining gripping hand.
+    pub(crate) fn stow_paddle(&mut self, motion: Transform) {
+        if let Some(step) = &mut self.handoff.current {
+            step.paddle_motion = Some(motion);
+        }
+    }
+
     /// An outgoing bike still supports the rider after the controller has
     /// switched to walking. A cut or reduced motion drops it immediately.
     pub(crate) fn bike_transfer(&self) -> Option<f32> {
@@ -153,12 +166,14 @@ impl Person {
                 boarding: incoming != Mode::Foot,
                 water: from == Mode::Canoe || incoming == Mode::Canoe,
                 support: self.bicycle.and_then(|ride| (0..2).find(|&side| ride.brace(side) > 0.5)),
+                paddle_motion: None,
                 departure,
                 contacts,
                 velocity,
             }));
         }
         if let Some(transfer) = &mut history.current {
+            transfer.paddle_motion = None;
             transfer.age += dt;
             if transfer.age >= transfer.duration() {
                 history.current = None;
@@ -271,6 +286,9 @@ impl Transition {
             let grip = if dismount {
                 let release = if self.support == Some(side) { 0.22 } else { 0.09 };
                 ease((t - release) / (1. - release))
+            } else if self.boarding && self.water {
+                // Take the shaft first, then close the other hand on top.
+                ease(t / if side == 0 { 0.42 } else { 0.50 })
             } else {
                 ease(t / if self.boarding { 0.58 } else { 1. })
             };
@@ -282,10 +300,22 @@ impl Transition {
             let shoulder = world(rig, pose, chain[0]).w_axis.truncate();
             let pole = elbow.lerp(to_elbow, grip) + path - shoulder;
             let carried = point + self.velocity.wrists[side] * drift;
-            let target = carried.lerp(to_point, grip) + path;
+            let mut target = carried.lerp(to_point, grip) + path;
+            let mut palm = hand.slerp(to_hand, grip);
+            if let Some(delta) = self.paddle_motion {
+                // Let the top hand go first to clear the stepping knee.
+                // The other hand guides the shaft down until the rail
+                // takes the weight. Never lengthen a bone to follow it.
+                let release = if side == 0 { 0.27 } else { 0.14 };
+                let hold = 1. - ease((t - release) / 0.22);
+                let floor = Vec3::Y * rig.floor;
+                let attached = delta.transform_point((point - floor) * scale) / scale + floor;
+                target = target.lerp(attached, hold);
+                palm = palm.slerp(delta.rotation * hand, hold);
+            }
             arm_reach::place_wrist(rig, pose, chain, target, pole);
             let current = world(rig, pose, chain[2]).to_scale_rotation_translation().1;
-            rotate_world(rig, pose, chain[2], hand.slerp(to_hand, grip) * current.inverse());
+            rotate_world(rig, pose, chain[2], palm * current.inverse());
         }
     }
 }

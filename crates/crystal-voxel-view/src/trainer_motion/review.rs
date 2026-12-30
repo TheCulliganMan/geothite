@@ -85,6 +85,9 @@ impl Cell {
             last.apply(person, time - self.seconds, joints);
             person.prepare_travel(Some(self.frame.mode()), self.seconds);
         }
+        if let Some(landing) = self.landing {
+            person.stow_paddle(landing.paddle_motion);
+        }
         self.frame.apply(person, time, joints);
     }
 }

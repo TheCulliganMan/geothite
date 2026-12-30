@@ -111,7 +111,7 @@ impl PaddleStroke {
     /// its weight. Both the hand targets and the prop use this frame.
     pub(crate) fn pickup(mut self, boarding: Option<f32>) -> Self {
         let Some(t) = boarding else { return self };
-        let t = ((t - 0.28) / 0.59).clamp(0., 1.);
+        let t = ((t - 0.46) / 0.48).clamp(0., 1.);
         let t = t * t * (3. - 2. * t);
         let grip = Vec3::new(-0.167, 0.544, 0.203);
         let start = Quat::from_rotation_z(1.155) * Quat::from_rotation_x(0.069);

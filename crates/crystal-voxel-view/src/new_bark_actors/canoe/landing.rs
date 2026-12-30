@@ -18,6 +18,8 @@ pub(in crate::new_bark_actors) struct Bank {
 pub(crate) struct Landing {
     hull: Transform,
     paddle: Transform,
+    /// Carries the last on-water grip into the stepping trainer's frame.
+    pub(crate) paddle_motion: Transform,
     alpha: f32,
 }
 
@@ -66,16 +68,25 @@ impl Bank {
         );
         // Turn the blade up out of the water and lay the paddle across
         // the rails. Keep the blade away from the stepping leg.
-        let t = ease(progress / 0.76);
+        let t = ease(progress / 0.60);
         let stowed = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)
             * Quat::from_rotation_y(1.26);
         let mut paddle = self.paddle;
         paddle.translation = paddle.translation.lerp(Vec3::new(-0.333, 0.334, 0.401), t);
         paddle.translation.y += 0.078 * 4. * t * (1. - t);
         paddle.rotation = paddle.rotation.slerp(stowed, t);
+        // Include the hull sliding away under the hand. The outgoing
+        // wrists already contain their individual offsets on the shaft.
+        let next = hull.mul_transform(paddle);
+        let rotation = next.rotation * self.paddle.rotation.inverse();
+        let paddle_motion = Transform::from_translation(
+            next.translation - rotation * self.paddle.translation,
+        )
+        .with_rotation(rotation);
         Landing {
             hull,
             paddle,
+            paddle_motion,
             alpha: 1. - ease((progress - 0.46) / 0.41),
         }
     }

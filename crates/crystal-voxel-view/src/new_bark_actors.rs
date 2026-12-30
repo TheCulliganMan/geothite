@@ -2821,6 +2821,7 @@ pub(crate) fn sync(
                             boat.leave(bank);
                         }
                         let exit = boat.landing(&instance.motion, height + 0.04, scale, t);
+                        person.stow_paddle(exit.paddle_motion);
                         boat.show_landing(exit, person.model_scale, &mut commands, &mut materials);
                     } else if !paddling || boat.leaving() {
                         if let Some(old) = instance.canoe.take() {
@@ -2953,6 +2954,7 @@ pub(crate) fn sync(
                 }
                 let sample = if regional
                     && instance.motion.walk_weight == 0.
+                    && !person.transferring()
                     && !person
                         .trainer_pose
                         .is_some_and(trainer_motion::TrainerPose::settling_movement)
