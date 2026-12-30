@@ -136,7 +136,7 @@ const STOP: [&[u8; 16]; 16] = [
     b".....sssss......",
 ];
 
-fn stop(p: &Palette, x: i32, y: i32) -> u32 {
+fn stop(p: &Palette, x: i32, y: i32, on_ice: bool) -> u32 {
     let column = x.rem_euclid(16) as usize;
     let row = y.rem_euclid(16) as usize;
     let mirrored = (x.div_euclid(16) + y.div_euclid(16)).rem_euclid(3) == 0;
@@ -146,8 +146,10 @@ fn stop(p: &Palette, x: i32, y: i32) -> u32 {
         b'M' => p.rock[2],
         b'L' => p.rock[3],
         b'W' => p.rock[4],
-        b's' => p.ice[0],
-        _ => glide(p, x, y),
+        b's' if on_ice => p.ice[0],
+        b's' => p.snow[0],
+        _ if on_ice => glide(p, x, y),
+        _ => snow(p, x, y),
     }
 }
 
@@ -221,7 +223,9 @@ pub(super) fn pixel(
             2 => p.ice[5],
             _ => glide(p, x, y),
         },
-        (0x2c..=0x2f, 0x82 | 0x83 | 0x92 | 0x93) => stop(p, x, y),
+        (0x2c..=0x2f, 0x82 | 0x83 | 0x92 | 0x93) => stop(p, x, y, true),
+        (0x18 | 0x1a | 0x1e, 0xc4 | 0xc5 | 0xd4 | 0xd5)
+        | (0x1a, 0x82 | 0x83 | 0x92 | 0x93) => stop(p, x, y, false),
         (0x46, 0x32 | 0x33) | (0x12 | 0x3e, 0x80 | 0x81 | 0x90 | 0x91) => shelf(p, x, y),
         // The outer rails keep their highlights from the source.
         (0x12, 0xae | 0xaf | 0xbe | 0xbf) if (1..15).contains(&x.rem_euclid(16)) => {
