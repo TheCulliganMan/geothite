@@ -276,8 +276,10 @@ Stopping just past the landing lets the partner finish the jump and rest.
 [Söhnel et al.](https://pubmed.ncbi.nlm.nih.gov/32098886/) measured
 different roles for the two forelimbs in jumping dogs. Look for the
 hind legs to extend at takeoff, then one forepaw to reach farther as
-the chest tips toward the landing. The feet meet the ground before
-the chest takes the weight. The extra reach belongs to the long jump.
+the chest tips toward the landing. A drop also tips the line from
+the hind paws to the front paws. Its angle depends on the fall over
+the actual distance across the ledge. The paws level out for contact
+before the chest takes the weight. The extra reach belongs to the long jump.
 
 For a side view of the North Star fossil bluff, set
 `CRYSTAL_RENDER_TEST_PARTY_SPECIES=TRAILPUP`,

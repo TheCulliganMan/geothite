@@ -2352,6 +2352,7 @@ pub(crate) fn sync(
             .filter(|cue| (0.0..=1.0).contains(&cue.phase))
             .and_then(|cue| cue.ledge_span);
         let heights = &footing.footing_heights;
+        let mut descent = 0.;
         let Some(height) = tabletop.or_else(|| {
             if let (Some(cue), Some(span)) = (&mut hop, span) {
                 // The blocked cell between the two contacts cannot supply
@@ -2359,6 +2360,7 @@ pub(crate) fn sync(
                 let start = render_foot - span * cue.phase;
                 let from = resolved_footing_height(&frame, start, heights)?;
                 let to = resolved_footing_height(&frame, start + span, heights)?;
+                descent = footprints::descent(from - to, span.length(), cue.phase);
                 cue.peak = crate::footing::ledge_clearance(to - from, cue.peak);
                 return Some(from + (to - from) * cue.phase);
             }
@@ -2546,9 +2548,7 @@ pub(crate) fn sync(
                 if turn {
                     transform.rotation = Quat::from_rotation_y(skin.motion.yaw);
                 }
-                if let Some((grade, travel)) = grade.zip(skin.regional.as_ref()) {
-                    travel.climb(grade, &mut transform);
-                }
+                skin.align(grade, descent, &mut transform);
             }
             if let Some(bicycle) = &mut instance.bicycle {
                 // The smoothed rider pose is available after the people pass.
@@ -2722,10 +2722,10 @@ pub(crate) fn sync(
                     &mut state.pokemon_binds,
                 )
             });
-            if let Some(grade) = grade
-                && let Some(travel) = skin.as_ref().and_then(|skin| skin.regional.as_ref())
+            if (grade.is_some() || descent > 0.)
+                && let Some(skin) = &skin
             {
-                travel.climb(grade, &mut transform);
+                skin.align(grade, descent, &mut transform);
                 commands.entity(entity).insert(transform);
             }
             if perched {

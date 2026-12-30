@@ -4,7 +4,8 @@
 use bevy::prelude::{Quat, Query, Transform, Vec3, With};
 use crystal_render_api::VisualActorId;
 
-use super::{ModeledActor, ModeledActors, RegionalTravel};
+use super::turn_steps::ease;
+use super::{ModeledActor, ModeledActors, RegionalTravel, WorldPokemonSkin};
 use crate::bicycle::Ride;
 use crate::mesh::ridge_steps::Grade;
 use crate::north_light::Footprint;
@@ -65,11 +66,40 @@ pub(super) fn supports(gait: Gait, pads: [Option<Vec3>; 4]) -> Option<[Vec3; 2]>
     }
 }
 
+/// Let the forelegs lead on a drop. Gather over the lip before pitching
+/// forward and recover a flat stance before taking the landing load.
+pub(super) fn descent(drop: f32, span: f32, phase: f32) -> f32 {
+    let slope = drop.max(0.).atan2(span);
+    let reach = ease((phase - 0.26) / 0.43) * ease((1. - phase) / 0.23);
+    (0.38 * slope).min(0.32) * reach
+}
+
+impl WorldPokemonSkin {
+    pub(super) fn align(
+        &self,
+        grade: Option<Grade>,
+        descent: f32,
+        root: &mut Transform,
+    ) {
+        let Some(travel) = &self.regional else { return };
+        if let Some(grade) = grade {
+            travel.climb(grade, root);
+        } else if descent > 0. && travel.gait == Gait::Bound {
+            // Rotate the whole silhouette around the trunk. During a
+            // leap the paws can move with it, unlike a turn on the spot.
+            let pivot = Vec3::Y * (0.43 * self.rig.neutral_bounds.1.y * root.scale.y);
+            let tilt = Quat::from_rotation_x(descent);
+            root.translation += root.rotation * (pivot - tilt * pivot);
+            root.rotation *= tilt;
+        }
+    }
+}
+
 impl RegionalTravel {
     /// Keep the line through the loaded pads on the stair flight. Measure
     /// pitch over a body span so a passing claw cannot tip the entire rig.
     /// An upright walker takes less pitch than a four-legged partner.
-    pub(super) fn climb(&self, grade: Grade, root: &mut Transform) {
+    fn climb(&self, grade: Grade, root: &mut Transform) {
         let Some(pads) = self.feet else { return };
         let (reach, limit) = match self.gait {
             Gait::Bound => (0.26, 0.46),
