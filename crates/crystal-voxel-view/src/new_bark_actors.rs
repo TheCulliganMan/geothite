@@ -151,7 +151,8 @@ impl Motion {
         let discontinuity = !distance.is_finite() || distance > scale * 1.5;
         let moving = distance > 0.001 && !discontinuity;
         let gait = travel.gait();
-        if self.mounted != travel.mounted() {
+        let changed_mount = self.mounted != travel.mounted();
+        if changed_mount {
             // The gait resumes on its last foot. Pedal and paddle rates
             // never become the first step's stride speed on land.
             self.mounted = travel.mounted();
@@ -178,8 +179,9 @@ impl Motion {
             self.phase = 0.0;
             self.turn_lead = 0.0;
             self.yaw_rate = 0.;
-            if let Travel::Bike { ride, .. } = travel {
+            if let Travel::Bike { ride, wheels, .. } = travel {
                 *ride = Default::default();
+                *wheels = Default::default();
             }
             self.walk_weight = 0.0;
             self.still_for = 1.0;
@@ -279,8 +281,19 @@ impl Motion {
                     self.turn_lead = 0.;
                 }
             }
-            if let Travel::Bike { ride, reduced, .. } = travel {
-                ride.advance(distance / scale, self.speed, traveling, self.turn_lead, dt, reduced);
+            if let Travel::Bike { ride, wheels, reduced, .. } = travel {
+                // The freewheel has no effect on cadence or steering. A
+                // change of mount discards the previous walking arc.
+                if changed_mount {
+                    *wheels = Default::default();
+                }
+                let metres = distance / scale;
+                let roll = if reduced {
+                    wheels.finish_roll(metres)
+                } else {
+                    wheels.roll(metres, interval, dt)
+                };
+                ride.advance(roll, self.speed, traveling, self.turn_lead, dt, reduced);
             }
         }
         self.last_world_foot = foot;
@@ -2733,6 +2746,7 @@ pub(crate) fn sync(
                 Travel::Bike {
                     gait,
                     ride: person.bicycle.get_or_insert_default(),
+                    wheels: &mut instance.stride,
                     reduced: reduce_motion,
                 }
             } else if paddling && !reduce_motion {
@@ -2917,7 +2931,9 @@ pub(crate) fn sync(
                 } else {
                     None
                 };
-                let phase = if bicycle || riding || person.hop_step.is_some() || reduce_motion {
+                let phase = if bicycle {
+                    instance.motion.phase
+                } else if riding || person.hop_step.is_some() || reduce_motion {
                     instance.stride = Default::default();
                     instance.motion.phase
                 } else {

@@ -232,7 +232,12 @@ impl Transition {
             let previous = motion;
             let gait = Some(gait);
             let travel = match mode {
-                Mode::Bike => Travel::Bike { ride: &mut ride, gait, reduced: false },
+                Mode::Bike => Travel::Bike {
+                    ride: &mut ride,
+                    wheels: &mut playback,
+                    gait,
+                    reduced: false,
+                },
                 Mode::Canoe => Travel::Canoe { gait },
                 Mode::Foot => Travel::Foot { gait, width: look.width },
             };

@@ -1,5 +1,5 @@
 //! Render a published stride smoothly between field position changes.
-//! Humans and Minnesota species supply their own distance and cadence.
+//! Humans, bicycles and Minnesota species supply their own distance and cadence.
 
 use std::f32::consts::TAU;
 
@@ -18,19 +18,39 @@ pub(super) struct StridePlayback {
 
 impl StridePlayback {
     pub(super) fn sample(&mut self, previous: &Motion, motion: &Motion, dt: f32) -> f32 {
-        if motion.walk_weight == 0. || previous.walk_weight < 0.05 {
+        if previous.mounted || motion.walk_weight == 0. || previous.walk_weight < 0.05 {
             *self = Self::default();
             return motion.phase;
         }
         let dt = dt.clamp(0., 0.25);
-        if motion.phase_arc > 0. {
-            // A wrap can hide a whole cycle from two normalized phases.
-            // Replay only the latest bounded arc; a stalled publication
-            // must not wind the body through several steps after arrival.
-            self.remaining = (self.remaining + motion.phase_arc).min(1.75);
+        // A wrap can hide a whole cycle. Keep only the most recent part
+        // of a stalled publication so there are no steps after arrival.
+        self.consume(motion.phase_arc, previous.still_for + dt, dt, 1.75);
+        if self.remaining == 0. {
+            motion.phase
+        } else {
+            (motion.phase - self.remaining).rem_euclid(TAU)
+        }
+    }
+
+    /// Keep the entire distance between wheel samples, including full turns.
+    pub(super) fn roll(&mut self, distance: f32, interval: f32, dt: f32) -> f32 {
+        let available = self.remaining + distance;
+        self.consume(distance, interval, dt, 1.5);
+        available - self.remaining
+    }
+
+    /// Settle the spokes immediately when reduced motion takes over.
+    pub(super) fn finish_roll(&mut self, distance: f32) -> f32 {
+        distance + std::mem::take(self).remaining
+    }
+
+    fn consume(&mut self, published: f32, interval: f32, dt: f32, limit: f32) {
+        if published > 0. {
+            self.remaining = (self.remaining + published).min(limit);
             // Limit how late a step can finish on a stalled host. If the
             // cadence changes, finish the outstanding arc with the new one.
-            self.seconds = (previous.still_for + dt).min(0.125);
+            self.seconds = interval.min(0.125);
             let mean = self.remaining / self.seconds.max(1e-6);
             // Carry the velocity through an early publication. Bound the
             // incoming slope so the cubic never turns back or overshoots.
@@ -47,7 +67,7 @@ impl StridePlayback {
             self.rate = if self.seconds > 0. { self.landing_rate } else { 0. };
             self.remaining = 0.;
             self.seconds = 0.;
-            return motion.phase;
+            return;
         }
         // Sample the remaining cubic Hermite arc and its derivative. With
         // a steady cadence both slopes equal the mean and playback is linear.
@@ -60,7 +80,6 @@ impl StridePlayback {
             .clamp(0., self.remaining);
         self.rate = mean + start * u * (1. - 3. * t) + end * t * (3. * t - 2.);
         self.seconds -= dt;
-        (motion.phase - self.remaining).rem_euclid(TAU)
     }
 }
 
@@ -71,6 +90,26 @@ mod tests {
     use bevy::prelude::Vec2;
 
     use super::{Motion, StridePlayback};
+
+    #[test]
+    fn wheels_roll_across_held_samples_and_finish_at_the_measured_distance() {
+        let mut roll = StridePlayback::default();
+        let dt = 1. / 60.;
+        for distance in [0.68, 0.95, 0.52, 1.5] {
+            let mut total = 0.;
+            for sample in 0..6 {
+                let travel = roll.roll(if sample == 0 { distance } else { 0. }, 6. * dt, dt);
+                total += travel;
+                assert!(travel > 0. && total <= distance + 1e-6);
+            }
+            assert!((total - distance).abs() < 1e-6);
+        }
+        assert_eq!(roll.roll(0., dt, dt), 0.);
+        assert_eq!(roll.roll(0.13, dt, dt), 0.13);
+        let first = roll.roll(0.74, 4. * dt, dt);
+        assert!((first + roll.finish_roll(0.01) - 0.75).abs() < 1e-6);
+        assert_eq!(roll.roll(0., dt, dt), 0.);
+    }
 
     #[test]
     fn sparse_steps_fill_render_frames_without_predicting_travel() {

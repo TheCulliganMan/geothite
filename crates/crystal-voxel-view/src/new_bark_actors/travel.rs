@@ -5,6 +5,7 @@ use std::f32::consts::PI;
 
 use crystal_render_api::VisualGroundGait;
 
+use super::stride::StridePlayback;
 use crate::bicycle::Ride;
 use crate::regional_species::Gait;
 
@@ -18,6 +19,7 @@ pub(super) enum Travel<'a> {
     Bike {
         gait: Option<VisualGroundGait>,
         ride: &'a mut Ride,
+        wheels: &'a mut StridePlayback,
         reduced: bool,
     },
     Canoe {
