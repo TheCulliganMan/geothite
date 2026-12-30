@@ -51,7 +51,7 @@ fn append_site(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Visual
         let color=if winter{[0.78*f,0.87*f,0.92*f,1.]}else{[0.22*f,0.36*f,0.15*f,1.]};
         append_solid_quad(&mut mesh.solid,[[a,base,c],[a,base,d],[b,base,d],[b,base,c]],[0.,1.,0.],color);
     }}
-    for (q,color) in art::faces(w as f32,winter){
+    for (q,color) in art::faces(site, winter){
         let p=q.map(|[x,y,z]|Vec3::new(west+x*g.tile_width,base+y*g.tile_height,north+z*g.tile_height));
         let n=(p[1]-p[0]).cross(p[2]-p[0]).normalize_or_zero();
         if n.length_squared()>0.5{append_solid_quad(&mut mesh.solid,p.map(|v|v.to_array()),n.to_array(),color);}
@@ -102,8 +102,8 @@ mod tests {
             assert_eq!(a.solid.colors[ground_vertices..],b.solid.colors[ground_vertices..clear_vertices]);
             assert!(a.solid.colors[ground_vertices..].iter().all(|c|c[0]<0.91 || c[2]<0.70),
                 "clear timber cannot own icy powder");
-            let clear_faces=art::faces(w as f32,false);
-            let winter_faces=art::faces(w as f32,true);
+            let clear_faces = art::faces(site, false);
+            let winter_faces = art::faces(site, true);
             assert_eq!(clear_faces,winter_faces[..clear_faces.len()]);
             let (west,_,north,_)=g.bounds(0,h-4);
             let mut expected_pos=Vec::new();
