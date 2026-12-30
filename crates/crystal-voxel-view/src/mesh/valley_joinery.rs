@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 
 use bevy::math::{IVec2, Quat, Vec3};
 use crystal_core::northstar::leech_erratic as rocks;
+use crystal_core::northstar::trestles::{self, Span};
 use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
 
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_quad_colors, housewares, new_bark};
@@ -16,7 +17,7 @@ use crate::profile::CellShape;
 
 const FARM: &str = "MnR02C00R00";
 const VALLEY: &str = "MnR03C00R00";
-const CROSSING: IVec2 = IVec2::new(36, 52);
+const UPPER: &str = "MnR03C00R01";
 
 fn kit() -> &'static pieces::Collection {
     static KIT: OnceLock<pieces::Collection> = OnceLock::new();
@@ -26,10 +27,31 @@ fn kit() -> &'static pieces::Collection {
     })
 }
 
+fn section(span: Span, snow: bool, center: Vec3, unit: Vec3, out: &mut SurfaceMeshData) {
+    static PARTS: OnceLock<pieces::Collection> = OnceLock::new();
+    let parts = PARTS.get_or_init(|| {
+        pieces::read(include_model!("models/northstar_furnishings/trestles.glb"), 104_000)
+            .expect("the route trestles must contain complete deck and railing sections")
+    });
+    let (deck, drift) = match span.map {
+        UPPER => ("Valley", "ValleySnow"),
+        "MnR06C00R01" => ("Pine", "PineSnow"),
+        "MnR07C00R00" => ("Landing", "LandingSnow"),
+        "MnR07C00R01" => ("Channel", "ChannelSnow"),
+        "MnR09C00R00" => ("Mine", "MineSnow"),
+        "MnR20C01R00" => ("Border", "BorderSnow"),
+        _ => unreachable!("a single-bay model is required for {}", span.map),
+    };
+    housewares::place(out, &parts[deck], center, unit, Quat::IDENTITY, false);
+    if snow {
+        housewares::place(out, &parts[drift], center, unit, Quat::IDENTITY, false);
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Lot {
-    Crossing,
-    Return,
+    Bridge(Span),
+    Return(&'static str),
     Cedar,
     Rock(&'static str, leech_erratic::Erratic),
 }
@@ -37,8 +59,12 @@ enum Lot {
 impl Lot {
     fn size(self) -> (usize, usize) {
         match self {
-            Self::Crossing => (16, 12),
-            Self::Return => (2, 4),
+            // The lower valley arch spans four bays in a single piece.
+            Self::Bridge(span) => {
+                let bays = if span.map == VALLEY { span.sections as usize } else { 1 };
+                (bays * 4, span.depth as usize)
+            }
+            Self::Return(_) => (2, 4),
             Self::Cedar => (2, 2),
             Self::Rock(..) => (4, 4),
         }
@@ -46,7 +72,8 @@ impl Lot {
 
     fn owner(self) -> &'static str {
         match self {
-            Self::Crossing | Self::Return => VALLEY,
+            Self::Bridge(span) => span.map,
+            Self::Return(map) => map,
             Self::Cedar => FARM,
             Self::Rock(map, _) => map,
         }
@@ -54,8 +81,9 @@ impl Lot {
 
     fn label(self) -> &'static str {
         match self {
-            Self::Crossing => "northstar/valley-tied-arch",
-            Self::Return => "northstar/valley-bank-rail",
+            Self::Bridge(span) if span.map == VALLEY => "northstar/valley-tied-arch",
+            Self::Bridge(_) => "northstar/trestle",
+            Self::Return(_) => "northstar/valley-bank-rail",
             Self::Cedar => "northstar/prairie-split-rail",
             Self::Rock(..) => "northstar/trail-erratic",
         }
@@ -82,17 +110,10 @@ impl Lot {
                         _ => false,
                     }
             }
-            Self::Crossing => {
-                // Preserve the actual Headwaters rails at both sides.
-                let row = p.y - CROSSING.y;
-                matches!(bank, "mn_outdoor_headwaters_stairs" | "johto")
-                    && block == [0x82, 0x01, 0x81][(row / 4) as usize]
-                    && glyph == [0x20, 0x30, 6, 6, 6, 6, 6, 6, 6, 6, 0x20, 0x30][row as usize]
+            Self::Bridge(span) => {
+                Span::on(span.map, bank).is_some() && span.matches(p.x, p.y, block, glyph)
             }
-            Self::Return => {
-                matches!(bank, "mn_outdoor_headwaters_stairs" | "johto")
-                    && block == 0x44 && glyph == if x == 0 { 0x4a } else { 6 }
-            }
+            Self::Return(map) => trestles::return_rail(map, bank, p.x, p.y, block, glyph),
         }
     }
 }
@@ -129,8 +150,20 @@ pub(super) fn reserve(
             + IVec2::new(t.column as i32, t.row as i32);
         let lot = match frame.scenery_map_at(t.column, t.row) {
             FARM if t.source.tile_index == 0x0e => Lot::Cedar,
-            VALLEY if at == CROSSING => Lot::Crossing,
-            VALLEY if at.x == 52 && matches!(at.y, 60 | 64) => Lot::Return,
+            map @ (VALLEY | UPPER) if t.source.subtile_row == 0
+                && matches!(t.source.metatile_id, 0x44 | 0x46) =>
+            {
+                Lot::Return(if map == VALLEY { VALLEY } else { UPPER })
+            }
+            map if t.source.subtile_column == 0 && t.source.subtile_row == 0
+                && matches!(t.source.metatile_id, 0x82 | 0xd7) =>
+            {
+                let Some(span) = Span::on(map, &t.source.tileset_id) else { continue };
+                if at.y != span.corner[1] || (map == VALLEY && at.x != span.corner[0]) {
+                    continue;
+                }
+                Lot::Bridge(span)
+            }
             map if t.source.subtile_column == 0 && t.source.subtile_row == 0 => {
                 let s = &t.source;
                 let Some(owner) = rocks::trail(
@@ -208,7 +241,6 @@ pub(super) fn append(
     if plots.is_empty() {
         return;
     }
-    let parts = kit();
     let unit = Vec3::new(grid.tile_width, grid.tile_height, grid.tile_height) / 8.;
     let posts: std::collections::HashMap<_, _> = plots.iter()
         .filter(|p| matches!(p.lot, Lot::Cedar))
@@ -226,11 +258,14 @@ pub(super) fn append(
         let center = plot.at.as_vec2() + bevy::math::Vec2::new(width as f32, depth as f32) * 0.5;
         let snow = crate::minnesota::frame_snow_cover(frame, plot.lot.owner(), center.to_array()) >= 0.5;
         let put = |out: &mut SurfaceMeshData, id: &str, at, rot| {
-            housewares::place(out, &parts[id], at, unit, rot, false);
+            housewares::place(out, &kit()[id], at, unit, rot, false);
         };
         let out = &mut mesh.solid;
         match plot.lot {
-            Lot::Crossing => {
+            Lot::Bridge(span) if span.map != VALLEY => {
+                section(span, snow, mid, unit, out);
+            }
+            Lot::Bridge(_) => {
                 put(out, "TimberDeck", mid, Quat::IDENTITY);
                 if snow {
                     put(out, "TimberRime", mid, Quat::IDENTITY);
@@ -247,9 +282,11 @@ pub(super) fn append(
                     city_lights::mark_window(out, start..end, start, false);
                 }
             }
-            Lot::Return => {
+            Lot::Return(_) => {
                 path(out, frame, grid, plot, base);
-                let root = mid - Vec3::X * (4. * unit.x);
+                // The post is on the outer glyph of the blocked pair.
+                let side = if plot.at.x.rem_euclid(4) == 0 { -1. } else { 1. };
+                let root = mid + Vec3::X * (side * 4. * unit.x);
                 put(out, "EasternReturn", root, Quat::IDENTITY);
                 if snow {
                     put(out, "EasternReturnSnow", root, Quat::IDENTITY);

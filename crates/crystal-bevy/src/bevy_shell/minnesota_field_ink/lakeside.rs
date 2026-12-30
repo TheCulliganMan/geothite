@@ -60,16 +60,27 @@ static SEASONS: LazyLock<[[Inks; 3]; 2]> = LazyLock::new(|| {
 pub(super) struct Tile {
     rows: [u32; 8],
     inks: &'static Inks,
+    ground: [Color; 3],
 }
 
 impl Tile {
-    fn new(light: Light, snow: bool) -> Self {
+    fn new(light: Light, snow: bool, lawn: Option<Color>) -> Self {
         let period = match light {
             Light::Morning => 0,
             Light::Day => 1,
             Light::Night => 2,
         };
-        Self { rows: [0; 8], inks: &SEASONS[usize::from(snow)][period] }
+        let inks = &SEASONS[usize::from(snow)][period];
+        let ground = if let Some(grass) = lawn.filter(|_| !snow) {
+            // Interpolate the two penumbra tones from the actual street
+            // or meadow so the cast shadow has no rectangular backing.
+            std::array::from_fn(|n| std::array::from_fn(|i| {
+                ((usize::from(grass[i]) * (3 - n) + usize::from(inks[3][i]) * n) / 3) as u8
+            }))
+        } else {
+            [inks[0], inks[1], inks[2]]
+        };
+        Self { rows: [0; 8], inks, ground }
     }
 
     fn put(&mut self, x: i32, y: i32, color: u32) {
@@ -83,11 +94,12 @@ impl Tile {
     }
 
     pub(super) fn color(&self, x: usize, y: usize) -> Color {
-        self.inks[self.index(x, y)]
+        let index = self.index(x, y);
+        if index < 3 { self.ground[index] } else { self.inks[index] }
     }
 
     fn project(&self, tile: &mut BattleTransitionTile) {
-        tile.palette = [self.inks[0], self.inks[8], self.inks[6], self.inks[4]];
+        tile.palette = [self.ground[0], self.inks[8], self.inks[6], self.inks[4]];
         const RAMP: [u8; 16] = [0, 0, 1, 2, 3, 3, 2, 2, 1, 1, 3, 3, 2, 0, 1, 0];
         tile.indices = std::array::from_fn(|i| RAMP[self.index(i % 8, i / 8)]);
     }
@@ -160,12 +172,26 @@ fn branches(species: Crown, snow: bool) -> Sprite {
 
 pub(super) fn draw(
     tile: &mut BattleTransitionTile,
-    [x, y]: [i32; 2],
+    position: [i32; 2],
     light: Light,
     snow: bool,
     tree: impl Fn(i32, i32) -> bool,
 ) -> Tile {
-    let mut patch = Tile::new(light, snow);
+    stand(tile, position, light, snow, None, tree, mixed_pick)
+}
+
+/// Coordinates count source glyphs. The stand mask counts movement
+/// squares, and the species callback selects a quadrant of a 32px block.
+pub(super) fn stand(
+    tile: &mut BattleTransitionTile,
+    [x, y]: [i32; 2],
+    light: Light,
+    snow: bool,
+    lawn: Option<Color>,
+    tree: impl Fn(i32, i32) -> bool,
+    species: impl Fn(i32, i32, usize) -> Crown,
+) -> Tile {
+    let mut patch = Tile::new(light, snow, lawn);
     let (px, py) = (8 * x, 8 * y);
     let (gx, gy) = (x.div_euclid(2), y.div_euclid(2));
     let (u, v) = (px.rem_euclid(16), py.rem_euclid(16));
@@ -186,7 +212,7 @@ pub(super) fn draw(
     if !whole(col, row) {
         // Leave mushrooms, logs, trail markers and openings in mixed blocks
         // exactly where they are. Fit a single stem to the solid quadrant.
-        let pick = mixed_pick(col, row, (gy.rem_euclid(2) * 2 + gx.rem_euclid(2)) as usize);
+        let pick = species(col, row, (gy.rem_euclid(2) * 2 + gx.rem_euclid(2)) as usize);
         patch.shadow([8 - u, 14 - v], 8, seed);
         patch.stamp([8 - u, 16 - v], branches(pick, snow), 16, seed, false);
         patch.project(tile);
@@ -210,8 +236,8 @@ pub(super) fn draw(
             let side = if front == 0 { 1 } else { -1 };
             let lean = whole(bx - side, by);
             let inset = if lean { 5 + (hash % 3) as i32 } else { 2 };
-            let crown = mixed_pick(bx, by, front + 2);
-            let back = mixed_pick(bx, by, 1 - front);
+            let crown = species(bx, by, front + 2);
+            let back = species(bx, by, 1 - front);
             let rear = [left + 16 + 7 * side, top + 18 + ((hash >> 5) % 7) as i32];
             let base = [left + 16 - inset * side, top + 29 + (hash % 3) as i32];
             let height = 27 + i32::from(tall) * 3 + ((hash >> 10) % 5) as i32;

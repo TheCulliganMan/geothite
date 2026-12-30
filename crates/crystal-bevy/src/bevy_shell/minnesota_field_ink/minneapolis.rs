@@ -92,29 +92,22 @@ impl<'a> Streets<'a> {
         [u, v]: [i32; 2],
         block: u16,
         tile: &mut BattleTransitionTile,
-    ) -> bool {
+    ) -> Option<super::Fill<'static>> {
         let (x, y) = (u.div_euclid(2), v.div_euclid(2));
-        let Some(role) = self.field.cell(x, y) else {
-            return false;
-        };
+        let role = self.field.cell(x, y)?;
         if (block, role) == (5, "WALL") {
             // Keep the blocked city boundary readable as actual forest. The
             // interior service lots and small, open lawns retain their art.
             if parks::draw(tile, u, v, self.light, self.snow) {
-                return true;
+                return Some(super::Fill::Tile);
             }
             if (x < 6 || x >= 76 || y < 4 || y >= 60)
                 && !self.field.reserved(x, y)
             {
-                super::city_trees::draw(tile, [u, v], self.light, self.snow);
-                if self.snow {
-                    super::winter_streets::coat(
-                        tile,
-                        self.light,
-                        super::winter_streets::Material::Tree,
-                    );
-                }
-                return true;
+                return Some(super::city_trees::draw(
+                    &self.field, tile, [u, v], self.light, self.snow,
+                    self.lawn[0].palette[0],
+                ));
             }
             urban::draw(
                 tile,
@@ -125,12 +118,12 @@ impl<'a> Streets<'a> {
                 &self.lawn,
                 self.snow,
             );
-            return true;
+            return Some(super::Fill::Tile);
         }
         // Only replace open quarters. The upper halves of the benches,
         // bridge rails and the sign itself remain on their original sheet.
         if role != "FLOOR" || !matches!(block, 1 | 2 | 6 | 0x41 | 0x45 | 0x49 | 0x8e) {
-            return false;
+            return None;
         }
         let doorstep = self.field.cell(x, y - 1) == Some("DOOR");
         let (palette, draw): (Palette, fn(i32, i32) -> u8) = match (x, y) {
@@ -184,7 +177,7 @@ impl<'a> Streets<'a> {
             use super::winter_streets::{plow_edges,plowed_pavement};
             plowed_pavement(tile,self.light,[u,v],plow_edges(&self.field,x,y),false);
         }
-        true
+        Some(super::Fill::Tile)
     }
 }
 

@@ -501,6 +501,44 @@ impl<'a> Art<'a> {
             native, x+self.chart[0], y+self.chart[1], edge, self.light);
         true // indices and independently composited foreground mask stay original
     }
+    // Use the full patch of turf under the two trees, including its own
+    // time of day. The chart keeps the crowns aligned between sections.
+    pub(super) fn lake_trees(
+        &self,
+        [x, y]: [i32; 2],
+        block: u16,
+        glyph: u8,
+        tile: &mut BattleTransitionTile,
+    ) -> Option<super::lakeside::Tile> {
+        use crystal_core::northstar::lake_groves::{self, Crown};
+
+        if !matches!(self.region, Region::Pines | Region::Lakes | Region::Mille | Region::Boreal)
+            || tile.priority_from_row.is_some()
+            || self.block(x, y) != Some(block)
+            || self.glyph(x, y) != Some(glyph)
+            || !self.forest_square(block, x, y)
+            || self.canopy_clearings.contains(&(x.div_euclid(2), y.div_euclid(2)))
+        {
+            return None;
+        }
+        let [dx, dy] = self.chart;
+        let pick = |col: i32, row: i32, i: usize| {
+            let point = [col * 4 + 2 * (i % 2) as i32 - dx, row * 4 - dy];
+            if let Some(crown) = lake_groves::half(self.name, point) {
+                return crown;
+            }
+            let native = lake_groves::mixed_pick(col, row, i);
+            if self.region == Region::Boreal && native == Crown::Birch && (col + row) % 3 != 0 {
+                return Crown::Spruce;
+            }
+            native
+        };
+        Some(super::lakeside::stand(
+            tile, [x + dx, y + dy], self.light, self.snow, Some(self.base_lawn),
+            |u, v| self.forest(u - dx / 2, v - dy / 2), pick,
+        ))
+    }
+
     pub(super) fn draw(
         &self,
         [x, y]: [i32; 2],

@@ -797,7 +797,7 @@ pub(super) fn resolve<'a>(
             .and_then(|bytes| bytes.as_chunks::<16>().0.get(5)),
     ) {
         for (i, drawing) in result.iter_mut().enumerate() {
-            // Project just the water around a loon or trout. Restoring
+            // Project just the water around Loobit or Rillbow. Restoring
             // every glyph to the parent water block erases the drawing.
             if source.layout.get(i).zip(sheet.collision.get(&format!("{i:02x}"))).is_some_and(|(art, roles)| {
                 valley_bridge_source(name, i as u16, art, roles)

@@ -1,0 +1,197 @@
+//! The dry river crossings use the same source spans as the modeled bridges.
+//! Their outer movement rows are solid. The rails never intrude on the walk.
+
+use crystal_core::northstar::trestles::{self, Span};
+
+use super::landscape::Light;
+use super::{BattleTransitionTile, Palette, ResolvedRenderSource};
+
+pub(super) struct Art<'a> {
+    span: Span,
+    bank: &'a str,
+    rail: Palette,
+    grain: [Palette; 3],
+    snow: bool,
+}
+
+impl<'a> Art<'a> {
+    pub(super) fn new(
+        source: &ResolvedRenderSource<'a>,
+        layout: &[u8],
+        snow: bool,
+    ) -> Option<Self> {
+        let map = source.map;
+        let bank = source.tileset.tileset_id.as_str();
+        let span = Span::on(&map.map_name, bank)?;
+        let [left, top] = span.corner;
+        let width = i32::from(map.attributes.width);
+        // A changed bay must not acquire a plank surface over a missing
+        // entrance or an opening onto the water.
+        for y in top..top + span.depth {
+            for x in left..left + span.sections * 4 {
+                let block = *map.blocks.get((y / 4 * width + x / 4) as usize)?;
+                let index = usize::from(block) * 16 + (y % 4 * 4 + x % 4) as usize;
+                let glyph = *layout.get(index)?;
+                if !span.matches(x, y, block, glyph.into()) {
+                    return None;
+                }
+            }
+        }
+        let light = Light::for_time(&source.art_key.time_of_day)?;
+        let mut rail = match span.map {
+            "MnR06C00R01" => [[255, 211, 137], [130, 177, 128], [56, 103, 76], [32, 55, 55]],
+            "MnR07C00R00" | "MnR07C00R01" => {
+                [[255, 225, 154], [213, 156, 88], [147, 80, 53], [77, 45, 47]]
+            }
+            "MnR09C00R00" => [[255, 205, 107], [228, 113, 65], [160, 58, 47], [71, 38, 45]],
+            _ => [[255, 212, 122], [109, 177, 182], [53, 101, 126], [30, 49, 70]],
+        };
+        if snow {
+            rail[0] = [240, 249, 255];
+            rail[1] = [175, 206, 223];
+        }
+        let mut grain = [
+            [[252, 217, 159], [220, 170, 113], [177, 118, 77], [107, 68, 60]],
+            [[252, 216, 150], [214, 155, 97], [165, 104, 68], [105, 65, 53]],
+            [[255, 222, 161], [230, 180, 128], [192, 132, 84], [119, 76, 64]],
+        ];
+        if snow {
+            for colors in &mut grain {
+                colors[0] = [230, 243, 248];
+                colors[1] = [172, 185, 191];
+                colors[2] = [142, 141, 145];
+                colors[3] = [89, 85, 102];
+            }
+        }
+        Some(Self {
+            span,
+            bank,
+            rail: light.illuminate(rail),
+            grain: grain.map(|colors| light.illuminate(colors)),
+            snow,
+        })
+    }
+
+    pub(super) fn draw(
+        &self,
+        [x, y]: [i32; 2],
+        block: u16,
+        glyph: u8,
+        tile: &mut BattleTransitionTile,
+    ) -> bool {
+        let span = self.span;
+        if glyph == 0x4a && trestles::return_rail(span.map, self.bank, x, y, block, glyph.into()) {
+            tile.palette = self.rail;
+            tile.indices = std::array::from_fn(|i| {
+                let along = y * 8 + (i / 8) as i32;
+                let across = (i % 8) as i32;
+                if along % 16 < 7 {
+                    post(across, along % 16)
+                } else {
+                    [0, 3, 1, 2, 2, 3, 0, 0][i % 8]
+                }
+            });
+            return true;
+        }
+        if !span.matches(x, y, block, glyph.into()) {
+            return false;
+        }
+        let u = x - span.corner[0];
+        let v = y - span.corner[1];
+        let width = span.sections * 32;
+        let height = span.depth * 8;
+        let rail = v < 2 || v >= span.depth - 2;
+        tile.palette = if rail {
+            self.rail
+        } else {
+            self.grain[((u * 13 + u / 3) % 3) as usize]
+        };
+        tile.indices = std::array::from_fn(|i| {
+            let px = u * 8 + (i % 8) as i32;
+            let py = v * 8 + (i / 8) as i32;
+            if rail {
+                guard(px, py % 16, width, span.map)
+            } else {
+                board(px, py - 16, width, height - 32, self.snow)
+            }
+        });
+        true
+    }
+}
+
+// Capped posts use the same brass collar on both sides of a corner.
+fn post(x: i32, y: i32) -> u8 {
+    match (x, y) {
+        (0 | 7, 1..=5) | (1..=6, 0 | 6) => 3,
+        (1..=6, 1) | (1, 2..=4) | (3..=4, 3) => 0,
+        (2..=5, 2..=4) => 1,
+        _ => 2,
+    }
+}
+
+fn guard(x: i32, y: i32, width: i32, map: &str) -> u8 {
+    let bay = x % 32;
+    let end = x.min(width - 1 - x);
+    if end < 8 || (12..20).contains(&bay) {
+        let u = if end < 8 { end } else { bay - 12 };
+        return match y {
+            0..=6 => post(u, y),
+            7..=12 if (1..7).contains(&u) => match (u, y) {
+                (1 | 6, _) | (_, 12) => 3,
+                (_, 7) | (3..=4, 10) => 0,
+                (2, _) => 1,
+                _ => 2,
+            },
+            13..=14 => 3,
+            _ => 2,
+        };
+    }
+    let d = (bay - 16).abs();
+    if matches!(map, "MnR07C00R00" | "MnR07C00R01") {
+        let sag = (d * (32 - d) / 67).min(3);
+        return match y - sag {
+            2 | 7 => 0,
+            3 | 8 => 2,
+            4 | 9 => 3,
+            _ if y >= 13 => 2,
+            _ => 1,
+        };
+    }
+    match y {
+        1 | 5 | 10 | 13 | 15 => 3,
+        2 | 11 => 0,
+        3 | 14 => 1,
+        4 | 12 => 2,
+        6..=9 if map == "MnR09C00R00" || map == "MnR20C01R00" => {
+            let diagonal = (d - 10).abs();
+            if (diagonal - (y - 6) * 2).abs() <= 1 { 2 } else { 1 }
+        }
+        6..=9 if d % 4 == 0 => 3,
+        6..=9 if d % 4 == 1 => 2,
+        _ => 1,
+    }
+}
+
+fn board(x: i32, y: i32, width: i32, height: i32, snow: bool) -> u8 {
+    let end = x.min(width - 1 - x);
+    let edge = y.min(height - 1 - y);
+    let plank = x / 8;
+    let seam = height / 2 + (plank * 7 % 13) - 6;
+    let grain = (x * 37 + plank * 41 + y / 5 * 11).rem_euclid(43);
+    if end == 0 || end == 4 || edge == 0 {
+        return 3;
+    }
+    if snow && edge < 2 + (x / 4 + plank * 7 + y / 13) % 4 {
+        return 0;
+    }
+    match (end, x % 8) {
+        (2, _) if y % 12 == 5 => 3,
+        (1..=3, _) => 2,
+        (_, 0) => 3,
+        (_, 1) if edge > 3 => 0,
+        (_, 4) if edge == 3 => 3,
+        _ if y == seam || edge <= 2 || grain < 3 => 2,
+        _ if y == seam + 1 || grain == 4 => 0,
+        _ => 1,
+    }
+}

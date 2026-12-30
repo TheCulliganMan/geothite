@@ -58,15 +58,18 @@ pub(super) fn crossing(
         return 0.;
     }
     let pitch = offset.y.atan2(offset.x.hypot(offset.z));
-    let clearance = 72.0_f32.to_radians();
+    // The overhead girder stands several walking squares above the path.
+    // On the last two squares the top rail must project onto the viaduct,
+    // leaving both the stair nosings and the landing visible from above.
+    let clearance = 83.0_f32.to_radians();
     let angle = pitch + (clearance - pitch).max(0.) * lift;
     // In exploration view, frame both landings. At the near zooms keep
     // the player centered and lift just enough to clear the truss.
     let wide = smooth((1. - controls.zoom_step) / 0.25);
     let crossing = wide * lift;
-    let lead = lift + 4.85 * crossing;
+    let lead = lift + 6.35 * crossing;
     pose.target.z += gap.signum() * frame.tile_size.y * lead;
-    let distance = offset.length() * (1. + 0.21 * crossing);
+    let distance = offset.length() * (1. + 0.33 * crossing);
     pose.eye = pose.target + (heading * angle.cos() + Vec3::Y * angle.sin()) * distance;
     crossing
 }

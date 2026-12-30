@@ -59,6 +59,7 @@ mod preserve_floor;
 mod basin_cliff;
 mod route20_islands;
 mod bridge_approaches;
+mod trestles;
 pub(super) mod voyageurs_causeway;
 pub(super) mod stcloud_causeway;
 mod r18_buoy;
@@ -438,6 +439,7 @@ pub(super) struct Sheet<'a> {
     rapids_quay: Option<rapids_quay::Art<'a>>,
     route20_islands: Option<route20_islands::Art<'a>>,
     bridge_approaches: Option<bridge_approaches::Art>,
+    trestles: Option<trestles::Art<'a>>,
     regional_flowers: Option<regional_flowers::Art<'a>>,
     st_paul: Option<st_paul::Streets<'a>>,
     steps: Option<stone_steps::Flights>,
@@ -482,6 +484,7 @@ impl<'a> Sheet<'a> {
             rapids_quay: None,
             route20_islands: None,
             bridge_approaches: None,
+            trestles: None,
             regional_flowers: None,
             st_paul: None,
             steps: None,
@@ -589,6 +592,7 @@ pub(super) fn sheet<'a>(
     classic.regional_gravel = regional_gravel::Art::new(source, layout, tiles, ground);
     classic.boundary_rock_faces = boundary_rock_faces::Art::new(source,layout,tiles,ground);
     classic.bridge_approaches = bridge_approaches::Art::new(source, layout, tiles, ground);
+    classic.trestles = trestles::Art::new(source, layout, classic.snow);
     classic.regional_flowers = regional_flowers::Art::new(source, layout, tiles, ground);
     classic.north_civic = north_civic::Art::new(source, layout, &classic.tiles, classic.snow);
     classic.preserve = classic.meadow.and_then(|index| {
@@ -1036,6 +1040,12 @@ impl Sheet<'_> {
         animated: bool,
         frame: &mut BattleTransitionTile,
     ) -> Option<Paint<'_>> {
+        if !animated
+            && let Some(bridge) = &self.trestles
+            && bridge.draw(position, block, glyph, frame)
+        {
+            return Some(Paint { slot, fill: Fill::Tile });
+        }
         let mut painted = self.place_native(slot, glyph, block, position, animated, frame);
         if let (Some(floor), Some(paint)) = (&self.preserve, &mut painted) {
             floor.finish(position, glyph, frame, paint);
@@ -1090,12 +1100,9 @@ impl Sheet<'_> {
             });
         }
         if let Some(streets) = &self.st_paul
-            && streets.draw(position, block, frame)
+            && let Some(fill) = streets.draw(position, block, frame)
         {
-            return Some(Paint {
-                slot,
-                fill: Fill::Tile,
-            });
+            return Some(Paint { slot, fill });
         }
         if let Some(light) = self.mankato
             && !animated
@@ -1131,12 +1138,9 @@ impl Sheet<'_> {
         }
         if let Some(streets) = &self.minneapolis
             && !animated
-            && streets.draw(position, block, frame)
+            && let Some(fill) = streets.draw(position, block, frame)
         {
-            return Some(Paint {
-                slot,
-                fill: Fill::Tile,
-            });
+            return Some(Paint { slot, fill });
         }
         if !animated && self.urban_signs.as_ref().is_some_and(|signs| signs.draw(position,block,glyph,frame)) {
             return Some(Paint {slot,fill:Fill::Tile});
@@ -1189,6 +1193,12 @@ impl Sheet<'_> {
                 *frame = native;
                 return Some(Paint {slot, fill:Fill::Tile});
             }
+        }
+        if !stair && !animated
+            && let Some(art) = &self.south
+            && let Some(tile) = art.lake_trees(position, block, glyph, frame)
+        {
+            return Some(Paint { slot, fill: Fill::Trees(tile) });
         }
         let southern = !stair && self.south.as_ref().is_some_and(|south|
             south.draw(position,block,glyph,animated,frame));
