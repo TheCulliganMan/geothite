@@ -685,11 +685,11 @@ impl<'a> Art<'a> {
     /// A narrow dry-side wash only where a reviewed native plain floor
     /// directly meets the actual water bank. Water animation, ice logic,
     /// bridge/rail, encounter blades and named ornament glyphs remain native.
-    fn riverbank(&self, t: &mut BattleTransitionTile, x: i32, y: i32, k: Kind) -> bool {
+    fn riverbank_sides(&self, x: i32, y: i32) -> [bool;4] {
         if !matches!(self.region, Region::Shiner | Region::RedRiver) {
-            return false;
+            return [false;4];
         }
-        let sides = [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)].map(|(u, v)| {
+        [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)].map(|(u, v)| {
             self.joined_point(u, v).is_some_and(|(u, v)| {
                 self.block(u, v).is_some_and(|b| {
                     self.role(b, u, v) == Role::Water
@@ -698,7 +698,27 @@ impl<'a> Art<'a> {
                             .is_some_and(|g| native_river_water(self.region, b, g))
                 })
             })
-        });
+        })
+    }
+
+    // Admit the Red River's exact Johto 06 dry trail before the same ground
+    // resampling that obscured the Prairie donor. Keep the existing river
+    // bank wash and joined shoreline ownership; the bridge owner is earlier
+    // in the field compositor. The original source recipes in kind() and the
+    // downstream native trail guard both have to agree.
+    pub(super) fn red_river_packed_trail_candidate(&self, [x,y]:[i32;2], b:u16, g:u8) -> bool {
+        self.snow
+            && self.name == "MnR16C00R00"
+            && self.bank == "mn_prairie_headwaters"
+            && g == 6
+            && self.block(x,y) == Some(b)
+            && self.glyph(x,y) == Some(g)
+            && self.kind(b,g,x,y) == Kind::Trail
+            && !self.riverbank_sides(x,y).into_iter().any(|wet| wet)
+    }
+
+    fn riverbank(&self, t: &mut BattleTransitionTile, x: i32, y: i32, k: Kind) -> bool {
+        let sides = self.riverbank_sides(x,y);
         if !sides.into_iter().any(|v| v) {
             return false;
         }
@@ -1535,6 +1555,25 @@ mod tests {
         assert!(!art.winter_crop([4,1],0x35,0x14,native_crop,&mut blades));
         art.snow = false;
         assert!(!art.winter_crop([4,4],0x84,0x5b,native_crop,&mut blades));
+
+        // Real full 06 road beside the real 14 water block: only the dry
+        // interior can receive packed snow; the shoreline wash still owns
+        // the last glyph next to the river. No summer or other map claims.
+        let mut road_layout=layout.clone();
+        road_layout[16..32].fill(6);
+        let road_blocks=[1,0x35,0x83,0x84];
+        let mut road=Art{blocks:&road_blocks,layout:&road_layout,snow:true,..art};
+        assert!(road.red_river_packed_trail_candidate([1,1],1,6));
+        assert!(!road.red_river_packed_trail_candidate([3,1],1,6));
+        assert!(road.riverbank_sides(3,1).into_iter().any(|wet|wet));
+        assert!(!road.red_river_packed_trail_candidate([1,1],2,6));
+        assert!(!road.red_river_packed_trail_candidate([1,1],1,5));
+        assert!(!road.red_river_packed_trail_candidate([4,1],0x35,0x14));
+        road.snow=false;
+        assert!(!road.red_river_packed_trail_candidate([1,1],1,6));
+        road.snow=true;
+        road.name="MnR16C01R00";
+        assert!(!road.red_river_packed_trail_candidate([1,1],1,6));
     }
 
     #[test]

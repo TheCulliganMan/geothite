@@ -3039,12 +3039,23 @@ fn native_packed_winter_trails_keep_real_paths_and_distinct_geographic_snow() ->
                     "reserved Prairie proof point {x},{y}");
             }
         }
-        let mut floor=Vec::new();let mut protected=Vec::new();
+        if name=="MnR16C00R00" {
+            ensure!((w,h)==(32,24)&&map.attributes.tileset_name=="mn_prairie_headwaters",
+                "actual Red River road bank and extent");
+            ensure!(donors.contains(&6)&&layout.get(16..32)==Some(&[6;16])
+                && bank.collision["01"].iter().map(String::as_str).eq(["FLOOR";4]),
+                "authentic Red River repeated dry road source");
+            let tiles=runtime.runtime_file("gfx/tilesets/mn_prairie_headwaters.2bpp").context("authentic Red River trail pixels")?;
+            ensure!(tiles.get(6*16..7*16)==Some(&[0,0,0x41,0,8,0,0,0,0x80,0,1,0,0,0,0x40,0]),
+                "exact six-fleck Red River trail preimage");
+        }
+        let mut floor=Vec::new();let mut protected=Vec::new();let mut red_river_core=Vec::new();
         for y in 0..h*4 {for x in 0..w*4 {
             let block=original[y/4*w+x/4];let glyph=layout[block as usize*16+y%4*4+x%4];
             let role=bank.collision[&format!("{block:02x}")][y%4/2*2+x%4/2].as_str();let pos=(x as u32*8,y as u32*8);
             if donors.contains(&glyph) && role=="FLOOR" {floor.push(pos);}
             if donors.contains(&glyph) && role!="FLOOR" {protected.push(pos);}
+            if name=="MnR16C00R00" && block==1 && glyph==6 && role=="FLOOR" {red_river_core.push(pos);}
         }}
         ensure!(floor.len()>100,"actual native path {name}");
         let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
@@ -3060,6 +3071,13 @@ fn native_packed_winter_trails_keep_real_paths_and_distinct_geographic_snow() ->
             if let Some(path)=env::var_os("NORTHSTAR_PACKED_TRAIL_PROOF_DIR") {let path=PathBuf::from(path);fs::create_dir_all(&path)?;write_png(&path.join(format!("{name}-{phase}.png")),pixels.clone())?;}
             if frozen {ensure!(painted>40 && variants.len()>20,"native path stayed repeated {name}");ensure!(leakage<4,"packed path crossed native traversal role");}
             else {ensure!(painted<8,"clear season received winter path {name}");}
+            if name=="MnR16C00R00" {
+                ensure!(red_river_core.len()>100,"authentic Red River road interior absent");
+                let core=red_river_core.iter().filter(|&&(x,y)|is_packed(&patch(x,y))).count();
+                eprintln!("{name} {phase}: exact Red River repeated road packed {core}/{}",red_river_core.len());
+                if frozen {ensure!(core>40,"authentic Red River road core stayed flat");}
+                else {ensure!(core<8,"Red River road received winter ink in warm season");}
+            }
             if name=="MnR02C00R00" {
                 // Read the real road's 8px interior at (38,24), and the
                 // north-facing 16px dust lip at (36,24) against native
