@@ -31,6 +31,19 @@ test('release plan requires a newer version, safe slugs and current hashes', () 
   ]) assert.throws(() => validateRelease({ ...release, desktop: { ...release.desktop, ...change } }));
 });
 
+test('a Linux release can retain a dual-view Mac and an older Windows manifest', () => {
+  const plan = structuredClone(release);
+  const { previousVersion } = plan.desktop;
+  const pins = { rendererSha256: sha('renderer'), manifestSha256: sha('manifest') };
+  plan.desktop.retained = {
+    macos: { ...pins, version: previousVersion, views: ['2d', '3d'] },
+    windows: { ...pins, version: previousVersion - 1 },
+  };
+  validateRelease(plan);
+  plan.desktop.retained.macos.version = plan.desktop.version;
+  assert.throws(() => validateRelease(plan), /newer than the parent/);
+});
+
 async function writePackages(directory, edition) {
   await mkdir(directory, { recursive: true });
   const checksums = [];

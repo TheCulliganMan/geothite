@@ -3,6 +3,7 @@
 import argparse
 import json
 import mmap
+import os
 from pathlib import Path
 import re
 import shutil
@@ -35,7 +36,33 @@ INSTALLERS = {
 
 
 def openssl(*args):
-    return subprocess.check_output(["openssl", *args])
+    executable = shutil.which("openssl")
+    if not executable and os.name == "nt":
+        executable = Path(os.environ["ProgramFiles"]) / "Git/usr/bin/openssl.exe"
+    return subprocess.check_output([executable or "openssl", *args])
+
+
+def read_manifest(data, platform):
+    """Authenticate installer and file identities before retaining a platform."""
+    if not 64 < len(data) <= 4096:
+        raise ValueError(f"Invalid {platform} manifest length")
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        (root / "key").write_bytes(bytes.fromhex("302a300506032b6570032100") + PUBLIC)
+        (root / "signature").write_bytes(data[:64])
+        (root / "body").write_bytes(data[64:])
+        openssl("pkeyutl", "-verify", "-rawin", "-pubin", "-keyform", "DER",
+                "-inkey", root / "key", "-sigfile", root / "signature", "-in", root / "body")
+    item = json.loads(data[64:])
+    if (item.get("platform") != platform or type(item.get("version")) is not int
+            or not 1_000_000_000 <= item["version"] < 10_000_000_000
+            or not isinstance(item.get("files"), list) or len(item["files"]) != len(FILES[platform])
+            or item.get("views") not in (None, ["2d", "3d"])
+            or not all(isinstance(h, str) and re.fullmatch("[a-f0-9]{64}", h)
+                       for h in [*item["files"], item.get("installer"), item.get("rendererSha256"),
+                                 item.get("hosted")])):
+        raise ValueError(f"Malformed {platform} release")
+    return item
 
 
 def mac_slices(data):
@@ -111,6 +138,9 @@ def stage_release(source, destination, staging, version, platforms=FILES):
         if platform == "macos" and (source / "update").exists():
             root = source / "update"
             verify_mac_update(source, version)
+        if platform == "linux" and (source / "linux-update").exists():
+            root = source / "linux-update"
+            verify_linux_update(source, version)
         hashes = []
         for name in names:
             file = root / name
@@ -160,36 +190,60 @@ def verify_mac_update(source, version):
                     raise ValueError("Mac launcher is missing a verified package or resource digest")
 
 
-def publish(source, destination, key, version, installers, *, mac_only=False):
+def verify_linux_update(source, version):
+    """For an oversized ELF, bind the small launcher to the installer and game."""
+    root = source / "linux-update"
+    package = source / INSTALLERS["linux"]
+    check_client(source / "Northstar", "linux", version)
+    launcher = (root / "Northstar").read_bytes()
+    if not linux_executable(launcher):
+        raise ValueError("Expected a native Linux update launcher")
+    for file in (package, source / "Northstar", source / PACK):
+        if sha256(file).encode("ascii") not in launcher:
+            raise ValueError("Linux launcher does not match the installer or game")
+
+
+def publish(source, destination, key, version, installers, *, platforms=None, mac_only=False, plan=None):
+    if mac_only:
+        platforms = ["macos"]
+    if platforms is None:
+        platforms = list(INSTALLERS)
+    if not platforms or len(set(platforms)) != len(platforms) or not set(platforms) <= INSTALLERS.keys():
+        raise ValueError("Select each requested desktop platform once")
+    release_plan = RELEASE if plan is None else plan["desktop"]
+    if plan is not None and (release_plan["raw"] != SAVE_COMPATIBLE_PACK or
+                             any(plan[k] != PLAN[k] for k in ("rendererSha256", "hosted", "raw"))):
+        raise ValueError("Native handoff cannot change the website or pack identity")
     if not 1_000_000_000 <= version < 10_000_000_000:
         raise ValueError("Use the ten-digit NORTHSTAR_RELEASE compiled into the game")
-    if version != RELEASE["version"] or version <= RELEASE["previousVersion"]:
+    if version != release_plan["version"] or version <= release_plan["previousVersion"]:
         raise ValueError("NORTHSTAR_RELEASE must match the new release and advance the previous version")
-    if RELEASE.get("views") != ["2d", "3d"]:
+    if release_plan.get("views") != ["2d", "3d"]:
         raise ValueError('Set desktop.views to ["2d", "3d"] in the new Northstar release plan before signing')
     public = openssl("pkey", "-in", key, "-pubout", "-outform", "DER")
     if public[-32:] != PUBLIC:
         raise ValueError("Key does not match the installed Northstar clients")
     app = source / "Northstar.app"
     actual = {p.relative_to(source).as_posix() for p in app.rglob("*") if p.is_file() or p.is_symlink()}
-    if actual != set(FILES["macos"]):
+    if "macos" in platforms and actual != set(FILES["macos"]):
         raise ValueError("Mac signature must cover exactly the shipped app resources")
     # Bind the exact installer downloads to the same release as automatic
     # updates. Existing clients ignore the extra signed JSON field.
     sums = (installers / "SHA256SUMS.txt").read_text().splitlines()
     hashes = {}
-    platforms = ["macos"] if mac_only else list(INSTALLERS)
     for platform in platforms:
         name = INSTALLERS[platform]
         file = installers / name
-        limit = (3 << 30) if platform == "macos" else (512 << 20)
+        limit = (3 << 30) if platform in ("macos", "linux") else (512 << 20)
         if file.is_symlink() or not file.is_file() or not 0 < file.stat().st_size <= limit:
             raise ValueError(f"Invalid installer: {name}")
         hashes[platform] = sha256(file)
         if sums.count(f"{hashes[platform]}  {name}") != 1:
             raise ValueError(f"Installer checksum mismatch: {name}")
-    if len(sums) != len(platforms) or hashes["macos"] != sha256(source / INSTALLERS["macos"]):
+    if len(sums) != len(platforms) or ("macos" in hashes and hashes["macos"] != sha256(source / INSTALLERS["macos"])):
         raise ValueError("Unmatched installer set")
+    if "linux" in hashes and (source / "linux-update").exists() and hashes["linux"] != sha256(source / INSTALLERS["linux"]):
+        raise ValueError("Linux launcher installer mismatch")
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination) as tmp:
         staging = Path(tmp)
@@ -199,7 +253,7 @@ def publish(source, destination, key, version, installers, *, mac_only=False):
             # Older clients ignore the website fields. Production staging requires
             # them on every platform before it can promote the browser bundle.
             release["rendererSha256"] = PLAN["rendererSha256"]
-            release["views"] = RELEASE["views"]
+            release["views"] = release_plan["views"]
             release["hosted"] = PLAN["hosted"]
             release["installer"] = hashes[platform]
             body = staging / (platform + ".signed")
@@ -223,6 +277,9 @@ if __name__ == "__main__":
     parser.add_argument("key", type=Path)
     parser.add_argument("version", type=int)
     parser.add_argument("--installers", required=True, type=Path)
-    parser.add_argument("--mac-only", action="store_true", help="Sign only the Mac installer and update")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--mac-only", action="store_true", help="Sign only the Mac installer and update")
+    selection.add_argument("--platform", choices=INSTALLERS, action="append", help="Repeat for a subset of platforms")
     args = parser.parse_args()
-    publish(args.source, args.destination, args.key, args.version, args.installers, mac_only=args.mac_only)
+    publish(args.source, args.destination, args.key, args.version, args.installers,
+            platforms=args.platform, mac_only=args.mac_only)

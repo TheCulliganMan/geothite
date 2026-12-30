@@ -79,6 +79,27 @@ class SigningTests(unittest.TestCase):
     def publish(self):
         updates.publish(self.source, self.destination, self.key, VERSION, self.installers)
 
+    def test_linux_only_preserves_unrequested_platforms(self):
+        installer = self.installers / updates.INSTALLERS["linux"]
+        (self.installers / "SHA256SUMS.txt").write_text(f"{updates.sha256(installer)}  {installer.name}\n")
+        for platform in ("windows", "macos"):
+            (self.installers / updates.INSTALLERS[platform]).unlink()
+            (self.source / updates.FILES[platform][0]).unlink()
+        updates.publish(self.source, self.destination, self.key, VERSION, self.installers, platforms=["linux"])
+        data = (self.destination / "linux.signed").read_bytes()
+        self.assertEqual(updates.read_manifest(data, "linux")["installer"], updates.sha256(installer))
+        with self.assertRaisesRegex(ValueError, "Malformed"):
+            updates.read_manifest(data, "windows")
+        for platform in ("windows", "macos"):
+            self.assertEqual((self.destination / (platform + ".signed")).read_bytes(), b"previous")
+
+    def test_corrupted_parent_cannot_supply_a_retained_installer(self):
+        self.publish()
+        data = bytearray((self.destination / "macos.signed").read_bytes())
+        data[0] ^= 1
+        with self.assertRaises(updates.subprocess.CalledProcessError):
+            updates.read_manifest(data, "macos")
+
     def test_signatures_cover_same_version_and_verified_platform_files(self):
         self.publish()
         self.publish()  # Exercise verified reuse of content-addressed files.

@@ -1,10 +1,12 @@
 #!/bin/bash
-# Linux release host with NSIS and GNU tar.
+# GNU tar on Linux. Only the three-platform assembly also needs NSIS.
 # Both views ship in one executable per platform, including the signed Mac app.
 set -euo pipefail
 input=$(realpath "${1:?standalone builds}")
 out=$(realpath -m "${2:?installer output directory}")
 version=${3:?ten-digit NORTHSTAR_RELEASE}
+mode=${4:-all}
+[[ $mode == all || $mode == --linux-only ]] || { echo 'Expected --linux-only or no mode' >&2; exit 1; }
 [[ $version =~ ^[1-9][0-9]{9}$ ]] || { echo 'Expected a ten-digit NORTHSTAR_RELEASE' >&2; exit 1; }
 (cd "$input"; sha256sum --check --strict SHA256SUMS.txt)
 mkdir -p "$out"
@@ -12,9 +14,11 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
 mkdir Geothite
-cp "$input"/{core-modular.crystalpack,LICENSE,geothite.ico,geothite.png,Northstar.exe,Northstar} Geothite/
-cp "$input/Northstar-macOS.pkg" .
-cat > setup.nsi <<'EOF'
+cp "$input"/{core-modular.crystalpack,LICENSE,geothite.png,Northstar} Geothite/
+if [[ $mode == all ]]; then
+    cp "$input"/{geothite.ico,Northstar.exe} Geothite/
+    cp "$input/Northstar-macOS.pkg" .
+    cat > setup.nsi <<'EOF'
 Unicode true
 RequestExecutionLevel user
 Name "Northstar"
@@ -53,7 +57,14 @@ Section "Uninstall"
   DeleteRegKey HKCU "${KEY}"
 SectionEnd
 EOF
-makensis -DVERSION="$version" setup.nsi
+    makensis -DVERSION="$version" setup.nsi
+fi
+# An oversized executable uses a signed launcher that pins the original .run.
+# Rebuilding its tar payload would invalidate that pin.
+if [[ $mode == all && -d "$input/linux-update" ]]; then
+    cp "$input/Northstar-Linux-x86_64.run" .
+    chmod +x Northstar-Linux-x86_64.run
+else
 # A user-local self-extractor also works on SteamOS with a read-only system.
 tar czf payload.tgz -C Geothite Northstar core-modular.crystalpack LICENSE geothite.png
 cat > Northstar-Linux-x86_64.run <<'EOF'
@@ -160,5 +171,8 @@ __PAYLOAD__
 EOF
 cat payload.tgz >> Northstar-Linux-x86_64.run
 chmod +x Northstar-Linux-x86_64.run
-sha256sum Northstar-Linux-x86_64.run Northstar-macOS.pkg Northstar-Windows.exe > SHA256SUMS.txt
+fi
+outputs=(Northstar-Linux-x86_64.run)
+if [[ $mode == all ]]; then outputs+=(Northstar-macOS.pkg Northstar-Windows.exe); fi
+sha256sum "${outputs[@]}" > SHA256SUMS.txt
 cp Northstar-* SHA256SUMS.txt "$out/"

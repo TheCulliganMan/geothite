@@ -30,6 +30,30 @@ web-package component="renderer":
 web-repack artifact component="renderer":
     {{python}} -B tools/web_build.py package '{{component}}' --from-artifact '{{artifact}}'
 
+# Install the isolated QEMU toolchain on the configured Docker server.
+release-setup:
+    {{python}} -B tools/native_release.py setup
+
+# Build the Linux installer and universal Mac DMG, PKG and update launcher.
+release:
+    {{python}} -B tools/native_release.py both
+
+# Build the Linux / Steam Deck .run only, under KVM.
+release-linux:
+    {{python}} -B tools/native_release.py linux
+
+# Cross-compile the universal app, DMG, PKG and updater on the Linux builder.
+release-mac:
+    {{python}} -B tools/native_release.py macos
+
+# Make a drag-install DMG from the current authenticated Mac installer.
+release-dmg:
+    {{python}} -B tools/native_release.py dmg
+
+# Sign the requested candidate locally and stage its private server handoff.
+release-stage platform:
+    {{python}} -B tools/native_release.py stage {{quote(platform)}}
+
 # Build, validate and install the native desktop app. Preserves saves.
 desktop pack="content-packs/core-modular.crystalpack":
     {{if os() == "windows" { "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/build-desktop.ps1 -Action Install -Pack" } else { "python3 tools/desktop.py install --pack" }}} '{{pack}}'

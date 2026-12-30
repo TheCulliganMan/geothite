@@ -102,58 +102,24 @@ and embeds those PNGs alongside individually compressed rigs and furniture. The 
 demand. The game pack, save slot and signed update file list stay the same
 when players switch views. Reserve `desktop-2d` for isolated 2D profiling.
 
-Before compiling the desktop clients, increase the ten-digit `desktop.version`
-in [the release plan](../tools/northstar-release.json) and set
-`desktop.views` to `["2d", "3d"]`. Use that version when building and signing the requested platforms. Never reuse a number for a different file set. Each signed
-manifest must match the plan. For unchanged platforms, pin their current versions, renderer digests and
-signed manifest digests in `desktop.retained`. Keep only one installer per platform.
+Build the requested clients from the local commit on the
+[Docker and QEMU release server](native-releases.md). Run `just release-linux`
+for Linux and Steam Deck, `just release-mac` for the universal DMG and PKG,
+or `just release` for both. To repackage the current authenticated Mac
+installer without rebuilding, run `just release-dmg`.
 
-```sh
-git lfs pull --include='assets/open-models/**'
-export NORTHSTAR_RELEASE="$(node -p 'require("./tools/northstar-release.json").desktop.version')"
-cargo desktop --release
-```
+Use `just release-stage linux`, `just release-stage macos` or
+`just release-stage both` on the signing PC. The managed build advances
+the ten-digit desktop release number and uses both views. Staging pins
+the unchanged platforms in `desktop.retained` and writes the new checksum
+digest into the private release plan. It preserves the external game pack
+and save slot. Keep the current feeds and downloads live until the guarded
+rollout. A new pack needs a separate, verified save migration.
 
-Run [the native workflow](../.github/workflows/northstar-native.yml)
-with the requested platform, `desktop.version` and
-`desktop.raw` from [the release plan](../tools/northstar-release.json) as
-the release number and `pack_sha256`. Choose `linux` for just the Linux client
-or `macos` for both Mac architectures. Use the authenticated desktop update
-blob at `/downloads/updates/<desktop.raw>`. The raw web input stays private.
-
-Desktop release `2026121602` keeps the pack from `2026121501`. The Linux
-job checks that a checkpoint with a party, badge and pending sound resumes
-from its existing slot with its backup intact. Use the signed desktop pack
-and a fresh fixture directory for a local release check.
-
-```sh
-export CRYSTAL_POLISH_TARGET="$INPUT/core-modular.crystalpack"
-export NORTHSTAR_UPGRADE_FIXTURES="$(mktemp -d)/checkpoint"
-CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864 cargo test --locked -p crystal-runtime \
-  --test harbor_saves desktop_code_update_keeps_the_existing_slot -- --ignored --exact
-```
-
-The native workflow also builds both Mac architectures and the x86-64 Linux
-client used on Steam Deck. Download the `x86_64-unknown-linux-gnu` artifact
-and restore its executable bit with `chmod +x "$INPUT/Northstar"`.
-Run **Northstar Mac installer** with a successful `desktop` or `macos` run ID
-from main, the same pack digest and the same desktop version. Packaging uses
-that run's source revision and requires the dispatch revision to have the same
-desktop release plan. It checks the universal executable and
-installs the PKG on an isolated Mac.
-To test the published package, leave the run ID empty and supply its digest.
-
-For a Mac-only rollout, keep the universal app, PKG and update launcher
-together temporarily. Verify the package and both architectures, then create
-a single entry for the PKG in `SHA256SUMS.txt` and sign with
-`tools/northstar-updates.py --mac-only`. Merge that entry into the current
-public checksum list. Publish the new Mac feed and referenced blobs with the
-PKG. Keep other platforms at their current versions. After verification,
-remove the temporary job artifacts and local staging directory.
-
-For a requested full desktop release, prepare a private build directory `INPUT` with Northstar.exe, Northstar
-(Linux x86-64), Northstar.app and Northstar-macOS.pkg from the Mac job,
-core-modular.crystalpack, LICENSE, geothite.ico and geothite.png. Use
+For a release that also replaces Windows, prepare a private build directory `INPUT` with Northstar.exe, Northstar
+(Linux x86-64), Northstar.app, Northstar-macOS.pkg and the update/ directory from the Mac job,
+core-modular.crystalpack, LICENSE, geothite.ico and geothite.png. Include
+the Linux job's linux-update/ directory and matching installer if present. Use
 `tools/desktop.py`'s windows_icon and icon functions for the desktop icons.
 Verify the native clients with `--check-installation` and isolate their
 save directories. This command checks the embedded artwork in the installed

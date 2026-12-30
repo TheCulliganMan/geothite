@@ -9,10 +9,18 @@ Keep the [terminal clients](tui.md) and Flygon in separate local
 environments. Remove any legacy mounts over the site or its downloads when
 switching to this image.
 
+## Native builds
+
+Use the [server release commands](native-releases.md) to build Northstar
+from local Git objects, sign the requested feeds on the signing PC and
+prepare the private server candidate. The live service stays up throughout.
+Use the staged plan and complete downloads directory together for the
+[guarded rollout](#start-or-update-the-server).
+
 ## Browser-only updates
 
 Use the smallest build that contains the changed code. The
-[Northstar workflow](../.github/workflows/northstar-native.yml) takes the web
+[optional browser workflow](../.github/workflows/northstar-native.yml) takes the web
 `version` and `raw` digest from the [release plan](../tools/northstar-release.json)
 for browser targets. Its default is `browser`.
 
