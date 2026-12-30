@@ -57,7 +57,12 @@ pub(super) fn append(
     }
     mesh.coverage_fade_ranges.push(start..mesh.solid.positions.len());
     paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
-    super::plinth_covered(mesh, g, rect, home, snow);
+    if home {
+        let tile = address.map(|cell| cell as i32 / 2);
+        super::yards::lawn(mesh, g, rect, ("MnWinona", tile, door), snow);
+    } else {
+        super::plinth(mesh, g, rect);
+    }
     mark_authored_rect(mesh, g, rect, label);
     true
 }

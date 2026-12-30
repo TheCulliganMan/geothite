@@ -6,14 +6,18 @@
   "content": "43246225b99a6666435f6ed0a974a85b042e2f0a1747be0ee279864f89f4ad72",
   "previousVersion": 2026122603,
   "desktop": {
-    "version": 2026122801,
+    "version": 2026123001,
     "raw": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
-    "checksums": "f1dc955fefc29feb994c4042bbda5287ef9fd03b33f25d970d8753a1d399c1ea",
-    "previousVersion": 2026122603,
-    "previousWindowsClient": "4141bbc2aa5a72e50e0ffbce8f17ae73899be0ce39310fb335dc7208555016e4",
+    "checksums": null,
+    "previousVersion": 2026122801,
+    "previousWindowsClient": "295e078d6d400b202e18c14e77a6cfcfbd18f6e80569d46a06a6002e1c105bf4",
     "previousPack": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
-    "previousRelease": "northstar-quality-2d-2026122603-16b31c9a",
-    "previousChecksums": "c1e6ccfa2ab6f15066251ddc4405cfcb3aa26c25859b57fcbf5055b55d5b4014"
+    "previousRelease": "northstar-quality-2d-2026122801-3e84e4b1",
+    "previousChecksums": "f1dc955fefc29feb994c4042bbda5287ef9fd03b33f25d970d8753a1d399c1ea",
+    "views": [
+      "2d",
+      "3d"
+    ]
   },
-  "rendererSha256": "29f119b45e17e7e35ae1ab31f287534ca075ba64338bde4e0a8d538950375390"
+  "rendererSha256": "b965fcb170167d1bc960f30d122c5db0e74c04dce46a4491146bd1c9f5dadc72"
 }

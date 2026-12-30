@@ -2346,7 +2346,7 @@ pub(super) fn regional_lawn_vertex(map: &str, ground: Option<bool>, local: [f32;
 }
 
 /// Sample an already resolved lawn in map-local source cells.
-pub(super) fn lawn_vertex(palette: Option<Palette>, local: [f32; 2]) -> [f32; 4] {
+fn lawn_vertex(palette: Option<Palette>, local: [f32; 2]) -> [f32; 4] {
     let [x, z] = palette.map_or(local, |p| p.coordinates(local));
     let broad = meadow_noise(x / 5., z / 5.);
     let fine = meadow_noise(x / 1.7, z / 1.7);

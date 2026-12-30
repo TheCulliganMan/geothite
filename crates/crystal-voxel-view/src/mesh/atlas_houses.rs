@@ -19,6 +19,8 @@ mod joinery;
 mod mankato;
 #[path = "atlas_winona.rs"]
 mod winona;
+#[path = "atlas_yards.rs"]
+mod yards;
 #[path = "atlas_tulips.rs"]
 mod tulips;
 pub(super) use tulips::tree_border;
@@ -482,7 +484,11 @@ impl Lot<'_> {
                 doorway: Vec2::new(x, z),
             });
         }
-        plinth_covered(mesh, g, self.rect, asset != Asset::Store, snow);
+        if asset == Asset::Store {
+            plinth(mesh, g, self.rect);
+        } else {
+            yards::lawn(mesh, g, self.rect, (town, address, entrance), snow);
+        }
         super::mark_authored_rect(mesh, g, self.rect, label);
         true
     }
@@ -649,13 +655,11 @@ impl Lot<'_> {
             );
         }
         paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
-        plinth_covered(
-            mesh,
-            g,
-            self.rect,
-            matches!(model.key, "cottage" | "boathouse"),
-            snow,
-        );
+        if matches!(model.key, "cottage" | "boathouse") {
+            yards::lawn(mesh, g, self.rect, (town, address, door), snow);
+        } else {
+            plinth(mesh, g, self.rect);
+        }
         super::mark_authored_rect(mesh, g, self.rect, label);
         true
     }
@@ -773,6 +777,7 @@ pub(super) fn cabin_lawn(
     mesh: &mut TerrainMeshData,
     grid: &GridGeometry,
     rect: [usize; 4],
+    street: (&str, [i32; 2], usize),
     snow: bool,
 ) {
     let [left, top, width, depth] = rect;
@@ -788,77 +793,44 @@ pub(super) fn cabin_lawn(
         true,
         snow,
     );
-    plinth_covered(mesh, grid, rect, true, snow);
+    yards::lawn(mesh, grid, rect, street, snow);
 }
 
-/// Cover the fallback source lawn even when the camera reveals a doorway.
-/// The base takes the same terrace offset as the house, but stays below the
-/// reveal group along with the surrounding street and terrain.
+/// Place the stone sill outside the cutaway, attached to its terrace.
 pub(super) fn plinth(
     mesh: &mut TerrainMeshData,
     grid: &GridGeometry,
-    rect: [usize; 4],
-    grass: bool,
-) {
-    plinth_covered(mesh,grid,rect,grass,false);
-}
-
-// The authenticated lot's lawn is an exposed ground surface, including
-// when the building cutaway opens. In live snow the same climate that coats
-// its roof must also coat this plinth. Preserve stone detailing, bounds,
-// sill elevation and all native footing; no material change in clear weather.
-fn plinth_covered(
-    mesh:&mut TerrainMeshData,grid:&GridGeometry,
-    [left,top,width,depth]:[usize;4],grass:bool,snow:bool,
+    [left, top, width, depth]: [usize; 4],
 ) {
     let (west, _, north, _) = grid.bounds(left, top);
     let (_, east, _, south) = grid.bounds(left + width - 1, top + depth - 1);
     let (u, v) = (grid.tile_width, grid.tile_height);
-    let lawn = if snow {[0.74,0.82,0.885]} else {[0.273, 0.346, 0.117]};
-    let mortar = [0.35, 0.248, 0.183];
     modeled_interiors::architecture_box(
         &mut mesh.solid,
         [west, east, 0., 0.045 * v, north, south],
-        if grass { lawn } else { mortar },
+        [0.35, 0.248, 0.183],
     );
     let stone = [
         [0.548, 0.389, 0.256],
         [0.498, 0.357, 0.234],
         [0.523, 0.375, 0.251],
     ];
-    #[expect(
-        clippy::approx_constant,
-        reason = "the green channel is a paint sample"
-    )]
-    let edging = if snow {[[0.68,0.77,0.84],[0.72,0.80,0.865],[0.77,0.84,0.90]]} else {[
-        [0.218, 0.281, 0.097],
-        [0.239, 0.308, 0.11],
-        [0.245, 0.318, 0.115],
-    ]};
     for row in 0..depth {
         let z = north + row as f32 * v;
         let mut col = 0;
         while col < width {
-            let span = if row % 2 == 0 && col == 0 {
-                1
-            } else {
-                2.min(width - col)
-            };
+            let span = if row % 2 == 0 && col == 0 { 1 } else { 2.min(width - col) };
             let x = west + col as f32 * u;
-            if !grass || row == 0 || col == 0 || col + span == width {
-                let palette = if grass { edging } else { stone };
-                let gap = if grass { 0. } else { 0.012 };
-                let (a, b) = (x + gap * u, x + (span as f32 - gap) * u);
-                let (n, s) = (z + gap * v, z + (1. - gap) * v);
-                let y = 0.062 * v;
-                let [r, g, b_tone] = palette[(col + row * 2) % 3];
-                super::append_solid_quad(
-                    &mut mesh.solid,
-                    [[a, y, n], [a, y, s], [b, y, s], [b, y, n]],
-                    [0., 1., 0.],
-                    [r, g, b_tone, 1.],
-                );
-            }
+            let (a, b) = (x + 0.012 * u, x + (span as f32 - 0.012) * u);
+            let (n, s) = (z + 0.012 * v, z + 0.988 * v);
+            let y = 0.062 * v;
+            let [r, g, b_tone] = stone[(col + row * 2) % 3];
+            super::append_solid_quad(
+                &mut mesh.solid,
+                [[a, y, n], [a, y, s], [b, y, s], [b, y, n]],
+                [0., 1., 0.],
+                [r, g, b_tone, 1.],
+            );
             col += span;
         }
     }
@@ -877,8 +849,9 @@ mod tests {
     fn exposed_grass_plinth_coating_preserves_exact_footing_and_geometry() {
         let grid=GridGeometry{width:8,height:8,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
         let mut warm=TerrainMeshData::default();let mut cold=TerrainMeshData::default();
-        plinth_covered(&mut warm,&grid,[0,2,8,6],true,false);
-        plinth_covered(&mut cold,&grid,[0,2,8,6],true,true);
+        let street = ("MnGrandMarais", [9, 15], 3);
+        yards::lawn(&mut warm, &grid, [0, 2, 8, 6], street, false);
+        yards::lawn(&mut cold, &grid, [0, 2, 8, 6], street, true);
         assert_eq!(warm.solid.positions,cold.solid.positions);assert_eq!(warm.solid.indices,cold.solid.indices);
         assert_eq!(warm.solid.normals,cold.solid.normals);
         assert!(warm.solid.colors.iter().any(|c|c[1]>c[0]&&c[2]<0.2));

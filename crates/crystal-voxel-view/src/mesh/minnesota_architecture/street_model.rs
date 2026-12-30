@@ -342,7 +342,7 @@ pub(super) fn append(
         model.fire(mesh, anchor, scale, Vec2::new(x, z), snow);
     } else if let Some(model) = home {
         model.fire(mesh, anchor, scale, Vec2::new(x, z), snow);
-        crate::mesh::atlas_houses::cabin_lawn(mesh, grid, rect, snow);
+        crate::mesh::atlas_houses::cabin_lawn(mesh, grid, rect, (town, door, site.door + 1), snow);
     }
     mark_authored_rect(mesh, grid, rect, "northstar/street-front");
     true

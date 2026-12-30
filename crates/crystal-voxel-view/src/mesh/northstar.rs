@@ -303,7 +303,7 @@ pub(super) fn append_landmark(
     if dwellings::landmark(mesh, g, owner, threshold, p, Vec2::new(x, z), skyline_snow) {
         mesh.coverage_fade_ranges.push(solid..mesh.solid.positions.len());
         paintings.link_reveal(mesh, solid, paint, Vec2::new(x, z));
-        super::atlas_houses::cabin_lawn(mesh, g, rect, skyline_snow);
+        super::atlas_houses::cabin_lawn(mesh, g, rect, (owner, threshold, door), skyline_snow);
         super::mark_authored_rect(mesh, g, rect, label);
         return true;
     }
@@ -335,7 +335,7 @@ pub(super) fn append_landmark(
     super::minnesota_skyline::append(&mut mesh.solid, owner, threshold, ridge, g.tile_height);
     paintings.link_reveal(mesh, solid, paint, Vec2::new(x, z));
     if label == "northstar/glacier-station" {
-        super::atlas_houses::plinth(mesh, g, rect, false);
+        super::atlas_houses::plinth(mesh, g, rect);
     }
     super::mark_authored_rect(mesh, g, rect, label);
     true
