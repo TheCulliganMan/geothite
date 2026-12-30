@@ -58,6 +58,8 @@ async function fixture(t) {
     rendererSha256: sha("const path = 'crystal-bevy_bg.wasm';\ntest bytes for crystal-bevy"),
     desktop: { ...release.desktop, raw: sha('raw'), previousPack: sha('previous'), previousChecksums, checksums },
   };
+  // These fixtures sign a fresh set on all platforms.
+  delete plan.desktop.retained;
   await writeFile(join(updates, plan.desktop.previousPack), 'previous');
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   const signed = item => {

@@ -58,6 +58,12 @@ export function validateRelease(plan) {
   if (plan.desktop.views !== undefined) {
     assert.deepEqual(plan.desktop.views, ['2d', '3d'], 'Invalid desktop renderer list');
   }
+  for (const [platform, retained] of Object.entries(plan.desktop.retained ?? {})) {
+    assert.ok(platform === 'windows' || platform === 'linux');
+    assert.equal(retained.version, plan.desktop.previousVersion);
+    assert.match(retained.rendererSha256, digest);
+    assert.match(retained.manifestSha256, digest);
+  }
   assert.equal(plan.raw, plan.desktop.raw, 'Browser and desktop must use the same source pack');
   assert.notEqual(plan.raw, plan.hosted, 'Source and hosted archives must be distinct');
 }
@@ -65,8 +71,12 @@ export function validateRelease(plan) {
 validateRelease(release);
 
 // Both staging and promotion compare this plan with all three signed manifests.
+export function desktopPlan(platform) {
+  return desktop.retained?.[platform] ?? desktop;
+}
+
 export function desktopHas3d() {
-  return desktop.views?.includes('3d') ?? false;
+  return Object.keys(installers).every(platform => desktopPlan(platform).views?.includes('3d'));
 }
 
 export function readUpdate(bytes, platform) {
@@ -77,12 +87,14 @@ export function readUpdate(bytes, platform) {
   }
   const update = JSON.parse(body);
   assert.equal(update.platform, platform, name);
-  assert.equal(update.version, desktop.version, 'Wrong desktop version in ' + name);
-  assert.deepEqual(update.views, desktop.views, 'Wrong desktop views in ' + name);
+  const plan = desktopPlan(platform);
+  if (plan !== desktop) assert.equal(sha(bytes), plan.manifestSha256, 'Changed retained update ' + name);
+  assert.equal(update.version, plan.version, 'Wrong desktop version in ' + name);
+  assert.deepEqual(update.views, plan.views, 'Wrong desktop views in ' + name);
   assert.ok(Array.isArray(update.files) && update.files.length === (platform === 'macos' ? 5 : 2), name);
   for (const hash of update.files) assert.match(hash, digest);
   assert.equal(update.files[1], desktop.raw, 'Wrong game pack in ' + name);
-  assert.equal(update.rendererSha256, release.rendererSha256, 'Unpaired browser renderer in ' + name);
+  assert.equal(update.rendererSha256, plan.rendererSha256 ?? release.rendererSha256, 'Unpaired browser renderer in ' + name);
   assert.equal(update.hosted, release.hosted, 'Unpaired hosted pack in ' + name);
   assert.match(update.installer, digest);
   return update;
@@ -313,8 +325,8 @@ export async function checkSite(root, record) {
   assert.doesNotMatch(home, /href="#play\/tui"|id="open-menu" hidden/);
   assert.equal(home.includes('class="download-views"'), desktopHas3d(),
     'Downloads must describe the signed desktop views');
-  for (const name of Object.values(installers)) {
-    const link = 'href="/downloads/' + name + '?v=' + desktop.version + '"';
+  for (const [platform, name] of Object.entries(installers)) {
+    const link = 'href="/downloads/' + name + '?v=' + desktopPlan(platform).version + '"';
     assert.ok(home.includes(link), 'Missing versioned installer link for ' + name);
   }
   assert.match(player, /<html\b[^>]*\bdata-northstar-release\b/);

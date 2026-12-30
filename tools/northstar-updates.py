@@ -101,14 +101,19 @@ def check_client(path, platform, version):
                 raise ValueError(f"{platform} client must include both views and their artwork")
 
 
-def stage_release(source, destination, staging, version):
+def stage_release(source, destination, staging, version, platforms=FILES):
     """Check all platforms and their content-addressed copies before signing any."""
     releases = {}
     blobs = {}
-    for platform, names in FILES.items():
+    for platform in platforms:
+        names = FILES[platform]
+        root = source
+        if platform == "macos" and (source / "update").exists():
+            root = source / "update"
+            verify_mac_update(source, version)
         hashes = []
         for name in names:
-            file = source / name
+            file = root / name
             if not file.is_file() or file.is_symlink() or not 0 < file.stat().st_size <= 512 << 20:
                 raise ValueError(f"Invalid release input: {name}")
             digest = sha256(file)
@@ -123,14 +128,39 @@ def stage_release(source, destination, staging, version):
                     raise ValueError(f"Update blob failed verification: {name}")
                 blobs[digest] = blob
             hashes.append(digest)
-        check_client(blobs[hashes[0]], platform, version)
+        if root == source:
+            check_client(blobs[hashes[0]], platform, version)
         if hashes[1] != SAVE_COMPATIBLE_PACK:
             raise ValueError("New save identity requires a verified migration before publishing")
         releases[platform] = dict(version=version, platform=platform, files=hashes)
     return releases
 
 
-def publish(source, destination, key, version, installers):
+def verify_mac_update(source, version):
+    """Bind both launcher architectures to the checked universal app and PKG."""
+    update = source / "update"
+    pins = json.loads((update / "pins.json").read_text())
+    package = source / INSTALLERS["macos"]
+    names = FILES["macos"]
+    check_client(source / names[0], "macos", version)
+    hashes = {name.removeprefix("Northstar.app/"): sha256(source / name) for name in names}
+    if pins != dict(packageHash=sha256(package), packageSize=package.stat().st_size,
+                    appHashes=hashes, releaseNumber=str(version)):
+        raise ValueError("Mac update does not match the packaged game")
+    if sha256(source / names[1]) != SAVE_COMPATIBLE_PACK:
+        raise ValueError("Wrong game pack inside Mac installer")
+    actual = {p.relative_to(update).as_posix() for p in (update / "Northstar.app").rglob("*")
+              if p.is_file() or p.is_symlink()}
+    if actual != set(names):
+        raise ValueError("Unexpected files in Mac update")
+    with (update / names[0]).open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        for start, end in mac_slices(data):
+            for value in [pins["packageHash"], *hashes.values()]:
+                if data.find(value.encode("ascii"), start, end) < 0:
+                    raise ValueError("Mac launcher is missing a verified package or resource digest")
+
+
+def publish(source, destination, key, version, installers, *, mac_only=False):
     if not 1_000_000_000 <= version < 10_000_000_000:
         raise ValueError("Use the ten-digit NORTHSTAR_RELEASE compiled into the game")
     if version != RELEASE["version"] or version <= RELEASE["previousVersion"]:
@@ -148,19 +178,22 @@ def publish(source, destination, key, version, installers):
     # updates. Existing clients ignore the extra signed JSON field.
     sums = (installers / "SHA256SUMS.txt").read_text().splitlines()
     hashes = {}
-    for platform, name in INSTALLERS.items():
+    platforms = ["macos"] if mac_only else list(INSTALLERS)
+    for platform in platforms:
+        name = INSTALLERS[platform]
         file = installers / name
-        if file.is_symlink() or not file.is_file() or not 0 < file.stat().st_size <= 512 << 20:
+        limit = (3 << 30) if platform == "macos" else (512 << 20)
+        if file.is_symlink() or not file.is_file() or not 0 < file.stat().st_size <= limit:
             raise ValueError(f"Invalid installer: {name}")
         hashes[platform] = sha256(file)
         if sums.count(f"{hashes[platform]}  {name}") != 1:
             raise ValueError(f"Installer checksum mismatch: {name}")
-    if len(sums) != len(INSTALLERS) or hashes["macos"] != sha256(source / INSTALLERS["macos"]):
+    if len(sums) != len(platforms) or hashes["macos"] != sha256(source / INSTALLERS["macos"]):
         raise ValueError("Unmatched installer set")
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination) as tmp:
         staging = Path(tmp)
-        releases = stage_release(source, destination, staging, version)
+        releases = stage_release(source, destination, staging, version, platforms)
         outputs = [(blob, destination / blob.name) for blob in staging.iterdir()]
         for platform, release in releases.items():
             # Older clients ignore the website fields. Production staging requires
@@ -190,5 +223,6 @@ if __name__ == "__main__":
     parser.add_argument("key", type=Path)
     parser.add_argument("version", type=int)
     parser.add_argument("--installers", required=True, type=Path)
+    parser.add_argument("--mac-only", action="store_true", help="Sign only the Mac installer and update")
     args = parser.parse_args()
-    publish(args.source, args.destination, args.key, args.version, args.installers)
+    publish(args.source, args.destination, args.key, args.version, args.installers, mac_only=args.mac_only)

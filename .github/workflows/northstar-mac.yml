@@ -260,13 +260,16 @@ jobs:
           test -f "$next/release.signed" || { tail -20 download.log; exit 1; }
           stop
           codesign --verify --strict "$next/Northstar.app"
-          diff -qr /Applications/Northstar.app "$next/Northstar.app"
+          package=$(shasum -a 256 dist/Northstar-macOS.pkg | cut -d' ' -f1)
+          active="$root/mac-releases/$package/Northstar.app"
+          if [[ ! -d "$active" ]]; then active="$next/Northstar.app"; fi
+          diff -qr /Applications/Northstar.app "$active"
           "$next/Northstar.app/Contents/MacOS/Northstar" --check-installation | grep -Fx "Northstar release: $VERSION"
           shasum -a 256 -c saves.sha256
           test "$(find "$root/saves" -type f | wc -l)" -eq 2
           launch relaunch
           for i in {1..60}; do
-            if lsof -a -p "$pid" -d txt -Fn | grep -Fx "n$next/Northstar.app/Contents/MacOS/Northstar" >/dev/null; then
+            if lsof -a -p "$pid" -d txt -Fn | grep -Fx "n$active/Contents/MacOS/Northstar" >/dev/null; then
               echo "Previous app launched signed update $VERSION"
               sleep 5
               kill -0 "$pid"
@@ -277,6 +280,18 @@ jobs:
           done
           tail -20 relaunch.log
           exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: inputs.native_run
+        with:
+          path: packaging
+          persist-credentials: false
+          sparse-checkout: tools
+      - name: Verify the signed-file-size compatible Mac update and offline relaunch
+        if: inputs.native_run
+        run: |
+          set -euo pipefail
+          release=$(jq -er '.desktop.version | tostring' tools/northstar-release.json)
+          python3 packaging/tools/package-northstar-mac-update.py "$RUNNER_TEMP/dist" "$release"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: inputs.native_run
         with:

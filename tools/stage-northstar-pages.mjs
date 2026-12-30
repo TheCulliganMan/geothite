@@ -65,14 +65,20 @@ if (!downloads.every(([, path]) => existsSync(join(output, path)))) {
 } else if (process.env.CRYSTAL_NORTHSTAR_RELEASE === '1') {
   // Edge caches can retain a prior installer for hours at the stable URL.
   // Use the signed release number for a fresh cache key on every platform.
-  const { release, desktopHas3d } = await import('./northstar-release.mjs');
+  const { desktopPlan, desktopHas3d, installers } = await import('./northstar-release.mjs');
   // Browser and desktop releases can move independently. Old signed
   // installers have no Graphics switch.
   if (!desktopHas3d()) {
     home = home.replace('Play offline · 2D &amp; 3D', 'Play offline')
       .replace(/\s*<p class="download-views">.*?<\/p>/, '');
   }
-  home = home.replace(/href="(\/downloads\/Northstar-[^"]+)"/g, 'href="$1?v=' + release.desktop.version + '"');
+  for (const [platform, name] of Object.entries(installers)) {
+    const link = '/downloads/' + name;
+    home = home.replace('href="' + link + '"', 'href="' + link + '?v=' + desktopPlan(platform).version + '"');
+  }
+  if (!desktopHas3d() && desktopPlan('macos').views?.includes('3d')) {
+    home = home.replace('Intel &amp; Apple Silicon · PKG', 'Intel &amp; Apple Silicon · 2D &amp; 3D · PKG');
+  }
 }
 writeFileSync(join(output, 'index.html.next'), home);
 
