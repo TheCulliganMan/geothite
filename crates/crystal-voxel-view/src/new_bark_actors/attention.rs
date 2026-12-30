@@ -172,20 +172,28 @@ fn focus_height(rig: &SpeciesRig) -> Option<f32> {
     }
 }
 
-/// Fly alongside the trainer at eye level. The rig already supplies its
-/// own wing clearance and bob. Keep the physical size of each species.
+/// Keep the beak clear of the cap at the bottom of an idle beat. Rise
+/// a little farther as the trainer passes under a wing on a reversal.
 pub(super) fn cruising_height(
     rig: &SpeciesRig,
+    frame: &VisualWorldFrame,
     player: &VisualActor,
+    foot: Vec2,
     scale: CreatureScale,
 ) -> f32 {
     if regional_species::gait(rig.species.name()) != Some(Gait::Wing) {
         return 0.;
     }
     let Some(head) = focus_height(rig) else { return 0. };
+    let Some(crown) = super::modeled_character_height(frame, player) else { return 0. };
     let base = if rig.studio.is_some() { rig.hover_clearance } else { 0.16 };
-    let rise = player_eye_height(player) * scale.square - (head + base) * scale.model;
-    rise.clamp(0.38 * scale.square, 1.22 * scale.square)
+    let rise = crown + 0.075 * scale.square - (head + base) * scale.model;
+    let cruise = rise.clamp(0.38 * scale.square, 1.56 * scale.square);
+    // Measure separation on the map so that orbiting the camera can
+    // never move the partner. The ground trail stays one square long.
+    let gap = foot.distance(actor_ground_point(frame, player)) / scale.square;
+    let clearance = (crown - cruise).clamp(0., 0.30 * scale.square);
+    cruise + clearance * ease((1. - gap) / 0.62)
 }
 
 impl Interest {

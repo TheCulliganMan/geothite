@@ -2415,7 +2415,13 @@ pub(crate) fn sync(
         let cruise = if follower.is_some() && !swimming
             && let (Some(rig), Some(player)) = (rig, player)
         {
-            attention::cruising_height(rig, player, CreatureScale { square: scale, model: prop_scale })
+            attention::cruising_height(
+                rig,
+                &frame,
+                player,
+                render_foot,
+                CreatureScale { square: scale, model: prop_scale },
+            )
         } else {
             0.
         };

@@ -146,9 +146,11 @@ and the seated surf mount keep the original sampled phase.
 Compare [Harvard's study of turning flight](https://biewenerlab.oeb.harvard.edu/pigeon-turning)
 with [Ros and Biewener's head tracking](https://www.frontiersin.org/journals/neuroscience/articles/10.3389/fnins.2017.00655/full).
 Watch Gloamowl look ahead as the wings bank, then return to level after
-the corner. A flying partner cruises near the trainer's eye line. The
-height accounts for the species' own head pivot, size and existing lift.
-A small rise gives the inside wing room. The neck takes up most of the
+the corner. A flying partner's beak clears the trainer's cap through
+the idle beat. The height accounts for the trainer's stature and the
+species' own head pivot, size and existing lift. The partner rises when
+the trainer doubles back underneath it. This follows their separation
+on the map, independent of the camera. The neck takes up most of the
 roll. Wingbeats and swimming strokes follow filtered speed
 through a stop until the idle takes over. A slow position update cannot
 hold the wingtip in midair. The initial pitch and the rise of the nose
