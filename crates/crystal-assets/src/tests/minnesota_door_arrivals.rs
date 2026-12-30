@@ -134,10 +134,15 @@ fn door_step_lands_on_the_mat_facing_in_without_changing_script_warps() -> anyho
         );
         assert_eq!(step.destination.warp, script.destination.warp);
 
-        let turn = input(&mut state, &mut session, GameButton::Down)?;
-        assert!(turn.warp.is_none());
-        assert_eq!(turn.snapshot.tile, mat);
+        // The inward-facing arrival still remembers its exact mat and script
+        // anchor. One deliberate outward input now uses the normal exit warp.
         let exit = input(&mut state, &mut session, GameButton::Down)?;
+        let actual = exit.warp.as_ref().expect("one outward carpet input");
+        assert_eq!(actual.trigger.map_name, "MnRoom");
+        assert_eq!(actual.trigger.tile, mat);
+        assert_eq!(actual.trigger.permission, permissions::WARP_CARPET_DOWN);
+        assert_eq!(actual.destination.map_name, "MnStreet");
+        assert_eq!(actual.destination.tile, street);
         assert_eq!(exit.snapshot.map_name, "MnStreet");
         assert_eq!(exit.snapshot.tile, street);
         assert_eq!(exit.snapshot.facing, Direction::Down);
