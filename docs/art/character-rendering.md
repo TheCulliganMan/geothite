@@ -107,7 +107,10 @@ skin. Head turns, expressions and carried objects still update afterward.
 Minnesota field creatures use the same stride playback between position
 updates. The original rig still sets the length and cadence of each step,
 wingbeat or swimming stroke. Only the animation spends the distance from
-the last update. The actor stays on its published tile path. A paw can
+the last update. The actor stays on its published tile path. Use map
+squares to distinguish a step from a warp and body size to calculate
+stride. A small partner can travel several body lengths between
+positions while the player runs. A paw can
 turn more tightly than a wing or a swimming tail. The head leads the
 turn before the studio rig settles back onto its feet on land. Reduced
 motion and the seated surf mount keep the original sampled phase.

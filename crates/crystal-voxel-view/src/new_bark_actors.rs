@@ -109,7 +109,7 @@ impl Motion {
         &mut self,
         foot: Vec2,
         facing: Option<Vec2>,
-        scale: f32,
+        scale: CreatureScale,
         dt: f32,
         rig: &crate::species_rig::SpeciesRig,
         gait: Option<crate::regional_species::Gait>,
@@ -119,18 +119,22 @@ impl Motion {
         // A published step may span several renders. Apply the species'
         // cadence limit to that entire interval before advance resets it.
         // A fresh start cannot spend time accumulated while standing still.
-        let interval = if gait.is_some() && self.walk_weight > 0.05 {
+        let interval = if gait.is_some() && self.walk_weight > 0.05 && self.still_for < 0.30 {
             self.still_for + dt
         } else {
             dt
         };
-        if let Some(gait) = gait {
-            self.advance_with_stride(foot, facing, scale, dt, 1., Travel::Creature(gait));
+        // A small partner can cover several of its own body lengths in
+        // one published step. Only a jump across the map breaks its gait.
+        let square = if let Some(gait) = gait {
+            self.advance_with_stride(foot, facing, scale.square, dt, 1., Travel::Creature(gait));
+            scale.square
         } else {
-            self.advance(foot, facing, scale, dt);
-        }
-        if distance.is_finite() && distance <= scale * 1.5 {
-            self.phase_arc = rig.locomotion_phase_delta(distance / scale, interval);
+            self.advance(foot, facing, scale.model, dt);
+            scale.model
+        };
+        if distance.is_finite() && distance <= square * 1.5 {
+            self.phase_arc = rig.locomotion_phase_delta(distance / scale.model, interval);
             self.phase = (phase + self.phase_arc).rem_euclid(TAU);
         }
     }
@@ -444,6 +448,13 @@ struct ActorRoles {
     prop: Option<actor_props::PropKind>,
 }
 
+/// World pixels per movement square and per unit of the fitted model.
+#[derive(Clone, Copy)]
+struct CreatureScale {
+    square: f32,
+    model: f32,
+}
+
 /// Idle time, distance and heading belong to the same field actor.
 struct RegionalTravel {
     period: f32,
@@ -648,7 +659,7 @@ impl WorldPokemonSkin {
         &mut self,
         delta: f32,
         (foot, actor): (Vec2, &VisualActor),
-        scale: f32,
+        scale: CreatureScale,
         swimming: bool,
         expressive_turn: bool,
         visitor: Option<attention::Visitor>,
@@ -2338,7 +2349,7 @@ pub(crate) fn sync(
                 skin.advance(
                     time.delta_secs(),
                     (render_foot - scroll, actor),
-                    prop_scale,
+                    CreatureScale { square: scale, model: prop_scale },
                     swimming,
                     turn,
                     visitor,
@@ -6321,6 +6332,24 @@ mod tests {
         validate_human_cadence();
     }
     #[test]
+    fn small_field_partner_keeps_stepping_but_resets_on_a_warp() {
+        let rig = crate::regional_species::tests::fixture("birchit");
+        let gait = crate::regional_species::gait("birchit");
+        let scale = CreatureScale { square: 16., model: 3.2 };
+        let mut motion = Motion::new(Vec2::ZERO, Vec2::X);
+        for i in 1..=5 {
+            let foot = Vec2::X * (8. * i as f32);
+            motion.advance_pokemon(foot, Some(Vec2::X), scale, 0.05, &rig, gait);
+            assert!(motion.phase_arc > 0.);
+            assert_eq!(motion.last_world_foot, foot);
+        }
+        assert!(motion.walk_weight > 0.9);
+        motion.advance_pokemon(Vec2::ZERO, Some(Vec2::Y), scale, 0.05, &rig, gait);
+        assert_eq!(motion.phase, 0.);
+        assert_eq!(motion.walk_weight, 0.);
+    }
+
+    #[test]
     fn regional_species_gait_keeps_phase_across_sparse_field_updates() {
         let rig = crate::regional_species::tests::fixture("birchit");
         let gait = crate::regional_species::gait("birchit");
@@ -6342,8 +6371,9 @@ mod tests {
                         published = foot;
                     }
                     let previous = sparse;
-                    continuous.advance_pokemon(foot, Some(Vec2::X), scale, dt, &rig, gait);
-                    sparse.advance_pokemon(published, Some(Vec2::X), scale, dt, &rig, gait);
+                    let size = CreatureScale { square: scale, model: scale };
+                    continuous.advance_pokemon(foot, Some(Vec2::X), size, dt, &rig, gait);
+                    sparse.advance_pokemon(published, Some(Vec2::X), size, dt, &rig, gait);
                     let pose = playback.sample(&previous, &sparse, dt);
                     if tick > interval * 2 {
                         let advance = (pose - last_pose).rem_euclid(TAU);
