@@ -204,6 +204,18 @@ def shore_castings():
 
 
 shore_castings()
+
+# The three bays on the western approach share their last upright with the
+# bridge. A flush stone toe carries the same load as the raised deck curb.
+walk = Joinery("BankReturn", c)
+rime = Joinery("BankReturnSnow", c)
+walk.box(0, 0, -.16, 32., 6.46, 1.56, p.lime[3])
+walk.box(0, 0, .513, 31.91, 6.51, .265, p.lime[5])
+pier(walk, rime, lake, 0., "Border")
+spar(walk, rime, 0., lake, "Border")
+walk.finish()
+rime.finish()
+
 for index, (name, (extent, stain, timber)) in enumerate(decking.items()):
     panel = Joinery(name, c)
     snow = Joinery(name+"Snow", c)
@@ -235,6 +247,9 @@ for part in parts.objects:
         part.location.x = (list(decking).index(base)-3.5)*47.
         if label.endswith("End"):
             part.location.y = -62.
+    elif label == "BankReturn":
+        part.location.x = 205.
+        part.location.y = -47.
     else:
         part.location.x = 205.
         part.location.y = -16. if label == "Turn" else 16.

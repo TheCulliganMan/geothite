@@ -143,7 +143,19 @@ impl<'a> Art<'a> {
         let Some(span) = self.span else {
             return false;
         };
-        if glyph == 0x4a && trestles::return_rail(span.map, self.bank, x, y, block, glyph.into()) {
+        if matches!(glyph, 0x4a | 0x59 | 0x5a)
+            && trestles::return_rail(span.map, self.bank, x, y, block, glyph.into())
+        {
+            if span.map == "MnR20C01R00" {
+                // The last bay terminates at the bridge's own newel.
+                tile.palette = self.rail;
+                tile.indices = std::array::from_fn(|i| {
+                    let u = (x - 40) * 8 + (i % 8) as i32;
+                    let v = (y - 68) * 8 + (i / 8) as i32;
+                    guard(u, v, (3 + span.sections) * 32, span.map)
+                });
+                return true;
+            }
             tile.palette = self.rail;
             tile.indices = std::array::from_fn(|i| {
                 let along = y * 8 + (i / 8) as i32;

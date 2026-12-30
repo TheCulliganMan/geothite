@@ -18,6 +18,7 @@ use crate::profile::CellShape;
 const FARM: &str = "MnR02C00R00";
 const VALLEY: &str = "MnR03C00R00";
 const UPPER: &str = "MnR03C00R01";
+const BORDER: &str = "MnR20C01R00";
 
 fn kit() -> &'static pieces::Collection {
     static KIT: OnceLock<pieces::Collection> = OnceLock::new();
@@ -59,7 +60,7 @@ fn add_section(
         "MnR09C00R00" => ("Mine", "MineSnow", "MineEnd", "MineEndSnow"),
         "MnR14C00R00" => ("Itasca", "ItascaSnow", "ItascaEnd", "ItascaEndSnow"),
         "MnR20C00R00" => ("Portage", "PortageSnow", "PortageEnd", "PortageEndSnow"),
-        "MnR20C01R00" => ("Border", "BorderSnow", "BorderEnd", "BorderEndSnow"),
+        BORDER => ("Border", "BorderSnow", "BorderEnd", "BorderEndSnow"),
         _ => unreachable!("a single-bay model is required for {}", span.map),
     };
     place(deck, frost, 0., 0.);
@@ -102,6 +103,7 @@ impl Lot {
                 let bays = if span.map == VALLEY { span.sections as usize } else { 1 };
                 (bays * 4, span.depth as usize)
             }
+            Self::Return(BORDER) => (4, 2),
             Self::Return(_) => (2, 4),
             Self::Cedar(_) => (2, 2),
             Self::Rock(..) => (4, 4),
@@ -123,6 +125,7 @@ impl Lot {
             Self::FarmBridge => "northstar/prairie-timber-crossing",
             Self::Bridge(span) if span.map == VALLEY => "northstar/valley-tied-arch",
             Self::Bridge(_) => "northstar/trestle",
+            Self::Return(BORDER) => "northstar/voyageurs-bank-rail",
             Self::Return(_) => "northstar/valley-bank-rail",
             Self::Cedar(FARM) => "northstar/prairie-split-rail",
             Self::Cedar(_) => "northstar/pine-split-rail",
@@ -209,6 +212,11 @@ pub(super) fn reserve(
                     continue;
                 };
                 Lot::Cedar(owner)
+            }
+            BORDER if t.source.subtile_row == 0 && t.source.subtile_column == 0
+                && t.source.metatile_id == 0xba =>
+            {
+                Lot::Return(BORDER)
             }
             map @ (VALLEY | UPPER) if t.source.subtile_row == 0
                 && matches!(t.source.metatile_id, 0x44 | 0x46) =>
@@ -323,6 +331,21 @@ pub(super) fn append(
         let out = &mut mesh.solid;
         match plot.lot {
             Lot::FarmBridge | Lot::Bridge(_) => {}
+            Lot::Return(BORDER) => {
+                path(out, frame, grid, plot, base);
+                let center = mid - Vec3::Z * (1.84 * unit.z);
+                let parts = trestle_kit();
+                let mut rail = |name: &str, drift: &str, at| {
+                    housewares::place(out, &parts[name], at, unit, Quat::IDENTITY, false);
+                    if snow {
+                        housewares::place(out, &parts[drift], at, unit, Quat::IDENTITY, false);
+                    }
+                };
+                rail("BankReturn", "BankReturnSnow", center);
+                if plot.at.x == 40 {
+                    rail("BorderEnd", "BorderEndSnow", center - Vec3::X * (14.2 * unit.x));
+                }
+            }
             Lot::Return(_) => {
                 path(out, frame, grid, plot, base);
                 // The post is on the outer glyph of the blocked pair.

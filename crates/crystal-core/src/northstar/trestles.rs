@@ -160,10 +160,13 @@ pub fn rail_at(map: &str, sheet: &str, x: i32, y: i32, block: u16) -> bool {
     Span::on(map, sheet).is_some_and(|span| span.matches(x, y, block, 0x20))
 }
 
-/// The two blocked columns occupied by a return rail. The neighboring
-/// walking lane is deliberately excluded from the vertical drawing.
+/// The blocked cells occupied by a return rail. The neighboring walking
+/// lane stays outside the drawing, including on the Voyageurs approach.
 pub fn return_rail(map: &str, sheet: &str, x: i32, y: i32, block: u16, glyph: u16) -> bool {
     let edge = match (map, sheet, block, x, y) {
+        ("MnR20C01R00", "mn_tamarack_thaw", 0xba, 40..=51, 68 | 69) => {
+            return glyph == if y == 68 { 0x5a } else { 0x59 };
+        }
         ("MnR03C00R00", "mn_outdoor_headwaters_stairs", 0x44, 52 | 53, 60..=67) => 52,
         ("MnR03C00R01", "mn_headwaters", 0x46, 54 | 55, 4..=11 | 20..=27) => 55,
         ("MnR03C00R01", "mn_headwaters", 0x44, 72 | 73, 20..=27) => 72,
