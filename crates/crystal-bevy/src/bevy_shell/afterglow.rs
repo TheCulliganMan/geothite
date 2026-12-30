@@ -76,6 +76,7 @@ pub(super) enum Round {
     Guide {
         here: (i16, i16),
         stop: usize,
+        gate_five: bool,
     },
     Grill {
         cursor: u8,
@@ -104,7 +105,7 @@ pub(super) struct Game {
 
 /// Landmark pins in exterior collision tiles. The hall pins sit on their
 /// door warps and the vendor pins sit on the people, not their approaches.
-pub(super) const STOPS: [(&str, (i16, i16), &str); 11] = [
+pub(super) const STOPS: [(&str, (i16, i16), &str); 12] = [
     ("GRANDSTAND", (11, 17), "CONDUCT THE LAST NOTE"),
     ("GIANT WHEEL", (9, 24), "QUIZ FOR A STAMP"),
     ("RING TOSS", (17, 24), "TRY FOR A PRIZE"),
@@ -116,7 +117,12 @@ pub(super) const STOPS: [(&str, (i16, i16), &str); 11] = [
     ("STAR GARDEN", (14, 4), "CHECK THE FOUNTAIN"),
     ("LEMONADE LOOKOUT", (92, 6), "CHECK THE BENCH"),
     ("EAST GATE", (95, 65), "EXIT TO ROUTE 5"),
+    ("GATE 5", (92, 70), "SOUTH TO ST. PAUL"),
 ];
+
+pub(super) fn stop_count(gate_five: bool) -> usize {
+    STOPS.len() - usize::from(!gate_five)
+}
 
 pub(super) fn cross(cell: u8) -> u16 {
     let mut mask = 1 << cell;
@@ -198,9 +204,9 @@ impl Game {
             return;
         }
         match &mut self.round {
-            Round::Guide { stop, .. } => {
+            Round::Guide { stop, gate_five, .. } => {
                 let delta = if dx + dy < 0 { -1 } else { 1 };
-                *stop = (*stop as isize + delta).rem_euclid(STOPS.len() as isize) as usize;
+                *stop = (*stop as isize + delta).rem_euclid(stop_count(*gate_five) as isize) as usize;
             }
             Round::Menu => {
                 let i = (self.booth.index() as i16 + dy).rem_euclid(3) as usize;
@@ -261,7 +267,7 @@ impl Game {
     }
 
     pub(super) fn lines(self, marks: &[bool]) -> Vec<String> {
-        if let Round::Guide { here, stop } = self.round {
+        if let Round::Guide { here, stop, .. } = self.round {
             let (title, (x, y), hint) = STOPS[stop];
             return vec![
                 "FAIR MAP".into(),
@@ -424,6 +430,9 @@ pub(super) fn handle(shell: &mut BevyRuntimeShell, key: GameButton) -> Result<bo
                 Round::Guide {
                     here,
                     stop: if ready { 7 } else { 0 },
+                    gate_five: shell.minnesota_atlas.iter()
+                        .find_map(|stop| stop.fair)
+                        .is_some_and(|gates| gates.st_paul),
                 }
             } else {
                 Round::Menu

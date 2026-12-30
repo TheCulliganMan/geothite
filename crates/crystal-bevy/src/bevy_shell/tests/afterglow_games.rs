@@ -36,11 +36,16 @@ fn open(c: &mut VisibleShellController) -> Result<()> {
     let lines = visible_trainer_card_entries(&c.snapshot()?, &c.shell);
     assert!(lines.iter().any(|s| s.contains("DOWN GAMES")));
     press(c, Up);
+    let gate_five = c.shell.shell.runtime().data().maps["MnStateFairgrounds"]
+        .events.warps.iter().any(|warp| {
+            (warp.x, warp.y) == (92, 70) && warp.target_map == "MN_ST_PAUL"
+        });
     assert_eq!(
         current(c).round,
         Round::Guide {
             here: (11, 17),
-            stop: 0
+            stop: 0,
+            gate_five,
         }
     );
     press(c, Left);
@@ -48,7 +53,8 @@ fn open(c: &mut VisibleShellController) -> Result<()> {
         current(c).round,
         Round::Guide {
             here: (11, 17),
-            stop: 10
+            stop: if gate_five { 11 } else { 10 },
+            gate_five,
         }
     );
     check_frame(c, "guide")?;

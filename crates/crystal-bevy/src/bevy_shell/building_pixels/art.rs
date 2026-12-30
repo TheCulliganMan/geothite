@@ -9,6 +9,7 @@ mod capitol;
 mod details;
 mod downtown;
 mod fair;
+mod fair_gate;
 mod fronts;
 mod gardens;
 mod homes;
@@ -123,6 +124,7 @@ fn render(
         Arena => ([PLUM, LAKE, PINE, BERRY][seed % 4], STONE),
         Station => (COPPER, [BRICK, IVORY][seed % 2]),
         Civic | CapitolMall => (COPPER, STONE),
+        FairEntrance | FairReturn | FairDirectory => (LAKE, IVORY),
         Fair => ([BERRY, COPPER, PLUM, CLAY][seed % 4], IVORY),
         Pavilion => ([BERRY, PLUM, PINE, LAKE][(w / 32) as usize % 4], IVORY),
         Stall => ([PINE, BERRY, PLUM, LAKE, CLAY][seed % 5], CEDAR),
@@ -189,6 +191,8 @@ fn render(
         sprite.mill_row(plot.x / 2);
     } else if plot.kind == CapitolMall {
         sprite.capitol_mall();
+    } else if matches!(plot.kind, FairEntrance | FairReturn | FairDirectory) {
+        sprite.fair_gate();
     } else if plot.kind == ParkGate {
         sprite.park_gate(plot.x == 0);
     } else if let Some(front) = front {

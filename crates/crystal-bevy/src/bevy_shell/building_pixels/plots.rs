@@ -17,6 +17,9 @@ pub(super) enum Kind {
     Station,
     Civic,
     CapitolMall,
+    FairEntrance,
+    FairReturn,
+    FairDirectory,
     Harbor,
     Inn,
     Fair,
@@ -94,6 +97,11 @@ impl Plot {
     /// At a fair stand the vendor and their floor occupy the opening between
     /// the two posts. Leave those tiles in the original scrolling layer.
     pub(super) fn covers(self, x: i32, y: i32) -> bool {
+        // Only the ticket windows extend south of the marquee. Keep the
+        // passage and the surrounding street on the scrolling map layer.
+        if self.kind == Kind::FairEntrance && y >= self.y + 4 {
+            return matches!(x - self.x, 4..=7 | 12..=15);
+        }
         if y < self.y + 4 && x >= self.x + self.width - self.rear_inset {
             return false;
         }
@@ -412,23 +420,22 @@ pub(super) fn build(
         if get(x, y) == Some(first)
             && get(x + w - 1, y + h - 1) == Some(last)
             && (y..y + h).all(|ty| {
-                if kind == Kind::CapitolMall {
-                    return (x..x + w).all(|tx| {
-                        let expected = match (tx, ty) {
-                            (32..=35 | 42..=43, 14..=15) => "WALL",
-                            (36..=37, 14..=15) => "LADDER",
-                            _ => "FLOOR",
-                        };
-                        terrain(tx, ty) == Some(expected)
-                    });
-                }
-                let surface = match (kind, ty - y) {
-                    (Kind::LiftBridge, 1 | 2) | (Kind::HeadwatersPost, 0) => "FLOOR",
-                    (Kind::Crossing, 1 | 2) => "BRIDGE_NS_DECK",
-                    (Kind::Crossing, _) => "WATER",
-                    _ => "WALL",
-                };
-                (x..x + w).all(|tx| terrain(tx, ty) == Some(surface))
+                (x..x + w).all(|tx| {
+                    let surface = match (kind, tx - x, ty - y) {
+                        (Kind::FairEntrance, 4..=5, 0..=1)
+                        | (Kind::FairReturn, 2..=3, _) => "LADDER",
+                        (Kind::FairEntrance, 4..=5 | 8..=9, 2..=3) => "FLOOR",
+                        (Kind::CapitolMall, 0..=3 | 10..=11, 2..=3) => "WALL",
+                        (Kind::CapitolMall, 4..=5, 2..=3) => "LADDER",
+                        (Kind::CapitolMall, _, _)
+                        | (Kind::LiftBridge, _, 1 | 2)
+                        | (Kind::HeadwatersPost, _, 0) => "FLOOR",
+                        (Kind::Crossing, _, 1 | 2) => "BRIDGE_NS_DECK",
+                        (Kind::Crossing, _, _) => "WATER",
+                        _ => "WALL",
+                    };
+                    terrain(tx, ty) == Some(surface)
+                })
             })
         {
             plots.push(Plot {
@@ -447,6 +454,20 @@ pub(super) fn build(
             });
         }
     };
+    let gate = |x, y, target: &str| {
+        [x, x + 1].iter().all(|&lane| {
+            map.events.warps.iter().any(|warp| {
+                (warp.x, warp.y) == (lane, y) && warp.target_map == target
+            })
+        })
+    };
+    if id == "MnStPaul" && gate(28, 1, "MN_STATE_FAIRGROUNDS") {
+        add(24, 0, 10, 4, 0x13, 0x01, Kind::FairEntrance, -1, 64);
+    }
+    if id == "MnStateFairgrounds" && gate(92, 70, "MN_ST_PAUL") {
+        add(90, 70, 6, 2, 5, 5, Kind::FairReturn, -1, 32);
+        add(94, 66, 2, 2, 5, 5, Kind::FairDirectory, -1, 32);
+    }
     match id {
         "MnStPaul" if get(40, 10) == Some(0xad) && get(40, 14) == Some(0x55) => {
             add(32, 12, 12, 6, 1, 1, Kind::CapitolMall, -1, 96);
