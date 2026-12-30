@@ -127,6 +127,7 @@ impl Plugin for BattleViewPlugin {
         }
         app.init_resource::<Assets<Shader>>()
             .init_resource::<Assets<SkinnedMeshInverseBindposes>>();
+        crate::register_surface_material(app);
         load_internal_asset!(
             app,
             BATTLE_COMPOSITE_SHADER,
@@ -522,7 +523,7 @@ impl BattleArena {
         &self,
         scene: &'a BattleScene,
         slot: usize,
-    ) -> &'a Handle<StandardMaterial> {
+    ) -> &'a Handle<crate::VoxelMaterial> {
         if self.cover == GroundCover::Snow
             && let Some(handle) = &scene.snow_material
         {
@@ -817,11 +818,11 @@ struct BattleScene {
     species_bounds: HashMap<Arc<str>, BattleModelBounds>,
     native_idle_bounds: HashMap<Arc<str>, ((Vec3, Vec3),Vec<(Vec3,Vec3)>)>,
     skin_inverse_binds: HashMap<&'static str, Handle<SkinnedMeshInverseBindposes>>,
-    surface_material: Handle<StandardMaterial>,
-    venue_material: Handle<StandardMaterial>,
+    surface_material: Handle<crate::VoxelMaterial>,
+    venue_material: Handle<crate::VoxelMaterial>,
     regional_skin: Handle<Image>,
-    ground_materials: [Handle<StandardMaterial>; ground_material::COUNT],
-    snow_material: Option<Handle<StandardMaterial>>,
+    ground_materials: [Handle<crate::VoxelMaterial>; ground_material::COUNT],
+    snow_material: Option<Handle<crate::VoxelMaterial>>,
     kettlurk_surface: Option<crate::kettlurk_flow::Surface>,
     fallback_mesh: Handle<Mesh>,
     particle_meshes: Vec<Handle<Mesh>>,
@@ -1554,10 +1555,17 @@ fn source_card_pose(battler: &VisualBattleBattler, layout: &BattleSceneLayout) -
     }
 }
 
+// Alternate arenas have their own lamp rig and ordinary PBR texture
+// coordinates. They share the field's cel response, never its terrain tags.
+fn stage_material(base: StandardMaterial) -> crate::VoxelMaterial {
+    crate::lit_material(base, crate::SurfaceLight::BattleScenery)
+}
+
 fn setup_battle_scene(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut surfaces: ResMut<Assets<crate::VoxelMaterial>>,
     mut images: ResMut<Assets<Image>>,
     mut composite_materials: ResMut<Assets<BattleCompositeMaterial>>,
     mut scene: ResMut<BattleScene>,
@@ -1764,16 +1772,19 @@ fn setup_battle_scene(
         BattleLight,
     ));
     scene.regional_skin = images.add(crate::regional_mesh::finish::chart());
-    scene.venue_material = materials.add(venues::material(&mut images, scene.vertex_lighting));
-    scene.surface_material = materials.add(StandardMaterial {
+    scene.venue_material = surfaces.add(stage_material(venues::material(
+        &mut images,
+        scene.vertex_lighting,
+    )));
+    scene.surface_material = surfaces.add(stage_material(StandardMaterial {
         perceptual_roughness: 0.96,
         reflectance: 0.1,
         unlit: scene.vertex_lighting,
         ..default()
-    });
+    }));
     let vertex_lighting=scene.vertex_lighting;
     scene.ground_materials = std::array::from_fn(|i| {
-        materials.add(ground_material::material(i, &mut images, vertex_lighting))
+        surfaces.add(stage_material(ground_material::material(i, &mut images, vertex_lighting)))
     });
     scene.kettlurk_surface = Some(crate::kettlurk_flow::Surface::new(&mut images));
     scene.fallback_mesh = meshes.add(Rectangle::new(FALLBACK_CARD_HEIGHT, FALLBACK_CARD_HEIGHT));
@@ -2217,6 +2228,7 @@ fn sync_battle_scene(
         Option<Res<crystal_render_api::VisualOutdoorWeather>>,
         Option<Res<crystal_render_api::BattleLocationFrame>>,
         ResMut<Assets<Image>>,
+        ResMut<Assets<crate::VoxelMaterial>>,
     ),
     flash_mode: Res<BattleFlashMode>,
     time: Res<Time>,
@@ -2310,7 +2322,7 @@ fn sync_battle_scene(
     >,
 ) {
     let (settings, layout, captures, capture_bridge, mut inverse_binds, scenery, trainers,
-        reduced, clock, weather, location, mut images) = presentation;
+        reduced, clock, weather, location, mut images, mut surfaces) = presentation;
     #[cfg(feature = "operation-trace")]
     let _span = bevy::log::info_span!("crystal_battle_render_sync").entered();
     let valid = frame.validate();
@@ -2486,10 +2498,10 @@ fn sync_battle_scene(
         if let Some(slot) = floor.filter(|_| !ground.indices.is_empty()) {
             if desired.cover == GroundCover::Snow
                 && scene.snow_material.is_none()
-                && let Some(woodland) = materials.get(&scene.ground_materials[slot])
+                && let Some(woodland) = surfaces.get(&scene.ground_materials[slot])
             {
-                let snow = ground_material::snow(woodland, &mut images);
-                scene.snow_material = Some(materials.add(snow));
+                let snow = ground_material::snow(&woodland.base, &mut images);
+                scene.snow_material = Some(surfaces.add(stage_material(snow)));
             }
             let mut ground_mesh = ground.into_mesh();
             if !scene.vertex_lighting {
@@ -2556,22 +2568,15 @@ fn sync_battle_scene(
     let emissive = LinearRgba::new(light, light, light, 1.0);
     // Assets::get_mut emits Modified even if the value does not change. Avoid
     // re-extracting and preparing the same GPU material every display frame.
-    if materials
-        .get(&scene.surface_material)
-        .is_some_and(|material| material.base_color != base_color || material.emissive != emissive)
-    {
-        let mut material = materials.get_mut(&scene.surface_material).unwrap();
-        material.base_color = base_color;
-        material.emissive = emissive;
-    }
-    if venues::modeled(desired.venue())
-        && materials.get(&scene.venue_material).is_some_and(|m| {
-            m.base_color != base_color || m.emissive != emissive
-        })
-        && let Some(mut material) = materials.get_mut(&scene.venue_material)
-    {
-        material.base_color = base_color;
-        material.emissive = emissive;
+    let venue = venues::modeled(desired.venue()).then_some(&scene.venue_material);
+    for handle in std::iter::once(&scene.surface_material).chain(venue) {
+        if surfaces.get(handle).is_some_and(|material| {
+            material.base.base_color != base_color || material.base.emissive != emissive
+        }) && let Some(mut material) = surfaces.get_mut(handle)
+        {
+            material.base.base_color = base_color;
+            material.base.emissive = emissive;
+        }
     }
     let stage_slots = if !regional_stage {
         // The witnessed field already shades its own wet surfaces.
@@ -2593,13 +2598,15 @@ fn sync_battle_scene(
         let handle = desired.ground_material(&scene, slot);
         let finish = ground_material::Finish::new(slot, desired.cover == GroundCover::Snow, rain);
         let tint = finish.tint(base_color);
-        if materials.get(handle).is_some_and(|material| {
+        if surfaces.get(handle).is_some_and(|surface| {
+            let material = &surface.base;
             material.base_color != tint
                 || material.emissive != emissive
                 || material.perceptual_roughness != finish.roughness
                 || material.reflectance != finish.reflectance
-        }) && let Some(mut material) = materials.get_mut(handle)
+        }) && let Some(mut surface) = surfaces.get_mut(handle)
         {
+            let material = &mut surface.base;
             material.base_color = tint;
             material.emissive = emissive;
             material.perceptual_roughness = finish.roughness;
@@ -6380,10 +6387,17 @@ pub(super) mod tests {
         assert_eq!(arena.environment, VisualBattleEnvironment::Ice);
         assert_eq!(*visible, Visibility::Visible);
         let ground = {
-            let mut children=world.query_filtered::<(Entity,&ChildOf,&MeshMaterial3d<StandardMaterial>),With<BattleGround>>();
+            let mut children = world.query_filtered::<
+                (Entity, &ChildOf, &MeshMaterial3d<crate::VoxelMaterial>),
+                With<BattleGround>,
+            >();
             let (entity,parent,material)=children.single(world).expect("one textured ground child");
             assert_eq!(parent.parent(),first);
-            assert!(world.resource::<Assets<StandardMaterial>>().get(&material.0).unwrap().base_color_texture.is_some());
+            let floor = world.resource::<Assets<crate::VoxelMaterial>>()
+                .get(&material.0)
+                .expect("arena floor");
+            assert_eq!(floor.extension.light, crate::SurfaceLight::BattleScenery);
+            assert!(floor.base.base_color_texture.is_some());
             entity
         };
         app.update();

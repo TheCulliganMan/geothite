@@ -6,25 +6,38 @@ clay, mortar, timber, glass, stone, ice and water. The surface shader adds
 bounded specular highlights and samples Bevy's environment lighting without
 applying another full diffuse sun response over painted face shading.
 
-### Outdoor cel shading
+### Cel shading in the 3D world
 
-Low, Balanced and High group daylight into four bands across a surface.
-The bands follow the angle of the sun. Each keeps a gentle slope, and the
-transitions widen where several normals fall within a pixel. This keeps
-painted patterns legible while rounding the light across small features.
-Cool sky fill and warm ground bounce carry color into the shadow side.
-Passing clouds soften the contrast. Glass, water and illuminated details
-keep their own finishes.
+The [Echoes of Wisdom developers](https://www.nintendo.com/sg/interview/bdge/index.html)
+trace their approach to top-down graphics to the remake of Link's Awakening.
+[Yoshiki Haruhana's description of its miniature scale](https://zelda.nintendo.com/links-awakening/blog/director-yoshiki-haruhana/)
+informs which details stay prominent at the trainer's height.
+The game's own sculpted Pokémon supply the color reference for the shadow
+side and the plum contour. Those models keep their authored mesh outlines.
+For the rest of the scene, the light bands follow the surface normal, as in
+[Valve's illustrative lighting work](https://cdn.steamstatic.com/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf).
+
+Low, Balanced and High group daylight on matte surfaces into four values.
+A strong light/shade break sits between a smaller bounce and a top light.
+The transitions widen where several normals fall within a pixel. Detail in
+the paint stays sharp. Cool sky fill and warm ground bounce carry color
+into the shadows. Passing clouds soften the contrast. Glass, water, ice,
+polished fittings and illuminated details keep their own finishes.
 
 Outdoor people share this lighting. The Minnesota finish chart distinguishes
 the soft nap of cloth, warm light along the shadow edge of skin, and broader
 reflections on hair and leather. Eye highlights, frames and fine facial ink
 keep their physical lighting. A limited amount of cast shade crosses the
-figure so a branch or hat brim still leaves the face readable. At night
-the existing moonlight provides a small additional fill. In rooms, the
-same people receive a soft overhead return alongside the local lamps.
-Cave actors, battle trainers, studio portraits and translucent visitors
-keep their standard materials.
+figure so a branch or hat brim still leaves the face readable. The same
+light bands modulate moonlight, room illumination and painted scenery
+without replacing the palette. The transition is wider in caves and rooms.
+Cave figures, battle trainers, modeled dialogue portraits and standalone
+arenas use the directional key or strongest lamp in their own scene.
+The bands only modulate existing light, so a dark cave stays dark.
+Separate material handles keep map weather out of portraits. Arena floors
+retain their normal maps, rain response, metallic highlights and battle
+flashes. Only character materials read the wardrobe finish chart.
+Translucent visitors keep their standard materials.
 
 Rock surfaces share light across shallow seams. Terrain keeps distinct
 fracture planes, while the authored bluffs, stone entrances and shore rocks
@@ -299,28 +312,55 @@ The prepared `just play-3d` native executable includes these changes; its
 post-install `DU` route in New Bark and matched 2D capture also pass. Browser
 source is checked, but this comparison does not publish a new browser bundle.
 
-Balanced and high apply a miniature-style tilt-shift effect to the 3D orbit
-camera. A completely sharp band covers at least 28% of the output height around
-the trainer and expands at close zoom to protect the hat and shoes. Above and
-below the band, blur increases with a power-of-2.5 falloff normalized separately
-to each screen edge. It starts with zero slope and curvature and reaches full
-strength only at the edge, preserving detail near the center and avoiding a
-uniformly blurred outer strip. Raised roofs and ground at the same screen
-height receive the same softness, avoiding the uneven focus of the earlier
-physical lens effect.
+### Miniature focus and silhouette ink
 
-In Minnesota the sharp band follows the modeled trainer's height and
-widens to include a visible speaker during dialogue, even while a page
-waits for input. This applies in buildings, forests and caves as well as
-towns and routes. The camera stays in place.
+Balanced and High apply tilt shift to the 3D orbit camera. Focus follows the
+trainer's interpolated position, footing and jumps. The lens combines screen
+height with the depth relative to the trainer. This allows an elevated roof
+and a distant hillside on the same row to have different degrees of focus.
+The sharp region spans at least 32% of the image height in the lens plane.
+It expands with the projected hat and shoes at close zoom. A visible
+speaker extends just the side they occupy for the duration of the dialogue.
+The camera stays in place.
 
-Native Johto, Modern and Kanto town/route views widen that sharp band to at
-least 40% and use 55% of the standard edge blur. This keeps nearby roofs,
-windows and people readable while retaining a gentle miniature falloff.
-The map and native tileset must both identify an exterior; gate rooms, caves,
-unknown drawings and forest views retain their existing focus treatment.
-Review Mahogany Town `(10, 10)` and Goldenrod City `(15, 22)` against matching
-2D by day and night, including a short walk at each position.
+Towns, routes, forests and parks use the outdoor lens. Inside buildings
+and caves, at least 54% stays sharp and the aperture drops to 34% of its
+outdoor radius. The lens opens gradually away from the player. The maximum
+radius scales with the rendered height at 0.56%, capped at six pixels, and
+is slightly smaller in front of the player to keep nearby objects readable.
+
+One pass runs on the world color and depth textures before tonemapping.
+It gathers a round, softly edged disc at full resolution only outside the
+sharp region. Every tap is weighted by its depth relative to the center,
+then the weights are normalized. At a depth break, two defocused surfaces
+on the same side of the focal plane can contribute where their blur discs
+overlap. This softens distant branches and keeps a sharply focused roof
+from bleeding into the woods. The occlusion and resolution guidance in
+[FidelityFX Depth of Field](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/depth-of-field/)
+informs the design.
+There is no frame history, random jitter, extra blur target or haze layer.
+WebGL uses the same projected band and aperture with color alone.
+
+On depth-capable backends, the pass also darkens the nearer lip of a
+silhouette with a thin plum stroke. Opposing inverse-depth differences
+cancel on sloping ground, a way to avoid the false edges at grazing angles
+discussed in [Roystan's outline guide](https://roystan.net/articles/outline-shader/).
+Thin leaves, distant objects and bright lights receive less ink. The
+stroke fades out as the lens moves out of focus.
+
+First person, 2D, Low, Legacy, software adapters, battle cameras, portraits
+and the UI stay free of the lens pass. The battle-entry overlay still runs
+independently. Set `CRYSTAL_TILT_SHIFT=off` at native launch to compare the
+same scene with the aperture closed and the cel shading and contours intact.
+
+For a native art comparison, keep location, clock and orbit fixed. Winona
+at `(11, 8)` with camera `0 0 40 0` puts the station lettering in focus
+between a foreground chimney and the bridge through the trees. In a native
+debug preview, `CRYSTAL_TILT_SHIFT_SHADER_REVIEW` and
+`CRYSTAL_VOXEL_SHADER_REVIEW` accept the paths to the working WESL files.
+Ordinary runs load the embedded shaders.
+
+### Building and sign underlays
 
 Shared Johto and Modern building and sign underlays prefer a level native
 ground sample from their own tileset before considering the same paint on a
@@ -332,22 +372,7 @@ sample policy. Review Mahogany `(8, 9)` with `UD` and Blackthorn `(18, 22)` with
 `RUUDDL`, orbit `1`, zoom `0`, by day and night against matching native 2D.
 Mahogany `(8, 15)` checks the gym and its sign from the clear south approach.
 
-Two separable Gaussian passes run on the world color buffer before tonemapping.
-The maximum blur diameter is 1.8% of the output height (about 13 pixels at 720p),
-bounded to 3–36 pixels. The Gaussian tail fades to zero at three sigma so tap
-changes cannot create visible steps in the gradient. Nearly sharp pixels bypass
-the kernel entirely. Focus follows the rendered camera, interpolated player
-position, terrain height and
-jumps. The uniform layout and color-only sampling work on native, WebGPU and
-WebGL; no depth texture or extra bokeh target is needed.
-
-First-person view, 2D, low/legacy presets and software adapters retain their
-sharp output. Set
-`CRYSTAL_TILT_SHIFT=off` at native launch to disable it independently for a
-comparison. Battle actor capture cameras and the UI camera do not receive the
-effect. The render integration follows Bevy's
-[custom post-processing path](https://bevy.org/examples/shaders/custom-post-processing/)
-and uses the world camera's actual HDR/LDR target format.
+### Camera prepasses
 
 The SSAO normal prepass uses the visible surface shader's source cutouts,
 coverage fades and cave apertures. It writes geometry normals for unlit painted

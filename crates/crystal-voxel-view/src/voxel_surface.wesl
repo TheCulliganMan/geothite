@@ -27,10 +27,13 @@ import bevy_pbr::{
 import bevy_pbr::light_probe::environment_map::compute_radiances;
 @if(VOXEL_MATERIAL_LIGHTING)
 import bevy_pbr::render::{pbr_lighting::LayerLightingInput, clustered_forward::ClusterableObjectIndexRanges};
-@if(VOXEL_FIELD_PERSON && !PREPASS_PIPELINE)
+@if(VOXEL_STAGE_LIGHT && !PREPASS_PIPELINE)
+import bevy_pbr::render::clustered_forward as clustering;
+@if((VOXEL_FIELD_PERSON || VOXEL_STAGE_LIGHT) && !PREPASS_PIPELINE)
 import bevy_pbr::render::{
     pbr_functions::apply_pbr_lighting,
-    pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_METALLIC_ROUGHNESS_TEXTURE_BIT},
+    pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_METALLIC_ROUGHNESS_TEXTURE_BIT,
+        STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
 };
 
 // Masks stay at exact LOD zero. Painted 3D detail uses gradients computed
@@ -271,17 +274,28 @@ fn sun_breaks(world: vec3<f32>, sun: vec3<f32>) -> f32 {
     return smoothstep(-0.65, 0.45, billow + drift * 0.76 + fringe * 0.32 + 0.27);
 }
 
-// Separate light into broad shapes before applying the pigment. The residual
-// continuous slope rounds a cheek or an eave inside a band. Widen transitions
-// when the normal varies rapidly over one pixel so a distant twig can't flash
-// between palette stops as the camera moves.
+// One dominant light/shade break, a narrow top light and a quieter return
+// in the shadow. Filter changes in the normal, never the painted albedo.
 fn cel_key(cosine: f32, footprint: f32) -> f32 {
-    let width = 0.034 + min(0.19, 0.56 * footprint);
-    let half_light = smoothstep(0.02 - width, 0.02 + width, cosine);
-    let lit = smoothstep(0.44 - width, 0.44 + width, cosine);
-    let top = smoothstep(0.82 - width, 0.82 + width, cosine);
-    let steps = 0.24 * half_light + 0.48 * lit + 0.28 * top;
-    return mix(steps, clamp(0.18 + cosine * 0.82, 0.0, 1.0), 0.14);
+    let width = 0.017 + min(0.20, 0.52 * footprint);
+    let bounce = smoothstep(-0.09 - width, -0.09 + width, cosine);
+    let lit = smoothstep(0.39 - width, 0.39 + width, cosine);
+    let top = smoothstep(0.84 - width, 0.84 + width, cosine);
+    let steps = 0.16 * bounce + 0.63 * lit + 0.21 * top;
+    return mix(steps, clamp(0.18 + cosine * 0.82, 0.0, 1.0), 0.065);
+}
+
+// Lamps, moonlight and painted palettes already define their own value.
+// Bend that light toward the same bands without introducing a second sun.
+fn cel_fill(facing: f32, footprint: f32) -> vec3<f32> {
+    let diffuse = clamp(0.18 + 0.82 * facing, 0.0, 1.0);
+    let key = cel_key(facing, footprint);
+    let cool = mix(vec3<f32>(0.94, 0.95, 1.0), vec3<f32>(1.0), key);
+    return cool * ((0.66 + 0.34 * key) / (0.66 + 0.34 * diffuse));
+}
+
+fn cel_visibility(visibility: f32) -> f32 {
+    return mix(visibility, smoothstep(0.19, 0.81, visibility), 0.57);
 }
 
 // Use the angular size of one ground cell to separate distant tree lines
@@ -297,12 +311,13 @@ fn outdoor_distance(rgb: vec3<f32>, position: vec4<f32>, sun: f32, open_water: b
     let range = depth_tiles / max(1.0, projection[1][1]);
     let tilt = abs(view[1].z);
     let shallow = 1.0 - smoothstep(0.56, 0.97, tilt);
-    let middle = smoothstep(10.0, 26.0, range);
-    let distant = smoothstep(23.0, 73.0, range);
+    let distant = smoothstep(21.0, 73.0, range);
     // Lens framing controls near contrast. The atmosphere beyond the
     // last line of trees still builds with physical depth on a long lens.
     let beyond = smoothstep(69.0, 146.0, depth_tiles) * smoothstep(20.0, 53.0, range);
-    let distance = mix(0.148 * middle + 0.32 * distant, 0.94, beyond) * shallow;
+    // Hold local blacks and saturation all the way across the street.
+    // Only blend into the sky at the far horizon, beyond the playable view.
+    let distance = mix(0.16 * distant, 0.90, beyond) * shallow;
     let daylight = smoothstep(0.19, 0.95, sun);
     let amber = smoothstep(0.12, 0.46, sun) * (1.0 - smoothstep(0.52, 0.95, sun));
     let sky = mix(vec3<f32>(0.020, 0.037, 0.081), vec3<f32>(0.337, 0.499, 0.648), daylight)
@@ -336,12 +351,14 @@ fn clay_diffuse(paint: vec3<f32>, normal: vec3<f32>, view: vec3<f32>,
     let warmth = vec3<f32>(0.112, 0.044, 0.015) * shoulder;
     let return_light = hemisphere * sky * occlusion * (1.0 - 0.19 * bands * exposure);
     let direct = key * (vec3<f32>(1.03, 0.91, 0.70) * bands + warmth) * exposure;
-    let pigment = mix(paint, vec3<f32>(dot(paint, vec3<f32>(0.24, 0.66, 0.10))), 0.042);
     let grazed = 1.0 - clamp(abs(dot(normal, view)), 0.0, 1.0);
-    let rim = grazed * grazed * smoothstep(0.12, 0.86, up) * (0.52 + 0.48 * bands);
-    let scatter = mix(vec3<f32>(0.009, 0.014, 0.027), vec3<f32>(0.024, 0.016, 0.009), bands);
-    return pigment * (return_light + direct)
-        + sky * occlusion * (scatter + rim * vec3<f32>(0.068, 0.078, 0.089));
+    let rim = smoothstep(0.56, 0.87, grazed) * smoothstep(0.12, 0.86, up) * (0.34 + 0.66 * bands);
+    // Like the studio sculptures, keep dark pigment dark and let the
+    // shadowed folds retain slightly more blue than red or green.
+    let pigment = smoothstep(0.012, 0.105, max(paint.r, max(paint.g, paint.b)));
+    let scatter = mix(vec3<f32>(0.006, 0.010, 0.021), vec3<f32>(0.015, 0.010, 0.005), bands);
+    return paint * (return_light + direct)
+        + sky * occlusion * pigment * (scatter + rim * vec3<f32>(0.068, 0.078, 0.089));
 }
 
 // In a room the broad source is the ceiling. Keep less of the outdoor
@@ -351,10 +368,10 @@ fn room_diffuse(normal: vec3<f32>, direction: vec3<f32>, sky: vec3<f32>, key: ve
     let up = clamp(0.5 + normal.y * 0.5, 0.0, 1.0);
     let facing = dot(normal, direction);
     let wrap = clamp((facing + 0.48) / 1.48, 0.0, 1.0);
-    let soft = mix(wrap, cel_key(facing + 0.11, footprint + 0.12), 0.44);
+    let soft = mix(wrap, cel_key(facing + 0.11, footprint + 0.035), 0.80);
     let bounce = mix(vec3<f32>(1.10, 0.94, 0.83), vec3<f32>(0.96, 1.0, 1.07), up);
     let ceiling = mix(0.43, 0.68, up);
-    return sky * bounce * occlusion * ceiling + key * exposure * (0.082 + 0.32 * soft);
+    return sky * bounce * occlusion * ceiling + key * cel_visibility(exposure) * (0.082 + 0.32 * soft);
 }
 
 fn cloud_light(gap: f32) -> vec3<f32> {
@@ -2325,16 +2342,14 @@ fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
 // The spare coordinate of the one-row Northstar finish chart identifies
 // surfaces whose light response can't be inferred from roughness alone.
 // Reserve the unmarked case for figures with ordinary texture coordinates.
-@if(VOXEL_FIELD_PERSON && !PREPASS_PIPELINE)
-fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: i32) -> vec3<f32> {
+@if((VOXEL_FIELD_PERSON || VOXEL_STAGE_LIGHT) && !PREPASS_PIPELINE)
+fn shade_model(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: i32) -> vec3<f32> {
+@if(!VOXEL_STAGE_LIGHT) {
     if terrain.cave_reveal.y > 0.5 || terrain.guide_survey.x > 0.5 { return physical; }
-    let cloth = finish == 0;
-    let skin = finish == 1;
-    let hair = finish == 2;
+}
     // Ink and polished glass need the actual darks and catchlights at any
     // viewing distance. Pigment scatter here would wash out tiny pupils.
     if finish == 3 || finish == 4 { return physical; }
-    let leather = finish == 5;
     let luma = vec3<f32>(0.2126, 0.7152, 0.0722);
     var energy = 0.0;
     var index = 0u;
@@ -2345,7 +2360,47 @@ fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: 
             energy = strength;
         }
     }
+@if(VOXEL_STAGE_LIGHT) {
+    // Battle has a directional key. The portrait studio uses local lamps.
+    // Compare lamp power before falloff so the bands stay on the same key
+    // across a turning face. PBR still handles falloff, fill and reflections.
+    var direction = vec3<f32>(0.0);
+    if energy > 0.0 {
+        direction = mesh_view_bindings::lights.directional_lights[index].direction_to_light;
+    } else {
+        let view = mesh_view_bindings::view.view_from_world * surface.world_position;
+        let cluster = clustering::view_fragment_cluster_index(surface.frag_coord.xy,
+            view.z, surface.is_orthographic);
+        let lamps = clustering::unpack_clusterable_object_index_ranges(cluster);
+        for (var i = lamps.first_point_light_index_offset;
+                i < lamps.first_spot_light_index_offset; i += 1u) {
+            let id = clustering::get_clusterable_object_id(i);
+            let lamp = mesh_view_bindings::clustered_lights.data[id];
+            let delta = lamp.position_radius.xyz - surface.world_position.xyz;
+            let power = dot(lamp.color_inverse_square_range.rgb, luma);
+            if power > energy && dot(delta, delta) * lamp.color_inverse_square_range.w < 1.0 {
+                energy = power;
+                direction = delta / max(length(delta), 0.0001);
+            }
+        }
+    }
     if energy <= 0.0 { return physical; }
+    let width = footprint + select(0.0, 0.045, finish == 1);
+    let bands = cel_fill(dot(surface.N, direction), width);
+    // A lacquered rail or rain-darkened floor still needs the reflected
+    // lamp. Leave the battle palette's white flash independent of lighting.
+    let matte = smoothstep(0.18, 0.60, surface.material.perceptual_roughness)
+        * (1.0 - surface.material.metallic);
+    let flash = max(surface.material.emissive.r,
+        max(surface.material.emissive.g, surface.material.emissive.b));
+    return physical * mix(vec3<f32>(1.0), bands, matte * (1.0 - clamp(flash, 0.0, 1.0)));
+}
+@else {
+    if energy <= 0.0 { return physical; }
+    let cloth = finish == 0;
+    let skin = finish == 1;
+    let hair = finish == 2;
+    let leather = finish == 5;
     let gain = clamp(energy / 3000.0, 0.0, 1.0);
     let day = smoothstep(0.43, 0.91, gain);
     let sun = mesh_view_bindings::lights.directional_lights[index];
@@ -2361,6 +2416,7 @@ fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: 
     // A small sky return keeps the darker cloth folds and faces readable
     // beside lit windows. Without ambient light there is no extra fill.
     let up = smoothstep(-0.58, 0.70, surface.N.y);
+    let facing = dot(surface.N, direction);
     let grazing = 1.0 - clamp(abs(dot(surface.N, surface.V)), 0.0, 1.0);
     let edge = grazing * grazing * (0.24 + 0.76 * up);
     if terrain.cave_reveal.z < 0.5 && terrain.sun_plane.z <= 0.0 {
@@ -2368,12 +2424,13 @@ fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: 
         // skin. A small broad return lifts the shadow under a hat brim.
         let room = room_diffuse(surface.N, direction, sky, key, occlusion, 0.84, footprint);
         let fill = sky * occlusion * vec3<f32>(0.021, 0.025, 0.033) * (0.68 + 1.90 * edge);
-        let amount = 0.14 + 0.31 * matte;
-        return mix(physical, paint * room + fill, amount);
+        let amount = 0.17 + 0.36 * matte;
+        return mix(physical * cel_fill(facing, footprint), paint * room + fill, amount);
     }
     let night = sky * occlusion * (0.14 * paint
         + vec3<f32>(0.008, 0.011, 0.018) * (0.64 + 1.60 * edge));
-    let lit = physical + night * matte * (1.0 - day);
+    let lit = (physical + night * matte * (1.0 - day))
+        * mix(cel_fill(facing, footprint), vec3<f32>(1.0), day);
     if day <= 0.0 { return lit; }
     var exposure = 1.0;
     if (sun.flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
@@ -2382,16 +2439,15 @@ fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: 
         let view = mesh_view_bindings::view.view_from_world * surface.world_position;
         let shadow = fetch_directional_shadow(index, surface.world_position,
             surface.world_normal, view.z, surface.frag_coord.xy);
-        exposure = mix(0.62, 1.0, shadow);
+        exposure = mix(0.62, 1.0, cel_visibility(shadow));
     }
     let wrap = 1.0 - smoothstep(0.62, 0.90, rough);
-    let width = footprint + 0.050 * wrap + select(0.0, 0.082, skin);
+    let width = footprint + 0.032 * wrap + select(0.0, 0.045, skin);
     var figure = clay_diffuse(paint, surface.N, surface.V, direction, sky, key,
         occlusion, exposure, width);
     let bounce = 0.5 - 0.5 * surface.N.y;
     let ground = select(vec3<f32>(0.20, 0.14, 0.10), vec3<f32>(0.12, 0.16, 0.21), skin);
     figure += paint * sky * ground * (0.38 + wrap) * bounce;
-    let facing = dot(surface.N, direction);
     if skin {
         // A narrow warm return on the shadow side of the cheek and ears.
         // Scale with the authored complexion, including the lip color.
@@ -2432,28 +2488,34 @@ fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: 
         let gap = sun_breaks(surface.world_position.xyz, direction);
         figure *= mix(vec3<f32>(1.0), cloud_light(gap), exposure);
     }
-    let weight = max(0.10 + 0.75 * matte, select(0.0, 0.63, hair || leather));
-    let amount = day * weight * (1.0 - 0.22 * water_cloud_cover());
+    let weight = max(0.16 + 0.78 * matte, select(0.0, 0.77, hair || leather));
+    let amount = day * weight * (1.0 - 0.17 * water_cloud_cover());
     return outdoor_distance(mix(lit, figure, amount), surface.world_position, gain, false);
+}
 }
 
 @fragment
 fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
-@if(VOXEL_FIELD_PERSON && !PREPASS_PIPELINE) {
+@if((VOXEL_FIELD_PERSON || VOXEL_STAGE_LIGHT) && !PREPASS_PIPELINE) {
     var surface = pbr_input_from_standard_material(raw, is_front);
     let footprint = length(fwidth(surface.N));
     surface.material.base_color = alpha_discard(surface.material.flags,
         surface.material.alpha_cutoff, surface.material.base_color);
-    let physical = apply_pbr_lighting(surface);
-    var finish = -1;
-@if(VERTEX_UVS_A) {
-    if (surface.material.flags & STANDARD_MATERIAL_FLAGS_METALLIC_ROUGHNESS_TEXTURE_BIT) != 0u {
-        finish = i32(floor(raw.uv.y * 8.0));
-    }
+    var color = surface.material.base_color;
+    if (surface.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
+        color = apply_pbr_lighting(surface);
+@if(VOXEL_MATERIAL_LIGHTING) {
+        var finish = -1;
+@if(VOXEL_FIELD_PERSON && VERTEX_UVS_A) {
+        if (surface.material.flags & STANDARD_MATERIAL_FLAGS_METALLIC_ROUGHNESS_TEXTURE_BIT) != 0u {
+            finish = i32(floor(raw.uv.y * 8.0));
+        }
 }
-    let color = field_figure(surface, physical.rgb, footprint, finish);
+        color = vec4<f32>(shade_model(surface, color.rgb, footprint, finish), color.a);
+}
+    }
     var out: FragmentOutput;
-    out.color = main_pass_post_lighting_processing(surface, vec4<f32>(color, physical.a));
+    out.color = main_pass_post_lighting_processing(surface, color);
     return out;
 }
 @else {
@@ -3846,7 +3908,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let key = sun_tint * sun_gain;
         if cavern {
             let up = clamp(surface.world_normal.y * 0.5 + 0.5, 0.0, 1.0);
-            let wrapped = clamp((dot(surface.world_normal, sun_direction) + 0.48) / 1.48, 0.0, 1.0);
+            let facing = dot(surface.world_normal, sun_direction);
+            let wrapped = mix(clamp((facing + 0.48) / 1.48, 0.0, 1.0),
+                cel_key(facing + 0.11, normal_footprint), 0.62);
             let ambient = sky * diffuse_occlusion * mix(0.71, 1.0, up);
             shaded = surface.material.base_color.rgb * (ambient * 0.60
                 + key * visibility * (0.22 + 0.78 * wrapped) * 0.48);
@@ -3982,8 +4046,12 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     }
     var clay = 0.0;
 @if(VOXEL_MATERIAL_LIGHTING) {
-    if outdoors && scenery && !town_glass && !city_source_window && !frozen_platform
-        && spoon_finish < 1.0 {
+    let matte_scenery = scenery && !town_glass && !city_source_window && !luminous_glass
+        && !frozen_platform && spoon_finish < 1.0;
+    if matte_scenery && !outdoors && (atlas_paint || source_painted) {
+        shaded *= cel_fill(dot(corner.xyz, sun_direction), normal_footprint);
+    }
+    if outdoors && matte_scenery {
         // Real panes, wet reflections, fires and signage retain their own
         // finish. The live palette already carries evening and moonlight.
         var n = corner.xyz;
@@ -4056,10 +4124,11 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let sky = mix(vec3<f32>(1.0), ambient_tint, 0.35) * ambient_gain;
         let key = mix(vec3<f32>(1.0), sun_tint, 0.49) * sun_gain;
         let cover = water_cloud_cover();
-        let shadow_light = mix(visibility, smoothstep(0.08, 0.94, visibility), 0.35);
+        let shadow_light = cel_visibility(visibility);
         let color = clay_diffuse(paint, n, surface.V, sun_direction,
             sky, key, diffuse_occlusion, shadow_light, width);
-        clay = day * (select(0.82, 0.93, foliage) - 0.23 * cover);
+        clay = day * (select(0.92, 0.95, foliage) - 0.18 * cover);
+        shaded *= mix(cel_fill(dot(n, sun_direction), width), vec3<f32>(1.0), day);
         shaded = mix(shaded, color, clay);
     }
 }

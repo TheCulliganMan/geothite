@@ -542,7 +542,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 @else
     var vertex = uncompressed_vertex_no_morph;
 
-@if(VERTEX_POSITIONS && VERTEX_UVS_A && !VOXEL_FIELD_PERSON) {
+@if(VERTEX_POSITIONS && VERTEX_UVS_A && !VOXEL_MODEL) {
     if resident_joint(vertex.uv) {
 @if(PREPASS_PIPELINE)
         let seconds = prepass_globals.time;
@@ -581,7 +581,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
         vertex_no_morph.instance_index
     );
 
-@if(VERTEX_NORMALS && VERTEX_UVS_A && !VOXEL_FIELD_PERSON && (!PREPASS_PIPELINE || NORMAL_PREPASS_OR_DEFERRED_PREPASS)) {
+@if(VERTEX_NORMALS && VERTEX_UVS_A && !VOXEL_MODEL && (!PREPASS_PIPELINE || NORMAL_PREPASS_OR_DEFERRED_PREPASS)) {
     let instrument = workbench_axis(vertex.uv);
     if instrument || ((fair_rotor(vertex.uv) || mill_rotor(vertex.uv)) && grass.wind.w > 0.0) {
 @if(PREPASS_PIPELINE)
@@ -603,7 +603,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 }
 @if(VERTEX_POSITIONS)
     out.world_position = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0));
-@if(VERTEX_POSITIONS && VERTEX_UVS_A && !VOXEL_FIELD_PERSON) {
+@if(VERTEX_POSITIONS && VERTEX_UVS_A && !VOXEL_MODEL) {
     out.world_position = grass_position(out.world_position, vertex.uv, length(world_from_local[1].xyz), 0.0);
 }
 @if(VERTEX_POSITIONS)
@@ -629,7 +629,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 
 @if(VERTEX_COLORS)
     out.color = vertex.color;
-@if(VERTEX_COLORS && VERTEX_UVS_A && !PREPASS_PIPELINE && !VOXEL_FIELD_PERSON) {
+@if(VERTEX_COLORS && VERTEX_UVS_A && !PREPASS_PIPELINE && !VOXEL_MODEL) {
     if seasonal_leaf(vertex.uv.x) {
         out.color = leaf_color(vertex.color, leaf_code(vertex.uv.x));
     }
@@ -662,7 +662,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     let prev_model = mesh_functions::get_previous_world_from_local(vertex_no_morph.instance_index);
 
     var previous_local = prev_vertex.position;
-@if(VERTEX_UVS_A && !VOXEL_FIELD_PERSON) {
+@if(VERTEX_UVS_A && !VOXEL_MODEL) {
     if resident_joint(prev_vertex.uv) {
         let old_time = prepass_globals.time - prepass_globals.delta_time;
         previous_local += joint_delta(prev_vertex.uv, joint_angle(prev_vertex.uv, old_time));
@@ -672,7 +672,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
         prev_model,
         vec4<f32>(previous_local, 1.0)
     );
-@if(VERTEX_UVS_A && !VOXEL_FIELD_PERSON) {
+@if(VERTEX_UVS_A && !VOXEL_MODEL) {
     out.previous_world_position = grass_position(out.previous_world_position,
         prev_vertex.uv, length(prev_model[1].xyz), prepass_globals.delta_time);
 }

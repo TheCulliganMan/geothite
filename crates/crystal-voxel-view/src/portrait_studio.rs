@@ -192,6 +192,7 @@ pub struct PortraitStudio<'w, 's> {
     materials: ResMut<'w, Assets<StandardMaterial>>,
     binds: ResMut<'w, Assets<SkinnedMeshInverseBindposes>>,
     people: ResMut<'w, ModeledActors>,
+    paint: crate::open_people_skin::StudioPaint<'w, 's>,
     transforms: Query<'w, 's, &'static mut Transform, With<ModeledActor>>,
     state: Local<'s, Studio>,
 }

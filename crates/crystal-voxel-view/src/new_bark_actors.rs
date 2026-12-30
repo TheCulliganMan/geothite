@@ -27,7 +27,6 @@ use crate::{
     ActorIdCache, TerrainRevisionCache, VOXEL_RENDER_LAYER, VoxelActorCard, VoxelMaterial,
     VoxelViewStatus, actor_foot, resolved_footing_height, visual_point_to_voxel,
 };
-use bevy::asset::AssetId;
 use bevy::camera::visibility::RenderLayers;
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::prelude::*;
@@ -319,7 +318,7 @@ struct Instance {
     kind: CharacterKind,
     uniform: Option<[u8; 3]>,
     player_style: Option<PlayerStyle>,
-    field_paint: bool,
+    figure_light: Option<crate::SurfaceLight>,
     motion: Motion,
     stride: trainer_motion::StridePlayback,
     trainer: trainer_motion::TrainerMotion,
@@ -631,7 +630,7 @@ pub(crate) struct ModeledActors {
     #[cfg(all(target_arch = "wasm32", feature = "actor-worker-browser"))]
     actor_warmup: crate::actor_worker::browser::Warmup,
     pub(crate) people_gpu: crate::open_people_skin::PeopleGpu,
-    field_materials: HashMap<AssetId<StandardMaterial>, AssetId<VoxelMaterial>>,
+    field_materials: crate::open_people_skin::FigureMaterials,
     canoe_meshes: Option<canoe::BoatMeshes>,
     town_props: town_props::Library,
     material: Option<Handle<StandardMaterial>>,
@@ -1643,7 +1642,10 @@ impl ModeledActors {
     ) -> Option<[[Vec3; 2]; 2]> {
         let actor = self.instances.get(&id)?;
         let person = &actor.person;
-        if !actor.field_paint || person.bicycle || person.surfing || person.canoe.is_some()
+        if actor.figure_light != Some(crate::SurfaceLight::FieldFigure)
+            || person.bicycle
+            || person.surfing
+            || person.canoe.is_some()
             || person.sitting.weight > 0.
         {
             return None;
@@ -2451,10 +2453,15 @@ pub(crate) fn sync(
         footing.built_profiles.as_deref(),
     );
     let nearby_player = player.filter(|_| expressive_turns).map(|player| player.center);
-    // Field materials follow the room/exterior light as a shared uniform.
-    // Caves retain the palette, lamps and reveal behavior of the source rig.
-    let modeled_light = crate::render_quality::requested().materials()
-        && !crate::interior_cutaway::is_cave(&frame);
+    // In caves shape only the light reaching the rig. A sky return would
+    // light a face even in pitch darkness, outside the revealed area.
+    let modeled_light = crate::render_quality::requested().materials().then(|| {
+        if crate::interior_cutaway::is_cave(&frame) {
+            crate::SurfaceLight::LocalFigure
+        } else {
+            crate::SurfaceLight::FieldFigure
+        }
+    });
     let field_clock = if regional && reduce_motion {
         0.
     } else {
@@ -2540,12 +2547,12 @@ pub(crate) fn sync(
             .as_ref()
             .filter(|_| actor.id == VisualActorId::Player)
             .and_then(|design| design.0);
-        let field_paint = modeled_light && !matches!(actor.id, VisualActorId::RemotePlayer(_));
+        let figure_light = modeled_light.filter(|_| !matches!(actor.id, VisualActorId::RemotePlayer(_)));
         if state.instances.get(&actor.id).is_some_and(|instance| {
             instance.kind != kind
                 || instance.uniform != uniform
                 || instance.player_style != player_style
-                || instance.field_paint != field_paint
+                || instance.figure_light != figure_light
         }) {
             let old = state.instances.remove(&actor.id).unwrap();
             commands.entity(old.entity).despawn();
@@ -2868,7 +2875,8 @@ pub(crate) fn sync(
                     player_style,
                     VOXEL_RENDER_LAYER,
                     crate::open_people_skin::FieldPresentation {
-                        paint: field_paint.then_some(crate::open_people_skin::FieldPaint {
+                        paint: figure_light.map(|light| crate::open_people_skin::FigurePaint {
+                            light,
                             cache: field_materials,
                             assets: &mut voxel_materials,
                         }),
@@ -2934,7 +2942,7 @@ pub(crate) fn sync(
                         kind,
                         uniform,
                         player_style,
-                        field_paint,
+                        figure_light,
                         motion,
                         stride: Default::default(),
                         trainer,
@@ -4833,7 +4841,7 @@ mod tests {
     ) -> Option<(bevy::asset::UntypedAssetId, &StandardMaterial)> {
         if let Some(handle) = world.get::<MeshMaterial3d<VoxelMaterial>>(entity) {
             let field = world.resource::<Assets<VoxelMaterial>>().get(&handle.0)?;
-            assert!(field.extension.field_person);
+            assert_eq!(field.extension.light, crate::SurfaceLight::FieldFigure);
             return Some((handle.0.id().untyped(), &field.base));
         }
         let handle = world.get::<MeshMaterial3d<StandardMaterial>>(entity)?;

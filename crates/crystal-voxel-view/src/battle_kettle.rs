@@ -489,7 +489,7 @@ pub(super) fn populate(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
-    material: &Handle<StandardMaterial>,
+    material: &Handle<crate::VoxelMaterial>,
     stage: Entity,
 ) {
     let mut mist = SurfaceMeshData::default();

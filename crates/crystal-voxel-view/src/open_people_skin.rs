@@ -71,36 +71,62 @@ struct AccessoryGpu {
 /// battle rigs start at time zero with their own lighting.
 #[derive(Default)]
 pub(crate) struct FieldPresentation<'a> {
-    pub(crate) paint: Option<FieldPaint<'a>>,
+    pub(crate) paint: Option<FigurePaint<'a>>,
     pub(crate) seconds: f32,
     pub(crate) trainer: Option<TrainerPose>,
     pub(crate) still_face: bool,
 }
 
-/// Only opaque field actors request these materials. The entity owns the
-/// handle, so leaving a map releases outfits and their textures normally.
-pub(crate) struct FieldPaint<'a> {
-    pub(crate) cache: &'a mut HashMap<AssetId<StandardMaterial>, AssetId<crate::VoxelMaterial>>,
+/// Near a cave entrance both lighting variants can be alive until deferred
+/// despawns finish. Only the entities hold strong material handles.
+pub(crate) type FigureMaterials = HashMap<
+    (AssetId<StandardMaterial>, crate::SurfaceLight),
+    AssetId<crate::VoxelMaterial>,
+>;
+
+pub(crate) struct FigurePaint<'a> {
+    pub(crate) light: crate::SurfaceLight,
+    pub(crate) cache: &'a mut FigureMaterials,
     pub(crate) assets: &'a mut Assets<crate::VoxelMaterial>,
 }
 
-impl FieldPaint<'_> {
+impl FigurePaint<'_> {
     fn material(
         &mut self,
         base: &Handle<StandardMaterial>,
         materials: &Assets<StandardMaterial>,
     ) -> Handle<crate::VoxelMaterial> {
-        if let Some(&id) = self.cache.get(&base.id())
+        let key = (base.id(), self.light);
+        if let Some(&id) = self.cache.get(&key)
             && let Some(handle) = self.assets.get_strong_handle(id)
         {
             return handle;
         }
         let paint = materials.get(base).expect("uploaded person material");
-        let mut material = crate::voxel_material(paint.clone());
-        material.extension.field_person = true;
-        let handle = self.assets.add(material);
-        self.cache.insert(base.id(), handle.id());
+        let handle = self.assets.add(crate::lit_material(paint.clone(), self.light));
+        self.cache.insert(key, handle.id());
         handle
+    }
+}
+
+#[derive(bevy::ecs::system::SystemParam)]
+pub(crate) struct StudioPaint<'w, 's> {
+    assets: Option<ResMut<'w, Assets<crate::VoxelMaterial>>>,
+    cache: Local<'s, FigureMaterials>,
+}
+
+impl StudioPaint<'_, '_> {
+    pub(crate) fn presentation(&mut self) -> FieldPresentation<'_> {
+        let paint = self
+            .assets
+            .as_deref_mut()
+            .filter(|_| crate::render_quality::requested().materials())
+            .map(|assets| FigurePaint {
+                light: crate::SurfaceLight::LocalFigure,
+                cache: &mut self.cache,
+                assets,
+            });
+        FieldPresentation { paint, ..default() }
     }
 }
 
@@ -1585,7 +1611,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn outdoor_paint_shares_the_outfit_and_preserves_the_finish_chart() {
+    fn outfits_share_finish_charts_but_keep_field_and_local_lighting_separate() {
         let mut images = Assets::<Image>::default();
         let chart = images.add(crate::northstar_people::detail::chart());
         let mut source = StandardMaterial::default();
@@ -1594,15 +1620,27 @@ pub(crate) mod tests {
         let outfit = materials.add(source);
         let mut cache = HashMap::new();
         let mut assets = Assets::default();
-        let mut paint = FieldPaint {
+        let mut paint = FigurePaint {
+            light: crate::SurfaceLight::FieldFigure,
             cache: &mut cache,
             assets: &mut assets,
         };
         let first = paint.material(&outfit, &materials);
         assert_eq!(paint.material(&outfit, &materials), first);
-        assert_eq!(assets.len(), 1);
+        paint.light = crate::SurfaceLight::LocalFigure;
+        let local = paint.material(&outfit, &materials);
+        assert_ne!(local, first);
+        paint.light = crate::SurfaceLight::FieldFigure;
+        assert_eq!(paint.material(&outfit, &materials), first);
+        assert_eq!(assets.len(), 2);
+        let lamp = assets.get(&local).expect("lamp-lit outfit");
+        assert!(lamp.extension.light.uses_local_lights());
+        assert_eq!(lamp.base.metallic_roughness_texture.as_ref(), Some(&chart));
         let field = assets.get(&first).expect("outdoor outfit");
-        assert!(crate::VoxelSurfaceKey::from(&field.extension).field_person);
+        assert_eq!(
+            crate::VoxelSurfaceKey::from(&field.extension).light,
+            crate::SurfaceLight::FieldFigure
+        );
         assert!(!field.base.unlit);
         assert_eq!(field.base.metallic_roughness_texture.as_ref(), Some(&chart));
     }

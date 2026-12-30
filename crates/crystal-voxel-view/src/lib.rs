@@ -273,7 +273,7 @@ use bevy::{
     render::{
         render_resource::{
             AsBindGroup, CompareFunction, DepthStencilState, Face, RenderPipelineDescriptor,
-            SpecializedMeshPipelineError,
+            SpecializedMeshPipelineError, TextureUsages,
         },
         renderer::RenderAdapterInfo,
         view::{DebandDither, Tonemapping},
@@ -382,6 +382,40 @@ const SILHOUETTE_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
 #[derive(Clone, Copy, Debug, Default)]
 pub struct VoxelViewPlugin;
 
+// BattleViewPlugin can also run on its own. Register the shared surface
+// pipeline there so a studio, an arena and an outdoor map use one shader.
+fn register_surface_material(app: &mut App) {
+    if !app.world().contains_resource::<AssetServer>() {
+        app.init_resource::<Assets<VoxelMaterial>>();
+        return;
+    }
+    load_internal_asset!(
+        app,
+        VOXEL_SURFACE_SHADER_HANDLE,
+        "voxel_surface.wesl",
+        Shader::from_wesl
+    );
+    load_internal_asset!(
+        app,
+        GRASS_VERTEX_SHADER_HANDLE,
+        "grass_vertex.wesl",
+        Shader::from_wesl
+    );
+    // Native visual review can iterate the same source shader without
+    // recompiling the game. Shipped clients use the embedded shader.
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(path) = std::env::var_os("CRYSTAL_VOXEL_SHADER_REVIEW") {
+        let source = std::fs::read_to_string(path)
+            .expect("read explicitly selected voxel surface review shader");
+        let mut shaders = app.world_mut().resource_mut::<Assets<Shader>>();
+        let mut shader = shaders
+            .get_mut(&VOXEL_SURFACE_SHADER_HANDLE)
+            .expect("embedded voxel surface shader is registered");
+        *shader = Shader::from_wesl(source, shader.path.clone());
+    }
+    app.add_plugins(MaterialPlugin::<VoxelMaterial>::default());
+}
+
 impl Plugin for VoxelViewPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(BattleViewPlugin);
@@ -403,31 +437,6 @@ impl Plugin for VoxelViewPlugin {
         gpu_culling::register(app);
         #[cfg(not(target_arch = "wasm32"))]
         cluster_qa::register(app);
-        load_internal_asset!(
-            app,
-            VOXEL_SURFACE_SHADER_HANDLE,
-            "voxel_surface.wesl",
-            Shader::from_wesl
-        );
-        load_internal_asset!(
-            app,
-            GRASS_VERTEX_SHADER_HANDLE,
-            "grass_vertex.wesl",
-            Shader::from_wesl
-        );
-        // Native visual review can iterate the same source shader without
-        // recompiling the game. Shipped clients use the embedded shader.
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(path) = std::env::var_os("CRYSTAL_VOXEL_SHADER_REVIEW") {
-            let source = std::fs::read_to_string(path)
-                .expect("read explicitly selected voxel surface review shader");
-            let mut shaders = app.world_mut().resource_mut::<Assets<Shader>>();
-            let mut shader = shaders
-                .get_mut(&VOXEL_SURFACE_SHADER_HANDLE)
-                .expect("embedded voxel surface shader is registered");
-            *shader = Shader::from_wesl(source, shader.path.clone());
-        }
-        app.add_plugins(MaterialPlugin::<VoxelMaterial>::default());
         #[cfg(not(target_arch = "wasm32"))]
         {
             app.add_systems(
@@ -1320,7 +1329,14 @@ fn setup_voxel_view(
             // finite horizon to sky so the faithful 2D viewport can
             // never leak through as a vertical backdrop behind it.
             (
-                Camera3d::default(),
+                // The focus pass reads the completed single-sample depth,
+                // including cutouts and geometry omitted from the prepass.
+                Camera3d {
+                    depth_texture_usages: (TextureUsages::RENDER_ATTACHMENT
+                        | TextureUsages::TEXTURE_BINDING)
+                        .into(),
+                    ..default()
+                },
                 Msaa::Off,
                 Camera {
                     order: 0,
@@ -3559,6 +3575,24 @@ const GRASS_VERTEX_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
     std::marker::PhantomData,
 );
 
+/// Chooses the source of light and the UV interpretation at specialization
+/// time. A room, a trainer's finish chart and a battle floor can all use
+/// the same numerical UVs for very different purposes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Reflect)]
+pub(crate) enum SurfaceLight {
+    #[default]
+    Terrain,
+    FieldFigure,
+    LocalFigure,
+    BattleScenery,
+}
+
+impl SurfaceLight {
+    fn uses_local_lights(self) -> bool {
+        matches!(self, Self::LocalFigure | Self::BattleScenery)
+    }
+}
+
 #[derive(Asset, AsBindGroup, Reflect, Debug, Clone, Default)]
 #[bind_group_data(VoxelSurfaceKey)]
 // Pack surface values into one binding to fit WebGL2 fragment uniform limits.
@@ -3645,9 +3679,7 @@ struct VoxelSurface {
     depth_prepass_palette: bool,
     // CPU-only pipeline choice for closed authored layered-alpha objects.
     smooth_depth_fade: bool,
-    // Field figures share the sky uniforms, but keep the skin's own paint,
-    // finish chart and physical lighting instead of the terrain atlas.
-    field_person: bool,
+    light: SurfaceLight,
 }
 // Opaque palette surfaces must not carry the fragment-discard instructions
 // used only by their separate fading material. In particular, dense crowns
@@ -3679,7 +3711,7 @@ struct VoxelSurfaceKey {
     depth_prepass_palette: bool,
     smooth_depth_fade: bool,
     material_lighting: bool,
-    field_person: bool,
+    light: SurfaceLight,
 }
 impl From<&VoxelSurface> for VoxelSurfaceKey {
     fn from(surface: &VoxelSurface) -> Self {
@@ -3699,7 +3731,7 @@ impl VoxelSurfaceKey {
                 && surface.cutaway.fade.x == 0.0,
             smooth_depth_fade: surface.smooth_depth_fade,
             material_lighting: render_quality::requested().materials(),
-            field_person: surface.field_person,
+            light: surface.light,
         }
     }
 }
@@ -3735,18 +3767,19 @@ impl MaterialExtension for VoxelSurface {
                 matches!(def,
                 bevy::shader::ShaderDefVal::Bool(name, true) if name == "PREPASS_PIPELINE")
             });
-        // Skinning owns the entire vertex motion of a person. No wind,
-        // scenery articulation or UV role decoding belongs on these meshes.
+        // Only field geometry uses the map's wind and UV role markers.
+        let light = key.bind_group_data.light;
+        let model = light != SurfaceLight::Terrain;
         descriptor.vertex.shader_defs.push(bevy::shader::ShaderDefVal::Bool(
-            "VOXEL_FIELD_PERSON".into(),
-            key.bind_group_data.field_person,
+            "VOXEL_MODEL".into(),
+            model,
         ));
         if let Some(fragment) = descriptor.fragment.as_mut() {
             // StandardMaterial intentionally omits normals for unlit paint.
             // Our contact pass needs actual surface normals and the same
             // source cutouts/camera apertures as the visible pass. Shadow and
             // depth-only pipelines retain their existing shaders.
-            if normal_prepass && !key.bind_group_data.field_person {
+            if normal_prepass && !model {
                 fragment.shader = VOXEL_SURFACE_SHADER_HANDLE;
             }
             let hdr = fragment.targets.iter().flatten().any(|target| {
@@ -3761,7 +3794,11 @@ impl MaterialExtension for VoxelSurface {
             ));
             fragment.shader_defs.push(bevy::shader::ShaderDefVal::Bool(
                 "VOXEL_FIELD_PERSON".into(),
-                key.bind_group_data.field_person,
+                matches!(light, SurfaceLight::FieldFigure | SurfaceLight::LocalFigure),
+            ));
+            fragment.shader_defs.push(bevy::shader::ShaderDefVal::Bool(
+                "VOXEL_STAGE_LIGHT".into(),
+                light.uses_local_lights(),
             ));
             fragment.shader_defs.push(bevy::shader::ShaderDefVal::Bool(
                 "VOXEL_SOURCE_ALPHA_CUTOFF".into(),
@@ -3814,8 +3851,13 @@ fn depth_prepass_palette_base(base: &StandardMaterial) -> bool {
 }
 
 fn voxel_material(base: StandardMaterial) -> VoxelMaterial {
+    lit_material(base, SurfaceLight::Terrain)
+}
+
+fn lit_material(base: StandardMaterial, light: SurfaceLight) -> VoxelMaterial {
     let extension = VoxelSurface {
-        depth_prepass_palette: depth_prepass_palette_base(&base),
+        light,
+        depth_prepass_palette: light == SurfaceLight::Terrain && depth_prepass_palette_base(&base),
         ..default()
     };
     ExtendedMaterial { base, extension }
@@ -4006,8 +4048,12 @@ fn sync_interior_cutaway(
     let light_changed: Vec<_> = materials
         .iter()
         .filter_map(|(id, material)| {
+            if material.extension.light.uses_local_lights() {
+                return None;
+            }
             (material.extension.cave_exits != exits
-                || (material.extension.field_person && material.extension.cave_reveal.z != figure_light)
+                || (material.extension.light == SurfaceLight::FieldFigure
+                    && material.extension.cave_reveal.z != figure_light)
                 || material.extension.sun_plane != plane
                 || material.extension.guide_survey != survey
                 || material.extension.clock_hands != dial
@@ -4024,7 +4070,7 @@ fn sync_interior_cutaway(
     for id in light_changed {
         if let Some(mut material) = materials.get_mut(id) {
             material.extension.cave_exits = exits;
-            if material.extension.field_person {
+            if material.extension.light == SurfaceLight::FieldFigure {
                 material.extension.cave_reveal.z = figure_light;
             }
             material.extension.sun_plane = plane;
@@ -4820,7 +4866,7 @@ mod renderer_tests {
                 depth_prepass_palette: false,
                 smooth_depth_fade: false,
                 material_lighting: render_quality::requested().materials(),
-                field_person: false,
+                light: SurfaceLight::Terrain,
             }
         );
         for cutoff in [-1.0, 0.0, 0.63, f32::NAN] {
@@ -4839,7 +4885,7 @@ mod renderer_tests {
                         depth_prepass_palette: false,
                         smooth_depth_fade: false,
                         material_lighting: render_quality::requested().materials(),
-                        field_person: false,
+                        light: SurfaceLight::Terrain,
                     }
                 );
             }
@@ -4890,7 +4936,7 @@ mod renderer_tests {
             depth_prepass_palette: true,
             smooth_depth_fade: false,
             material_lighting: render_quality::requested().materials(),
-            field_person: false,
+            light: SurfaceLight::Terrain,
         };
         for (prepass, mesh_key, enabled) in [
             (false, Key::DEPTH_PREPASS, true), // Actual forward view also has this bit.
@@ -4939,7 +4985,7 @@ mod renderer_tests {
             depth_prepass_palette: true,
             smooth_depth_fade: false,
             material_lighting: render_quality::requested().materials(),
-            field_person: false,
+            light: SurfaceLight::Terrain,
         };
         let base = Key::DEPTH_PREPASS;
         for (surface, key, layout) in [

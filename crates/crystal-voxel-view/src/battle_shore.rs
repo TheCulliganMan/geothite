@@ -6,7 +6,7 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::light::NotShadowCaster;
 use bevy::prelude::{
     Assets, ChildOf, Commands, Component, DetectChangesMut, Entity, Handle, InheritedVisibility,
-    Mesh, Mesh3d, MeshMaterial3d, Quat, Query, Res, StandardMaterial, Time, Transform, Vec3,
+    Mesh, Mesh3d, MeshMaterial3d, Quat, Query, Res, Time, Transform, Vec3,
 };
 
 use super::{
@@ -334,7 +334,7 @@ impl Motion {
 pub(super) fn populate(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
-    surface: &Handle<StandardMaterial>,
+    surface: &Handle<crate::VoxelMaterial>,
     stage: Entity,
 ) {
     let mut add = |motion: Motion, mesh: SurfaceMeshData| {

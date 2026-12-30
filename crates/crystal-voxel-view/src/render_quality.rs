@@ -175,7 +175,7 @@ fn exploration_focus(frame: &crystal_render_api::VisualWorldFrame) -> bool {
         && frame.tiles.first().is_some_and(|tile| {
             matches!(
                 tile.source.tileset_id.as_ref(),
-                "johto" | "johto_modern" | "kanto"
+                "johto" | "johto_modern" | "kanto" | "forest" | "park"
             )
         })
 }
@@ -194,12 +194,9 @@ fn subject(
         .map(|(height, _)| height)
         .or_else(|| crate::footing::footing_height(frame, foot))
         .unwrap_or(0.);
-    let half_height = if frame.map_id.starts_with("Mn") {
-        crate::new_bark_actors::modeled_character_height(frame, actor)
-            .unwrap_or(actor.size.y.max(frame.tile_size.y * 2.)) * 0.5
-    } else {
-        frame.tile_size.y
-    };
+    let height = crate::new_bark_actors::modeled_character_height(frame, actor)
+        .unwrap_or(actor.size.y.max(frame.tile_size.y * 2.));
+    let half_height = height * 0.5;
     let torso = crate::footing::visual_point_to_voxel(foot, ground + half_height);
     Some((torso, half_height))
 }
@@ -228,18 +225,25 @@ fn sync_tilt_shift(
         return;
     };
     let quality = effective(adapter.as_deref());
-    let enabled = tilt_shift_enabled(quality, settings.camera.first_person)
-        && tilt_shift_requested();
+    let enabled = tilt_shift_enabled(quality, settings.camera.first_person);
     let heights = terrain
         .as_ref()
         .map_or(&[][..], |t| t.footing_heights.as_slice());
-    let focus = (enabled && frame.active && settings.enabled).then(|| {
-        subject(&frame, crystal_render_api::VisualActorId::Player, heights, traversal.as_deref())
-    }).flatten();
+    let focus = if enabled && frame.active && settings.enabled {
+        subject(
+            &frame,
+            crystal_render_api::VisualActorId::Player,
+            heights,
+            traversal.as_deref(),
+        )
+    } else {
+        None
+    };
     // Speaker identity stays valid while the page waits for input. The
     // printer's per-character changes must never pump the focus band.
-    let speaker = speech.as_deref()
-        .filter(|s| focus.is_some() && frame.map_id.starts_with("Mn") && s.map_id == frame.map_id)
+    let speaker = speech
+        .as_deref()
+        .filter(|s| focus.is_some() && s.map_id == frame.map_id)
         .and_then(|s| s.speaker)
         .and_then(|id| subject(&frame, id, heights, None));
     for (entity, camera, projection, transform, current) in &mut cameras {
@@ -256,13 +260,15 @@ fn sync_tilt_shift(
             .filter(|e| e.active && camera.is_active && frame.active && settings.enabled);
         let band = focus.filter(|_| active).and_then(|(torso, half)| {
             let mut band = TiltShift::for_trainer(projection, transform, torso, half, height)?;
-            if quality == Quality::High && frame.map_id.starts_with("Mn") {
-                band = band.native_scene();
-            } else if frame.map_id.starts_with("Mn") || exploration_focus(&frame) {
-                band = band.readable_exterior();
+            if !exploration_focus(&frame) {
+                band = band.enclosed();
             }
             if let Some((torso, half)) = speaker {
                 band.include_speaker(projection, transform, torso, half);
+            }
+            // The native comparison switch controls focus independently of ink.
+            if !tilt_shift_requested() {
+                band.band.w = 0.;
             }
             Some(band)
         });
@@ -638,40 +644,21 @@ mod tests {
     }
 
     #[test]
-    fn exploration_focus_preserves_nearby_scenery_and_excludes_rooms_and_forests() {
+    fn outdoor_focus_reaches_woods_but_keeps_rooms_and_caves_readable() {
         use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
         let pose = crate::camera_pose(Vec2::new(640., 576.));
         let projection = Projection::Perspective(PerspectiveProjection {
             fov: pose.vertical_fov_radians,
             ..default()
         });
-        let original =
+        let outside =
             TiltShift::for_trainer(&projection, &pose.transform(), Vec3::Y * 32., 32., 720.)
-                .unwrap();
-        let readable = original.readable_exterior();
-        assert_eq!(readable.band.x, original.band.x);
-        assert_eq!(readable.band.z, original.band.z);
-        assert!(readable.band.y >= 0.20);
-        for offset in [-0.20, -0.14, 0., 0.14, 0.20] {
-            assert!(readable.blur_diameter(readable.band.x + offset) < 0.00001);
-        }
-        for y in [0., 0.1, 0.25, 0.75, 0.9, 1.] {
-            assert!(readable.blur_diameter(y) <= original.blur_diameter(y) + 0.00001);
-        }
-        assert!(
-            readable.band.w > 6. && readable.band.w < 8.,
-            "gentle edge softness remains"
-        );
-        let landscape = original.native_scene();
-        assert_eq!(landscape.band.x, original.band.x);
-        assert!(landscape.band.y >= 0.27);
-        assert!(landscape.band.w > 3.0 && landscape.band.w < 3.5);
-        for offset in [-0.27,-0.16,0.0,0.16,0.27] {
-            assert!(landscape.blur_diameter(landscape.band.x+offset)<0.00001);
-        }
-        for y in [0.0,0.1,0.25,0.75,0.9,1.0] {
-            assert!(landscape.blur_diameter(y)<=readable.blur_diameter(y)+0.00001);
-        }
+                .expect("trainer in front of the camera");
+        let inside = outside.enclosed();
+        assert_eq!(outside.lens, inside.lens);
+        assert_eq!(outside.band.x, inside.band.x);
+        assert!(inside.band.y >= 0.27 && inside.band.z >= 0.27);
+        assert!(inside.band.w < 0.4 * outside.band.w);
         for (map, tileset, expected) in [
             ("MahoganyTown", "johto", true),
             ("MnWinona", "johto_glacier_rail", true),
@@ -680,7 +667,7 @@ mod tests {
             ("GoldenrodCity", "johto_modern", true),
             ("Route26", "kanto", true),
             ("CinnabarIsland", "kanto", true),
-            ("IlexForest", "forest", false),
+            ("IlexForest", "forest", true),
             ("DragonsDenB1F", "johto", false),
             ("Route35NationalParkGate", "gate", false),
             ("PlayersHouse1F", "house", false),
@@ -713,90 +700,65 @@ mod tests {
     }
 
     #[test]
-    fn focus_band_preserves_the_trainer_and_fades_smoothly_into_visible_blur() {
-        let pose = crate::camera_pose(Vec2::new(640.0, 576.0));
+    fn tilted_focus_keeps_the_subject_and_expands_only_toward_the_speaker() {
         let projection = Projection::Perspective(PerspectiveProjection {
-            fov: pose.vertical_fov_radians,
+            fov: 2. * 0.5_f32.atan(),
+            near: 1.,
             ..default()
         });
-        let torso = Vec3::new(0.0, 32.0, 0.0);
-        let band =
-            TiltShift::for_trainer(&projection, &pose.transform(), torso, 32.0, 720.0).unwrap();
-        let center = band.band.x;
-        assert_eq!(band.blur_diameter(center), 0.0);
-        assert!(band.blur_diameter(center - 0.14) < 0.00001);
-        assert!(band.blur_diameter(center + 0.14) < 0.00001);
-        assert!(band.blur_diameter(center + band.band.y) < 0.00001);
-        assert!(band.blur_diameter(center + band.band.y + 0.001) < 0.001);
-        // A shifted focus must retain the gradient to BOTH screen edges,
-        // rather than reaching maximum blur early on its longer side.
-        for center in [center, 0.22, 0.78] {
-            let mut band = band;
-            band.band.x = center;
-            for edge in [0.0, 1.0] {
-                let direction = (edge - center).signum();
-                let start = center + direction * band.band.y;
-                let row = |t: f32| start + (edge - start) * t;
-                let mut previous = 0.0;
-                for step in 0..=100 {
-                    let blur = band.blur_diameter(row(step as f32 / 100.0));
-                    assert!(blur >= previous - 0.00001, "monotonic focus falloff");
-                    assert!(blur <= band.band.w + 0.00001);
-                    previous = blur;
-                }
-                assert!(
-                    band.blur_diameter(row(0.5)) < band.band.w * 0.20,
-                    "nearby scenery must retain detail"
-                );
-                let outer = [0.75, 0.9, 1.0].map(|t| band.blur_diameter(row(t)));
-                assert!(outer[1] - outer[0] > band.band.w * 0.15);
-                assert!(
-                    outer[2] - outer[1] > band.band.w * 0.15,
-                    "the outer edge must still have a visible gradient"
-                );
-                assert!((outer[2] - band.band.w).abs() < 0.0001);
-            }
-        }
-        assert!((band.band.w - 12.96).abs() < 0.001);
-        assert_eq!(
-            TiltShift::for_trainer(&projection, &pose.transform(), torso, 32.0, 4320.0)
-                .unwrap()
-                .band
-                .w,
-            36.0
-        );
-        assert!(
-            TiltShift::for_trainer(
-                &projection,
-                &pose.transform(),
-                pose.eye - *pose.transform().forward(),
-                32.0,
-                720.0
-            )
-            .is_none()
-        );
+        let camera = Transform::from_xyz(0., 100., 100.).looking_at(Vec3::ZERO, Vec3::Y);
+        let mut focus = TiltShift::for_trainer(&projection, &camera, Vec3::ZERO, 8., 800.)
+            .expect("trainer at the orbit pivot");
+        let original = focus;
+        let speaker = Vec3::new(10., 0., -80.);
+        focus.include_speaker(&projection, &camera, speaker, 10.);
+        assert!(focus.band.y > original.band.y);
+        assert_eq!(focus.band.z, original.band.z);
+        assert_eq!(focus.band.x, original.band.x);
+        assert_eq!(focus.lens, original.lens);
+        let talk = focus;
+        focus.include_speaker(&projection, &camera, Vec3::X * 500., 10.);
+        assert!(focus == talk, "an offscreen speaker must not change focus");
+        assert!(TiltShift::for_trainer(
+            &projection, &camera, camera.translation - *camera.forward(), 8., 800.,
+        ).is_none());
     }
 
     #[test]
-    fn focus_band_protects_the_full_trainer_at_every_zoom_and_scales_with_resolution() {
-        let viewport = Vec2::new(640.0, 576.0);
-        let torso = Vec3::new(0.0, 32.0, 0.0);
-        for zoom in [0.0, 1.0, 5.0] {
-            let pose = crate::VoxelCameraControls::new(zoom, 0.0).pose(viewport);
-            let projection = Projection::Perspective(PerspectiveProjection {
-                fov: pose.vertical_fov_radians,
-                ..default()
-            });
-            let band =
-                TiltShift::for_trainer(&projection, &pose.transform(), torso, 32.0, 720.0).unwrap();
-            let retina =
-                TiltShift::for_trainer(&projection, &pose.transform(), torso, 32.0, 1440.0)
-                    .unwrap();
-            assert_eq!(retina.band.w, band.band.w * 2.0);
-            let matrix = projection.get_clip_from_view() * pose.transform().to_matrix().inverse();
-            for point in [Vec3::ZERO, torso, Vec3::Y * 64.0] {
-                let clip = matrix * point.extend(1.0);
-                assert_eq!(band.blur_diameter(0.5 - clip.y / clip.w * 0.5), 0.0);
+    fn focus_protects_the_full_trainer_and_bounds_the_aperture() {
+        let viewport = Vec2::new(640., 576.);
+        let torso = Vec3::new(0., 32., 0.);
+        for zoom in [0., 1., 5.] {
+            for pitch in [5., 40., 85.] {
+                let pose = crate::VoxelCameraControls::with_pose(zoom, 1.5, pitch, false)
+                    .pose(viewport);
+                let projection = Projection::Perspective(PerspectiveProjection {
+                    fov: pose.vertical_fov_radians,
+                    near: pose.near,
+                    ..default()
+                });
+                let camera = pose.transform();
+                let focus_at = |height| {
+                    TiltShift::for_trainer(&projection, &camera, torso, 32., height)
+                        .expect("visible trainer")
+                };
+                let focus = focus_at(720.);
+                assert!((focus.band.w - 4.032).abs() < 0.001);
+                assert_eq!(focus_at(360.).band.w * 2., focus.band.w);
+                assert_eq!(focus_at(4320.).band.w, 6.);
+                let matrix = projection.get_clip_from_view() * camera.to_matrix().inverse();
+                for point in [Vec3::ZERO, torso, Vec3::Y * 64.] {
+                    let clip = matrix * point.extend(1.);
+                    let row = 0.5 - 0.5 * clip.y / clip.w - focus.band.x;
+                    let depth = clip.z / clip.w * focus.lens.x;
+                    let tilted = row * focus.lens.y + (depth - 1.) * focus.lens.z;
+                    for offset in [row, tilted] {
+                        assert!((-focus.band.y..=focus.band.z).contains(&offset));
+                    }
+                    if point == torso {
+                        assert!(tilted.abs() < 0.00001);
+                    }
+                }
             }
         }
         assert!(!tilt_shift_enabled(Quality::Low, false));

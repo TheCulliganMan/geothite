@@ -121,7 +121,7 @@ impl PortraitStudio<'_, '_> {
             self.commands.entity(stage.root).add_child(root);
             let person = self.people.people_gpu.spawn_on_layer(
                 base, CharacterKind::Northstar(card.model), rig.clone(), root,
-                false, false, None, card.style, LAYER, Default::default(), &mut self.commands,
+                false, false, None, card.style, LAYER, self.paint.presentation(), &mut self.commands,
                 &mut self.meshes, &mut self.materials, &mut self.images, &mut self.binds,
             );
             stage.trainer = Some(Actor { root, card, person, seconds: 0. });

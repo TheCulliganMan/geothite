@@ -3,77 +3,127 @@ import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 @group(0) @binding(0) var scene: texture_2d<f32>;
 @group(0) @binding(1) var scene_sampler: sampler;
 struct TiltShift {
-    band: vec4<f32>, entry: vec4<f32>, entry_rows: array<vec4<f32>, 36>,
+    band: vec4<f32>, lens: vec4<f32>, entry: vec4<f32>, entry_rows: array<vec4<f32>, 36>,
     black_cells: array<vec4<u32>, 3>, trainer_cells: array<vec4<u32>, 3>,
     trainer_pixels: vec4<u32>, trainer_palette: array<vec4<f32>, 4>,
 }
 @group(0) @binding(2) var<uniform> settings: TiltShift;
+@if(WORLD_DEPTH)
+@group(0) @binding(3) var world_depth: texture_depth_2d;
 
-fn blur(in: FullscreenVertexOutput, direction: vec2<f32>) -> vec4<f32> {
+@if(WORLD_DEPTH)
+fn contour(pixel: vec2<i32>, last: vec2<i32>, z: f32) -> f32 {
+    // Inverse depth is affine on a plane. Opposite differences cancel on
+    // oblique paths and roofs. Positive curvature inks the *near* side only.
+    let left = textureLoad(world_depth, max(pixel - vec2<i32>(1, 0), vec2<i32>(0)), 0);
+    let right = textureLoad(world_depth, min(pixel + vec2<i32>(1, 0), last), 0);
+    let up = textureLoad(world_depth, max(pixel - vec2<i32>(0, 1), vec2<i32>(0)), 0);
+    let down = textureLoad(world_depth, min(pixel + vec2<i32>(0, 1), last), 0);
+    let gap = vec4<f32>(1.0) - vec4<f32>(left, right, up, down) / max(z, 0.000001);
+    let turn = max(gap.x + gap.y, gap.z + gap.w);
+    // Fine sprays, railings and little strands of hair have two exposed
+    // sides in one pixel. Don't let ink consume the whole shape.
+    let fine = max(min(gap.x, gap.y), min(gap.z, gap.w));
+    let stroke = smoothstep(0.012, 0.060, turn) * (1.0 - 0.78 * smoothstep(0.01, 0.08, fine));
+    let scale = smoothstep(0.28, 0.96, z * settings.lens.x);
+    return stroke * mix(0.18, 0.68, scale) * settings.lens.w;
+}
+
+fn aperture(progress: f32, limit: f32) -> f32 {
+    let t = clamp(progress, 0.0, 1.0);
+    return limit * t * t * (2.0 - t);
+}
+
+fn disc_coverage(radius: f32, d2: f32) -> f32 {
+    let inner = max(0.0, radius - 0.55);
+    let outer = radius + 0.55;
+    return 1.0 - smoothstep(inner * inner, outer * outer, d2);
+}
+
+fn focus(uv: vec2<f32>) -> vec4<f32> {
+    let center = textureSampleLevel(scene, scene_sampler, uv, 0.0);
     let band = settings.band;
-    let edge_distance = select(band.x, 1.0 - band.x, in.uv.y >= band.x);
-    let transition = max(edge_distance - band.y, 0.0001);
-    let t = clamp((abs(in.uv.y - band.x) - band.y) / transition, 0.0, 1.0);
-    // Keep the center detailed and retain a gradient all the way to each
-    // edge, even when the trainer is above or below the screen midpoint.
-    let amount = pow(t, band.z);
-    let diameter = band.w * amount;
-    let center = textureSampleLevel(scene, scene_sampler, in.uv, 0.0);
-    if diameter < 0.5 { return center; }
+    let lens = settings.lens;
+    if band.w == 0.0 && lens.w == 0.0 { return center; }
+    let size = vec2<i32>(textureDimensions(scene));
+    let last = size - vec2<i32>(1);
+    let pixel = clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), last);
+    var offset = uv.y - band.x;
+    var z = 0.0;
+@if(WORLD_DEPTH) {
+    z = textureLoad(world_depth, pixel, 0);
+    // Reverse Z reaches zero at infinity. Keep that limit for the sky so
+    // defocused treetops can cross the skyline instead of ending in a cutout.
+    offset = offset * lens.y + (z * lens.x - 1.0) * lens.z;
+}
+    let reach = select(band.y, band.z, offset > 0.0);
+    let edge = select(band.x, 1.0 - band.x, offset > 0.0);
+    let rate = 1.0 / max(0.16, edge - reach);
+    let progress = (abs(offset) - reach) * rate;
+    // Zero slope as focus gives way to a small, round aperture. Keep a
+    // longer transition in front of the trainer for nearby interactables.
+    let limit = band.w * select(1.0, 0.88, offset > 0.0);
+    let radius = aperture(progress, limit);
+    var color = center.rgb;
+@if(WORLD_DEPTH) {
+    if z > 0.0 && lens.w > 0.0 && radius < 1.75 {
+        let weight = contour(pixel, last, z) * (1.0 - smoothstep(0.35, 1.75, radius));
+        // Studio pigment is dark plum. Darken existing paint only, keeping
+        // eye ink black and bright, self-lit details free of a dark fringe.
+        let ink = min(color, vec3<f32>(0.022, 0.011, 0.036) + color * 0.085);
+        let light = max(color.r, max(color.g, color.b));
+        color = mix(color, ink, weight * (1.0 - smoothstep(0.93, 1.45, light)));
+    }
+}
+    if radius <= 0.45 { return vec4<f32>(color, center.a); }
 
-    // Separable Gaussian, with adjacent taps paired using linear filtering.
-    // The early return also avoids underflow/NaNs in nearly sharp regions.
-    let sigma = diameter * 0.25;
-    let support = i32(ceil(sigma * 3.0));
-    let step = direction / vec2<f32>(textureDimensions(scene));
-    let exponent = -0.5 / (sigma * sigma);
-    // Fade the Gaussian tail to zero at three sigma. New taps then enter
-    // continuously instead of making steps in the spatial blur gradient.
-    let tail = exp(-4.5);
-    var sum = center.rgb * (1.0 - tail);
-    var weight_sum = 1.0 - tail;
-@if(!DIRECT_GAUSSIAN) {
-    // Gaussian(n+1) / Gaussian(n) advances by a constant ratio. This keeps
-    // the same paired kernel while replacing per-tap exponentials with
-    // multiplications (two exponentials per blurred pixel in total).
-    var gaussian = 1.0;
-    var ratio = exp(exponent);
-    let ratio_step = exp(2.0 * exponent);
+    // Integrate a soft-edged disc on the pixel lattice. Every sample has
+    // its own depth and color, so even a subpixel tap cannot bilinearly
+    // mix an in-focus roof into the distant woods. No jitter or history.
+    let outer = radius + 0.55;
+    let extent = min(6, i32(floor(outer)));
+    let side = select(-rate, rate, offset > 0.0);
+    let slope = vec2<f32>(lens.y / f32(size.y), lens.x * lens.z) * side;
+    var sum = color;
+    var total = 1.0;
+    for (var y = -extent; y <= extent; y += 1) {
+        for (var x = -extent; x <= extent; x += 1) {
+            let d2 = f32(x * x + y * y);
+            if d2 == 0.0 || d2 >= outer * outer { continue; }
+            let tap = clamp(pixel + vec2<i32>(x, y), vec2<i32>(0), last);
+            var weight = disc_coverage(radius, d2);
+@if(WORLD_DEPTH) {
+            let other = textureLoad(world_depth, tap, 0);
+            let nearest = max(z, other);
+            let separation = abs(other - z) / max(0.000001, nearest);
+            if separation > 0.035 {
+                // Two out-of-focus branches should blur across their shared
+                // edge. Admit only the overlap of their discs on this side
+                // of the focal plane. A sharp neighbor has no such overlap.
+                let delta = vec2<f32>(f32(tap.y - pixel.y), other - z);
+                let neighbor = aperture(progress + dot(delta, slope), limit);
+                let shared_radius = min(radius, neighbor);
+                // Relative separation becomes extreme at the horizon even
+                // when both samples lie several focal distances away. In
+                // that case use the nearer depth relative to the player.
+                let horizon = 1.0 - smoothstep(0.22, 0.53, nearest * lens.x);
+                let related = 1.0 - smoothstep(0.44, 0.70, separation);
+                let overlap = smoothstep(0.62, 1.65, shared_radius) * max(related, horizon);
+                let layer = 1.0 - smoothstep(0.035, 0.16, separation);
+                weight = max(weight * layer, overlap * disc_coverage(shared_radius, d2));
+                if weight == 0.0 { continue; }
+            }
 }
-    for (var i = 1; i <= support; i += 2) {
-        var w0: f32;
-        var w1: f32;
-@if(DIRECT_GAUSSIAN) {
-        w0 = max(exp(exponent * f32(i * i)) - tail, 0.0);
-        w1 = max(exp(exponent * f32((i + 1) * (i + 1))) - tail, 0.0);
-}
-@if(!DIRECT_GAUSSIAN) {
-        gaussian *= ratio;
-        ratio *= ratio_step;
-        w0 = max(gaussian - tail, 0.0);
-        gaussian *= ratio;
-        ratio *= ratio_step;
-        w1 = max(gaussian - tail, 0.0);
-}
-        let weight = w0 + w1;
-        if weight > 0.000001 {
-            let offset = step * (f32(i) + w1 / weight);
-            sum += (textureSampleLevel(scene, scene_sampler, in.uv + offset, 0.0).rgb
-                + textureSampleLevel(scene, scene_sampler, in.uv - offset, 0.0).rgb) * weight;
-            weight_sum += weight * 2.0;
+            sum += textureLoad(scene, tap, 0).rgb * weight;
+            total += weight;
         }
     }
-    return vec4<f32>(sum / weight_sum, center.a);
+    return vec4<f32>(sum / total, center.a);
 }
 
 @fragment
-fn horizontal(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
-    return blur(in, vec2<f32>(1.0, 0.0));
-}
-
-@fragment
-fn vertical(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
-    if settings.entry.z == 0.0 { return blur(in, vec2<f32>(0.0, 1.0)); }
+fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    if settings.entry.z == 0.0 { return focus(in.uv); }
     var shifted = in;
     let row = min(u32(in.uv.y * 144.0), 143u);
     shifted.uv.x = fract(in.uv.x - settings.entry_rows[row / 4u][row % 4u] / 160.0);
@@ -99,6 +149,6 @@ fn vertical(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         let index = (settings.trainer_pixels[pixel / 16u] >> ((pixel % 16u) * 2u)) & 3u;
         return settings.trainer_palette[index];
     }
-    let color = blur(shifted, vec2<f32>(0.0, 1.0));
+    let color = focus(shifted.uv);
     return vec4<f32>(mix(color.rgb * (1.0 - settings.entry.x), vec3<f32>(1.0), settings.entry.y), color.a);
 }

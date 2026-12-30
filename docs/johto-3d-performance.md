@@ -1940,38 +1940,14 @@ not an end-to-end FPS gain. The native headless `--measure` path currently
 rejects operation without a one-shot image screenshot, so it was not used to
 claim timing results. No timing tool changes were made for this optimization.
 
-## Incremental tilt-shift Gaussian
+## World focus and silhouettes
 
-The two world-focus passes now advance paired Gaussian coefficients by
-multiplication, using two initial exponentials per blurred pixel rather than
-re-evaluating two exponentials per tap pair. The original three-sigma tail,
-normalization, linear-filtered paired offsets, focus band, sample support and
-alpha preservation remain intact. The recurrence follows the
-[GPU Gems incremental Gaussian method](https://developer.nvidia.com/gpugems/gpugems3/part-vi-gpu-computing/chapter-40-incremental-computation-gaussian).
-There are no additional buffers, uploads or passes.
-
-An offscreen native GPU regression renders both production shader variants
-through both filter passes, reads the resulting pixels back, and compares fine
-color/alpha edges at 127x65, 320x257 and 1184x812. Cases cover shifted and
-out-of-frame focus, 3px/36px diameters and a larger 64px custom blur. Maximum
-8-bit channel error must be at most one and mean error below 0.01. The GPU test
-and all ten existing quality/focus tests pass.
-
-Alternating warm batches on this Mac showed about a 2–4% reduction for the
-normal town diameter at 812px framebuffer height (8.04px after the readable
-exterior scale). The smallest 3px case was essentially unchanged. At the 36px
-maximum, initial batches showed 7–9% reduction, with later checks varying from
-roughly 1–7% under changing local GPU load. Absolute savings are a few hundredths
-of a millisecond for this effect. These are isolated batch wall times including
-GPU completion, not whole-game FPS. A tested row-storage compute alternative
-was slower here and was removed. A production New Bark capture was inspected
-against paired 2D at identical game state; player/scenery focus and composition
-remained intact. The native app and external pack passed installation checks.
-
-Run the native check without opening a window:
-`cargo test --locked --profile wasm-dev -p crystal-voxel-view
-incremental_gaussian_preserves_pixels -- --ignored --nocapture`.
-`CRYSTAL_TILT_SHIFT_KERNEL=direct` selects the original shader for comparison.
+The [overworld lens](render-quality.md#miniature-focus-and-silhouette-ink)
+uses a single fullscreen pass. Its bind groups track both color targets and
+the camera depth view. The in-focus region skips the disc gather, and the
+outer radius stays bounded as display resolution increases. The independent
+native switch `CRYSTAL_TILT_SHIFT=off` closes the aperture while keeping
+the silhouettes and surface lighting.
 
 ## Return-door character reuse
 

@@ -49,7 +49,7 @@ const CHART: [(Layer, u8, u8); 12] = [
 impl Layer {
     fn uv(self) -> [f32; 2] {
         // The chart is one texel high. Its spare axis carries the light
-        // response for field_figure without another texture or skin stream.
+        // response for shade_model without another texture or skin stream.
         // Keep each primitive wholly inside one band, including at the lips.
         let response = match self {
             Cloth | Pack => 0,

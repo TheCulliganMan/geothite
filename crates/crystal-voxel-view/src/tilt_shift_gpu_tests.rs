@@ -6,8 +6,8 @@ use bevy::{
 };
 
 #[test]
-#[ignore = "requires a native GPU; compares both production blur shaders offscreen"]
-fn incremental_gaussian_preserves_pixels_and_reduces_filter_work() {
+#[ignore = "requires a native GPU for offscreen world focus and entry images"]
+fn world_focus_respects_depth_and_preserves_entry_pixels() {
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins
@@ -28,66 +28,29 @@ fn incremental_gaussian_preserves_pixels_and_reduces_filter_work() {
     app.finish();
     app.cleanup();
     app.update();
-    let (layout, vertex) = {
+    let id = {
         let render = app.sub_app(RenderApp).world();
-        let pipeline = render.resource::<Pipeline>();
-        (pipeline.layout.clone(), pipeline.vertex.clone())
-    };
-    let ids = {
-        let cache = app.sub_app(RenderApp).world().resource::<PipelineCache>();
-        [false, true].map(|cached| {
-            ["horizontal", "vertical"].map(|entry| {
-                cache.queue_render_pipeline(RenderPipelineDescriptor {
-                    label: Some("blur_pixel_comparison".into()),
-                    layout: vec![layout.clone()],
-                    vertex: vertex.clone(),
-                    fragment: Some(FragmentState {
-                        shader: SHADER,
-                        entry_point: Some(entry.into()),
-                        shader_defs: if cached {
-                            vec![]
-                        } else {
-                            vec!["DIRECT_GAUSSIAN".into()]
-                        },
-                        targets: vec![Some(ColorTargetState {
-                            format: TextureFormat::Rgba8Unorm,
-                            blend: None,
-                            write_mask: ColorWrites::ALL,
-                        })],
-                        ..default()
-                    }),
-                    ..default()
-                })
-            })
-        })
+        render.resource::<Pipeline>().queue(
+            render.resource::<PipelineCache>(),
+            TextureFormat::Rgba8Unorm,
+        )
     };
     loop {
         app.update();
         let cache = app.sub_app(RenderApp).world().resource::<PipelineCache>();
-        if ids
-            .iter()
-            .flatten()
-            .all(|id| cache.get_render_pipeline(*id).is_some())
-        {
+        if cache.get_render_pipeline(id).is_some() {
             break;
         }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "production shader compilation timed out"
-        );
+        assert!(std::time::Instant::now() < deadline, "world focus shader timed out");
         std::thread::yield_now();
     }
     let render = app.sub_app(RenderApp).world();
     let device = render.resource::<RenderDevice>();
     let queue = render.resource::<RenderQueue>();
     let cache = render.resource::<PipelineCache>();
-    let sampler = device.create_sampler(&SamplerDescriptor {
-        min_filter: FilterMode::Linear,
-        mag_filter: FilterMode::Linear,
-        ..default()
-    });
+    let pipeline = render.resource::<Pipeline>();
     let uniform = device.create_buffer(&BufferDescriptor {
-        label: Some("blur_test_band"),
+        label: Some("world_focus_uniform"),
         size: TiltShift::min_size().get(),
         usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         mapped_at_creation: false,
@@ -98,168 +61,174 @@ fn incremental_gaussian_preserves_pixels_and_reduces_filter_work() {
             height,
             depth_or_array_layers: 1,
         };
-        let image = || {
+        let image = |format, usage| {
             device.create_texture(&TextureDescriptor {
-                label: Some("blur_comparison_image"),
+                label: Some("world_focus_image"),
                 size: extent,
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: TextureDimension::D2,
-                format: TextureFormat::Rgba8Unorm,
-                usage: TextureUsages::TEXTURE_BINDING
-                    | TextureUsages::COPY_DST
-                    | TextureUsages::RENDER_ATTACHMENT
-                    | TextureUsages::COPY_SRC,
+                format,
+                usage,
                 view_formats: &[],
             })
         };
-        let source = image();
-        // Fine edges, color transitions and non-opaque alpha expose blur and
-        // sampling mistakes; odd sizes expose pixel-center/row rounding.
-        let pixels: Vec<u8> = (0..height)
-            .flat_map(|y| {
-                (0..width).flat_map(move |x| {
-                    [
-                        ((x * 17 + y * 3) % 256) as u8,
-                        ((x / 5 + y / 7) % 2 * 255) as u8,
-                        ((y * 11 + x / 3) % 256) as u8,
-                        ((x + y) % 256) as u8,
-                    ]
-                })
-            })
-            .collect();
-        queue.write_texture(
-            TexelCopyTextureInfo {
-                texture: &source,
-                mip_level: 0,
-                origin: Origin3d::ZERO,
-                aspect: TextureAspect::All,
-            },
-            &pixels,
-            TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(width * 4),
-                rows_per_image: None,
-            },
-            extent,
+        let sampled = TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST;
+        let source = image(TextureFormat::Rgba8Unorm, sampled);
+        let dest = image(
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
         );
-        let source_view = source.create_view(&default());
-        let textures = [[image(), image()], [image(), image()]];
-        let views = textures
-            .each_ref()
-            .map(|pair| pair.each_ref().map(|t| t.create_view(&default())));
-        let groups = [false, true].map(|cached| {
-            [&source_view, &views[usize::from(cached)][0]].map(|view| {
-                let entries = DynamicBindGroupEntries::sequential((
-                    view,
-                    &sampler,
-                    uniform.as_entire_binding(),
-                ));
-                device.create_bind_group(
-                    "blur_comparison",
-                    &cache.get_bind_group_layout(&layout),
-                    &entries,
-                )
-            })
+        // Depth16 allows an exact upload of a known depth discontinuity.
+        let depth = image(TextureFormat::Depth16Unorm, sampled);
+        let mut pixels = Vec::new();
+        for y in 0..height {
+            for x in 0..width {
+                let near = x < width / 2;
+                let green = if (x + y) % 2 == 0 { 24 } else { 192 };
+                let alpha = ((x + y) % 256) as u8;
+                pixels.extend(if near { [184, green, 0, alpha] } else { [0, green, 212, alpha] });
+            }
+        }
+        let upload = |texture: &Texture, aspect, bytes: &[u8], pitch| {
+            queue.write_texture(
+                TexelCopyTextureInfo {
+                    texture,
+                    mip_level: 0,
+                    origin: Origin3d::ZERO,
+                    aspect,
+                },
+                bytes,
+                TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(pitch),
+                    rows_per_image: None,
+                },
+                extent,
+            );
+        };
+        upload(&source, TextureAspect::All, &pixels, width * 4);
+        let planes = |far: u16| {
+            let row: Vec<_> = (0..width)
+                .flat_map(|x| {
+                    let z = if x < width / 2 { 32_768_u16 } else { far };
+                    z.to_le_bytes()
+                })
+                .collect();
+            upload(
+                &depth,
+                TextureAspect::DepthOnly,
+                &row.repeat(height as usize),
+                width * 2,
+            );
+        };
+        planes(8_192);
+        let depth_view = depth.create_view(&default());
+        let group = pipeline.bind(
+            device,
+            cache,
+            &source.create_view(&default()),
+            pipeline.depth.then_some(&depth_view),
+            uniform.as_entire_binding(),
+        );
+        let view = dest.create_view(&default());
+        let stride = (width * 4).div_ceil(256) * 256;
+        let output = device.create_buffer(&BufferDescriptor {
+            label: Some("world_focus_readback"),
+            size: u64::from(stride * height),
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+            mapped_at_creation: false,
         });
-        let encode = |encoder: &mut bevy::render::render_resource::CommandEncoder,
-                      cached: usize| {
-            for pass_index in 0..2 {
+        let draw_frame = |settings: &TiltShift| {
+            let mut bytes = encase::UniformBuffer::new(Vec::new());
+            bytes.write(settings).expect("encode camera uniform");
+            queue.write_buffer(&uniform, 0, bytes.as_ref());
+            let mut encoder = device.create_command_encoder(&default());
+            {
                 let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
-                    label: Some("blur_comparison"),
+                    label: Some("world_focus"),
                     color_attachments: &[Some(RenderPassColorAttachment {
-                        view: &views[cached][pass_index],
+                        view: &view,
                         depth_slice: None,
                         resolve_target: None,
                         ops: Operations::default(),
                     })],
                     ..default()
                 });
-                pass.set_pipeline(cache.get_render_pipeline(ids[cached][pass_index]).unwrap());
-                pass.set_bind_group(0, &groups[cached][pass_index], &[0]);
+                pass.set_pipeline(cache.get_render_pipeline(id).expect("compiled focus pipeline"));
+                pass.set_bind_group(0, &group, &[0]);
                 pass.draw(0..3, 0..1);
             }
-        };
-        let bands = [
-            Vec4::new(0.3, 0.14, 2.5, 3.),
-            Vec4::new(0.7, 0.20, 2.5, 36.),
-            Vec4::new(-0.1, 0.14, 2.5, 36.),
-            Vec4::new(1.1, 0.14, 2.5, 64.),
-        ];
-        for band in bands {
-            let bytes: Vec<u8> = band
-                .to_array()
-                .into_iter()
-                .flat_map(f32::to_le_bytes)
-                .collect();
-            queue.write_buffer(&uniform, 0, &bytes);
-            let stride = (width * 4).div_ceil(256) * 256;
-            let readbacks = [0, 1].map(|_| {
-                device.create_buffer(&BufferDescriptor {
-                    label: Some("blur_pixel_readback"),
-                    size: u64::from(stride * height),
-                    usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-                    mapped_at_creation: false,
-                })
-            });
-            let mut encoder = device.create_command_encoder(&CommandEncoderDescriptor::default());
-            for path in 0..2 {
-                encode(&mut encoder, path);
-                encoder.copy_texture_to_buffer(
-                    TexelCopyTextureInfo {
-                        texture: &textures[path][1],
-                        mip_level: 0,
-                        origin: Origin3d::ZERO,
-                        aspect: TextureAspect::All,
+            encoder.copy_texture_to_buffer(
+                TexelCopyTextureInfo {
+                    texture: &dest,
+                    mip_level: 0,
+                    origin: Origin3d::ZERO,
+                    aspect: TextureAspect::All,
+                },
+                TexelCopyBufferInfo {
+                    buffer: &output,
+                    layout: TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(stride),
+                        rows_per_image: None,
                     },
-                    TexelCopyBufferInfo {
-                        buffer: &readbacks[path],
-                        layout: TexelCopyBufferLayout {
-                            offset: 0,
-                            bytes_per_row: Some(stride),
-                            rows_per_image: None,
-                        },
-                    },
-                    extent,
-                );
-            }
-            queue.submit([encoder.finish()]);
-            let mut results = Vec::new();
-            for buffer in &readbacks {
-                let (send, recv) = std::sync::mpsc::channel();
-                buffer.slice(..).map_async(MapMode::Read, move |result| {
-                    send.send(result).unwrap();
-                });
-                device.poll(PollType::wait_indefinitely()).unwrap();
-                recv.recv_timeout(std::time::Duration::from_secs(10))
-                    .unwrap()
-                    .unwrap();
-                let mapped = buffer.slice(..).get_mapped_range().unwrap();
-                results.push(
-                    (0..height as usize)
-                        .flat_map(|y| {
-                            mapped[y * stride as usize..y * stride as usize + width as usize * 4]
-                                .iter()
-                                .copied()
-                        })
-                        .collect::<Vec<_>>(),
-                );
-            }
-            let differences: Vec<_> = results[0]
-                .iter()
-                .zip(&results[1])
-                .map(|(a, b)| a.abs_diff(*b))
-                .collect();
-            let max = *differences.iter().max().unwrap();
-            let mean =
-                differences.iter().map(|&n| f64::from(n)).sum::<f64>() / differences.len() as f64;
-            assert!(
-                max <= 1 && mean < 0.01,
-                "{width}x{height} {band:?}: max={max} mean={mean}"
+                },
+                extent,
             );
-            for buffer in readbacks {
-                buffer.unmap();
+            queue.submit([encoder.finish()]);
+            let (send, recv) = std::sync::mpsc::channel();
+            output.slice(..).map_async(MapMode::Read, move |result| {
+                send.send(result).expect("readback receiver");
+            });
+            device.poll(PollType::wait_indefinitely()).expect("poll GPU");
+            recv.recv_timeout(std::time::Duration::from_secs(10))
+                .expect("readback completed")
+                .expect("mapped readback");
+            let data = output.slice(..).get_mapped_range().expect("mapped pixels").to_vec();
+            output.unmap();
+            data
+        };
+
+        let mut settings = TiltShift::entry_only(&default());
+        settings.band = Vec4::new(0.5, 0.16, 0.16, 5.);
+        settings.lens = Vec4::new(2., 0.74, 0.40, 0.);
+        let focused = draw_frame(&settings);
+        let middle = (height / 2 * stride) as usize;
+        let split = (width / 2 * 4) as usize;
+        for y in 0..height {
+            for x in 0..width {
+                let i = ((y * width + x) * 4) as usize;
+                let p = (y * stride + x * 4) as usize;
+                assert_eq!(focused[p + 3], pixels[i + 3], "preserve center alpha");
+                if pipeline.depth {
+                    assert_eq!(focused[p], pixels[i], "no red fringe on the far side");
+                    assert_eq!(focused[p + 2], pixels[i + 2], "no blue fringe on the near side");
+                }
+                if y == height / 2 && x < width / 2 {
+                    assert_eq!(focused[p + 1], pixels[i + 1], "keep the player row crisp");
+                }
             }
+        }
+        assert!((45..175).contains(&focused[17]), "soften distant detail at the edge");
+        if pipeline.depth {
+            assert!((45..175).contains(&focused[middle + split + 17]), "same row, different depth");
+            settings.band.w = 0.;
+            settings.lens.w = 1.;
+            let ink = draw_frame(&settings);
+            assert!(ink[middle + split - 4] < 120, "ink the near silhouette");
+            assert_eq!(ink[middle + split + 2], 212, "no outline on the far side");
+            assert_eq!(ink[middle + split - 8], 184, "leave the face interior intact");
+
+            // Two nearby branches share a soft boundary high in the frame.
+            // The same depth edge through the focal plane stays untouched.
+            planes(24_576);
+            settings.band.w = 5.;
+            settings.lens.w = 0.;
+            let branches = draw_frame(&settings);
+            assert!(branches[split] > 0 && branches[split - 2] > 0);
+            assert_eq!(branches[middle + split], 0);
+            assert_eq!(branches[middle + split - 2], 0);
         }
         // Exercise the actual production entry shader with no blur: full-view
         // masks/flash, native SCX direction/wrapping and square-pixel trainer art.
@@ -289,45 +258,7 @@ fn incremental_gaussian_preserves_pixels_and_reduces_filter_work() {
                 continue;
             } // integer two-output-pixel source shift
             let settings = TiltShift::entry_only(&effect);
-            let mut bytes = bevy::render::render_resource::encase::UniformBuffer::new(Vec::new());
-            bytes.write(&settings).unwrap();
-            queue.write_buffer(&uniform, 0, bytes.as_ref());
-            let stride = (width * 4).div_ceil(256) * 256;
-            let output = device.create_buffer(&BufferDescriptor {
-                label: Some("entry_pixel_readback"),
-                size: u64::from(stride * height),
-                usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-                mapped_at_creation: false,
-            });
-            let mut encoder = device.create_command_encoder(&default());
-            encode(&mut encoder, 1);
-            encoder.copy_texture_to_buffer(
-                TexelCopyTextureInfo {
-                    texture: &textures[1][1],
-                    mip_level: 0,
-                    origin: Origin3d::ZERO,
-                    aspect: TextureAspect::All,
-                },
-                TexelCopyBufferInfo {
-                    buffer: &output,
-                    layout: TexelCopyBufferLayout {
-                        offset: 0,
-                        bytes_per_row: Some(stride),
-                        rows_per_image: None,
-                    },
-                },
-                extent,
-            );
-            queue.submit([encoder.finish()]);
-            let (send, recv) = std::sync::mpsc::channel();
-            output.slice(..).map_async(MapMode::Read, move |result| {
-                send.send(result).unwrap();
-            });
-            device.poll(PollType::wait_indefinitely()).unwrap();
-            recv.recv_timeout(std::time::Duration::from_secs(10))
-                .unwrap()
-                .unwrap();
-            let mapped = output.slice(..).get_mapped_range().unwrap();
+            let mapped = draw_frame(&settings);
             for y in 0..height {
                 for x in 0..width {
                     let offset = (y * stride + x * 4) as usize;
@@ -371,44 +302,6 @@ fn incremental_gaussian_preserves_pixels_and_reduces_filter_work() {
                         &mapped[offset..offset + 4]
                     );
                 }
-            }
-            drop(mapped);
-            output.unmap();
-        }
-        // Restore a neutral effect before measuring the unchanged blur kernel.
-        queue.write_buffer(&uniform, 0, &vec![0; TiltShift::min_size().get() as usize]);
-        if width == 1184 && std::env::var_os("CRYSTAL_TILT_SHIFT_PIXEL_ONLY").is_none() {
-            for diameter in [3.0, (height as f32 * 0.018).clamp(3.0, 36.0) * 0.55, 36.0] {
-                let band: Vec<u8> = Vec4::new(0.5, 0.20, 2.5, diameter)
-                    .to_array()
-                    .into_iter()
-                    .flat_map(f32::to_le_bytes)
-                    .collect();
-                queue.write_buffer(&uniform, 0, &band);
-                let mut samples = [Vec::new(), Vec::new()];
-                for batch in 0..8 {
-                    for path in [batch % 2, 1 - batch % 2] {
-                        let start = std::time::Instant::now();
-                        let mut encoder =
-                            device.create_command_encoder(&CommandEncoderDescriptor::default());
-                        for _ in 0..24 {
-                            encode(&mut encoder, path);
-                        }
-                        queue.submit([encoder.finish()]);
-                        device.poll(PollType::wait_indefinitely()).unwrap();
-                        if batch > 0 {
-                            samples[path].push(start.elapsed().as_secs_f64() * 1000. / 24.);
-                        }
-                    }
-                }
-                for values in &mut samples {
-                    values.sort_by(f64::total_cmp);
-                }
-                println!(
-                    "production blur at {width}x{height}, diameter={diameter:.2}, median batch ms/frame: direct={:.3}, incremental={:.3}",
-                    samples[0][samples[0].len() / 2],
-                    samples[1][samples[1].len() / 2]
-                );
             }
         }
     }
