@@ -13,7 +13,8 @@ pub(super) fn northern(map: &str) -> bool {
     matches!(
         minnesota::chunk(map).unwrap_or(map),
         "MnBoundaryWaters" | "MnLakeItasca" | "MnRainyRiverIcefields" | "MnR08" | "MnR12" | "MnR13"
-            | "MnR20" | "MnLayeredFen" | "MnRootHollow" | "MnBlueClayHollow" | "MnWillowInlet"
+            | "MnR17" | "MnR20" | "MnLayeredFen" | "MnRootHollow" | "MnBlueClayHollow"
+            | "MnWillowInlet"
     )
 }
 

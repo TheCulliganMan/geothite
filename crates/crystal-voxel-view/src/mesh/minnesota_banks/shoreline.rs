@@ -32,7 +32,7 @@ pub(super) fn fit_region(region: &str) -> bool {
     matches!(
         region,
         "MnBoundaryWaters" | "MnBoundarySafari" | "MnBlueClayHollow" | "MnRootHollow"
-            | "MnWillowInlet" | "MnR08" | "MnR12" | "MnLayeredFen"
+            | "MnWillowInlet" | "MnR08" | "MnR12" | "MnR17" | "MnLayeredFen"
     )
 }
 
