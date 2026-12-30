@@ -2,7 +2,7 @@
 //! the edge of each overlook stay low. The steps and the grassy walking
 //! surface reach a common height, even on the two-stage Northwind trail.
 
-use bevy::math::IVec2;
+use bevy::math::{IVec2, Vec2};
 
 #[derive(Clone, Copy)]
 pub(super) enum Bluff {
@@ -97,7 +97,55 @@ impl Bluff {
         }
     }
 
+    /// Fade the corners of the rock drawings over several courses, much
+    /// farther down the long axis of the ledge than across its face.
+    /// These are exposed ends, not the inside bends against a trail.
+    pub(super) fn exposure(self, p: Vec2) -> f32 {
+        let tips: &[[f32; 4]] = match self {
+            Self::Northwind if p.x > 76. => &[
+                [80., 48., 6., 7.5], [92., 48., 5., 5.], [100., 52., 7., 8.],
+                [80., 68., 6., 6.], [100., 68., 4.5, 6.],
+            ],
+            Self::Northwind => &[
+                [48., 40., 7.5, 5.], [72., 44., 5.5, 4.], [28., 56., 6., 7.],
+                [64., 52., 7., 6.],
+            ],
+            Self::Palisade => &[
+                [56., 0., 5., 6.], [72., 0., 6., 4.5], [88., 0., 5., 8.],
+                [56., 16., 5., 6.], [60., 24., 7., 6.], [88., 20., 5.5, 6.],
+            ],
+            Self::EaglePoint => &[
+                [60., 44., 6., 6.], [72., 44., 6., 5.], [80., 48., 6., 5.],
+                [92., 52., 8., 8.5], [60., 60., 6., 6.], [68., 68., 7., 6.],
+                [92., 68., 5., 7.],
+            ],
+        };
+        let mut wear = 0.0_f32;
+        for &[x, z, along, across] in tips {
+            let d = p - Vec2::new(x, z);
+            let r = Vec2::new((d.x + 0.23 * d.y) / along, (d.y - 0.18 * d.x) / across);
+            wear = wear.max(rise(1. - r.length()));
+        }
+        wear
+    }
+
+    /// The retaining face beside each flight must stay on the side of
+    /// its treads. A horizontal setback there exposes the stair underside.
+    pub(super) fn beside_steps(self, p: IVec2) -> bool {
+        let edge = |x, y| (p.x == x || p.x == x + 2) && (y..=y + 2).contains(&p.y);
+        match self {
+            Self::Northwind => edge(66, 38) || edge(54, 54) || edge(94, 66),
+            Self::Palisade => edge(82, 22),
+            Self::EaglePoint => edge(86, 66),
+        }
+    }
+
     pub(super) fn height(self, p: IVec2, roll: f32) -> f32 {
+        let wear = self.exposure(p.as_vec2());
+        self.crest(p, roll) * (1. - 0.64 * wear)
+    }
+
+    fn crest(self, p: IVec2, roll: f32) -> f32 {
         let x = p.x as f32;
         let z = p.y as f32;
         match self {

@@ -324,6 +324,7 @@ impl Hill {
     // actual ends of the shelf at the sign and behind the eastern stair.
     fn return_wear(self, p: Vec2) -> f32 {
         let (center, half_width, reach) = match self {
+            Self::Preserve(bluff) => return bluff.exposure(p),
             Self::South => (Vec2::new(40., 62.), 2., 2.5),
             Self::North => (Vec2::new(71., 48.), 1., 1.75),
             // The two projecting ends are staggered by a whole drawing.
@@ -663,7 +664,10 @@ pub(super) fn shoulder<'a>(
     // The two rows behind the grass here carry the pine in the top
     // quarter of the same drawing. Its roots sit on the rising bank.
     let pine = matches!(hill, Hill::North) && local.x == 70 && (48..50).contains(&local.y);
-    if hill.stair_cheek(local) || ((hill.meets_soil(local) || pine) && !hill.upper_mouth(local)) {
+    if hill.stair_cheek(local)
+        || matches!(hill, Hill::Preserve(bluff) if bluff.beside_steps(local))
+        || ((hill.meets_soil(local) || pine) && !hill.upper_mouth(local))
+    {
         return (Vec2::ZERO, 0.);
     }
     let corner = hill.chart(corner);
