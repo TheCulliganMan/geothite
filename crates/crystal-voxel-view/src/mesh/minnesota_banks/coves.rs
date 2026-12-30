@@ -19,6 +19,38 @@ struct Turn {
     lift: Vec3,
     pocket: bool,
     northern: bool,
+    inlet: Option<[f32; 2]>,
+}
+
+fn inlet_arms(
+    grid: &GridGeometry,
+    start: usize,
+    axes: [Vec3; 2],
+    continues: impl Fn(usize, usize) -> bool,
+) -> Option<[f32; 2]> {
+    let extent = IVec2::new(grid.width as i32, grid.height as i32);
+    let point = IVec2::new((start % grid.width) as i32, (start / grid.width) as i32);
+    let along = axes.map(|v| {
+        IVec2::new((v.x / grid.tile_width) as i32, (v.z / grid.tile_height) as i32)
+    });
+    let index = |p: IVec2| p.y as usize * grid.width + p.x as usize;
+    let run = |k: usize| {
+        let mut length = 1.;
+        for i in 1..=2 {
+            let a = point + along[k] * i;
+            let b = a - along[1 - k];
+            if a.min(b).min_element() < 0
+                || a.max(b).cmpge(extent).any()
+                || !continues(index(a), index(b))
+            {
+                break;
+            }
+            length += 0.96;
+        }
+        length
+    };
+    let arms = [run(0), run(1)];
+    (arms[0] > 1. && arms[1] > 1.).then_some(arms)
 }
 
 impl Turn {
@@ -28,6 +60,13 @@ impl Turn {
         let angle = (if self.pocket { t } else { 3. * t - 1. }) * FRAC_PI_2;
         let (sin, cos) = angle.sin_cos();
         let ends = (t * 2. - 1.).abs();
+        if let Some([a, b]) = self.inlet {
+            // A concave shore joins both banks tangentially. With the
+            // longest arms the diagonal reaches at most 0.91 cells per axis,
+            // still short of the nearest swimming center at (1, 1).
+            let weather = 1. + 0.06 * (angle * 3.3 + 9. * variation).sin() * (1. - ends);
+            return (self.axes[0] * a * (1. - sin) + self.axes[1] * b * (1. - cos)) * weather;
+        }
         let reach = if self.northern {
             // Broader spits continue the exposed margin through the bend.
             // Both ends remain inside the confirmed liquid quadrant.
@@ -45,7 +84,13 @@ impl Turn {
     fn beach(&self, mesh: &mut SurfaceMeshData, mineral: Vec3, seed: f32, snow: bool) {
         let crown = if snow { Vec3::new(0.78, 0.878, 0.944) } else { mineral * 1.22 };
         let wet = mineral * 0.49 + Vec3::new(0.012, 0.029, 0.041);
-        let steps = if self.pocket { 8 } else { 16 };
+        let steps = if self.inlet.is_some() {
+            12
+        } else if self.pocket {
+            8
+        } else {
+            16
+        };
         let ring = |i: usize| {
             let t = i as f32 / steps as f32;
             let r = self.rim(t, seed);
@@ -140,9 +185,7 @@ pub(super) fn append(
             }
             let origin = frame.scenery_grid_origin_at(at.column, at.row);
             let cell = origin + IVec2::new(at.column as i32, at.row as i32);
-            let mut liquid = None;
-            let mut bank = None;
-            let valid = ids.into_iter().all(|j| {
+            let eligible = |j: usize| {
                 let tile = cells[j];
                 let local = IVec2::new(tile.column as i32, tile.row as i32);
                 if frame.scenery_map_at(tile.column, tile.row) != map
@@ -152,16 +195,20 @@ pub(super) fn append(
                 {
                     return false;
                 }
-                let height = mesh.footing_heights[j];
                 let claim = mesh.authored_cells[j];
                 if shapes[j] == CellShape::Water {
                     claim.is_none() && !minnesota::rapids(&tile.source)
-                        && *liquid.get_or_insert(height) == height
                 } else {
-                    (natural(tile, shapes[j], claim)
-                        || northern && crate::mesh::strata::dry_contact(tile, shapes[j], claim))
-                        && *bank.get_or_insert(height) == height
+                    natural(tile, shapes[j], claim)
+                        || northern && crate::mesh::strata::dry_contact(tile, shapes[j], claim)
                 }
+            };
+            let mut liquid = None;
+            let mut bank = None;
+            let valid = ids.into_iter().all(|j| {
+                let height = mesh.footing_heights[j];
+                let h = if shapes[j] == CellShape::Water { &mut liquid } else { &mut bank };
+                eligible(j) && *h.get_or_insert(height) == height
             });
             let (Some(level), Some(dry)) = (liquid, bank) else { continue };
             let water = level + CellShape::Water.surface_height(grid.tile_height);
@@ -207,6 +254,20 @@ pub(super) fn append(
             if dx * dz < 0. {
                 axes.swap(0, 1);
             }
+            // Follow each of the two actual shores out of the pocket.
+            // A dock, cut, change of level or second corner stops that arm.
+            let inlet = if northern && pocket {
+                inlet_arms(grid, ids[corner], axes, |a, b| {
+                    shapes[a] == CellShape::Water
+                        && shapes[b] != CellShape::Water
+                        && mesh.footing_heights[a] == level
+                        && mesh.footing_heights[b] == dry
+                        && eligible(a)
+                        && eligible(b)
+                })
+            } else {
+                None
+            };
             let (x, _, z, _) = grid.bounds(col, row);
             let bend = Turn {
                 base: Vec3::new(x, water, z),
@@ -214,6 +275,7 @@ pub(super) fn append(
                 lift: Vec3::Y * lip,
                 pocket,
                 northern,
+                inlet,
             };
             let point = cell.as_vec2().to_array();
             let seed = meadow_noise(point[0] + 31., point[1] - 41.) + 0.5;
