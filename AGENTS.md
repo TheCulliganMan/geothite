@@ -14,8 +14,14 @@
   user saves, persistent data, active work or unrelated services.
 - Publish only the current installer and signed manifest per platform and
   their referenced update blobs. Never publish a previous-release directory.
-  Check disk use before and after cleanup. Remove temporary checkouts after
-  integrating their work. Do not discard unmerged or uncommitted source.
+  Check disk use before and after cleanup. Use the main checkout whenever
+  possible. If an isolated checkout is necessary, integrate its source and
+  remove it when its last active task finishes. Never move ignored target
+  directories aside. Delete disposable output in place. Do not discard
+  unmerged or uncommitted source.
+- After the live check, delete the job artifacts used to transfer the build,
+  including installers and native binaries. Keep only the current published
+  files and the metadata needed to identify them.
 - The public browser is 2D. When asked to deploy a native app, publish its
   requested platform and signed update feed separately.
 
