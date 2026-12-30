@@ -201,9 +201,10 @@ fn build(
                         shape_for_source(s),
                         CellShape::Flat
                             | CellShape::PlaneAt { height: 0.0 }
-                            // A tree is raised, but the soil under it still
-                            // meets the next plot at the same corner.
+                            // The soil beneath trees and tall grass meets the next
+                            // lawn even where a mixed sheet ends (east Birch cove).
                             | CellShape::FacadeBand { solid: SolidKind::Tree, .. }
+                            | CellShape::Cutout { solid: SolidKind::Grass, .. }
                     ));
             let barrier = datum
                 .as_ref()
