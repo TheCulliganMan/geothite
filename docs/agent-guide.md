@@ -6,6 +6,14 @@ to the [same Guide](https://geothite.ryanculligan.com/#maps). Static GETs need
 no login, player state, canvas scraping or MCP server. They contain spoilers.
 The browser keeps the normal team and late-game controls.
 
+For layout questions, open the [World overview](https://geothite.ryanculligan.com/#maps)
+or [frame Ely and the North Shore](https://geothite.ryanculligan.com/#maps?map=atlas&region=north-shore).
+The index points to `capture.atlas`. Its panel coordinates and sizes count
+walking tiles. A joined seam aligns two map edges at their real crossing.
+Compare individual sections on staggered routes and follow door links into
+interiors. The [All maps grid](https://geothite.ryanculligan.com/#maps?map=all)
+groups maps by size. Its gallery rectangles describe image pixels only.
+
 ## Read a small slice
 
 Use one origin throughout. In a release preview substitute the staging origin.

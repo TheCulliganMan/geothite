@@ -1477,31 +1477,49 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
 #[test]
 #[ignore = "requires MN_BADGE_TRAILS_PACK; catalog-only, no screenshot/export"]
 fn arrowhead_guide_pins_follow_actual_widened_ports() -> Result<()> {
-    let (_,runtime)=badge_trails::load();
-    let input=Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web-client/explorer/manifest.json");
-    let mut manifest:Value=serde_json::from_slice(&fs::read(input)?)?;
-    extend_world(&mut manifest,&runtime)?;
-    let views=manifest["maps"].as_array().context("Guide views")?;
-    let pass=views.iter().find(|v|v["id"]=="ely-shore-pass").context("Ely pass view")?;
-    assert_eq!(pass["sections"][0]["width"],78);
-    assert_eq!(pass["sections"][0]["height"],76);
-    for (from,to,dir,x,y,tx,ty) in [
-        ("ely-shore-pass","ely","west",0,14,39,14),
-        ("ely","ely-shore-pass","east",39,14,0,14),
-        ("ely-shore-pass","route-11","east",77,10,0,126),
-        ("route-11","ely-shore-pass","west",0,126,77,10),
-        ("boundary-waters","route-12","east",127,24,0,28),
-        ("route-12","boundary-waters","west",0,28,127,24),
-        ("route-13","route-12","east",127,4,0,56),
-        ("route-12","route-13","west",0,56,127,4),
+    let (_, runtime) = badge_trails::load();
+    let input =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web-client/explorer/manifest.json");
+    let mut manifest: Value = serde_json::from_slice(&fs::read(input)?)?;
+    extend_world(&mut manifest, &runtime)?;
+    let views = manifest["maps"].as_array().context("Guide views")?;
+    let pass = views
+        .iter()
+        .find(|v| v["id"] == "ely-shore-pass")
+        .context("Ely pass view")?;
+    assert_eq!(pass["sections"][0]["width"], 78);
+    assert_eq!(pass["sections"][0]["height"], 76);
+    for (from, to, dir, x, y, tx, ty) in [
+        ("ely-shore-pass", "ely", "west", 0, 14, 39, 14),
+        ("ely", "ely-shore-pass", "east", 39, 14, 0, 14),
+        ("ely-shore-pass", "route-11", "east", 77, 10, 0, 126),
+        ("route-11", "ely-shore-pass", "west", 0, 126, 77, 10),
+        ("boundary-waters", "route-12", "east", 127, 24, 0, 28),
+        ("route-12", "boundary-waters", "west", 0, 28, 127, 24),
+        ("route-13", "route-12", "east", 127, 4, 0, 56),
+        ("route-12", "route-13", "west", 0, 56, 127, 4),
     ] {
-        let v=views.iter().find(|v|v["id"]==from).context("Guide seam view")?;
-        let matches=v["exits"].as_array().context("exits")?.iter()
-            .filter(|e|e["to"]==to&&e["dir"]==dir).collect::<Vec<_>>();
-        assert_eq!(matches.len(),1);
-        let p=matches[0];
-        assert_eq!((p["x"].as_u64(),p["y"].as_u64(),p["toX"].as_u64(),p["toY"].as_u64()),
-            (Some(x),Some(y),Some(tx),Some(ty)));
+        let v = views
+            .iter()
+            .find(|v| v["id"] == from)
+            .context("Guide seam view")?;
+        let matches = v["exits"]
+            .as_array()
+            .context("exits")?
+            .iter()
+            .filter(|e| e["to"] == to && e["dir"] == dir)
+            .collect::<Vec<_>>();
+        assert_eq!(matches.len(), 1);
+        let p = matches[0];
+        assert_eq!(
+            (
+                p["x"].as_u64(),
+                p["y"].as_u64(),
+                p["toX"].as_u64(),
+                p["toY"].as_u64()
+            ),
+            (Some(x), Some(y), Some(tx), Some(ty))
+        );
     }
     Ok(())
 }
@@ -1511,7 +1529,133 @@ fn arrowhead_guide_pins_follow_actual_widened_ports() -> Result<()> {
 fn render_arrowhead() -> Result<()> {
     let (root, runtime) = badge_trails::load();
     let out = PathBuf::from(env::var("NORTHSTAR_ARROWHEAD_REVIEW")?);
-    review_views(&root, &runtime, &out, &["ely-shore-pass", "boundary-waters", "route-13"])
+    for (id, start, goals) in [
+        (
+            "MnElyShorePass",
+            (0, 14),
+            &[
+                (77, 10),
+                (77, 11),
+                (6, 65),
+                (9, 14),
+                (9, 57),
+                (20, 4),
+                (66, 70),
+            ][..],
+        ),
+        ("MnElyShorePass", (0, 15), &[(77, 10), (77, 11)]),
+        (
+            "MnBoundaryWaters",
+            (63, 24),
+            &[(127, 24), (127, 25), (114, 8)],
+        ),
+        (
+            "MnR13C00R00",
+            (63, 4),
+            &[(127, 4), (127, 5), (92, 47), (93, 47), (70, 28)],
+        ),
+        (
+            "MnR13C00R01",
+            (50, 30),
+            &[(92, 0), (93, 0), (88, 47), (89, 47), (120, 36)],
+        ),
+        ("MnR13C00R02", (56, 18), &[(88, 0), (89, 0), (118, 22)]),
+    ] {
+        check_arrowhead_walk(&runtime, id, start, goals)?;
+    }
+    review_views(
+        &root,
+        &runtime,
+        &out,
+        &["ely-shore-pass", "boundary-waters", "route-13"],
+    )
+}
+
+// Compare the overview's lanes with actual directed, on-foot movement. This
+// samples static terrain and starting positions without opening a game session.
+fn check_arrowhead_walk(
+    runtime: &CrystalRuntime,
+    id: &str,
+    start: (i16, i16),
+    goals: &[(i16, i16)],
+) -> Result<()> {
+    use crystal_core::world::map::Direction;
+    use crystal_core::world::movement::{
+        PlayerMovementState, StepOptions, StepOutcome, attempt_step,
+    };
+    use std::collections::VecDeque;
+
+    let data = runtime.data();
+    let room = &data.maps[id];
+    let map = data.overworld_map(id)?;
+    let tiles = data.tileset_collision(&room.attributes.tileset_name)?;
+    let occupied: BTreeSet<_> = room
+        .objects
+        .iter()
+        .map(|o| (o.x as i16, o.y as i16))
+        .collect();
+    let mut distances = BTreeMap::from([(start, 0)]);
+    let mut queue = VecDeque::from([start]);
+    let options = StepOptions {
+        force_step_after_turn: true,
+        ..StepOptions::default()
+    };
+    while let Some((x, y)) = queue.pop_front() {
+        for dir in [
+            Direction::Up,
+            Direction::Right,
+            Direction::Down,
+            Direction::Left,
+        ] {
+            let mut player = PlayerMovementState::new(TilePosition::new(x, y));
+            let StepOutcome::Moved { to, .. } =
+                attempt_step(&mut player, dir, &map, &tiles, options)
+            else {
+                continue;
+            };
+            let dest = (to.x, to.y);
+            if !(0..room.attributes.width as i16 * 2).contains(&to.x)
+                || !(0..room.attributes.height as i16 * 2).contains(&to.y)
+                || occupied.contains(&dest)
+                || distances.contains_key(&dest)
+            {
+                continue;
+            }
+            distances.insert(dest, distances[&(x, y)] + 1);
+            queue.push_back(dest);
+        }
+    }
+    for visitor in &room.objects {
+        if !matches!(
+            visitor.script.as_str(),
+            "MnPassSketcher"
+                | "MnSlipPaddler"
+                | "MnTorSurveyor"
+                | "MnLongLakeWatcher"
+                | "MnTwinPondsScout"
+        ) {
+            continue;
+        }
+        let x = i16::try_from(visitor.x)?;
+        let y = i16::try_from(visitor.y)?;
+        ensure!(
+            [(x + 1, y), (x - 1, y), (x, y - 1), (x, y + 1)]
+                .iter()
+                .any(|tile| distances.contains_key(tile)),
+            "{id} cannot walk up to {}",
+            visitor.script
+        );
+    }
+    for goal in goals {
+        let steps = distances
+            .get(goal)
+            .with_context(|| format!("{id} disconnected {start:?} to {goal:?}"))?;
+        eprintln!("{id} {start:?} to {goal:?}: {steps} dry steps");
+        if id == "MnElyShorePass" && goal.0 == 77 {
+            ensure!(*steps >= 140, "shortened pass");
+        }
+    }
+    Ok(())
 }
 
 fn arrowhead_pins(
@@ -1531,12 +1675,19 @@ fn arrowhead_pins(
     ] {
         let a = &data.maps[west];
         let b = &data.maps[east];
-        let edge = a.attributes.connections.iter()
+        let edge = a
+            .attributes
+            .connections
+            .iter()
             .find(|c| c.target_map == east && c.direction == "east")
             .with_context(|| format!("missing east exit from {west}"))?;
-        ensure!(b.attributes.connections.iter().any(|c|
-            c.target_map == west && c.direction == "west" && c.offset == -edge.offset
-        ), "missing reciprocal connection to {west}");
+        ensure!(
+            b.attributes
+                .connections
+                .iter()
+                .any(|c| c.target_map == west && c.direction == "west" && c.offset == -edge.offset),
+            "missing reciprocal connection to {west}"
+        );
         let x = i16::try_from(a.attributes.width * 2 - 1)?;
         let delta = i16::try_from(edge.offset * 2)?;
         let mut lanes = Vec::new();
@@ -1549,8 +1700,10 @@ fn arrowhead_pins(
                 lanes.push((y, ty));
             }
         }
-        ensure!(lanes.len() == 2 && lanes[1].0 == lanes[0].0 + 1,
-            "expected two real walking lanes between {west} and {east}: {lanes:?}");
+        ensure!(
+            lanes.len() == 2 && lanes[1].0 == lanes[0].0 + 1,
+            "expected two real walking lanes between {west} and {east}: {lanes:?}"
+        );
         let (y, ty) = lanes[0];
         for (from, to, dir, at, landing) in [
             (west, east, "east", (x, y), (0, ty)),
@@ -1558,7 +1711,10 @@ fn arrowhead_pins(
         ] {
             let (id, left, top) = &views[from];
             let (target, tx, ty) = &views[to];
-            let view = entries.iter_mut().find(|v| v["id"] == id.as_str()).context("trail view")?;
+            let view = entries
+                .iter_mut()
+                .find(|v| v["id"] == id.as_str())
+                .context("trail view")?;
             let exits = view["exits"].as_array_mut().context("trail exits")?;
             exits.retain(|e| !(e["dir"] == dir && e["to"] == target.as_str()));
             exits.push(json!({"dir":dir, "to":target,
@@ -1567,13 +1723,24 @@ fn arrowhead_pins(
         }
     }
 
-    for name in ["MnElyShorePass", "MnBoundaryWaters", "MnR13C00R00", "MnR13C00R01", "MnR13C00R02"] {
+    for name in [
+        "MnElyShorePass",
+        "MnBoundaryWaters",
+        "MnR13C00R00",
+        "MnR13C00R01",
+        "MnR13C00R02",
+    ] {
         let (id, x, y) = &views[name];
-        let view = entries.iter_mut().find(|v| v["id"] == id.as_str()).context("trail view")?;
+        let view = entries
+            .iter_mut()
+            .find(|v| v["id"] == id.as_str())
+            .context("trail view")?;
         if name == "MnElyShorePass" {
             view["subtitle"] = json!("From Ely to the North Shore");
         }
-        let places = view["landmarks"].as_array_mut().context("trail landmarks")?;
+        let places = view["landmarks"]
+            .as_array_mut()
+            .context("trail landmarks")?;
         for sign in &data.maps[name].events.bg_events {
             let label = match sign.script.as_str() {
                 "MnPassFork" => "West inlet trail",
@@ -1591,7 +1758,8 @@ fn arrowhead_pins(
                 _ => continue,
             };
             places.retain(|pin| pin["name"] != label);
-            places.push(json!({"name":label, "x":x + u64::from(sign.x), "y":y + u64::from(sign.y)}));
+            places
+                .push(json!({"name":label, "x":x + u64::from(sign.x), "y":y + u64::from(sign.y)}));
         }
     }
     Ok(())

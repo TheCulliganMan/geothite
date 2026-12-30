@@ -2,6 +2,7 @@
 //! map IDs, encounters, door indices and original west-side coordinates.
 use super::{BANK, MAP, dry, kind, occupied};
 use crate::runtime_script_authoring::{command, refresh_event_section};
+use crate::street_homes::resident;
 use crate::{GameDataSet, MapModule, encode_base64_bytes};
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::BackgroundEvent;
@@ -37,6 +38,49 @@ const BOARDS: &[(&str, u16, u16, &str)] = &[
     (CEDAR, 88, 26, "MnLongLakePortage"),
     (LANDING, 80, 20, "MnEastPondTrail"),
 ];
+
+// Append new stationary people at overlooks and off the two travel lanes.
+const PEOPLE: &[(&str, u16, u16, &str, &str, &str)] = &[
+    (MAP, 39, 41, "MnPassSketcher", "SPRITE_LASS", "LEFT"),
+    (WATERS, 91, 12, "MnSlipPaddler", "SPRITE_FISHER", "LEFT"),
+    (TOR, 71, 17, "MnTorSurveyor", "SPRITE_POKEFAN_M", "DOWN"),
+    (
+        CEDAR,
+        102,
+        16,
+        "MnLongLakeWatcher",
+        "SPRITE_COOLTRAINER_M",
+        "LEFT",
+    ),
+    (
+        LANDING,
+        102,
+        24,
+        "MnTwinPondsScout",
+        "SPRITE_YOUNGSTER",
+        "UP",
+    ),
+];
+
+fn install_text(
+    room: &mut MapModule,
+    pages: &BTreeMap<String, Value>,
+    label: &str,
+    op: &str,
+) -> Result<()> {
+    let text = format!("{label}Text");
+    let page = pages
+        .get(&text)
+        .with_context(|| format!("missing trail text {text}"))?;
+    ensure!(
+        !room.scripts.contains_key(label) && !room.scripts.contains_key(&text),
+        "duplicate trail script {label}"
+    );
+    room.scripts
+        .insert(label.into(), json!([command(op, &[&text])]));
+    room.scripts.insert(text, page.clone());
+    Ok(())
+}
 
 /// The old Long Lake clearing and the pond trail end behind a line of
 /// conifers. Only remove trees where the two new return paths meet them.
@@ -221,19 +265,29 @@ impl GameDataSet {
                         && dry(self, &room, [x, y + 1]),
                     "invalid trail sign {label}"
                 );
-                let text = format!("{label}Text");
-                room.scripts
-                    .insert(label.into(), json!([command("jumptext", &[&text])]));
-                room.scripts.insert(
-                    text.clone(),
-                    pages.get(&text).context("trail directions")?.clone(),
-                );
+                install_text(&mut room, &pages, label, "jumptext")?;
                 room.events.bg_events.push(BackgroundEvent {
                     x,
                     y,
                     event_type: "BGEVENT_READ".into(),
                     script: label.into(),
                 });
+            }
+            for &(_, x, y, label, sprite, facing) in PEOPLE.iter().filter(|p| p.0 == id) {
+                if room
+                    .objects
+                    .iter()
+                    .any(|o| o.script == label && (o.x, o.y) == (x, y))
+                {
+                    continue;
+                }
+                ensure!(
+                    kind(self, &room, [x, y]) == Some("FLOOR") && !occupied(&room, [x, y]),
+                    "invalid trail footing for {label}"
+                );
+                install_text(&mut room, &pages, label, "jumptextfaceplayer")?;
+                let (visitor, _) = resident(label, sprite, (x, y), facing);
+                room.objects.push(visitor);
             }
             refresh_event_section(&mut room);
             publish(self, &room)?;

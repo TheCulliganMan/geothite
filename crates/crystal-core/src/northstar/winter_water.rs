@@ -332,11 +332,11 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnR06C00R00" => &[(12,9),(29,43)],
         "MnR06C00R01" => &[(49,33),(28,12)],
         "MnR04C00R00" => &[(26,10),(31,11)], // upper fishing pond, verified public piers
-        "MnElyShorePass" => &[(6,26),(7,35)],
+        "MnElyShorePass" => &[(6,26),(7,35),(44,30),(51,9),(15,60)],
         "MnFormerShores" => &[(30,7)], // documented side fishing pond
         "MnTallTaleTrail" => &[(6,9)], // Babehemoth pool, separate from rare encounter
 
-        "MnBoundaryWaters" => &[(14,18),(18,10),(5,4)], // 376 water/ice
+        "MnBoundaryWaters" => &[(14,18),(18,10),(5,4),(87,6),(106,32)],
         "MnDetroitLakes" => &[(12,26),(27,31)], // 277 water/ice
         "MnLayeredFen" => &[(15,7),(23,17),(32,16)], // two standing ponds, dry-bank access
         "MnLakeItasca" => &[(26,16),(23,33)], // 380 water/ice
@@ -355,9 +355,9 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnR11C00R02" => &[(15,11)],
         "MnR12C00R00" => &[(21,8)], // 474 water/ice
         "MnR12C00R01" => &[(26,4)], // 100 water/ice
-        "MnR13C00R00" => &[(47,11)], // 364 water/ice
-        "MnR13C00R01" => &[(42,8)], // 503 water/ice
-        "MnR13C00R02" => &[(45,14)], // 80 water/ice
+        "MnR13C00R00" => &[(47,11),(84,16),(77,34)],
+        "MnR13C00R01" => &[(42,8),(80,13),(114,12)],
+        "MnR13C00R02" => &[(45,14),(76,10),(108,17)],
         "MnR09C00R00" => &[(54,24),(55,39),(15,11)],
         "MnR09C01R00" => &[(7,32),(54,7),(59,31)],
         "MnR09C01R01" => &[(15,19)],

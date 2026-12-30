@@ -3,6 +3,7 @@ export const agentInstructions = `# Northstar world guide
 > Read-only game and route review. No sign-in or game session. GET static JSON relative to this origin. Data includes spoilers.
 
 - [Start here](/guide/v1/index.json) links all chapters and 20 routes. Compare release.source and release.packSha256 on every read.
+- [World overview](/guide/v1/atlas.json) places outdoor maps in walking tiles. Its gallery links to the preview rectangles for every map, including interiors. Open [Ely and the North Shore](/#maps?map=atlas&region=north-shore) to compare the crossings.
 - [Story progression](/guide/v1/progression.json) separates the recommended journey, local road closures, optional trips and activity prerequisites. Follow each stage’s evidence URL and match its ID to find the room script offsets.
 - [Schema, field meanings and examples](/guide/v1/schema.json)
 - [Review queue and report template](/guide/v1/review.json)
@@ -48,8 +49,9 @@ const shapes={
     visited:list(string),flags:list(string),skipped:list(string),
     steps:witnessSteps,eastFirst:witnessSteps,
   },
-  atlas:{panels:list(record({id:string,category:string})),links:list(record({from:string,to:string,kind:string})),
+  atlas:{gallery:url,panels:list(record({id:string,category:string})),links:list(record({from:string,to:string,kind:string})),
     progression:record({reviewed:{type:'boolean'},itinerary:list({type:['object','null']})})},
+  gallery:{slots:{type:'object',additionalProperties:{type:'array',minItems:4,maxItems:4,items:{type:'integer',minimum:0}}}},
   map:{id:string,width:{type:'integer'},height:{type:'integer'},rooms:list(record({id:string,url,grid:url})),renders:{type:'object'},guide:string},
   room:{id:string,view:string,map:url,grid:url,parts:{type:'object',additionalProperties:list(page)}},
   grid:{id:string,origin:xy,rows:list({type:'string',pattern:'^(?:[0-9a-f]{4})+$'}),legend:{type:'object'}},
@@ -82,6 +84,7 @@ export const contract={
     record({kind:{const:'schema'}})
   ],
   'x-resources':{
+    atlas:'/guide/v1/atlas.json',gallery:'/guide/v1/gallery.json',
     start:'/guide/v1/index.json',progression:'/guide/v1/progression.json',map:'/guide/v1/maps/{slug}.json',room:'/guide/v1/rooms/{room}.json',
     grid:'/guide/v1/grid/{room}.json',trainer:'/guide/v1/trainers/{trainer}.json',chapter:'/guide/v1/chapters/{number}.json',
     catalogs:['maps','rooms','trainers','search','quests'].map(k=>'/guide/v1/'+k+'.json'),

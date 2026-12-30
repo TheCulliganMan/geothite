@@ -99,7 +99,7 @@ function updateLinks() {
     if (a.dataset.chapter) hash.set('chapter', a.dataset.chapter);
     if (a.dataset.x && a.dataset.y) { hash.set('x', a.dataset.x); hash.set('y', a.dataset.y); hash.set('z', '1.5'); }
     a.href = '/#maps?' + hash;
-    if (a.dataset.map === map.id && a.dataset.region === map.region) a.setAttribute('aria-current', 'page');
+    if (a.dataset.map === map?.id && a.dataset.region === map?.region) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
 }
@@ -219,12 +219,13 @@ function draw() {
   } else zoom = clamp(zoom, fit, 8);
   pins.classList.toggle('overview', fitting || zoom < .7);
   const unit = zoom * tile;
-  const bound = (extent, screen, center) => {
+  const bound = (extent, screen, center, focus) => {
     const margin = clamp((screen / 2 - pad) / unit, 0, extent / 2);
-    return clamp(center, margin, extent - margin);
+    return clamp(center, Math.min(margin,focus), Math.max(extent-margin,focus));
   };
-  x = bound(map.width, w, x);
-  y = bound(map.height, h, y);
+  const frame = map.bounds ?? map;
+  x = bound(map.width, w, x, (frame.x ?? 0)+frame.width/2);
+  y = bound(map.height, h, y, (frame.y ?? 0)+frame.height/2);
   scene.style.width = map.width * unit + 'px';
   scene.style.height = map.height * unit + 'px';
   scene.style.transform = 'translate(' + Math.round(w / 2 - x * unit) + 'px,' + Math.round(h / 2 - y * unit) + 'px)';
@@ -396,13 +397,13 @@ function describeOverview() {
     (map.focus?.length ?? map.panels.length)+' areas';
   byId('region-help').textContent = map===gallery
     ? 'Every map at one scale, including interiors. This grid is sorted by size. Select a map to open it.'
-    : map===shore ? 'Follow Route 13 south to Ely, then take the pass east to the North Shore. All distances use walking tiles.'
+    : map===shore ? 'From Boundary Waters, follow Route 13 south to Ely. The pass leads east to Route 11 on the North Shore. Sizes are in walking tiles.'
     : 'North is up. Every area uses the same tile scale. Dashed areas are separate insets. Select a map to open it.';
   const sizes=byId('shore-sizes');
   sizes.replaceChildren();
   sizes.hidden=map!==shore;
   if (map===shore) {
-    for (const id of ['boundary-waters','route-13','ely','ely-shore-pass','route-11','route-12']) {
+    for (const id of map.focus) {
       const area=maps.find(m=>m.id===id);
       const row=element('a','',area.name);
       row.dataset.map=id;
@@ -423,6 +424,7 @@ function openView() {
   if (!map) {
     drawAtlas?.dispose();
     terrainLoader.cancel();
+    updateLinks();
     byId('ruler').hidden=true;
     mapMessage('This overview could not load the maps for this game release.', [
       ['Retry overview',refreshGuide], ['Find a map',()=>byId('browse').click()],
@@ -496,9 +498,11 @@ function openView() {
       fitting=false;
       draw();
       stage.focus({preventScroll:true});
-    },mapRender==='3d'?nativeOverviews:null);
+    },mapRender==='3d'?nativeOverviews:null,()=>mapMessage('The overview image could not load.', [
+      ['Retry overview',refreshGuide], ['Find a map',()=>byId('browse').click()],
+    ]));
   }
-  byId('review').href = overview ? '/guide/v1/atlas.json' : '/guide/v1/maps/' + map.id + '.json';
+  byId('review').href = overview ? (map===gallery ? atlas.gallery : '/guide/v1/atlas.json') : '/guide/v1/maps/' + map.id + '.json';
   byId('subtitle').textContent = (map.subtitle || '')+(overview && mapRender==='3d'?' · Native overheads load as you move. Blank panels are pending or unavailable, never classic art.':'');
   byId('sequence').hidden = false;
   for (const [id, delta] of [['previous', -1], ['next', 1]]) {
@@ -520,7 +524,7 @@ function openView() {
   for (const tiles of entrances(map.exits)) {
     point(tiles.find(t => !t.generatedWarp) ?? tiles[0], null, tiles);
   }
-  const post = worldAudit?.open(map,selection,pins,imagePeriod(map));
+  const post = !overview && worldAudit?.open(map,selection,pins,imagePeriod(map));
   displayActors();
   fitting = !['x', 'y', 'z'].every(k => params.has(k) && Number.isFinite(Number(params.get(k))));
   zoom = Number(params.get('z'));
@@ -617,6 +621,7 @@ function changeAudit(view = map.id, id = '', landing) {
 }
 
 function move(factor, from = [0, 0], to = from) {
+  if (!map) return;
   const next = clamp(zoom * factor, fit, 8);
   x += (from[0] / zoom - to[0] / next) / tile;
   y += (from[1] / zoom - to[1] / next) / tile;
@@ -676,7 +681,7 @@ function controls() {
     };
   }
   document.addEventListener('keydown', event => {
-    if (directory.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!map || directory.open || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Escape' && selection) changeAudit();
     else if (event.key === 'Escape' && !byId('habit-detail').hidden) {habitats?.clear();habitat=null;saveView();byId('habit-toggle').focus();}
     if (event.key === '/' && event.target.tagName !== 'INPUT') {
@@ -688,6 +693,7 @@ function controls() {
   byId('labels').onclick = () => {
     labels = !labels;
     byId('labels').setAttribute('aria-pressed',labels);
+    updateLinks();
     draw();
   };
   byId('markers').onclick = () => {
@@ -728,7 +734,7 @@ function controls() {
   }, { passive: false });
   let start, dragged;
   stage.onpointerdown = event => {
-    if (event.button !== 0 || touches.size === 2 || event.target.closest('#message,#habit-toggle')) return;
+    if (!map || event.button !== 0 || touches.size === 2 || event.target.closest('#message,#habit-toggle')) return;
     const pos = local(event);
     if (!touches.size) start = pos;
     dragged = touches.size > 0;
@@ -755,7 +761,7 @@ function controls() {
     }
   }, true);
   stage.addEventListener('click', event=>{
-    if (event.defaultPrevented || map.panels || scene.hidden || !weatherAvailable ||
+    if (!map || event.defaultPrevented || map.panels || scene.hidden || !weatherAvailable ||
         event.target.closest('.pin,.atlas-cell,#message,#habit-toggle') || !event.detail) return;
     const box=scene.getBoundingClientRect();
     const hx=Math.floor((event.clientX-box.left)/box.width*map.width);
@@ -935,7 +941,8 @@ async function init() {
   }
   worldAudit = await audit;
   if (!worldAudit) byId('audit-summary').textContent = 'People and story data unavailable for this release.';
-  else openView();
+  else if (map?.panels) saveView();
+  else if (map) openView();
 }
 
 if (embedded || window.parent !== window) init().catch(error => {

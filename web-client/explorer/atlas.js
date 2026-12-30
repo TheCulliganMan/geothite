@@ -8,7 +8,8 @@ async function readSheet(url, capture, kind) {
   if (!response.ok) throw Error('Missing '+kind);
   const data = await response.json();
   if (data.kind !== kind || data.release?.source !== capture.source || data.release.packSha256 !== capture.packSha256 ||
-      data.release.contentSha256 !== capture.contentSha256) throw Error('Atlas release mismatch');
+      data.release.contentSha256 !== capture.contentSha256 || data.release.version !== capture.hostedVersion ||
+      data.release.edition !== capture.hostedEdition) throw Error('Atlas release mismatch');
   return data;
 }
 
@@ -88,7 +89,7 @@ export function createAtlasRequests(limit=4) {
   };
 }
 
-export function displayAtlas(data, maps, period, weather, focus, nativeOverviews=null) {
+export function displayAtlas(data, maps, period, weather, focus, nativeOverviews=null, onFailure) {
   const host = get('atlas'), list = get('areas'), input = get('area-search');
   const views = new Map(maps.map(v=>[v.id,v]));
   const {sheet,panels} = data;
@@ -122,7 +123,6 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
     }
     if(!nativeOverviews) {
       const [x,y,w,h] = sheet.slots[p.id];
-      a.style.backgroundImage = 'url("'+preview+'")';
       a.style.backgroundSize = sheet.width/w*100+'% '+sheet.height/h*100+'%';
       a.style.backgroundPosition = x/(sheet.width-w||1)*100+'% '+y/(sheet.height-h||1)*100+'%';
     } else {
@@ -136,6 +136,19 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
     host.append(a);
     nodes.set(p.id,{a,label});
   }
+  // One checked sheet backs every overview tile, including retry after a
+  // release change. A failed request must not leave a grid of empty links.
+  const sheetImage=new Image();
+  const sheetLoader=createGuideImageLoader(sheetImage);
+  if (!nativeOverviews) sheetLoader.show({
+    file:preview,width:sheet.width,height:sheet.height,
+    onReady:()=>{
+      host.style.setProperty('--atlas-sheet','url("'+sheetImage.src+'")');
+      host.setAttribute('aria-busy','false');
+    },
+    onLoading:()=>host.setAttribute('aria-busy','true'),
+    onFailure,
+  });
   const audit=get('audit-areas'), kind=get('area-kind');
   audit.hidden=gallery;
   const matches=p=>gallery || !audit.open || !kind.value || (kind.value==='champion'?p?.champion:p?.category===kind.value);
@@ -231,6 +244,9 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
   let last;
   audit.ontoggle=kind.onchange=input.oninput=()=>{filter();if (last) paint(...last);};
   paint.dispose = () => {
+    sheetLoader.cancel();
+    host.style.removeProperty('--atlas-sheet');
+    host.removeAttribute('aria-busy');
     requests.dispose();
     for (const node of nodes.values()) {
       node.loader?.cancel();
@@ -240,6 +256,7 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
   return paint;
   function paint(unit,x,y,w,h,labels) {
     last=[unit,x,y,w,h,labels];
+    host.classList.toggle('native-scale',unit>=data.tilePixels);
     const used=[];
     const left=Math.round(x*unit-w/2), top=Math.round(y*unit-h/2);
     const panelBox=p=>{
@@ -306,7 +323,7 @@ export function displayAtlas(data, maps, period, weather, focus, nativeOverviews
       const choices=pw<width+14 ? (cx<w/2?[-offset,offset,0]:[offset,-offset,0]) : [0];
       for (const dx of choices) {
         const lx=cx+dx-width/2, ly=cy-10;
-        if (lx<1||lx+width>w-1||ly<1||ly+20>h-1 ||
+        if (lx<1||lx+width>w-1||ly<1||ly+20>h-1 || (lx<Math.min(w*.25,125)+28 && ly+20>h-48) ||
             used.some(r=>lx<r.right+6 && lx+width>r.x-6 && Math.abs(ly-r.y)<24)) continue;
         if (dx && byPriority.some(q=>q!==p && lx+width>q.x*unit-left && lx<(q.x+q.width)*unit-left &&
             ly+20>q.y*unit-top && ly<(q.y+q.height)*unit-top)) continue;

@@ -4772,6 +4772,11 @@
     ]
   },
   "boundary_landing": {
+    "MnPassSketcherText": [["I drew that pine", "on the island."], ["Then I drew it", "upside down."], ["Still water makes", "twice the work!"]],
+    "MnSlipPaddlerText": [["Hear that loon?", "I tried its call."], ["Something called", "back from shore."], ["My brother. He's", "still laughing."]],
+    "MnTorSurveyorText": [["See those steps?", "I cut the bottom"], ["one twice. It", "kept sinking!"], ["The high trail", "east goes to"], ["GUNFLINT. Take", "the fork south"], ["for LONG LAKE."]],
+    "MnLongLakeWatcherText": [["Last fall a jay", "hid a nut in my"], ["pack. I brought", "it back today."], ["Now where did I", "put my pack?"]],
+    "MnTwinPondsScoutText": [["I can hear frogs", "in both ponds."], ["One side starts.", "The other waits."], ["If I clap, they", "both quit."]],
     "MnPassForkText": [["ELY to the west."], ["For SPLIT ROCK,", "follow the inlet"], ["south. The high", "path ends at a"], ["lone boulder."]],
     "MnPassGraniteText": [["GRANITE POINT"], ["South to NELL.", "East to the fork."], ["West bank trail", "leads to ELY."]],
     "MnPassDivideText": [["TWO LAKES FORK"], ["Both banks lead", "to SPLIT ROCK."], ["North is shorter.", "East for the"], ["sunset cairn."]],

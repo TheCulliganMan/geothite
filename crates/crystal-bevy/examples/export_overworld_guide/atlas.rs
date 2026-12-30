@@ -11,7 +11,11 @@ pub(super) fn previews(out: &Path, manifest: &Value) -> Result<Value> {
     let (mut x, mut y, mut bottom, mut width) = (0, 0, 0, 0);
     // A single sheet covers both the geographic map and the all-maps index.
     // Pack similar heights together to avoid rows of rooms with route-sized gaps.
-    let mut views: Vec<_> = manifest["maps"].as_array().context("atlas views")?.iter().collect();
+    let mut views: Vec<_> = manifest["maps"]
+        .as_array()
+        .context("atlas views")?
+        .iter()
+        .collect();
     views.sort_by_key(|map| std::cmp::Reverse(map["height"].as_u64()));
     for map in views {
         let id = map["id"].as_str().context("atlas view")?;
@@ -45,20 +49,28 @@ pub(super) fn previews(out: &Path, manifest: &Value) -> Result<Value> {
                 &map[time.strip_prefix("snow-").context("weather variant")?]
             };
             let source = out.join(sample["file"].as_str().context("terrain file")?);
-            ensure!(sample["sha256"] == crate::hash(&source)?, "stale atlas terrain");
+            ensure!(
+                sample["sha256"] == crate::hash(&source)?,
+                "stale atlas terrain"
+            );
             let terrain = image::open(source)?.into_rgba8();
             ensure!(terrain.dimensions() == (w * 8, h * 8));
-            imageops::replace(&mut sheet, &imageops::thumbnail(&terrain, w, h), x.into(), y.into());
+            imageops::replace(
+                &mut sheet,
+                &imageops::thumbnail(&terrain, w, h),
+                x.into(),
+                y.into(),
+            );
         }
         let path = out.join(format!("atlas-{time}.png"));
         sheet.save(&path)?;
-        let hash=crate::hash(&path)?;
-        let addressed=out.join(format!("atlas-{time}-{hash}.png"));
+        let hash = crate::hash(&path)?;
+        let addressed = out.join(format!("atlas-{time}-{hash}.png"));
         if addressed.exists() {
-            ensure!(crate::hash(&addressed)?==hash);
+            ensure!(crate::hash(&addressed)? == hash);
             fs::remove_file(path)?;
         } else {
-            fs::rename(path,addressed)?;
+            fs::rename(path, addressed)?;
         }
         result[time] = json!(hash);
     }

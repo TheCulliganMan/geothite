@@ -112,6 +112,17 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       const a=panels.get(s.from), b=panels.get(s.to);
       assert.deepEqual([b.x-a.x,b.y-a.y],[s.x,s.y]);
     }
+    for (const [id,w,h] of [['ely-shore-pass',78,76],['route-13',128,128],['boundary-waters',128,48]]) {
+      for (const view of [views.get(id),panels.get(id)]) assert.deepEqual([view.width,view.height],[w,h]);
+      assert.deepEqual(gallery.slots[id].slice(2),[2*w,2*h]);
+    }
+    for (const [a,b] of [['ely','ely-shore-pass'],['ely-shore-pass','route-11'],['route-11','grand-marais'],
+      ['route-12','marais-cedar-approach'],['boundary-waters','route-12'],['route-13','route-12'],
+      ['boundary-waters','route-13'],['route-13','ely']]) {
+      for (const [from,to] of [[a,b],[b,a]]) {
+        assert.ok(atlas.seams.some(s=>s.from===from && s.to===to && s.joined),from+' to '+to);
+      }
+    }
     assert.ok(atlas.progression.reviewed);
     assert.ok(atlas.progression.itinerary.every(Boolean));
     assert.equal(panels.get('route-1').category,'journey');

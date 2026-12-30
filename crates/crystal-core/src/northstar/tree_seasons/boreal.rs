@@ -428,7 +428,7 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
         let expected=owned.then(||boreal_tree((hash(col+s,row-s)%9)as usize,hash(col.div_euclid(5)+s,row.div_euclid(6)-s)%7));
         assert_eq!(half_at("MnElyShorePass",p),expected);count+=usize::from(owned);
     }}}
-    assert_eq!(count,894);
+    assert_eq!(count,920);
  }
 
  #[test]fn headwaters_all_four_sheets_match_southern_style_two_source_chart(){

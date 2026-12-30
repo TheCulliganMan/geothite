@@ -61,6 +61,21 @@ content hash from the pack identity. Keep new map IDs in the explicit
 allowlist in `tools/stage-northstar-client.mjs`. The normal Northstar staging
 script includes the page and assets without rebuilding the game.
 
+### Ely Shore Pass and the eastern trails
+
+The native guide reads the installed connections to locate both ends of the
+pass. The pass spans 78 × 76 walking tiles. Boundary Waters spans 128 × 48
+and the three Route 13 sections form a 128 × 128 view. The two lanes at the
+east end of the pass enter Route 11 at (0,126) and (0,127) in the combined
+view. The trail signs and visitor locations come from the same room events
+that the player sees.
+
+For a focused release preview, set `NORTHSTAR_ARROWHEAD_REVIEW` to an empty
+directory separate from the published capture. Run the native fixture above
+with `render_arrowhead` in place of `export_maps`. It measures dry walking
+distances with the starting actors in place and renders the three views
+under `guide/`. It uses no player save or campaign session.
+
 ### Ely League reception
 
 The Ely doors link to `/#maps?map=room-mnleaguelobby`. Both views use

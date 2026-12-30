@@ -109,7 +109,7 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
         assert_eq!(matches!(kind,BorealTree::Tamarack|BorealTree::Aspen|BorealTree::Birch),matches!(clear,Tree::Tamarack|Tree::AtlasAspen|Tree::Birch));
         s.metatile_id=0x33;assert!(screen(map,p,&s,4,true).is_none());count+=1;
     }}
-    assert_eq!(count,894);
+    assert_eq!(count,920);
  }
 
  #[test]fn headwaters_original_southern_boreal_crowns_keep_species_and_exact_owner(){

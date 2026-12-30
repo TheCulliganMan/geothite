@@ -607,7 +607,10 @@ mod tests {
                     permissions::WATER
                 );
                 if winter_water::ice_hole(MAP, pt, 78, 76) {
-                    assert!(matches!((x, y), (6, 26) | (7, 35)));
+                    assert!(matches!(
+                        (x, y),
+                        (6, 26) | (7, 35) | (44, 30) | (51, 9) | (15, 60)
+                    ));
                     assert_eq!(
                         winter_water::effective_permission(
                             MAP,
@@ -647,7 +650,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((frozen, holes), (669, 2));
+        assert_eq!((frozen, holes), (718, 5));
         for start in [[0, 14], [0, 15]] {
             let global = reach(&data, room, start, &[]);
             for goal in [[77, 10], [77, 11]] {
@@ -656,7 +659,7 @@ mod tests {
                     usize::from(145 - (start[1] - 14) - (goal[1] - 10))
                 );
             }
-            assert_eq!(global.len(), 3130);
+            assert_eq!(global.len(), 2851);
             // Zero-one breadth-first traversal finds the minimum encounter
             // grass count on ANY dry route, not one convenient sample path.
             let mut cost = BTreeMap::from([(start, 0usize)]);
@@ -680,7 +683,7 @@ mod tests {
                 }
             }
             for goal in [[77, 10], [77, 11]] {
-                assert_eq!(cost[&goal], 23);
+                assert_eq!(cost[&goal], 25);
             }
             for landmark in [[6, 65], [16, 4], [65, 50], [9, 14], [66, 70]] {
                 assert!(global.contains_key(&landmark));
@@ -709,7 +712,7 @@ mod tests {
             .flat_map(|y| (0..78).map(move |x| [x, y]))
             .filter(|p| kind(&data, room, *p) == Some("WATER"))
             .count();
-        assert_eq!(wet, 671);
+        assert_eq!(wet, 723);
         assert_eq!(kind(&data, room, [6, 26]), Some("WATER"));
         assert_eq!(kind(&data, room, [7, 35]), Some("WATER"));
         assert!(room.trainer_scripts.contains_key(RANGER));

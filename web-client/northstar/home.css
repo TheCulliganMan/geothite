@@ -435,6 +435,7 @@ nav > a[data-section=maps]::after { display:none; }
 @media (max-width:490px) { .brand span { display:none; } }
 @media (max-width:365px) {
   nav > a,#open-menu { width:44px; }
+  #open-menu span { font-size:9px; }
   nav > a[data-section=maps] { width:86px; }
   nav > a[data-section=maps] span { font-size:10px; }
 }
