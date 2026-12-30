@@ -29,7 +29,7 @@
           window.frameElement.northstarSave = location.hash.length <= 64000 ? location.hash : '#geothite-save=invalid';
         }
         const clean = new URLSearchParams({ multiplayer: online ? 'on' : 'off' });
-        if (pixelsOnly || requested.has('view')) clean.set('view', view);
+        clean.set('view', view);
         if (view === '3d' && requested.get('renderer') === 'webgl') clean.set('renderer', 'webgl');
         history.replaceState(null, '', location.pathname + '?' + clean);
       } else if (new URLSearchParams(location.search).get('flygon') === '1') {
@@ -351,7 +351,7 @@
         </button>
         <button id="view-toggle" type="button" aria-label="Switch to 3D view" aria-pressed="false" title="Switch to 3D view" disabled hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12L3 7m9 5 9-5"/></svg>
-          3D view
+          <span data-view-label>Switch to 3D</span>
         </button>
         <button id="reset-camera" type="button" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/><circle cx="12" cy="12" r="2"/></svg>
@@ -557,7 +557,7 @@
         </table>
         <p class="touch-help">Hold the D-pad to move. Slide your thumb to turn.</p>
         <details data-voxel-controls hidden><summary>3D view and camera</summary>
-          <p>Select 2D or 3D above the game, or press <kbd>F3</kbd>. Both views share your save.</p>
+          <p>Choose 2D or 3D above the game, or press <kbd>F3</kbd>. Both views share your save. The first switch to 3D downloads the renderer and artwork.</p>
           <p>Drag to rotate and tilt. On a touchscreen, drag vertically to zoom in orbit or look around in first person. Pinch to zoom.</p>
           <p>On a trackpad, scroll sideways to rotate or vertically to zoom.</p>
         </details>
@@ -599,7 +599,6 @@
       import { mountTouchControls } from './touch-controls.js?v=20261212-3';
       import { mountRendererViews, mountViewNavigation } from './view-navigation.js';
       import { mountSaveManagement } from './save-management.js?v=7';
-      import { savedRendererView } from './view-preference.js';
       import { mountGameKeyBindings, mountPlayerCustomization } from './player-customization.js?v=8';
       import { mountDisplaySettings } from './player-display.js?v=20261212-2';
       import { startOnlineSession, runWithPlayerLock } from './browser-session.js?v=20261216-session';
@@ -607,15 +606,10 @@
 
       import { loadPack, loadWasm, mountAssetProgress } from './asset-progress.js?v=20261223-cache';
       const release = publicPlayer && !pixelsOnly;
-      const explicitView = new URLSearchParams(location.search).has('view');
-      if (release && !explicitView) {
-        const url = new URL(location.href);
-        let saved;
-        try { saved = savedRendererView(localStorage, true); } catch { /* Storage is optional for view selection. */ }
-        url.searchParams.set('view', saved === '3d' ? '3d' : '2d');
-        history.replaceState(null, '', url);
-      }
-      const wants3D = new URLSearchParams(location.search).get('view') === '3d';
+      // Only a direct 3D link or an accepted switch can start a 3D download.
+      // The shell keeps the chosen view in the route while this game is open.
+      const explicitView = requested.has('view');
+      const wants3D = view === '3d';
       const lightweight = pixelsOnly || (release && !wants3D);
       if (release && wants3D) {
         const recover = document.querySelector('#recover-2d');

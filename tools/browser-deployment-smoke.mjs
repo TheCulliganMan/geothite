@@ -51,8 +51,7 @@ export async function waitForNorthstarPlayer(page, base, pixelsOnly, release = f
   const player = new URL('/player.html?multiplayer=off', base);
   if (pixelsOnly) player.searchParams.set('view', '2d');
   assert.equal(shell.player, player.href, 'Wrong player or save slot');
-  // Plain Play resolves the saved choice in the player. This disposable
-  // profile has no previous selection.
+  // Plain Play always starts the lightweight client on the public site.
   if (release) player.searchParams.set('view', '2d');
   const element = await page.waitForSelector('iframe[data-section=play]', { state: 'visible' });
   const frame = await element.contentFrame();
@@ -79,20 +78,57 @@ export function verifyBundle(bundle, responses, base) {
 }
 
 // Never confirm a menu entry. Start only skips the intro and opens the title.
-async function readTitle(frame) {
-  return frame.evaluate(async () => {
+async function readTitle(frame, dual = false, skipIntro = true) {
+  return frame.evaluate(async ({ dual, skipIntro }) => {
     const module = new URL(window.__crystalRendererBundle.module, document.baseURI);
     const wasm = await import(module.href);
-    if (wasm.crystal_voxel_view_allowed() !== false) throw new Error('Expected the 2D-only WASM build');
+    if (wasm.crystal_voxel_view_allowed() !== dual) throw new Error('Unexpected renderer capabilities');
     const { createGameBridge } = await import('/webmcp.js');
     const bridge = createGameBridge(wasm, { timeoutMs: 60000 });
     let state = await bridge.execute({ kind: 'observe' });
-    for (let i = 0; i < 30 && !state.observe.text.includes('NEW GAME'); i++) {
+    for (let i = 0; skipIntro && i < 30 && !state.observe.text.includes('NEW GAME'); i++) {
       if (!['intro', 'title'].includes(state.status.screen)) throw new Error('Unexpected screen before title');
       state = await bridge.execute({ kind: 'press', button: 'start', frames: 1 });
     }
     return { screen: state.status.screen, text: state.observe.text };
-  });
+  }, { dual, skipIntro });
+}
+
+// Stay on the title. The first 3D request replaces the small 2D-only engine.
+// Subsequent switches must keep the dual renderer and the current controller.
+async function checkViewSwitch(page, frame, base, record, responses) {
+  const start = Date.now();
+  await frame.locator('#view-navigation [data-view="3d"]').click();
+  await frame.waitForURL(new URL('/player.html?multiplayer=off&view=3d', base).href,
+    { waitUntil: 'domcontentloaded', timeout: 60000 });
+  const ready = await frame.waitForFunction(inspectPlayer, undefined, { timeout: 280000, polling: 250 });
+  assert.deepEqual(await ready.jsonValue(), { pixelsOnly: false, release: true, view: '3d' });
+  const handle = await frame.evaluateHandle(() => window.__crystalRendererBundle);
+  const bundle = await handle.jsonValue();
+  verifyBundle(bundle, responses, base);
+  const backend = bundle.module.startsWith('./crystal-bevy-webgpu-') ? 'webgpu' : 'voxel';
+  assert.deepEqual(bundle, record.release.renderers[backend]);
+  for (const asset of [bundle.models, bundle.people]) {
+    assert.ok(responses.has(new URL(asset, base).href), 'Missing 3D artwork ' + asset);
+  }
+  const title = await readTitle(frame, true);
+  assert.equal(title.screen, 'title');
+  assert.match(title.text, /^> NEW GAME$/m);
+  assert.doesNotMatch(title.text, /CONTINUE/);
+  const elapsedMs = Date.now() - start;
+  for (const view of ['2d', '3d']) {
+    if (view === '2d') await frame.locator('#crystal-canvas').press('F3');
+    else await frame.locator('#view-navigation [data-view="3d"]').click();
+    await page.waitForURL(new URL('/#play/' + view, base).href);
+    assert.equal((await frame.evaluate(inspectPlayer)).view, view);
+    assert.equal(await frame.locator('#view-toggle').getAttribute('aria-pressed'), String(view === '3d'));
+    assert.equal(await frame.evaluate(original => window.__crystalRendererBundle === original, handle), true);
+    const state = await readTitle(frame, true, false);
+    assert.equal(state.screen, 'title');
+    assert.match(state.text, /^> NEW GAME$/m);
+  }
+  await handle.dispose();
+  return { backend, binary: bundle.binary, elapsedMs, views: ['2d', '3d', '2d', '3d'] };
 }
 
 const unversioned = /\/crystal-bevy(?:-webgpu|-voxel)?\.js(?:\?.*)?$/;
@@ -174,7 +210,7 @@ async function checkGuide(page,record) {
   return { hash, team, agentCoverage:start.coverage };
 }
 
-async function check(page, base, record, result) {
+async function check(page, base, record, result, viewsOnly) {
   const responses = new Set();
   const required = new Map();
   const documents = new Map();
@@ -217,9 +253,10 @@ async function check(page, base, record, result) {
   });
   page.on('pageerror', () => errors.push('uncaught browser error'));
   page.on('websocket', () => errors.push('socket opened during local play'));
+  let requested3D = false;
   page.on('request', request => {
     const url = new URL(request.url());
-    if (/^\/(?:crystal-bevy-(?:voxel|webgpu)|open-(?:people|models)|(?:crystal-)?(?:terrain|actor)-worker)-/.test(url.pathname)) {
+    if (!requested3D && /^\/(?:crystal-bevy-(?:voxel|webgpu)|open-(?:people|models)|(?:crystal-)?(?:terrain|actor)-worker|cpu-worker|gpu-shaders|view-toggle)-/.test(url.pathname)) {
       errors.push('unexpected 3D download during classic startup');
     }
     if (unversioned.test(url.href) || /^\/v1\/(session|ws|safety|status)$/.test(url.pathname)) {
@@ -236,6 +273,12 @@ async function check(page, base, record, result) {
     responses.add(url.href);
     if (response.request().resourceType() === 'document') documents.set(url.pathname, response.headers());
   });
+  if (viewsOnly) {
+    await page.addInitScript(() => {
+      // A prior explicit choice must not opt a new Play session into a download.
+      if (self === top) localStorage.setItem('crystal.display.mode.northstar.explicit', '3d');
+    });
+  }
   const start = Date.now();
   const response = await page.goto(new URL('/#play', base).href, { waitUntil: 'domcontentloaded' });
   assert.ok(response?.ok(), 'North Star homepage failed to load');
@@ -251,10 +294,17 @@ async function check(page, base, record, result) {
   await Promise.all(digests);
   await session.detach();
   assert.deepEqual([...required.keys()], []);
-  result.guide = await checkGuide(page,record);
+  const paths = ['/', '/player.html'];
+  if (viewsOnly) {
+    requested3D = true;
+    result.switch = await checkViewSwitch(page, frame, base, record, responses);
+  } else {
+    result.guide = await checkGuide(page, record);
+    paths.push('/explorer/index.html');
+  }
   const player = await page.waitForSelector('iframe[data-section=play]:visible');
   assert.equal(await player.contentFrame(), frame);
-  for (const path of ['/', '/player.html', '/explorer/index.html']) {
+  for (const path of paths) {
     const headers = documents.get(path);
     const policy = headers?.['content-security-policy'] ?? '';
     assert.match(policy, /default-src 'none'/);
@@ -268,9 +318,9 @@ async function check(page, base, record, result) {
   assert.deepEqual(errors, []);
 }
 
-async function main([url, release, output]) {
-  assert.ok(url && release && output?.endsWith('.json'),
-    'usage: node tools/browser-deployment-smoke.mjs URL PRIVATE_RELEASE.json REPORT.json');
+async function main([url, release, output, flag]) {
+  assert.ok(url && release && output?.endsWith('.json') && (!flag || flag === '--views-only'),
+    'usage: node tools/browser-deployment-smoke.mjs URL PRIVATE_RELEASE.json REPORT.json [--views-only]');
   const base = new URL('/', url);
   assert.ok(!base.username && !base.password && (base.protocol === 'https:' || base.hostname === '127.0.0.1'));
   const record = JSON.parse(await readFile(release, 'utf8'));
@@ -283,7 +333,7 @@ async function main([url, release, output]) {
   const result = { origin: base.origin, source: record.source, loaded: {}, passed: false };
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-    await check(page, base, record, result);
+    await check(page, base, record, result, flag === '--views-only');
     result.passed = true;
   } finally {
     await browser.close();

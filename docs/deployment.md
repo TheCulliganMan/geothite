@@ -2,8 +2,9 @@
 
 The production image serves the [Minnesota game](https://geothite.ryanculligan.com/#play),
 Northwoods Pokédex, Sound Explorer and desktop downloads. `/#play` opens a
-local game in 2D. Publish only the 2D browser. Publish native installers and
-signed update feeds separately for the requested platforms.
+local game in 2D. Load the 3D renderer, workers and models only when the player
+selects 3D or opens `/#play/3d`. Publish native installers and signed update
+feeds separately for the requested platforms.
 Both `/tui` and `/tui/` redirect to `/#play/2d`.
 Keep the [terminal clients](tui.md) and Flygon in separate local
 environments. Remove any legacy mounts over the site or its downloads when
@@ -47,8 +48,9 @@ as before. The [move gallery](https://geothite.ryanculligan.com/minnesota-moves.
 uses silent player-side captures of all 100 regional moves. Desktop
 downloads use signed release `2026121602`. This code update retains
 the desktop pack and save slot from Beacon `2026121501`.
-For a browser-only rollout, check the live 2D player once with its expected
-WASM bundle and hosted pack. The installer procedures below apply only
+For a renderer rollout, run the public player check once with `--views-only`.
+It checks the default 2D bundle and hosted pack, then switches views at the
+title without starting a game. The installer procedures below apply only
 when publishing new desktop downloads.
 
 ### Package a browser component

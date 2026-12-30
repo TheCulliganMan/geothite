@@ -50,6 +50,8 @@ export function mountViewToggle(wasm, { button, canvas, storage, startIn2D = fal
     button.setAttribute('aria-pressed', String(enabled));
     button.setAttribute('aria-label', !allow3D ? '2D view' : enabled ? 'Switch to 2D view' : 'Switch to 3D view');
     button.title = !allow3D ? '2D view' : enabled ? 'Switch to 2D view' : 'Switch to 3D view';
+    const label = button.querySelector?.('[data-view-label]');
+    if (label) label.textContent = enabled ? 'Switch to 2D' : 'Switch to 3D';
   };
   update();
   button.disabled = !allow3D;
