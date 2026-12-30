@@ -42,7 +42,7 @@ impl<'a> Art<'a> {
             return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
-        let mut rail = match span.map {
+        let mut rail = match map.map_name.as_str() {
             "MnR06C00R01" => [[255, 211, 137], [130, 177, 128], [56, 103, 76], [32, 55, 55]],
             "MnR07C00R00" | "MnR07C00R01" => {
                 [[255, 225, 154], [213, 156, 88], [147, 80, 53], [77, 45, 47]]

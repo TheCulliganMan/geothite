@@ -5,7 +5,9 @@ mod limestone;
 mod outcrop;
 mod park;
 mod red_river_winter;
+mod understory;
 
+use self::understory::Plant;
 use super::landscape::{self, Light};
 use super::{BattleTransitionTile, Palette, ResolvedRenderSource, grove};
 use crate::bevy_shell::{route_geology, tileset_collision_tokens};
@@ -94,7 +96,7 @@ enum Role {
     Grass,
     GroveFloor,
     Sapling,
-    Understory,
+    Understory(Plant),
     Wall,
     Water,
     Other,
@@ -162,13 +164,15 @@ impl<'a> Art<'a> {
                 let grove = cells.is_some_and(|roles| {
                     route_geology::island_grove(bank, block, art, roles).is_some()
                 });
-                let plant = cells.and_then(|roles| understory(bank, block, art, roles));
+                let plants = cells
+                    .and_then(|roles| understory::beds(bank, block, art, roles))
+                    .unwrap_or_default();
                 std::array::from_fn(|q| {
                     let Some(token) = cells.and_then(|s| s.get(q)) else {
                         return Role::Other;
                     };
                     match token.as_str() {
-                        "WALL" if plant == Some(q) => Role::Understory,
+                        "WALL" => plants[q].map_or(Role::Wall, Role::Understory),
                         "CUT_TREE" if grove => Role::Sapling,
                         "FLOOR" if grove => Role::GroveFloor,
                         _ => role(token),
@@ -180,7 +184,7 @@ impl<'a> Art<'a> {
             .chunks_exact(16)
             .enumerate()
             .map(|(i, glyphs)| {
-                roles[i].contains(&Role::Understory)
+                roles[i].iter().any(|r| matches!(r, Role::Understory(_)))
                     || roles[i] == [Role::Wall; 4] && forest_recipe(bank, i as u16, glyphs)
             })
             .collect();
@@ -568,13 +572,17 @@ impl<'a> Art<'a> {
                     frame.palette[0] = self.base_lawn;
                     return true;
                 }
-                Role::Understory if self.snow => {
+                Role::Understory(plant @ (Plant::RedCaps | Plant::GoldCaps)) => {
+                    understory::mushrooms(frame, [x, y], plant, self.base_lawn, self.light, self.snow);
+                    return true;
+                }
+                Role::Understory(Plant::Brush) if self.snow => {
                     grove::winter_brush(frame, x, y, g);
                     frame.palette = self.light.illuminate(frame.palette);
                     frame.palette[0] = self.base_lawn;
                     return true;
                 }
-                Role::Understory => {
+                Role::Understory(Plant::Brush) => {
                     // Only change the backing ink in the original art. The
                     // colors above and below the flower heads use different
                     // ramps, but the outer corner is clear on all four tiles.
@@ -1041,32 +1049,6 @@ pub(super) fn chart_origin(name: &str) -> [i32; 2] {
     }
     [col * 128, row * 96]
 }
-// A fern, pair of flowers or mushrooms can occupy one lower quadrant of
-// the native forest drawing. Leave the adjoining crowns and their shade.
-fn understory(bank: &str, id: u16, art: &[u8; 16], roles: &[String]) -> Option<usize> {
-    if bank != "mn_outdoor_headwaters_stairs"
-        || roles.len() != 4
-        || !roles.iter().all(|role| role == "WALL")
-    {
-        return None;
-    }
-    let (column, plant) = match id {
-        0xc7 | 0xd4 | 0xde => (0, [0xef, 0xee, 0xed, 0xec]),
-        0xd5 | 0xe3 => (0, [0x73, 0x70, 0x6f, 0x6e]),
-        0xd1 | 0xdb | 0xe4 => (2, [0x73, 0x70, 0x6f, 0x6e]),
-        0xd9 | 0xe5 => (0, [0xe1, 0xe0, 0xd5, 0xd4]),
-        0xca | 0xd7 => (2, [0xe1, 0xe0, 0xd5, 0xd4]),
-        _ => return None,
-    };
-    let quad = |x: usize| [art[8 + x], art[9 + x], art[12 + x], art[13 + x]];
-    (quad(column) == plant
-        && art[..8]
-            .iter()
-            .chain(&quad(2 - column))
-            .all(|g| matches!(g, 0xf0..=0xfe)))
-        .then_some(2 + column / 2)
-}
-
 fn forest_recipe(bank: &str, id: u16, glyphs: &[u8]) -> bool {
     if bank=="mn_outdoor_headwaters_stairs"&&crystal_core::northstar::tree_seasons::route3_north::known_recipe(id) {
         return crystal_core::northstar::tree_seasons::route3_north::exact_recipe(id,glyphs);
