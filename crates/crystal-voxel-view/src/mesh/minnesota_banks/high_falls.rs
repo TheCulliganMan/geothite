@@ -3,7 +3,9 @@
 use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-use crate::mesh::{self, GridGeometry, TerrainMeshData};
+use super::Edge;
+use crate::mesh::new_bark::ledge_finish;
+use crate::mesh::{GridGeometry, TerrainMeshData};
 use crate::minnesota;
 use crate::profile::CellShape;
 
@@ -12,35 +14,22 @@ const LIP: IVec2 = IVec2::new(36, 40);
 const WIDTH: usize = 4;
 const ROWS: usize = 12;
 
-// Each bank gives its center, half-width and height in source cells.
-// Leave the whole middle of the sheet open from crest to pool.
-const WEST: [[f32; 3]; ROWS] = [
-    [-0.19, 0.41, -0.17],
-    [-0.08, 0.48, 0.48],
-    [-0.12, 0.55, 0.85],
-    [-0.14, 0.44, 0.70],
-    [-0.21, 0.52, 1.25],
-    [-0.04, 0.63, 2.35],
-    [0.06, 0.57, 2.82],
-    [-0.04, 0.56, 1.89],
-    [-0.09, 0.47, 0.98],
-    [0.03, 0.39, 0.54],
-    [0.16, 0.50, 0.37],
-    [0.27, 0.33, -0.24],
-];
-const EAST: [[f32; 3]; ROWS] = [
-    [4.22, 0.35, -0.14],
-    [4.14, 0.47, 0.58],
-    [4.11, 0.54, 1.07],
-    [4.08, 0.68, 1.24],
-    [4.17, 0.56, 0.78],
-    [4.12, 0.45, 1.15],
-    [4.26, 0.48, 1.12],
-    [4.07, 0.58, 1.85],
-    [3.98, 0.66, 2.06],
-    [3.92, 0.55, 0.83],
-    [4.05, 0.34, 0.33],
-    [4.06, 0.17, -0.22],
+// Row along the fall, then the center across the four-cell channel,
+// length along the current, reach into the water, rise and fracture.
+// Leave the central sheet open. Gaps between the groups expose the
+// white water against alternating banks, even from the upstream side.
+const OUTCROPS: &[(usize, [f32; 5])] = &[
+    (1, [0.04, 0.88, 0.68, 0.46, 0.64]),
+    (1, [0.62, 0.44, 0.33, 0.24, 0.15]),
+    (2, [0.22, 0.49, 0.29, 0.29, 0.86]),
+    (3, [3.93, 1.03, 0.51, 0.69, 0.26]),
+    (4, [3.57, 0.37, 0.29, 0.33, 0.74]),
+    (5, [0.06, 0.57, 0.48, 0.67, 0.32]),
+    (7, [4.02, 0.45, 0.38, 0.73, 0.59]),
+    (9, [0.14, 0.73, 0.69, 0.71, 0.81]),
+    (9, [0.66, 0.53, 0.31, 0.41, 0.17]),
+    (10, [0.38, 0.84, 0.45, 0.36, 0.45]),
+    (10, [3.92, 0.56, 0.41, 0.29, 0.38]),
 ];
 
 pub(super) fn append(
@@ -86,51 +75,44 @@ pub(super) fn append(
     }
     let (west, _, north, _) = grid.bounds(x, z);
     let unit = grid.tile_height;
-    let wet = [0.019, 0.027, 0.037, 1.];
-    let basalt = [0.069, 0.076, 0.093, 1.];
-    let weathered = [0.217, 0.159, 0.126, 1.];
-    for (profile, column, crown) in [
-        (&WEST, 0, weathered),
-        (&EAST, WIDTH - 1, [0.166, 0.148, 0.157, 1.]),
-    ] {
-        let section = |row: usize| {
-            let [center, width, height] = profile[row];
-            let level = terrain.footing_heights[start + row * grid.width + column]
-                + CellShape::Water.surface_height(unit);
-            let point = |offset: f32, rise: f32| {
-                Vec3::new(
-                    west + (center + width * offset) * grid.tile_width,
-                    level + rise * unit,
-                    north + (row as f32 + 0.5) * unit,
-                )
-            };
-            // The lower faces disappear into the spray. A narrow, sloping
-            // fracture catches the light on top of the darker wet rock.
-            [
-                point(-1., -0.37),
-                point(-0.60, height * 0.76),
-                point(-0.24, height),
-                point(0.35, height * 0.92),
-                point(0.84, height * 0.37),
-                point(1., -0.37),
-            ]
+    let first = terrain.solid.positions.len();
+    for &(row, [across, length, reach, rise, grain]) in OUTCROPS {
+        let col = (across as usize).min(WIDTH - 1);
+        let index = start + row * grid.width + col;
+        let level = terrain.footing_heights[index] + CellShape::Water.surface_height(unit);
+        // Follow the finished sheet at this cross section. The short
+        // dimension leans into the water from whichever bank is closest.
+        let fall = (terrain.footing_heights[index - grid.width]
+            - terrain.footing_heights[index + grid.width])
+            * 0.5;
+        let side = if across < 2. { 1. } else { -1. };
+        let edge = Edge {
+            origin: Vec3::new(
+                west + across * grid.tile_width,
+                level - 0.07 * unit - 0.11 * fall.abs(),
+                north + (row as f32 + 0.5) * unit,
+            ),
+            along: Vec3::new(0., fall, -unit) * side,
+            out: Vec3::X * (grid.tile_width * side),
+            up: Vec3::Y * unit,
+            lip: 0.,
+            rise: 0.,
+            span: [-length, length],
         };
-        let colors = [wet, basalt, crown, crown, basalt, wet];
-        let mut a = section(0);
-        for row in 1..profile.len() {
-            let b = section(row);
-            for j in 0..a.len() - 1 {
-                let corners = [a[j], b[j], b[j + 1], a[j + 1]];
-                let normal = (b[j + 1] - a[j]).cross(a[j + 1] - b[j]).normalize();
-                mesh::append_quad_colors(
-                    &mut terrain.solid,
-                    corners.map(|p| p.to_array()),
-                    normal.to_array(),
-                    [[0.; 2]; 4],
-                    [colors[j], colors[j], colors[j + 1], colors[j + 1]],
-                );
-            }
-            a = b;
-        }
+        let basalt = Vec3::new(0.070, 0.084, 0.105) * (0.82 + 0.42 * grain);
+        let crown = basalt.lerp(Vec3::new(0.24, 0.211, 0.183), 0.25 + 0.51 * grain);
+        edge.stone(
+            &mut terrain.solid,
+            [0., 0.],
+            [length, reach],
+            rise,
+            grain,
+            [basalt, crown],
+        );
+    }
+    let chart = LIP - IVec2::new(x as i32, z as i32);
+    let solid = &mut terrain.solid;
+    for (point, uv) in solid.positions[first..].iter().zip(&mut solid.uvs[first..]) {
+        *uv = ledge_finish::cliff_material_uv(*point, grid, chart.to_array());
     }
 }

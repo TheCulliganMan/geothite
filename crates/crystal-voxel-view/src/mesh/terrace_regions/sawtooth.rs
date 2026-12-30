@@ -61,7 +61,7 @@ impl Crest {
         })
     }
 
-    fn height(&self, at: IVec2) -> f32 {
+    fn lift(&self, at: IVec2, level: f32) -> f32 {
         let p = (at - self.origin).as_vec2();
         let [west, peak, east] = self.span;
         if p.x <= west || p.x >= east {
@@ -81,7 +81,11 @@ impl Crest {
         let section = ease(-back, -0.6, shoulder) * (1. - ease(0., front, shoulder));
         let taper = ease(west, peak, p.x) * (1. - ease(peak, east, p.x));
         let crown = 0.96 + 0.27 * notch + 0.17 * seam;
-        self.bed + UNIT * self.rise * crown * taper * section
+        // The bed is local to the river. Fade its influence out with
+        // the last low shoulder, including over a lower adjoining valley.
+        // A zero section must never level distant ground to the river.
+        let relief = self.rise * crown * taper * section;
+        ((self.bed - level) / UNIT + relief).max(0.) * ease(0., 1.2, relief)
     }
 }
 
@@ -174,8 +178,10 @@ pub(super) fn fit(
                 } else if vertex.extra.is_infinite() {
                     // Use the higher profile at a confluence. Adding the
                     // whole ridge to a raised headwater creates a pedestal.
-                    let target = crests.iter().map(|c| c.height(at)).fold(0_f32, f32::max);
-                    vertex.extra = ((target - level) / UNIT).max(0.);
+                    vertex.extra = crests
+                        .iter()
+                        .map(|crest| crest.lift(at, level))
+                        .fold(0_f32, f32::max);
                 }
             }
         }
