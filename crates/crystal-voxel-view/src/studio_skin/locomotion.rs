@@ -118,6 +118,43 @@ impl Pad {
 }
 
 impl Performance {
+    /// Find the moving rear pivot and a matched pair of ear hinges on
+    /// four-footed figures. Static ornament, an unpaired crest and the
+    /// limbs under the body keep their original controls.
+    pub(crate) fn loose_controls(&self, rig: &SpeciesRig) -> (Option<usize>, Option<[usize; 2]>) {
+        if self.gait != Gait::Bound {
+            return (None, None);
+        }
+        let mut rear = -0.16;
+        let mut tail = None;
+        let mut ears = [None; 2];
+        let mut pairs = [0; 2];
+        for (i, joint) in rig.joints.iter().enumerate() {
+            if !joint.name.contains("/pivot/") || self.stride.tracks[i].rotations.is_empty() {
+                continue;
+            }
+            let p = joint.bind.translation;
+            if joint.parent == Some(self.focus.body)
+                && p.y > 0.26 && p.x.abs() < 0.08 && p.z < rear
+            {
+                rear = p.z;
+                tail = Some(i);
+            }
+            if self.focus.head.is_some() && joint.parent == self.focus.head
+                && p.y > 0.04 && p.x.abs() > 0.065 && p.z.abs() < 0.125
+            {
+                let side = usize::from(p.x > 0.);
+                pairs[side] += 1;
+                ears[side] = Some(i);
+            }
+        }
+        let pair = match ears {
+            [Some(left), Some(right)] if pairs == [1, 1] => Some([left, right]),
+            _ => None,
+        };
+        (tail, pair)
+    }
+
     /// Steer the chest above the supports. Re-express each paw under
     /// its new parent so banking can't drag a planted leg sideways.
     pub(crate) fn corner(

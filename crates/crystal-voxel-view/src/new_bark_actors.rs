@@ -12,6 +12,7 @@ pub(super) mod cold_air;
 pub(crate) mod character_meshes;
 #[path = "connected_actor_motion.rs"]
 mod connected_motion;
+mod follow_through;
 mod footprints;
 pub(crate) mod ledge;
 pub(crate) mod mount_paint;
@@ -466,6 +467,7 @@ struct RegionalTravel {
     gait: crate::regional_species::Gait,
     feet: Option<[Vec3; 2]>,
     contacts: paw_contacts::Contacts,
+    swing: Option<follow_through::FollowThrough>,
     stride: StridePlayback,
     pivot: turn_steps::TurnSteps,
 }
@@ -598,6 +600,7 @@ impl WorldPokemonSkin {
                 gait,
                 feet: None,
                 contacts: paw_contacts::Contacts::default(),
+                swing: follow_through::FollowThrough::new(rig),
                 stride: StridePlayback::default(),
                 pivot: turn_steps::TurnSteps::default(),
             }),
@@ -762,6 +765,17 @@ impl WorldPokemonSkin {
             } else {
                 interest.settle();
             }
+        }
+        if let Some(swing) = self.regional.as_mut().and_then(|travel| travel.swing.as_mut()) {
+            let continuous = foot.distance(previous.last_world_foot) <= scale.square * 1.5;
+            swing.advance(
+                &mut self.pose,
+                &previous,
+                &self.motion,
+                hop,
+                delta,
+                expressive_turn && !swimming && continuous,
+            );
         }
         let step = if expressive_turn && hop.is_none() && gait == Some(Gait::Bound) {
             paw_contacts::Step::between(&previous, &self.motion, scale, delta)

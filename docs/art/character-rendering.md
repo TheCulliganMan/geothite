@@ -155,6 +155,13 @@ lift or when the next map sample would put it beyond the leg's reach.
 At full keyboard speed a small partner can still cover more ground than
 the rig can reach. The shadow follows the resulting support point.
 
+Compare [Nathaniel Seymour's overlap demonstration](https://www.animationmentor.com/blog/tutorial-animate-overlap-and-follow-through/)
+with Trailpup stopping after a turn. The ears settle before the end of
+the tail. The extra motion comes from a change in heading, pace or
+vertical speed during a leap. The animal's own wag continues underneath.
+Only animated pivots in the tail and paired ear positions participate.
+Swimming, a map discontinuity and reduced motion clear that response.
+
 The walking partner faces the tangent of the trail, including a diagonal
 approach to a corner. The sprite bank and tile permission still use
 cardinal directions. Park the sprite with the classic world whenever the
