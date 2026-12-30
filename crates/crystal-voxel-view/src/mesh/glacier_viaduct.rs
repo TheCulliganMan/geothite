@@ -606,7 +606,10 @@ struct Reveal {
 impl Reveal {
     fn publish(self, mesh: &mut TerrainMeshData) {
         mesh.solid.cutaway_ranges.push(self.vertices.clone());
-        mesh.coverage_fade_ranges.push(self.vertices.clone());
+        // Open the view immediately around the walker. A building cutaway
+        // hides a complete track bay, severing both rails and the truss
+        // even when only the lower beam crosses the player's silhouette.
+        mesh.landmark_reveal_ranges.push(self.vertices.clone());
         mesh.depth_coverage_solid_ranges.push(self.vertices);
     }
 }
@@ -1027,7 +1030,8 @@ mod tests {
             append(&mut mesh, &frame, &grid);
             let ranges = &mesh.solid.cutaway_ranges;
             assert!(ranges.len() > 2);
-            assert_eq!(ranges, &mesh.coverage_fade_ranges);
+            assert_eq!(ranges, &mesh.landmark_reveal_ranges);
+            assert!(mesh.coverage_fade_ranges.is_empty());
             assert_eq!(ranges, &mesh.depth_coverage_solid_ranges);
             assert!(ranges.windows(2).all(|pair| pair[0].end == pair[1].start));
             assert!(mesh.authored_cells.iter().all(Option::is_none));
@@ -1184,7 +1188,8 @@ mod tests {
             .count();
         let groups = &mesh.solid.cutaway_ranges;
         assert_eq!(groups, &mesh.depth_coverage_solid_ranges);
-        assert_eq!(groups, &mesh.coverage_fade_ranges);
+        assert_eq!(groups, &mesh.landmark_reveal_ranges);
+        assert!(mesh.coverage_fade_ranges.is_empty());
         assert!(groups.windows(2).all(|pair| pair[0].end <= pair[1].start));
         assert!(
             groups.len() * 2 < elevated,
