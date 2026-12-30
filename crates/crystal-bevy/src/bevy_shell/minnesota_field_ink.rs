@@ -414,6 +414,7 @@ pub(super) struct Sheet<'a> {
     north_civic: Option<north_civic::Art<'a>>,
     meadow: Option<usize>,
     lake: Option<u8>,
+    superior: Option<lake::superior::Coast<'a>>,
     masked_water: bool,
     garden: Option<landscape::Light>,
     mankato: Option<landscape::Light>,
@@ -459,6 +460,7 @@ impl<'a> Sheet<'a> {
             north_civic: None,
             meadow: None,
             lake: None,
+            superior: None,
             masked_water: false,
             garden: None,
             mankato: None,
@@ -529,6 +531,7 @@ pub(super) fn sheet<'a>(
         layout,
     );
     classic.snow = ground == Ground::Snow;
+    classic.superior = lake::superior::Coast::new(source, layout, classic.snow);
     classic.shore_terrace=shore_terrace::Art::new(source,layout,classic.snow);
     classic.rapids_quay=rapids_quay::Art::new(source,layout,classic.snow);
     classic.route20_islands=route20_islands::Art::new(source,layout,classic.snow);
@@ -1040,6 +1043,11 @@ impl Sheet<'_> {
         animated: bool,
         frame: &mut BattleTransitionTile,
     ) -> Option<Paint<'_>> {
+        if let Some(coast) = &self.superior
+            && let Some(fill) = coast.draw(position, block, glyph, frame)
+        {
+            return Some(Paint { slot, fill });
+        }
         if !animated
             && let Some(bridge) = &self.trestles
             && bridge.draw(position, block, glyph, frame)

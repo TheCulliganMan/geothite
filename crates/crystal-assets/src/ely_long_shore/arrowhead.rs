@@ -293,6 +293,7 @@ impl GameDataSet {
             publish(self, &room)?;
         }
         self.install_arrowhead_caches()?;
+        super::black_beach::open(self)?;
         // The basecamp tent sits on the newly appended eastern island.
         self.materialize_boundary_tents()
     }

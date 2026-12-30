@@ -2,6 +2,7 @@
 //! crest still catches light on every frame, with less contrast in the lee.
 
 pub(super) mod boundary;
+pub(super) mod superior;
 
 use super::{BattleTransitionTile, Color, Palette, WATER, landscape};
 

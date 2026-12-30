@@ -17,6 +17,7 @@ use crate::scenery_finish::{ATLAS_LIGHT_UV, ATLAS_PAINT_UV, ATLAS_STONE_UV, SOUR
 mod blazes;
 mod erratics;
 pub(super) mod duluth;
+mod palisade;
 mod sod;
 mod talus;
 pub(super) mod winona;
@@ -246,6 +247,7 @@ pub(super) fn escarpments(
     for (i, seat) in joints.iter().copied().enumerate() {
         let Some(seat) = seat else { continue };
         if blazes::reserved(&drops, g, seat.point)
+            || palisade::place(mesh, frame, cells, shapes, g, i, seat)
             || erratics::place(mesh, frame, cells, shapes, g, i, &joints)
         {
             continue;

@@ -6,7 +6,8 @@ use bevy::math::{IVec2, Quat, Vec2, Vec3, Vec4};
 use crystal_render_api::{VisualTile, VisualWorldFrame, shore_lights::Light};
 
 use super::housewares::{self, Suite};
-use super::{CellCoverageKind, GridGeometry, TerrainMeshData, rigid_buildings};
+use super::{CellCoverageKind, GridGeometry, SurfaceMeshData, TerrainMeshData, rigid_buildings};
+use crate::scenery_finish;
 
 #[derive(Clone, Copy)]
 struct Plot {
@@ -95,6 +96,77 @@ pub(super) fn coverage(
     }
 }
 
+// Use the headland model's own course heights and finishes. The same green
+// paint appears on the oil store shutters and the entrance below the gallery.
+fn headland_finish(surface: &mut SurfaceMeshData, unit: f32, deck: f32) {
+    let green_paint = scenery_finish::material_uv(0.42, 0.0);
+    let enamel = scenery_finish::material_uv(0.28, 0.36);
+    for i in 0..surface.positions.len() {
+        let height = surface.positions[i][1] / unit;
+        let [r, g, b, a] = surface.colors[i];
+        if height > deck + 16.0 && surface.uvs[i] == green_paint {
+            // Keep the raised seams lighter than the iron panels. The
+            // roof catches the sky independently of the brass finial.
+            surface.colors[i] = [g * 0.16, g * 0.24, g * 0.33, a];
+            surface.uvs[i] = enamel;
+        } else if surface.uvs[i] == scenery_finish::ATLAS_PAINT_UV
+            && (6.8..66.0).contains(&height)
+            && r > g
+            && g > b
+            && g > 0.32 * r
+        {
+            // Cream corbels over pale buff brick. Preserve the variation
+            // between bricks and leave the reds of the oil store alone.
+            let wash = if height > 61.8 { 0.48 } else { 0.14 };
+            surface.colors[i] = [r, g + (r - g) * wash, b + (r - b) * wash, a];
+        }
+    }
+}
+
+// The store and the beacon share a foundation and a single model node.
+// Give their triangles separate camera reveals. In particular, coming
+// down the east side of the point should only obscure the low oil store.
+fn headland_groups(
+    mesh: &mut TerrainMeshData,
+    model: &SurfaceMeshData,
+    center: Vec3,
+    unit: Vec3,
+) {
+    let mut remap = vec![None; model.positions.len()];
+    for store in [false, true] {
+        remap.fill(None);
+        let out = &mut mesh.solid;
+        let first = out.positions.len();
+        for face in model.indices.chunks_exact(3) {
+            // The octagonal tower ends at x=14 in the original drawing.
+            // Include the flashing where the store roof meets the wall.
+            let annex = face.iter().any(|&index| {
+                let p = (Vec3::from_array(model.positions[index as usize]) - center) / unit;
+                p.x > 14.5 && p.y < 32.
+            });
+            if annex != store {
+                continue;
+            }
+            for &index in face {
+                let i = index as usize;
+                let vertex = remap[i].get_or_insert_with(|| {
+                    let next = out.positions.len() as u32;
+                    out.positions.push(model.positions[i]);
+                    out.normals.push(model.normals[i]);
+                    out.colors.push(model.colors[i]);
+                    out.uvs.push(model.uvs[i]);
+                    next
+                });
+                out.indices.push(*vertex);
+            }
+        }
+        let range = first..out.positions.len();
+        out.cutaway_ranges.push(range.clone());
+        mesh.depth_coverage_solid_ranges.push(range.clone());
+        mesh.coverage_fade_ranges.push(range);
+    }
+}
+
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -126,17 +198,28 @@ pub(super) fn append(
         );
         let start = mesh.solid.positions.len();
         let (kit, lens, cage, deck, scale) = site.kit();
-        kit.attach(&mut mesh.solid, "Tower", center, unit, Quat::IDENTITY);
+        let mut headland = SurfaceMeshData::default();
+        let split = site.light == Light::SplitRock;
+        let out = if split { &mut headland } else { &mut mesh.solid };
+        kit.attach(out, "Tower", center, unit, Quat::IDENTITY);
+        if split {
+            headland_finish(out, unit.y, deck);
+        }
         if snow {
-            kit.attach(&mut mesh.solid, "Winter", center, unit, Quat::IDENTITY);
+            kit.attach(out, "Winter", center, unit, Quat::IDENTITY);
         }
         let pivot = center + Vec3::Y * unit.y * deck;
         for node in [lens, cage] {
-            Suite::Fresnel.attach(&mut mesh.solid, node, pivot, unit * scale, Quat::IDENTITY);
+            Suite::Fresnel.attach(out, node, pivot, unit * scale, Quat::IDENTITY);
+        }
+        if split {
+            headland_groups(mesh, &headland, center, unit);
+        } else {
+            let pier = start..mesh.solid.positions.len();
+            mesh.solid.cutaway_ranges.push(pier.clone());
+            mesh.depth_coverage_solid_ranges.push(pier);
         }
         let tower = start..mesh.solid.positions.len();
-        mesh.solid.cutaway_ranges.push(tower.clone());
-        mesh.depth_coverage_solid_ranges.push(tower.clone());
         mesh.rigid_buildings.push(rigid_buildings::Building {
             vertices: tower,
             doorway: Vec2::new(x, z + grid.tile_height),

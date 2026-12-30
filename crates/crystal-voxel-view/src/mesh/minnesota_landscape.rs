@@ -9,6 +9,9 @@ use crate::minnesota::{self, SnowLine};
 
 type Color = [f32; 3];
 
+#[path = "black_beach.rs"]
+mod black_beach;
+
 #[path = "canal_walk.rs"]
 mod canal_walk;
 
@@ -41,6 +44,7 @@ pub(super) struct Palette {
     live_snow: bool,
     south: Option<SouthStreet>,
     iron_trail: Option<IronTrail>,
+    silver_bay: bool,
 }
 
 /// These two connected Iron Descent source chunks use wheat-colored
@@ -455,7 +459,12 @@ impl Palette {
             snow: SnowLine::for_ground(ground, map),
             south: SouthStreet::for_map(map),
             iron_trail: IronTrail::for_map(map),
+            silver_bay: map == "MnR11C00R01",
         })
+    }
+
+    pub(super) fn beach(self, local: [f32; 2]) -> Option<black_beach::Gravel> {
+        if self.silver_bay { black_beach::Gravel::at(local) } else { None }
     }
 
     /// Only Northstar's authored outdoor turf opts into physical lawn blades.
@@ -478,10 +487,15 @@ impl Palette {
             }
             GroundMaterial::Lawn => habitat.lawn,
             GroundMaterial::Water => habitat.water,
-            // IronTrail owns the two native local map offsets itself. Passing
-            // the connected grain point here would shift east twice and
-            // color the seam with the Duluth endpoint prematurely.
-            GroundMaterial::Path => self.iron_trail.map_or(habitat.path, |trail| trail.path(local)),
+            // Both treatments use local coordinates. IronTrail adds the
+            // map offset itself when it approaches the Duluth seam.
+            GroundMaterial::Path => {
+                if let Some(beach) = self.beach(local) {
+                    beach.pigment(habitat.path, broad)
+                } else {
+                    self.iron_trail.map_or(habitat.path, |trail| trail.path(local))
+                }
+            }
             _ => habitat.path,
         };
         if snow == 0. {

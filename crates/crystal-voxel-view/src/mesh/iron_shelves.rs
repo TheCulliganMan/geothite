@@ -149,7 +149,7 @@ pub(in crate::mesh) fn site(map: &str, p: [i32; 2], s: &VisualTileSource) -> boo
 // Actual original four collision quadrants, in NW,NE,SW,SE order.
 // Only WALL participates. FLOOR and UP_WALL are expressly excluded:
 // $71 is entirely walkable and $70 is its accessible upper ledge.
-fn blocked_wall(source: &VisualTileSource) -> bool {
+pub(in crate::mesh) fn blocked_wall(source: &VisualTileSource) -> bool {
     let mask = match source.metatile_id {
         0x68 | 0x6a => 0b0101,
         0x69 | 0x6b => 0b1010,

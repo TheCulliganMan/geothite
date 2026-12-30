@@ -1,6 +1,7 @@
 //! Ely to the North Shore. Compile the pass from the same terrain used by
 //! the native renderer, with the original guide and both reciprocal gates.
 mod arrowhead;
+mod black_beach;
 
 use crate::authored_dialogue::{AuthoredDialoguePage, compile};
 use crate::runtime_script_authoring::{command as c, refresh_event_section};

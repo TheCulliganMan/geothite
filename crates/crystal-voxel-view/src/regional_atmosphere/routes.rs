@@ -76,6 +76,14 @@ pub(super) fn at(map: &str, ground: Option<bool>, local: Vec2) -> RegionalAtmosp
     // both cross ecological boundaries in the middle of individual chunks.
     let point = (local + Vec2::from_array(habitat::origin(map))).to_array();
     let summer = match minnesota::chunk(map).unwrap_or(map) {
+        "MnR11" => {
+            // The cedar-lined gorges are in shade until the last bend.
+            // Keep long, bright sightlines from the headlands out to sea.
+            let [x, z] = point;
+            let ridge = 64. + (z * 0.037).sin() * 6.;
+            let gorge = air(Habitat::Pine).blend(air(Habitat::Granite), 0.38);
+            gorge.blend(air(Habitat::Superior), (x - ridge) / 32.)
+        }
         "MnBoundaryWaters" => lake_air(
             air(Habitat::Pine),
             point,

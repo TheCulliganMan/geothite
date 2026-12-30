@@ -11,6 +11,7 @@ use crate::mesh::{
 };
 use crate::model_storage::{Source, pieces};
 
+mod baptism_cabin;
 mod civic;
 
 #[cfg(test)]
@@ -359,6 +360,9 @@ pub(super) fn append(
             } else if let Some(model) = home {
                 if !dwellings::install(out, model, anchor, scale, snow) {
                     return false;
+                }
+                if town == "MnR11C00R00" && door == [23, 21] {
+                    baptism_cabin::finish(out, start, anchor, scale, snow);
                 }
             } else if !arcade.is_some_and(|lot| lot.install(out, anchor, scale, snow)) {
                 return false;

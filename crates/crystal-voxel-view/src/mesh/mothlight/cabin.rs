@@ -7,7 +7,9 @@ use crystal_render_api::VisualTileSource;
 use crystal_render_api::timber::{self, Fixture, Pane};
 
 use super::{Joinery, Part, rooms, windows};
+use crate::mesh::append_quad;
 use crate::mesh::housewares::{self, Suite};
+use crate::scenery_finish::ATLAS_VIEW_UV;
 
 /// Local offsets in source pixels from the center of the first row.
 pub(super) struct Prop(Suite, &'static str, [f32; 3], f32, f32);
@@ -79,6 +81,46 @@ pub(super) fn matches(fixture: Fixture, cell: &VisualTileSource, x: usize, z: us
         x / 2
     };
     timber::section(cell.tile_index) == Some((fixture, column, row))
+}
+
+/// Continue the Sawtooth carving on the porch across the four lake panes.
+/// Both distant shores sit between the sky and the boats, so orbiting the
+/// room still moves the sails, light and pines in front of the ridges.
+pub(super) fn panorama(bay: &mut Joinery<'_>, opening: windows::Opening) {
+    windows::install(bay, opening);
+    let unit = housewares::unit(&bay.grid);
+    let at = Vec3::from_array(bay.point([4., 0., 1.]));
+    let out = &mut bay.mesh.solid;
+    let first = out.positions.len();
+    let mut ridge = |profile: &[f32; 17], depth: f32, color: [f32; 4]| {
+        let point = |x, y| (at + Vec3::new(x, y, depth) * unit).to_array();
+        for (i, edge) in profile.windows(2).enumerate() {
+            let x = i as f32 * 4. - 32.;
+            append_quad(
+                out,
+                [
+                    point(x, 14.6),
+                    point(x + 4., 14.6),
+                    point(x + 4., edge[1]),
+                    point(x, edge[0]),
+                ],
+                Vec3::Z.to_array(),
+                [ATLAS_VIEW_UV; 4],
+                color,
+            );
+        }
+    };
+    ridge(
+        &[18., 19., 22., 21., 22.3, 24., 22., 19., 21., 22., 21., 22., 22., 19., 18., 18., 17.],
+        -4.15,
+        [0.105, 0.24, 0.34, 1.],
+    );
+    ridge(
+        &[20., 19., 17., 19., 21., 19., 17.5, 18., 19., 17., 17., 19., 17., 17., 16., 17., 19.],
+        -3.92,
+        [0.019, 0.093, 0.106, 1.],
+    );
+    out.cutaway_ranges.push(first..out.positions.len());
 }
 
 impl Arrangement {

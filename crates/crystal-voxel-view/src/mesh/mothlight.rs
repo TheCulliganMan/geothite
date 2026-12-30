@@ -236,7 +236,7 @@ pub(super) fn append(
             Part::Hall(detail) => detail.install(&mut bench),
             Part::Shelf => bench.shelf(cell.metatile_id == 0x51),
             Part::Cabin(_, set) => set.install(&mut bench, d),
-            Part::Panorama(opening) => windows::install(&mut bench, opening),
+            Part::Panorama(opening) => cabin::panorama(&mut bench, opening),
             Part::Kiln(second) => bench.kiln(second),
             Part::Assembly(object) => object.place(&mut bench),
             Part::Machine(machine) => machine.place(&mut bench),

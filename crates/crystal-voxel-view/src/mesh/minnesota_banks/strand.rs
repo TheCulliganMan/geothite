@@ -20,6 +20,10 @@ mod mankato_pond_source;
 mod preserve;
 #[path = "quays.rs"]
 mod quays;
+#[path = "agate_beds.rs"]
+mod agate_beds;
+#[path = "split_rock.rs"]
+mod split_rock;
 use crate::mesh::new_bark::{GroundMaterial, ground_material, ledge_finish, meadow_noise};
 use crate::mesh::terrace_regions::north_shore;
 use crate::mesh::{Direction, GridGeometry, SurfaceMeshData, TerrainMeshData, kanto_shore, strata};
@@ -1202,6 +1206,7 @@ pub(in crate::mesh) fn finish(
     coves::append(mesh, frame, cells, shapes, grid);
     quays::append(mesh, frame, cells, shapes, grid);
     high_falls::append(mesh, frame, cells, shapes, grid);
+    agate_beds::append(mesh, frame, cells, shapes, grid);
     crate::mesh::north_shore_life::append(mesh, frame, cells, shapes, grid);
     // At the Headwaters the lake freezes around the same stone
     // foundations. Keep holes, huts and the gaps beneath piers clear.
@@ -1395,6 +1400,25 @@ pub(in crate::mesh) fn finish(
                     riffle(&mut mesh.solid, &edge, cell, grid, origin, snow, area);
                 }
                 continue;
+            }
+            if same_bank && map == "MnR11C00R01"
+                && (108..112).contains(&cell.x)
+                && (28..32).contains(&cell.y)
+                && dry.source.metatile_id == 0x58
+            {
+                let snow = minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array());
+                agate_beds::point(&mut mesh.solid, &edge, cell.y, snow);
+                continue;
+            }
+            if same_bank && matches!(map, "MnR11C00R01" | "MnR11C00R02")
+                && shapes[j] == CellShape::ShoreBand
+            {
+                let chart = cell + IVec2::new(0, if map == "MnR11C00R01" { 96 } else { 192 });
+                if matches!((chart.x, chart.y), (112..=115, 180..=215) | (92..=111, 212..=215)) {
+                    let cover = minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array());
+                    split_rock::shelf(&mut mesh.solid, &edge, chart, cover);
+                    continue;
+                }
             }
             if let Some(bank) = source
                 && (bank.row <= 1 || (!ledge && (bank.row < bank.length / 3

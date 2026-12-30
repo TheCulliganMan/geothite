@@ -11,7 +11,8 @@ pub(super) const INKS: [[u8; 3]; 16] = [
 
 #[derive(Clone, Copy)]
 pub(super) enum Scene {
-    Art, Bottles, Canoe, Clay, Clock, Falls, Family, Fish, Garden, Hearth, Lake,
+    Art, Bottles, Canoe, Clay, Clock, Family, Fish, Garden, Hearth, Lake,
+    SawtoothEast, SawtoothWest,
     Letters, Magnets, Maps, Mending, Net, Prairie, Press, Quilt, Rails,
     Tea, Wheel,
 }
@@ -73,7 +74,7 @@ impl Scene {
                     ".wmw.wwwww", ".wgw......", ".www......",
                 ]);
             }
-            Self::Lake | Self::Falls => {
+            Self::Lake => {
                 p.stamp(0, 0, &[
                     "################################",
                     "#hhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#",
@@ -92,15 +93,33 @@ impl Scene {
                     "#hhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#",
                     "################################",
                 ]);
-                if matches!(self, Self::Falls) {
-                    p.stamp(6, 3, &[
-                        "...g..........g.....", "..ggg........ggg....", ".ggggg......ggggg..g",
-                        "ggggggggsssggggggggg", "kkkkkk#wsws#kk##kkkk", "###k##bwswsm##kk####",
-                        "bbbbbsmwswsmbbbbgbbb", "mmmmsswwwwwssmmmmmmm", "bsssmmmssssmmmbbbsss",
-                    ]);
-                } else {
-                    p.stamp(23, 3, &["..r..", ".###.", "..w..", "..r..", ".www.", ".rrr.", "#####"]);
-                    p.stamp(15, 2, &["oh"; 11]);
+                p.stamp(23, 3, &["..r..", ".###.", "..w..", "..r..", ".www.", ".rrr.", "#####"]);
+                p.stamp(15, 2, &["oh"; 11]);
+            }
+            Self::SawtoothWest | Self::SawtoothEast => {
+                // A single view over four casements. Keep the sails and the
+                // roof of the distant light clear of the window frames.
+                let panorama = [
+                    "################################################################",
+                    "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+                    "#hsssssssssssssohssssssssssssssohssssssssssssssohss#sssssssssso#",
+                    "#hpgpppppppwwwwohwpbbbppppwwwwpohppppppwwwpppppohprrrpppppppgpo#",
+                    "#hpgpppgbbpppppohbbbbbbbbppppppohppbbbwwwwwbbbbohwwywwwpgpppgpo#",
+                    "#hhghhbgbbbbbbbohgbbbbbbwbbhhhhohbbbbbbbbbbbbbbohbbwhhhhghhhgho#",
+                    "#hggggbgbbbggggohgggggbbwbbggggohgbbbbbbbbbgggbohbbwbbhhghhgggo#",
+                    "#h###g###ggggggohggggggwwgrggggohggggggggggggggohgwwwgb###b###o#",
+                    "#h#######ddddddohdddddwwwdrddddohddddddddddddd#oh#############o#",
+                    "#h#######mmmmmmohmmmmwwwwsrrmmmohmmmmmyyyyymmmmohmmdddd#######o#",
+                    "#h########mmmmmohssm#########mmohsssmmyyyyymmmmohssssm########o#",
+                    "#hbbbbbbssssbbbohbbbbbhhhhhhsbbohbbbbbyyyyyyssbohbbbbbbbbbbssso#",
+                    "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+                    "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+                    "oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo",
+                    "################################################################",
+                ];
+                let start = if matches!(self, Self::SawtoothEast) { 32 } else { 0 };
+                for (y, line) in panorama.iter().enumerate() {
+                    p.stamp(0, y, &[&line[start..start + 32]]);
                 }
             }
             Self::Art => {

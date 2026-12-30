@@ -9,6 +9,8 @@ use super::landscape::{Light, variation};
 use super::{BattleTransitionTile, cascade, fishing, understory, wildlife};
 use crate::{RuntimeMapCatalogSnapshot, RuntimeTilesetCatalogSnapshot};
 
+mod agates;
+
 pub(super) type Point = [i32; 2];
 pub(super) type Pen<'a> = dyn FnMut(i32, i32, u32, u8) + 'a;
 
@@ -90,6 +92,7 @@ pub(in crate::bevy_shell) struct Scenery {
     window: Window,
     morning: bool,
     falls: Vec<cascade::Falls>,
+    agates: Vec<agates::Stone>,
     docks: Vec<fishing::Dock>,
     drifts: Vec<understory::Drift>,
     visitors: Vec<wildlife::Range>,
@@ -143,6 +146,19 @@ impl Scenery {
                         &map.map_name, crystal_core::world::map::TilePosition::new(x as i16,y as i16))
                 { continue; }
                 let seed = variation(x, y);
+                if cell == "FLOOR"
+                    && crystal_core::northstar::agatot::stone(&map.map_name, x, y)
+                    && let Some(event) = map.events.bg_events.iter().find(|e| {
+                        (i32::from(e.x), i32::from(e.y)) == (x, y)
+                            && e.script.starts_with("MN_AGATOT_")
+                    })
+                {
+                    self.agates.push(agates::Stone {
+                        at: [x * 16, y * 16],
+                        flag: format!("EVENT_{}", event.script),
+                    });
+                    continue;
+                }
                 if cell == "WATERFALL" {
                     self.falls.push(cascade::Falls::at(&field, x, y));
                     continue;
@@ -164,6 +180,7 @@ impl Scenery {
     pub(super) fn active(&self) -> bool {
         self.landmarks.active()
             || !self.falls.is_empty()
+            || !self.agates.is_empty()
             || !self.docks.is_empty()
             || !self.drifts.is_empty()
             || !self.visitors.is_empty()
@@ -182,8 +199,13 @@ impl Scenery {
         self.landmarks.animate(tick, |x, y, ink, alpha| {
             put(x + window.left, y + window.top, ink, alpha);
         });
+        for agate in &self.agates {
+            let asleep = shell.shell.session().state().flags
+                .is_event_flag_set(&agate.flag).unwrap_or(false);
+            agate.draw(window, tick, asleep, put);
+        }
         for waterfall in &self.falls {
-            waterfall.paint(tick, window.night, &mut |x, y, ink, alpha| {
+            waterfall.paint(tick, window, &mut |x, y, ink, alpha| {
                 let (u, v) = (x - window.left, y - window.top);
                 if (0..W).contains(&u)
                     && (0..H).contains(&v)

@@ -263,16 +263,10 @@ impl Sprite {
             if w >= 90 {
                 self.trade_sign(end, y - 9);
             }
-        } else if self.is_site("MN_BOUNDARY_WATERS_SURVEY_SHELTER")
-            || self.is_site("MN_RYANS_HOUSE")
-        {
+        } else if self.is_site("MN_BOUNDARY_WATERS_SURVEY_SHELTER") {
             self.shakes(y);
             self.chimney(end);
-            if self.is_site("MN_RYANS_HOUSE") {
-                self.roundel(c, y - 10);
-            } else {
-                self.dormer(c, y - 2);
-            }
+            self.dormer(c, y - 2);
         } else {
             self.slope(if self.h == 48 { 5 } else { 10 }, y);
             self.chimney(end);

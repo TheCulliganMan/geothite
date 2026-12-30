@@ -1,7 +1,9 @@
 //! Overlay the native waterfall animation with continuous falling threads,
 //! an uneven lip and churning spray only at contact with the plunge pool.
 use super::landscape::variation;
-use super::scenery::{Field, Pen};
+use super::scenery::{Field, Pen, Window};
+
+mod north_shore;
 
 pub(super) struct Falls {
     x: i32,
@@ -10,6 +12,7 @@ pub(super) struct Falls {
     pool: bool,
     left: bool,
     right: bool,
+    chute: Option<north_shore::Chute>,
 }
 
 impl Falls {
@@ -21,11 +24,16 @@ impl Falls {
             pool: field.cell(x, y + 1) == Some("WATER"),
             left: field.cell(x - 1, y) != Some("WATERFALL"),
             right: field.cell(x + 1, y) != Some("WATERFALL"),
+            chute: north_shore::Chute::at(&field.map.map_name, x, y),
         }
     }
 
-    pub(super) fn paint(&self, tick: usize, night: bool, put: &mut Pen<'_>) {
-        let [deep, blue, spray, light] = if night {
+    pub(super) fn paint(&self, tick: usize, window: Window, put: &mut Pen<'_>) {
+        if let Some(chute) = &self.chute {
+            chute.paint(self, tick, &mut |x, y, ink, alpha| put(x, y, window.tint(ink), alpha));
+            return;
+        }
+        let [deep, blue, spray, light] = if window.night {
             [0x17335b, 0x3174a4, 0x78becd, 0xcdedfa]
         } else {
             [0x165288, 0x37afe1, 0x98edea, 0xf2ffff]

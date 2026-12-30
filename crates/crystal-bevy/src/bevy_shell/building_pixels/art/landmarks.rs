@@ -109,16 +109,16 @@ impl Sprite {
     fn beacon(&mut self) {
         let c = self.w / 2;
         let split = self.seed == 0;
-        self.roof = if split { SLATE } else { BERRY };
+        self.roof = BERRY;
         let tower = if split {
-            [0x493c42, 0x8f7058, 0xbc9569, 0xe1b97c, 0xf6dfa4]
+            [0x493c42, 0x876659, 0xba8e6d, 0xe4b98a, 0xffe0af]
         } else {
             [0x342d47, 0x756c84, 0xb5acb2, 0xe9d9bd, 0xfff5d4]
         };
         self.depth = super::WALL;
         for y in 44..self.h - 32 {
             let r = if split {
-                17 + (y - 44) / 24
+                15 + (y - 44) / 14
             } else {
                 13 + (y - 44) / 16
             };
@@ -138,20 +138,52 @@ impl Sprite {
                     _ => 1,
                 };
                 // Short, staggered joints suggest brick without gridding the shaft.
-                let joint = split && (dx + 6 * (y / 7 % 2)).rem_euclid(13) < 5 && y % 7 == 0;
+                let brick = (dx + 5 * (y / 4 % 2)).rem_euclid(11);
+                let joint = split && (brick < 5 && y % 4 == 0 || brick == 0 && y % 4 == 1);
                 let shadow = y < 55 || daymark && y == 94 || joint;
                 let shade = if shadow && shade > 1 { shade - 1 } else { shade };
                 self.dot(c + dx, y, p[shade]);
             }
         }
         self.depth = super::TRIM;
-        for y in [60, 100] {
-            self.courses(c - 5, y - 3, 11, &[tower[2], tower[4], tower[1]]);
-            self.window(c - 4, y, 9, 11, false);
-            self.courses(c - 6, y + 11, 13, &[tower[4], tower[2], tower[1]]);
+        if split {
+            // The stair windows climb around the octagon. The intermediate
+            // landing shows on the two oblique faces between the front bays.
+            for (y, radius) in [(76, 18), (111, 20)] {
+                self.courses(c - radius, y, 2 * radius + 1, &[STONE[4], STONE[3], tower[1]]);
+            }
+            for (x, y, w) in [(c, 62, 9), (c - 12, 83, 5), (c + 12, 83, 5), (c, 99, 9)] {
+                self.split_rock_window(x, y, w);
+            }
+        } else {
+            for y in [60, 100] {
+                self.courses(c - 5, y - 3, 11, &[tower[2], tower[4], tower[1]]);
+                self.window(c - 4, y, 9, 11, false);
+                self.courses(c - 6, y + 11, 13, &[tower[4], tower[2], tower[1]]);
+            }
         }
         self.beacon_foundation(tower, split);
         self.beacon_gallery(tower, split);
+    }
+
+    fn split_rock_window(&mut self, center: i32, y: i32, width: i32) {
+        let radius = width / 2;
+        self.window(center - radius, y, width, 11, false);
+        // Dark fanlight and pale voussoirs above the recessed sash.
+        for dx in -radius..=radius {
+            let rise = (radius - dx.abs() + 1).min(4);
+            self.rect(center + dx, y - rise, 1, rise, SLATE[0]);
+            self.dot(center + dx, y - rise, STONE[4]);
+            if dx.abs() == 2 && rise > 2 {
+                self.dot(center + dx, y - 2, STONE[3]);
+            }
+        }
+        self.rect(center, y - 3, 1, 3, STONE[3]);
+        for side in [-1, 1] {
+            let trim = if side < 0 { STONE[4] } else { STONE[2] };
+            self.rect(center + side * (radius + 1), y, 1, 11, trim);
+        }
+        self.courses(center - radius - 2, y + 11, width + 4, &[STONE[4], STONE[2], BEAM]);
     }
 
     fn beacon_foundation(&mut self, tower: Ramp, split: bool) {
@@ -179,11 +211,18 @@ impl Sprite {
         self.courses(0, top, self.w, &[LINE, STONE[4], STONE[2], LINE]);
         self.courses(1, self.h - 7, self.w - 2, &[LINE, STONE[3], STONE[2], STONE[1]]);
         if split {
-            // The small brick service wing steps down from the main shaft.
+            // Split Rock's red-roofed oil store and its separate chimney.
             self.rect(39, top - 5, 24, 30, LINE);
             self.rect(40, top - 3, 22, 27, tower[3]);
             self.rect(58, top - 3, 4, 27, tower[2]);
-            self.window(46, top + 6, 10, 12, false);
+            self.rect(54, top - 19, 6, 13, LINE);
+            self.rect(55, top - 17, 3, 10, tower[2]);
+            self.courses(53, top - 20, 8, &[LINE, SLATE[3], SLATE[1]]);
+            for x in [43, 53] {
+                self.window(x, top + 6, 7, 11, false);
+                self.rect(x + 3, top + 7, 1, 9, STONE[4]);
+                self.rect(x + 1, top + 11, 5, 1, STONE[4]);
+            }
             self.beacon_gable(39, top - 6, 25);
         } else {
             // One inset round light on the harbor side.
@@ -231,9 +270,20 @@ impl Sprite {
 
     fn beacon_gallery(&mut self, tower: Ramp, split: bool) {
         let c = self.w / 2;
-        let cap = self.roof;
+        let cap = if split {
+            [0x141928, 0x1d2938, 0x2b394b, 0x43576b, 0x8199a5]
+        } else {
+            self.roof
+        };
         self.depth = super::EAVE;
         self.finial(c, 3);
+        if split {
+            self.rect(c - 8, 5, 17, 1, BRASS);
+            for j in 0..3 {
+                self.rect(c - 8 + j, 3 + j / 2, 1, 5 - j, GOLD);
+                self.rect(c + 6 + j, 3 + j, 1, 5 - j * 2, GOLD);
+            }
+        }
         for j in 0..11 {
             let r = if split {
                 3 + j * 17 / 10
@@ -282,8 +332,22 @@ impl Sprite {
         }
         // Keep the light centered on the beam origin at (c, 35).
         let lantern = if self.night { LIGHT | LIT } else { IVORY[4] };
-        self.rect(c - 3, 32, 7, 7, BRASS);
-        self.rect(c - 2, 33, 5, 5, lantern);
+        if split {
+            // Short horizontal prism courses around the bull's-eye.
+            for y in (30..=38).step_by(2) {
+                self.rect(c - 4, y, 9, 1, if self.night { BRASS | LIT } else { SLATE[1] });
+            }
+            for (row, radius) in [1, 2, 3, 3, 3, 2, 1].into_iter().enumerate() {
+                let y = 32 + row as i32;
+                self.rect(c - radius, y, 2 * radius + 1, 1, BRASS);
+                if radius > 1 {
+                    self.rect(c - radius + 1, y, 2 * radius - 1, 1, lantern);
+                }
+            }
+        } else {
+            self.rect(c - 3, 32, 7, 7, BRASS);
+            self.rect(c - 2, 33, 5, 5, lantern);
+        }
         self.courses(c - 25,45,51,if self.snow {&[LINE,SNOW,ICE,LINE]}else{&[LINE,STONE[4],SLATE[2],LINE]});
         for dx in (-24..=24).step_by(6) {
             self.rect(c + dx, 40, 1, 5, LINE);
@@ -297,7 +361,14 @@ impl Sprite {
                 self.dot(x, 49 + d, SLATE[2]);
             }
         }
-        self.courses(c - 19, 49, 39, &[LINE, tower[3], tower[2], tower[1], LINE]);
+        if split {
+            self.courses(c - 19, 49, 39, &[LINE, cap[2], cap[1], STONE[4], STONE[3], tower[1]]);
+            for dx in [-15, -10, -4, 3, 9, 14] {
+                self.courses(c + dx, 54, 2, &[STONE[4], STONE[3], tower[1]]);
+            }
+        } else {
+            self.courses(c - 19, 49, 39, &[LINE, tower[3], tower[2], tower[1], LINE]);
+        }
     }
 
     fn lodge_peak(&mut self, c: i32, y: i32, r: i32) {

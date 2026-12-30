@@ -247,6 +247,7 @@ impl CrystalRuntime {
             data.materialize_workshops()?;
             data.materialize_route_berries()?;
             data.materialize_woodland_hollows()?;
+            data.materialize_route11_agatot()?;
         }
         northstar_balls::stock_outfitters(&mut data);
         finish_files(&mut runtime_files)?;

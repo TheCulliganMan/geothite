@@ -108,7 +108,7 @@ impl Cell {
         }
     }
 
-    fn blit(&self, slot: usize, data: &mut [u8], priority_only: bool) {
+    fn blit(&self, slot: usize, data: &mut [u8], priority_only: bool, reveal: bool) {
         let columns = CLASSIC_SCROLL_TILES_X as usize;
         let left = slot % columns * 8;
         let top = slot / columns * 8;
@@ -119,6 +119,11 @@ impl Cell {
                 for (dst, src) in target.as_chunks_mut::<4>().0.iter_mut().zip(row) {
                     if src[3] != 0 {
                         dst.copy_from_slice(src);
+                        // The complete tower is already on the ground layer.
+                        // Only soften its foreground copy over passing actors.
+                        if priority_only && reveal {
+                            dst[3] = 54;
+                        }
                     }
                 }
             } else if priority_only {
@@ -371,8 +376,11 @@ impl Cache {
     pub(super) fn blit(&self, data: &mut [u8], priority_only: bool) {
         for paint in &self.painted {
             if !priority_only || paint.priority {
-                let cell = &self.buildings[paint.building].cells[paint.offset];
-                cell.blit(paint.slot, data, priority_only);
+                let building = &self.buildings[paint.building];
+                let cell = &building.cells[paint.offset];
+                let split_rock = building.plot.kind == plots::Kind::Beacon
+                    && building.plot.seed == 0;
+                cell.blit(paint.slot, data, priority_only, split_rock);
             }
         }
     }
@@ -451,7 +459,7 @@ mod tests {
         let stride = CLASSIC_SCROLL_TILES_X as usize * 8 * 4;
         for (priority, ground) in [(false, [41, 89, 133, 255]), (true, [0; 4])] {
             let mut layer = ground.repeat(stride * 2);
-            cell.blit(0, &mut layer, priority);
+            cell.blit(0, &mut layer, priority, false);
             for row in layer.chunks_exact(stride) {
                 assert_eq!(row[..12], ground.repeat(3));
                 assert_eq!(row[12..16], ink);
@@ -484,7 +492,7 @@ mod tests {
         let stride = CLASSIC_SCROLL_TILES_X as usize * 8 * 4;
         let mut overlay = vec![0; stride * 8];
         overlay[4..8].copy_from_slice(&[0, 0, 0, 255]);
-        cell.blit(0, &mut overlay, true);
+        cell.blit(0, &mut overlay, true, false);
         assert_eq!(&overlay[..4], &[0; 4]);
         assert_eq!(&overlay[4..8], &cell.rgba[1]);
         assert!(overlay[8..].iter().all(|&b| b == 0));

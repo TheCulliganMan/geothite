@@ -153,6 +153,10 @@ pub(super) fn append(
     let [x, z] = palette.coordinates(local);
     let [col, row] = [x.floor() as i32, z.floor() as i32];
     let snow = palette.snow_cover(local);
+    if material == GroundMaterial::Path && let Some(beach) = palette.beach(local) {
+        beach.scatter(finish, mesh, positions, [col, row], snow);
+        return;
+    }
     let trail = palette.trail(local);
     if verge && material == GroundMaterial::Path && palette.gravel() && trail.is_some() {
         shoulders::append(finish, mesh, center, [x, z], snow);
