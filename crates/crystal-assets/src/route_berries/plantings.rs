@@ -9,11 +9,13 @@ use crystal_core::northstar::berries::Berry::{
 type Section = (&'static str, &'static [(u16, u16, Berry)]);
 
 // The original position is part of both the fruit-tree flag and the
-// script name in saves. These plants now grow on soil beside the decks.
+// script name in saves. These plants now grow on the banks and verges.
 pub(super) fn harvest_key(map: &str, x: u16, y: u16) -> (u16, u16) {
     match (map, x, y) {
         ("MnR02C00R00", 25, 18) => (29, 23),
         ("MnR03C00R00", 17, 33) => (24, 30),
+        ("MnR06C00R00", 45, 32) => (47, 34),
+        ("MnR06C00R00", 45, 37) => (45, 35),
         ("MnR06C00R01", 23, 16) => (28, 17),
         ("MnR06C00R01", 40, 16) => (36, 17),
         ("MnR07C00R00", 22, 34) => (29, 38),
@@ -145,8 +147,8 @@ pub(super) const PLANTINGS: &[Section] = &[
             (39, 13, Raspberry),
             (37, 14, Raspberry),
             (37, 30, Juneberry),
-            (47, 34, Cranberry),
-            (45, 35, Blueberry),
+            (45, 32, Cranberry),
+            (45, 37, Blueberry),
             (40, 44, Haskap),
         ],
     ),
