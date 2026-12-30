@@ -688,6 +688,27 @@ pub(super) fn shore_support(
         };
         return true;
     }
+    // The west shelf returns around a single blocked northeast quadrant.
+    // There is no whole-block donor for this inside corner. Project its
+    // three walking squares and one rock face with the same vertical datum.
+    if map == "MnR10C00R00"
+        && tileset == "mn_iron_descent_thaw"
+        && block == 0xa9
+        && (56..60).contains(&x)
+        && (52..56).contains(&y)
+    {
+        let face = x >= 58 && y < 54;
+        if glyph == if face { 0xf2 } else { 0xf1 } {
+            *source = VisualTileSource {
+                tileset_id: Arc::from("johto"),
+                metatile_id: if face { 0x69 } else { 0x71 },
+                subtile_column: (x % 4) as u8,
+                subtile_row: (y % 4) as u8,
+                tile_index: if face { 0x3d } else { 0x3c },
+            };
+            return true;
+        }
+    }
     if trestles::channel(map, tileset, [x, y], block, glyph) {
         *source = VisualTileSource {
             tileset_id: Arc::from("johto"),

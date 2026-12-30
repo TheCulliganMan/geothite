@@ -138,6 +138,17 @@ pub(in crate::mesh) fn site(map: &str, p: [i32; 2], s: &VisualTileSource) -> boo
     let c = p[0].rem_euclid(4) as u8;
     let r = p[1].rem_euclid(4) as u8;
     let b = s.metatile_id;
+    // Only this inside corner uses two donors within the same 4x4 plot.
+    // Grade it with the neighboring western shelf instead of dropping
+    // the three walkable quadrants to the valley floor.
+    if map == "MnR10C00R00" && (56..60).contains(&p[0]) && (52..56).contains(&p[1]) {
+        let (block, glyph) = if c >= 2 && r < 2 { (0x69, 0x3d) } else { (0x71, 0x3c) };
+        return s.tileset_id.as_ref() == "johto"
+            && s.subtile_column == c
+            && s.subtile_row == r
+            && b == block
+            && s.tile_index == glyph;
+    }
     (s.tileset_id.as_ref() == "johto"
         || (s.tileset_id.as_ref() == "johto_modern" && !matches!(b, 0x6a | 0x6b)))
         && (0x68..=0x72).contains(&b)
