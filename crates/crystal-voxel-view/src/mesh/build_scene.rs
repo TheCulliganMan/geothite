@@ -1219,6 +1219,9 @@ fn build_terrain_mesh_internal_with_background(
     modeled_dungeons::append_all_with_samples(&mut mesh, &geometry, &dungeon_placements,
         &original_cells, frame.grid_origin.to_array(), images);
     for placement in &dungeon_placements {
+        if northstar_cave {
+            modeled_dungeons::cave_hatch::landing(&mut mesh, &geometry, placement, &original_cells);
+        }
         for index in placement.indices(width) {
             claimed_by_tree[index] = true;
             mesh.authored_cells[index] = Some(placement.kind_label());

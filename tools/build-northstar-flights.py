@@ -11,8 +11,7 @@ from mathutils import Vector
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from northstar_art import MODELS, Work, aim, begin, export, light, paint, preview
-from northstar_cavern import point
+from northstar_art import MODELS, SOURCE, Work, begin, export, paint
 from northstar_karst import X, Y, Z, crag
 from northstar_machinery import Machine, WorksPaint
 
@@ -116,6 +115,81 @@ for suffix,climb in [("Rise",True),("Drop",False)]:
     flight("Iron"+suffix,c.blue,c.amber,c.flame,climb)
 
 
+def head(name, upright, shoe, lamp, rock):
+    # Mount the metal stays on real stringers. The flight finishes at a
+    # recessed, illuminated sill facing back into the cut surface above.
+    b = Machine(name+"Head", c)
+    iron, frost = name == "Iron", name == "Ice"
+    grain = random.Random(8905)
+    for side in (-1, 1):
+        x = 6.378*side
+        # Post shoes, through-bolts and a tie for the sloping ladder.
+        b.box(x, 4.381, 1.007, 2.431, 5.481, 2.155, s[2])
+        b.box(x, 4.381, 1.927, 2.579, 5.534, .765, shoe[2])
+        b.box(x, 4.169, 16.942, 1.963, 3.115, 30.759, upright[3])
+        b.box(x+.616*side, 3.086, 16.96, .456, 1.28, 29.211, upright[4])
+        for z in (3.852, 12.817, 22.3):
+            y = 1.604+.159*z
+            b.box(5.679*side, y+.51, z, 2.972, 1.122, 1.611, upright[1])
+            b.box(x, 4.213, z, 2.263, 3.516, 1.482, s[2])
+            b.bolt((x, 2.453, z), .322)
+        if iron:
+            b.seam((x, 1.992, 2.227), (x, 1.992, 25.167), .426, c.copper[3])
+            b.box(x, 1.847, 25.447, 2.004, 1.326, 2.042, s[1])
+            b.box(x, 1.132, 25.45, 1.287, .233, 1.469, lamp)
+            for z in (25.048, 25.872):
+                b.bore((x-.963, .948, z), (x+.963, .948, z), .085, s[2], 5)
+        else:
+            for k in range(5):
+                z = (.1, 3.827, 14.039, 24.585, 30.788)[k]
+                h = (4.047, 3.47, 1.696, 6.488, 3.15)[k]
+                crag(b, grain, (side*6.337, 3.897, z),
+                     (1.139, 3.549, h), rock, sides=7, rough=.084, cut=.245)
+        b.tube([(x,2.44,21.827),(x,1.751,24.608),(x,1.751,29.971),
+                (x,2.344,30.563),(x,5.597,30.563)], .344, shoe[3])
+    # Dark bands behind the rungs and a pair of diagonal braces are
+    # legible from the path and on the reverse side of the service frame.
+    for z in (3.852, 12.817, 22.3):
+        b.box(0., 6.42, z, 14.572, 1.448, 1.344, upright[2])
+    for i, side in enumerate((-1, 1)):
+        b.bore((-5.831*side, 6.31, 3.927+i*9.103),
+               (5.831*side, 6.31, 12.937+i*9.103), .687, upright[3], 6)
+    # The opening recedes gradually instead of terminating at the last rung.
+    b.box(0., 7.089, 29.158, 13.964, 1.415, 9.868, c.shadow[0])
+    b.box(0., 5.689, 24.94, 14.113, 3.671, 1.241, upright[2])
+    for i in range(4):
+        b.box(0., 4.12+i*.569, 25.848+i*.427,
+              9.521-i*.867, .657, .513, upright[5-i])
+    for side in (-1,1):
+        b.box(5.172*side, 5.447, 29.156, .819, 2.219, 6.783, upright[1])
+        b.box(4.726*side, 5.082, 29.286, .149, 1.837, 6.523, shoe[4])
+    b.box(0., 4.041, 32.747, 15.22, 5.27, 2.458, upright[2])
+    b.box(0., 3.045, 34.181, 15.66, 6.634, .715, upright[4])
+    b.box(0., 2.523, 31.321, 6.191, 1.414, .478, lamp)
+    if iron:
+        b.stripe((0.,1.382,32.679), 11.421, 1.709, 7)
+        b.cable((-6.345, 1.055, 33.153), (6.345, 1.055, 33.153), .935, .153, c.rope[1])
+    else:
+        for j in range(5):
+            crag(b, grain, (-5.639+2.772*j, 3.025, 34.237),
+                 (1.956, 3.452, grain.uniform(1.116, 3.502)), rock,
+                 tilt=(.113,-.094), rough=.11)
+        if frost:
+            for j in [-5.531, -4.443, 3.282, 4.917, 5.844]:
+                b.bore((j,.523,34.282), (j,.523,grain.uniform(30.282,32.643)),
+                       .59, c.ice[5], 5, .059)
+        else:
+            for side in (-1,1):
+                for j in range(3):
+                    b.box((5.871+j*.388)*side, 3.975, 32.729, .242, 5.495, 2.676, c.rope[3])
+    b.finish()
+
+
+head("Timber", c.wood, c.gold, c.pearl, c.shale)
+head("Iron", c.blue, c.amber, c.flame, c.iron)
+head("Ice", c.green, c.copper, c.aqua, c.ice)
+
+
 def mouth():
     # Profile and depth of a glacially split mouth. Build the liner in
     # the same local frame as the cheeks and the cut-out daylight opening.
@@ -214,47 +288,12 @@ def mouth():
 
 mouth()
 export(MODELS/"northstar_geology"/"flights.glb")
-source.hide_render = True
-source.hide_viewport = True
-def show(name,x,y,z):
-    obj = source.objects[name].copy()
-    studio.objects.link(obj)
-    obj.location = (x,y,z)
-
-
-for x,prefix in [(-28,"Timber"),(-8.718,"Iron"),(28.27,"Ice")]:
-    show(prefix+"Rise",x,3,0)
-    show(prefix+"Drop",x,-16.34,0)
-for part in ("VaultStone","Daybreak","VaultLining","DistantRim"):
-    show(part,9.251,1.21,0)
-# Separate deck strips leave the shafts open.
-b = Work("Shaft deck")
-for x in (-28,-8.718,28.27):
-    for side in (-1,1):
-        b.box(x+side*7.504,-16.34,-6.132,3.875,18.813,12.224,c.shale[3])
-        b.box(x,-16.34+side*7.532,-6.132,11.3,3.756,12.224,c.shale[3])
-    b.box(x,-16.34,-13.61,16.41,16.32,.73,c.shale[0])
-b.box(0,3.39,-5.621,140,20.884,11.2,c.shale[3])
-b.box(9.74,-16.34,-5.621,17.91,20.884,11.2,c.shale[3])
-for sign in (-1,1):
-    b.box(48.43*sign,-16.34,-5.637,22.71,20.884,11.2,c.shale[3])
-b.box(0,-42.79,-5.62,140,34.243,11.2,c.shale[3])
-for j in range(13):
-    for i in range(14):
-        b.box(i*9-55+j%2*4.5,12.55,2.46+j*4.47,8.902,5.831,4.362,c.shale[2+(j+3*i)%3])
-obj = b.finish(.081)
-source.objects.unlink(obj)
-studio.objects.link(obj)
-cam = bpy.data.objects.new("Landings",bpy.data.cameras.new("Landings"))
-studio.objects.link(cam)
-cam.location = (10,-98,63)
-aim(cam,(0,-3.3,9.848))
-cam.data.lens = 44
-scene.camera = cam
-scene.world = bpy.data.worlds.new("Mine")
-scene.world.color = (.073,.083,.122)
-light("Cool vault",(11,-27,35),(7,-6,8),(.489,.771,1.),12137,38)
-light("Brass return",(-36,-22,23),(-21,0,8),(1,.574,.247),17558,25)
-light("Ice light",(34,0,43),(26,-7,2),(.28,.868,1.),17394,26)
-point("Daylight",(9.4,6,12.77),(1,.667,.375),2915,5.591)
-preview("flights",1512,964,15)
+# Leave the exact game parts visible in the working file. The player owns
+# placement and lighting. Upper and lower assemblies have separate origins.
+for x, prefix in [(-26, "Timber"), (0, "Iron"), (26, "Ice")]:
+    for suffix, y in [("Head", 0.), ("Rise", 0.), ("Drop", -23.)]:
+        source.objects[prefix+suffix].location = (x, y, 0.)
+for part in ("VaultStone", "Daybreak", "VaultLining", "DistantRim"):
+    source.objects[part].location = (52., 0., 0.)
+bpy.context.preferences.filepaths.save_version = 0
+bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / "flights.blend"), compress=True)

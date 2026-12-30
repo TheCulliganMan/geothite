@@ -114,6 +114,49 @@ pub(super) fn rails(
         Form::CaveShaft => "TimberDrop",
         _ => return,
     };
+    mount(mesh, g, p, dark, datum, name);
+}
+
+/// On an upward flight the stay plates land on the uprights and the
+/// top rung meets a lit sill. Recessed shafts retain their open well.
+pub(in crate::mesh) fn landing(
+    mesh: &mut TerrainMeshData,
+    g: &GridGeometry,
+    p: &Placement,
+    cells: &[&VisualTile],
+) {
+    let name = match p.form {
+        Form::MineLadder => "IronHead",
+        Form::IceHatch => "IceHead",
+        Form::CaveHatch => "TimberHead",
+        _ => return,
+    };
+    let source = &cells[p.row * g.width + p.column].source;
+    let datum = if matches!(p.form, Form::MineLadder) {
+        0.
+    } else {
+        crate::cave::cave_shape(source)
+            .map(|shape| shape.surface_height(g.tile_height))
+            .unwrap_or(0.)
+    };
+    let start = mesh.solid.positions.len();
+    mount(mesh, g, p, source.tileset_id.as_ref() == "dark_cave", datum, name);
+    let range = start..mesh.solid.positions.len();
+    if !range.is_empty() {
+        mesh.solid.cutaway_ranges.push(range.clone());
+        mesh.coverage_fade_ranges.push(range.clone());
+        mesh.depth_coverage_solid_ranges.push(range);
+    }
+}
+
+fn mount(
+    mesh: &mut TerrainMeshData,
+    g: &GridGeometry,
+    p: &Placement,
+    dark: bool,
+    datum: f32,
+    name: &str,
+) {
     let Some(rail) = model(name) else { return };
     let (root, scale) = frame(g, p, datum);
     rail.append_finished(&mut mesh.solid, root, scale, Quat::IDENTITY, |local, normal, paint, lit, finish| {
