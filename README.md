@@ -1061,7 +1061,7 @@ credits, title return and the production Continue transaction to New Bark.
 The production Docker build requires the [web edition's archive pair](docs/deployment.md#requirements)
 in `content-packs/` and an external `NORTHSTAR_CONTENT` directory containing
 the website media, guide, Sound Explorer, signed desktop updates and
-previous installers. The generic packs above are for local use. Follow the
+current installers only. Never archive superseded releases. The generic packs above are for local use. Follow the
 [deployment guide](docs/deployment.md) to prepare the inputs, retain the
 server secret and data volume, and verify a candidate before promotion.
 

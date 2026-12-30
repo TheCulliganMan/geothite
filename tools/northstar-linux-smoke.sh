@@ -2,11 +2,8 @@
 # Use only checksum-verified installers. The client receives no inputs and
 # stays at startup, with all installs, saves and updates in temporary homes.
 set -euo pipefail
-tools=$(cd "$(dirname "$0")" && pwd)
-build_home=$HOME
 current=$(realpath "${1:?current .run}")
-previous=$(realpath "${2:?older .run}")
-version=${3:?expected release number}
+version=${2:?expected release number}
 [[ "$version" =~ ^[1-9][0-9]{9}$ ]]
 work=$(mktemp -d)
 pid=
@@ -50,53 +47,21 @@ if "$fresh/Northstar" --check-installation --multiplayer-server ws://127.0.0.1:1
     exit 1
 fi
 
-export HOME="$work/upgrade" XDG_DATA_HOME="$work/Steam data" SteamDeck=1
-mkdir -p "$HOME"
-root="$XDG_DATA_HOME/geothite"
-next="$root/northstar-updates/$version"
-shortcut="$XDG_DATA_HOME/northstar/Northstar"
-mkdir -p "$root/saves"
-sh "$previous"
-grep -Fx "Exec=\"$shortcut\"" "$XDG_DATA_HOME/applications/northstar.desktop"
-"$shortcut" --check-installation > previous.log
-"$fresh/Northstar" --check-installation > upgraded.log
-HOME="$build_home" bash "$tools/northstar-upgrade-saves.sh" \
-    "$root/saves" "$work/expected" previous.log upgraded.log
-sha256sum "$root"/saves/* > saves.sha256
+export SteamDeck=1
+shortcut="$fresh/Northstar"
 sha256sum "$shortcut" > shortcut.sha256
-test ! -e "$next"
-
-# The older installed game must fetch, authenticate and stage the update
-# on a normal launch without replacing the running process or its shortcut.
-"$shortcut" > download.log 2>&1 &
-pid=$!
-for _ in {1..360}; do
-    [[ -f "$next/release.signed" ]] && break
-    kill -0 "$pid"
-    sleep 1
-done
-test -s "$next/release.signed"
-test "$(readlink "/proc/$pid/exe")" = "$shortcut"
-stop
-cmp "$fresh/Northstar" "$next/Northstar"
-cmp "$fresh/core-modular.crystalpack" "$next/core-modular.crystalpack"
-sha256sum -c saves.sha256 shortcut.sha256
-test "$(find "$root/saves" -type f | wc -l)" -eq 2
-
-# A second launch from the same Steam target must exec the verified version.
 "$shortcut" > relaunch.log 2>&1 &
 pid=$!
 for _ in {1..60}; do
     kill -0 "$pid"
     kill -0 "$wm"
-    if [[ "$(readlink "/proc/$pid/exe")" == "$next/Northstar" ]] &&
+    if [[ "$(readlink "/proc/$pid/exe")" == "$shortcut" ]] &&
         window=$(xdotool search --onlyvisible --limit 1 --pid "$pid") &&
         xdotool getwindowgeometry "$window" | grep -Fx '  Geometry: 1280x800'; then
         sleep 5
         kill -0 "$pid"
         sha256sum -c shortcut.sha256
-        diff -qr "$work/expected" "$root/saves"
-        echo "Linux installer launched signed update $version from the original Steam target"
+        echo "Linux installer launched release $version"
         exit 0
     fi
     sleep 1

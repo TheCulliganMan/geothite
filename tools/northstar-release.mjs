@@ -42,7 +42,6 @@ export async function fileHash(path) {
 
 export function validateRelease(plan) {
   assert.match(plan.edition, /^minnesota-[a-z0-9-]+$/);
-  assert.match(plan.desktop.previousRelease, /^northstar-[a-z0-9-]+$/);
   for (const channel of [plan, plan.desktop]) {
     for (const field of ['version', 'previousVersion']) {
       assert.ok(Number.isSafeInteger(channel[field]) && /^[1-9]\d{9}$/.test(String(channel[field])));
@@ -51,9 +50,7 @@ export function validateRelease(plan) {
     assert.match(channel.raw, digest);
   }
   for (const field of ['hosted', 'content', 'rendererSha256']) assert.match(plan[field], digest);
-  for (const field of ['checksums', 'previousPack', 'previousChecksums', 'previousWindowsClient']) {
-    assert.match(plan.desktop[field], digest);
-  }
+  assert.match(plan.desktop.checksums, digest);
   // The current 2D-only downloads predate the signed views field.
   if (plan.desktop.views !== undefined) {
     assert.deepEqual(plan.desktop.views, ['2d', '3d'], 'Invalid desktop renderer list');
@@ -100,10 +97,9 @@ export function readUpdate(bytes, platform) {
   return update;
 }
 
-export async function checkInstallers(directory, archived = false) {
+export async function checkInstallers(directory) {
   const bytes = await readFile(join(directory, 'SHA256SUMS.txt'));
-  if (archived) assert.equal(sha(bytes), desktop.previousChecksums, 'Wrong previous installer archive');
-  else assert.equal(sha(bytes), desktop.checksums, 'Wrong desktop checksum list');
+  assert.equal(sha(bytes), desktop.checksums, 'Wrong desktop checksum list');
   const sums = bytes.toString('utf8').trimEnd().split(/\r?\n/);
   assert.equal(sums.length, 3, 'Expected exactly three desktop checksums');
   const hashes = {};
@@ -117,19 +113,15 @@ export async function checkInstallers(directory, archived = false) {
 async function checkDesktop(directory) {
   const updates = join(directory, 'updates');
   const hashes = await checkInstallers(directory);
-  const archive = 'releases/' + desktop.previousRelease;
-  const previous = await checkInstallers(join(directory, archive), true);
   // Retain verified digests so the release record can reuse them without
   // streaming the installers or their update blobs a second time.
   const downloads = new Map([
     ['downloads/SHA256SUMS.txt', desktop.checksums],
-    ['downloads/' + archive + '/SHA256SUMS.txt', desktop.previousChecksums],
   ]);
   for (const [platform, name] of Object.entries(installers)) {
     downloads.set('downloads/' + name, hashes[platform]);
-    downloads.set('downloads/' + archive + '/' + name, previous[platform]);
   }
-  const blobs = new Set([desktop.previousPack]);
+  const blobs = new Set();
   for (const platform of Object.keys(installers)) {
     const bytes = await readFile(join(updates, platform + '.signed'));
     const item = readUpdate(bytes, platform);

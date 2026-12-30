@@ -1,5 +1,24 @@
 # Repository rules
 
+## Current release only
+
+- Never archive releases, old installers, worktrees, build output or scratch
+  files. Never move them elsewhere for retention. Keep one current release.
+  Use the existing Git history for source recovery.
+- Stage the candidate temporarily. Keep the running service available for
+  rollback only through the focused live check. Under the build lock, verify
+  the healthy active image, mounts and paths, then delete the superseded
+  release directory, obsolete Geothite images, unused build layers, temporary
+  artifacts and transfer files. If the rollout fails, restore the running
+  release and remove the failed candidate. Never delete external source packs,
+  user saves, persistent data, active work or unrelated services.
+- Publish only the current installer and signed manifest per platform and
+  their referenced update blobs. Never publish a previous-release directory.
+  Check disk use before and after cleanup. Remove temporary checkouts after
+  integrating their work. Do not discard unmerged or uncommitted source.
+- The public browser is 2D. When asked to deploy a native app, publish its
+  requested platform and signed update feed separately.
+
 ## Time, cost and verification
 
 - These instructions take precedence over every build, test and release
@@ -10,7 +29,7 @@
 - For ordinary work, make the requested edits and finish. Do not start
   builds for verification, run tests, lint, smoke checks or audits, trigger
   CI, or wait for background jobs. Do not push just to run checks.
-- Deploy only 2D. Build only what the requested deployment needs. Reuse
+- Deploy only 2D to the public browser. Build only what the requested deployment needs. Reuse
   existing artifacts and run one focused check of the changed live target.
   Do not check every distribution, operating system, browser or device.
   Do not launch a release matrix unless the user explicitly requests it.
@@ -106,7 +125,7 @@
 ## Minnesota Pokemon roster
 
 - Local development builds of Minnesota graphical clients start in 3D.
-  Public deployments are exclusively 2D. Keep
+  Public browser deployments are exclusively 2D. Keep
   classic pixel art selectable, preserve explicit view choices and use the
   same gameplay, collision, and save state across views. Keep TUIs north-up.
 - Minnesota uses only original Minnesota Pokemon from the active roster in

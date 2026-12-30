@@ -176,14 +176,10 @@ authenticates the update and installer digest. Platform trust is separate.
 The Mac packaging script signs the app ad hoc and does not notarize it.
 The Windows packaging step does not apply Authenticode.
 
-Use the `desktop` section for all installer references, including `checksums`
-for the current checksum file. Copy the three previous installers and the original
-`SHA256SUMS.txt` into `$DIST/releases/<previousRelease>/`. Preserve the
-checksum file exactly as verified by `previousChecksums`. When `previousPack`
-differs from `raw`, put the previous standard pack at
-`$DIST/releases/<previousRelease>/updates/<previousPack>`. The stager
-verifies it and publishes it at `/downloads/updates/<previousPack>` for
-migration checks. Keep all archives outside Git.
+Keep only the current installer, signed feed and referenced files for each
+platform. Pin the current checksum file in `desktop.checksums`. Never archive
+old releases or installers. Remove temporary downloads and builds after the
+live check. Follow the [deployment cleanup instructions](deployment.md).
 
 The [Docker build](deployment.md#build-a-candidate) handles release staging.
 For manual assembly, start with a clean `CRYSTAL_WEB_OUT` containing the
@@ -211,40 +207,11 @@ node tools/northstar-policy.mjs "$CRYSTAL_WEB_OUT" "$CRYSTAL_WEB_POLICY"
 node tools/northstar-release.mjs check "$CRYSTAL_WEB_OUT" --record "$PRIVATE_RECORD" "$CRYSTAL_WEB_POLICY" "$SERVER_BINARY"
 ```
 
-Only for a desktop publication, dispatch the [Linux / Steam Deck](../.github/workflows/northstar-linux.yml),
-[Mac](../.github/workflows/northstar-mac.yml) and
-[Windows](../.github/workflows/northstar-windows.yml) installer workflows.
-Use the same release plan for all three jobs. Leave `native_run` empty
-for the public Mac check.
+For a native app request, publish only the requested platform and its signed
+feed. Check the current installer with its SHA-256 and platform version.
+For a public Mac check leave `native_run` empty. For a Mac build pass
+the native run ID and the raw pack SHA-256 instead.
 
-| Input | Value |
-| --- | --- |
-| `sha256` | Current installer digest for this platform |
-| `upgrade_from` | `previousRelease` from the plan |
-| `previous_sha256` | Matching installer digest in `/downloads/releases/<previousRelease>/SHA256SUMS.txt` |
-| `expected_version` | Ten-digit `version` from the plan |
-
-The previous desktop release for this update is
-`northstar-beacon-2d-2026121501`.
-The jobs use the two installed packs to generate isolated fixtures. Only
-the old save and its backup exist before relaunch. Each job compares the
-updated files with the fresh install, launches the original target and
-checks the resulting saves and backups. The Windows job explicitly fills
-the update cache to test the signed handoff. It does not exercise the
-background download timer.
-
-For local Linux verification, use two checksum-verified installers and the
-repository's pinned Rust toolchain to generate the temporary checkpoints.
-The current build must print its release number. This check uses Xvfb,
-Openbox, xdotool and a Vulkan driver to verify the updated game opens
-fullscreen at 1280×800 without controller input or player saves.
-
-```sh
-bash tools/test-northstar-installers.sh
-python3 -B tools/test_northstar_updates.py
-xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" \
-  bash tools/northstar-linux-smoke.sh "$CURRENT_RUN" "$PREVIOUS_RUN" "$NORTHSTAR_RELEASE"
-```
 
 ### Northstar Sound Explorer
 

@@ -13,60 +13,14 @@ on:
         type: choice
         options: [macos-15-intel, macos-15]
         default: macos-15-intel
-      upgrade_from:
-        description: Optional archived installer slug for a public auto-update check
-        type: string
-      previous_sha256:
-        description: SHA-256 of that archived installer
-        type: string
       expected_version:
-        description: Expected signed release number after the upgrade
+        description: Expected signed release number
         type: string
 permissions:
   contents: read
   actions: read
 jobs:
-  checkpoint:
-    if: inputs.upgrade_from && !inputs.native_run
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - name: Prepare a disposable save from the archived desktop edition
-        run: |
-          set -euo pipefail
-          hash=$(jq -er '.desktop.raw' tools/northstar-release.json)
-          [[ "$hash" =~ ^[0-9a-f]{64}$ ]]
-          export CRYSTAL_POLISH_TARGET="$RUNNER_TEMP/core-modular.crystalpack"
-          export NORTHSTAR_UPGRADE_FIXTURES="$RUNNER_TEMP/checkpoint"
-          export RUST_MIN_STACK=67108864 CARGO_INCREMENTAL=0
-          df -h .
-          df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
-          curl -fsSL --retry 3 "https://geothite.ryanculligan.com/downloads/updates/$hash" -o "$CRYSTAL_POLISH_TARGET"
-          echo "$hash  $CRYSTAL_POLISH_TARGET" | sha256sum -c -
-          prior=$(jq -er '.desktop.previousPack' tools/northstar-release.json)
-          [[ "$prior" =~ ^[0-9a-f]{64}$ ]]
-          check=desktop_code_update_keeps_the_existing_slot
-          if [[ "$prior" != "$hash" ]]; then
-            export NORTHSTAR_PREVIOUS_PACK="$RUNNER_TEMP/previous.crystalpack"
-            curl -fsSL --retry 3 "https://geothite.ryanculligan.com/downloads/updates/$prior" -o "$NORTHSTAR_PREVIOUS_PACK"
-            echo "$prior  $NORTHSTAR_PREVIOUS_PACK" | sha256sum -c -
-            check=desktop_update_imports_previous_checkpoint
-          fi
-          cargo test --locked -p crystal-runtime --test harbor_saves "$check" -- --ignored --exact
-          echo "$prior" > "$NORTHSTAR_UPGRADE_FIXTURES/previous.sha256"
-          echo "$hash" > "$NORTHSTAR_UPGRADE_FIXTURES/pack.sha256"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: desktop-checkpoint
-          path: ${{ runner.temp }}/checkpoint
-          retention-days: 1
-          if-no-files-found: error
   install:
-    needs: checkpoint
-    if: "!cancelled() && (needs.checkpoint.result == 'success' || needs.checkpoint.result == 'skipped')"
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 50
     steps:
@@ -88,7 +42,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" \
             --jq '[.artifacts[] | select(.name == "verified-desktop-pack")] | length | "pack=\(.)"' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        if: inputs.native_run || inputs.upgrade_from
+        if: inputs.native_run
         with:
           persist-credentials: false
           ref: ${{ steps.source.outputs.commit || github.sha }}
@@ -102,8 +56,6 @@ jobs:
           gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/tools/northstar-release.json?ref=$GITHUB_SHA" |
             jq -e --slurpfile native tools/northstar-release.json \
               '.desktop == $native[0].desktop'
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        if: inputs.upgrade_from && !inputs.native_run
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: inputs.native_run
         with:
@@ -164,7 +116,6 @@ jobs:
           if "$app/Contents/MacOS/Northstar" --check-installation --multiplayer-server ws://127.0.0.1:1 --multiplayer-player-id 1 --multiplayer-player-name test; then exit 1; fi
           if [[ -n "$BUILD" ]]; then diff -qr dist/Northstar.app "$app"; fi
       - name: Launch the installed game in a disposable home
-        if: inputs.upgrade_from == ''
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
@@ -199,86 +150,6 @@ jobs:
           done
           tail -80 launch.log
           if [[ -s "$error" ]]; then cat "$error"; fi
-          exit 1
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: inputs.upgrade_from && !inputs.native_run
-        with:
-          name: desktop-checkpoint
-          path: ${{ runner.temp }}/checkpoint
-      - name: Verify automatic update and relaunch from an older Mac app
-        if: inputs.upgrade_from && !inputs.native_run
-        env:
-          NORTHSTAR_CHECKPOINT: ${{ runner.temp }}/checkpoint
-          OLD: ${{ inputs.upgrade_from }}
-          PREVIOUS: ${{ inputs.previous_sha256 }}
-          VERSION: ${{ inputs.expected_version }}
-        run: |
-          set -euo pipefail
-          [[ "$OLD" =~ ^northstar-[a-z0-9-]+$ && "$PREVIOUS" =~ ^[0-9a-f]{64}$ && "$VERSION" =~ ^[0-9]{10}$ ]]
-          cd "$RUNNER_TEMP"
-          curl -fsS --retry 3 "https://geothite.ryanculligan.com/downloads/releases/$OLD/Northstar-macOS.pkg" -o prior.pkg
-          echo "$PREVIOUS  prior.pkg" | shasum -a 256 -c -
-          pkgutil --expand-full prior.pkg prior
-          old=$(find "$PWD/prior" -type d -name Northstar.app -print -quit)
-          test -n "$old"
-          codesign --verify --strict "$old"
-          build_home=$HOME
-          export HOME="$RUNNER_TEMP/upgrade-home"
-          root="$HOME/Library/Application Support/Geothite"
-          next="$root/northstar-updates/$VERSION"
-          mkdir -p "$root/saves"
-          "$old/Contents/MacOS/Northstar" --check-installation > previous.log
-          /Applications/Northstar.app/Contents/MacOS/Northstar --check-installation > upgraded.log
-          HOME="$build_home" bash "$GITHUB_WORKSPACE/tools/northstar-upgrade-saves.sh" \
-            "$root/saves" "$RUNNER_TEMP/expected" previous.log upgraded.log
-          shasum -a 256 "$root"/saves/* > saves.sha256
-          launch() {
-            "$old/Contents/MacOS/Northstar" > "$1.log" 2>&1 &
-            pid=$!
-          }
-          stop() {
-            if [[ -n "${pid:-}" ]]; then
-              kill "$pid" 2>/dev/null || true
-              wait "$pid" || true
-              pid=
-            fi
-          }
-          trap stop EXIT
-          launch download
-          for i in {1..360}; do
-            test ! -f "$next/release.signed" || break
-            if [[ -s "$HOME/Library/Logs/Geothite/startup-error.log" ]]; then
-              cat "$HOME/Library/Logs/Geothite/startup-error.log"
-              exit 1
-            fi
-            kill -0 "$pid" || { tail -20 download.log; exit 1; }
-            if (( i % 60 == 0 )); then
-              du -sh "$root/northstar-updates" || true
-            fi
-            sleep 1
-          done
-          test -f "$next/release.signed" || { tail -20 download.log; exit 1; }
-          stop
-          codesign --verify --strict "$next/Northstar.app"
-          package=$(shasum -a 256 dist/Northstar-macOS.pkg | cut -d' ' -f1)
-          active="$root/mac-releases/$package/Northstar.app"
-          if [[ ! -d "$active" ]]; then active="$next/Northstar.app"; fi
-          diff -qr /Applications/Northstar.app "$active"
-          "$next/Northstar.app/Contents/MacOS/Northstar" --check-installation | grep -Fx "Northstar release: $VERSION"
-          shasum -a 256 -c saves.sha256
-          test "$(find "$root/saves" -type f | wc -l)" -eq 2
-          launch relaunch
-          for i in {1..60}; do
-            if lsof -a -p "$pid" -d txt -Fn | grep -Fx "n$active/Contents/MacOS/Northstar" >/dev/null; then
-              echo "Previous app launched signed update $VERSION"
-              sleep 5
-              kill -0 "$pid"
-              diff -qr "$RUNNER_TEMP/expected" "$root/saves"
-              exit 0
-            fi
-            sleep 1
-          done
-          tail -20 relaunch.log
           exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: inputs.native_run

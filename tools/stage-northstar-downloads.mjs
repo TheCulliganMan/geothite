@@ -1,7 +1,7 @@
 // Stage the three verified desktop packages without copying other games,
 // loose content packs, or the local build tree into the web root.
 import { checkInstallers, fileHash, installers, readUpdate, release } from './northstar-release.mjs';
-import { copyFile, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 const { desktop } = release;
@@ -46,32 +46,6 @@ async function stageUpdates(source, pending) {
     if (await fileHash(path) !== digest) throw new Error('Invalid update blob: ' + digest);
   }
   return [...files, ...Object.keys(installers).map(platform => platform + '.signed')];
-}
-
-async function stageArchive(pending) {
-  const folder = join('releases', desktop.previousRelease);
-  const source = process.env.CRYSTAL_NORTHSTAR_PREVIOUS || (bundle && join(bundle, folder));
-  if (!source) throw new Error('Release staging requires the previous verified installer directory');
-  const archive = join(pending, folder);
-  await mkdir(archive, { recursive: true });
-  const files = [...Object.values(installers), 'SHA256SUMS.txt'];
-  for (const name of files) await copyFile(join(source, name), join(archive, name));
-  await checkInstallers(archive, true);
-  const paths = files.map(name => join(folder, name));
-  if (desktop.previousPack !== desktop.raw) {
-    const blob = join('updates', desktop.previousPack);
-    await copyFile(join(source, blob), join(pending, blob));
-    if (await fileHash(join(pending, blob)) !== desktop.previousPack) {
-      throw new Error('Wrong previous save-migration pack');
-    }
-    paths.push(blob);
-  }
-  for (const directory of ['releases', folder]) {
-    const target = join(destination, directory);
-    await mkdir(target, { recursive: true });
-    if (!(await lstat(target)).isDirectory()) throw new Error('Unexpected release directory: ' + target);
-  }
-  return paths;
 }
 
 // The web root can be staged repeatedly. Publish immutable blobs before the
@@ -120,12 +94,21 @@ try {
   const names = [...packages.map(([, name]) => name), 'SHA256SUMS.txt'];
   if (updates) {
     const files = await stageUpdates(updates, pending);
-    if (process.env.CRYSTAL_NORTHSTAR_RELEASE === '1') names.push(...await stageArchive(pending));
     await mkdir(join(destination, 'updates'), { recursive: true });
     if (!(await lstat(join(destination, 'updates'))).isDirectory()) {
       throw new Error('Expected a local updates directory');
     }
     names.push(...files.map(file => join('updates', file)));
+  }
+  if (process.env.CRYSTAL_NORTHSTAR_RELEASE === '1') {
+    const expected = new Set(names);
+    for (const file of await readdir(destination)) {
+      if (file === basename(pending) || file === 'updates') continue;
+      if (!expected.has(file)) throw new Error('Use a clean download directory. Unexpected file: ' + file);
+    }
+    for (const file of await readdir(join(destination, 'updates'))) {
+      if (!expected.has(join('updates', file))) throw new Error('Unreferenced update file: ' + file);
+    }
   }
   await publish(pending, names);
 } finally {

@@ -86,7 +86,7 @@ Run from a checkout of the intended release with Docker BuildKit and Compose
 support for `additional_contexts`. The Dockerfile supplies Rust, WASM and Node.
 Use [the release plan](../tools/northstar-release.json) for the web edition
 and archive digests. Its separate `desktop` section pins the signed installers,
-pack and previous desktop release. Prepare both read-only
+pack and current desktop versions. Prepare both read-only
 build inputs before starting.
 
 * **`game_content`** maps to the ignored `./content-packs` directory.
@@ -106,21 +106,17 @@ northstar/sounds/index.html and Recordings/
 pokedex/index.html and the rest of the exported guide
 downloads/SHA256SUMS.txt and the three current installers
 downloads/updates/{linux,macos,windows}.signed and every referenced SHA-256 blob
-downloads/releases/<previousRelease>/SHA256SUMS.txt and the three previous installers
-downloads/releases/<previousRelease>/updates/<previousPack> when the pack changed
 ```
 
-Preserve both checksum files byte for byte. Their digests must match
-`desktop.checksums` and `desktop.previousChecksums`. Each current Ed25519
+Keep only the current checksum file. Its digest must match
+`desktop.checksums`. Each current Ed25519
 manifest must bind the installer
 digest, version and update files for its platform. The homepage uses
 `?v=<version>` on installer links to avoid reusing old CDN responses.
 Verify those links and check the unversioned URLs separately. A legacy signed manifest
 without the installer digest cannot authenticate a new release. Sign with the
 matching key offline. Updating a checksum list alone cannot repair a mismatch.
-Set `previousWindowsClient` from `files[0]` of the previous verified
-`windows.signed`. The upgrade check compares the installed executable against
-that digest even for releases that predate the printed version number.
+Never archive releases or installers, including on another disk or NAS.
 
 ## Configuration
 
@@ -151,8 +147,8 @@ separately.
 
 ## Build a candidate
 
-Before replacing an existing image, tag the running image by ID for rollback
-and retain its Compose configuration, signing secret and data volume. Use the
+Record the running image ID only for the guarded rollout. Preserve secrets,
+mounts and live configuration during the transaction. Use the
 same checkout for the browser, server and release plan. The build regenerates the world guide using the native 2D renderer and verified hosted pack; the release checker rejects missing rooms, mismatched pack/source identities, and unlisted image bytes. It compiles
 the 2D WebGL client, both dual-view backends, the terrain and actor workers
 and a separate audio WASM worker. The native artwork exporters read Git LFS
@@ -230,7 +226,7 @@ pressure and abnormal connection churn.
 ## Start or update the server
 
 Promote the exact approved candidate image under the existing build lock
-and connected-player guard. Preserve the running image ID, previous release,
+and connected-player guard. Until the live check passes, preserve the running release,
 signing key, mounted volume and unchanged signed downloads. Apply only the
 game service transaction. The public client and server require the same
 cookie protocol. Switch them together. The guard still reads `clients` from
@@ -241,6 +237,13 @@ candidate is active. Keep session creation and upgrades disabled at the
 proxy if an older image could reaccept revoked credentials. Preserve the
 current data volume for recovery. Restore into a separate location if
 required. A server rollback cannot downgrade signed desktop clients.
+
+After the focused live check, take the build lock and confirm the healthy
+service, Compose paths and mounts are independent of the old release.
+Delete superseded directories, images, unused build layers, temporary
+checkouts, staging and transfer files. After rollback delete the failed
+candidate instead. Preserve external packs, active work and persistent user data.
+Check free space on the host and build machine before and after cleanup.
 
 ## Persistence and cleanup
 
@@ -325,7 +328,7 @@ CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864 cargo test --locked -p crystal-runti
 node tools/northstar-save-smoke.mjs http://127.0.0.1:3047 "$fixtures"
 ```
 
-## Archived releases
+## Historical notes (superseded, never retain these releases)
 
 The dated records below describe earlier images. Their commands, private
 paths, renderer choices and rollback targets apply only to those releases.

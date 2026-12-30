@@ -18,15 +18,15 @@ import { documentPolicy } from './northstar-policy.mjs';
 const sha = data => createHash('sha256').update(data).digest('hex');
 const root = join(import.meta.dirname, '..');
 
-test('release plan requires a newer version, safe slugs and separate archive hashes', () => {
+test('release plan requires a newer version, safe slugs and current hashes', () => {
   validateRelease(release);
   for (const change of [
     { version: release.previousVersion }, { version: 123 }, { edition: '../other' },
     { content: 'A'.repeat(64) }, { hosted: release.raw }, { desktop: null },
   ]) assert.throws(() => validateRelease({ ...release, ...change }));
   for (const change of [
-    { previousRelease: '../../old' }, { previousChecksums: 'bad' }, { checksums: undefined },
-    { version: release.desktop.previousVersion }, { raw: '' }, { previousWindowsClient: undefined },
+    { checksums: undefined },
+    { version: release.desktop.previousVersion }, { raw: '' },
     { views: ['3d'] }, { views: '3d' },
   ]) assert.throws(() => validateRelease({ ...release, desktop: { ...release.desktop, ...change } }));
 });
@@ -49,18 +49,15 @@ async function fixture(t) {
   const site = join(folder, 'web');
   const downloads = join(site, 'downloads');
   const updates = join(downloads, 'updates');
-  const archive = join(downloads, 'releases', release.desktop.previousRelease);
-  const previousChecksums = await writePackages(archive, 'previous');
   const checksums = await writePackages(downloads, 'current');
   await mkdir(updates);
   const plan = {
     ...release, raw: sha('raw'), hosted: sha('hosted'),
     rendererSha256: sha("const path = 'crystal-bevy_bg.wasm';\ntest bytes for crystal-bevy"),
-    desktop: { ...release.desktop, raw: sha('raw'), previousPack: sha('previous'), previousChecksums, checksums },
+    desktop: { ...release.desktop, raw: sha('raw'), checksums },
   };
   // These fixtures sign a fresh set on all platforms.
   delete plan.desktop.retained;
-  await writeFile(join(updates, plan.desktop.previousPack), 'previous');
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   const signed = item => {
     const body = Buffer.from(JSON.stringify(item));
@@ -99,7 +96,7 @@ async function fixture(t) {
     key.mock.restore();
     syncBuiltinESMExports();
   }
-  return { folder, site, downloads, updates, archive, plan, items, signed, verifier };
+  return { folder, site, downloads, updates, plan, items, signed, verifier };
 }
 
 test('only a matching signed set can advertise both desktop views', async t => {
@@ -186,9 +183,9 @@ async function stageWeb({ folder, site, plan }) {
   })) await writeFile(join(site, file), data);
 }
 
-test('staged graphical views, signed downloads and prior archive must agree byte for byte', async t => {
+test('staged graphical views, signed downloads and current files must agree byte for byte', async t => {
   const setup = await fixture(t);
-  const { site, updates, archive, signed, items, verifier } = setup;
+  const { site, updates, signed, items, verifier } = setup;
   const previousGuide = process.env.NORTHSTAR_MAP_DIR;
   process.env.NORTHSTAR_MAP_DIR = join(setup.folder,'guide-fixture');
   t.after(() => {
@@ -299,16 +296,13 @@ test('staged graphical views, signed downloads and prior archive must agree byte
     await replace(join(site, file), '', /Expected a nonempty file/);
   }
   const linked = join(site, 'northstar', 'linked');
-  await symlink(archive, linked, 'junction');
+  await symlink(updates, linked, 'junction');
   await assert.rejects(check, /Unexpected entry/);
   await rm(linked);
   await replace(join(site, 'tui/index.html'), 'old TUI', /url=/);
   await replace(join(updates, 'windows.signed'),
     signed({ ...items.windows, installer: sha('replacement') }), /Installer differs/);
   await replace(join(updates, items.linux.files[0]), 'stale client', /Bad update blob/);
-  await replace(join(updates, setup.plan.desktop.previousPack), 'stale pack', /Bad update blob/);
-  await replace(join(archive, 'SHA256SUMS.txt'), 'other', /Wrong previous installer archive/);
-  await replace(join(archive, installers.macos), 'other', /Wrong checksum/);
   await writeFile(join(site, 'northstar/sounds/Recordings/unused.js'), 'old');
   await assert.rejects(check, /Recording set mismatch/);
 });
