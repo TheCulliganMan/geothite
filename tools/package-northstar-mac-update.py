@@ -24,8 +24,11 @@ def package(directory, version):
         work = Path(tmp)
         source = work / "main.swift"
         template = Path(__file__).with_name("northstar-mac-update.swift").read_text()
-        source.write_text("".join(f"let {key} = {json.dumps(value)}\n"
-                                  for key, value in pins.items()) + template)
+        # Swift dictionaries use brackets. The other pins are scalar literals.
+        literals = {key: json.dumps(value) for key, value in pins.items()}
+        literals["appHashes"] = "[" + literals["appHashes"][1:-1] + "]"
+        source.write_text("".join(f"let {key} = {value}\n"
+                                  for key, value in literals.items()) + template)
         slices = []
         for arch in ("arm64", "x86_64"):
             slices.append(work / arch)
