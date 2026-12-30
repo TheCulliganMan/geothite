@@ -10,6 +10,7 @@ use super::{BattleTransitionTile, cascade, fishing, understory, wildlife};
 use crate::{RuntimeMapCatalogSnapshot, RuntimeTilesetCatalogSnapshot};
 
 mod agates;
+mod split_rock;
 
 pub(super) type Point = [i32; 2];
 pub(super) type Pen<'a> = dyn FnMut(i32, i32, u32, u8) + 'a;
@@ -125,6 +126,7 @@ impl Scenery {
         {
             agates::iron_point(snow, &mut put);
         }
+        split_rock::paint(&field, window, snow, &mut put);
         agates::scatter(&field, window, snow, &mut put);
         // Draft skiffs and bobbing rod tackle are open-water scenery.
         // The native moorings/deck remain visible when the lake freezes.

@@ -118,7 +118,7 @@ impl Sprite {
         self.depth = super::WALL;
         for y in 44..self.h - 32 {
             let r = if split {
-                15 + (y - 44) / 14
+                14 + (y - 44) / 31
             } else {
                 13 + (y - 44) / 16
             };
@@ -149,7 +149,7 @@ impl Sprite {
         if split {
             // The stair windows climb around the octagon. The intermediate
             // landing shows on the two oblique faces between the front bays.
-            for (y, radius) in [(76, 18), (111, 20)] {
+            for (y, radius) in [(76, 16), (111, 16)] {
                 self.courses(c - radius, y, 2 * radius + 1, &[STONE[4], STONE[3], tower[1]]);
             }
             for (x, y, w) in [(c, 62, 9), (c - 12, 83, 5), (c + 12, 83, 5), (c, 99, 9)] {
@@ -211,19 +211,21 @@ impl Sprite {
         self.courses(0, top, self.w, &[LINE, STONE[4], STONE[2], LINE]);
         self.courses(1, self.h - 7, self.w - 2, &[LINE, STONE[3], STONE[2], STONE[1]]);
         if split {
-            // Split Rock's red-roofed oil store and its separate chimney.
-            self.rect(39, top - 5, 24, 30, LINE);
-            self.rect(40, top - 3, 22, 27, tower[3]);
-            self.rect(58, top - 3, 4, 27, tower[2]);
-            self.rect(54, top - 19, 6, 13, LINE);
-            self.rect(55, top - 17, 3, 10, tower[2]);
-            self.courses(53, top - 20, 8, &[LINE, SLATE[3], SLATE[1]]);
+            // The walk behind the oil store is only one square wide at
+            // the turn. Keep the gable on the foundation and put the
+            // chimney against the shaft, out of the east lane.
+            self.rect(39, top + 8, 24, 17, LINE);
+            self.rect(40, top + 9, 22, 15, tower[3]);
+            self.rect(58, top + 9, 4, 15, tower[2]);
+            self.rect(41, top - 5, 6, 12, LINE);
+            self.rect(42, top - 3, 3, 9, tower[2]);
+            self.courses(40, top - 6, 8, &[LINE, SLATE[3], SLATE[1]]);
+            self.beacon_gable(39, top + 9, 25);
             for x in [43, 53] {
-                self.window(x, top + 6, 7, 11, false);
-                self.rect(x + 3, top + 7, 1, 9, STONE[4]);
-                self.rect(x + 1, top + 11, 5, 1, STONE[4]);
+                self.window(x, top + 14, 7, 9, false);
+                self.rect(x + 3, top + 15, 1, 7, STONE[4]);
+                self.rect(x + 1, top + 18, 5, 1, STONE[4]);
             }
-            self.beacon_gable(39, top - 6, 25);
         } else {
             // One inset round light on the harbor side.
             for dx in -6i32..=6 {

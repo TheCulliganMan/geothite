@@ -88,12 +88,6 @@ impl<'a> Coast<'a> {
         {
             return Some(fill);
         }
-        if block == 1 && glyph == 6 && role == "FLOOR"
-            && self.layout.get(16..32)? == [6; 16]
-            && self.headland(chart, frame)
-        {
-            return Some(Fill::Tile);
-        }
         // The little fish, ducks and wake drawings have opaque blue
         // backings. Match their water ink to the depth here, retaining
         // every pixel of the drawing instead of painting waves over it.
@@ -237,47 +231,6 @@ impl<'a> Coast<'a> {
             }
         });
         Some(Fill::Tile)
-    }
-
-    // The two outer walking squares of the lighthouse point are exposed
-    // bedrock. Feather the inland edge into the original gravel, including
-    // its day or snow color. Leave the approach and the door apron clear.
-    fn headland(&self, [x, y]: [i32; 2], frame: &mut BattleTransitionTile) -> bool {
-        if !matches!((x / 2, y / 2), (54..=55, 90..=105) | (46..=53, 104..=105)) {
-            return false;
-        }
-        // At this point the underlying tile still has the mint-green
-        // transparent key. Match the finished trail ink on the inland side.
-        let bias = (contour(x, y, 11, 7, 43) as i32 - 128) / 9;
-        let sand = [226, 204, 163].map(|ink| (ink + bias) as u8);
-        frame.palette = self.light.illuminate(if self.snow {
-            [[235, 245, 251], [197, 219, 229], [134, 165, 186], [74, 101, 128]]
-        } else {
-            [sand, [197, 159, 131], [142, 118, 114], [82, 75, 86]]
-        });
-        frame.indices = std::array::from_fn(|i| {
-            let u = x * 8 + (i % 8) as i32;
-            let v = y * 8 + (i / 8) as i32;
-            let distance = (56 * 16 - u).min(106 * 16 - v);
-            let grain = hash(u, v);
-            let width = 8 + (contour(u, v, 27, 23, 32) / 14) as i32;
-            let joint = (u - v / 2 + (contour(u, v, 17, 18, 94) / 41) as i32)
-                .rem_euclid(23);
-            if distance <= width {
-                match joint {
-                    0 | 22 => 3,
-                    1..=3 => 1,
-                    _ if distance < 4 || grain % 17 == 0 => 3,
-                    _ if distance + 2 >= width => 1,
-                    _ => 2,
-                }
-            } else if distance < width + 5 || distance < width + 8 && grain % 4 == 0 {
-                if grain % 6 == 0 { 2 } else { 1 }
-            } else {
-                0
-            }
-        });
-        true
     }
 
     // Turquoise over submerged ledges, dark cobalt offshore. An absent
