@@ -141,6 +141,12 @@ fn granite(area: Habitat, hue: f32) -> Vec3 {
 // The natural falls touch bare basalt on the North Shore.
 // Break the joint with talus. Keep the channel center open
 // and sample the final liquid height, including in a connected map crop.
+fn finish_rock(mesh: &mut SurfaceMeshData, first: usize, grid: &GridGeometry, origin: IVec2) {
+    for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
+        *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
+    }
+}
+
 fn riffle(
     mesh: &mut SurfaceMeshData,
     edge: &Edge,
@@ -190,9 +196,7 @@ fn riffle(
             [stone * 0.58, stone * 0.95],
         );
     }
-    for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
-        *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
-    }
+    finish_rock(mesh, first, grid, origin);
 }
 
 // The upper springs leave flat, sandy strips between the current and the
@@ -239,9 +243,7 @@ fn spring_rim(
             [shade * 0.61, cap * 0.84],
         );
     }
-    for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
-        *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
-    }
+    finish_rock(mesh, first, grid, origin);
     if !ledge && bed > 0.45 && seam < 0.52 {
         edge.sedge(mesh, 0.39 - 0.24 * seam, bed, snow);
     }
@@ -289,23 +291,12 @@ fn spring_head(
         (stone * 1.35).lerp(Vec3::new(0.152, 0.225, 0.078), 0.7 * fold)
     };
     let first = mesh.positions.len();
-    lake_margin::spring(mesh, edge, cell, round, snow);
-    if spring.to_lip == 1 && edge.out.z < 0. && spring.spill_distance > 0. {
-        // The south edge has bare bedrock and no gravel. Keep the crest
-        // of the waterfall wide open. Outside it, let a broken shelf
-        // narrow the last corner of the pool, lowest next to the chute.
-        let end = ((spring.spill_distance - 0.5) * 0.39).clamp(0., 1.);
-        let wedge = (0.34 + 0.58 * fold + 0.43 * grain) * (0.30 + 0.70 * end);
-        let level = edge.lip + (edge.rise * 0.5).clamp(0., 0.39);
-        edge.stone(
-            mesh,
-            [0.39 - 0.77 * fold, 0.07 + 0.23 * end],
-            [0.47 + 0.53 * grain, 0.45 + 0.69 * wedge],
-            level + 0.18 + 0.41 * wedge,
-            fold,
-            [stone * 0.71, crown],
-        );
+    if spring.to_lip == 1 && edge.out.z < 0. && spring.spill_offset != 0. {
+        lake_margin::spillway(mesh, edge, cell, spring.spill_offset, snow);
+        finish_rock(mesh, first, grid, origin);
+        return;
     }
+    lake_margin::spring(mesh, edge, cell, round, snow);
     if gravel {
         // The dry shoulder is one cell behind the water, tucked under
         // the mineral walk. Let tilted slabs cross that join in groups.
@@ -382,9 +373,7 @@ fn spring_head(
             [stone * 0.7, crown * 0.75],
         );
     }
-    for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
-        *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
-    }
+    finish_rock(mesh, first, grid, origin);
     if !snow && spring.spur > 0.3 && grain < 0.54 {
         // Bunchberry and fern leaves hang over the wet side of a crack.
         let root = edge.point(0.28 - 0.46 * grain, 0.31, edge.lip + spring.spur * 0.18);
@@ -438,9 +427,7 @@ fn frozen_rim(
             [stone.lerp(ice, 0.32), snow],
         );
     }
-    for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
-        *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
-    }
+    finish_rock(mesh, first, grid, origin);
 }
 
 // The east end of each three-block footbridge marks the transition
@@ -576,9 +563,7 @@ fn dress(
             [rock, cap(rock)],
         );
     }
-    for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
-        *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
-    }
+    finish_rock(mesh, first, grid, origin);
     let rooted = !bend || edge.rise < 0.76;
     let patch = (steep && (reach > 0.49 || v < 0.32)) || (bend && v < 0.21 && bed > 0.52);
     if rooted && patch && !exposed_superior(map, cell) {

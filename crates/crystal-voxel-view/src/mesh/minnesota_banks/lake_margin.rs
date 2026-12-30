@@ -85,6 +85,62 @@ pub(super) fn spring(
     mid.join(mesh, &section(0.5));
 }
 
+/// Basalt on the last dry strip beside the falling sheet. Each short
+/// wing is cut from one inclined bed. Both ends of every segment sample
+/// the same cross section, with the lowest end next to the chute.
+pub(super) fn spillway(
+    mesh: &mut SurfaceMeshData,
+    edge: &Edge,
+    cell: IVec2,
+    offset: f32,
+    snow: bool,
+) {
+    let x = cell.x as f32 + 0.5;
+    let z = cell.y as f32;
+    let grain = noise(Vec2::new(0.21 * (x - offset), z * 0.37));
+    let mineral = granite(Habitat::Superior, 0.16 + 0.57 * grain);
+    let crown = if snow {
+        Vec3::new(0.76, 0.853, 0.92)
+    } else {
+        mineral.lerp(Vec3::new(0.14, 0.21, 0.062), grain * 0.38) * 1.27
+    };
+    let section = |t: f32| {
+        // The water is north of this edge, so the tangent points west.
+        let d = (offset - t).abs();
+        let joint = noise(Vec2::new((x - t) * 0.73 + z * 0.17, z + 9.));
+        let end = (d - 0.12).clamp(0., 1.) * (3. - d).clamp(0., 1.);
+        let depth = end * (0.33 + 0.46 * joint + 0.17 * grain);
+        let lift = (0.08 + 0.26 * joint + 0.23 * grain) * end;
+        let stain = mineral * (0.44 + 0.34 * joint);
+        Profile {
+            points: [
+                edge.point(t, -0.27 - 0.38 * joint, edge.lip - 0.067),
+                edge.point(t, -depth * 0.19, edge.lip + lift - 0.009),
+                edge.point(t, depth * 0.73, lift * 0.26 + 0.01),
+                edge.point(t, depth, -0.083),
+            ],
+            color: [crown * 0.72, crown, stain, mineral * 0.28],
+        }
+    };
+    let middle = section(0.);
+    section(-0.5).join(mesh, &middle);
+    middle.join(mesh, &section(0.5));
+
+    // A single joint can break through the smooth spill lip. Keep the
+    // whole block on this side of the falling water, even on a short run.
+    if offset.abs() == 1.5 && grain > 0.31 {
+        let split = noise(Vec2::new(x + 7., z - 1.));
+        edge.stone(
+            mesh,
+            [offset.signum() * (0.36 - 0.85 * split), 0.32 * split - 0.04],
+            [0.70 + 0.47 * grain, 0.28 + 0.43 * split],
+            edge.lip + 0.18 + 0.36 * grain + 0.23 * split,
+            split,
+            [mineral * 0.75, crown],
+        );
+    }
+}
+
 pub(super) fn append(
     mesh: &mut SurfaceMeshData,
     edge: &Edge,

@@ -306,6 +306,14 @@ impl River {
         // away sooner behind an outside corner. The water, the entire lip
         // and the trail running down beside the fall keep their grades.
         let head = self.approach[1] as f32;
+        if self.bank == Bank::Gorge && z < head {
+            // The dry headland narrows toward the ridge. Round the two
+            // inland corners before fitting the outcrop to its flanks.
+            let back = ease(0., (head - self.divide()).max(2.), head - z);
+            let inside = (x - west).min(east - x);
+            let turn = 1. - ease(-1., 3.6, inside);
+            distance += turn * back * (east - west) * 0.15;
+        }
         if self.bank == Bank::Gorge && distance > 0. && z < start {
             let along = z + 0.38 * x;
             let rib = meadow_noise(x * 0.083 + 12., along * 0.16);
@@ -339,8 +347,26 @@ impl River {
         }
     }
 
-    fn approach_weight(&self, z: f32) -> f32 {
-        ease(self.approach[0] as f32, self.divide(), z)
+    // Carry the slant of the forest ridge over bare basalt. The shortest
+    // saddle has only four rows between the previous runout and the first
+    // wet cell, so keep both its uphill and downhill sides inside that gap.
+    fn ridge_row(&self, x: f32) -> f32 {
+        let mid = self.divide();
+        if self.bank != Bank::Gorge || self.drops[0].channels.len() > 1 {
+            return mid;
+        }
+        let [start, head] = self.approach.map(|v| v as f32);
+        let reach = (0.14 * (head - start)).min(2.4);
+        let dx = x - (self.pool[0] + self.pool[1]) as f32 * 0.5;
+        let split = meadow_noise(0.18 * x + 7., 0.27 * head);
+        mid - (0.33 * dx + 1.55 * split).clamp(-reach, reach)
+    }
+
+    fn approach_weight(&self, x: f32, z: f32) -> f32 {
+        if z >= self.approach[1] as f32 {
+            return 1.;
+        }
+        ease(self.approach[0] as f32, self.ridge_row(x), z)
     }
 
     fn spring(&self, x: f32, z: f32) -> f32 {
@@ -359,7 +385,7 @@ impl River {
                 // level is constant, including the corners at the lip.
                 let grade = 0.032 + 0.006 * self.drops[0].height;
                 let stream = run * grade * t * (1.23 - 0.23 * t);
-                let crest = 1. - ease(self.divide(), head, z);
+                let crest = 1. - ease(self.ridge_row(x), head, z);
                 let fold = meadow_noise(x * 0.23 + 3., z * 0.16);
                 stream + crest * (head - start).min(15.) * (0.108 + 0.043 * fold)
             }
@@ -376,7 +402,7 @@ impl River {
         let end = self.end() as f32;
         let across = ease(self.banks[0] as f32, west, x)
             * (1. - ease(east, self.banks[1] as f32, x));
-        across * self.approach_weight(z) * (1. - ease(end - 5., end, z))
+        across * self.approach_weight(x, z) * (1. - ease(end - 5., end, z))
     }
 
     fn height(&self, p: IVec2) -> f32 {
@@ -385,7 +411,7 @@ impl River {
         let [start, head] = self.approach.map(|v| v as f32);
         // Recess the bank behind the forest spring in broad folds.
         // Keep the waterline and both ends of the slope pinned.
-        let mut inflow = self.approach_weight(z);
+        let mut inflow = self.approach_weight(x, z);
         if self.bank == Bank::Gorge && head - start >= 16. && z < head {
             let fold = meadow_noise(0.22 * x + 17., 0.07 * z + 6.);
             inflow += inflow * (1. - inflow) * (0.87 * fold - 0.12);
@@ -439,7 +465,8 @@ pub(in crate::mesh) struct Headwater {
     pub row: i32,
     pub to_lip: i32,
     pub spur: f32,
-    pub spill_distance: f32,
+    /// Signed distance from the channel, zero within the falling sheet.
+    pub spill_offset: f32,
     banks: [i32; 2],
 }
 
@@ -483,10 +510,10 @@ pub(in crate::mesh) fn headwater(map: &str, wet: IVec2) -> Option<Headwater> {
             };
             let row = wet.y - head;
             let offset = Vec2::new(wet.x as f32 + 0.5 - peak, row as f32 * 1.21);
-            let spill_distance = match (river.bank, drop.channels) {
+            let spill_offset = match (river.bank, drop.channels) {
                 (Bank::Gorge, &[[a, b]]) => {
                     let x = wet.x as f32 + 0.5;
-                    (x - x.clamp(a as f32, b as f32)).abs()
+                    x - x.clamp(a as f32, b as f32)
                 }
                 _ => 0.,
             };
@@ -494,7 +521,7 @@ pub(in crate::mesh) fn headwater(map: &str, wet: IVec2) -> Option<Headwater> {
                 row,
                 to_lip: drop.lip - wet.y,
                 spur: rise * (1. - ease(0., reach, offset.length())),
-                spill_distance,
+                spill_offset,
                 banks: [wet.x - left, right - 1 - wet.x],
             });
         }
