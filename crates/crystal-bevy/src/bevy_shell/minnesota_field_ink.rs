@@ -59,6 +59,7 @@ mod preserve_floor;
 mod basin_cliff;
 mod route20_islands;
 mod bridge_approaches;
+mod lakewalk;
 mod trestles;
 pub(super) mod voyageurs_causeway;
 pub(super) mod stcloud_causeway;
@@ -440,6 +441,7 @@ pub(super) struct Sheet<'a> {
     rapids_quay: Option<rapids_quay::Art<'a>>,
     route20_islands: Option<route20_islands::Art<'a>>,
     bridge_approaches: Option<bridge_approaches::Art>,
+    lakewalk: Option<lakewalk::Overlook>,
     trestles: Option<trestles::Art<'a>>,
     regional_flowers: Option<regional_flowers::Art<'a>>,
     st_paul: Option<st_paul::Streets<'a>>,
@@ -486,6 +488,7 @@ impl<'a> Sheet<'a> {
             rapids_quay: None,
             route20_islands: None,
             bridge_approaches: None,
+            lakewalk: None,
             trestles: None,
             regional_flowers: None,
             st_paul: None,
@@ -595,6 +598,7 @@ pub(super) fn sheet<'a>(
     classic.regional_gravel = regional_gravel::Art::new(source, layout, tiles, ground);
     classic.boundary_rock_faces = boundary_rock_faces::Art::new(source,layout,tiles,ground);
     classic.bridge_approaches = bridge_approaches::Art::new(source, layout, tiles, ground);
+    classic.lakewalk = lakewalk::Overlook::new(source, layout, classic.snow);
     classic.trestles = trestles::Art::new(source, layout, classic.snow);
     classic.regional_flowers = regional_flowers::Art::new(source, layout, tiles, ground);
     classic.north_civic = north_civic::Art::new(source, layout, &classic.tiles, classic.snow);
@@ -1047,6 +1051,9 @@ impl Sheet<'_> {
             && let Some(fill) = coast.draw(position, block, glyph, frame)
         {
             return Some(Paint { slot, fill });
+        }
+        if !animated && self.lakewalk.as_ref().is_some_and(|walk| walk.draw(position, frame)) {
+            return Some(Paint { slot, fill: Fill::Tile });
         }
         if !animated
             && let Some(bridge) = &self.trestles
