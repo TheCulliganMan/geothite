@@ -36,6 +36,17 @@
 !web-client/*.js
 !web-client/*.css
 !web-client/northstar/**
+!web-client/explorer/index.html
+!web-client/explorer/explorer.css
+!web-client/explorer/explorer.js
+!web-client/explorer/guide.css
+!web-client/explorer/guide.js
+!web-client/explorer/manifest.json
+!web-client/explorer/trainers.json
+!web-client/explorer/trainer-portraits.png
+!web-client/explorer/trainer-teams.png
+!web-client/explorer/*-day.png
+!web-client/explorer/*-night.png
 !web-client/pokedex/*.html
 !web-client/pokedex/*.js
 !web-client/pokedex/*.css

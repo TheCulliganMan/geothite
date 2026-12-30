@@ -6,7 +6,7 @@ import { createReadStream } from 'node:fs';
 import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, posix, relative, sep } from 'node:path';
 import { createGunzip } from 'node:zlib';
-import { playerAssets, shellAssets } from './stage-northstar-client.mjs';
+import { overworldMaps, playerAssets, shellAssets } from './stage-northstar-client.mjs';
 
 export const release = JSON.parse(await readFile(new URL('./northstar-release.json', import.meta.url)));
 const { desktop } = release;
@@ -173,6 +173,55 @@ async function requirePrivatePath(root, path) {
     'Expected a private path outside the web root');
 }
 
+// The runtime can change positions and teams without changing the archive.
+// Pin the accepted game revision separately from the later website commit.
+async function checkExplorer(root, home) {
+  assert.match(home, /<a\b[^>]*href="\/explorer\/"/, 'Missing Maps entry point');
+  const read = async name => JSON.parse(await readFile(join(root, 'explorer', name), 'utf8'));
+  const { capture, maps } = await read('manifest.json');
+  const index = await read('trainers.json');
+  assert.match(release.guideSource, /^(?!0+$)[a-f0-9]{40}$/, 'Pin the accepted game commit in guideSource');
+  assert.equal(release.raw, desktop.raw, 'Desktop and browser require the same source pack');
+  const identity = [release.guideSource, release.edition, release.version, release.raw, release.hosted, release.content];
+  assert.deepEqual([capture.source, capture.hostedEdition, capture.hostedVersion, capture.rawSha256,
+    capture.packSha256, capture.contentSha256], identity, 'Explorer maps do not match the game release');
+  assert.deepEqual([index.source, index.edition, index.version, index.rawSha256,
+    index.packSha256, index.contentSha256], identity, 'Trainer guide does not match the game release');
+  assert.equal(index.schema, 1);
+  assert.equal(index.guidePathsSha256 ?? null, release.guidePathsSha256 ?? null, 'Wrong walking evidence');
+  if (index.posts.some(p => p.walk)) assert.match(index.guidePathsSha256, digest, 'Unreviewed route labels');
+  assert.deepEqual(maps.map(m => m.id).sort(), [...overworldMaps].sort(), 'Incomplete Explorer map set');
+  const images = new Map([
+    ['trainer-portraits.png', index.portraitSha256],
+    ['trainer-teams.png', index.teamSha256],
+  ]);
+  for (const map of maps) {
+    if (map.id.startsWith('route-')) {
+      assert.equal(map.id, 'route-' + map.route);
+      assert.ok(index.posts.some(p => p.view === map.id), 'Missing trainer coverage on ' + map.id);
+    }
+    for (const period of ['day', 'night']) {
+      const file = map.id + '-' + period + '.png';
+      assert.equal(map[period].file, file);
+      images.set(file, map[period].sha256);
+    }
+  }
+  for (const [file, hash] of images) {
+    assert.equal(await fileHash(join(root, 'explorer', file)), hash, 'Wrong Explorer image ' + file);
+  }
+  const post = index.posts.find(p => p.id === 'MN_R05_T02' && p.view === 'route-5');
+  assert.ok(post && index.portraits.includes(post.portrait), 'Missing Route 5 trainer or portrait');
+  const section = maps.find(m => m.id === post.view).sections.find(s => s.map === post.section);
+  assert.deepEqual([post.x, post.y], [section.x + post.local[0], section.y + post.local[1]], 'Wrong Route 5 pin');
+  const team = post.teams.find(t => t.kind === 'first');
+  assert.ok(team?.members.length, 'Missing Route 5 first battle');
+  return {
+    source: index.source, maps: maps.length, posts: index.posts.length, tilePixels: capture.tilePixels,
+    sample: { id: post.id, view: post.view, tile: [post.x, post.y], name: post.name, portrait: post.portrait,
+      team: team.members.map(m => ({ ...m, name: index.dex[m.species].name })) },
+  };
+}
+
 // The source identifiers come from the builder. All SHA-256 values describe
 // checked staging bytes. The record contains no host paths, credentials or keys.
 async function recordRelease(root, files, downloads, summary, { output, policy, server }) {
@@ -216,6 +265,7 @@ export async function checkSite(root, record) {
   assert.match(player, /id="game-client"/);
   assert.match(player, /id="view-navigation" hidden><\/nav>/);
   const allowed = await checkBrowserAssets(root, home, player);
+  const guide = await checkExplorer(root, home);
   assert.match(await read('tui/index.html'), /url=\/#play\/2d/);
   const manifest = JSON.parse(await read('renderer-bundles.json'));
   assert.deepEqual(Object.keys(manifest), ['webgl']);
@@ -280,7 +330,7 @@ export async function checkSite(root, record) {
     const hash = await streamHash(createReadStream(path).pipe(createGunzip()));
     assert.equal(hash, await fileHash(path.slice(0, -3)), 'Stale compressed asset ' + path);
   }
-  const summary = { ...release, binary, audio: audio + '.wasm', recordings: recordings.size, installers: hashes };
+  const summary = { ...release, guide, binary, audio: audio + '.wasm', recordings: recordings.size, installers: hashes };
   if (record) await recordRelease(root, files, downloads, summary, record);
   return summary;
 }

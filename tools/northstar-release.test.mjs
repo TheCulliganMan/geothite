@@ -50,8 +50,8 @@ async function fixture(t) {
   const checksums = await writePackages(downloads, 'current');
   await mkdir(updates);
   const plan = {
-    ...release, raw: sha('source'), hosted: sha('hosted'),
-    desktop: { ...release.desktop, raw: sha('raw'), previousPack: sha('previous'), previousChecksums, checksums },
+    ...release, raw: sha('source'), hosted: sha('hosted'), guideSource: 'c'.repeat(40),
+    desktop: { ...release.desktop, raw: sha('source'), previousPack: sha('previous'), previousChecksums, checksums },
   };
   await writeFile(join(updates, plan.desktop.previousPack), 'previous');
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -61,7 +61,7 @@ async function fixture(t) {
   };
   const items = {};
   for (const [platform, name] of Object.entries(installers)) {
-    const blobs = [platform, 'raw'];
+    const blobs = [platform, 'source'];
     if (platform === 'macos') blobs.push('plist', 'icon', 'resources');
     for (const data of blobs) await writeFile(join(updates, sha(data)), data);
     items[platform] = {
@@ -99,12 +99,12 @@ test('signed updates bind platform, pack, version and installer to the release',
   }
   for (const change of [
     { platform: 'windows' }, { version: release.desktop.previousVersion }, { installer: undefined },
-    { files: [sha('linux'), sha('source')] }, { files: items.macos.files },
+    { files: [sha('linux'), sha('wrong source')] }, { files: items.macos.files },
     { files: ['bad', items.linux.files[1]] }, { padding: 'x'.repeat(4096) },
   ]) assert.throws(() => verifier.readUpdate(signed({ ...items.linux, ...change }), 'linux'));
 });
 
-async function stageWeb({ folder, site }) {
+async function stageWeb({ folder, site, plan }) {
   const client = join(root, 'web-client');
   const env = { ...process.env, CRYSTAL_NORTHSTAR_RELEASE: '1' };
   execFileSync(process.execPath, [
@@ -112,6 +112,15 @@ async function stageWeb({ folder, site }) {
   ], { env });
   for (const page of ['index.html', 'player.html']) await rename(join(site, page + '.next'), join(site, page));
   await stageClient(site, true);
+  for (const file of ['manifest.json', 'trainers.json']) {
+    const path = join(site, 'explorer', file);
+    const data = JSON.parse(await readFile(path, 'utf8'));
+    Object.assign(data.capture ?? data, {
+      source: plan.guideSource, rawSha256: plan.raw, packSha256: plan.hosted, contentSha256: plan.content,
+    }, data.capture ? { hostedVersion: plan.version, hostedEdition: plan.edition } :
+      { version: plan.version, edition: plan.edition });
+    await writeFile(path, JSON.stringify(data));
+  }
   for (const name of ['crystal-bevy', 'crystal-audio']) {
     await writeFile(join(site, name + '.js'), "const path = '" + name + "_bg.wasm';\n");
     await writeFile(join(site, name + '_bg.wasm'), 'test bytes for ' + name);
@@ -154,6 +163,8 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
   }
   const check = () => verifier.checkSite(site);
   const result = await check();
+  assert.equal(result.guide.sample.id, 'MN_R05_T02');
+  assert.equal(result.guide.sample.view, 'route-5');
   assert.equal(result.recordings, 1);
   assert.equal(result.installers.windows, items.windows.installer);
   const record = {
@@ -198,11 +209,18 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
   const homepage = await readFile(join(site, 'index.html'), 'utf8');
   await replace(join(site, 'index.html'), homepage.replace('?v=' + release.desktop.version, ''), /versioned installer link/);
   await replace(join(site, result.audio), 'mixed synth', /Bundle digest mismatch for crystal-audio/);
+  const trainerFile = join(site, 'explorer/trainers.json');
+  const trainers = JSON.parse(await readFile(trainerFile, 'utf8'));
+  await replace(trainerFile, JSON.stringify({ ...trainers, source: 'd'.repeat(40) }), /Trainer guide/);
+  await replace(trainerFile, JSON.stringify({ ...trainers, packSha256: sha('old') }), /Trainer guide/);
+  await replace(join(site, 'explorer/route-20-night.png'), 'stale', /Wrong Explorer image/);
+  await replace(join(site, 'explorer/trainer-teams.png'), 'stale', /Wrong Explorer image/);
   await replace(process.env.CRYSTAL_SOURCE_PACK, 'other', /Wrong source pack/);
   await replace(process.env.CRYSTAL_HOSTED_PACK, 'other', /Wrong hosted pack/);
   await replace(join(site, 'downloads/SHA256SUMS.txt'), 'other', /Wrong desktop checksum list/);
   for (const name of ['core-modular.browser.crystalpack', 'realtime-clock.browser.crystalpack',
     'cpu-worker-policy.js', 'flygon.js', 'install.sh', 'pokedex/unknown.js', 'downloads/updates/notes.txt',
+    'explorer/private.json', 'explorer/route-21-day.png', 'explorer/stale.js',
     'northstar/unused.css.gz', 'policy.json', '.env', 'browser-session.test.js']) {
     const path = join(site, name);
     await writeFile(path, 'unexpected');

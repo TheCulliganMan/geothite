@@ -54,6 +54,7 @@ if [ "${CRYSTAL_NORTHSTAR_RELEASE:-0}" = 1 ]; then
     printf '%s' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/#play/2d"><title>Northstar</title><a href="/#play/2d">Play Northstar</a>' > "$out/tui/index.html"
 fi
 for page in "$out/index.html" "$out/player.html" "$out/northstar/index.html" \
+    "$out"/explorer/*.html "$out"/explorer/*.js "$out"/explorer/*.css "$out"/explorer/*.json \
     "$out"/northstar/*.js "$out"/northstar/*.css "$out"/pokedex/*.js "$out"/pokedex/*.css "$out"/northstar/*/index.html \
     "$out"/pokedex/*.html "$out"/pokedex/species/*.html; do
     if [ -f "$page.gz" ]; then gzip -9 -c "$page" > "$page.gz"; fi

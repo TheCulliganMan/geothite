@@ -84,6 +84,77 @@ async function readTitle(frame) {
 
 const unversioned = /\/crystal-bevy(?:-webgpu)?\.js(?:\?.*)?$/;
 
+// Follow the same Maps link a player sees. Keep the game at the title and
+// compare the actual guide responses with the private staging record.
+async function checkGuide(page, base, record, result) {
+  const { sample } = record.release.guide;
+  const seen = new Map();
+  const remember = response => {
+    const url = new URL(response.url());
+    if (url.origin === base.origin && url.pathname.startsWith('/explorer/')) {
+      seen.set(url.pathname.slice('/explorer/'.length) || 'index.html', response);
+    }
+  };
+  const context = page.context();
+  context.on('response', remember);
+  const [guide] = await Promise.all([
+    page.waitForEvent('popup'), page.locator('nav a[href="/explorer/"]').click(),
+  ]);
+  try {
+    await guide.waitForURL(url => url.origin === base.origin && url.pathname === '/explorer/');
+    await guide.locator('#scene:not([hidden])').waitFor();
+    await guide.getByRole('button', { name: 'All maps' }).click();
+    await guide.locator('#groups a[data-map="' + sample.view + '"]').click();
+    await guide.locator('#trainers').click();
+    await guide.locator('.opponent[data-trainer="' + sample.id + '"]').click();
+    const card = guide.locator('#trainer-card');
+    const selected = new URLSearchParams(new URL(guide.url()).hash.slice(1));
+    assert.equal(selected.get('map'), sample.view);
+    assert.equal(selected.get('trainer'), sample.id);
+    assert.ok((await card.locator('.identity').innerText()).toUpperCase().includes(sample.name.toUpperCase()));
+    assert.equal(await card.locator('.identity .portrait').getAttribute('data-art'), sample.portrait);
+    const marker = guide.locator('.pin.active .portrait');
+    assert.equal(await marker.getAttribute('data-art'), sample.portrait);
+    await marker.waitFor({ state: 'visible' });
+    const tile = await guide.locator('.pin.active').evaluate((pin, tilePixels) => {
+      const art = document.getElementById('art');
+      return [pin.style.left, pin.style.top].map((offset, axis) =>
+        Math.floor(parseFloat(offset) / 100 * (axis ? art.naturalHeight : art.naturalWidth) / tilePixels));
+    }, record.release.guide.tilePixels);
+    assert.deepEqual(tile, sample.tile);
+    assert.ok(await card.locator('.team').isHidden());
+    await card.getByRole('button', { name: 'Show team' }).click();
+    const members = card.locator('.member');
+    assert.equal(await members.count(), sample.team.length);
+    for (const [i, mon] of sample.team.entries()) {
+      const row = members.nth(i);
+      assert.ok(await row.isVisible() && (await row.innerText()).includes(mon.name));
+      assert.equal(await row.locator('.portrait').getAttribute('data-art'), mon.species);
+      const level = 'Lv. ' + mon.low + (mon.low === mon.high ? '' : '–' + mon.high);
+      assert.equal(await row.locator('.level').textContent(), level);
+    }
+    const map = sample.view + '-day.png';
+    await guide.waitForFunction(file => {
+      const art = document.getElementById('art');
+      return art.src.endsWith('/' + file) && art.naturalWidth && ['trainer-portraits.png', 'trainer-teams.png']
+        .every(name => performance.getEntriesByName(new URL(name, location.href).href).length);
+    }, map);
+    for (const name of ['index.html', 'explorer.js', 'guide.js', 'explorer.css', 'guide.css',
+      'manifest.json', 'trainers.json', 'trainer-portraits.png', 'trainer-teams.png', map]) {
+      const response = seen.get(name);
+      assert.ok(response?.ok(), 'Missing published Explorer asset ' + name);
+      const bytes = await response.body();
+      const hash = createHash('sha256').update(bytes).digest('hex');
+      result.loaded['/explorer/' + name] = { hash, bytes: bytes.length };
+      assert.equal(hash, record.assets['explorer/' + name], 'Stale Explorer asset ' + name);
+    }
+    result.guide = { ...sample, url: guide.url(), source: record.release.guide.source };
+  } finally {
+    context.off('response', remember);
+    await guide.close();
+  }
+}
+
 async function check(page, base, record, result) {
   const responses = new Set();
   const required = new Map();
@@ -169,6 +240,7 @@ async function check(page, base, record, result) {
     assert.equal(headers['referrer-policy'], 'no-referrer');
     if (base.protocol === 'https:') assert.match(headers['strict-transport-security'] ?? '', /max-age=[1-9]\d*/i);
   }
+  await checkGuide(page, base, record, result);
   assert.deepEqual(errors, []);
 }
 

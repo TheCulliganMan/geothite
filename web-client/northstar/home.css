@@ -335,7 +335,7 @@ video { width: 100%; display: block; max-height: 85dvh; }
   .lake { min-width: 107dvh; height: 87%; bottom: 0; }
   #home { grid-template-rows: 52% auto 11%; }
 }
-@media (max-width: 700px) {
+@media (max-width: 780px) {
   :root { --head: 63px; }
   nav { gap: 3px; }
   nav > a { width: 44px; justify-content: center; }
@@ -343,6 +343,8 @@ video { width: 100%; display: block; max-height: 85dvh; }
   nav > a[aria-current]::after { inset-inline: 6px; }
   .brand { font-size: 21px; gap: 8px; }
   .brand svg { width: 29px; }
+}
+@media (max-width: 700px) {
   .intro { max-width: 100%; }
   h1 { width: min(95vw, 460px); }
   .eyebrow { font-size: 11px; gap: 8px; }
@@ -359,8 +361,10 @@ video { width: 100%; display: block; max-height: 85dvh; }
   #counter { font-size: 11px; }
   .captions { font-size: 14px; gap: 6px; }
 }
+@media (max-width: 400px) {
+  .brand span { display: none; }
+}
 @media (max-width: 365px) {
-  .brand span { font-size: 17px; }
   .brand svg { width: 25px; }
   nav { gap: 0; }
   #help svg, #counter { display: none; }
