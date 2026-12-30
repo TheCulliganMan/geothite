@@ -1,9 +1,8 @@
 //! A small Ely kettle pond with a genuine sloping mineral shore, using the
 //! exact 36 native WATER cells. Only sub-tile edges change shape. Collision,
 //! wet actor footing, seasonal ice/holes and adjacent walking paths stay native.
-use super::ground_cover::pebble;
 use super::minnesota_banks::margins;
-use super::new_bark::lattice;
+use super::new_bark::{lattice, pebble};
 use super::shore_ecology::ROOTED_WATER_UV;
 use super::{
     GridGeometry, SurfaceMeshData, TerrainMeshData, VisualTile, append_quad_colors, freshwater,

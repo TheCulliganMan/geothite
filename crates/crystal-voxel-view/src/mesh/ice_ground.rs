@@ -116,8 +116,13 @@ fn lake_shore_distance(p: Vec3, g: &GridGeometry, cells: &[&VisualTile]) -> f32 
             ) {
                 continue;
             }
-            let flowing = crate::profile::shape_for_source(&t.source) == CellShape::Water;
-            if !flowing && !matches!(
+            // A pine or boulder can come right to the water. Include
+            // its root in the same snow fringe as the adjacent meadow.
+            let shape = shape_for_source(&t.source);
+            if shape != CellShape::Water
+                && shape.solid_kind() != SolidKind::Tree
+                && !outdoor_mountains::permanent(&t.source, shape)
+                && !matches!(
                 new_bark::ground_material(&t.source),
                 Some(
                     new_bark::GroundMaterial::Lawn
@@ -145,16 +150,15 @@ fn lake_shore_pigment(
     let x = (q.x - g.origin_x) / g.tile_width + origin[0] as f32;
     let z = (q.z - g.origin_z) / g.tile_height + origin[1] as f32;
     let grain = new_bark::meadow_noise(x * 2.4 + 12., z * 2.4 - 17.);
-    let width = 0.34 + grain * 0.18;
+    // Wind scours the exposed reaches and packs the sheltered bends.
+    // Keep the drift inside the first cell and the skating sheet level.
+    let wind = new_bark::meadow_noise(x * 0.48 + z * 0.25, z * 0.54 - x * 0.18);
+    let width = (0.63 + wind * 0.55 + grain * 0.19).clamp(0.32, 0.98);
     let t = (1. - lake_shore_distance(q, g, cells) / width).clamp(0., 1.);
-    let frost = t * t * (3. - 2. * t) * (0.82 + grain * 0.13);
-    let base = Vec3::from_array(lake_pigment(q, g, origin)[..3].try_into().unwrap());
-    base.lerp(
-        Vec3::new(0.60, 0.72, 0.78) + Vec3::splat(grain * 0.08),
-        frost,
-    )
-    .extend(1.)
-    .to_array()
+    let frost = t * t * (3. - 2. * t) * (0.88 + grain * 0.14);
+    let [r, g, b, _] = lake_pigment(q, g, origin);
+    let powder = Vec3::new(0.66, 0.789, 0.868) + Vec3::splat(grain * 0.078 + wind * 0.047);
+    Vec3::new(r, g, b).lerp(powder, frost).extend(1.).to_array()
 }
 pub(super) fn append_lake_shore(
     out: &mut SurfaceMeshData,
@@ -172,14 +176,14 @@ pub(super) fn append_lake_shore(
         p[0].lerp(p[3], u as f32 / 4.)
             .lerp(p[1].lerp(p[2], u as f32 / 4.), v as f32 / 4.)
     };
+    // Several faces share each distance query along the inlet.
+    let ink: [[_; 5]; 5] = std::array::from_fn(|v| {
+        std::array::from_fn(|u| lake_shore_pigment(point(u, v), g, origin, cells))
+    });
     for v in 0..4 {
         for u in 0..4 {
-            let quad = [
-                point(u, v),
-                point(u, v + 1),
-                point(u + 1, v + 1),
-                point(u + 1, v),
-            ];
+            let corners = [(u, v), (u, v + 1), (u + 1, v + 1), (u + 1, v)];
+            let quad = corners.map(|(x, y)| point(x, y));
             append_quad_colors(
                 out,
                 quad.map(|q| q.to_array()),
@@ -189,7 +193,7 @@ pub(super) fn append_lake_shore(
                     uv[1] += 300000.;
                     uv
                 }),
-                quad.map(|q| lake_shore_pigment(q, g, origin, cells)),
+                corners.map(|(x, y)| ink[y][x]),
             );
         }
     }

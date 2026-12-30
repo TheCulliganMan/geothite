@@ -2,53 +2,24 @@
 //! Replaces only the original dry support plane; piers and fascia descend
 //! on actual water-facing edges without altering swimming or actor support.
 use super::{
-    GridGeometry, SurfaceMeshData, TerrainMeshData, append_quad_colors, modeled_interiors,
+    GridGeometry, SurfaceMeshData, TerrainMeshData, modeled_interiors,
+    timber_walk::{Grain, Planks},
 };
 use crate::profile::CellShape;
 use bevy::prelude::IVec2;
 use crystal_render_api::{VisualTile, VisualWorldFrame, mill_waterfront as q};
-const OAK: [[u8; 3]; 4] = [
-    [255, 213, 141],
-    [218, 164, 101],
-    [194, 139, 88],
-    [138, 90, 69],
-];
 fn cell(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: f32, edges: u8) {
     let [w, e, n, s] = b;
     let u = e - w;
     let v = s - n;
-    let vertical = q::vertical(p.x, p.y);
-    let color = |i: usize| {
-        let rgb = OAK[i].map(|c| (c as f32 / 255.).powf(2.2));
-        let cover = snow.clamp(0., 1.)
-            * if matches!(p.x.rem_euclid(4), 1 | 2) {
-                0.61
-            } else {
-                0.88
-            };
-        let frost = [0.79, 0.86, 0.89];
-        [0, 1, 2].map(|ch| rgb[ch] * (1. - cover) + frost[ch] * cover)
-    };
-    for z in 0..4 {
-        for x in 0..4 {
-            let a = w + u * x as f32 / 4.;
-            let d = w + u * (x + 1) as f32 / 4.;
-            let lo = n + v * z as f32 / 4.;
-            let hi = n + v * (z + 1) as f32 / 4.;
-            let pts = [[a, 0., lo], [a, 0., hi], [d, 0., hi], [d, 0., lo]];
-            let c = color(q::ink(p.x * 8 + 2 * x + 1, p.y * 8 + 2 * z + 1) as usize);
-            let uv = pts.map(|m| {
-                let px = p.x as f32 + (m[0] - w) / u;
-                let py = p.y as f32 + (m[2] - n) / v;
-                let (along, cross) = if vertical { (py, px) } else { (px, py) };
-                [
-                    cross.rem_euclid(16.),
-                    crate::scenery_finish::TOWN_TIMBER_BASE + along.rem_euclid(32.),
-                ]
-            });
-            append_quad_colors(mesh, pts, [0., 1., 0.], uv, [[c[0], c[1], c[2], 1.]; 4]);
-        }
+    let grain = if q::vertical(p.x, p.y) { Grain::NorthSouth } else { Grain::EastWest };
+    let wear = if matches!(p.x.rem_euclid(4), 1 | 2) { 0.66 } else { 0.96 };
+    Planks {
+        grain,
+        wood: [218., 164., 101.].map(|c: f32| (c / 255.).powf(2.2)),
+        snow: snow * wear,
     }
+    .append(mesh, b, 0., p);
     let timber = [0.20, 0.105, 0.047];
     let steel = [0.10, 0.12, 0.13];
     let mut rim = |x0: f32, x1: f32, z0: f32, z1: f32| {

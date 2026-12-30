@@ -77,6 +77,7 @@ mod north_exposed_piers;
 mod rapids_quay;
 mod winona_boardwalk;
 mod marais_boardwalk;
+mod timber_walk;
 mod public_courts;
 mod winona_plaza;
 mod winona_retaining;

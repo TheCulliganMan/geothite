@@ -47,52 +47,12 @@ pub(super) fn reserve(
 // grade and walking footing are unchanged; narrow grain and joints run
 // east-west, so the long narrow approach no longer reads as urban stone.
 pub(super) fn cell(out: &mut SurfaceMeshData, b: [f32; 4], base: f32, p: IVec2, snow: bool) {
-    let [w, e, n, s] = b;
-    let u = e - w;
-    let v = s - n;
-    let course = p.y.rem_euclid(12) as f32;
-    let along = (p.x + (p.y * 5).rem_euclid(4)).rem_euclid(4) as f32;
-    let tint = 0.92 + ((p.y * 17).rem_euclid(11) as f32) * 0.015;
-    let cover = if snow {
-        0.86 + 0.07 * ((p.y * 11).rem_euclid(7) as f32 / 6.)
-    } else {
-        0.
-    };
-    let color = |rgb: [f32; 3], shade: f32| {
-        let frost = [0.79, 0.88, 0.93];
-        let c =
-            std::array::from_fn::<_, 3, _>(|i| rgb[i] * shade * (1. - cover) + frost[i] * cover);
-        [c[0], c[1], c[2], 1.]
-    };
-    let wood = color([0.47, 0.235, 0.113], tint);
-    let joint = color([0.19, 0.091, 0.047], 1.);
-    let bevel = color([0.56, 0.33, 0.18], tint);
-    let strip = |out: &mut SurfaceMeshData, a: f32, d: f32, l: f32, r: f32, k: [f32; 4]| {
-        let pts = [
-            [w + u * l, base, n + v * a],
-            [w + u * l, base, n + v * d],
-            [w + u * r, base, n + v * d],
-            [w + u * r, base, n + v * a],
-        ];
-        let uv = pts.map(|q| {
-            [
-                course + (q[2] - n) / v,
-                crate::scenery_finish::TOWN_TIMBER_BASE + (along + (q[0] - w) / u) * 2.1,
-            ]
-        });
-        append_quad_colors(out, pts, [0., 1., 0.], uv, [k; 4]);
-    };
-    // One actual native horizontal timber board per glyph. End seams never
-    // form a raised curb, and all strips exactly meet the neighboring tile.
-    strip(out, 0., 0.025, 0., 1., joint);
-    strip(out, 0.025, 0.065, 0., 1., bevel);
-    if along == 0. {
-        strip(out, 0.065, 0.975, 0., 0.028, joint);
-        strip(out, 0.065, 0.975, 0.028, 1., wood);
-    } else {
-        strip(out, 0.065, 0.975, 0., 1., wood);
+    timber_walk::Planks {
+        grain: timber_walk::Grain::EastWest,
+        wood: [0.47, 0.235, 0.113],
+        snow: if snow { 1. } else { 0. },
     }
-    strip(out, 0.975, 1., 0., 1., joint);
+    .append(out, b, base, p);
 }
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
@@ -170,7 +130,7 @@ mod tests {
                 .sum();
             assert!((area - 0.25).abs() < 1e-6);
             for (q, uv) in dry.positions.iter().zip(&dry.uvs) {
-                assert!((uv[0] - (p.y.rem_euclid(12) as f32 + q[2] / 0.5)).abs() < 1e-5);
+                assert!((uv[0] - ((p.y.rem_euclid(21) as f32 + q[2] / 0.5) * 2. / 3.)).abs() < 1e-5);
             }
             assert!(
                 cold.colors

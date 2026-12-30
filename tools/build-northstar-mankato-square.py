@@ -109,6 +109,39 @@ def ammonite(m,point):
             for i in range(36)],.243,m.milk[5],5)
 
 
+def campus_colors(m, x, wool):
+    """Pair the courtyard inlay with the two standards on the clock piers."""
+    b = m.b
+    for side in (-1, 1):
+        peg = x + side * 1.036
+        b.bore((peg, 6.421, 45.361), (peg, 4.321, 45.361), .345, m.gold[2], 8)
+        end = x + side * 4.215
+        b.lathe((end, 4.43, 45.361), [(-.19, .29, m.gold[3]), (.25, .535, m.gold[4]),
+                                      (.66, .32, m.gold[6]), (.91, .027, m.gold[5])],
+                n=8, axis=X * side)
+    b.bore((x-4.195, 4.43, 45.361), (x+4.195, 4.43, 45.361), .235, m.gold[4], 8)
+    for i in (-1, 0, 1):
+        b.eased((x+2.84*i, 4.393, 45.058), (.975, .703, 1.083), .167, wool[1])
+    # Double hems run around the point of the pennant, clear of the lamps.
+    def shield(half, top, point, back, color):
+        shoulder = point + half * .912
+        b.relief([(x-half, top), (x+half, top), (x+half, shoulder),
+                  (x, point), (x-half, shoulder)], back, .202, color)
+    shield(3.552, 44.993, 30.392, 4.492, wool[0])
+    shield(3.328, 44.781, 30.756, 4.316, m.gold[5])
+    shield(2.957, 44.419, 31.429, 4.143, wool[2])
+    for side in (-1, 1):
+        b.relief([(x+side*2.92, 44.387), (x+side*1.77, 44.387),
+                  (x+side*2.92, 34.155)], 3.962, .058, wool[1])
+    # Four folded rays, cut into warm and pale faces like the stone below.
+    z = 38.289
+    edges = [(0., 4.126), (.854, 1.065), (2.673, 0.), (.854, -1.065),
+             (0., -4.126), (-.854, -1.065), (-2.673, 0.), (-.854, 1.065)]
+    for i, (a, bpt) in enumerate(zip(edges, edges[1:] + edges[:1])):
+        b.relief([(x, z), (x+a[0], z+a[1]), (x+bpt[0], z+bpt[1])],
+                 3.976, .236, m.gold[4] if i%2 else m.milk[6])
+
+
 def clock_hall():
     m = Lot("bedrockhall","Campus Hall",96,64,door=40,town="Mankato")
     b, cap = m.b, m.cap
@@ -147,6 +180,9 @@ def clock_hall():
             b.eased((x,7.524,z),(d,d,h),.351,m.lime[5])
         finial(m,x,8.96)
         lamp(b,m,x,6.142,16.38,m.jet)
+    wool = ramp("Campus wool", "321d45 562772 7a3d97", .91)
+    for x in (26.467, 53.533):
+        campus_colors(m, x, wool)
     m.door_at(9.046,paint=m.sage,trim=m.lime,double=True,glass=m.pane[4])
     b.arch(40.,7.799,23.692,8.674,1.773,3.817,m.lime[5],count=19)
     b.relief([(40.+8.751*cos(j*pi/16),23.454+8.751*sin(j*pi/16))
@@ -160,5 +196,6 @@ def clock_hall():
     m.finish()
 
 
-cupola()
+if "--campus" not in sys.argv:
+    cupola()
 clock_hall()

@@ -2848,8 +2848,11 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             } else {
                 let foot = terrain.cutaway.bottom_radius;
                 let height = (surface.world_position.y - foot.y) / foot.w;
-                let sill = 0.65 + 24.0 * (1.0 - opening);
-                if coverage < opening * smoothstep(sill, sill + 0.15, height) { discard; }
+                // The lowest wall course also has a full-width bottom cap.
+                // Finish the cut just below grade so the independent paving
+                // is visible instead of a flat cross section of the building.
+                let sill = 24.0 * (1.0 - opening);
+                if coverage < opening * smoothstep(sill - 0.15, sill, height) { discard; }
             }
             // Keep the body clear during the transition as well.
             let size = mix(1.12, select(2.15, 2.55, foliage), opening);

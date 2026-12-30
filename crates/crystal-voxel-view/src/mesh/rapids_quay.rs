@@ -1,5 +1,5 @@
 //! Source-owned Grand Rapids quay and T pier. The top matches the original
-//! datum; broad timbers, slab joints, crossmembers and piles are real meshes.
+//! datum; timber courses, slab joints, crossmembers and piles are real meshes.
 use super::{
     GridGeometry, SurfaceMeshData, TerrainMeshData, append_quad_colors, modeled_interiors,
 };
@@ -15,46 +15,32 @@ fn cell(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, deck: q::Deck, snow: 
     let v = s - n;
     let palette = q::palette(deck, snow);
     let stone = deck == q::Deck::Granite;
-    // Four closely spaced courses, with the same chart-space pigmented joints
-    // as 2D. Adjacent cells always meet exactly at their original floor plane.
-    for z in 0..4 {
-        for x in 0..4 {
-            let a = w + u * x as f32 / 4.;
-            let d = w + u * (x + 1) as f32 / 4.;
-            let lo = n + v * z as f32 / 4.;
-            let hi = n + v * (z + 1) as f32 / 4.;
-            let i = q::ink(deck, p.x * 8 + 2 * x + 1, p.y * 8 + 2 * z + 1) as usize;
-            let c = paint(palette[i]);
-            let uv = if stone {
-                [[0., 0.]; 4]
-            } else {
-                [
-                    [
-                        p.x as f32 + x as f32 / 4.,
-                        crate::scenery_finish::TOWN_TIMBER_BASE + p.y as f32 + z as f32 / 4.,
-                    ],
-                    [
-                        p.x as f32 + x as f32 / 4.,
-                        crate::scenery_finish::TOWN_TIMBER_BASE + p.y as f32 + (z + 1) as f32 / 4.,
-                    ],
-                    [
-                        p.x as f32 + (x + 1) as f32 / 4.,
-                        crate::scenery_finish::TOWN_TIMBER_BASE + p.y as f32 + (z + 1) as f32 / 4.,
-                    ],
-                    [
-                        p.x as f32 + (x + 1) as f32 / 4.,
-                        crate::scenery_finish::TOWN_TIMBER_BASE + p.y as f32 + z as f32 / 4.,
-                    ],
-                ]
-            };
-            append_quad_colors(
-                mesh,
-                [[a, 0., lo], [a, 0., hi], [d, 0., hi], [d, 0., lo]],
-                [0., 1., 0.],
-                uv,
-                [[c[0], c[1], c[2], 1.]; 4],
-            );
+    if stone {
+        // Preserve the source granite courses on the projecting T pier.
+        for z in 0..4 {
+            for x in 0..4 {
+                let a = w + u * x as f32 / 4.;
+                let d = w + u * (x + 1) as f32 / 4.;
+                let lo = n + v * z as f32 / 4.;
+                let hi = n + v * (z + 1) as f32 / 4.;
+                let i = q::ink(deck, p.x * 8 + 2 * x + 1, p.y * 8 + 2 * z + 1) as usize;
+                let c = paint(palette[i]);
+                append_quad_colors(
+                    mesh,
+                    [[a, 0., lo], [a, 0., hi], [d, 0., hi], [d, 0., lo]],
+                    [0., 1., 0.],
+                    [[0.; 2]; 4],
+                    [[c[0], c[1], c[2], 1.]; 4],
+                );
+            }
         }
+    } else {
+        super::timber_walk::Planks {
+            grain: super::timber_walk::Grain::EastWest,
+            wood: paint(q::palette(q::Deck::Cedar, false)[0]),
+            snow: if snow { 1. } else { 0. },
+        }
+        .append(mesh, b, 0., p);
     }
     let shade = if stone {
         [0.20, 0.23, 0.24]

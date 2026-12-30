@@ -44,49 +44,12 @@ pub(super) fn reserve(
         .collect()
 }
 fn cell(out: &mut SurfaceMeshData, b: [f32; 4], base: f32, p: IVec2, snow: bool) {
-    let [w, e, n, s] = b;
-    let u = e - w;
-    let v = s - n;
-    let edge = (p.x * 17).rem_euclid(11) as f32;
-    let shade = 0.91 + edge * 0.016;
-    let cover = if snow { 0.91 - edge * 0.007 } else { 0. };
-    let color = |ink: [f32; 3], tint: f32| {
-        let frosted = [0.77, 0.86, 0.91];
-        let k =
-            std::array::from_fn::<_, 3, _>(|i| ink[i] * tint * (1. - cover) + frosted[i] * cover);
-        [k[0], k[1], k[2], 1.]
-    };
-    let wood = color([0.45, 0.28, 0.155], shade);
-    let joint = color([0.19, 0.105, 0.060], 1.);
-    let bevel = color([0.58, 0.40, 0.235], shade);
-    let course = p.x.rem_euclid(12) as f32;
-    let along = (p.y + (p.x * 5).rem_euclid(4)).rem_euclid(4) as f32;
-    let strip = |out: &mut SurfaceMeshData, a: f32, d: f32, l: f32, r: f32, k: [f32; 4]| {
-        let pts = [
-            [w + u * a, base, n + v * l],
-            [w + u * a, base, n + v * r],
-            [w + u * d, base, n + v * r],
-            [w + u * d, base, n + v * l],
-        ];
-        let uv = pts.map(|q| {
-            [
-                course + (q[0] - w) / u,
-                crate::scenery_finish::TOWN_TIMBER_BASE + (along + (q[2] - n) / v) * 2.1,
-            ]
-        });
-        append_quad_colors(out, pts, [0., 1., 0.], uv, [k; 4]);
-    };
-    // One original LCD longitudinal plank per raw glyph, stagger end joints
-    // over four tiles. Inlaid seams and narrow lit bevels are coplanar.
-    strip(out, 0., 0.025, 0., 1., joint);
-    strip(out, 0.025, 0.065, 0., 1., bevel);
-    if along == 0. {
-        strip(out, 0.065, 0.975, 0., 0.028, joint);
-        strip(out, 0.065, 0.975, 0.028, 1., wood);
-    } else {
-        strip(out, 0.065, 0.975, 0., 1., wood);
+    timber_walk::Planks {
+        grain: timber_walk::Grain::NorthSouth,
+        wood: [0.45, 0.28, 0.155],
+        snow: if snow { 1. } else { 0. },
     }
-    strip(out, 0.975, 1., 0., 1., joint);
+    .append(out, b, base, p);
 }
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
