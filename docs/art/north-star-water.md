@@ -131,8 +131,12 @@ informed the horseshoe crest and broad overflow sheet. In Minneapolis the
 center of the lip turns upstream while the two wings meet dressed limestone
 from the city's landing model. The apron flattens into the existing pool
 above the first bridge. The [playable route](../../planning/minnesota/playable/minneapolis-falls.md)
-keeps its gate, Waterfall ascent and forced downstream travel. The current
-moves water and wakes without steering the player or changing a save.
+keeps the original [river travel rules](../../planning/minnesota/playable/mississippi.md).
+Approach from the receiving pool facing north. Ascent takes Waterfall and
+the Rising Badge. Descent follows the original forced current. The upper
+buoy line checks the Plain and Fog Badges separately from the climb.
+Visual flow moves water and wakes without steering the player or changing
+a save.
 
 The existing pairs of reach vectors carry both the channel width and the
 length of each descent. A sign distinguishes the mill profile and another
@@ -193,6 +197,16 @@ last wet point, idle work and upload hints.
   the road bridge. A lighting preview on the earlier mesh used the authored
   eight-row spillway length. Its crest looked like an unbroken white wire.
   The revised shader only catches light on the tops of passing folds.
+* With the new mesh, a disposable `--preview-canoe up --walk R` from
+  (33, 10) ended at (35, 10). Two moving frames and the released pose
+  showed the curved crest, fitted limestone and falling ribbons shifting
+  above the canoe. The return stroke from (35, 10) reached (33, 10).
+  On both crossings the road bridge obscured the waterline.
+* From (34, 5), `--preview-canoe down --walk D` carried the canoe over
+  the crest, through the whitewater and into the lower pool at (34, 10).
+  The blade was visible beside the falling sheet. Its individual wake
+  was hard to distinguish from the foam. This isolated descent provides
+  no evidence of the badge checks or the upstream climb.
 * From the west bank of `MnDevilsKettle` at (7, 12), both drops, the
   dividing rock and the dark pothole were visible in one frame. A straight
   shading boundary crossed the left chute where the steep triangles
