@@ -51,25 +51,29 @@ impl ModeledActors {
         let rider = self.instances.get(&VisualActorId::Player)?;
         let offset = rider.canoe.as_ref()?.glide?;
         let stroke = rider.person.canoe?;
-        let actor = frame.actors.iter().find(|actor| {
-            actor.id == VisualActorId::Player && new_bark_actors::is_canoe(actor)
-        })?;
+        let actor = frame
+            .actors
+            .iter()
+            .find(|actor| actor.id == VisualActorId::Player && new_bark_actors::is_canoe(actor))?;
         let size = new_bark_actors::character_scale(actor, frame.tile_size.y);
         let scale = size / frame.tile_size.x;
         // world_foot already subtracts the scrolling center and includes
         // grid_origin. Convert from centered Y-up pixels to map X/Z cells.
         let foot = rider.motion.last_world_foot + offset;
-        let center = (Vec2::new(foot.x, -foot.y) + frame.grid_size.as_vec2() * frame.tile_size * 0.5)
+        let center = (Vec2::new(foot.x, -foot.y)
+            + frame.grid_size.as_vec2() * frame.tile_size * 0.5)
             / frame.tile_size.x;
         let (sin, cos) = rider.motion.yaw.sin_cos();
         let forward = Vec2::new(sin, cos);
         let shaft_side = Vec2::new(cos, -sin);
         // Immersion includes heel and lift. Applying the full rider
         // rotation again would pull the waterline sideways on a turn.
-        let blade = stroke.immersion(MODEL_CLEARANCE / size).map(|(point, depth)| {
-            let at = center + (shaft_side * point.x + forward * point.z) * scale;
-            at.extend(depth)
-        });
+        let blade = stroke
+            .immersion(MODEL_CLEARANCE / size)
+            .map(|(point, depth)| {
+                let at = center + (shaft_side * point.x + forward * point.z) * scale;
+                at.extend(depth)
+            });
         Some(CanoeContact {
             center,
             forward,

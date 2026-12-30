@@ -1,6 +1,6 @@
 //! A short path between source ticks, and local momentum left by the blade.
 //! Positions are in the retained terrain's source cells (+X east, +Y south).
-use bevy::prelude::{Vec2, Vec3, Vec4, Vec3Swizzles};
+use bevy::prelude::{Vec2, Vec3, Vec3Swizzles, Vec4};
 use crystal_render_api::VisualWorldFrame;
 
 use super::{Field, SAMPLES};
@@ -26,7 +26,13 @@ impl CanoeContact {
     fn between(self, next: Self, t: f32) -> Self {
         let blade = match (self.blade, next.blade) {
             (Some(a), Some(b)) => Some(a.lerp(b, t)),
-            (a, b) => if t < 0.5 { a } else { b },
+            (a, b) => {
+                if t < 0.5 {
+                    a
+                } else {
+                    b
+                }
+            }
         };
         Self {
             center: self.center.lerp(next.center, t),
@@ -55,9 +61,14 @@ impl Track {
             return;
         };
         let jump = a.center.distance(b.center);
-        if !dt.is_finite() || dt <= 0. || dt > 0.18 || self.duration + dt > 0.45
-            || !jump.is_finite() || jump > (dt * 34. + 0.35).min(3.5)
-            || a.forward.dot(b.forward) < -0.25 || self.path.len() >= 64
+        if !dt.is_finite()
+            || dt <= 0.
+            || dt > 0.18
+            || self.duration + dt > 0.45
+            || !jump.is_finite()
+            || jump > (dt * 34. + 0.35).min(3.5)
+            || a.forward.dot(b.forward) < -0.25
+            || self.path.len() >= 64
         {
             self.clear();
             return;
@@ -91,13 +102,22 @@ impl Track {
     }
 
     fn sample(&self, t: f32) -> CanoeContact {
-        let i = self.path.partition_point(|(at, _)| *at < t).clamp(1, self.path.len() - 1);
+        let i = self
+            .path
+            .partition_point(|(at, _)| *at < t)
+            .clamp(1, self.path.len() - 1);
         let (start, a) = self.path[i - 1];
         let (end, b) = self.path[i];
         a.between(b, ((t - start) / (end - start)).clamp(0., 1.))
     }
 
-    pub(super) fn drive(&self, field: &mut Field, frame: &VisualWorldFrame, tick: usize, count: usize) {
+    pub(super) fn drive(
+        &self,
+        field: &mut Field,
+        frame: &VisualWorldFrame,
+        tick: usize,
+        count: usize,
+    ) {
         if self.path.len() < 2 {
             return;
         }
@@ -123,18 +143,32 @@ impl Track {
                 // A raised pressure face and the return flow down each
                 // shoulder. The narrower stern closes toward the keel.
                 for s in [-1., 1.] {
-                    field.push(bow + side * (s * 0.125), side * s - axis * 0.24, 0.50, load * 0.017);
-                    field.push(stern + side * (s * 0.105), -side * s - axis * 0.52, 0.47, load * 0.014);
+                    field.push(
+                        bow + side * (s * 0.125),
+                        side * s - axis * 0.24,
+                        0.50,
+                        load * 0.017,
+                    );
+                    field.push(
+                        stern + side * (s * 0.105),
+                        -side * s - axis * 0.52,
+                        0.47,
+                        load * 0.014,
+                    );
                 }
             }
         }
 
         // A catch and release may both fit between fixed steps.
-        let deepest = self.path.iter()
+        let deepest = self
+            .path
+            .iter()
             .filter(|(t, _)| *t > start && *t < end)
             .filter_map(|(_, pose)| pose.blade)
             .max_by(|a, b| a.z.total_cmp(&b.z));
-        let Some(blade) = b.blade.or(deepest).or(a.blade) else { return };
+        let Some(blade) = b.blade.or(deepest).or(a.blade) else {
+            return;
+        };
         if !field.wet_at(blade.xy()) {
             return;
         }
@@ -145,8 +179,9 @@ impl Track {
         let slip = (blade.xy() - from.xy()) / dt - current;
         let sweep = slip - travel / dt;
         let catch = a.blade.is_none();
-        let load = (sweep.length() * 0.13 + slip.length() * 0.045
-            + if catch { 0.7 } else { 0. }).min(1.) * depth.sqrt();
+        let load = (sweep.length() * 0.13 + slip.length() * 0.045 + if catch { 0.7 } else { 0. })
+            .min(1.)
+            * depth.sqrt();
         let push = (sweep + slip * 0.26 - b.forward * 2.8).normalize_or_zero();
         let stride = from.xy().distance(blade.xy());
         let samples = (stride / 0.32).ceil().clamp(1., 8.) as usize;
@@ -200,7 +235,9 @@ impl Wake {
 impl Field {
     fn wet_at(&self, point: Vec2) -> bool {
         let p = ((point - self.origin.as_vec2()) * SAMPLES as f32).floor();
-        p.min_element() >= 0. && p.x < self.width as f32 && p.y < self.height as f32
+        p.min_element() >= 0.
+            && p.x < self.width as f32
+            && p.y < self.height as f32
             && self.wet[p.y as usize * self.width + p.x as usize]
     }
 
@@ -227,7 +264,12 @@ impl Field {
             curl.center += curl.velocity;
             curl.arm = Vec2::from_angle(curl.turn).rotate(curl.arm);
             if self.wet_at(curl.center) {
-                self.push(curl.center + curl.arm, curl.arm.perp() * curl.turn, 0.38, curl.energy);
+                self.push(
+                    curl.center + curl.arm,
+                    curl.arm.perp() * curl.turn,
+                    0.38,
+                    curl.energy,
+                );
                 curl.velocity *= 0.84;
                 curl.energy *= 0.73;
             } else {

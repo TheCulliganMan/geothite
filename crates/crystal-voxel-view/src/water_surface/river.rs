@@ -15,18 +15,54 @@ use crate::minnesota;
 // woods each have six chunks. In particular, treating their Y axis as the
 // current sends water backwards through both hairpins.
 const UPPER: &[[i16; 2]] = &[
-    [0, 21], [3, 21], [7, 23], [16, 23], [22, 18], [37, 14], [43, 15], [51, 19],
-    [47, 26], [41, 28], [43, 34], [54, 35], [57, 43], [49, 48], [52, 55], [48, 59],
-    [39, 59], [32, 63], [13, 62], [11, 66], [0, 66],
+    [0, 21],
+    [3, 21],
+    [7, 23],
+    [16, 23],
+    [22, 18],
+    [37, 14],
+    [43, 15],
+    [51, 19],
+    [47, 26],
+    [41, 28],
+    [43, 34],
+    [54, 35],
+    [57, 43],
+    [49, 48],
+    [52, 55],
+    [48, 59],
+    [39, 59],
+    [32, 63],
+    [13, 62],
+    [11, 66],
+    [0, 66],
 ];
 const LOWER: &[[i16; 2]] = &[
-    [0, 37], [6, 36], [11, 33], [14, 29], [24, 28], [28, 25], [26, 19], [32, 16],
-    [39, 16], [45, 12], [50, 14], [51, 22], [56, 27], [54, 44], [46, 45], [44, 50],
-    [46, 58], [38, 61], [30, 60], [28, 55], [23, 55], [19, 60], [19, 68],
+    [0, 37],
+    [6, 36],
+    [11, 33],
+    [14, 29],
+    [24, 28],
+    [28, 25],
+    [26, 19],
+    [32, 16],
+    [39, 16],
+    [45, 12],
+    [50, 14],
+    [51, 22],
+    [56, 27],
+    [54, 44],
+    [46, 45],
+    [44, 50],
+    [46, 58],
+    [38, 61],
+    [30, 60],
+    [28, 55],
+    [23, 55],
+    [19, 60],
+    [19, 68],
 ];
-const CONFLUENCE: &[[i16; 2]] = &[
-    [0, 6], [17, 5], [34, 7], [43, 5], [54, 8], [70, 6], [71, 0],
-];
+const CONFLUENCE: &[[i16; 2]] = &[[0, 6], [17, 5], [34, 7], [43, 5], [54, 8], [70, 6], [71, 0]];
 
 fn tangent(point: Vec2, stroke: &[[i16; 2]]) -> Vec2 {
     // A local weighted mean turns continuously at each elbow. A hard closest
@@ -52,16 +88,33 @@ fn tangent(point: Vec2, stroke: &[[i16; 2]]) -> Vec2 {
 fn shore_current(map: &str, local: Vec2) -> Vec2 {
     let stroke: &[[i16; 2]] = match map {
         "MnR11C00R00" => &[
-            [38, 16], [38, 23], [42, 29], [42, 31], [38, 37], [38, 55],
-            [42, 60], [42, 62], [50, 62], [50, 74], [74, 74], [74, 82], [90, 82],
+            [38, 16],
+            [38, 23],
+            [42, 29],
+            [42, 31],
+            [38, 37],
+            [38, 55],
+            [42, 60],
+            [42, 62],
+            [50, 62],
+            [50, 74],
+            [74, 74],
+            [74, 82],
+            [90, 82],
         ],
         "MnR11C00R01" => &[[42, 28], [42, 54], [58, 54], [58, 58], [90, 58]],
-        "MnR11C00R02" if local.y < 34. => &[
-            [36, 0], [38, 8], [38, 22], [42, 22], [42, 30], [90, 30],
-        ],
+        "MnR11C00R02" if local.y < 34. => {
+            &[[36, 0], [38, 8], [38, 22], [42, 22], [42, 30], [90, 30]]
+        }
         "MnR11C00R02" => &[[48, 36], [50, 44], [50, 54], [78, 54]],
         "MnR11C00R03" if local.y < 45. => &[
-            [42, 0], [42, 16], [46, 20], [46, 30], [62, 30], [62, 38], [90, 38],
+            [42, 0],
+            [42, 16],
+            [46, 20],
+            [46, 30],
+            [62, 30],
+            [62, 38],
+            [90, 38],
         ],
         "MnR11C00R03" => &[[56, 56], [58, 64], [58, 82], [74, 82], [74, 86], [102, 86]],
         _ => return Vec2::ZERO,
@@ -79,9 +132,7 @@ fn direction(map: &str, local: Vec2) -> Vec2 {
         },
         // The narrow brook exits the level lake under the survey bridge.
         // Keep the broad basin and its fishing holes out of the current.
-        "MnLakeItasca" if (42.0..=72.0).contains(&local.y) => {
-            tangent(local, &[[46, 44], [46, 71]])
-        }
+        "MnLakeItasca" if (42.0..=72.0).contains(&local.y) => tangent(local, &[[46, 44], [46, 71]]),
         family @ ("MnMississippiUpstreamWoods" | "MnMississippiLowerWoods") => {
             // Both woods have 32 × 24 metatile charts, shortened at the foot.
             let origin = match &map.as_bytes()[family.len()..] {
@@ -90,7 +141,11 @@ fn direction(map: &str, local: Vec2) -> Vec2 {
                 }
                 _ => return Vec2::ZERO,
             };
-            let stroke = if family == "MnMississippiUpstreamWoods" { UPPER } else { LOWER };
+            let stroke = if family == "MnMississippiUpstreamWoods" {
+                UPPER
+            } else {
+                LOWER
+            };
             tangent(p + origin, stroke)
         }
         "MnMississippiConfluence" => {
@@ -150,9 +205,18 @@ impl CurrentPatch {
         let angle = first.to_angle();
         let corner = |delta| {
             let next = direction(map, point + delta);
-            if next == Vec2::ZERO { angle } else { angle + first.angle_to(next) }
+            if next == Vec2::ZERO {
+                angle
+            } else {
+                angle + first.angle_to(next)
+            }
         };
-        Some(Self([angle, corner(Vec2::X), corner(Vec2::Y), corner(Vec2::ONE)]))
+        Some(Self([
+            angle,
+            corner(Vec2::X),
+            corner(Vec2::Y),
+            corner(Vec2::ONE),
+        ]))
     }
 
     /// Pool R is 128..254 for 127 headings, 255 for still water. GBA retain
@@ -179,8 +243,7 @@ pub(super) fn under_bridge(frame: &VisualWorldFrame, tile: &VisualTile) -> bool 
     let cell = UVec2::new(tile.column, tile.row);
     let (map, origin) = chart(frame, cell);
     let [x, y] = (frame.grid_origin + cell.as_ivec2() - origin).to_array();
-    if x.rem_euclid(4) != i32::from(s.subtile_column)
-        || y.rem_euclid(4) != i32::from(s.subtile_row)
+    if x.rem_euclid(4) != i32::from(s.subtile_column) || y.rem_euclid(4) != i32::from(s.subtile_row)
     {
         return false;
     }
@@ -194,7 +257,13 @@ pub(super) fn under_bridge(frame: &VisualWorldFrame, tile: &VisualTile) -> bool 
                 && s.tile_index == if matches!(x - left, 0 | 11) { 0x4a } else { 6 }
         }
         ("MnMinneapolis", _, 64..=71, 24..=35 | 68..=79 | 108..=119) => {
-            let row = if y < 36 { y - 24 } else if y < 80 { y - 68 } else { y - 108 };
+            let row = if y < 36 {
+                y - 24
+            } else if y < 80 {
+                y - 68
+            } else {
+                y - 108
+            };
             let course = row as usize / 4;
             (bank == "mn_minneapolis_city" && block == 0x9a + course as u16)
                 || (matches!(bank, "johto_modern" | "johto" | "kanto")

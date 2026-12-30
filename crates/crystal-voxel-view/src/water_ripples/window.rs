@@ -33,7 +33,11 @@ impl Window {
     }
 
     pub(super) fn wet_mask(self, known: &[bool], shore: &Image) -> Vec<bool> {
-        self.mask(known, shore.width() as usize, shore.data.as_deref().expect("validated shore"))
+        self.mask(
+            known,
+            shore.width() as usize,
+            shore.data.as_deref().expect("validated shore"),
+        )
     }
 
     pub(super) fn mask(self, known: &[bool], stride: usize, pixels: &[u8]) -> Vec<bool> {
@@ -58,37 +62,49 @@ impl Window {
         wet
     }
 
-    pub(super) fn include(self, patch: &mut TileEdits) {
-        // An 8x8 upload tile covers two by two source cells. Odd image
-        // extents already fall back to the streamer's full comparison.
-        let end = (self.offset + self.extent + UVec2::ONE) / 2;
-        for y in self.offset.y / 2..end.y {
-            for x in self.offset.x / 2..end.x {
-                patch.include(x, y);
-            }
-        }
-    }
-
-    pub(super) fn write(self, shore: &mut Image, field: Option<&Field>) {
-        let _publish = crate::loading_trace::span("water.ripples.publish", || {
-            serde_json::json!({"cells":self.extent.to_array()})
-        });
+    // Only mark 8x8 upload tiles whose encoded heights actually changed.
+    // A small blade wake seldom touches more than a few of them.
+    pub(super) fn write(
+        self,
+        shore: &mut Image,
+        field: Option<&Field>,
+        mut patch: Option<&mut TileEdits>,
+    ) {
+        let _publish = crate::loading_trace::span(
+            "water.ripples.publish",
+            || serde_json::json!({"cells":self.extent.to_array()}),
+        );
         let stride = shore.width() as usize;
-        let pixels = shore.data.as_mut().expect("registered shore").as_chunks_mut::<4>().0;
-        let encode = |height: f32| ((height / HEIGHT_RANGE + 0.5) * 255.).round() as u8;
+        let pixels = shore
+            .data
+            .as_mut()
+            .expect("registered shore")
+            .as_chunks_mut::<4>()
+            .0;
+        // An exactly level sample encodes as 128. Center the quantization
+        // bin there so a vanishingly small negative wave also rounds to rest.
+        let encode = |h: f32| (128. + h * (255. / HEIGHT_RANGE)).round() as u8;
         let width = self.extent.x as usize * SAMPLES;
+        let offset = self.offset * SAMPLES as u32;
         for y in 0..self.extent.y as usize * SAMPLES {
-            let start = (y + self.offset.y as usize * SAMPLES) * stride + self.offset.x as usize * SAMPLES;
-            let row = &mut pixels[start..start + width];
-            if let Some(field) = field {
-                for (x, pixel) in row.iter_mut().enumerate() {
+            let row = y + offset.y as usize;
+            let start = row * stride + offset.x as usize;
+            let mut marked = None;
+            for (x, pixel) in pixels[start..start + width].iter_mut().enumerate() {
+                let next = field.map_or([128; 2], |field| {
                     let i = y * width + x;
-                    pixel[2] = encode(field.heights[i]);
-                    pixel[3] = encode(field.previous[i]);
+                    [encode(field.heights[i]), encode(field.previous[i])]
+                });
+                if pixel[2..] == next {
+                    continue;
                 }
-            } else {
-                for pixel in row {
-                    pixel[2..].fill(128);
+                pixel[2..].copy_from_slice(&next);
+                let col = (offset.x + x as u32) / 8;
+                if marked != Some(col)
+                    && let Some(edits) = patch.as_deref_mut()
+                {
+                    edits.include(col, row as u32 / 8);
+                    marked = Some(col);
                 }
             }
         }

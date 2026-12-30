@@ -77,8 +77,8 @@ impl WaterRipples {
     /// XY anchor waves across connected chart changes. ZW bound height samples.
     pub(super) fn chart(&self) -> Vec4 {
         self.field.as_ref().map_or(Vec4::ZERO, |f| {
-            let center = f.origin.as_vec2() + Vec2::new(f.width as f32, f.height as f32)
-                * (0.5 / SAMPLES as f32);
+            let center = f.origin.as_vec2()
+                + Vec2::new(f.width as f32, f.height as f32) * (0.5 / SAMPLES as f32);
             Vec4::new(f.chart.x, f.chart.y, center.x, center.y)
         })
     }
@@ -95,24 +95,27 @@ impl WaterRipples {
         let Some(shore) = images.get(id) else {
             return false;
         };
-        let old = self.field.as_ref().filter(|_| self.shore == Some(id))
+        let old = self
+            .field
+            .as_ref()
+            .filter(|_| self.shore == Some(id))
             .map(|f| Window::of(frame, f));
         let Some((window, retained)) = self.prepare(frame, shore, Some(id), contact) else {
             return false;
         };
         let publish = self.advance(frame, contact, steps);
         let field = self.field.as_ref().expect("prepared ripple field");
-        if !publish && (retained || (old.is_none() && field.active == 0 && frame.map_id.starts_with("Mn"))) {
+        if !publish
+            && (retained || (old.is_none() && field.active == 0 && frame.map_id.starts_with("Mn")))
+        {
             return true;
         }
         let mut shore = images.get_mut(id).expect("validated shore asset");
         let mut patch = TileEdits::new(id, frame.grid_size / 2);
         if !retained && let Some(old) = old {
-            old.write(&mut shore, None);
-            old.include(&mut patch);
+            old.write(&mut shore, None, Some(&mut patch));
         }
-        window.write(&mut shore, Some(field));
-        window.include(&mut patch);
+        window.write(&mut shore, Some(field), Some(&mut patch));
         self.patch = Some(patch);
         true
     }
@@ -144,8 +147,15 @@ impl WaterRipples {
             return None;
         }
         let same = id.is_some() && id == self.shore;
-        let focus = self.track.center().or_else(|| (contact.w > 0.).then_some(contact.xy()));
-        let old = self.field.as_ref().filter(|_| same).map(|f| Window::of(frame, f));
+        let focus = self
+            .track
+            .center()
+            .or_else(|| (contact.w > 0.).then_some(contact.xy()));
+        let old = self
+            .field
+            .as_ref()
+            .filter(|_| same)
+            .map(|f| Window::of(frame, f));
         let window = Window::around(frame, focus, old);
         if old == Some(window) {
             return Some((window, true));
@@ -174,7 +184,13 @@ impl WaterRipples {
         };
         let size = window.extent * SAMPLES as u32;
         let old = self.field.take();
-        self.field = Some(Field::new(&basis, size.x as usize, size.y as usize, wet, old.as_ref()));
+        self.field = Some(Field::new(
+            &basis,
+            size.x as usize,
+            size.y as usize,
+            wet,
+            old.as_ref(),
+        ));
         Some((window, false))
     }
 
@@ -190,7 +206,7 @@ impl WaterRipples {
             return false;
         };
         self.advance(frame, contact, steps);
-        window.write(shore, self.field.as_ref());
+        window.write(shore, self.field.as_ref(), None);
         true
     }
 
@@ -404,7 +420,6 @@ impl Field {
         std::mem::swap(&mut self.heights, &mut self.scratch);
     }
 }
-
 
 /// A dry neighbor reflects the current sample; an outer edge clamps to it.
 fn wet_stencil(width: usize, height: usize, wet: &[bool]) -> Vec<WetSample> {
