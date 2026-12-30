@@ -1447,6 +1447,10 @@ pub(in crate::mesh) fn finish(
                                 &mut mesh.solid, &mesh.footing_heights, course, grid, i, dx, snow,
                             );
                         }
+                    } else if map == "MnDevilsKettle"
+                        && matches!((wet_cell.x, cell.x), (16, 15) | (35, 36))
+                    {
+                        plunge_basin::append(&mut mesh.solid, &edge, wet_cell, grid, origin, snow);
                     } else {
                         riffle(&mut mesh.solid, &edge, cell, grid, origin, snow);
                     }

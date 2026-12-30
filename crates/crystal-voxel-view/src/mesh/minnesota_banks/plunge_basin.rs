@@ -1,4 +1,4 @@
-//! Scour and talus below the split falls. The path skirts both banks.
+//! Scour and talus along the split falls. The path skirts both banks.
 //! The low south wall sheds larger slabs than the two walking edges.
 
 use bevy::math::{IVec2, Vec3};
@@ -33,17 +33,30 @@ pub(super) fn append(
     let wall = edge.out.z < 0.;
     let x = wet.x as f32 + 0.5;
     let z = wet.y as f32 + 0.5;
-    // Two fans, one steep and one broad, curve around the south corners.
-    // Ease the west bank back at the mouth of the deep kettle itself.
+    // The contact at z=20 continues up the outside of each chute. Their
+    // staggered joints follow the tangent of the water, including the lip.
+    let chute = wet.y < 20;
     let fan = |dx: f32, dz: f32| (1. - dx * dx - dz * dz).clamp(0., 1.);
     let west = fan((x - 16.) * 0.17, (z - 36.) * 0.26);
     let east = fan((36. - x) * 0.31, (z - 36.) * 0.157);
     let toe = west.max(east);
+    // Leave open water at the west boil and a low patch for the trail
+    // opposite it. Let the two fans run into the corners from both sides.
+    let shoulder = if wall {
+        0.22 + 0.57 * fan((x - 24.) * 0.27, 0.)
+    } else if wet.x == 16 {
+        fan((z - 20.) * 0.29, 0.)
+            .max(0.79 * fan((z - 13.5) * 0.46, 0.))
+            .max(0.7 * fan((z - 29.) * 0.42, 0.))
+    } else {
+        fan((z - 21.5) * 0.24, 0.)
+            .max(0.98 * fan((z - 15.) * 0.42, 0.))
+            .max(0.59 * fan((z - 27.5) * 0.61, 0.))
+    };
     let outcrop = meadow_noise(0.27 * x - 0.18 * z, 0.36 * z + 33.) + 0.5;
     let flake = meadow_noise(x * 1.46 + 31., z * 1.12) + 0.5;
     let grain = meadow_noise(x - 0.61 * z, 0.85 * z + 0.31 * x) + 0.5;
-    let arch = if wall { 0.31 } else { 0.02 };
-    let mass = (toe * 0.9 + arch + 0.79 * outcrop + 0.34 * flake - 0.41).clamp(0., 1.);
+    let mass = (toe * 0.92 + shoulder * 0.9 + 0.71 * outcrop + 0.54 * flake - 0.52).clamp(0., 1.);
     if mass < 0.11 {
         return;
     }
@@ -56,19 +69,20 @@ pub(super) fn append(
     } else {
         basalt.lerp(lichen, 0.24 * flake) * 1.23
     };
-    let reach = 0.19 + 0.49 * mass + 0.29 * toe;
-    let height = if wall {
-        0.16 + mass * (0.39 + 0.65 * flake)
+    // Both the trail and swim centers are one cell from the joint. Only
+    // the dry side of the unwalkable south wall can take a deeper footing.
+    let reach = 0.16 + 0.62 * mass + 0.19 * toe;
+    let (setback, height) = if wall {
+        (0.5, 0.21 + mass * (0.51 + 0.92 * flake))
+    } else if chute {
+        (0.39, 0.15 + mass * (0.56 + 0.46 * grain))
     } else {
-        0.073 + mass * (0.15 + 0.24 * grain)
+        (0.19 + 0.14 * mass, 0.12 + mass * (0.26 + 0.39 * grain))
     };
-    // Turn the joint faces across one another. Sink the tall stones
-    // into the wall. The low ones end just shy of the first swim center.
-    let setback = if wall { 0.23 } else { 0.015 };
     edge.stone(
         mesh,
         [(flake - 0.5) * 0.76, 0.39 * reach - setback],
-        [0.31 + 0.69 * mass, 0.61 * reach + setback],
+        [0.27 + 0.88 * mass, 0.61 * reach + setback],
         height,
         grain,
         [basalt, crown],

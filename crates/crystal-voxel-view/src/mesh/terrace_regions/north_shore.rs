@@ -277,6 +277,17 @@ impl River {
     fn bank_height(&self, x: f32, z: f32, water: f32) -> f32 {
         let [west, east] = self.pool.map(|v| v as f32);
         let mut distance = (x - x.clamp(west, east)).abs();
+        if let [fall] = self.drops
+            && fall.channels.len() > 1
+        {
+            // At the Kettle the trails descend from the springs to the
+            // plunge pool. Above the impact they are below the lip, then
+            // briefly above the foam. Keep both chutes and the spur fixed.
+            let head = self.approach[1] as f32;
+            let run = 1. - ease(head, self.pool_start() as f32, z);
+            let trail = fall.height * 0.84 * run;
+            return water + (trail - water) * ease(0., 2.5, distance);
+        }
         // The broad headwater narrows over the rock face. A middle
         // pool between two drops stays level across its full width.
         if let [fall] = self.drops

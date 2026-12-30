@@ -168,7 +168,8 @@ pub(in crate::mesh) fn light(
     frame: &VisualWorldFrame,
     grid: &GridGeometry,
 ) {
-    if !frame.source_regions.iter().any(|r| beach(&r.map_id)) && !beach(&frame.map_id) {
+    let graded_bank = |map: &str| map == "MnDevilsKettle" || beach(map);
+    if !frame.source_regions.iter().any(|r| graded_bank(&r.map_id)) && !graded_bank(&frame.map_id) {
         return;
     }
     let Some(datum) = frame.terrace_datum.as_deref() else { return };
@@ -196,7 +197,7 @@ pub(in crate::mesh) fn light(
         }
         let map = frame.scenery_map_at(coord.x, coord.y);
         let local = frame.scenery_grid_origin_at(coord.x, coord.y) + coord.as_ivec2();
-        let river = minnesota::chunk(map) == Some("MnR11")
+        let river = (minnesota::chunk(map) == Some("MnR11") || map == "MnDevilsKettle")
             && super::north_shore::flowing(map, local);
         if !river && ((sod && !beach_lawn(map)) || !graded(map, local)) {
             continue;
@@ -214,10 +215,9 @@ pub(in crate::mesh) fn light(
         // A shared normal keeps the light continuous even at that crossing.
         if n.y > 0.18 && grade.dot(n) > 0.12 {
             surface.normals[i] = grade.to_array();
-            if river && sod && grade.y < 0.95 {
-                // A forest drawing beside the rapids can climb almost
-                // vertically up the rock. Mottle only the sloping, wet
-                // part of that turf into the blue-grey of the basalt.
+            if river && (sod || sand) && grade.y < 0.95 {
+                // Turf and dirt trails both run to the lip. Expose damp
+                // basalt only where the bank steepens beside the rapids.
                 let point = local.as_vec2() + cell.fract();
                 let wet = super::north_shore::exposure(map, point.to_array());
                 if wet > 0. {
