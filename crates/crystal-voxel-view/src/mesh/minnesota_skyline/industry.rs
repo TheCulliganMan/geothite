@@ -97,54 +97,6 @@ impl Roof<'_> {
         }
     }
 
-    pub(super) fn foundry(&mut self) {
-        for (x, h) in [(-3.88, 3.44), (-2.33, 4.26)] {
-            self.course(x, [-0.48, 0.71], [h, 0.44], VERMILION);
-            for y in [0.86, 2.03, h - 0.63] {
-                let r = 0.78 - 0.27 * y / h;
-                self.course(x, [y, r], [y + 0.13, r], IRON);
-            }
-            self.course(x, [h - 0.16, 0.55], [h + 0.13, 0.55], CREAM);
-            self.course(x, [h + 0.13, 0.55], [h + 0.13, 0.4], IRON);
-            self.course(x, [h + 0.13, 0.4], [h - 0.27, 0.4], IRON);
-            self.block([x, h - 0.32, 0.], [0.82, 0.14, 0.82], IRON);
-        }
-        for x in [0., 2.16, 4.32] {
-            // Sawtooth monitors: sloping slate on one face and a clerestory
-            // on the other. A solid row of brick ties them to the mill roof.
-            self.block([x, 0.09, 0.], [2.16, 0.89, 2.07], VERMILION);
-            self.block([x, 0.67, 0.], [2.13, 0.34, 1.98], LAMP);
-            self.block([x + 0.94, 1.1, 0.], [0.19, 1.11, 1.97], CREAM);
-            self.face(
-                [
-                    Vec3::new(x - 1.07, 0.79, 1.07),
-                    Vec3::new(x + 1.06, 1.69, 1.07),
-                    Vec3::new(x + 1.06, 1.69, -1.07),
-                    Vec3::new(x - 1.07, 0.79, -1.07),
-                ],
-                IRON,
-            );
-            for z in [-1., 1.] {
-                let mut pane = [
-                    Vec3::new(x - 0.99, 0.75, z),
-                    Vec3::new(x + 0.96, 0.75, z),
-                    Vec3::new(x + 0.96, 1.62, z),
-                    Vec3::new(x - 0.99, 0.82, z),
-                ];
-                if z < 0. {
-                    pane.reverse();
-                }
-                self.face(pane, COPPER);
-                self.beam(
-                    Vec3::new(x - 1.05, 0.79, z),
-                    Vec3::new(x + 1.07, 1.69, z),
-                    0.12,
-                    IRON,
-                );
-            }
-        }
-    }
-
     pub(super) fn ore_crane(&mut self) {
         self.course(-1.43, [-0.48, 1.07], [0.89, 0.85], IRON);
         self.block([-1.43, 0.9, 0.], [3.72, 0.41, 2.21], BRASS);

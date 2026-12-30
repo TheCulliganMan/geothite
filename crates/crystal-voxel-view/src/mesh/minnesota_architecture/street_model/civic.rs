@@ -6,6 +6,25 @@ use super::{Facade, Front, Style};
 use crate::model_storage::include_model;
 use crate::regional_mesh::residents;
 
+static FOUNDRY: Front = Front::new(
+    include_model!("models/northstar_furnishings/lineshaft.glb"),
+    [160., 128.],
+)
+.water_driven([80., 68.])
+.heated(&[[18.471, 91.328, 102.897], [142.493, 107.124, 102.897]]);
+
+static STUDIO: Front = Front::new(
+    include_model!("models/northstar_furnishings/palettehouse.glb"),
+    [96., 64.],
+);
+
+static MACHINE_SHOP: Front = Front::new(
+    include_model!("models/northstar_furnishings/pencilgear.glb"),
+    [96., 64.],
+)
+.water_driven([40., 42.])
+.heated(&[[84.287, 46.491, 59.744]]);
+
 static RETURNS: Front = Front::new(
     include_model!("models/northstar_furnishings/lostparcel.glb"),
     [96., 64.],
@@ -178,6 +197,9 @@ pub(super) fn select(town: &str, door: [i32; 2], site: Facade) -> Option<&'stati
         ("MnGrandRapids", [21, 23], (Style::Mill, 12, 8, 4, 2)) => Some(&DEPOT),
         ("MnMankato", [10, 11], (Style::Gym, 12, 8, 4, 4)) => Some(&ARENA),
         ("MnMankato", [32, 11], (Style::Gym, 12, 8, 4, 4)) => Some(&CAMPUS_HALL),
+        ("MnMinneapolis", [10, 21], (Style::Mill, 20, 16, 4, 8)) => Some(&FOUNDRY),
+        ("MnMinneapolis", [19, 21], (Style::Mill, 12, 8, 4, 6)) => Some(&STUDIO),
+        ("MnMinneapolis", [24, 17], (Style::Mill, 12, 8, 4, 4)) => Some(&MACHINE_SHOP),
         ("MnMinneapolis", [15, 3], (Style::Mill, 12, 8, 4, 6)) => Some(&RETURNS),
         ("MnMinneapolis", [47, 3], (Style::Mill, 12, 8, 4, 6)) => Some(&SUPPER),
         ("MnMinneapolis", [51, 3], (Style::Mill, 20, 8, 4, 2)) => Some(&PLAYER),

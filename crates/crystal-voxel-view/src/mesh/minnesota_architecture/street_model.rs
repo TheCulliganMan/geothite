@@ -370,13 +370,11 @@ pub(super) fn append(
     let rect = [site.left, site.top, site.width, site.height];
     if let Some(lot) = canal {
         lot.front.fire(mesh, anchor, scale, Vec2::new(x, z), snow);
-    } else if let Some(model) = civic {
-        model.fire(mesh, anchor, scale, Vec2::new(x, z), snow);
-    } else if let Some(model) = home {
+    } else if let Some(model) = civic.or(home) {
         model.fire(mesh, anchor, scale, Vec2::new(x, z), snow);
         if matches!(town, "MnMinneapolis" | "MnStPaul") && site.width >= 8 {
             crate::mesh::atlas_houses::shop_floor(mesh, grid, rect, site.door + 1, snow);
-        } else {
+        } else if home.is_some() {
             crate::mesh::atlas_houses::cabin_lawn(mesh, grid, rect, (town, door, site.door + 1), snow);
         }
     }

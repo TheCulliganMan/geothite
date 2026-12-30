@@ -30,7 +30,6 @@ pub(super) fn append(
         ("MnStPaul", [8, 7]) => roof.union_depot(),
         ("MnStPaul", [18, 9]) => roof.conservatory(),
         ("MnMinneapolis", [22, 9]) => roof.silos(),
-        ("MnMinneapolis", [10, 21]) => roof.foundry(),
         ("MnMinneapolis", [25, 55]) => roof.conservatory(),
         ("MnWinona", [11, 5]) => roof.semaphore(),
         ("MnRochester", [23, 9]) => roof.fossil(),
@@ -81,7 +80,6 @@ mod tests {
         let unit = 8.;
         for (owner, door, half) in [
             ("MnStPaul", [8, 7], 14.),
-            ("MnMinneapolis", [10, 21], 10.),
             ("MnMinneapolis", [25, 55], 8.),
             ("MnStCloud", [8, 27], 6.),
             ("MnStCloud", [37, 5], 4.),
