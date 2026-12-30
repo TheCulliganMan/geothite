@@ -2295,6 +2295,23 @@ impl GameDataSet {
         Ok(outcome)
     }
 
+    fn wild_ball_context(
+        &self,
+        state: &GameState,
+        ball_id: &str,
+        battle_type: &str,
+        map_name: &str,
+        enemy: &Pokemon,
+    ) -> CaptureAttemptContext {
+        let mut context = CaptureAttemptContext::wild(ball_id);
+        context.battle_type = battle_type.into();
+        let environment = self.map_environment(map_name).ok();
+        context.conditions = crystal_core::battle::capture::CaptureConditions::at_throw(
+            state, enemy, environment,
+        );
+        context
+    }
+
     fn throw_ball_at_active_battle_with_divider_inner<S>(
         &self,
         state: &mut GameState,
@@ -2316,15 +2333,17 @@ impl GameDataSet {
             BattleMemory::Wild {
                 battle_type,
                 enemy_pokemon,
+                map_name,
                 ..
             }
             | BattleMemory::StaticWild {
                 battle_type,
                 enemy_pokemon,
+                origin_map_name: map_name,
                 ..
             } => {
-                let mut context = CaptureAttemptContext::wild(ball_id);
-                context.battle_type = battle_type.clone();
+                let context =
+                    self.wild_ball_context(state, ball_id, battle_type, map_name, enemy_pokemon);
                 (enemy_pokemon.clone(), context)
             }
             BattleMemory::Trainer {
@@ -2991,16 +3010,19 @@ impl GameDataSet {
                 battle_type,
                 enemy_pokemon,
                 enemy_party,
+                map_name,
                 ..
             }
             | BattleMemory::StaticWild {
                 battle_type,
                 enemy_pokemon,
                 enemy_party,
+                origin_map_name: map_name,
                 ..
             } => {
-                let mut context = CaptureAttemptContext::wild(ball_id);
-                context.battle_type = battle_type.clone();
+                let context = self.wild_ball_context(
+                    &staged_state, ball_id, battle_type, map_name, enemy_pokemon,
+                );
                 (enemy_pokemon.clone(), enemy_party.clone(), context)
             }
             BattleMemory::Trainer {

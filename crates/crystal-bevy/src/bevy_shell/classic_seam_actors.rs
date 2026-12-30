@@ -1,4 +1,4 @@
-//! Supplemental 2D scenery for stationary trainers across a real map seam.
+//! Supplemental 2D scenery for stationary trainers and trees across a real map seam.
 //! The original map still owns every gameplay object, sight check and script.
 
 use bevy::prelude::{Assets, ChildOf, Commands, Component, Entity, Image, Sprite, Transform};
@@ -93,16 +93,21 @@ pub(super) fn spawn(
             let Some(id) = object.object_identifier.as_ref() else {
                 continue;
             };
-            if !stationary_trainer(
-                &object.object_type,
-                &object.spritemovedata,
-                object.move_range_x == 0 && object.move_range_y == 0,
-                (object.hram_x, object.hram_y),
-                snapshot
-                    .progression
-                    .active_event_flags
-                    .contains(&object.event_flag),
-            ) || snapshot.visible_object_runtime_tiles.contains_key(id)
+            let berry = object.sprite == "SPRITE_FRUIT_TREE" && object.script.starts_with("MnPick_");
+            if snapshot.visible_object_runtime_tiles.contains_key(id) {
+                continue;
+            }
+            if !berry
+                && !stationary_trainer(
+                    &object.object_type,
+                    &object.spritemovedata,
+                    object.move_range_x == 0 && object.move_range_y == 0,
+                    (object.hram_x, object.hram_y),
+                    snapshot
+                        .progression
+                        .active_event_flags
+                        .contains(&object.event_flag),
+                )
             {
                 continue;
             }
@@ -152,11 +157,13 @@ pub(super) fn spawn(
                 art,
                 &runtime.asset_root,
                 &sprite_id,
-                northstar_field::Look::for_actor(
+                northstar_field::Look::in_world(
                     design,
                     object,
                     &source.map.map_name,
-                    &snapshot.trainer,
+                    snapshot,
+                    super::outdoor_weather_policy::Ground::at(&source.map.map_name, &state.time)
+                        == super::outdoor_weather_policy::Ground::Snow,
                 ),
                 palette,
                 &source.art_key.time_of_day,

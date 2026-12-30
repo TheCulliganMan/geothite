@@ -1,3 +1,5 @@
+mod specialty;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
@@ -13,6 +15,7 @@ use crate::models::{
 use crate::random::Random;
 use crate::random::{BattleRandomSource, CrystalRandom, DividerSource};
 use crate::state::{BattleMemory, GameState};
+pub use specialty::{CaptureConditions, SPECIALTY_BALLS, SpecialtyBall};
 
 /// Opt-in static encounter mode that records capture without blocking escape.
 ///
@@ -254,6 +257,7 @@ pub struct CaptureAttemptContext {
     pub ball_id: String,
     pub battle_type: String,
     pub trainer_battle: bool,
+    pub conditions: CaptureConditions,
     #[serde(deserialize_with = "required_nullable_string")]
     pub player_gender: Option<String>,
     #[serde(deserialize_with = "required_nullable_string")]
@@ -271,6 +275,8 @@ impl<'de> Deserialize<'de> for CaptureAttemptContext {
             ball_id: String,
             battle_type: String,
             trainer_battle: bool,
+            #[serde(default)]
+            conditions: CaptureConditions,
             #[serde(deserialize_with = "required_nullable_string")]
             player_gender: Option<String>,
             #[serde(deserialize_with = "required_nullable_string")]
@@ -282,6 +288,7 @@ impl<'de> Deserialize<'de> for CaptureAttemptContext {
             ball_id: raw.ball_id,
             battle_type: raw.battle_type,
             trainer_battle: raw.trainer_battle,
+            conditions: raw.conditions,
             player_gender: raw.player_gender,
             enemy_gender: raw.enemy_gender,
         };
@@ -328,6 +335,7 @@ impl CaptureAttemptContext {
             ball_id: ball_id.into(),
             battle_type: "BATTLETYPE_NORMAL".to_string(),
             trainer_battle: false,
+            conditions: CaptureConditions::default(),
             player_gender: None,
             enemy_gender: None,
         }
@@ -1278,7 +1286,7 @@ pub(crate) fn apply_ball_multiplier_with_base_rate(
         && (rule.multiplier_numerator != rule.multiplier_denominator
             || rule.multiplier_denominator == 0)
     {
-        rate = apply_rule_multiplier(ball_id, rate, rule)?;
+        rate = apply_rule_multiplier(ball_id, rate, rule, enemy, context)?;
     }
 
     if rule.skip_hp_calc {
@@ -1291,6 +1299,8 @@ fn apply_rule_multiplier(
     ball_id: &str,
     rate: u8,
     rule: &CaptureBallRule,
+    enemy: &Pokemon,
+    context: &CaptureAttemptContext,
 ) -> Result<u8, CaptureError> {
     if rule.multiplier_denominator == 0 {
         return Err(CaptureError::InvalidBallRule {
@@ -1298,9 +1308,10 @@ fn apply_rule_multiplier(
             message: "multiplier denominator must be nonzero".to_string(),
         });
     }
-    let multiplied = u32::from(rate) * u32::from(rule.multiplier_numerator);
+    let (numerator, denominator) = specialty::multiplier(ball_id, rule, enemy, context);
+    let multiplied = u32::from(rate) * u32::from(numerator);
     Ok(clamp_catch_rate(
-        (multiplied / u32::from(rule.multiplier_denominator)) as i32,
+        (multiplied / u32::from(denominator)) as i32,
         0,
     ))
 }
@@ -1702,6 +1713,60 @@ mod tests {
                 assert!(!result.skip_hp_calc);
             }
         }
+    }
+
+    #[test]
+    fn specialty_bonuses_depend_on_the_actual_encounter() {
+        let player = pokemon("LEAD", 45, 5, 20, 20);
+        let mut enemy = pokemon("TARGET", 40, 5, 20, 20);
+        enemy.species.type1 = pokemon_type("NORMAL");
+        enemy.species.type2 = pokemon_type("NORMAL");
+        let mut rules = capture_rules();
+        for ball in SPECIALTY_BALLS {
+            let (n, d) = ball.max_bonus;
+            rules.ball_rules.insert(ball.id.to_owned(), ball_rule(n, d));
+        }
+        let rate = |ball: &str, target: &Pokemon, conditions, battle_type: &str| {
+            let mut context = CaptureAttemptContext::wild(ball);
+            context.conditions = conditions;
+            context.battle_type = battle_type.into();
+            let result = apply_ball_multiplier(ball, &player, target, &context, &rules)
+                .expect("registered specialty ball");
+            assert!(!result.skip_hp_calc);
+            result.rate
+        };
+        let normal = "BATTLETYPE_NORMAL";
+        let plain = CaptureConditions::default();
+        for (elapsed, quick, timer) in [
+            (0, 200, 40),
+            (1, 40, 52),
+            (9, 40, 148),
+            (10, 40, 160),
+            (u32::MAX, 40, 160),
+        ] {
+            let when = CaptureConditions { elapsed, ..plain };
+            assert_eq!(rate("QUICK_BALL", &enemy, when, normal), quick);
+            assert_eq!(rate("TIMER_BALL", &enemy, when, normal), timer);
+        }
+        let active = CaptureConditions {
+            caught_before: true,
+            dark: true,
+            surfing: true,
+            ..plain
+        };
+        for (ball, bonus) in [("DIVE_BALL", 140), ("DUSK_BALL", 120), ("REPEAT_BALL", 140)] {
+            assert_eq!(rate(ball, &enemy, plain, normal), 40);
+            assert_eq!(rate(ball, &enemy, active, normal), bonus);
+        }
+        assert_eq!(rate("DIVE_BALL", &enemy, plain, "BATTLETYPE_FISH"), 140);
+        assert_eq!(rate("NET_BALL", &enemy, active, normal), 40);
+        enemy.species.type2 = pokemon_type("BUG");
+        assert_eq!(rate("NET_BALL", &enemy, plain, normal), 140);
+        enemy.species.type1 = pokemon_type("WATER");
+        assert_eq!(rate("NET_BALL", &enemy, plain, normal), 140);
+        assert_eq!(rate("DREAM_BALL", &enemy, plain, normal), 40);
+        enemy.status = Some("SLEEP".into());
+        assert_eq!(rate("DREAM_BALL", &enemy, plain, normal), 160);
     }
 
     #[test]
@@ -3219,6 +3284,7 @@ mod tests {
             ball_id: "POKE_BALL".to_string(),
             battle_type: "BATTLETYPE NORMAL".to_string(),
             trainer_battle: false,
+            conditions: CaptureConditions::default(),
             player_gender: None,
             enemy_gender: None,
         };

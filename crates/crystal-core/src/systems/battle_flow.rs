@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::battle::capture::{
-    CaptureAttemptContext, CaptureOutcome, CaptureRules, CaptureUseError, CaptureWobbleProbability,
-    StoredCapture, complete_active_wild_capture_result, throw_ball_from_bag,
+    CaptureAttemptContext, CaptureConditions, CaptureOutcome, CaptureRules, CaptureUseError,
+    CaptureWobbleProbability, StoredCapture, complete_active_wild_capture_result, throw_ball_from_bag,
 };
 use crate::battle::damage::{TypeCategories, TypeEffectivenessTable, WeatherModifiers};
 use crate::battle::start::{
@@ -285,6 +285,7 @@ fn active_capture_context(
                 ball_id: ball_id.to_string(),
                 battle_type: battle_type.clone(),
                 trainer_battle: false,
+                conditions: CaptureConditions::at_throw(state, enemy_pokemon, None),
                 player_gender: None,
                 enemy_gender: None,
             },
@@ -300,6 +301,7 @@ fn active_capture_context(
                 ball_id: ball_id.to_string(),
                 battle_type: battle_type.clone(),
                 trainer_battle: true,
+                conditions: CaptureConditions::default(),
                 player_gender: None,
                 enemy_gender: None,
             },

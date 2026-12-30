@@ -4335,14 +4335,45 @@ The separate ICE intended-level course uses four level-22/23 Minnesota partners
 and real recovery/resources, rather than the level-45 geometry fixture. See the
 runbook for exact evidence and limits.
 
-## Minnesota harvests and frozen lakes
+## Minnesota route berries and specialty balls
 
-The [berry and apricorn runbook](../planning/minnesota/fruit-groves/README.md)
-documents `pack_minnesota_fruit_groves BASE SOURCE NEW_OUTPUT`, its current compact
-parent, explicit placement contract and ignored output pack. The overlay retains
-the two twenty-trainer Mississippi routes, adds native regional fruit harvests,
-and pairs with the production daily fruit reset in `crystal-core`. Apply
-`pack_frozen_water` afterward for the combined fruit-and-ice candidate; its
+Look along the paths and side trails on Routes 1–20. Face a fruiting tree
+and press **A** to pick one berry. You can pick each tree once per in-game
+day. If your Pack is full, the fruit stays on the branch. A picked tree
+shows buds until the next daily reset, even if you save or switch views.
+
+| Fruit | Effect when used or held |
+| --- | --- |
+| Blueberry, haskap, thimbleberry | Restore 10, 20 or 30 HP respectively |
+| Juneberry | Cure paralysis |
+| Cranberry | Cure poison |
+| Gooseberry | Wake a sleeping partner |
+| Raspberry | Heal a burn |
+| Cloudberry | Cure a status condition |
+
+The current Minnesota runtime installs the [authored route sites](../crates/crystal-assets/src/route_berries/plantings.rs)
+after the routes and their events are in place. The native fruit-tree script
+stores each harvest separately. No separate fruit pack is needed.
+
+Existing Marts and outfitters carry different selections. These bonuses
+apply to the catch rate before the usual HP and status adjustments.
+
+| Ball | Bonus | Where to look |
+| --- | --- | --- |
+| Lure | 3× on a fishing encounter | Winona or Brainerd |
+| Net | 3.5× on Water or Bug types | Winona or Cedar Tackle |
+| Dive | 3.5× while fishing or traveling on water | Brainerd or the Detroit Lakes canoe cabin |
+| Quick | 5× on the first turn | Rochester or Minneapolis |
+| Timer | Starts at 1× and reaches 4× after ten turns | Mankato or St. Paul |
+| Dusk | 3× in caves or outdoors at night | Mankato or Ely |
+| Repeat | 3.5× on a species already caught | Rochester or St. Paul |
+| Dream | 4× on a sleeping target | Minneapolis or St. Cloud |
+
+## Frozen lakes
+
+The [compact river overlay](../planning/minnesota/fruit-groves/README.md)
+has its own pinned pack parent and two twenty-trainer Mississippi routes.
+For that pack, apply `pack_frozen_water` afterward. Its
 [runbook](../planning/minnesota/regions/ice/FROZEN-WATER.md) records the seven
 inland winter map revisions, original cave-rock art and solid boundary checks.
 North Shore stays warm. The obsolete shore-gate and icy-coast descendants are

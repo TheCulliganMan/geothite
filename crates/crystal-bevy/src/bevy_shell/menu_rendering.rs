@@ -7978,9 +7978,13 @@ fn render_playfield(
                     );
                     return;
                 };
-                let look = northstar_field::Look::for_actor(
-                    design, object, &snapshot.overworld.map_name, &snapshot.trainer,
+                let look = northstar_field::Look::in_world(
+                    design, object, &snapshot.overworld.map_name, &snapshot, snow,
                 );
+                let model_source_id = match look {
+                    Some(northstar_field::Look::Berry(tree)) => tree.source(),
+                    _ => model_source_id,
+                };
                 let sprite_art = if let Some(appearance)=peer_design {
                     player_field::art(&mut tileset_art,&runtime_shell.asset_root,
                         "chris",palette_id,effective_time_of_day,player_field::Player::Peer(appearance),&mut images)

@@ -316,6 +316,9 @@ fn new_visible_battle_objects(
         // Borrow the normal throw motion and retain their real ID for art.
         let motion = if ball == "SAFARI_BALL"
             || crate::core::battle::capture::northstar_ball_types(ball).is_some()
+            || crate::core::battle::capture::SPECIALTY_BALLS
+                .iter()
+                .any(|spec| spec.id == ball)
         {
             "POKE_BALL"
         } else {

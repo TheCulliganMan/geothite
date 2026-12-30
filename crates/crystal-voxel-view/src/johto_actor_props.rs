@@ -9,6 +9,7 @@ use std::sync::OnceLock;
 use crate::mesh::SurfaceMeshData;
 use crate::species_rig::{self, Species};
 use bevy::prelude::Vec3;
+use crystal_core::northstar::berries::BerryTree;
 use serde::Deserialize;
 
 /// Native prop sprites already contain their current map/time palette.
@@ -293,12 +294,13 @@ macro_rules! prop_mesh {
 macro_rules! authored_props {
     ($( $variant:ident => $label:tt $( [$role:ident $species:expr $(, $height:literal)?] )? ),+ $(,)?) => {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-        pub(crate) enum PropKind { $( $variant ),+, ExactSpecies(&'static str), ExactDisplay(&'static str), SurfingPikachuDisplay }
+        pub(crate) enum PropKind { $( $variant ),+, ExactSpecies(&'static str), ExactDisplay(&'static str), SurfingPikachuDisplay, BerryTree(BerryTree) }
         pub(crate) const ALL_KINDS: &[PropKind] = &[$( PropKind::$variant ),+];
         impl PropKind {
             pub(crate) fn label(self) -> &'static str {
                 match self { $( Self::$variant => $label ),+, Self::ExactSpecies(species) | Self::ExactDisplay(species) => species,
-                    Self::SurfingPikachuDisplay => "surfing_pikachu_doll" }
+                    Self::SurfingPikachuDisplay => "surfing_pikachu_doll",
+                    Self::BerryTree(tree) => tree.fruit.item() }
             }
             /// The visual template never establishes a gameplay species identity.
             pub(crate) fn pokemon_model(self) -> Option<&'static species_rig::SpeciesRig> {
@@ -306,12 +308,13 @@ macro_rules! authored_props {
                     $( Self::$variant => prop_model!($([$role $species $(, $height)?])?), )+
                     Self::ExactSpecies(name) | Self::ExactDisplay(name) => species_rig::for_species(name),
                     Self::SurfingPikachuDisplay => Some(species_rig::rig(Species::Pikachu)),
+                    Self::BerryTree(_) => None,
                 }
             }
             pub(crate) fn display_height(self) -> Option<f32> {
                 match self {
                     $( Self::$variant => prop_display_height!($([$role $species $(, $height)?])?), )+
-                    Self::ExactSpecies(_) => None,
+                    Self::ExactSpecies(_) | Self::BerryTree(_) => None,
                     Self::ExactDisplay(_) => Some(0.82),
                     Self::SurfingPikachuDisplay => Some(0.82),
                 }
@@ -334,6 +337,7 @@ macro_rules! authored_props {
                 PropKind::ExactSpecies(species) | PropKind::ExactDisplay(species) => crate::battle_species_models::mesh(species)
                     .expect("verified exact visible species"),
                 PropKind::SurfingPikachuDisplay => surfing_pikachu_display(),
+                PropKind::BerryTree(tree) => crate::mesh::berry_tree::mesh(tree),
             }
         }
     };
@@ -418,6 +422,9 @@ impl PropKind {
 /// Exact resolved source/path handling. In particular, gfx/icons/monster.png
 /// cannot accidentally claim the unrelated sprite family's representation.
 pub(crate) fn prop_kind_for_source(source: &str) -> Option<PropKind> {
+    if let Some(tree) = BerryTree::from_source(source) {
+        return Some(PropKind::BerryTree(tree));
+    }
     match source {
         "mn_player_m_bike" | "mn_city_cyclist_m" => return Some(PropKind::ChrisBike),
         "mn_player_f_bike" | "mn_city_cyclist_f" => return Some(PropKind::KrisBike),

@@ -36,6 +36,7 @@ fn description<'a>(map: &str, item: &str, original: &'a str) -> &'a str {
             "CARD_KEY" => return "Opens ICE holding\nroom doors.",
             "MACHINE_PART" => return "A part for the\nMARAIS lighthouse.",
             "EXP_SHARE" => return "Full bench EXP.\nwhen held.",
+            "LURE_BALL" => return "3x on a catch\nfrom a rod.",
             _ => {}
         }
     }

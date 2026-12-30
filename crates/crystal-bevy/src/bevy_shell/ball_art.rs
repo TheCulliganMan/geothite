@@ -227,6 +227,97 @@ fn finish(ball: &str) -> &'static Finish {
                 b".....A..........",
             ],
         },
+        "QUICK_BALL" => &Finish {
+            enamel: [0x78d4ff, 0x176adf, 0x19348e],
+            accents: [0xfff478, 0xffb524],
+            smoke: Some([0xfff095, 0x5edeff, 0x236be7]),
+            markings: [
+                b"......AA........",
+                b"....AAA..AA.....",
+                b".....BAA..AA....",
+                b"......AAA..AAA..",
+                b"......BAA..AAB..",
+                b".....AA....AA...",
+            ],
+        },
+        "TIMER_BALL" => &Finish {
+            enamel: [0xff704b, 0xd53632, 0x9a2843],
+            accents: [0xfff8ce, 0x371c39],
+            smoke: Some([0xffddab, 0xf4613d, 0x693356]),
+            markings: [
+                b".....BBBBBB.....",
+                b".....BAAAAB.....",
+                b"......BAAB......",
+                b"......BAAB......",
+                b".....BWWWWB.....",
+                b"...BBB....BBB...",
+            ],
+        },
+        "NET_BALL" => &Finish {
+            enamel: [0x52f8cd, 0x19bd95, 0x07766a],
+            accents: [0xb4ffed, 0x162446],
+            smoke: Some([0x72feef, 0x23b7af, 0x125673]),
+            markings: [
+                b".....B....B.....",
+                b"...AB.B..B.BA...",
+                b"...B...BB...B...",
+                b"..B.B..BB..B.B..",
+                b".B...BB..BB...B.",
+                b"..AA.B....B.AA..",
+            ],
+        },
+        "DIVE_BALL" => &Finish {
+            enamel: [0x53dafa, 0x2892de, 0x164397],
+            accents: [0xf5ffff, 0x114986],
+            smoke: Some([0xcdfbff, 0x54ceff, 0x3154e3]),
+            markings: [
+                b"................",
+                b"........AAAA....",
+                b".......AABBAA...",
+                b"......AABB..A...",
+                b".AAAAAAB..AAAA..",
+                b"..BBBB....BBBB..",
+            ],
+        },
+        "DUSK_BALL" => &Finish {
+            enamel: [0x626192, 0x343365, 0x252141],
+            accents: [0xfff582, 0x57ead4],
+            smoke: Some([0xfffeb3, 0x61dac6, 0x6b53af]),
+            markings: [
+                b".......AA.......",
+                b"......AA...B....",
+                b"....BAA.....B...",
+                b".....AAA.AA.....",
+                b"...B..AAAA...B..",
+                b"....B......B....",
+            ],
+        },
+        "REPEAT_BALL" => &Finish {
+            enamel: [0xff9d52, 0xe54828, 0x942049],
+            accents: [0xfff480, 0x8f2334],
+            smoke: Some([0xffd568, 0xff9548, 0xb82b4e]),
+            markings: [
+                b"................",
+                b".....AA..AA.....",
+                b"....ABBAABBA....",
+                b"....ABBAABBA....",
+                b".....AA..AA.....",
+                b"....BB....BB....",
+            ],
+        },
+        "DREAM_BALL" => &Finish {
+            enamel: [0xffdfed, 0xff85be, 0xc03f87],
+            accents: [0xfff7b0, 0x8441a8],
+            smoke: Some([0xffdaec, 0xf77fbd, 0x8b5dcc]),
+            markings: [
+                b".......BB.......",
+                b"......BAB.......",
+                b"....BBBAABBB....",
+                b"...BAA....AAB...",
+                b"...BBB.AA.BBB...",
+                b".....BB....BB...",
+            ],
+        },
         // The standard ball also covers older saves and unrecognized item IDs.
         _ => &Finish {
             enamel: [0xff8265, 0xf43d46, 0xb01f48],
@@ -287,7 +378,7 @@ mod tests {
 
     use super::{SHELL, finish, shell_pixel, smoke_palette};
 
-    const BALLS: [&str; 16] = [
+    const BALLS: [&str; 23] = [
         "POKE_BALL",
         "GREAT_BALL",
         "ULTRA_BALL",
@@ -304,6 +395,13 @@ mod tests {
         "FROST_BALL",
         "MARSH_BALL",
         "STORM_BALL",
+        "QUICK_BALL",
+        "TIMER_BALL",
+        "NET_BALL",
+        "DIVE_BALL",
+        "DUSK_BALL",
+        "REPEAT_BALL",
+        "DREAM_BALL",
     ];
 
     #[test]

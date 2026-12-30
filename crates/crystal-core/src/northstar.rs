@@ -1,6 +1,7 @@
 //! Minnesota trainer records. No images, renderer state or wall-clock reads are
 //! part of a save. The same trainer and RTC always see the same daily events.
 pub mod arcade;
+pub mod berries;
 mod cabin;
 pub use cabin::{Cabin, Furniture};
 mod family;

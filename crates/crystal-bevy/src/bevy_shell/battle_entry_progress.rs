@@ -4884,6 +4884,10 @@ fn overworld_render_appearance_key(snapshot: &RuntimeShellSnapshot, player_sprit
         object.sprite.hash(&mut hasher);
         object.pal.hash(&mut hasher);
         object.spritemovedata.hash(&mut hasher);
+        // A harvest changes neither the sprite token nor the occupied square.
+        if let Some(tree) = northstar_field::route_tree(snapshot, object, false) {
+            tree.ripe.hash(&mut hasher);
+        }
     }
     // Facing selects a different source sprite frame, so it is appearance,
     // not merely position. A walking NPC may turn and step in one core tick.

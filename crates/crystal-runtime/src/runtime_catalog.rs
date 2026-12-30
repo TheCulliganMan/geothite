@@ -244,7 +244,9 @@ impl CrystalRuntime {
             data.materialize_detroit_shorecraft_drill()?;
             // The western trails and their existing reward flags are installed first.
             data.materialize_arrowhead_trails()?;
+            data.materialize_route_berries()?;
         }
+        northstar_balls::stock_outfitters(&mut data);
         finish_files(&mut runtime_files)?;
         let audio_manifest = if audio_compression.is_none()
             && audio_manifest.music.is_empty()
@@ -4750,6 +4752,7 @@ impl CrystalRuntime {
         self.data().restore_route_complexity_ridge_landing(&mut state);
         self.data().restore_route_complexity_west_landing(&mut state)?;
         self.data().restore_route_hidden_items_south_landing(&mut state)?;
+        self.data().restore_route_berry_landing(&mut state)?;
         crate::save_compatibility::restore_species_typings(self.data(), &mut state);
         self.validate_save_state_for_runtime_pack(&state)?;
         if crystal_assets::lakecountry_lessons::restore_owned_moves(self.data(), &mut state) {

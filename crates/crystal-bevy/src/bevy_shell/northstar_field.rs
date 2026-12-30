@@ -1,6 +1,7 @@
 //! Minnesota walking art. Several different trainers can share a pack sheet,
 //! so the selected regional design and the source bitmap have separate caches.
 
+mod berry_tree;
 mod civilian_wardrobe;
 mod legends;
 mod link_staff;
@@ -13,9 +14,11 @@ use std::collections::HashMap;
 use bevy::prelude::{Assets, Image, Vec2};
 use crystal_assets::AssetRoot;
 use crystal_core::map::ObjectEvent;
+use crystal_core::northstar::berries::{Berry, BerryTree};
 use crystal_core::player_appearance::PlayerAppearance;
+use crystal_core::systems::field_items::fruit_tree_collected_flag;
 use crystal_render_api::northstar_cast::Design;
-use crystal_runtime::RuntimeTrainerSnapshot;
+use crystal_runtime::{RuntimeShellSnapshot, RuntimeTrainerSnapshot};
 use image::{RgbaImage, imageops};
 use sha2::{Digest, Sha256};
 
@@ -36,6 +39,7 @@ pub(super) fn family_skin(trainer: &RuntimeTrainerSnapshot) -> Skin {
 
 #[derive(Clone, Copy)]
 pub(super) enum Look<'a> {
+    Berry(BerryTree),
     LinkStaff(&'static Design),
     Person { design: &'a Design, skin: Option<Skin> },
     Pickup,
@@ -43,6 +47,19 @@ pub(super) enum Look<'a> {
 }
 
 impl<'a> Look<'a> {
+    pub(super) fn in_world(
+        design: Option<&'a Design>,
+        object: &ObjectEvent,
+        map: &str,
+        snapshot: &RuntimeShellSnapshot,
+        snow: bool,
+    ) -> Option<Self> {
+        if let Some(tree) = route_tree(snapshot, object, snow) {
+            return Some(Self::Berry(tree));
+        }
+        Self::for_actor(design, object, map, &snapshot.trainer)
+    }
+
     /// Volumetric cache identity of the exact generated field appearance.
     pub(super) fn model_source(self) -> Option<&'a str> {
         match self {
@@ -101,10 +118,28 @@ impl<'a> Look<'a> {
     }
 }
 
+pub(super) fn route_tree(
+    snapshot: &RuntimeShellSnapshot,
+    object: &ObjectEvent,
+    snow: bool,
+) -> Option<BerryTree> {
+    if object.sprite != "SPRITE_FRUIT_TREE" {
+        return None;
+    }
+    let id = object.object_identifier.as_ref()?;
+    let item = snapshot.world_rules.fruit_trees.0.get(id)?;
+    let fruit = Berry::from_item(item)?;
+    let flag = fruit_tree_collected_flag(id);
+    let ripe = !snapshot.progression.active_event_flags.contains(&flag);
+    Some(BerryTree { fruit, ripe, snow })
+}
+
 // The extra pixels extend above and to both sides of a single walking
 // square. Other large OAM sheets still use their original top-left origin.
 pub(super) fn footprint(map: &str, object: &ObjectEvent, size: Vec2) -> Vec2 {
-    if size == Vec2::splat(4. * TILE_SIZE) && legends::Sheet::for_actor(map, object).is_some() {
+    if (object.sprite == "SPRITE_FRUIT_TREE" && object.script.starts_with("MnPick_"))
+        || (size == Vec2::splat(4. * TILE_SIZE) && legends::Sheet::for_actor(map, object).is_some())
+    {
         Vec2::splat(2. * TILE_SIZE)
     } else {
         size
@@ -122,6 +157,7 @@ pub(super) struct Cache {
     portraits: HashMap<(bool, Portrait), bool>,
     characters: HashMap<(&'static str, Option<Skin>), Character>,
     pickups: HashMap<String, SpriteArt>,
+    trees: HashMap<(BerryTree, String), SpriteArt>,
     legends: HashMap<legends::Sheet, SpriteArt>,
 }
 
@@ -252,6 +288,12 @@ pub(super) fn art<'a>(
     time: &str,
     images: &mut Assets<Image>,
 ) -> Option<Art<'a>> {
+    if let Some(Look::Berry(tree)) = look {
+        let views = tileset.northstar_field.trees
+            .entry((tree, time.to_owned()))
+            .or_insert_with(|| berry_tree::art(tree, time, images));
+        return Some(Art { views, strides: None });
+    }
     if let Some(Look::Legend(sheet)) = look
         && sheet.matches(bitmap)
         && *tileset

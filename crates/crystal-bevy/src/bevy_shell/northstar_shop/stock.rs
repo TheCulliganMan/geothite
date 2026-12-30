@@ -1,5 +1,6 @@
 //! Transparent inventory miniatures. The same silhouettes must read on both
 //! the shop's dark shelves and the Pack's bright selected row.
+use crystal_core::northstar::berries::Berry;
 use crystal_runtime::RuntimeItemCatalogSnapshot;
 
 use super::{CORAL, EDGE, GOLD, Ink, LAKE, MINT, PAPER, Panel, SKY};
@@ -8,6 +9,45 @@ const CRUST: Ink = [181, 87, 42];
 const BERRY: Ink = [148, 118, 224];
 
 type Stamp = [&'static str; 10];
+
+const HONEYBERRIES: Stamp = [
+    "...##..##.",
+    "..#mm##m#.",
+    "...#mlm#..",
+    "..##ll##..",
+    ".#ha##ha#.",
+    ".#ha##ha#.",
+    ".#aa##ad#.",
+    ".#ad##ad#.",
+    ".#dd#.##..",
+    "..##......",
+];
+
+const BRAMBLE: Stamp = [
+    "....#.....",
+    ".##.#.###.",
+    ".#mm#mm#..",
+    "..#mlm#...",
+    "..#hah#...",
+    ".#hahaa#..",
+    ".#adahad#.",
+    "#hadadad#.",
+    ".#ddddd#..",
+    "..#####...",
+];
+
+const CLUSTER: Stamp = [
+    ".###...##.",
+    ".#mm#.#m#.",
+    "..#mm#m#..",
+    "..###l###.",
+    ".#haa#haa#",
+    ".#aad#aad#",
+    ".#dd#haad#",
+    "..##haad#.",
+    "....#dd#..",
+    ".....##...",
+];
 
 const SLICE: Stamp = [
     "......##..",
@@ -355,14 +395,29 @@ pub(super) fn draw(
     x: usize,
     y: usize,
 ) -> bool {
-    let Some((stamp, tint)) = miniature(item) else {
-        return false;
+    let (stamp, [shine, tint, shade]) = match Berry::from_item(&item.item_id) {
+        Some(berry) => {
+            let stamp = match berry {
+                Berry::Haskap => &HONEYBERRIES,
+                Berry::Thimbleberry | Berry::Cloudberry | Berry::Raspberry => &BRAMBLE,
+                _ => &CLUSTER,
+            };
+            (stamp, berry.colors())
+        }
+        None => {
+            let Some((stamp, tint)) = miniature(item) else {
+                return false;
+            };
+            (stamp, [PAPER, tint, EDGE])
+        }
     };
     for (dy, row) in stamp.iter().enumerate() {
         for (dx, pixel) in row.bytes().take(10).enumerate() {
             let ink = match pixel {
                 b'#' => EDGE,
                 b'w' => PAPER,
+                b'h' => shine,
+                b'd' => shade,
                 b'a' => tint,
                 b'o' => CRUST,
                 b'g' => GOLD,

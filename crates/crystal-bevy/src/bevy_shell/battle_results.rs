@@ -1533,7 +1533,7 @@ fn integrate_visible_script_mutation_outcome(
                     )?;
                 }
             }
-            FieldItemPickupOutcome::AlreadyCollected { source, .. } => {
+            FieldItemPickupOutcome::AlreadyCollected { source, event_flag } => {
                 runtime_shell
                     .last_audio_events
                     .push(format!("field item already collected source={source:?}"));
@@ -1542,10 +1542,16 @@ fn integrate_visible_script_mutation_outcome(
                     source,
                     crate::core::systems::field_items::FieldItemSource::FruitTree
                 ) {
-                    show_visible_fruit_tree_notice(
-                        runtime_shell,
-                        VisibleFruitTreeOutcome::AlreadyCollected,
-                    )?;
+                    if event_flag.starts_with("FRUITTREE_MN_R") {
+                        runtime_shell.field_notice = Some("Picked today.\nMore tomorrow!".into());
+                        runtime_shell.visible_field_item_notice = None;
+                        mark_runtime_snapshot_dirty(runtime_shell);
+                    } else {
+                        show_visible_fruit_tree_notice(
+                            runtime_shell,
+                            VisibleFruitTreeOutcome::AlreadyCollected,
+                        )?;
+                    }
                 }
             }
             FieldItemPickupOutcome::BagFull {
@@ -1948,6 +1954,34 @@ fn show_visible_fruit_tree_notice(
         }
         VisibleFruitTreeOutcome::AlreadyCollected => None,
     };
+    if let Some(id) = item_id
+        && crystal_core::northstar::berries::Berry::from_item(id).is_some()
+    {
+        // Frequent roadside harvests need only the name, a chime and the effect.
+        runtime_shell.visible_field_item_notice = None;
+        if matches!(outcome, VisibleFruitTreeOutcome::BagFull(_)) {
+            runtime_shell.field_notice = Some("The PACK is full.\nFruit left here.".into());
+        } else {
+            let snapshot = runtime_shell.shell.snapshot()?;
+            let item = snapshot
+                .items
+                .iter()
+                .find(|item| item.item_id == id)
+                .with_context(|| format!("missing fruit-tree item {id}"))?;
+            let text = format!("{} picked\n{}!", snapshot.trainer.player_name, item.name);
+            runtime_shell.field_notice = Some(text.clone());
+            runtime_shell.visible_field_item_notice = Some(VisibleFieldItemNotice {
+                sound_trigger_text: text,
+                pocket_text: item.description.clone(),
+                presentation: VisibleFieldItemPresentation::FruitTree {
+                    sound_id: Some(special_item_sound_for_pocket(&item.pocket)?.to_string()),
+                },
+                phase: VisibleFieldItemPhase::FoundText,
+            });
+        }
+        mark_runtime_snapshot_dirty(runtime_shell);
+        return Ok(());
+    }
     let item_name = item_id
         .map(|item_id| {
             runtime_shell

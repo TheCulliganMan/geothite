@@ -69,6 +69,7 @@ mod winter_landmarks;
 mod shore_walk;
 mod minnesota_banks;
 mod minnesota_fair;
+pub(crate) mod berry_tree;
 mod minnesota_gardens;
 mod minnesota_route_art;
 mod prairie_timber;

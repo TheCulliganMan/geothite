@@ -379,7 +379,15 @@ fn actor_sources(
         "chris"
     };
     let mut sources = vec![Arc::from(northstar_models::player(&runtime.runtime, player))];
+    let snow = super::outdoor_weather_policy::Ground::at(
+        &map.map_name,
+        &runtime.shell.session().state().time,
+    ) == super::outdoor_weather_policy::Ground::Snow;
     for object in &map.objects {
+        if let Some(tree) = northstar_field::route_tree(snapshot, object, snow) {
+            sources.push(Arc::from(tree.source()));
+            continue;
+        }
         let bitmap = resolve_visible_object_sprite_asset_id(
             &runtime.asset_root,
             &object.sprite,

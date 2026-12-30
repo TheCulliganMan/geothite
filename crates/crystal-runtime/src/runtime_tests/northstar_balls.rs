@@ -2,7 +2,9 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use crystal_assets::{AssetRoot, GameDataSet};
-use crystal_core::battle::capture::{NORTHSTAR_BALLS, compute_hp_adjusted_catch_rate};
+use crystal_core::battle::capture::{
+    NORTHSTAR_BALLS, SPECIALTY_BALLS, compute_hp_adjusted_catch_rate,
+};
 use crystal_core::models::Dv;
 use crystal_core::random::ReplayDivider;
 use crystal_core::state::BattleMemory;
@@ -60,6 +62,69 @@ fn northstar_balls_extend_only_minnesota_ball_counters_once() -> Result<()> {
     }
     let installed = data.clone();
     northstar_balls::apply(&mut data);
+    assert_eq!(data, installed);
+    Ok(())
+}
+
+#[test]
+fn later_balls_use_existing_counters_and_leave_their_first_slots_alone() -> Result<()> {
+    let mut data = GameDataSet {
+        capture_rules: minimal_capture_rules(),
+        ..GameDataSet::default()
+    };
+    data.story_event_script_constants
+        .global
+        .insert("MN_DEX_MEMBER_BIRCHIT".into(), 1);
+    for id in ["POKE_BALL", "LURE_BALL"] {
+        let mut ball = runtime_ball_item(id);
+        ball.battle_capture_ball = Some(true);
+        data.items.insert(id.into(), ball);
+    }
+    let rule = data.capture_rules.ball_rules["POKE_BALL"].clone();
+    data.capture_rules
+        .ball_rules
+        .insert("LURE_BALL".into(), rule);
+    data.items.get_mut("LURE_BALL").expect("fishing ball").price = 0;
+    for (counter, existing) in [
+        ("MART_MN_WINONA", "POKE_BALL"),
+        ("MART_MN_ROCHESTER", "POKE_BALL"),
+        ("MART_MN_CEDAR_TACKLE", "LURE_BALL"),
+        ("MART_MN_FALLS_CAFE", "FRESH_WATER"),
+        ("MART_AZALEA", "POKE_BALL"),
+    ] {
+        data.marts.0.insert(counter.into(), vec![existing.into()]);
+    }
+    northstar_balls::stock_outfitters(&mut data);
+    let marts = &data.marts.0;
+    assert_eq!(marts.len(), 5);
+    assert_eq!(
+        marts["MART_MN_WINONA"],
+        ["POKE_BALL", "LURE_BALL", "NET_BALL"]
+    );
+    assert_eq!(
+        marts["MART_MN_ROCHESTER"],
+        ["POKE_BALL", "QUICK_BALL", "REPEAT_BALL"]
+    );
+    assert_eq!(
+        marts["MART_MN_CEDAR_TACKLE"],
+        ["LURE_BALL", "NET_BALL", "DIVE_BALL"]
+    );
+    assert_eq!(marts["MART_MN_FALLS_CAFE"], ["FRESH_WATER"]);
+    assert_eq!(marts["MART_AZALEA"], ["POKE_BALL"]);
+    assert!(data.items["LURE_BALL"].price > 0);
+    for ball in SPECIALTY_BALLS {
+        let item = data.capture_ball_item(ball.id)?;
+        assert!(item.battle_capture_ball == Some(true) && item.battle_usable && item.consumable);
+        assert_eq!(item.price, 1_000);
+        assert!(item.description.lines().all(|line| line.len() <= 18));
+        let rule = &data.capture_rules.ball_rules[ball.id];
+        assert_eq!(
+            (rule.multiplier_numerator, rule.multiplier_denominator),
+            ball.max_bonus
+        );
+    }
+    let installed = data.clone();
+    northstar_balls::stock_outfitters(&mut data);
     assert_eq!(data, installed);
     Ok(())
 }

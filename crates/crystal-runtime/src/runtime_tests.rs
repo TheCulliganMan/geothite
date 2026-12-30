@@ -16,6 +16,10 @@ use crystal_core::world::session::OverworldFollowState;
 #[path = "runtime_tests/northstar_balls.rs"]
 mod northstar_ball_tests;
 
+#[cfg(test)]
+#[path = "runtime_tests/route_berries.rs"]
+mod route_berry_tests;
+
 fn repository_root_for_tests() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .ancestors()

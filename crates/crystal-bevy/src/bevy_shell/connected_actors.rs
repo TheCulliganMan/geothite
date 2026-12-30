@@ -176,6 +176,14 @@ pub(super) fn append(
                     .find(|map| map.map_name == id.as_ref())
                     .is_some_and(|map| {
                         map.objects.iter().all(|object| {
+                            if object.sprite == "SPRITE_FRUIT_TREE"
+                                && let Some(id) = &object.object_identifier
+                            {
+                                let flag = crystal_core::systems::field_items::fruit_tree_collected_flag(id);
+                                if previous.event_flags.get(&flag) != state.flags.event_flags.get(&flag) {
+                                    return false;
+                                }
+                            }
                             previous.event_flags.get(&object.event_flag)
                                 == state.flags.event_flags.get(&object.event_flag)
                         })
@@ -346,7 +354,13 @@ pub(super) fn append(
                 &snapshot.script_events.variable_sprites,
                 &snapshot.presentation.menu_icons,
             );
-            let look = northstar_field::Look::for_actor(design, object, &map.map_name, &snapshot.trainer);
+            let snow = super::outdoor_weather_policy::Ground::at(&map.map_name, &state.time)
+                == super::outdoor_weather_policy::Ground::Snow;
+            let look = northstar_field::Look::in_world(design, object, &map.map_name, snapshot, snow);
+            let source = match look {
+                Some(northstar_field::Look::Berry(tree)) => tree.source(),
+                _ => source,
+            };
             let picture_art = northstar_field::art(
                 art,
                 &runtime.asset_root,

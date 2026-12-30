@@ -13,11 +13,21 @@ fn capture_ball_art_survives_shared_cache_and_split_shells() -> Result<()> {
     let mut app = battle_render_regression_app(shell);
     let mut closed = std::collections::HashSet::new();
     let mut smoke = std::collections::HashSet::new();
-    for ball in rules.ball_rules.keys().map(String::as_str).chain(
-        crate::core::battle::capture::NORTHSTAR_BALLS
-            .into_iter()
-            .map(|(id, _)| id),
-    ) {
+    let balls = rules
+        .ball_rules
+        .keys()
+        .map(String::as_str)
+        .chain(
+            crate::core::battle::capture::NORTHSTAR_BALLS
+                .into_iter()
+                .map(|(id, _)| id),
+        )
+        .chain(
+            crate::core::battle::capture::SPECIALTY_BALLS
+                .into_iter()
+                .map(|ball| ball.id),
+        );
+    for ball in balls {
         let mut capture = capture_clock_fixture(ball, true, 4);
         for tick in [0, capture.opening_lid_frame(), capture.initial_poof_frame()] {
             capture.frame = tick;
@@ -69,8 +79,8 @@ fn capture_ball_art_survives_shared_cache_and_split_shells() -> Result<()> {
             }
         }
     }
-    assert_eq!(closed.len(), 16);
-    assert_eq!(smoke.len(), 16);
+    assert_eq!(closed.len(), 23);
+    assert_eq!(smoke.len(), 23);
     Ok(())
 }
 

@@ -1481,7 +1481,10 @@ fn prop_foot(frame: &VisualWorldFrame, actor: &VisualActor, kind: actor_props::P
     // Its lower edge sits inside the gameplay tile, unlike a person's feet.
     if kind == actor_props::PropKind::PokeBall {
         actor.center - Vec2::new(0.0, actor.size.y * 0.25)
-    } else if kind.pokemon_model().is_some() || kind.is_bicycle() {
+    } else if kind.pokemon_model().is_some()
+        || kind.is_bicycle()
+        || matches!(kind, actor_props::PropKind::BerryTree(_))
+    {
         actor_ground_point(frame, actor)
     } else {
         actor_foot(actor)
@@ -2031,7 +2034,10 @@ pub(crate) fn sync(
         };
         // Fruit trees belong to the palette-preserving terrain lighting path,
         // just like the surrounding groves. Character PBR double-shades leaves.
-        let terrain_material = if kind == actor_props::PropKind::FruitTree {
+        let terrain_material = if matches!(
+            kind,
+            actor_props::PropKind::FruitTree | actor_props::PropKind::BerryTree(_)
+        ) {
             Some(footing.solid_material.clone().unwrap_or_else(|| {
                 state
                     .foliage_material
