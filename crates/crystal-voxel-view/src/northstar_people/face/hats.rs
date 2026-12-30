@@ -18,6 +18,7 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
     let ease = if accent.is_some() { 0.046 } else { 0. };
     let c = accent.unwrap_or(match d.hat {
         Hat::Bucket | Hat::Straw if d.source.starts_with("mn_var_") => d.trim,
+        Hat::Hardhat if d.source == "mn_var_smelter" => d.trim,
         Hat::Hardhat if d.source.starts_with("mn_var_") => {
             if d.source == "mn_var_ore_surveyor" {
                 0xfff0cf
@@ -76,7 +77,12 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
                             Hat::Cap | Hat::Backcap | Hat::Visor | Hat::Cycle | Hat::Sailor
                         )
                     {
-                        brim(m, d, c, wrap, ease);
+                        let brim_ink = match d.source {
+                            "mn_var_smelter" => 0x6b2e28,
+                            "mn_var_picnicker_ochre" => d.accent,
+                            _ => c,
+                        };
+                        brim(m, d, brim_ink, wrap, ease);
                     }
                     if matches!(d.hat, Hat::Hardhat | Hat::Cycle) {
                         helmet(m, d, c, ease);
@@ -491,7 +497,7 @@ fn brim(m: &mut Figure, d: &Design, c: u32, wrap: bool, ease: f32) {
     let straw = d.hat == Hat::Straw;
     let rim = if straw { 0xcb873b } else { mix(c, INK, 0.26) };
     let stitch = if straw { 0xffce79 } else { mix(c, WHITE, 0.18) };
-    let base = if !wrap { shade(c, 0.78) } else { c };
+    let base = if !wrap && d.source != "mn_var_picnicker_ochre" { shade(c, 0.78) } else { c };
     let rows = [
         (0., 0.012, base),
         (0.65, 0.018, base),
@@ -733,5 +739,26 @@ mod tests {
     fn forager_straw_band_uses_original_wardrobe_pigment_only() {
         assert_eq!(straw_band("mn_var_forager"), 0x673f29);
         assert_eq!(straw_band("mn_var_orchard_keeper"), 0x25488f);
+    }
+}
+
+#[cfg(test)]
+mod exact_source_tests {
+    use super::*;
+    use crate::northstar_people::Model;
+
+    #[test]
+    fn ochre_picnicker_cap_retains_its_warm_native_brim_without_recoloring_other_caps() {
+        let d = Model::find("mn_var_picnicker_ochre").unwrap().design();
+        assert!(d.hat == Hat::Cap && d.top == 0xb56a41 && d.accent == 0xffdc84);
+        let mut cap = Figure::default();
+        draw(&mut cap, d, None);
+        assert!(cap.colors.contains(&pigment(0xffdc84)));
+        assert!(cap.colors.contains(&pigment(0xb56a41)) || cap.colors.contains(&pigment(mix(0xb56a41, WHITE, 0.105))));
+        assert!(cap.joints.iter().all(|j| j[0] == H));
+        let other = Model::find("mn_var_picnicker_cedar").unwrap().design();
+        let mut unchanged = Figure::default();
+        draw(&mut unchanged, other, None);
+        assert!(!unchanged.colors.contains(&pigment(0xffdc84)));
     }
 }

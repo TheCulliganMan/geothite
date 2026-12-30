@@ -58,6 +58,54 @@ fn bag(m: &mut Figure, d: &Design) {
     }
 }
 
+// The ochre picnicker's authored 16px profile carries a sizeable wicker
+// basket in her right hand, not a cross-body purse. Build it along the arm's
+// bind-space axis so the actual right-hand joint carries the grip, handle,
+// weave and lid together as the normal walk/right-arm rotations play.
+fn picnicker_basket(m: &mut Figure, d: &Design) -> bool {
+    if d.source != "mn_var_picnicker_ochre" { return false; }
+    use super::surface::Stitch;
+    const HAND: u16 = 10; // RightHand, not Hips or Chest.
+    let center_y = 2.235;
+    let center_z = 0.035;
+    let point = |x: f32, ry: f32, rz: f32, angle: f32| {
+        v(x, center_y + ry * angle.sin(), center_z + rz * angle.cos())
+    };
+    let rot = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
+    // Soft squared oval at the woven wall and a fitted flatter lid. Real
+    // palette swatches from the exact ochre source: brown 7/8, ochre e/d.
+    let rings = [(-1.765,0.275,0.234),(-1.825,0.281,0.238),(-1.955,0.267,0.218),(-2.056,0.225,0.18)]
+        .map(|(x, ry, rz)| Ring::at(HAND, v(x,center_y,center_z), ry, rz));
+    m.loft(0x6a3e3d, rot, 24, 0.94, &rings);
+    let weave = [0xb56a41, 0xeeb174, 0xcf9977, 0xb56a41];
+    m.fabric(32, 10, false, |i,j| {
+        let t = j as f32 / 10.;
+        let a = i as f32 * std::f32::consts::TAU / 32.;
+        let ry = 0.28 - 0.053 * t*t;
+        let rz = 0.24 - 0.058 * t*t;
+        let relief = if (i+j)%2 == 0 { 0.011 } else { 0.003 };
+        Stitch::new(point(-1.776 - 0.283*t, ry+relief, rz+relief, a), HAND, weave[(i+2*j)%weave.len()])
+    });
+    // Lid edge and bottom binding follow the elliptical rim; short twisted
+    // segments give the basket a continuous warm outline instead of a box.
+    for (x,ry,rz,color) in [(-1.762,0.282,0.241,0xffdc84),(-2.052,0.225,0.18,0x6a3e3d)] {
+        for i in 0..24 {
+            let a = i as f32 * std::f32::consts::TAU / 24.;
+            let b = (i+1) as f32 * std::f32::consts::TAU / 24.;
+            m.line(HAND,color,point(x,ry,rz,a),point(x,ry,rz,b),0.017);
+        }
+    }
+    // Handle apex lies inside the existing real right palm (x=-1.329-
+    // .772*.21). The arch endpoints enter the rim, not a disconnected loop.
+    let handle = |t: f32| {
+        let a=t*std::f32::consts::PI;
+        v(-1.769 + 0.279*a.sin(), center_y + 0.236*a.cos(), center_z)
+    };
+    for i in 0..16 {
+        m.line(HAND, if i%2==0 {0xeeb174} else {0xb56a41}, handle(i as f32/16.), handle((i+1) as f32/16.),0.027);
+    }
+    true
+}
 // The clips attach to the daypack straps. Weight the camera to the chest so
 // that the lens stays with the vest when Josie reaches out to give a command.
 fn camera(m: &mut Figure) {
@@ -271,6 +319,7 @@ fn accessories(m: &mut Figure, d: &Design) {
                 v(0.06, 0.053, 0.031),
             );
         }
+        Mark::Basket if picnicker_basket(m, d) => {}
         Mark::Bag | Mark::Satchel | Mark::Case | Mark::Basket => bag(m, d),
         // Reed's map is sewn into his fitted breast pocket by major_outfit;
         // do not attach the old stack of floating board-game tiles.
@@ -440,5 +489,45 @@ fn accessories(m: &mut Figure, d: &Design) {
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod exact_source_tests {
+    use super::*;
+    use crate::northstar_people::Model;
+    use super::super::surface::pigment;
+
+    #[test]
+    fn ochre_picnicker_basket_has_held_right_hand_grip_and_source_wicker() {
+        let d = Model::find("mn_var_picnicker_ochre").unwrap().design();
+        assert!(d.mark == Mark::Basket);
+        let mut mesh = Figure::default();
+        assert!(picnicker_basket(&mut mesh,d));
+        assert!(!mesh.indices.is_empty());
+        assert!(mesh.joints.iter().all(|j| j[0] == 10));
+        assert!(mesh.weights.iter().all(|w| *w == [1.,0.,0.,0.]));
+        assert!(mesh.colors.contains(&pigment(0xeeb174)) && mesh.colors.contains(&pigment(0xffdc84)));
+        assert!(mesh.positions.iter().any(|p| p[0] > -1.52 && p[0] < -1.46 && (p[1]-2.235).abs() < 0.058 && (p[2]-0.035).abs() < 0.04));
+        assert!(mesh.positions.iter().any(|p| p[0] < -2.04));
+        // Check the actual assembled fitted mesh too, not just the raw prop:
+        // hand-colored vertices and wicker grip must meet after grading.
+        let fitted = Model::find("mn_var_picnicker_ochre").unwrap().figure();
+        let p = |v: [f32;3]| bevy::math::Vec3::from_array(v);
+        let grip: Vec<_> = fitted.positions.iter().enumerate().filter(|(i,q)| {
+            fitted.joints[*i][0] == 10 && q[0] > -1.53 && q[0] < -1.45
+                && (fitted.colors[*i] == pigment(0xeeb174) || fitted.colors[*i] == pigment(0xb56a41))
+        }).map(|(_,q)|p(*q)).collect();
+        let hand: Vec<_> = fitted.positions.iter().enumerate().filter(|(i,q)| {
+            fitted.joints[*i][0] == 10 && q[0] > -1.62 && q[0] < -1.35
+                && fitted.colors[*i] == pigment(d.skin)
+        }).map(|(_,q)|p(*q)).collect();
+        assert!(!grip.is_empty() && !hand.is_empty());
+        assert!(grip.iter().any(|g|hand.iter().any(|h|g.distance(*h)<0.085)), "wicker grip must meet the actual hand after grading");        for source in ["mn_var_picnicker_cedar", "mn_var_forager", "mn_resident_granny_wardrobe_warm"] {
+            let other = Model::find(source).unwrap().design();
+            let mut untouched = Figure::default();
+            assert!(!picnicker_basket(&mut untouched,other));
+            assert!(untouched.positions.is_empty());
+        }
     }
 }
