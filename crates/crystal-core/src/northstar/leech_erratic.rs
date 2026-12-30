@@ -17,7 +17,7 @@ pub fn capture(map:&str,bank:&str,x:i32,y:i32,block:u16,col:usize,row:usize,glyp
         &&RECIPE[row*4+col]==glyph
 }
 
-/// A complete single-block route boulder. Positions are local metatiles.
+/// A complete single-block trail boulder. Positions are local metatiles.
 /// Cliffs, connected escarpments and movable rocks keep their own profiles.
 /// The returned name is the source map, including in a joined viewport.
 pub fn trail(
@@ -72,6 +72,11 @@ pub fn trail(
 type TrailSites = (&'static str, &'static str, &'static [[i32; 2]]);
 
 const TRAIL_SITES: &[TrailSites] = &[
+    // Tall Tale's lone trail stone and the four rocks inside the two
+    // clearings. Leave the long ridge, ox track and cut logs intact.
+    ("MnTallTaleTrail", "johto", &[[13, 5]]),
+    ("MnCedarHollow", "johto", &[[7, 4], [7, 5], [4, 6]]),
+    ("MnBlueClayHollow", "johto", &[[9, 6]]),
     ("MnR03C00R00", "mn_outdoor_headwaters_stairs", &[[3, 15], [4, 16], [18, 17], [20, 18]]),
     ("MnR03C00R01", "mn_headwaters", &[[8, 2]]),
     ("MnR06C00R00", "mn_outdoor_headwaters_stairs", &[[13, 13]]),

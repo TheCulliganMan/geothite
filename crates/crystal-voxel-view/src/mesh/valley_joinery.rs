@@ -181,7 +181,10 @@ pub(super) fn reserve(
     reserved: &mut [bool],
 ) -> Vec<Plot> {
     let mut plots = Vec::new();
-    let relevant = |map: &str| map.starts_with("MnR");
+    let relevant = |map: &str| {
+        map.starts_with("MnR")
+            || matches!(map, "MnTallTaleTrail" | "MnCedarHollow" | "MnBlueClayHollow")
+    };
     if !relevant(&frame.map_id) && !frame.source_regions.iter().any(|r| relevant(&r.map_id)) {
         return plots;
     }
