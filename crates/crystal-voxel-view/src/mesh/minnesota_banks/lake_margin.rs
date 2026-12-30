@@ -43,6 +43,46 @@ fn noise(p: Vec2) -> f32 {
     meadow_noise(p.x, p.y) + 0.5
 }
 
+// Trace a wet, continuous scallop under the larger spring rocks. The
+// upper corners are roundest at the water, with longer ribs where the
+// grain runs into the pool. Leave the first swim center clear on all sides.
+pub(super) fn spring(
+    mesh: &mut SurfaceMeshData,
+    edge: &Edge,
+    cell: IVec2,
+    corner: impl Fn(f32) -> f32,
+    snow: bool,
+) {
+    let outward = Vec2::new(edge.out.x, edge.out.z).normalize_or_zero();
+    let tangent = Vec2::new(outward.y, -outward.x);
+    let center = cell.as_vec2() + Vec2::splat(0.5) + outward * 0.5;
+    let section = |t: f32| {
+        let p = center + t * tangent;
+        let seam = noise(Vec2::new(0.21 * p.x + 0.13 * p.y, 0.27 * p.y - 0.11 * p.x));
+        let joint = noise(p * 0.69 + Vec2::new(23., 17.));
+        let depth = (0.105 + 0.93 * seam * seam + 0.51 * corner(t) + 0.12 * joint).min(0.96);
+        let top = edge.lip + depth * (0.095 + 0.12 * joint);
+        let mineral = granite(Habitat::Superior, seam * 0.58 + 0.18);
+        let crown = if snow {
+            Vec3::new(0.72, 0.829, 0.89)
+        } else {
+            mineral.lerp(Vec3::new(0.165, 0.224, 0.078), joint * 0.52) * 1.28
+        };
+        Profile {
+            points: [
+                edge.point(t, -0.25 - 0.37 * joint, edge.lip - 0.057),
+                edge.point(t, depth * (0.13 + 0.22 * joint), top),
+                edge.point(t, depth * (0.47 + 0.35 * seam), top * 0.34),
+                edge.point(t, depth, -0.12),
+            ],
+            color: [crown * 0.69, crown, mineral, mineral * 0.32],
+        }
+    };
+    let mid = section(0.);
+    section(-0.5).join(mesh, &mid);
+    mid.join(mesh, &section(0.5));
+}
+
 pub(super) fn append(
     mesh: &mut SurfaceMeshData,
     edge: &Edge,

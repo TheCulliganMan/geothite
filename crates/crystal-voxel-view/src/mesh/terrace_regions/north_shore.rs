@@ -423,8 +423,16 @@ pub(in crate::mesh) fn flowing(map: &str, p: IVec2) -> bool {
 #[derive(Clone, Copy)]
 pub(in crate::mesh) struct Headwater {
     pub row: i32,
-    pub from_edge: f32,
-    pub length: i32,
+    banks: [i32; 2],
+}
+
+impl Headwater {
+    // Measure from the center of the outermost wet cell. The endpoints
+    // of two adjacent segments then sample exactly the same distance.
+    pub(in crate::mesh) fn from_edge(self, offset: f32) -> f32 {
+        let [left, right] = self.banks;
+        (left as f32 + offset).min(right as f32 - offset).max(0.)
+    }
 }
 
 /// Use the wet side's chart at a source boundary. The northern shore
@@ -446,8 +454,7 @@ pub(in crate::mesh) fn headwater(map: &str, wet: IVec2) -> Option<Headwater> {
         if (left..right).contains(&wet.x) {
             return Some(Headwater {
                 row: wet.y - head,
-                from_edge: (wet.x - left).min(right - 1 - wet.x) as f32,
-                length: drop.lip - head,
+                banks: [wet.x - left, right - 1 - wet.x],
             });
         }
     }

@@ -264,18 +264,22 @@ fn spring_head(
     let grain = joint(0.);
     let fold = meadow_noise(0.33 * z + 8., 0.23 * x - 3.) + 0.5;
     let head = edge.out.z > 0. && spring.row <= 1;
-    let corner = if head {
-        (1. - 0.64 * spring.from_edge).max(0.)
-    } else {
-        (1. - spring.row as f32 * 0.38).max(0.)
+    let round = |t: f32| {
+        let distance = if head {
+            0.64 * spring.from_edge(t)
+        } else {
+            0.38 * (spring.row as f32 - t * edge.out.x.signum())
+        };
+        (1. - distance).clamp(0., 1.)
     };
+    let corner = round(0.);
     // A broad slab spans a pair of cells. Only the exposed ends and
     // local high points carry a second course. Between them, the rock
     // recedes to a low broken sill just under the forest floor.
     let rib = head && (corner >= 0.99
-        || (spring.from_edge >= 2. && grain > joint(-1.) && grain >= joint(1.)));
+        || (spring.from_edge(0.) >= 2. && grain > joint(-1.) && grain >= joint(1.)));
     let shelter = (0.96 * fold + 0.91 * grain - 0.54).clamp(0., 1.);
-    let shelf = if head { 0.17 + 0.85 * shelter } else { 1. };
+    let shelf = if head { 0.17 + 0.85 * shelter } else { 0.24 + 0.82 * shelter };
     let stone = granite(Habitat::Superior, 0.26 + 0.55 * grain);
     let crown = if snow {
         Vec3::new(0.76, 0.853, 0.92)
@@ -283,6 +287,7 @@ fn spring_head(
         (stone * 1.35).lerp(Vec3::new(0.152, 0.225, 0.078), 0.7 * fold)
     };
     let first = mesh.positions.len();
+    lake_margin::spring(mesh, edge, cell, round, snow);
     let shoulder = 0.24 + 0.36 * fold + 0.24 * grain;
     let projection = if rib { 0.41 } else { 0. };
     let shift = if head { 0.83 } else { 0.38 };
@@ -294,7 +299,7 @@ fn spring_head(
         grain,
         [stone, crown],
     );
-    if rib || (!head && fold > 0.46) {
+    if rib || (!head && fold > 0.54 && grain > 0.32) {
         edge.stone(
             mesh,
             [0.42 - 0.83 * fold, -0.33 - 0.17 * fold],
@@ -304,7 +309,7 @@ fn spring_head(
             [stone * 0.84, crown * 0.88],
         );
     }
-    if grain > 0.42 || corner > 0. {
+    if grain > 0.63 || corner > 0. {
         edge.stone(
             mesh,
             [0.29 - 0.63 * grain, 0.12 + 0.36 * corner],
@@ -317,8 +322,14 @@ fn spring_head(
     for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
         *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
     }
-    if !head && edge.rise < 0.94 && (grain < 0.34 || fold < 0.29) {
-        edge.sedge(mesh, 0.36 - 0.77 * fold, grain, snow);
+    if edge.rise < 0.94 && ((!head && grain < 0.34) || (head && !rib && fold < 0.41)) {
+        // Grow out of the wet seam, not a full cell back on the trail.
+        let unit = grid.tile_width.min(grid.tile_height);
+        crate::understory::append_native_sedge(
+            mesh, edge.point(0.36 - 0.77 * fold, 0.17, -0.056),
+            Vec3::new(0.31, 0.61 + 0.42 * fold, 0.31) * unit,
+            grain * std::f32::consts::TAU, snow,
+        );
     }
 }
 
@@ -1481,10 +1492,7 @@ pub(in crate::mesh) fn finish(
                     continue;
                 }
             }
-            if let Some(bank) = source
-                && (bank.row <= 1 || (!ledge && (bank.row < bank.length / 3
-                    || shapes[j] != CellShape::ShoreBand)))
-            {
+            if let Some(bank) = source {
                 let snow = minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array()) > 0.45;
                 spring_head(&mut mesh.solid, bank, &edge, cell, grid, origin, snow);
                 continue;
