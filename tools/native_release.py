@@ -103,6 +103,7 @@ def game_source(archive, commit):
                         continue
                     if name.startswith("planning/") and not (
                         name.endswith((".json", ".txt", ".pal", "/panels.generated.rs"))
+                        or (name.startswith("planning/minnesota/regions/arrowhead/") and name.endswith(".rs"))
                         or (name.startswith("planning/minnesota/pokemon/overworld/") and name.endswith(".png"))
                     ):
                         continue
