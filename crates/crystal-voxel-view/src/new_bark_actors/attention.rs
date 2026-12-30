@@ -7,7 +7,9 @@ use bevy::prelude::{Quat, Transform, Vec2};
 use crystal_render_api::{VisualActor, VisualActorId, VisualWorldFrame};
 
 use super::trainer_motion::LookAt;
-use super::{Motion, actor_ground_point, facing_yaw, player_eye_height, resolved_footing_height};
+use super::{
+    CreatureScale, Motion, actor_ground_point, facing_yaw, player_eye_height, resolved_footing_height,
+};
 use crate::footing::tile_at_visual_point;
 use crate::profile::{CellShape, SolidKind, shape_for_source_on_map};
 use crate::regional_species::{
@@ -162,6 +164,30 @@ pub(super) struct Interest {
     look: Look,
 }
 
+fn focus_height(rig: &SpeciesRig) -> Option<f32> {
+    if let Some(studio) = &rig.studio {
+        Some(studio.focus.height)
+    } else {
+        rig.joints.get(HEAD).map(|joint| joint.bind.translation.y)
+    }
+}
+
+/// Fly alongside the trainer at eye level. The rig already supplies its
+/// own wing clearance and bob. Keep the physical size of each species.
+pub(super) fn cruising_height(
+    rig: &SpeciesRig,
+    player: &VisualActor,
+    scale: CreatureScale,
+) -> f32 {
+    if regional_species::gait(rig.species.name()) != Some(Gait::Wing) {
+        return 0.;
+    }
+    let Some(head) = focus_height(rig) else { return 0. };
+    let base = if rig.studio.is_some() { rig.hover_clearance } else { 0.16 };
+    let rise = player_eye_height(player) * scale.square - (head + base) * scale.model;
+    rise.clamp(0.38 * scale.square, 1.22 * scale.square)
+}
+
 impl Interest {
     pub(super) fn new(id: VisualActorId, rig: &SpeciesRig) -> Option<Self> {
         let VisualActorId::Object(id) = id else {
@@ -170,13 +196,10 @@ impl Interest {
         let name = rig.species.name();
         let mode = regional_species::gait(name)?;
         let studio = rig.studio.as_ref().map(|performance| performance.focus);
-        let height = if let Some(focus) = studio {
-            focus.height
-        } else if rig.joints.len() >= EYES {
-            rig.joints[HEAD].bind.translation.y
-        } else {
+        if studio.is_none() && rig.joints.len() < EYES {
             return None;
-        };
+        }
+        let height = focus_height(rig)?;
         let hash = name.bytes().fold(id.wrapping_mul(0x9e37_79b9), |seed, byte| {
             seed.rotate_left(7).wrapping_add(u32::from(byte)).wrapping_mul(0x0100_0193)
         });

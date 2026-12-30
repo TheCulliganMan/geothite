@@ -53,6 +53,8 @@ pub(super) struct State {
     airborne: Option<Hop>,
     #[cfg(feature = "voxel-view")]
     passage: passage::Passage,
+    #[cfg(feature = "voxel-view")]
+    quiet_since: Option<u64>,
 }
 
 struct Lead {
@@ -692,7 +694,17 @@ impl Scene<'_, '_> {
                 shell.natural_movement.gait(map, world.player.tile),
                 None | Some(VisualGroundGait::Standing)
             );
-        let hop = if resting && !reduced && state.crossing.as_ref().is_none_or(ledge::Crossing::settled) {
+        let quiet = resting && !reduced && state.crossing.as_ref().is_none_or(ledge::Crossing::settled);
+        // The model may still be facing into a corner when movement ends.
+        // Let its neck and body settle before a fresh idle can turn it away.
+        #[cfg(feature = "voxel-view")]
+        let quiet = if quiet && follow_ledge {
+            now.saturating_sub(*state.quiet_since.get_or_insert(now)) >= 420
+        } else {
+            state.quiet_since = None;
+            quiet
+        };
+        let hop = if quiet {
             idle(&mut pose, here, mon, shell, map, now)
         } else {
             None
@@ -761,6 +773,7 @@ pub(super) fn draw(
         {
             state.airborne = None;
             state.passage = passage::Passage::default();
+            state.quiet_since = None;
         }
         for (entity, ..) in &mut followers {
             commands.entity(entity).despawn();

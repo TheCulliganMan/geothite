@@ -2171,7 +2171,7 @@ pub(crate) fn sync(
     });
     let player = frame.actors.iter().find(|actor| actor.id == VisualActorId::Player);
     let mut greeting = attention::Greeting::default();
-    let partner = companions.single().ok().filter(|_| expressive_turns && battle.is_none());
+    let partner = companions.single().ok().filter(|_| battle.is_none());
     // A camera change can introduce the two halves of a bicycle on a
     // frame where neither deferred entity is queryable yet.
     let bike_entry = |actor: &VisualActor| {
@@ -2331,9 +2331,9 @@ pub(crate) fn sync(
         } else {
             prop_foot(&frame, actor, kind)
         };
-        let mut hop = partner
-            .filter(|p| p.actor.id == actor.id && p.actor.source_id == actor.source_id)
-            .and_then(|p| p.hop);
+        let follower = partner
+            .filter(|p| p.actor.id == actor.id && p.actor.source_id == actor.source_id);
+        let mut hop = follower.filter(|_| expressive_turns).and_then(|p| p.hop);
         let span = hop
             .filter(|cue| (0.0..=1.0).contains(&cue.phase))
             .and_then(|cue| cue.ledge_span);
@@ -2412,7 +2412,14 @@ pub(crate) fn sync(
         let shelter = sighting.zip(rig).map_or(0., |(entry, rig)| {
             entry.cover * rig.animated_bounds.1.y.max(0.) * prop_scale
         });
-        let lift = hop.map_or(0., crystal_render_api::VisualCompanionHop::lift);
+        let cruise = if follower.is_some() && !swimming
+            && let (Some(rig), Some(player)) = (rig, player)
+        {
+            attention::cruising_height(rig, player, CreatureScale { square: scale, model: prop_scale })
+        } else {
+            0.
+        };
+        let lift = cruise + hop.map_or(0., crystal_render_api::VisualCompanionHop::lift);
         let grade = if regional && !swimming && tabletop.is_none() && span.is_none()
             && (rig.is_some() || kind.is_bicycle())
         {

@@ -146,8 +146,10 @@ and the seated surf mount keep the original sampled phase.
 Compare [Harvard's study of turning flight](https://biewenerlab.oeb.harvard.edu/pigeon-turning)
 with [Ros and Biewener's head tracking](https://www.frontiersin.org/journals/neuroscience/articles/10.3389/fnins.2017.00655/full).
 Watch Gloamowl look ahead as the wings bank, then return to level after
-the corner. A small lift gives the inside wing room. The neck takes up
-most of the roll. Wingbeats and swimming strokes follow filtered speed
+the corner. A flying partner cruises near the trainer's eye line. The
+height accounts for the species' own head pivot, size and existing lift.
+A small rise gives the inside wing room. The neck takes up most of the
+roll. Wingbeats and swimming strokes follow filtered speed
 through a stop until the idle takes over. A slow position update cannot
 hold the wingtip in midair. The initial pitch and the rise of the nose
 under braking come from changes in forward speed.
@@ -183,6 +185,8 @@ approach to a corner. The sprite bank and tile permission still use
 cardinal directions. Park the sprite with the classic world whenever the
 model is visible, even when the lead appears after the camera changes.
 Standing between two tile centers still allows a greeting or a hop.
+Let the partner settle for 420 ms before a fresh idle gesture can steer
+the model away from the direction of travel. An airborne hop still lands.
 On an in-place turn a grounded partner lifts one diagonal pair at a
 time. Each pair can take several short steps through a half turn. A
 reversal finishes the raised pair's step before shifting weight again.
