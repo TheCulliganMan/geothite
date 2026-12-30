@@ -4163,7 +4163,7 @@ fn sync_interior_cutaway(
     // with every step would force those materials back through GPU preparation.
     let contacts = if status.active && !dark {
         north_light::contacts(&frame, &cache.footing_heights, |id| {
-            actors.as_deref()?.shoes(id, &roots)
+            actors.as_deref()?.footprint(id, &roots)
         })
     } else {
         [Vec4::ZERO; north_light::MAX_CONTACTS]

@@ -1768,17 +1768,17 @@ impl ModeledActors {
         self.instances.get(&id)?.person.wrists()
     }
 
-    /// Project the rendered shoes, including the current turn and stride.
-    /// Riders keep the broad contact under their mount or seat.
-    pub(super) fn shoes(
+    /// Project the supports from the same pose as the rendered actor.
+    pub(super) fn footprint(
         &self,
         id: VisualActorId,
         roots: &Query<&Transform, With<ModeledActor>>,
-    ) -> Option<[[Vec3; 2]; 2]> {
+    ) -> Option<crate::north_light::Footprint> {
+        use crate::north_light::Footprint;
+
         let actor = self.instances.get(&id)?;
         let person = &actor.person;
         if actor.figure_light != Some(crate::SurfaceLight::FieldFigure)
-            || person.bicycle.is_some()
             || person.surfing
             || person.canoe.is_some()
             || person.sitting.weight > 0.
@@ -1786,9 +1786,16 @@ impl ModeledActors {
             return None;
         }
         let root = roots.get(actor.entity).ok()?;
-        Some(std::array::from_fn(|side| {
-            person.shoe(side).map(|point| root.transform_point(point))
-        }))
+        let shoe = |side| person.shoe(side).map(|point| root.transform_point(point));
+        if let Some(ride) = person.bicycle {
+            let frame = roots.get(self.props.get(&id)?.entity).ok()?;
+            return Some(Footprint::Points {
+                centers: ride.tires(frame),
+                radius: 0.102 * frame.scale.x,
+                brace: (0..2).find(|&side| ride.brace(side) > 0.).map(shoe),
+            });
+        }
+        Some(Footprint::Shoes(std::array::from_fn(shoe)))
     }
 
     /// The root transform already includes the model's authored stature and

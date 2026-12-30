@@ -17,7 +17,8 @@ pub(crate) use paddle_stroke::{PaddleStroke, fit_grips};
 pub(crate) use riding::Ride;
 
 // Outer tyre radius, including its tube cross-section, rests on y=0.
-const WHEEL_HEIGHT: f32 = 0.205 + 0.025;
+const TIRE_RADIUS: f32 = 0.025;
+const WHEEL_HEIGHT: f32 = 0.205 + TIRE_RADIUS;
 pub(crate) const REAR_AXLE: f32 = -0.37;
 
 pub(crate) fn tube(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, radius: f32, color: [f32; 4]) {
@@ -127,6 +128,24 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn tread_follows_the_fork_and_stays_under_the_hubs_when_banked() {
+        let mut ride = Ride::default();
+        let frame = Transform::from_xyz(5., 2., 4.).with_scale(Vec3::splat(17.));
+        let [back, front] = ride.tires(&frame);
+        assert!(back.abs_diff_eq(frame.transform_point(Vec3::Z * REAR_AXLE), 1e-5));
+        assert!(front.abs_diff_eq(frame.transform_point(Vec3::Z * FRONT_AXLE), 1e-5));
+        ride.steer = 0.22;
+        let [fixed, turned] = ride.tires(&frame);
+        assert_eq!(back, fixed);
+        assert!(turned.x > front.x && (turned.y - front.y).abs() < 1e-5);
+        let banked = frame.with_rotation(Quat::from_rotation_z(-0.17));
+        let [rear, _] = ride.tires(&banked);
+        let hub = banked.transform_point(Vec3::new(0., WHEEL_HEIGHT, REAR_AXLE));
+        assert!(rear.x < hub.x && rear.x > back.x);
+        assert!((rear.y - back.y).abs() < 0.01);
+    }
+
     #[test]
     fn mounted_pedals_follow_crank_without_tilting_or_syncing_other_riders() {
         use bevy::ecs::world::CommandQueue;

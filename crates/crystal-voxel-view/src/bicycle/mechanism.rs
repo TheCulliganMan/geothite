@@ -6,9 +6,28 @@ use bevy::prelude::{
     Transform, Vec3,
 };
 
-use super::{CRANK, FRONT_AXLE, HEADSET, REAR_AXLE, Ride, WHEEL_HEIGHT, chassis};
+use super::{CRANK, FRONT_AXLE, HEADSET, REAR_AXLE, Ride, TIRE_RADIUS, WHEEL_HEIGHT, chassis};
 use crate::new_bark_actors::ModeledActor;
 use crate::new_bark_actors::mount_paint::MountPaint;
+
+const REAR: Vec3 = Vec3::new(0., WHEEL_HEIGHT, REAR_AXLE);
+const FRONT: Vec3 = Vec3::new(0., WHEEL_HEIGHT, FRONT_AXLE);
+
+impl Ride {
+    /// Points on the tire tread closest to the road. The fork pivots
+    /// under the bar and both wheels lean with the rider.
+    pub(crate) fn tires(self, frame: &Transform) -> [Vec3; 2] {
+        let steer = self.handlebar();
+        let front = HEADSET + steer * (FRONT - HEADSET);
+        let contact = |hub: Vec3, orientation: Quat| {
+            let axle = orientation * Vec3::X;
+            let down = (Vec3::NEG_Y + axle * axle.y).normalize_or(Vec3::NEG_Y);
+            let tread = down * (WHEEL_HEIGHT - TIRE_RADIUS) - Vec3::Y * TIRE_RADIUS;
+            frame.transform_point(hub) + frame.scale.x * tread
+        };
+        [contact(REAR, frame.rotation), contact(front, frame.rotation * steer)]
+    }
+}
 
 pub(crate) struct BikeMeshes {
     crank: Handle<Mesh>,
@@ -105,15 +124,13 @@ impl Mechanism {
             }
         }
         if previous.is_none_or(|r| r.wheel != ride.wheel) {
-            let rear = Vec3::new(0., WHEEL_HEIGHT, REAR_AXLE);
-            let front = Vec3::new(0., WHEEL_HEIGHT, FRONT_AXLE) - HEADSET;
             commands.entity(self.rear).insert(
-                Transform::from_translation(rear).with_rotation(Quat::from_rotation_x(ride.wheel)),
+                Transform::from_translation(REAR).with_rotation(Quat::from_rotation_x(ride.wheel)),
             );
             // Stagger the two reflectors. The front axle inherits steering
             // from the fork while its spin stays local to that axle.
             commands.entity(self.front).insert(
-                Transform::from_translation(front)
+                Transform::from_translation(FRONT - HEADSET)
                     .with_rotation(Quat::from_rotation_x(ride.wheel + 2.3)),
             );
         }

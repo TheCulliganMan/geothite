@@ -68,6 +68,35 @@ impl SunPlane {
 
 pub(super) const MAX_CONTACTS: usize = 8;
 
+/// A pair of supports in world space. A stopped cyclist can also plant
+/// a shoe. The terrain shader has a fixed budget for the whole scene.
+pub(super) enum Footprint {
+    Shoes([[Vec3; 2]; 2]),
+    Points {
+        centers: [Vec3; 2],
+        radius: f32,
+        brace: Option<[Vec3; 2]>,
+    },
+}
+
+impl Footprint {
+    fn project(self, support: f32, unit: f32) -> ([Vec4; 2], Option<Vec4>) {
+        let shoe = |sole| shoe_contact(sole, support, unit);
+        match self {
+            Self::Shoes(pair) => (pair.map(shoe), None),
+            Self::Points { centers, radius, brace } => {
+                let grid = 128. / unit;
+                let radius = radius.clamp(0.12 * unit, 0.58 * unit);
+                let points = centers.map(|mut p| {
+                    p.y = p.y.max(support);
+                    (p.extend(-radius) * grid).round() / grid
+                });
+                (points, brace.map(shoe))
+            }
+        }
+    }
+}
+
 // Move pressure toward the ball of the foot on push-off and back to the
 // heel on landing. A negative radius tells ground_occlusion to use the
 // shoe profile. Keep the lift in world Y so an airborne foot loses contact.
@@ -88,7 +117,7 @@ fn shoe_contact([heel, toe]: [Vec3; 2], support: f32, unit: f32) -> Vec4 {
 pub(super) fn contacts(
     frame: &VisualWorldFrame,
     heights: &[f32],
-    shoes: impl Fn(VisualActorId) -> Option<[[Vec3; 2]; 2]>,
+    footprint: impl Fn(VisualActorId) -> Option<Footprint>,
 ) -> [Vec4; MAX_CONTACTS] {
     let mut result = [Vec4::ZERO; MAX_CONTACTS];
     if !frame.active || !frame.map_id.starts_with("Mn") || frame.tile_size.x <= 0. {
@@ -124,18 +153,23 @@ pub(super) fn contacts(
         result[slot] = footing::visual_point_to_voxel(foot, height).extend(radius);
     }
     // Spend spare slots on the closest pairs. In a crowd reserve one for
-    // the lead figure's second shoe, keeping distant contacts inexpensive.
+    // the lead figure's other support. A braking foot has lower priority
+    // than either wheel or another nearby actor's pair of feet.
     let mut next = actors.iter().take_while(|id| id.is_some()).count().min(MAX_CONTACTS - 1);
+    let mut planted = None;
     for (index, id) in actors.into_iter().flatten().enumerate() {
         if next == MAX_CONTACTS || index >= next {
             break;
         }
-        let Some(pair) = shoes(id) else { continue };
-        let support = result[index].y;
-        let [left, right] = pair.map(|sole| shoe_contact(sole, support, frame.tile_size.x));
-        result[index] = left;
-        result[next] = right;
+        let Some(pair) = footprint(id) else { continue };
+        let ([first, second], brace) = pair.project(result[index].y, frame.tile_size.x);
+        result[index] = first;
+        result[next] = second;
+        planted = planted.or(brace);
         next += 1;
+    }
+    if next < MAX_CONTACTS && let Some(foot) = planted {
+        result[next] = foot;
     }
     result
 }

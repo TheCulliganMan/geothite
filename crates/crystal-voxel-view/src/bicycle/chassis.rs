@@ -6,7 +6,7 @@ use std::f32::consts::TAU;
 
 use bevy::math::Vec3;
 
-use super::{CRANK, FRONT_AXLE, HEADSET, REAR_AXLE, WHEEL_HEIGHT, tube};
+use super::{CRANK, FRONT_AXLE, HEADSET, REAR_AXLE, TIRE_RADIUS, WHEEL_HEIGHT, tube};
 use crate::mesh::SurfaceMeshData;
 
 type Paint = [f32; 4];
@@ -50,7 +50,7 @@ fn hub(m: &mut SurfaceMeshData, center: Vec3, half: f32, radius: f32, color: Pai
 
 pub(super) fn wheel() -> SurfaceMeshData {
     let mut m = SurfaceMeshData::default();
-    ring(&mut m, Vec3::ZERO, WHEEL_HEIGHT - 0.025, 0.025, RUBBER);
+    ring(&mut m, Vec3::ZERO, WHEEL_HEIGHT - TIRE_RADIUS, TIRE_RADIUS, RUBBER);
     ring(&mut m, Vec3::ZERO, 0.181, 0.009, STEEL);
     hub(&mut m, Vec3::ZERO, 0.052, 0.017, INK);
     hub(&mut m, Vec3::ZERO, 0.057, 0.010, RIM);
