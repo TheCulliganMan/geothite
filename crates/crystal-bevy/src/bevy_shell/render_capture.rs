@@ -1382,7 +1382,10 @@ fn capture(
             || source_fallback
             || pc_lcd_review
     } else {
-        status.inactive_reason.as_deref() == Some("disabled")
+        // A classic start never allocates a voxel scene. Only a switch
+        // back from an initialized scene publishes the disabled reason.
+        *status == crystal_voxel_view::VoxelViewStatus::default()
+            || status.inactive_reason.as_deref() == Some("disabled")
     };
     // Dialogue review can request a readable page before the first matched
     // freeze. This waits on the production printer without acknowledging it.

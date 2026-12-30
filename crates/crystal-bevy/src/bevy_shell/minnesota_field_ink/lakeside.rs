@@ -163,10 +163,13 @@ impl Tile {
 
 fn branches(species: Crown, snow: bool) -> Sprite {
     match species {
-        Crown::Spruce | Crown::Cedar => trees::SPRUCE,
+        Crown::Spruce => trees::SPRUCE,
+        Crown::Cedar => trees::CEDAR,
         Crown::WhitePine => trees::PINE,
-        Crown::Birch | Crown::Maple if snow => trees::WINTER,
-        Crown::Birch | Crown::Maple => trees::BIRCH,
+        Crown::Maple if snow => trees::WINTER_MAPLE,
+        Crown::Maple => trees::MAPLE,
+        Crown::Birch if snow => trees::WINTER,
+        Crown::Birch => trees::BIRCH,
     }
 }
 
