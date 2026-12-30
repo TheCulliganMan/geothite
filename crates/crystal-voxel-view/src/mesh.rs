@@ -183,8 +183,6 @@ pub(crate) fn movable_cave_stone(frozen: bool, dark: bool, variant: u8) -> Surfa
 mod cave_cliff;
 #[path = "mesh/cave_shore.rs"]
 mod cave_shore;
-#[path = "mesh/lower_geology.rs"]
-mod lower_geology;
 #[path = "mesh/city_gardens.rs"]
 mod city_gardens;
 #[path = "mesh/city_railway.rs"]

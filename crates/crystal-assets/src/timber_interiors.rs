@@ -12,12 +12,10 @@ use serde::Deserialize;
 mod duluth_rooms;
 mod duluth_shops;
 mod training_courts;
-mod lower_geology;
 mod northern_gyms;
 mod department_venues;
 mod fossil_lab_craft;
 mod capitol_archives;
- pub use lower_geology::has_plan as has_lower_geology_plan;
 mod field_rooms;
 mod foundry_craft;
 mod field_architecture;
@@ -291,7 +289,6 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1227-duluth-architecture/art.json"),
             include_str!("../../../planning/minnesota/revisions/1228-duluth-shops/art.json"),
             include_str!("../../../planning/minnesota/revisions/1228-training-courts/art.json"),
-            include_str!("../../../planning/minnesota/revisions/1228-lower-geology/art.json"),
             include_str!("../../../planning/minnesota/revisions/1228-northern-gyms/art.json"),
             include_str!("../../../planning/minnesota/revisions/1228-department-venues/art.json"),
             include_str!("../../../planning/minnesota/revisions/1228-fossil-lab-craft/art.json"),

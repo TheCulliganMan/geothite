@@ -179,7 +179,7 @@ fn retained_terrain_and_actor_checks_preserve_real_material_change_ticks() {
 /// material response statements, without a graphics device. This is a scope
 /// regression, not validation of the full imported shader or native pipeline.
 #[test]
-fn uv_optional_training_and_geology_roles_compile_for_material_response() {
+fn uv_optional_training_role_compiles_for_material_response() {
     use bevy::asset::AssetId;
     use bevy::shader::{Shader, ShaderCache, ShaderCacheSource, ShaderDefVal};
 
@@ -218,17 +218,14 @@ fn uv_optional_training_and_geology_roles_compile_for_material_response() {
         "struct Input {{ uv: vec2<f32> }}\n\
          @fragment fn fragment() -> @location(0) vec4<f32> {{\n\
          let in = Input(vec2<f32>(88101.0, 51001.0));\n\
-         {}\n{}\n\
-         @if(VERTEX_UVS_A) {{\n{}\n{}\n}}\n\
+         {}\n\
+         @if(VERTEX_UVS_A) {{\n{}\n}}\n\
          var response = vec3<f32>(0.5);\n\
-         @if(VOXEL_MATERIAL_LIGHTING) {{\n{}\n{}\n}}\n\
+         @if(VOXEL_MATERIAL_LIGHTING) {{\n{}\n}}\n\
          return vec4<f32>(response, 1.0);\n}}",
         declaration("training_floor"),
-        declaration("lower_geo"),
         assignment("training_floor"),
-        assignment("lower_geo"),
         response("training_floor"),
-        response("lower_geo"),
     );
     let id = AssetId::<Shader>::default();
     let mut cache = ShaderCache::new((), |_, compiled, _| match compiled {

@@ -2385,18 +2385,6 @@ fn training_court(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
     }
     return col;
 }
-// Mineral sediment follows the spillway's two permanent pools. The
-// eastern cut can drain during play, so it retains the live ground finish.
-fn spillway_sediment(p: vec2<f32>, aa: f32) -> vec3<f32> {
-    let main_pool = training_rect(p, vec2<f32>(208., 160.), vec2<f32>(80., 96.), 0.);
-    let notch = training_rect(p, vec2<f32>(112., 208.), vec2<f32>(16., 16.), 0.);
-    let d = min(main_pool, notch);
-    let width = 5. + 2.7 * sin(p.x * 0.19 + p.y * 0.15) + 1.4 * sin(p.y * 0.36 - p.x * 0.11);
-    let silt = vec3<f32>(0.16, 0.33, 0.29);
-    let moss = mix(vec3<f32>(0.28, 0.43, 0.36), silt, ns_mask(d, width, aa));
-    let wash = ns_band(d, width + 1.2, 0.55, aa) * 0.51;
-    return mix(moss, vec3<f32>(0.56, 0.65, 0.46), wash) * (0.92 + 0.10 * town_grain(p * 0.85));
-}
 // Only the exact Cargo Basement plain steel floor is assigned kind 26.
 // Industrial brushed panels, subtle use-polish and the native upper-left
 // bevel survive low-angle battle framing without false raised obstacles.
@@ -2919,7 +2907,6 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var ns_floor_kind = -1.0;
     // The lighting pass also runs on primitives without vertex UVs.
     var training_floor = false;
-    var lower_geo = false;
     var town_source_paint = false;
     var town_ceramic = false;
     var town_glass = false;
@@ -3407,14 +3394,6 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let aa=clamp(max(length(uv_dx),length(uv_dy))*0.55,0.035,2.0);
         let pigment=training_court(p,k,aa);
         surface.material.base_color=vec4<f32>(surface.material.base_color.rgb*pigment,surface.material.base_color.a);
-    }
-    // Only the spillway's positive sediment coordinates use this domain.
-    lower_geo=in.uv.x>=88300.0 && in.uv.x<89000.0 && in.uv.y>=55000.0 && in.uv.y<56024.0;
-    if lower_geo {
-        let p = in.uv - vec2<f32>(88300.0, 55000.0);
-        let aa = clamp(max(length(uv_dx), length(uv_dy)) * 0.55, 0.035, 2.0);
-        let pigment = spillway_sediment(p, aa);
-        surface.material.base_color = vec4<f32>(surface.material.base_color.rgb * pigment, surface.material.base_color.a);
     }
     // Reserved source-guarded room finishes and live entry cloth, separate from atlas UVs,
     // live water, fountain threads and the rock material coordinate ranges.
@@ -4666,7 +4645,6 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     }
 
     if training_floor { response=vec3<f32>(0.69,0.035,0.40); }
-    if lower_geo { response=vec3<f32>(0.35,0.045,0.65); }
     if source_concrete { response = vec3<f32>(0.97, 0.02, 0.30); }
     if source_mineral { response = vec3<f32>(0.96, 0.025, 0.30); }
 @if(VOXEL_HDR) {
