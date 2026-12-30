@@ -149,8 +149,10 @@ pub(super) fn native_ink(art:&[u8;16],palettes:&[u8],same_glyph:impl Fn(u8)->boo
 }
 pub(super) fn cell(block:u16, art:&[u8;16], col:usize,row:usize)->Option<(&'static str,u16,u8)> {
     if drawing(block).as_ref() != Some(art) {return None;}
+    // The three flower beds ($bf..$c6) retain their source so shiner_blooms
+    // can fit their pads and ripples together. Only flatten the painted wakes.
     match art[row*4+col] {
-        0x14 | 0x90..=0x9f | 0xb7..=0xc6 => Some(("johto", 0x35, 0x14)),
+        0x14 | 0x90..=0x9f | 0xb7..=0xbe => Some(("johto", 0x35, 0x14)),
         glyph @ (0x33|0x54) if crystal_render_api::shiner_shore::bank_phase(block,col as u8,row as u8,glyph.into()) => Some((crystal_render_api::shiner_shore::BANK,block,glyph)),
         _=>None,
     }
@@ -205,7 +207,7 @@ mod tests {
             assert!(cell(id,&changed,0,0).is_none());
             for (i,glyph) in art.iter().enumerate() {
                 let c=cell(id,&art,i%4,i/4);
-                assert_eq!(c,match glyph {0x14|0x90..=0x9f|0xb7..=0xc6=>Some(("johto",0x35,0x14)),0x33|0x54=>Some((crystal_render_api::shiner_shore::BANK,id,*glyph)),_=>None});
+                assert_eq!(c,match glyph {0x14|0x90..=0x9f|0xb7..=0xbe=>Some(("johto",0x35,0x14)),0x33|0x54=>Some((crystal_render_api::shiner_shore::BANK,id,*glyph)),_=>None});
             }
         }
         assert!(cell(0,&[0x9f;16],0,0).is_none());

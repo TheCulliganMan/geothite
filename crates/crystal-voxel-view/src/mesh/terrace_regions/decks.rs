@@ -11,13 +11,15 @@ use crystal_render_api::shore_walk::Course;
 use crystal_render_api::{VisualTerraceDatum, VisualTileSource};
 
 use super::TerraceSourceRegion;
+use crate::mesh::prairie_timber;
 use crate::mesh::terraces::water_owns_height;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Run {
     East,
     South(Course),
-    Lakewalk,
+    FromWestBank,
+    FromEastBank,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -45,7 +47,21 @@ impl Deck {
                 x, z, block, usize::from(s.subtile_column), usize::from(s.subtile_row), glyph,
             )
         {
-            (Run::Lakewalk, LAKEWALK)
+            (Run::FromWestBank, LAKEWALK)
+        } else if matches!(
+            (map, bank),
+            ("MnR15C00R00", "mn_shiner_narrows") | ("MnR16C00R00", "mn_prairie_headwaters")
+        ) && let Some(offset) = prairie_timber::deck_position(map, p, block, glyph)
+        {
+            // Only the timber half of the mixed river drawings belongs here.
+            // The southern crossing straddles two regions and keeps its own fit.
+            let (run, width) = match (map, block) {
+                ("MnR15C00R00", _) => (Run::FromEastBank, 14),
+                (_, 0xc7 | 0xc8) => (Run::FromWestBank, 16),
+                (_, 0xca | 0xcb) if z < 58 => (Run::East, 32),
+                _ => return None,
+            };
+            (run, [x - offset.x, z - offset.y, width, 4])
         } else {
             (Run::East, trestles::deck_at(map, bank, x, z, block, glyph)?)
         };
@@ -94,13 +110,18 @@ impl Deck {
                 let south = north + IVec2::new(0, d - 1);
                 (datum.levels[index(north)][0], datum.levels[index(south)][1])
             }
-            Run::East | Run::Lakewalk => {
+            Run::East | Run::FromWestBank | Run::FromEastBank => {
                 let west = offset + IVec2::new(0, d / 2);
                 let east = west + IVec2::new(w - 1, 0);
                 let entry = datum.levels[index(west)][0];
-                // The overlook ends above Superior. It has no far bank.
-                let end = if self.run == Run::Lakewalk { entry } else { datum.levels[index(east)][3] };
-                (entry, end)
+                let end = datum.levels[index(east)][3];
+                // A fishing pier has one landing. The free end must never
+                // inherit the water height, even when the shore is terraced.
+                match self.run {
+                    Run::FromWestBank => (entry, entry),
+                    Run::FromEastBank => (end, end),
+                    _ => (entry, end),
+                }
             }
         };
         let levels = Arc::make_mut(&mut Arc::make_mut(datum).levels);
@@ -123,7 +144,7 @@ impl Deck {
                     }
                     let t = match self.run {
                         Run::South(_) => p.y as f32 / d as f32,
-                        Run::East | Run::Lakewalk => p.x as f32 / w as f32,
+                        _ => p.x as f32 / w as f32,
                     };
                     *h = a + (b - a) * t;
                 }
@@ -144,8 +165,11 @@ pub(super) fn level(
         let Some(&(origin, _, _)) = region.cells.first() else { continue };
         let width = region.cells.iter().take_while(|(p, _, _)| p.y == origin.y).count();
         for (pos, s, _) in &region.cells {
-            if s.subtile_column != 0 || s.subtile_row != 0
-                || !matches!(s.metatile_id, 0x41 | 0x48 | 0x51 | 0x82 | 0x85 | 0xd7)
+            if s.subtile_column != 0
+                || !matches!(
+                    (s.subtile_row, s.metatile_id),
+                    (0, 0x41 | 0x48 | 0x51 | 0x82 | 0x85 | 0x8b | 0xd7) | (2, 0xc7 | 0xca)
+                )
             {
                 continue;
             }
