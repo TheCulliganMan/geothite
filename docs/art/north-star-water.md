@@ -142,4 +142,17 @@ The local North Star pack supplied these disposable scenes at 1280 × 800,
   parallel lines of silver. Weighting a crossing wave as well as the main
   crest left gaps between shorter bright patches in the same shot. The
   shallows followed the rock faces.
+* At `MnMississippiConfluenceC01R00` (9, 10), two frames from the same
+  camera showed bright loops over the open channel. Lighting one lateral
+  slope and dropping the lake flecks there left short, mostly east–west
+  streaks and quiet water behind the foreground stone projections. The
+  difference between the final frames is too small to confirm the
+  downstream drift or the rotation of an individual sheltered eddy.
+
+These captures used the native location renderer with the source shader
+override. They show the contact and wake implementation. The executable
+predates the final Rust changes to selection of the last wet point, idle
+work and upload hints. Those changes have no independent visual result.
+The fixtures do not cover rain, darkness, other lake groups, streaming
+across a map connection or the native frame budget.
 
