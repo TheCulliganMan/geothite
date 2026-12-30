@@ -1448,7 +1448,7 @@ fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_conti
     use crystal_core::systems::time::{GameDate,TimeState};
     use crystal_core::world::{
         collision::{permissions,sample_raw_collision,sample_collision},map::{OverworldMapData,TilePosition},
-        movement::MovementMode,
+        movement::{MovementMode,StepOptions,StepOutcome},
     };
     use crystal_core::state::OverworldMemory;
     let path=PathBuf::from(std::env::var_os("CRYSTAL_WINTER_REGION_CONTROLLER_PACK").expect("pack"));
@@ -1499,8 +1499,8 @@ fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_conti
             total_houses+=1;
         }
     }
-    assert_eq!(total_holes,136); // three former Superior holes removed
-    assert_eq!(total_houses,33); // former Superior shack removed
+    assert_eq!(total_holes,137); // includes the separate Pine Camp west pond opening
+    assert_eq!(total_houses,34); // includes the separate Pine Camp west pond shelter
     let mut time=TimeState::default();
     let cold=(1..=28).find_map(|day|{
         let date=GameDate::new(2026,1,day);
@@ -1512,24 +1512,73 @@ fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_conti
         ("MnMilleLacs",(28,31),(29,31),(28,28)),
         ("MnR18C00R00",(38,39),(39,39),(38,36)),
         ("MnRainyRiverIcefields",(25,18),(26,18),(24,20)),
+        ("MnBoundarySafariC00R00",(18,23),(18,22),(16,18)),
           ("MnGrandRapids",(14,39),(15,39),(16,40)),
     ] {
         let module=&data.maps[name];
         let origin=TilePosition::new(house.0,house.1);
         let model=OverworldMapData::from_attributes(name,&module.attributes,module.blocks.clone());
         let bank=data.tileset_collision(&module.attributes.tileset_name)?;
+        if name=="MnBoundarySafariC00R00" {
+            use std::collections::{BTreeSet,VecDeque};
+            let pos=|(x,y)|TilePosition::new(x,y);
+            let route=[(22,20),(21,20),(20,20),(19,20),(18,20),(18,21),(18,22)];
+            let raw=|at|sample_raw_collision(&model,&bank,pos(at)).unwrap().permission;
+            let occupied=|(x,y)|module.objects.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))
+                ||module.events.warps.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))
+                ||module.events.coord_events.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))
+                ||module.events.bg_events.iter().any(|o|(o.x as i16,o.y as i16)==(x,y));
+            assert_eq!(raw(route[0]),permissions::FLOOR);
+            for &at in &route {
+                assert!(!occupied(at));
+                assert_eq!(winter_water::effective_permission(name,Phase::Frozen,pos(at),64,48,raw(at)),permissions::FLOOR);
+            }
+            for &at in &route[1..] {assert_eq!(raw(at),permissions::WATER);}
+            let mut water=BTreeSet::new();
+            let mut queue=VecDeque::from([(13,21)]);
+            while let Some((x,y))=queue.pop_front(){
+                if !(0..64).contains(&x)||!(0..48).contains(&y)||raw((x,y))!=permissions::WATER||!water.insert((x,y)){continue;}
+                queue.extend([(x-1,y),(x+1,y),(x,y-1),(x,y+1)]);
+            }
+            assert_eq!(water.len(),220,"the Pine Camp west pond is a distinct native basin");
+            let ice: BTreeSet<_>=water.into_iter().filter(|&at|
+                winter_water::effective_permission(name,Phase::Frozen,pos(at),64,48,raw(at))==permissions::FLOOR && !occupied(at)).collect();
+            let mut reached=BTreeSet::new();
+            let mut queue=VecDeque::from([route[1]]);
+            while let Some((x,y))=queue.pop_front(){
+                if !ice.contains(&(x,y))||!reached.insert((x,y)){continue;}
+                queue.extend([(x-1,y),(x+1,y),(x,y-1),(x,y+1)]);
+            }
+            assert_eq!(ice.len(),214);
+            assert_eq!(reached,ice,"both openings and the shelter leave the entire basin connected");
+            assert!(reached.contains(&(12,21))&&reached.contains(&(18,22)));
+        }
         let land=(1..model.height as i16*2-1).flat_map(|y|(1..model.width as i16*2-1).map(move|x|(x,y)))
             .find(|&(x,y)|sample_raw_collision(&model,&bank,TilePosition::new(x,y))
                 .is_some_and(|s|s.permission==permissions::FLOOR)
                 && !module.objects.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))
                 && !module.events.warps.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))).expect("dry fixture bank");
+        let land=if name=="MnBoundarySafariC00R00" {(22,20)} else {land};
         let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),name,land,false,false,false,&[]);
         let mut state=controller.shell.shell.session().state().clone();
         state.time.update_server_datetime(cold,12,0,0);
         state.badges.johto[data.field_moves.surf.badge.index]=true;
         let from=TilePosition::new(from.0,from.1);
         let hole=TilePosition::new(hole.0,hole.1);
-        let mut world=data.overworld_session_for_traversal_with_state(name,from,state.frame_counter,MovementMode::Normal.traversal_state(),Some(&state))?;
+        let start=if name=="MnBoundarySafariC00R00" {TilePosition::new(22,20)} else {from};
+        let mut world=data.overworld_session_for_traversal_with_state(name,start,state.frame_counter,MovementMode::Normal.traversal_state(),Some(&state))?;
+        if name=="MnBoundarySafariC00R00" {
+            let route=[(22,20),(21,20),(20,20),(19,20),(18,20),(18,21),(18,22)]
+                .map(|(x,y)|TilePosition::new(x,y));
+            for pair in route.windows(2) {
+                let direction=[Direction::Up,Direction::Down,Direction::Left,Direction::Right]
+                    .into_iter().find(|&d|pair[0].moved(d)==pair[1]).unwrap();
+                let step=world.step_and_check_warp_checked(direction,StepOptions {force_step_after_turn:true,..Default::default()})?;
+                assert!(matches!(step.outcome,StepOutcome::Moved{from,to,..} if from==pair[0]&&to==pair[1]));
+                assert!(step.warp.is_none());
+            }
+            assert_eq!(world.player.tile,from);
+        }
         world.player.facing=[Direction::Up,Direction::Down,Direction::Left,Direction::Right].into_iter()
             .find(|&d|from.moved(d)==hole).unwrap();
         assert_eq!(world.map.seasonal_water,Phase::Frozen);

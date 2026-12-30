@@ -201,7 +201,9 @@ pub fn ice_fisher(id: &str) -> bool { id.starts_with("MN_ICE_FISHER_") }
 pub fn interior_ice_holes(map:&str)->&'static [(i16,i16)] {
     match map {
         "MnBemidji" => &[(41,40),(44,30)],
-        "MnBoundarySafariC00R00" => &[(43,33),(46,19),(51,39),(60,44),(13,21)],
+        // The separate 220-cell west pond has its own two deep openings,
+        // not just the existing shack and eight holes on the 1033-cell lake.
+        "MnBoundarySafariC00R00" => &[(43,33),(46,19),(51,39),(60,44),(13,21),(18,23)],
         "MnBoundarySafariC00R01" => &[(50,32),(22,24),(54,20),(12,29),(44,41),(40,30),(17,43)],
         "MnBoundarySafariC00R02" => &[(35,9)],
         "MnBoundarySafariC01R00" => &[(9,40),(48,11),(32,43),(8,12)],
@@ -259,7 +261,7 @@ pub fn interior_ice_holes(map:&str)->&'static [(i16,i16)] {
 pub fn ice_shack_origins(map:&str)->&'static [(i16,i16)] {
     match map {
         "MnBemidji" => &[(40,42)],
-        "MnBoundarySafariC00R00" => &[(42,30)],
+        "MnBoundarySafariC00R00" => &[(42,30),(16,18)],
         "MnBoundarySafariC00R01" => &[(52,32),(24,24)],
         "MnBoundarySafariC01R00" => &[(8,42)],
         "MnBoundarySafariC01R01" => &[(14,34),(6,22)],
@@ -622,4 +624,30 @@ fn r3_fenced_pond_freezes_as_blocked_ornament_not_a_new_fishing_or_route_access(
     }}
     assert_eq!(count,38);
     assert!(!seasonal_water_map("MnR03C00R00"));
+}
+
+#[cfg(test)]
+#[test]
+fn pine_camp_west_pond_house_and_second_hole_preserve_seasonal_permissions() {
+    let map = "MnBoundarySafariC00R00";
+    let p = |(x,y)| TilePosition::new(x,y);
+    assert_eq!(ice_shack_origins(map), &[(42,30),(16,18)]);
+    for at in [(13,21),(18,23)] {
+        assert!(interior_ice_holes(map).contains(&at));
+        assert!(ice_hole(map,p(at),64,48));
+        for phase in [Phase::Open,Phase::Frozen,Phase::FrozenLocked] {
+            assert_eq!(effective_permission(map,phase,p(at),64,48,permissions::WATER),permissions::WATER);
+        }
+    }
+    for y in 17..=20 { for x in 15..=18 {
+        let at=p((x,y));
+        let footprint=(16..=17).contains(&x)&&(18..=19).contains(&y);
+        assert!(!ice_hole(map,at,64,48));
+        assert_eq!(ice_shack_origin(map,at),footprint.then_some(p((16,18))));
+        assert_eq!(effective_permission(map,Phase::Open,at,64,48,permissions::WATER),permissions::WATER);
+        assert_eq!(effective_permission(map,Phase::FrozenLocked,at,64,48,permissions::WATER),permissions::WALL);
+        assert_eq!(effective_permission(map,Phase::Frozen,at,64,48,permissions::WATER),
+            if footprint {permissions::WALL} else {permissions::FLOOR});
+        assert_eq!(effective_permission(map,Phase::Frozen,at,64,48,permissions::FLOOR),permissions::FLOOR);
+    }}
 }
