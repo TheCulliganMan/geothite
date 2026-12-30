@@ -734,7 +734,7 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
             (["fff..fff", "Sw#..#wS", ".n#ll#n."], ["fff.", ".#ws", "l#nS"])
         }
         "mn_duty_trail_b" | "mn_local_gardener" | "mn_local_camper" | "mn_local_nature_kid" => {
-            ([".ff..ff.", ".w#..#w.", "bS#ll#Sb"], [".ff.", ".#w.", "l#Sb"])
+            ([".ff..ff.", ".w#..#w.", "be#ll#eb"], [".ff.", ".#w.", "l#eb"])
         }
         "mn_resident_nurse" | "mn_resident_twin" => {
             ([".##..##.", "#......#", "bllwwllb"], [".##.", "#..s", "wslb"])
@@ -749,7 +749,7 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
             ([".ff..ff.", ".w#ls#w.", "bm#ls#mb"], [".ff.", ".#w.", "l#mb"])
         }
         "mn_leader_norek" => {
-            ([".qq..qq.", "Sw#ls#wS", ".s#ss#s."], [".qq.", ".#ws", "S#ss"])
+            ([".qq..qq.", "Sw#ls#wS", ".m#ss#m."], [".qq.", ".#ws", "S#ms"])
         }
         "mn_elite_halden" | "mn_leader_brannic" => {
             (["fff..fff", "Sw#ls#wS", ".n#ss#n."], ["fff.", ".#wS", "S#nS"])
@@ -758,13 +758,13 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
             ([".TT..TT.", "qw#..#wq", ".z#ls#z."], [".TT.", ".#wq", ".#z."])
         }
         "mn_leader_orlis" => {
-            ([".hh..hh.", "Sw#ls#wS", ".ebllbe."], [".hh.", ".#w.", "lSeb"])
+            ([".hh..hh.", "Sw#ls#wS", ".e#ll#e."], [".hh.", ".#w.", "l#eb"])
         }
         "mn_leader_torven" | "mn_resident_fishing_guru" => {
             ([".hh..hh.", "Sw#ls#wS", ".e#ll#e."], [".hh.", ".#w.", "l#e."])
         }
         "mn_elite_flint" => {
-            (["ff....ff", "S#lss#wS", ".eSllSe."], ["ff..", ".#ws", "Sles"])
+            (["ff....ff", "Sw#ss#wS", ".e#ll#e."], ["ff..", ".#ws", "S#es"])
         }
         "mn_duty_ice_a"
         | "mn_duty_ice_b"

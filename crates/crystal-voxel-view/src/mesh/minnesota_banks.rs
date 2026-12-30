@@ -18,7 +18,7 @@ use crate::profile::{CellShape, SolidKind};
 
 pub(super) mod itasca;
 mod kettle;
-mod margins;
+pub(super) mod margins;
 mod strand;
 
 pub(super) use strand::finish;
@@ -327,7 +327,8 @@ pub(super) fn append(
         ) else {
             continue;
         };
-        if !minnesota::outdoors(owner) {
+        // Ely fits a continuous margin after its ice and water levels settle.
+        if !minnesota::outdoors(owner) || super::ely_kettle_pond::source(frame, tile) {
             continue;
         }
         // Sample the native map's coordinates even when the visible terrain

@@ -12,6 +12,7 @@ use crate::minnesota;
 mod mankato_flowers;
 mod route19_flowers;
 mod planting;
+mod street_borders;
 mod verges;
 mod winona_flowers;
 
@@ -392,6 +393,7 @@ pub(super) fn append(
 ) {
     const MAP: &str = "MnStPaul";
     avenue(mesh, frame, cells, grid);
+    street_borders::append(mesh, frame, cells, grid);
     if frame.map_id.as_ref() != MAP
         && !frame
             .source_regions

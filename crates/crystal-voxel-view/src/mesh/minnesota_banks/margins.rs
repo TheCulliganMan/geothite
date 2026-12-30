@@ -50,7 +50,7 @@ pub(super) fn cap(mesh: &mut SurfaceMeshData, ring: [Vec3; 6], color: Paint) {
 
 /// Low, water-polished stones between banks of taller plants. Their dark
 /// wet faces reach below the surface and the exposed tops catch the light.
-pub(super) fn shingle(
+pub(in crate::mesh) fn shingle(
     mesh: &mut SurfaceMeshData,
     center: Vec3,
     along: Vec3,
@@ -109,7 +109,7 @@ fn fan(mesh: &mut SurfaceMeshData, root: Vec3, along: Vec3, out: Vec3, variation
     }
 }
 
-pub(super) fn cattails(
+pub(in crate::mesh) fn cattails(
     mesh: &mut SurfaceMeshData,
     root: Vec3,
     along: Vec3,
@@ -177,7 +177,7 @@ fn iris_ribbon(
     }
 }
 
-pub(super) fn blue_flags(
+pub(in crate::mesh) fn blue_flags(
     mesh: &mut SurfaceMeshData,
     root: Vec3,
     along: Vec3,

@@ -28,17 +28,29 @@ impl Vertex {
     }
 }
 
-// Author one quadrant, then reflect it onto the other three. Only the two
-// half-radius grid lines can cross a convex facet in this coordinate system.
-struct Cell {
+// Author one quadrant and reflect it into the other three. Clip facets
+// at the actual cell boundaries, including inside wider paving panels.
+pub(super) struct Cell {
     center: Vec2,
     radius: Vec2,
-    outer: [bool; 2],
+    limits: [[f32; 2]; 2],
 }
 
 impl Cell {
-    fn facet(&self, mesh: &mut SurfaceMeshData, points: [Vec2; 4], colors: [Vec3; 4]) {
-        let mut polygon = [Vertex::default(); 6];
+    pub(super) fn new([w, e, n, s]: [f32; 4], offset: [i32; 2], span: f32) -> Self {
+        let unit = Vec2::new(e - w, s - n);
+        let delta = Vec2::from_array(offset.map(|d| d as f32));
+        let distances = (delta + Vec2::splat(0.5)).abs() - Vec2::splat(0.5);
+        Self {
+            center: Vec2::new(w, n) - unit * delta,
+            radius: span * unit * (delta + Vec2::splat(0.5)).signum(),
+            limits: distances.to_array().map(|d| [d / span, (d + 1.) / span]),
+        }
+    }
+
+    pub(super) fn facet(&self, mesh: &mut SurfaceMeshData, points: [Vec2; 4], colors: [Vec3; 4]) {
+        // A convex quad gains at most one vertex per clipping plane.
+        let mut polygon = [Vertex::default(); 8];
         let mut count = if points[0] == points[3] { 3 } else { 4 };
         for i in 0..count {
             polygon[i] = Vertex {
@@ -46,27 +58,31 @@ impl Cell {
                 color: colors[i],
             };
         }
-        for axis in 0..2 {
+        for (axis, edge) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+            let limit = self.limits[axis][edge];
+            if limit == 0. || limit == 1. {
+                continue;
+            }
             // A diagonal through the shared grid corner can land a few
             // ulps to either side after clipping against the first line.
             for v in &mut polygon[..count] {
-                if (v.point[axis] - 0.5).abs() < 0.000001 {
-                    v.point[axis] = 0.5;
+                if (v.point[axis] - limit).abs() < 0.000001 {
+                    v.point[axis] = limit;
                 }
             }
             let input = polygon;
             let mut a = input[count - 1];
             let mut len = 0;
             for &b in &input[..count] {
-                let da = a.point[axis] - 0.5;
-                let db = b.point[axis] - 0.5;
+                let da = a.point[axis] - limit;
+                let db = b.point[axis] - limit;
                 if da * db < 0. {
                     let mut cut = a.between(b, da / (da - db));
-                    cut.point[axis] = 0.5;
+                    cut.point[axis] = limit;
                     polygon[len] = cut;
                     len += 1;
                 }
-                if db == 0. || (db > 0.) == self.outer[axis] {
+                if db == 0. || (db > 0.) == (edge == 0) {
                     polygon[len] = b;
                     len += 1;
                 }
@@ -136,13 +152,7 @@ pub(super) fn append(
     offset: [i32; 2],
     inlay: Inlay,
 ) {
-    let unit = Vec2::new(e - w, s - n);
-    let delta = Vec2::from_array(offset.map(|d| d as f32));
-    let cell = Cell {
-        center: Vec2::new(w, n) - unit * delta,
-        radius: 2. * unit * (delta + Vec2::splat(0.5)).signum(),
-        outer: offset.map(|d| d == -2 || d == 1),
-    };
+    let cell = Cell::new([w, e, n, s], offset, 2.);
     let stone = Vec3::from_array(inlay.paving);
     let field = Vec3::from_array(inlay.field);
     let rim = Vec3::from_array(inlay.rim);

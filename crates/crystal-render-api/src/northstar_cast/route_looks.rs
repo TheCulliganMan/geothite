@@ -58,7 +58,7 @@ fn fisher(canvas: &mut Canvas, facing: Facing) {
     match facing {
         Facing::Front => {
             canvas.layer(9, 2, &[".#p#", ".#gp#", "..#g#"]);
-            canvas.layer(3, 6, &["hfflssffhH", "sw#lls#wsS", "#hsswwssH#", ".#hhSSHh#"]);
+            canvas.layer(3, 6, &["hsffssffhH", "slw#ll#wsS", "#he#ww#eH#", ".#hhSSHh#"]);
             canvas.layer(5, 10, &["cvzzcv", "Ca##aC", "CczzcC"]);
         }
         Facing::Back => {
@@ -69,7 +69,7 @@ fn fisher(canvas: &mut Canvas, facing: Facing) {
         Facing::Profile => {
             canvas.layer(0, 4, &["#vvcccccccccCC#", "#########CCCC##"]);
             canvas.layer(5, 1, &["...#p#", "..#gp#", "...#g#"]);
-            canvas.layer(3, 6, &["#lffshhhH", "ll#wlshHH", "#s#hhHHH#"]);
+            canvas.layer(3, 6, &["#lffshhhH", "ll#wlshHH", "#s#ehHHH#"]);
             canvas.layer(6, 10, &["cvzC", "czC", "cC"]);
         }
     }
@@ -95,7 +95,7 @@ fn hiker(canvas: &mut Canvas, facing: Facing) {
                 3,
                 6,
                 &[
-                    "HffssssffH", "lw#slls#wl", "Hh#lwwl#hH", "#hHhhhhHh#", ".#HhhhhH#",
+                    "HffssssffH", "lsw#ll#wsl", "Hhn#ww#nhH", "#hHhhhhHh#", ".#HhhhhH#",
                 ],
             );
             canvas.layer(
@@ -127,7 +127,7 @@ fn hiker(canvas: &mut Canvas, facing: Facing) {
         }
         Facing::Profile => {
             canvas.layer(0, 4, &["#wyyzzzzzzTTT#", ".##########T#"]);
-            canvas.layer(4, 6, &["ffslhhH", "#wSshHH", "hhhhhH#"]);
+            canvas.layer(4, 6, &["sfflhhH", "l#wshHH", "h#nhhH#"]);
             canvas.layer(
                 0,
                 7,
@@ -154,7 +154,7 @@ fn bird_keeper(canvas: &mut Canvas, facing: Facing, stride: Stride) {
     canvas.layer(2, 1, &[".....i..jhi", "...ijhihihh", "..jjihhhhhh", "..ihH.hhhH"]);
     match facing {
         Facing::Front => {
-            canvas.layer(3, 5, &["HSlssHhhHH", "sfflslffHS", "lw#lls#wss", "sb#lls#bS#"]);
+            canvas.layer(3, 5, &["HSlssHhhHH", "ssffslffHS", "lsw#ll#wss", "sbe#ll#eb#"]);
             canvas.layer(5, 10, &["cTwzTc", "TgzzgT", "TTzzzT"]);
             canvas.layer(0, 9, &["..###", ".#ore#", ".#rer#", ".#RrR#", "..###"]);
             if stride == Stride::First {
@@ -182,7 +182,7 @@ fn swimmer_f(canvas: &mut Canvas, facing: Facing) {
     canvas.layer(10, 5, &[".#hh#", "..#ih#", "..#hH#", "..#HH#", "...##"]);
     match facing {
         Facing::Front => {
-            canvas.layer(3, 6, &["Sfflslffsh", "sw#lls#wls", "#be#ww#bS#"]);
+            canvas.layer(3, 6, &["Ssffslffsh", "slw#ll#wls", "#bm#ww#mb#"]);
             canvas.layer(5, 10, &["zcwwcz", "czcczc", "CccccC"]);
         }
         Facing::Back => {
@@ -190,7 +190,7 @@ fn swimmer_f(canvas: &mut Canvas, facing: Facing) {
             canvas.layer(5, 10, &["czcczc", "cczzcc", "CccccC"]);
         }
         Facing::Profile => {
-            canvas.layer(4, 6, &["ffslh", "l#wsl", "s#sl"]);
+            canvas.layer(4, 6, &["ffslh", "l#wsl", "s#ml"]);
         }
     }
     let x = if facing == Facing::Back { 10 } else { 0 };
@@ -204,7 +204,7 @@ fn camper(canvas: &mut Canvas, facing: Facing, stride: Stride) {
     match facing {
         Facing::Front => {
             canvas.layer(2, 2, &[".#avvtaaaaa#", ".#azcc##cca#", "##hhhaaaahH#"]);
-            canvas.layer(4, 6, &[".ffllff.", "lw#ll#ws", "bs#ww#sb"]);
+            canvas.layer(4, 6, &[".ffllff.", "lw#ll#ws", "bm#ww#mb"]);
             canvas.layer(1, 8, &["#c#........#c#", "#C#........#C#"]);
             canvas.layer(2, 11, &["#lsCzwwzCsl#", ".#C#cggc#C#"]);
             match stride {
@@ -241,7 +241,7 @@ fn schoolboy(canvas: &mut Canvas, facing: Facing, stride: Stride) {
                 3,
                 4,
                 &[
-                    "HhhHhHssHH", "hHlslslsHH", "s.ffllff.s", "sbw#ll#wbs", "sbS#ww#SSs",
+                    "HhhHhHssHH", "hHlslslsHH", "s.ffllff.s", "sbw#ll#wbs", "sbm#ww#mSs",
                 ],
             );
             canvas.layer(4, 11, &["#cZggZcc", "CccaacCC"]);
@@ -306,7 +306,7 @@ fn sailor(canvas: &mut Canvas, facing: Facing) {
                 3,
                 5,
                 &[
-                    "#nnnnnnnn#", "H#fssssf#H", "slw#ll#wls", "hHswwwwsHh", "#hhhHHhhh#",
+                    "#nnnnnnnn#", "H#fssssf#H", "slw#ll#wls", "hHe#ww#eHh", "#hhhHHhhh#",
                 ],
             );
             canvas.layer(5, 10, &["wzppzw", "czzzzc", "cqzzqc"]);
@@ -316,7 +316,7 @@ fn sailor(canvas: &mut Canvas, facing: Facing) {
         }
         Facing::Profile => {
             canvas.layer(3, 4, &["#nnnnggggg"]);
-            canvas.layer(5, 6, &["ffll", "l#ws", "hwwh#", "#hhh#"]);
+            canvas.layer(5, 6, &["ffll", "#wls", "#ewh#", "#hhh#"]);
             canvas.layer(5, 10, &["czzw", "czww", "cqzq"]);
         }
     }
@@ -351,7 +351,7 @@ fn lass(canvas: &mut Canvas, facing: Facing) {
         }
         Facing::Profile => {
             canvas.layer(9, 1, &["..#ih#", "..#ijh#", "..#hhH#", "...#h#", "....#"]);
-            canvas.layer(4, 6, &["ffl#", "l#wS", "s#sl"]);
+            canvas.layer(4, 6, &["ffl#", "l#wS", "s#el"]);
         }
     }
     if facing != Facing::Back {
@@ -404,7 +404,7 @@ fn skier(canvas: &mut Canvas, facing: Facing) {
     );
     match facing {
         Facing::Front => {
-            canvas.layer(4, 6, &["sffllffs", "lw#ll#ws", "bS#ww#Sb"]);
+            canvas.layer(4, 6, &["sffllffs", "lw#ll#ws", "be#ww#eb"]);
             canvas.layer(5, 10, &["czwwzc", "vczzcC", "cczzcc"]);
         }
         Facing::Back => {
@@ -422,7 +422,7 @@ fn cooltrainer_f(canvas: &mut Canvas, facing: Facing) {
     canvas.layer(3, 3, &["gggttaaaaA"]);
     match facing {
         Facing::Front => {
-            canvas.layer(4, 5, &["HHsslshH", "ffssssff", "lw#ll#ws", "bs#ll#sb"]);
+            canvas.layer(4, 5, &["HHsslshH", "ffssssff", "lw#ll#ws", "be#ll#eb"]);
             canvas.layer(4, 10, &["vzwwwwzc", "cvzwwzcC", "CcwwwwcC"]);
         }
         Facing::Back => {
@@ -461,11 +461,11 @@ fn beauty(canvas: &mut Canvas, facing: Facing) {
     match facing {
         Facing::Front => {
             canvas.layer(3, 2, &["..ijhhhhi.", ".jhHhhihi.", "ihHshhHHhH", "HslshHssSH"]);
-            canvas.layer(4, 6, &["ffssssff", "lw#ll#ws", "bS#ll#Sb"]);
+            canvas.layer(4, 6, &["ffssssff", "lw#ll#ws", "bn#ll#nb"]);
             canvas.layer(5, 10, &["cgaagc", "ccggcc", "ccvccC"]);
         }
         Facing::Profile => {
-            canvas.layer(4, 6, &[".ffs", "l#wS", "l#el"]);
+            canvas.layer(4, 6, &[".ffs", "l#wS", "l#nl"]);
         }
         Facing::Back => {}
     }
@@ -479,7 +479,7 @@ fn blackbelt_t(canvas: &mut Canvas, facing: Facing) {
     match facing {
         Facing::Front => {
             canvas.layer(5, 10, &["zvccvz", "czvvzc", "nnnann"]);
-            canvas.layer(4, 6, &["ffssssff", "sw#ll#ws", "bS#ll#Sb"]);
+            canvas.layer(4, 6, &["ffssssff", "sw#ll#ws", "bn#ll#nb"]);
         }
         Facing::Back => {
             canvas.layer(5, 10, &["vzzzzv", "cvvvvc", "nnnann"]);
@@ -617,7 +617,7 @@ fn pokemaniac(canvas: &mut Canvas, facing: Facing) {
     match facing {
         Facing::Front => {
             canvas.layer(3, 4, &["ihhhHHssHh", "hHssHslssH"]);
-            canvas.layer(4, 6, &["ffssssff", "lw#ll#ws", "bS#ww#Sb"]);
+            canvas.layer(4, 6, &["ffssssff", "lw#ll#ws", "be#ww#eb"]);
             canvas.layer(4, 10, &["vczzzzcc", "vczzggcc", "CzzzzzzC"]);
             canvas.layer(11, 10, TEAM_BALL);
         }
@@ -757,7 +757,7 @@ fn executive_m(canvas: &mut Canvas, facing: Facing) {
                 3,
                 5,
                 &[
-                    "HnnnnnnnnH", "HffllllffH", "lw#lls#wls", "ihHhllhHhi", "#hhiHHihh#",
+                    "HnnnnnnnnH", "HffllllffH", "lsw#ll#wls", "ihn#ll#nhi", "#hhiHHihh#",
                 ],
             );
             canvas.layer(3, 10, &["ggcczzccgg", "atczzgCcta", "CCzzCggCCc"]);
@@ -766,7 +766,7 @@ fn executive_m(canvas: &mut Canvas, facing: Facing) {
             canvas.layer(3, 10, &["ggczzzzcgg", "atccccCcta", "ccggggggcc"]);
         }
         Facing::Profile => {
-            canvas.layer(3, 6, &["#ffss", "ll#wS", "hHihhH", "#Hhih#"]);
+            canvas.layer(3, 6, &["#ffss", "ll#wS", "hH#nhH", "#Hhih#"]);
             canvas.layer(6, 10, &["atgg", "#agC"]);
         }
     }

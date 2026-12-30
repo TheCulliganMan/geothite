@@ -1,5 +1,7 @@
 //! Two terraces linked by the north road. The lower street follows the
 //! south pond, with a plank walk down to the boat shop and a brick shopping row.
+use crystal_render_api::mankato::{GEODE_CENTER, boardwalk_block, campus_block};
+
 use super::landscape::Light;
 use super::{BattleTransitionTile, Palette};
 
@@ -14,14 +16,10 @@ enum Surface {
 
 fn surface(x: i32, y: i32) -> Option<Surface> {
     Some(match (x, y) {
-        (30..=35, 12..=15) => Surface::Campus,
+        _ if campus_block(x, y).is_some() => Surface::Campus,
         (20..=41, 22..=23) | (24..=25, 16..=21) | (26..=27, 20..=21) => Surface::Brick,
         (36..=43, 16..=17) | (40..=41, 18..=21) | (42..=45, 18..=19) => Surface::Brick,
-        (28..=31, 32..=33)
-        | (30..=31, 24..=31)
-        | (32..=41, 30..=31)
-        | (42..=43, 22..=31)
-        | (36..=39, 12..=13) => Surface::Planks,
+        _ if boardwalk_block(x, y).is_some() => Surface::Planks,
         (6..=23, 6..=7)
         | (6..=7, 8..=11)
         | (6..=29, 12..=13)
@@ -122,7 +120,7 @@ impl Surface {
             return 0;
         }
         match self {
-            Self::Campus => court(u - 32 * 16 - 8, v - 14 * 16),
+            Self::Campus => court(u - GEODE_CENTER[0], v - GEODE_CENTER[1]),
             Self::Limestone => {
                 let joint = (u + (v / 12 % 2) * 12) % 24;
                 if v % 12 == 11 || joint == 0 {

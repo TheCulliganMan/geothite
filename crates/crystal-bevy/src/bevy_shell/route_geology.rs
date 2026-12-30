@@ -53,6 +53,42 @@ pub(super) fn quadrant(art: &[u8; 16], q: usize) -> [u8; 4] {
     [art[i], art[i + 1], art[i + 4], art[i + 5]]
 }
 
+/// Match the short trees on the headwaters islands. Their original bank
+/// uses a separate snow drawing, including in July. Each crown occupies a
+/// single movement square, with the cuttable sapling retaining its own art.
+pub(super) fn island_grove(
+    bank: &str,
+    block: u16,
+    art: &[u8; 16],
+    roles: &[String],
+) -> Option<(u16, [[u8; 4]; 4])> {
+    if roles.len() != 4 || !art.contains(&0xe6) {
+        return None;
+    }
+    let donor = match (bank, block) {
+        (
+            "mn_winter_headwaters" | "mn_winter_headwaters_stairs" | "mn_winter_itasca_trail",
+            0x3c..=0x3f | 0x5b..=0x67,
+        ) => block,
+        // A meadow over two short crowns. The same address on the
+        // summer sheet holds a shoreline, so use the actual tree pair.
+        ("mn_winter_headwaters_stairs", 0x8a)
+            if art[..8] == [0xe0, 0xe1, 0xe0, 0xe0, 0xe1, 0xe0, 0xe1, 0xe1] => 0x65,
+        _ => return None,
+    };
+    let mut squares = [[0; 4]; 4];
+    for (q, role) in roles.iter().enumerate() {
+        squares[q] = match (role.as_str(), quadrant(art, q)) {
+            ("HEADBUTT_TREE", [0xe6, 0xe7, 0xea, 0xeb]) => TREE,
+            ("CUT_TREE", [0xec, 0xed, 0xee, 0xef]) => [0x13, 0x15, 0x45, 0x1d],
+            ("FLOOR", [0xe4, 0xe4, 0xe4, 0xe4]) => [5; 4],
+            ("FLOOR", _) if block == 0x8a && q < 2 => [5; 4],
+            _ => return None,
+        };
+    }
+    Some((donor, squares))
+}
+
 /// The two painters must agree on mixed rock, foliage and notice panels.
 /// Check all four native squares before either uses an individual glyph.
 pub(super) fn mixed_terrace(bank: &str, block: u16, art: &[u8; 16], roles: &[String]) -> bool {

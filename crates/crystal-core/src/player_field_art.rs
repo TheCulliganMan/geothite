@@ -518,7 +518,9 @@ impl Canvas<16, 16> {
         // A full upper lash, one catchlight and a dark pupil leave room
         // for the iris even on the deepest skin tones.
         let (left, right) = match p.eyes {
-            1 => ([".#", "w#", ".e"], ["#.", "#w", "e."]),
+            // Taper the soft lash with the iris shadow. The lit lower edge
+            // keeps the eye round in profile without covering the cheek.
+            1 => (["E#", "w#", "Ie"], ["#E", "#w", "eI"]),
             2 => (["##", "#E", "eI"], ["##", "E#", "Ie"]),
             3 => (["..", "##", ".."], ["##", "#w", "#e"]),
             4 => ([".#", "#.", ".."], ["#.", ".#", ".."]),

@@ -15,11 +15,12 @@ fn beach(map: &str) -> bool {
     minnesota::chunk(map) == Some("MnR18") || map == "MnR06C00R00"
 }
 
-/// At Needle Lake, limit the slope to the grassy headlands below the
-/// lookout. Keep the pier, its approaches and the high rock rim level.
+/// At Needle Lake only the headlands below the lookout and the wooded
+/// point west of the boathouse recede. Keep the pier and high rim level.
 pub(in crate::mesh) fn graded(map: &str, p: IVec2) -> bool {
     if map == "MnR06C00R00" {
-        (24..60).contains(&p.x) && (64..76).contains(&p.y)
+        ((24..60).contains(&p.x) && (64..76).contains(&p.y))
+            || ((60..72).contains(&p.x) && (68..82).contains(&p.y))
     } else {
         minnesota::chunk(map) == Some("MnR18")
     }
@@ -41,15 +42,23 @@ pub(super) fn slope(
     for (&(y, x), &(owner, source, land)) in native {
         let region = &regions[owner];
         let point = IVec2::new(x, y);
-        if !land || !graded(&region.map, point - region.cells[0].0) {
+        if !graded(&region.map, point - region.cells[0].0) {
             continue;
         }
-        let material = match source.tile_index {
-            6 => GroundMaterial::Path,
-            5 if region.map == "MnR06C00R00" => GroundMaterial::Lawn,
-            _ => continue,
+        // The grove uses the same fitted lawn beneath the trunks. Its
+        // complete tree drawing is blocked, so use its ground even when
+        // the source carries no walkable plots.
+        let needle = region.map == "MnR06C00R00";
+        let grove = needle
+            && matches!(source.tileset_id.as_ref(), "johto" | "forest")
+            && source.metatile_id == 5
+            && matches!(source.tile_index, 0x1e | 0x1f | 0x2e | 0x2f | 0x3e | 0x3f);
+        let ground = land && match source.tile_index {
+            6 => new_bark::ground_material(source) == Some(GroundMaterial::Path),
+            5 if needle => new_bark::ground_material(source) == Some(GroundMaterial::Lawn),
+            _ => false,
         };
-        if new_bark::ground_material(source) == Some(material) {
+        if grove || ground {
             let p = point - origin;
             let i = p.y as usize * w + p.x as usize;
             soil[i] = !wet[i];

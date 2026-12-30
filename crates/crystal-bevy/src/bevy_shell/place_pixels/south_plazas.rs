@@ -31,10 +31,10 @@ fn surface(map: &str, x: i32, y: i32, b: u16) -> Option<Surface> {
         "MnWinona" if matches!((x, y), (10..=12, 4..=10)) && matches!(b, 0xad | 0xbc | 0xbd) => {
             Some(Boardwalk)
         }
-        // Small teaching beds by the seed-house's north pond: farm rows, not
-        // floral confetti. Don't alter the road or the rock ledges.
+        // Teaching beds behind Campus Hall. The south court also has
+        // grass in its source blocks, but already carries the split geode.
         "MnMankato"
-            if matches!((x, y), (14..=16, 2..=3) | (15..=17, 6..=7)) && matches!(b, 2 | 4) =>
+            if matches!((x, y), (14..=16, 2..=3)) && matches!(b, 2 | 4) =>
         {
             Some(SeedBeds)
         }

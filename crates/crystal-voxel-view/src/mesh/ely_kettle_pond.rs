@@ -1,7 +1,15 @@
 //! A small Ely kettle pond with a genuine sloping mineral shore, using the
 //! exact 36 native WATER cells. Only sub-tile edges change shape. Collision,
 //! wet actor footing, seasonal ice/holes and adjacent walking paths stay native.
-use super::{GridGeometry, TerrainMeshData, VisualTile, append_quad_colors, outdoor_water};
+use super::ground_cover::pebble;
+use super::minnesota_banks::margins;
+use super::new_bark::lattice;
+use super::shore_ecology::ROOTED_WATER_UV;
+use super::{
+    GridGeometry, SurfaceMeshData, TerrainMeshData, VisualTile, append_quad_colors, freshwater,
+    outdoor_water,
+};
+use crate::minnesota::habitat::Habitat;
 use bevy::prelude::{IVec2, Vec3};
 use crystal_core::northstar::{
     winter_scenery::{ely_pond_depth, ely_pond_glyph},
@@ -14,7 +22,7 @@ const MAP: &str = "MnEly";
 fn point(frame: &VisualWorldFrame, t: &VisualTile) -> IVec2 {
     frame.scenery_grid_origin_at(t.column, t.row) + IVec2::new(t.column as i32, t.row as i32)
 }
-fn source(frame: &VisualWorldFrame, t: &VisualTile) -> bool {
+pub(super) fn source(frame: &VisualWorldFrame, t: &VisualTile) -> bool {
     if frame.scenery_map_at(t.column, t.row) != MAP {
         return false;
     }
@@ -32,6 +40,55 @@ fn source(frame: &VisualWorldFrame, t: &VisualTile) -> bool {
             raw || [0x14, 0x31, 0x33, 0x54].contains(&s.tile_index)
         }
         _ => false,
+    }
+}
+
+// Each pocket belongs to an 8px cell on the pond. The two open reaches
+// face the paths. All the stems, stones and floating leaves fit inside
+// their source cells so a clipped view needs no neighboring geometry.
+fn inlet(mesh: &mut SurfaceMeshData, p: IVec2, center: Vec3, unit: f32, snow: bool) {
+    let variation = lattice(p.x - 204, p.y + 79);
+    let [x, z] = p.to_array();
+    if matches!([x, z], [14..=16, 18] | [13, 19] | [20 | 21, 25] | [20, 26] | [13, 25]) {
+        if !snow {
+            freshwater::pads(mesh, center, unit * 1.35, variation);
+        }
+        return;
+    }
+    let axis = match [x, z] {
+        [_, 16] => Vec3::Z,
+        [_, 27] => Vec3::NEG_Z,
+        [12, _] => Vec3::X,
+        [23, _] => Vec3::NEG_X,
+        _ => return,
+    };
+    let out = axis * unit;
+    let along = Vec3::Y.cross(out);
+    let aspect = lattice(z + 96, x - 45);
+    let iris = matches!([x, z], [13..=15, 27] | [12, 24..=25] | [23, 18..=19] | [19, 16]);
+    let rushes = matches!([x, z], [12, 18..=20] | [14..=16, 16] | [21..=22, 27] | [23, 25..=26]);
+    if !snow && (iris || rushes) {
+        let first = mesh.positions.len();
+        let scale = 0.80 + aspect * 0.32;
+        let foot = center + out * (variation - 0.5) * 0.17;
+        let plant = if iris { margins::blue_flags } else { margins::cattails };
+        plant(mesh, foot, along * scale, out * scale, variation);
+        for (uv, point) in mesh.uvs[first..].iter_mut().zip(&mesh.positions[first..]) {
+            *uv = [ROOTED_WATER_UV, (point[1] - center.y).max(0.) * 0.087];
+        }
+    } else if variation < 0.71 {
+        margins::shingle(mesh, center, along, out, variation, Habitat::Granite, snow);
+    }
+    if aspect > 0.37 {
+        let ochre = Vec3::new(0.33, 0.22, 0.12);
+        let slate = Vec3::new(0.13, 0.16, 0.18);
+        let pigment = if snow {
+            Vec3::new(0.73, 0.82, 0.90)
+        } else {
+            ochre.lerp(slate, variation)
+        };
+        let root = center - out * 0.29 + along * (variation - 0.5) * 0.48;
+        pebble(mesh, root, unit * (0.104 + 0.094 * aspect), variation * 5.7, pigment);
     }
 }
 
@@ -83,28 +140,33 @@ pub(super) fn finish(
         let snow = crate::minnesota::frame_snow_cover(frame, MAP, [p.x as f32, p.y as f32]) >= 0.5;
         let (w, e, n, s) = g.bounds(i % g.width, i / g.width);
         let unit = g.tile_height;
+        if !frozen && !t.priority {
+            let center = Vec3::new((w + e) * 0.5, level, (n + s) * 0.5);
+            inlet(&mut mesh.solid, p, center, unit, snow);
+        }
+        // Carry the last strip *under* the animated surface. Its intersection
+        // follows the pond contour continuously, including between samples.
         let height = |d: f32| {
-            level
-                + if frozen {
-                    unit * (0.025 + (-d / 5.).clamp(0., 1.) * 0.10)
-                } else {
-                    unit * (0.012 + ((0.8 - d) / 4.).clamp(0., 1.) * 0.26)
-                }
+            if frozen {
+                level + unit * (0.025 + (-d / 5.).clamp(0., 1.) * 0.10)
+            } else {
+                level + unit * ((0.5 - d) * 0.092).clamp(-0.16, 0.28)
+            }
         };
         let color = |x: f32, y: f32, d: f32| {
             let grain = ((x * 2.17 + y * 1.23).sin() * 0.5 + 0.5) * 0.055;
-            let c = if snow && d < -1.8 {
-                [0.80, 0.89, 0.91]
-            } else if d < -2.5 {
-                [0.32, 0.42, 0.22]
-            } else if d < 0.0 {
-                [0.46, 0.49, 0.43]
-            } else if frozen {
-                [0.59, 0.76, 0.82]
+            let rim = if snow {
+                Vec3::new(0.80, 0.89, 0.91)
             } else {
-                [0.32, 0.37, 0.33]
+                Vec3::new(0.29, 0.30, 0.18)
             };
-            [c[0] + grain, c[1] + grain, c[2] + grain, 1.]
+            let foot = if frozen {
+                Vec3::new(0.59, 0.76, 0.82)
+            } else {
+                Vec3::new(0.074, 0.094, 0.106)
+            };
+            let color = foot.lerp(rim, (-d * 0.31).clamp(0., 1.));
+            (color + Vec3::splat(grain)).extend(1.).to_array()
         };
         for sy in 0..4 {
             for sx in 0..4 {

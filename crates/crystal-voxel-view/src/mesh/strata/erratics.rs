@@ -79,6 +79,8 @@ pub(super) fn place(
     // point. Burial hides the underside on the slight grade of the walk.
     let material = if ravine {
         Habitat::Bluffs
+    } else if mapped && area == Habitat::Superior {
+        Habitat::Superior
     } else if mapped && map == "MnGrandRapids" {
         Habitat::Iron
     } else {

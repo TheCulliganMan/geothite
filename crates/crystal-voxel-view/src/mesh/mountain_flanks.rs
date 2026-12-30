@@ -257,7 +257,18 @@ pub(super) fn mapped_erratics(map: &str) -> Option<(&'static str, &'static [[i32
         // The isolated boulder beside the cut tree on Birch Island.
         "MnR08C00R00" => Some(("johto", &[[16, 40]])),
         "MnBrainerd" => Some(("johto", &[[76, 20], [76, 24], [84, 36]])),
-        "MnMilleLacs" => Some(("johto", &[[36, 32], [36, 36]])),
+        "MnMilleLacs" => Some(("johto", &[[36, 32], [36, 36], [68, 56]])),
+        "MnLakeItasca" => Some(("johto", &[[68, 20]])),
+        "MnGrandMarais" => Some(("johto", &[[20, 36], [68, 44], [68, 60]])),
+        "MnMinneapolis" => Some(("johto_modern", &[[28, 68]])),
+        "MnDuluth" => Some(("johto_modern", &[
+            [244, 40], [240, 80], [192, 92], [240, 92], [124, 96],
+            [144, 100], [192, 104], [240, 104], [124, 112], [196, 120],
+            [240, 120], [60, 124], [56, 132], [220, 132], [156, 136],
+            [180, 136], [52, 140], [188, 140], [8, 152], [160, 152],
+            [228, 152], [168, 156], [12, 164], [48, 168], [244, 168],
+            [36, 172], [216, 172], [220, 176],
+        ])),
         _ => None,
     }
 }
@@ -301,62 +312,15 @@ pub(super) fn lakeside_outcrop(
     if map == Some("MnMankato") && cell.tileset_id.as_ref() == "johto" {
         return mankato_shelf(base, [p.x as i32, p.y as i32]);
     }
-    if mapped_erratic(map?, &cell.tileset_id, base) {
-        // Only interior joints reach here. Carry a low ledge through
-        // adjoining blocks, including the L bends at the paper mill.
-        let grain = cave_cliff::slab(p.x * 0.314, p.y * 0.278);
-        let lip = cave_cliff::slab(p.x * 0.911, p.y * 0.834);
-        return Some(0.44 + 0.18 * grain + 0.09 * lip);
+    if !mapped_erratic(map?, &cell.tileset_id, base) {
+        return None;
     }
-    let col = col.checked_sub(1)?;
-    let row = row.checked_sub(1)?;
-    // First Light's single-block WALL drawings at the water. Match the
-    // source address so inland blocks and contiguous ridges keep their
-    // relief even when the neighboring rock is outside the streamed grid.
-    let shape = match (map?, cell.tileset_id.as_ref(), base) {
-        ("MnGrandMarais", "johto", [20, 36]) | ("MnLakeItasca", "johto", [68, 20]) => 0,
-        ("MnGrandMarais", "johto", [68, 44]) | ("MnMilleLacs", "johto", [68, 56]) => 1,
-        ("MnGrandMarais", "johto", [68, 60]) | ("MnMinneapolis", "johto_modern", [28, 68]) => 2,
-        (
-            "MnDuluth",
-            "johto_modern",
-            [244, 40]
-            | [240, 80]
-            | [192, 92]
-            | [240, 92]
-            | [124, 96]
-            | [144, 100]
-            | [192, 104]
-            | [240, 104]
-            | [124, 112]
-            | [196, 120]
-            | [240, 120]
-            | [60, 124]
-            | [56, 132]
-            | [220, 132]
-            | [156, 136]
-            | [180, 136]
-            | [52, 140]
-            | [188, 140]
-            | [8, 152]
-            | [160, 152]
-            | [228, 152]
-            | [168, 156]
-            | [12, 164]
-            | [48, 168]
-            | [244, 168]
-            | [36, 172]
-            | [216, 172]
-            | [220, 176],
-        ) => (base[0] + 2 * base[1]) / 4 % 3,
-        _ => return None,
-    };
-    let heights = match shape {
-        0 => [[0.84, 1.32, 1.25], [0.93, 1.27, 1.12], [0.72, 0.86, 0.62]],
-        1 => [[0.70, 0.82, 0.97], [1.23, 1.14, 0.96], [1.17, 1.01, 0.65]],
-        _ => [[1.28, 1.11, 0.76], [1.38, 1.26, 0.83], [0.88, 0.96, 0.73]],
-    };
-    Some(heights[row][col])
+    // Carry a continuous weathered bed through adjoining lots. Seat the
+    // stone on a low knuckle of rock rather than a four-sided mound.
+    let grain = cave_cliff::slab(p.x * 0.314, p.y * 0.278);
+    let lip = cave_cliff::slab(p.x * 0.911, p.y * 0.834);
+    let relief = if (col, row) == (2, 2) { 0.65 } else { 0.44 };
+    Some(relief + 0.18 * grain + 0.09 * lip)
 }
 
 impl Field {

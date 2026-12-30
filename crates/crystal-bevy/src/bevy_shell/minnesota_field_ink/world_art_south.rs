@@ -2,6 +2,7 @@
 //! not new terrain: existing metatile recipes, event sites, priority rows and
 //! collision stay authoritative. All textures are original 2bpp drawings.
 mod limestone;
+mod outcrop;
 mod park;
 mod red_river_winter;
 
@@ -91,6 +92,8 @@ pub(super) struct Art<'a> {
 enum Role {
     Floor,
     Grass,
+    GroveFloor,
+    Sapling,
     Wall,
     Water,
     Other,
@@ -155,10 +158,18 @@ impl<'a> Art<'a> {
                 terrace_panels.push(cells.is_some_and(|roles| {
                     terrace_panel(bank, block, art, roles)
                 }));
+                let grove = cells.is_some_and(|roles| {
+                    route_geology::island_grove(bank, block, art, roles).is_some()
+                });
                 std::array::from_fn(|q| {
-                    cells
-                        .and_then(|s| s.get(q))
-                        .map_or(Role::Other, |s| role(s))
+                    let Some(token) = cells.and_then(|s| s.get(q)) else {
+                        return Role::Other;
+                    };
+                    match token.as_str() {
+                        "CUT_TREE" if grove => Role::Sapling,
+                        "FLOOR" if grove => Role::GroveFloor,
+                        _ => role(token),
+                    }
                 })
             })
             .collect::<Vec<_>>();
@@ -285,6 +296,9 @@ impl<'a> Art<'a> {
     }
     fn kind(&self, b: u16, g: u8, x: i32, y: i32) -> Kind {
         let r = self.role(b, x, y);
+        if r == Role::GroveFloor {
+            return Kind::Lawn;
+        }
         if self.region == Region::RedRiver && self.bank == "mn_prairie_headwaters" {
             let layout = self.layout.get(b as usize * 16..b as usize * 16 + 16);
             if r == Role::Floor && b == 0x83 && g == 0x35 && layout.is_some_and(|a| a == [0x35; 16])
@@ -502,6 +516,15 @@ impl<'a> Art<'a> {
         if animated {
             return false;
         }
+        if self.role(b, x, y) == Role::Sapling
+            && self.block(x, y) == Some(b)
+            && self.glyph(x, y) == Some(g)
+        {
+            grove::sapling(frame, x, y, self.snow);
+            frame.palette = self.light.illuminate(frame.palette);
+            frame.palette[0] = self.base_lawn;
+            return true;
+        }
         if !matches!(
             self.region,
             Region::Farm | Region::RedRiver | Region::Kettle
@@ -568,6 +591,10 @@ impl<'a> Art<'a> {
         let terrace = self.terrace_panels.get(usize::from(b)) == Some(&true)
             && self.block(x, y) == Some(b)
             && self.glyph(x, y) == Some(g);
+        if terrace && b == 0x0a {
+            outcrop::paint(self, x, y, frame);
+            return true;
+        }
         if terrace && limestone::draw(self, [x, y], g, frame) {
             return true;
         }
@@ -608,6 +635,9 @@ impl<'a> Art<'a> {
                     self.light,
                     self.region,
                 );
+                if self.role(b, x, y) == Role::Floor {
+                    limestone::margin(self, x, y, frame);
+                }
                 true
             }
             Kind::Stubble | Kind::Soil
@@ -1052,10 +1082,7 @@ fn shiner_rim(b: u16, g: u8, a: &[u8]) -> bool {
 // cave-mouth, waterfall or floor glyphs. The divided falls stay open water.
 fn kettle_recipe(id: u16, a: &[u8]) -> bool {
     let expected: [u8; 16] = match id {
-        0x0a => [
-            0x2b, 0x2c, 0x2c, 0x2d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c, 0x3c, 0x3d, 0x4b, 0x4c,
-            0x4c, 0x4d,
-        ],
+        0x0a => outcrop::DRAWING,
         0x89 => [
             0x2b, 0x2c, 0x2c, 0x2d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c,
             0x3c, 0x3d,
@@ -1151,10 +1178,14 @@ fn terrace_panel(bank: &str, block: u16, art: &[u8; 16], roles: &[String]) -> bo
     if route_geology::mixed_terrace(bank, block, art, roles) {
         return true;
     }
-    if !matches!(bank, "mn_outdoor_headwaters_stairs" | "mn_outdoor_johto_stairs") {
+    if !matches!(
+        bank,
+        "mn_outdoor_headwaters_stairs" | "mn_outdoor_johto_stairs" | "mn_winter_headwaters_stairs"
+    ) {
         return false;
     }
     match block {
+        0x0a => roles == ["WALL"; 4] && *art == outcrop::DRAWING,
         // The two short drops share the same low lip. The wooded
         // stair has a grass tread, the open bluff has limestone.
         0x57 | 0x81 => {

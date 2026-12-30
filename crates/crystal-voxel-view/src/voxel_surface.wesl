@@ -604,27 +604,46 @@ struct CliffFinish {
 // drawings. Use a single cross-section across those joins. Dip the
 // clay beds under the roots, keeping the fine cuts in the near field.
 fn earthen_bank(p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, frost: f32) -> CliffFinish {
-    let fold_rate = vec3<f32>(0.43, 0.76, 0.35);
+    let fold_rate = vec3<f32>(0.37, 0.64, 0.31);
     let fold = relief_field(p * fold_rate + vec3<f32>(4.7, 1.8, 6.9));
-    let clast_rate = vec3<f32>(2.16, 3.31, 1.95);
+    let clast_rate = vec3<f32>(1.83, 2.71, 1.75);
     let clast = relief_field(p * clast_rate + vec3<f32>(1.5, 13.8, 2.1));
     let pixel = max(length(dx), length(dy));
     let resolved = relief_fade(pixel * 2.4);
     let grit = (clast.w - 0.5) * resolved;
-    let dip = vec3<f32>(0.093, 1.56, -0.076);
-    let bed = dot(p, dip) + fold.w * 0.58 + grit * 0.16;
-    let normal = dip + fold.xyz * fold_rate * 0.58 + clast.xyz * clast_rate * (0.16 * resolved);
-    let line = split_rock(fract(bed + 0.5) - 0.5, normal, dx, dy, 0.058);
-    let wear = smoothstep(0.11, 0.82, fold.w + 0.43 * grit);
-    let pocket = smoothstep(0.08, 0.42, clast.w + 0.2 * fold.w);
-    let damp = vec3<f32>(0.164, 0.121, 0.096);
-    let silt = vec3<f32>(0.409, 0.294, 0.205);
+    let tilt = fold.xyz * fold_rate;
+    let grain = clast.xyz * clast_rate * resolved;
+
+    // The banks are soft till with occasional tilted slabs. Follow the
+    // same shear around a point, breaking it up where roots hold the soil.
+    let rake = vec2<f32>(0.14, -0.18);
+    let axis = vec2<f32>(0.46, 0.37);
+    let warp = vec2<f32>(0.21, -0.15);
+    let cut = rock_joint((p.xz + rake * p.y) * axis + warp * (fold.w + 0.17 * grit));
+    let planar = cut.xy * axis;
+    let split = vec3<f32>(planar.x, dot(planar, rake), planar.y)
+        + dot(cut.xy, warp) * (tilt + 0.17 * grain);
+    let parting = split_rock(cut.z, split, dx, dy, 0.023);
+    let intact = smoothstep(0.24, 0.71, 0.67 * fold.w + 0.33 * clast.w);
+    let core = mix(0.5, cut.w, max(intact, smoothstep(0.0, 0.15, cut.z)));
+    let dip = vec3<f32>(0.061, 0.78, -0.098);
+    let bed = dot(p, dip) + fold.w * 0.67 + grit * 0.094 + core * 0.24;
+    let normal = dip + tilt * 0.67 + grain * 0.094;
+    let line = split_rock(fract(bed + 0.5) - 0.5, normal, dx, dy, 0.046);
+    let lens = smoothstep(0.24, 0.66, 0.43 * clast.w + 0.27 * core + 0.30 * (1.0 - fold.w));
+    let groove = max(line.x * lens, parting.x * intact);
+    let lip = max(line.y * lens, parting.y * intact);
+    let wear = smoothstep(0.07, 0.89, fold.w * 0.78 + core * 0.22 + 0.39 * grit);
+    let pocket = smoothstep(0.08, 0.46, clast.w + 0.2 * fold.w);
+    let damp = vec3<f32>(0.145, 0.107, 0.088);
+    let silt = vec3<f32>(0.442, 0.305, 0.198);
     var pigment = mix(damp, silt, wear);
-    pigment = mix(pigment, vec3<f32>(0.248, 0.271, 0.282), frost * 0.74);
-    pigment *= (0.94 + 0.21 * grit + 0.16 * line.y - 0.38 * line.x)
-        * (1.0 - (1.0 - pocket) * relief_fade(pixel * 3.2) * 0.31);
-    let slope = normal / max(length(normal), 0.0001) * line.z * 0.23
-        + clast.xyz * (0.135 * relief_fade(pixel * 3.0));
+    pigment = mix(pigment, vec3<f32>(0.254, 0.265, 0.256), frost * 0.68 + 0.19 * core);
+    pigment *= (0.93 + 0.22 * grit + 0.16 * lip - 0.42 * groove)
+        * (1.0 - (1.0 - pocket) * relief_fade(pixel * 3.2) * 0.29);
+    let slope = normal / max(length(normal), 0.0001) * (0.21 * line.z * lens)
+        + split / max(length(split), 0.0001) * (0.25 * parting.z * intact)
+        + clast.xyz * (0.126 * relief_fade(pixel * 3.0));
     return CliffFinish(pigment, slope);
 }
 

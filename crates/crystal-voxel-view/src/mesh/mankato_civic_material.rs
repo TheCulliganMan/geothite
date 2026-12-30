@@ -43,9 +43,9 @@ fn surface(x: i32, y: i32) -> bool {
     LIMESTONE.iter().chain(BRICK).chain(GRAVEL).any(|&p|(p.0,p.1)==q)
     // Other real paved surfaces adjoining these courses must not create
     // false curbs across the campus, gravel or lower timber walk.
-    || matches!((x,y), (30..=35,12..=15)|(28..=31,32..=33)|(30..=31,24..=31)
-        |(32..=41,30..=31)|(42..=43,22..=31)|(36..=39,12..=13)
-        |(14..=19,22..=23)|(12..=13,22..=27)|(8..=23,28..=29)|(24..=25,24..=29)|(26..=29,26..=27))
+    || crystal_render_api::mankato::campus_block(x, y).is_some()
+    || crystal_render_api::mankato::boardwalk_block(x, y).is_some()
+    || matches!((x,y), (14..=19,22..=23)|(12..=13,22..=27)|(8..=23,28..=29)|(24..=25,24..=29)|(26..=29,26..=27))
 }
 fn tint(c: [f32; 3], k: f32) -> [f32; 3] {
     c.map(|v| v * k)

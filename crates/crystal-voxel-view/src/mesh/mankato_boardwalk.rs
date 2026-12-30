@@ -2,20 +2,9 @@
 //! Their native floor happens to be lawn, flowers and path underneath.
 //! Restore the timber without replacing the original flower decorations.
 use super::*;
+use crystal_render_api::mankato::boardwalk_block as installed_block;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-// Exact native 2603 MnMankato's 48x36 movement-square layout, as covered
-// by the 2D mankato::Surface::Planks painter. The two western cells at
-// (28..29,32..33) are solid trees, never part of this walkway.
-fn installed_block(x: i32, z: i32) -> Option<u16> {
-    Some(match (x, z) {
-        (36..=39, 12..=13) | (32..=33 | 38..=39, 30..=31) => 4,
-        (30..=31, 24..=31) | (42..=43, 22..=31) => 1,
-        (34..=37 | 40..=41, 30..=31) => 2,
-        (30..=31, 32..=33) => 0xfe,
-        _ => return None,
-    })
-}
 fn expected_glyph(block: u16, i: usize) -> u16 {
     match block {
         1 => 6,
@@ -332,7 +321,9 @@ mod tests {
         f.map_id = "MnMankato".into();
         f.grid_origin = bevy::prelude::IVec2::new(73, 25);
         f.source_map_size_core_tiles = Some(bevy::prelude::UVec2::new(48, 36));
-        assert_eq!(position(&f, &f.tiles[0]), Some([73, 25]));
+        assert!(position(&f, &f.tiles[0]).is_none());
+        f.grid_origin = bevy::prelude::IVec2::new(65, 61);
+        assert_eq!(position(&f, &f.tiles[0]), Some([65, 61]));
         f.tiles[0].priority = true;
         assert!(position(&f, &f.tiles[0]).is_none());
         f.tiles[0].priority = false;
@@ -341,7 +332,7 @@ mod tests {
         f.tiles[0].source.tile_index = 3;
         f.grid_origin = bevy::prelude::IVec2::new(69, 25);
         assert!(position(&f, &f.tiles[0]).is_none());
-        f.grid_origin = bevy::prelude::IVec2::new(73, 25);
+        f.grid_origin = bevy::prelude::IVec2::new(65, 61);
         f.map_id = "MnWinona".into();
         assert!(position(&f, &f.tiles[0]).is_none());
     }
@@ -351,9 +342,10 @@ mod tests {
             .flat_map(|z| (0..96).map(move |x| (x, z)))
             .filter(|&(x, z)| installed_block(x / 2, z / 2).is_some())
             .count();
-        assert_eq!(total, 272);
-        assert_eq!(installed_block(28, 32), None);
-        assert_eq!(installed_block(36, 12), Some(4));
+        assert_eq!(total, 256);
+        assert_eq!(installed_block(28, 32), Some(1));
+        assert_eq!(installed_block(30, 29), None);
+        assert_eq!(installed_block(36, 12), Some(1));
         for snow in [0., 1.] {
             for p in [[60, 52], [76, 60]] {
                 let mut mesh = SurfaceMeshData::default();

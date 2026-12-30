@@ -7,9 +7,7 @@ use crystal_render_api::RIDGE_NOTICE;
 use super::{Drawing, Sheet};
 use crate::bevy_shell::route_geology::{self, NOTICE, TREE, quadrant};
 
-/// Match the short trees on the headwaters islands. Their original bank
-/// uses a separate snow drawing, including in July. Each crown occupies a
-/// single movement square, with the cuttable sapling retaining its own art.
+/// Require the complete local tree drawing in the destination bank too.
 pub(super) fn island_grove(
     bank: &str,
     block: u16,
@@ -17,32 +15,10 @@ pub(super) fn island_grove(
     roles: &[String],
     native: &Sheet<'_>,
 ) -> Option<Drawing<'static>> {
-    if roles.len() != 4 || !art.contains(&0xe6) {
-        return None;
-    }
-    let donor = match (bank, block) {
-        (
-            "mn_winter_headwaters" | "mn_winter_headwaters_stairs" | "mn_winter_itasca_trail",
-            0x3c..=0x3f | 0x5b..=0x67,
-        ) => block,
-        // A meadow over two short crowns. The same address on the
-        // summer sheet holds a shoreline, so use the actual tree pair.
-        ("mn_winter_headwaters_stairs", 0x8a)
-            if art[..8] == [0xe0, 0xe1, 0xe0, 0xe0, 0xe1, 0xe0, 0xe1, 0xe1] => 0x65,
-        _ => return None,
-    };
+    let (donor, squares) = route_geology::island_grove(bank, block, art, roles)?;
     let glyphs = *native.layout.get(usize::from(donor))?;
-    for (q, role) in roles.iter().enumerate() {
-        let expected = match (role.as_str(), quadrant(art, q)) {
-            ("HEADBUTT_TREE", [0xe6, 0xe7, 0xea, 0xeb]) => TREE,
-            ("CUT_TREE", [0xec, 0xed, 0xee, 0xef]) => [0x13, 0x15, 0x45, 0x1d],
-            ("FLOOR", [0xe4, 0xe4, 0xe4, 0xe4]) => [5; 4],
-            ("FLOOR", _) if block == 0x8a && q < 2 => [5; 4],
-            _ => return None,
-        };
-        if quadrant(&glyphs, q) != expected {
-            return None;
-        }
+    if [0, 1, 2, 3].map(|q| quadrant(&glyphs, q)) != squares {
+        return None;
     }
     Some(Drawing { tileset: "johto", block: donor, glyphs })
 }

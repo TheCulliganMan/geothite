@@ -2942,7 +2942,7 @@ pub(super) fn moorhead_green(map: &str, source: &VisualTileSource) -> bool {
         && source.subtile_row < 4
 }
 
-fn outdoor_material(map: &str, source: &VisualTileSource) -> Option<GroundMaterial> {
+pub(super) fn outdoor_material(map: &str, source: &VisualTileSource) -> Option<GroundMaterial> {
     if map == "MnR04C00R00"
         && (super::minnesota_route_art::formal_lawn_source(source)
             || super::minnesota_route_art::formal_rose(map, source))

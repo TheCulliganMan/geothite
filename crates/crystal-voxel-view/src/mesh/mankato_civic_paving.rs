@@ -1,6 +1,8 @@
 //! The upper limestone and brick shopping streets in the original Mankato
 //! LCD painter have physical material in the dimensional view as well.
 use super::*;
+use crystal_render_api::mankato::campus_block;
+
 #[path = "mankato_civic_material.rs"]
 mod material;
 pub(super) fn append(
@@ -38,6 +40,19 @@ pub(super) fn append(
         + bevy::prelude::IVec2::new(t.column as i32, t.row as i32))
     .to_array();
     let s = &t.source;
+    if let Some(block) = campus_block(p[0].div_euclid(2), p[1].div_euclid(2)) {
+        let glyph = if block == 1 { 6 } else { 5 };
+        if s.metatile_id != block || s.tile_index != glyph
+            || [s.subtile_column, s.subtile_row] != p.map(|c| c.rem_euclid(4) as u8)
+        {
+            return false;
+        }
+        let snow = crate::minnesota::frame_snow_cover(frame, "MnMankato", p.map(|c| c as f32 + 0.5));
+        let bounds = g.bounds(index % g.width, index / g.width);
+        new_bark::minnesota_mosaic::campus::append(&mut mesh.solid, bounds.into(), p, snow);
+        mesh.authored_cells[index] = Some("northstar/mankato-campus-court");
+        return true;
+    }
     let Some(mat) = material::receipt(
         p,
         s.metatile_id,

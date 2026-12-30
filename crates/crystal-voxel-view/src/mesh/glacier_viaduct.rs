@@ -43,12 +43,18 @@ pub(super) fn overhead(frame: &VisualWorldFrame, p: IVec2, [x, y, _]: [f32; 3]) 
     if glacier_line::map_origin(&frame.map_id).is_some() {
         return true;
     }
-    let (col, row) = (p.x as u32, p.y as u32);
-    let Some(origin) = glacier_line::map_origin(frame.scenery_map_at(col, row)) else {
+    // The nearest scenery donor can repeat past the last pier. Only the
+    // actual source rectangle supplies the joining track and its supports.
+    let Some(region) = frame.source_region_at(p.x as u32, p.y as u32) else {
         return false;
     };
-    let local = frame.scenery_grid_origin_at(col, row) + p;
-    IVec2::from_array(origin) * 4 + local == (Vec2::new(x, y) * 4.).floor().as_ivec2()
+    let Some(origin) = glacier_line::map_origin(&region.map_id) else {
+        return false;
+    };
+    let local = frame.grid_origin + p - region.origin;
+    local.min_element() >= 0
+        && local.cmplt(region.size.as_ivec2()).all()
+        && IVec2::from_array(origin) * 4 + local == (Vec2::new(x, y) * 4.).floor().as_ivec2()
 }
 
 pub(super) fn platform([x, y, _]: [f32; 3]) -> bool {

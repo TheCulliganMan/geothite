@@ -24,7 +24,7 @@ pub(super) fn draw(canvas: &mut Canvas, facing: Facing, stride: Stride) {
             "..#PhgggggP#",
             "..#hHhslshH#",
             "..#Hlw#ls#w#",
-            "..#Sss#ss#sS#",
+            "..#Sse#ss#eS#",
             "...##sswwsS#",
         ],
         Facing::Back => [
@@ -48,7 +48,7 @@ pub(super) fn draw(canvas: &mut Canvas, facing: Facing, stride: Stride) {
             "....#hhhhhHhhHP#",
             "....#lHshHhhhH#",
             "....#w#lsllhhH#",
-            "...#sl#ssSShH#",
+            "...#se#ssSShH#",
             "....#lsssshH#",
         ],
     };

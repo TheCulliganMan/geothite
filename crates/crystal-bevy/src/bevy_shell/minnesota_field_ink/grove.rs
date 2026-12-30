@@ -301,6 +301,36 @@ fn stamp(
     }
 }
 
+/// The forked sapling is lower than the round, headbuttable tree.
+/// Keep the trunk and the gap between the shoots distinct in snow.
+pub(super) fn sapling(tile: &mut BattleTransitionTile, x: i32, y: i32, snow: bool) {
+    const SHOOTS: Tree = [
+        b"......333.......",
+        b".....31113......",
+        b"....3111223.....",
+        b"....3112223.33..",
+        b"..33.32223.3113.",
+        b".3113.333.31123.",
+        b"311123.32.31223.",
+        b"312223.32..323..",
+        b".3223.322.33....",
+        b"..333332233.....",
+        b".....33223......",
+        b"......323.......",
+        b"......323.......",
+        b"......313.......",
+        b".....33223......",
+        b"...22.333.22....",
+    ];
+    tile.palette = if snow {
+        [[236, 247, 254], [180, 219, 225], [81, 143, 145], [45, 76, 92]]
+    } else {
+        [[181, 239, 132], [161, 212, 84], [66, 151, 80], [36, 85, 64]]
+    };
+    tile.indices.fill(0);
+    stamp(tile, [-(x & 1) * 8, -(y & 1) * 8], &SHOOTS, 16, 0, [0, 1, 2, 3]);
+}
+
 pub(super) fn headbutt(tile: &mut BattleTransitionTile, x: i32, y: i32, snow: bool) {
     // A round, isolated crown and exposed trunk distinguish an interactive tree.
     tile.palette = [

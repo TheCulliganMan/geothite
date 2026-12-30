@@ -6,6 +6,8 @@ use super::{
 };
 use crystal_render_api::VisualWorldFrame;
 
+#[path = "minnesota_mosaic/campus.rs"]
+pub(in crate::mesh) mod campus;
 #[path = "minnesota_mosaic/compass.rs"]
 mod compass;
 

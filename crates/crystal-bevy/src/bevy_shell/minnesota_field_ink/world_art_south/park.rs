@@ -77,10 +77,13 @@ pub(super) fn draw(
         coping(a, x, y, t);
         return true;
     }
-    // Original raised parterres have dedicated brick rim glyphs. Paint
-    // only their flower stamp, leaving brick course and exact boundaries.
-    if (0x1c..=0x26).contains(&b) && g == 3 {
-        formal_rose(a, x, y, t);
+    // Both the public rose beds and the small raised beds use the
+    // same blossoms. Carry the soil colour across the spaces between
+    // them. Corner posts, bricks and walking lanes have separate art.
+    let bed = matches!(b, 0x1c..=0x1e | 0x20..=0x22 | 0x24..=0x26)
+        || ((0x6d..=0x72).contains(&b) && a.role(b, x, y) == Role::Wall);
+    if bed && matches!(g, 1 | 3) && a.glyph(x, y) == Some(g) {
+        formal_rose(a, x, y, g == 3, t);
         return true;
     }
     // The exact source benches have alternating 0/1 slats and 3 outline.
@@ -94,13 +97,15 @@ pub(super) fn draw(
     if a.snow && (0x6d..=0x72).contains(&b) && g==0x58 && a.role(b,x,y)==Role::Wall {
         t.palette=a.light.illuminate([[235,246,250],[219,231,236],[161,146,132],[76,73,75]]);return true;
     }
-    if a.snow && (0x6d..=0x72).contains(&b) && g==3 && a.role(b,x,y)==Role::Wall {
-        formal_rose(a,x,y,t);return true;
-    }
     if animated || t.priority_from_row.is_some() || a.role(b, x, y) != Role::Floor {
         return false;
     }
-    if matches!(g, 0x00 | 0x06 | 0x16) && matches!(b, 1 | 0x40 | 0x43 | 0x6d..=0x72) {
+    // A bench, pool notice or sign uses only part of its drawing.
+    // Continue the promenade across the uncovered paving, including
+    // winter. Keep the sign and its legs in their original inks.
+    if matches!(g, 0x00 | 0x06 | 0x16)
+        && matches!(b, 1 | 0x0e | 0x0f | 0x15 | 0x2f | 0x40 | 0x43 | 0x6d..=0x72)
+    {
         slabs(a, x, y, t);
         return true;
     }
@@ -223,7 +228,7 @@ fn hedges(a: &Art<'_>, x: i32, y: i32, t: &mut BattleTransitionTile) {
         };
     }
 }
-fn formal_rose(a: &Art<'_>, x: i32, y: i32, t: &mut BattleTransitionTile) {
+fn formal_rose(a: &Art<'_>, x: i32, y: i32, bloom: bool, t: &mut BattleTransitionTile) {
     let palette = if a.snow {
         [
             [231, 243, 249],
@@ -241,6 +246,15 @@ fn formal_rose(a: &Art<'_>, x: i32, y: i32, t: &mut BattleTransitionTile) {
     };
     t.palette = a.light.illuminate(palette);
     let cx = 3 + (landscape::variation(x, y) % 2) as i32;
+    if !bloom {
+        t.indices.fill(0);
+        let stem = 8 * (3 + landscape::variation(y, x) % 2) + cx as usize;
+        let leaf = if a.snow { 1 } else { 2 };
+        t.indices[stem] = leaf;
+        t.indices[stem - 9] = leaf;
+        t.indices[stem + 7] = leaf;
+        return;
+    }
     let cy = 3;
     for (i, p) in t.indices.iter_mut().enumerate() {
         let u = (i % 8) as i32 - cx;

@@ -122,10 +122,15 @@ impl Design {
                         art.layer(5, eyes, &["wm", "nn"]);
                     }
                 } else if facing == Facing::Front {
-                    let cheeks = if beard { "..s..s.." } else { "sss..sss" };
+                    let cheeks = if beard { ".ss..ss." } else { "sss..sss" };
                     art.layer(4, eyes, &["lssssssS", "s##ss##s", cheeks]);
                 } else if facing == Facing::Profile {
-                    art.layer(4, eyes, &["lsss", "s##s", ".ss"]);
+                    // The operative's profile sits a row higher, right above the mask.
+                    if self.source == "mn_portrait_ice_operative" {
+                        art.layer(5, eyes, &["ls", "##"]);
+                    } else {
+                        art.layer(4, eyes, &["lsss", "s##s", ".ss"]);
+                    }
                 }
             }
             Gesture::Reach | Gesture::Hold => {

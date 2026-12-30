@@ -152,6 +152,26 @@ impl Plant<'_> {
     }
 }
 
+/// A single low crown on the turf side of a path. The broad, folded
+/// leaves survive the first frost. Stems are shorter than the garden
+/// plots so the small flowers stay below a walking actor's knees.
+pub(super) fn groundcover(
+    mesh: &mut SurfaceMeshData,
+    root: Vec3,
+    scale: Vec3,
+    turn: f32,
+    flower: Option<Paint>,
+    frost: bool,
+) {
+    let mut plant = Plant { mesh, root, scale };
+    plant.leaves(turn, frost);
+    let Some(color) = flower else { return };
+    let axis = radial(turn + 0.87);
+    let head = axis * 0.154 + Vec3::Y * 0.47;
+    plant.stem(head, axis, LEAF);
+    plant.cup::<10>(head, turn, color);
+}
+
 /// Three heads within a 0.43-unit radius. The animated model uses five
 /// lobes per bloom, with three on the smaller street-border plants.
 pub(super) fn flowers<const N: usize>(

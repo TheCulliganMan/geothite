@@ -1,7 +1,7 @@
 //! Limestone on the mixed terrace drawings. A narrow joint turns from a
 //! full-height side into the thin upper lip, then back out beside the pines.
 
-use super::{Art, BattleTransitionTile, Kind, cliff_palette, landscape};
+use super::{Art, BattleTransitionTile, Kind, cliff_palette, landscape, tint};
 
 // Each row is one scanline of four-ink art. The inside elbow leads into
 // the horizontal course. The outside elbow meets the vertical frost line.
@@ -82,10 +82,63 @@ fn stamp(tile: &mut BattleTransitionTile, art: Chip, reflect: bool) {
 }
 
 fn ground(art: &Art<'_>, x: i32, y: i32) -> [u8; 3] {
-    if art.kind_at(x, y) == Kind::Trail {
-        art.base_path
-    } else {
-        art.base_lawn
+    match art.kind_at(x, y) {
+        Kind::Trail => art.base_path,
+        Kind::CliffTop => art.light.illuminate(cliff_palette(art.region, art.snow, false))[0],
+        _ => art.base_lawn,
+    }
+}
+
+/// Feather the exposed topsoil into the last few pixels of a walkable
+/// shelf. Never alter the cliff face, the tread or any encounter glyph.
+pub(super) fn margin(art: &Art<'_>, x: i32, y: i32, tile: &mut BattleTransitionTile) {
+    let sides = [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)].map(|(a, b)| {
+        match art.kind_at(a, b) {
+            Kind::Lawn | Kind::Grass => 2,
+            Kind::Trail => 3,
+            _ => 0,
+        }
+    });
+    let lawn = sides.contains(&2);
+    let trail = sides.contains(&3);
+    if !lawn && !trail {
+        return;
+    }
+    let [stone, band, dark, _] = tile.palette;
+    let soil = if trail { art.base_path } else { art.base_lawn };
+    let mixed = lawn && trail;
+    let verge = if mixed { art.base_lawn } else { tint(stone, soil, 8) };
+    tile.palette = [stone, tint(band, dark, 4), verge, soil];
+
+    for (i, ink) in tile.indices.iter_mut().enumerate() {
+        let (u, v) = ((i % 8) as i32, (i / 8) as i32);
+        let wx = (x + art.chart[0]) * 8 + u;
+        let wy = (y + art.chart[1]) * 8 + v;
+        let mut reach = -8;
+        let mut cover = 0;
+        for (side, d) in [v, 7 - u, 7 - v, u].into_iter().enumerate() {
+            if sides[side] == 0 {
+                continue;
+            }
+            // Keep bends continuous across the boundary of each chip.
+            let along = if side % 2 == 0 { wx } else { wy };
+            let phase = (along.div_euclid(2) + side as i32 * 5).rem_euclid(13) as usize;
+            let arc = [2, 3, 4, 4, 3, 2, 2, 1, 1, 2, 3, 3, 2][phase];
+            if arc - d > reach {
+                reach = arc - d;
+                cover = sides[side];
+            }
+        }
+        let grit = landscape::variation(wx, wy) % 7;
+        *ink = if mixed && reach >= 1 {
+            cover
+        } else if reach > 1 || (reach == 1 && grit > 1) {
+            3
+        } else if !mixed && (reach >= 0 || (reach == -1 && grit == 0)) {
+            2
+        } else {
+            (*ink).min(1)
+        };
     }
 }
 
@@ -120,6 +173,9 @@ pub(super) fn draw(
     let beside = art.glyph(x + outward, y);
     let pine = matches!(beside, Some(0x1e | 0x2e | 0x3e));
     let inside = matches!(glyph, 0x3b | 0x3d) && beside == Some(0x2c);
+    // On a stepped turn the next column is still the corner chip.
+    // Pick up the ground one column farther out, just as its mate does.
+    let stepped = beside == Some(0x3c) && x.rem_euclid(4) == if west { 1 } else { 2 };
     let px = x + art.chart[0];
     let py = y + art.chart[1];
 
@@ -148,9 +204,10 @@ pub(super) fn draw(
                     _ => 0,
                 };
             }
-        } else if pine || beside == Some(0x3c) {
+        } else if pine || stepped {
             tile.palette[1] = tile.palette[0];
-            tile.palette[0] = ground(art, x + outward, y);
+            let reach = if stepped { 2 } else { 1 };
+            tile.palette[0] = ground(art, x + outward * reach, y);
             stamp(tile, OUTSIDE, west);
         } else if art.glyph(x - outward, y) == Some(glyph + 0x10) {
             tile.palette[0] = ground(art, x + outward, y);
