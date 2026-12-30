@@ -78,6 +78,7 @@ pub(crate) struct FieldPresentation<'a> {
     pub(crate) stairs: Option<crate::human_locomotion::stairs::Stairs>,
     pub(crate) seconds: f32,
     pub(crate) trainer: Option<TrainerPose>,
+    pub(crate) hop_step: Option<(f32, f32)>,
     pub(crate) still_face: bool,
 }
 
@@ -1011,6 +1012,10 @@ impl PeopleGpu {
         } else if let Some(stairs) = field.stairs {
             locomotion.fit_stairs(&rig, &mut idle, stairs);
         }
+        let mut hop = Vec::new();
+        if let Some(step) = field.hop_step {
+            blend_hop(&rig, &mut idle, &mut hop, step, field.trainer.is_some());
+        }
         // Deferred entities must already contain the final visible pose.
         // Keep the animation buffers unscaled so updates never accumulate it.
         let mut presented = idle.clone();
@@ -1198,8 +1203,8 @@ impl PeopleGpu {
             surfing: false,
             canoe: None,
             surf_half_width: 0.25,
-            hop_step: None,
-            hop: Vec::new(),
+            hop_step: field.hop_step,
+            hop,
             sitting: Default::default(),
             seated: idle.clone(),
             model_scale,
@@ -1215,6 +1220,24 @@ impl PeopleGpu {
         }
     }
 }
+/// The field trajectory already supplies root travel and height. Blend
+/// the authored articulation into the continuing stride just once.
+fn blend_hop(
+    rig: &PersonRig,
+    body: &mut [Transform],
+    hop: &mut Vec<Transform>,
+    (progress, arc): (f32, f32),
+    continuous: bool,
+) {
+    hop.resize(body.len(), Transform::IDENTITY);
+    rig.sample("Jump", progress.clamp(0., 1.) * rig.duration("Jump"), hop);
+    crate::hand_pose::relax(rig, hop);
+    let weight = if continuous { arc * arc * (3. - 2. * arc) } else { arc };
+    for (joint, air) in body.iter_mut().zip(hop) {
+        joint.rotation = joint.rotation.slerp(air.rotation, weight).normalize();
+    }
+}
+
 impl Person {
     /// Follow the mouth on the same skull that drives the eye and lip bones.
     /// Return the origin and outward direction in actor-local coordinates.
@@ -1483,15 +1506,6 @@ impl Person {
                 &mut self.run,
             );
         }
-        if let Some((progress, _)) = self.hop_step {
-            self.hop.resize(self.idle.len(), Transform::IDENTITY);
-            self.rig.sample(
-                "Jump",
-                progress.clamp(0.0, 1.0) * self.rig.duration("Jump"),
-                &mut self.hop,
-            );
-            crate::hand_pose::relax(&self.rig, &mut self.hop);
-        }
         if let Some(stroke) = self.canoe {
             if self.cast.is_none() {
                 stroke.pose(&self.rig, &mut self.idle, self.model_scale);
@@ -1574,14 +1588,6 @@ impl Person {
                     scale: a.scale.lerp(b.scale, weight),
                 }
             };
-            if let Some((_, hop_weight)) = self.hop_step {
-                // Reuse authored limb articulation without importing its
-                // root translations on top of the terrain hop arc.
-                t.rotation = t
-                    .rotation
-                    .slerp(self.hop[index].rotation, hop_weight.clamp(0.0, 1.0))
-                    .normalize();
-            }
             if sitting > 0. {
                 let seated = &self.seated[index];
                 t.translation = t.translation.lerp(seated.translation, sitting);
@@ -1589,7 +1595,9 @@ impl Person {
                 t.scale = t.scale.lerp(seated.scale, sitting);
             }
         }
-        if walking && self.hop_step.is_none() && sitting == 0. {
+        if let Some(step) = self.hop_step {
+            blend_hop(&self.rig, &mut self.posed, &mut self.hop, step, self.trainer_pose.is_some());
+        } else if walking && sitting == 0. {
             self.locomotion
                 .plant_transition(&self.rig, &self.idle, &self.run, weight, feet, &mut self.posed);
         }
@@ -1611,6 +1619,10 @@ impl Person {
             self.sitting.eased_weight()
         };
         let glance = self.sample_body(phase, contact, weight, seconds, sitting);
+        let load = self.trainer_pose.map_or(0., TrainerPose::landing) * (1. - sitting);
+        if load > 0. {
+            self.locomotion.cushion_landing(&self.rig, &mut self.posed, load);
+        }
         if let Some(stairs) = stairs
             && sitting == 0.
             && self.grip.is_none()
@@ -1621,11 +1633,12 @@ impl Person {
         // Keep the planted legs and authored mount grips intact. Shoulders
         // bank into a running turn while the head leads and levels the gaze.
         if let Some(trainer) = self.trainer_pose
-            && (trainer.lead != 0. || trainer.drive != 0.)
+            && (trainer.lead != 0. || trainer.drive != 0. || load > 0.)
         {
             let lead = trainer.lead * (1. - sitting);
             let bank = -lead * weight * (0.06 + 0.15 * self.run_blend);
-            let pitch = trainer.drive * (0.095 + 0.05 * self.run_blend) * (1. - sitting);
+            let pitch = trainer.drive * (0.095 + 0.05 * self.run_blend) * (1. - sitting)
+                + 0.095 * load;
             self.locomotion.turn_chest(
                 &self.rig,
                 &mut self.posed,
@@ -1648,7 +1661,8 @@ impl Person {
             face.sample(seconds, self.trainer_pose, self.still_face, glance, transforms);
         }
         let free = !self.still_face && self.bicycle.is_none() && !self.surfing
-            && self.canoe.is_none() && self.hop_step.is_none() && sitting == 0. && self.cast.is_none();
+            && self.canoe.is_none() && sitting == 0. && self.cast.is_none();
+        let stride_weight = weight * (1. - self.hop_step.map_or(0., |(_, arc)| arc));
         for a in self.attachments.iter().flatten() {
             if let Ok(mut joint) = transforms.get_mut(a.joint) {
                 let pose = if let Some(stroke) = self.canoe.filter(|_| self.cast.is_none()) {
@@ -1656,7 +1670,7 @@ impl Person {
                 } else if let Some(ride) = self.bicycle.filter(|_| self.cast.is_none()) {
                     a.deflect(ride.follow_through())
                 } else {
-                    a.pose(self.trainer_pose.filter(|_| free), phase, self.run_blend, weight)
+                    a.pose(self.trainer_pose.filter(|_| free), phase, self.run_blend, stride_weight)
                 };
                 joint.set_if_neq(pose);
             }

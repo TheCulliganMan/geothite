@@ -123,6 +123,42 @@ struct Recovery {
     rest_seconds: Option<f32>,
     turn: f32,
     brake: f32,
+    jump: Jump,
+}
+
+/// The terrain presenter owns flight time. Only the short settling motion
+/// after contact uses the render clock.
+#[derive(Clone, Copy, Default)]
+enum Jump {
+    #[default]
+    Grounded,
+    Airborne(f32),
+    Landing(f32),
+}
+
+impl Jump {
+    fn airborne(self) -> Option<f32> {
+        match self {
+            Self::Airborne(progress) => Some(progress),
+            _ => None,
+        }
+    }
+}
+
+impl TrainerMotion {
+    pub(super) fn ledge(&mut self, progress: Option<f32>, dt: f32) {
+        let jump = &mut self.recovery.jump;
+        *jump = if let Some(p) = progress {
+            Jump::Airborne(p.clamp(0., 1.))
+        } else {
+            let age = match *jump {
+                Jump::Grounded => return,
+                Jump::Airborne(_) => 0.,
+                Jump::Landing(age) => age,
+            } + dt.max(0.);
+            if age < 0.24 { Jump::Landing(age) } else { Jump::Grounded }
+        };
+    }
 }
 
 impl Recovery {
@@ -255,7 +291,10 @@ impl TrainerMotion {
                 }
             }
         }
-        let footwork = if let Some(ground) = motion.ground {
+        // A travelling leg has no support point in the air. Retain the
+        // gait clock but acquire a fresh shoe contact on touchdown.
+        let flight = self.recovery.jump.airborne();
+        let footwork = if let Some(ground) = motion.ground.filter(|_| flight.is_none()) {
             let frame = Frame {
                 phase: motion.phase,
                 arc: motion.phase_arc,
@@ -283,7 +322,7 @@ impl TrainerMotion {
             turn_age: self.turn_age,
             town: None,
             recovery: Some(self.recovery),
-            swing: self.secondary.sample(previous, motion, dt),
+            swing: self.secondary.sample(previous, motion, flight, dt),
             eye_lead: (self.eyes.x - self.attention.x) * (1. - walk),
             attention: self.attention,
             torso_attention: self.torso_attention,
@@ -454,9 +493,20 @@ impl TrainerPose {
         1. - ease(self.recovery.map_or(0., |r| r.striding))
     }
 
+    /// Quick load on the first contact, then a slower extension into the
+    /// next step. A stride can continue before the knees have straightened.
+    pub(crate) fn landing(self) -> f32 {
+        if let Some(Jump::Landing(age)) = self.recovery.map(|r| r.jump) {
+            ease(age / 0.075) * ease((0.24 - age) / 0.165)
+        } else {
+            0.
+        }
+    }
+
     pub(super) fn settling_movement(self) -> bool {
         self.lead != 0.
             || self.drive != 0.
+            || self.landing() > 0.
             || self.steps.iter().any(|step| step.length_squared() > 1e-7)
             || self
                 .recovery

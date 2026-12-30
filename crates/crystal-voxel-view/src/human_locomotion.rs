@@ -1020,6 +1020,29 @@ impl HumanLocomotion {
         }
     }
 
+    /// Let the knees take the landing while each shoe keeps its existing
+    /// contact or swing trajectory in world space.
+    pub(crate) fn cushion_landing(&self, rig: &PersonRig, pose: &mut [Transform], load: f32) {
+        let feet = self.legs.map(|leg| {
+            let (_, rotation, ankle) = world(rig, pose, leg.foot).to_scale_rotation_translation();
+            (ankle, rotation)
+        });
+        self.lower_hips(rig, pose, &feet, 0.058 * load * rig.height / REFERENCE_HEIGHT);
+    }
+
+    fn lower_hips(
+        &self,
+        rig: &PersonRig,
+        pose: &mut [Transform],
+        feet: &[(Vec3, Quat); 2],
+        drop: f32,
+    ) {
+        let hips = rig.skin_nodes[rig.hips_joint];
+        let parent = rig.parents[hips].map(|p| world(rig, pose, p)).unwrap_or(Mat4::IDENTITY);
+        pose[hips].translation -= parent.inverse().transform_vector3(Vec3::Y * drop);
+        self.plant_idle(rig, feet, pose);
+    }
+
     /// Idle weight shifts keep both soles fixed, using the same anatomy and
     /// contact solver as the transition into a walk.
     pub(crate) fn plant_idle(

@@ -21,15 +21,25 @@ pub(super) struct Swing {
 }
 
 impl SecondaryMotion {
-    pub(super) fn sample(&mut self, before: &Motion, now: &Motion, dt: f32) -> Swing {
+    pub(super) fn sample(
+        &mut self,
+        before: &Motion,
+        now: &Motion,
+        flight: Option<f32>,
+        dt: f32,
+    ) -> Swing {
+        // The normalized derivative of the published parabolic arc
+        // changes sign at the apex. The suspended load trails that change
+        // and continues to move after the feet meet the ground.
+        let fall = flight.map_or(0., |p| 2. * p - 1.);
+        let speed = now.walk_weight * (0.60 + 0.40 * now.run_weight) + 0.85 * fall;
         if dt > 0.18 {
             *self = Self::default();
-            self.velocity.x = now.walk_weight * (0.60 + 0.40 * now.run_weight);
+            self.velocity.x = speed;
         } else if dt >= 0.0001 {
             // The gait envelope discounts repeated publications of a tile.
             // Raw frame-to-frame position differences would kick the bag
             // every time a sparse controller repeated the same position.
-            let speed = now.walk_weight * (0.60 + 0.40 * now.run_weight);
             let yaw = (angle(now.yaw - before.yaw) / dt).clamp(-10., 10.);
             let velocity = Vec2::new(speed, yaw);
             let change = velocity - self.velocity;

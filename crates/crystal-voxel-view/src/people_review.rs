@@ -895,7 +895,8 @@ fn capture(
             let bicycle = sample.map_or(bicycle, |frame| frame.ride.is_some());
             let bench = if canoe { crate::bicycle::PaddleStroke::BENCH_HEIGHT } else { 0. };
             let strength = if run_phase.is_some() { review.run_weight } else { 0. };
-            let mut transform = Transform::from_xyz(x, y + bench, 0.)
+            let lift = sample.and_then(|frame| frame.hop).map_or(0., |(_, arc)| 0.32 * arc);
+            let mut transform = Transform::from_xyz(x, y + bench + lift, 0.)
                 .with_rotation(Quat::from_rotation_y(yaw))
                 .with_scale(Vec3::new(scale * look.width, scale, scale));
             let afloat = canoe.then(|| {

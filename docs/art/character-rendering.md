@@ -167,6 +167,15 @@ rig uses the skin weights under the soles to find the pivots to keep
 planted. Front paws tuck first and reach down before the rear pair.
 Winged and floating partners only dip and lift their head and body.
 
+The trainer keeps the distance-driven stride through a ledge jump.
+Only the foot locks release. The authored jump rotates the limbs over
+that stride while the field step supplies the travel and clearance.
+The pack and ponytail respond to the change in vertical speed. After
+contact the knees bend under the load, deepest around 75 ms, then
+extend over the next 165 ms. The shoes stay on their existing paths
+through that movement. Look for the chest to tip slightly forward as
+the legs compress while the eyes stay on the path.
+
 For a field close-up, use the native `new_bark_3d` location review with
 `--partner` and two steps across open floor. Set
 `CRYSTAL_RENDER_TEST_PARTY_SPECIES=TRAILPUP` and choose `gather`,
@@ -276,7 +285,7 @@ plain costume catalog still accepts the original roster.
 
 * `CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW=2` sets a side camera. Choose
   `CRYSTAL_PEOPLE_REVIEW_MOTION` from `walk`, `run`, `start`, `speedup`,
-  `slowdown`, `stop`, `corner`, `reverse`, `turn-back` and `turn` (the default).
+  `slowdown`, `stop`, `corner`, `reverse`, `turn-back`, `ledge` and `turn` (the default).
   The eight cells share the same preceding movement and camera. The first
   is the last instant before the input changes. The remaining cells show
   the actual field pose after the change at the game tick rate. For a
@@ -284,6 +293,9 @@ plain costume catalog still accepts the original roster.
   input asks for a half turn as a quarter turn finishes. Check that the
   hips carry the turn in the same direction and the feet trade support
   twice while crossing the boundary between positive and negative yaw.
+  In `ledge` the running approach flows into a 16-tick jump and a walking
+  exit. The side sheet uses a fixed lift to keep both caps in frame.
+  The last two poses show the first loaded step and the recovery.
 * `CRYSTAL_PEOPLE_REVIEW_IDLE_VIEW=0` samples the standing field gesture
   every quarter second, starting at `CRYSTAL_PEOPLE_REVIEW_IDLE_SECONDS`.
   Start at 0.54 seconds to see the first regrip on `mn_player_f`. Keep

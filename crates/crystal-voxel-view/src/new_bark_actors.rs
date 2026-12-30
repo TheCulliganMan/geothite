@@ -2781,6 +2781,9 @@ pub(crate) fn sync(
                     .map(|offset| (offset, seat.height, seat.yaw))
             })
         };
+        let hop_step = traversal.as_ref().and_then(|t| t.step)
+            .filter(|_| hop_weight > 0.)
+            .map(|step| (step.progress, hop_weight));
         let grade = if regional && !riding && hop_weight == 0. && cast.is_none() && seat.is_none() {
             crate::mesh::ridge_steps::Grade::near(
                 &frame,
@@ -2844,7 +2847,7 @@ pub(crate) fn sync(
                 }
             } else if paddling && !reduce_motion {
                 Travel::Canoe { gait }
-            } else if expressive_turns && !riding && hop_weight == 0. {
+            } else if expressive_turns && !riding {
                 Travel::Foot { gait, width: crate::npc_appearance::look(kind).width }
             } else {
                 Travel::Other
@@ -2929,12 +2932,7 @@ pub(crate) fn sync(
                     seat.half_width * mount_scale
                         / (frame.tile_size.y * 2. * PLAYER_PRESENTATION_SCALE)
                 });
-                person.hop_step = (hop_weight > 0.0).then(|| {
-                    (
-                        traversal.as_ref().and_then(|t| t.step).unwrap().progress,
-                        hop_weight,
-                    )
-                });
+                person.hop_step = hop_step;
                 if bicycle || person.surfing {
                     person.sitting = Default::default();
                 } else {
@@ -2976,12 +2974,14 @@ pub(crate) fn sync(
                     && cast.is_none()
                     && !bicycle
                     && !person.surfing
-                    && person.hop_step.is_none()
                     && person.sitting.weight < 1.
                     && previous.last_world_foot.distance_squared(world_foot)
                         <= (scale * 1.5).powi(2)
                 {
-                    let subject = if actor.id == VisualActorId::Player {
+                    instance.trainer.ledge(hop_step.map(|(p, _)| p), time.delta_secs());
+                    let subject = if hop_step.is_some() {
+                        Default::default()
+                    } else if actor.id == VisualActorId::Player {
                         let talking = speech.as_ref().is_some_and(|cue| {
                             cue.map_id == frame.map_id && cue.speaker.is_some()
                         });
@@ -3041,7 +3041,7 @@ pub(crate) fn sync(
                 };
                 let phase = if bicycle {
                     instance.motion.phase
-                } else if riding || person.hop_step.is_some() || reduce_motion {
+                } else if riding || (hop_step.is_some() && !expressive_turns) || reduce_motion {
                     instance.stride = Default::default();
                     instance.motion.phase
                 } else {
@@ -3062,7 +3062,11 @@ pub(crate) fn sync(
                     person.update_contact(
                         phase,
                         instance.motion.phase,
-                        instance.motion.walk_weight * (1.0 - hop_weight),
+                        if person.trainer_pose.is_some() {
+                            instance.motion.walk_weight
+                        } else {
+                            instance.motion.walk_weight * (1. - hop_weight)
+                        },
                         seconds,
                         stairs(instance.motion.yaw, person.rig.height),
                         &mut transforms,
@@ -3117,9 +3121,9 @@ pub(crate) fn sync(
                     && cast.is_none()
                     && !bicycle
                     && !riding
-                    && hop_weight == 0.
                     && seat.is_none();
                 let trainer_pose = standing.then(|| {
+                    trainer.ledge(hop_step.map(|(p, _)| p), 0.);
                     let mut pose = trainer.advance(
                         &motion,
                         &motion,
@@ -3128,7 +3132,7 @@ pub(crate) fn sync(
                         idle_variation(idle_offset),
                         0.,
                     );
-                    if battle.is_none() {
+                    if battle.is_none() && hop_step.is_none() {
                         pose.town = town_gesture::for_actor(&frame, actor);
                     }
                     pose
@@ -3170,6 +3174,7 @@ pub(crate) fn sync(
                         }),
                         seconds: field_clock + idle_offset,
                         trainer: trainer_pose,
+                        hop_step,
                         stairs: initial_stairs,
                         still_face: reduce_motion,
                     },

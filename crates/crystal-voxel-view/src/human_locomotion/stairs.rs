@@ -1,7 +1,7 @@
 //! Fit an already posed stance to a rendered stair flight. Keep the actor
 //! root and the contact phase independent of terrain and camera movement.
 
-use bevy::prelude::{Mat4, Quat, Transform, Vec3};
+use bevy::prelude::{Quat, Transform, Vec3};
 
 use super::{HumanLocomotion, REFERENCE_HEIGHT, world};
 use crate::mesh::ridge_steps::Grade;
@@ -80,8 +80,6 @@ impl HumanLocomotion {
             0.002 * units,
         );
         let drop = (origin.y - fitted.y).clamp(0., 0.17 * units);
-        let parent = rig.parents[hips].map(|p| world(rig, pose, p)).unwrap_or(Mat4::IDENTITY);
-        pose[hips].translation -= parent.inverse().transform_vector3(Vec3::Y * drop);
-        self.plant_idle(rig, &feet, pose);
+        self.lower_hips(rig, pose, &feet, drop);
     }
 }

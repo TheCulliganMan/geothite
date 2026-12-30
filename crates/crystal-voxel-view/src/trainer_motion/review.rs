@@ -35,6 +35,7 @@ pub(crate) struct Frame {
     pub(crate) pose: Option<TrainerPose>,
     pub(crate) afloat: Option<PaddleStroke>,
     pub(crate) ride: Option<Ride>,
+    pub(crate) hop: Option<(f32, f32)>,
 }
 
 impl Frame {
@@ -53,6 +54,7 @@ impl Frame {
         person.surfing = self.afloat.is_some();
         person.trainer_pose = self.pose;
         person.run_blend = self.run;
+        person.hop_step = self.hop;
         person.update_contact(self.phase, self.contact, self.weight, time, None, joints);
     }
 }
@@ -95,6 +97,7 @@ impl Cell {
 #[derive(Clone, Copy)]
 pub(crate) enum Sequence {
     Travel(Transition),
+    Ledge,
     Throw,
     Challenge,
 }
@@ -113,6 +116,7 @@ pub(crate) struct Transition {
 impl Sequence {
     pub(crate) fn new(name: &str, canoe: bool, bicycle: bool) -> Self {
         match name {
+            "ledge" if !canoe && !bicycle => Self::Ledge,
             "throw" if !canoe && !bicycle => Self::Throw,
             "challenge" if !canoe && !bicycle => Self::Challenge,
             _ => Self::Travel(Transition::new(name, canoe, bicycle)),
@@ -127,7 +131,11 @@ impl Sequence {
             ..Cell::default()
         };
         match self {
-            Self::Travel(change) => change.sample(kind),
+            Self::Travel(change) => change.sample(kind, false),
+            Self::Ledge => Transition {
+                frames: [0, 2, 5, 8, 12, 15, 20, 30],
+                ..Transition::new("slowdown", false, false)
+            }.sample(kind, true),
             // Include the two native frames that straddle the release.
             Self::Throw => [0., 4., 8., 12., 15., 16., 22., 26.]
                 .map(|i| pose(1.8 + i * tick, TrainerPose::throwing(i / 26.))),
@@ -202,7 +210,7 @@ impl Transition {
         Self { before, after, approach, facing, frames, from: mode, to: mode }
     }
 
-    fn sample(self, kind: CharacterKind) -> [Cell; 8] {
+    fn sample(self, kind: CharacterKind, ledge: bool) -> [Cell; 8] {
         let dt = GB_FRAME_DURATION_SECONDS as f32;
         let look = crate::npc_appearance::look(kind);
         let player = matches!(look.texture_key, "mn_player_m" | "mn_player_f" | "chris" | "kris");
@@ -243,7 +251,14 @@ impl Transition {
                 Running => 0.25,
             };
             let previous = motion;
-            let gait = Some(gait);
+            // The shell holds the previous gait through a 16-tick ledge
+            // crossing, then publishes the requested walking speed.
+            let step = tick.saturating_sub(warmup);
+            let hop = (ledge && (1..16).contains(&step)).then(|| {
+                let p = step as f32 / 16.;
+                (p, 4. * p * (1. - p))
+            });
+            let gait = Some(if hop.is_some() { self.before } else { gait });
             let travel = match mode {
                 Mode::Bike => Travel::Bike {
                     ride: &mut ride,
@@ -265,6 +280,7 @@ impl Transition {
             let (pose, phase) = if mounted {
                 (None, motion.phase)
             } else {
+                history.ledge(hop.map(|(p, _)| p), dt);
                 let pose = history.advance(&previous, &motion, Some(heading), Default::default(), 0., dt);
                 (Some(pose), playback.sample(&previous, &motion, dt))
             };
@@ -276,6 +292,7 @@ impl Transition {
                 pose,
                 afloat,
                 ride: (mode == Mode::Bike).then_some(ride),
+                hop,
             };
             if tick <= warmup {
                 departure = [departure[1], frame];
