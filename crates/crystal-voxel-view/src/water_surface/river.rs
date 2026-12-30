@@ -159,7 +159,18 @@ fn direction(map: &str, local: Vec2) -> Vec2 {
         "MnStPaul" => tangent(p, &[[0, 25], [15, 26], [36, 26]]),
         _ => match map {
             "MnR05C00R00" => tangent(p, &[[22, -1], [22, 2], [32, 2]]),
-            "MnR05C00R02" => tangent(p, &[[32, 0], [30, 6], [9, 6], [8, 8]]),
+            // Pass the narrow eastern mouth, then head west under the
+            // iron bridge and turn south into the St. Anthony pool.
+            "MnR05C00R01" if local.x >= 104. && local.y >= 68. => {
+                tangent(
+                    local,
+                    &[[106, 74], [120, 74], [125, 79], [125, 85], [118, 90], [118, 96]],
+                )
+            }
+            "MnR05C00R02" => tangent(
+                local,
+                &[[118, 0], [118, 20], [110, 25], [92, 25], [76, 26], [38, 26], [34, 29], [34, 32]],
+            ),
             "MnR03C00R00" if p.y <= 3. => tangent(p, &[[7, -1], [8, 2], [24, 2]]),
             "MnR03C00R00" => tangent(p, &[[11, 23], [11, 12], [16, 8], [16, 2]]),
             _ => Vec2::ZERO,

@@ -13,6 +13,8 @@ use crate::mesh::new_bark::meadow_noise;
 use crate::minnesota;
 use crate::profile::{JUMP_LEDGE_HEIGHT, SOURCE_TILE_HEIGHT};
 
+#[path = "mill_pond.rs"]
+mod mill_pond;
 #[path = "sawtooth.rs"]
 mod sawtooth;
 
@@ -112,8 +114,8 @@ const KETTLE: River = River {
     bank: Bank::Gorge,
 };
 
-// The reach behind the floating boom extends eight cells north of the
-// city boundary. Carry the same level back to its Route 5 headwall.
+// The city pool begins at the bend behind the floating boom. The same
+// surface continues east under the bridge and north through Route 5.
 const ST_ANTHONY: River = River {
     pool: [64, 76],
     approach: [-15, -8],
@@ -402,16 +404,7 @@ impl River {
             let shoulder = ease(wall, foot, x);
             water + (bench - water) * shoulder
         } else {
-            let slope = self.bank_height(x, z, water) * (1. - ease(east, self.banks[1] as f32, x));
-            if self.bank == Bank::Mill && z < 0. && x > east {
-                // At -8..-4 the entire Route 5 bridge separates the high
-                // spillway pool from its eastern pond. Spend the descent
-                // over the full deck, with both iron rails kept level.
-                let deck = water * (1. - ease(east, east + 12., x));
-                deck + (slope - deck) * ease(-4., 0., z)
-            } else {
-                slope
-            }
+            self.bank_height(x, z, water) * (1. - ease(east, self.banks[1] as f32, x))
         };
         inflow * left * right
     }
@@ -437,7 +430,7 @@ pub(crate) fn spray_landing(map: &str, p: IVec2) -> bool {
 /// These reaches follow the shared corner field. Unrelated lakes and
 /// Superior itself keep the ordinary level-water rules.
 pub(in crate::mesh) fn flowing(map: &str, p: IVec2) -> bool {
-    rivers(map).iter().any(|river| river.covers(p))
+    rivers(map).iter().any(|river| river.covers(p)) || mill_pond::contains(map, p)
 }
 
 /// Position of a wet cell inside the spring. The shoulders at the
@@ -582,6 +575,7 @@ pub(in crate::mesh) fn exposure(map: &str, [x, z]: [f32; 2]) -> f32 {
 pub(super) fn fit(regions: &[TerraceSourceRegion], datum: &mut Option<Arc<VisualTerraceDatum>>) {
     let Some(datum) = datum else { return };
     let mut uplands = Vec::new();
+    let mut mill_bed = None;
     for region in regions {
         let Some((origin, _, _)) = region.cells.first() else { continue };
         let origin = *origin;
@@ -609,17 +603,15 @@ pub(super) fn fit(regions: &[TerraceSourceRegion], datum: &mut Option<Arc<Visual
             if let Some(crest) = sawtooth::Crest::above(&region.map, origin, river, bed) {
                 uplands.push(crest);
             }
+            if river.bank == Bank::Mill {
+                mill_bed = bed;
+            }
             let data = Arc::make_mut(datum);
             let heights = Arc::make_mut(&mut data.levels);
             // Some upper pools cross a chunk seam. Include the headwall
             // just north of them on the same continuous coordinate chart.
             for z in river.approach[0]..river.end() {
-                let east = if river.bank == Bank::Mill && z < 0 {
-                    river.pool[1] + 12
-                } else {
-                    river.banks[1]
-                };
-                for x in river.banks[0]..east {
+                for x in river.banks[0]..river.banks[1] {
                     let local = IVec2::new(x, z);
                     let q = origin + local - data.origin;
                     if q.min_element() < 0 || q.as_uvec2().cmpge(data.size).any() {
@@ -633,8 +625,7 @@ pub(super) fn fit(regions: &[TerraceSourceRegion], datum: &mut Option<Arc<Visual
                         if let Some(base) = bed {
                             // Minneapolis already stands on a high terrace. At
                             // the lip replace its rise with the water level.
-                            // Keep the existing pavement at the tail and use
-                            // the same cross-slope as the Route 5 bridge.
+                            // Keep the existing pavement at the tail.
                             let weight = if river.bank == Bank::Mill {
                                 rise / river.drops[0].height
                             } else {
@@ -653,5 +644,6 @@ pub(super) fn fit(regions: &[TerraceSourceRegion], datum: &mut Option<Arc<Visual
             }
         }
     }
+    mill_pond::fit(regions, datum, mill_bed.unwrap_or_default());
     sawtooth::fit(regions, datum, &uplands);
 }
