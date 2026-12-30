@@ -106,9 +106,15 @@ fn field_distance(point: Vec2, edges: &[(Vec2, Vec2)], origin: [i32; 2]) -> f32 
         })
         .fold(f32::INFINITY, f32::min);
     let p = point + Vec2::new(origin[0] as f32, origin[1] as f32);
-    // Retreat unevenly inside the owned footprint. The contact follows a
-    // fractured contour instead of exposing the source rectangle as a slab.
-    distance - (0.18 + new_bark::meadow_noise(p.x * 0.73 + 47., p.y * 0.73 - 31.) * 0.12)
+    // Each boulder occupies two by two source cells. Scallop the exposed
+    // foot around those stones while leaving the shared spine of a row
+    // intact. Internal joins taper into the next shoulder, even on bends.
+    let grain = new_bark::meadow_noise(p.x * 1.17 + 47., p.y * 1.17 - 31.);
+    let center = Vec2::new(p.x.rem_euclid(2.) - 1., p.y.rem_euclid(2.) - 1.);
+    let radius = 0.86 + 0.15 * grain;
+    let recess = (center.length() - radius).max(0.) * 1.6;
+    let exposure = (1. - distance / 0.8).clamp(0., 1.);
+    distance - 0.16 - 0.14 * grain - exposure * recess
 }
 
 fn field_height(point: Vec2, edges: &[(Vec2, Vec2)], origin: [i32; 2], rise: f32) -> f32 {
@@ -224,8 +230,8 @@ fn append_field(
                 n + g.tile_height * 0.08,
                 s - g.tile_height * 0.08,
             ],
-            base + height * 0.18,
-            height * 1.6,
+            base + height * 0.08,
+            height * 1.7,
             frozen,
             dark,
             [origin[0] + p.column as i32, origin[1] + p.row as i32],
