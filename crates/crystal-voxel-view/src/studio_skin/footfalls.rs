@@ -3,11 +3,12 @@
 //! a planted paw where the first stride crosses its highest point. Use the
 //! complete middle stride for the legs and retain the full take elsewhere.
 
-#[cfg(not(target_arch = "wasm32"))]
-use bevy::prelude::Vec3;
+use bevy::prelude::{Mat4, Transform, Vec3};
 
+use super::Performance;
 #[cfg(not(target_arch = "wasm32"))]
 use super::{Joint, Take};
+use crate::species_rig::SpeciesRig;
 
 /// Left fore, right fore, left hind, right hind. A bent leg can include
 /// several skin controls attached directly to the trunk.
@@ -15,6 +16,9 @@ use super::{Joint, Take};
 pub(super) struct Footfalls {
     pub(super) legs: Vec<Option<u8>>,
     apex: [f32; 4],
+    // Each entry is a direct child of the trunk. A paw inherits the full
+    // correction, while the top of the same leg stays at its shoulder.
+    roots: Vec<(usize, u8, f32)>,
 }
 
 impl Footfalls {
@@ -32,12 +36,14 @@ impl Footfalls {
     ) -> Option<Self> {
         let mut legs = vec![None; joints.len()];
         let mut anchors = [None; 4];
+        let mut roots = Vec::new();
         for &paw in paws {
             let p = joints[paw].bind.translation;
             let group = u8::from(p.x > 0.) + 2 * u8::from(p.z < 0.);
             let point = joints[paw].inverse_bind.inverse().w_axis.truncate();
             anchors[usize::from(group)] = Some(point);
             legs[paw] = Some(group);
+            roots.push((paw, group, 1.));
         }
         let [Some(a), Some(b), Some(c), Some(d)] = anchors else { return None };
         let anchors = [a, b, c, d];
@@ -77,8 +83,10 @@ impl Footfalls {
             }
         }
         for (i, (sum, mass)) in patches.into_iter().enumerate() {
-            if mass == 0. || joints[i].parent != Some(body)
-                || !joints[i].name.contains("/flex/") || legs[i].is_some()
+            if mass == 0.
+                || joints[i].parent != Some(body)
+                || !joints[i].name.contains("/flex/")
+                || legs[i].is_some()
             {
                 continue;
             }
@@ -94,8 +102,13 @@ impl Footfalls {
                     legs[i] = Some(group as u8);
                 }
             }
+            if let Some(group) = legs[i] {
+                let height = p.y - anchors[usize::from(group)].y;
+                let reach = ((0.32 - height) / 0.26).clamp(0., 1.);
+                roots.push((i, group, reach));
+            }
         }
-        Some(Self { legs, apex })
+        Some(Self { legs, apex, roots })
     }
 
     /// The middle step runs from frame 8 to 24. Keep the original diagonal
@@ -122,5 +135,42 @@ impl Footfalls {
             let warp = (0.65 * gallop - 0.24 * walk) * (4. * x * x - 1.);
             (apex + x * (1. + warp)).rem_euclid(1.)
         })
+    }
+}
+
+impl Performance {
+    /// Only fitted four-footed figures have independent lower leg controls.
+    pub(crate) fn has_footfalls(&self) -> bool {
+        self.footfalls.is_some()
+    }
+
+    /// Translate the leg under its moving parent. Reuse the matrix that
+    /// located the pad, including all nonuniform stretches in the take.
+    pub(crate) fn anchor(
+        &self,
+        rig: &SpeciesRig,
+        pose: &mut [Transform],
+        matrices: &[Mat4],
+        pads: &mut [Option<Vec3>; 4],
+        shifts: [Vec3; 4],
+    ) {
+        let Some(feet) = &self.footfalls else { return };
+        if shifts == [Vec3::ZERO; 4] {
+            return;
+        }
+        let body = self.focus.body;
+        if matrices[body].determinant().abs() < 1e-6 {
+            return;
+        }
+        let inverse = rig.joints[body].inverse_bind * matrices[body].inverse();
+        let local = shifts.map(|v| inverse.transform_vector3(v));
+        for &(joint, leg, reach) in &feet.roots {
+            pose[joint].translation += local[usize::from(leg)] * reach;
+        }
+        for (pad, shift) in pads.iter_mut().zip(shifts) {
+            if let Some(center) = pad {
+                *center += shift;
+            }
+        }
     }
 }

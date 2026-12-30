@@ -148,6 +148,13 @@ middle stride so the neutral end keys cannot interrupt a raised paw.
 The head and tail retain the whole two-stride performance. Only studio
 figures with four independently lifting supports receive this treatment.
 
+Look at the lowest claw against a floorboard as the shoulder passes it.
+During contact the lower leg cancels the actual turn and translation of
+the body. The correction tapers toward the shoulder. The paw releases at
+lift or when the next map sample would put it beyond the leg's reach.
+At full keyboard speed a small partner can still cover more ground than
+the rig can reach. The shadow follows the resulting support point.
+
 The walking partner faces the tangent of the trail, including a diagonal
 approach to a corner. The sprite bank and tile permission still use
 cardinal directions. Park the sprite with the classic world whenever the

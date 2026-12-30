@@ -17,6 +17,7 @@ pub(crate) mod ledge;
 pub(crate) mod mount_paint;
 mod on_foot;
 mod oscillator;
+mod paw_contacts;
 mod stride;
 #[path = "regional_people.rs"]
 pub(crate) mod regional_people;
@@ -464,6 +465,7 @@ struct RegionalTravel {
     period: f32,
     gait: crate::regional_species::Gait,
     feet: Option<[Vec3; 2]>,
+    contacts: paw_contacts::Contacts,
     stride: StridePlayback,
     pivot: turn_steps::TurnSteps,
 }
@@ -595,6 +597,7 @@ impl WorldPokemonSkin {
                 period,
                 gait,
                 feet: None,
+                contacts: paw_contacts::Contacts::default(),
                 stride: StridePlayback::default(),
                 pivot: turn_steps::TurnSteps::default(),
             }),
@@ -605,7 +608,7 @@ impl WorldPokemonSkin {
         if rig.studio.is_some() {
             skin.sample(swimming, 0., 0., None);
         }
-        skin.place(swimming);
+        skin.place(swimming, None);
         let bounds = if npc && rig.species == crate::species_rig::Species::Butterfree {
             rig.animated_bounds
         } else {
@@ -644,11 +647,11 @@ impl WorldPokemonSkin {
         }
     }
 
-    fn place(&mut self, swimming: bool) {
+    fn place(&mut self, swimming: bool, step: Option<paw_contacts::Step>) {
         for &(joint, rotation) in &self.joint_offsets {
             self.pose[joint].rotation = (rotation * self.pose[joint].rotation).normalize();
         }
-        let pads = if swimming {
+        let mut pads = if swimming {
             [None; 4]
         } else if let Some(performance) = &self.rig.studio {
             performance.land(self.rig, &mut self.pose, &mut self.matrices)
@@ -658,6 +661,12 @@ impl WorldPokemonSkin {
             return;
         };
         if let Some(travel) = &mut self.regional {
+            if let Some(studio) = &self.rig.studio
+                && studio.has_footfalls()
+            {
+                let shifts = travel.contacts.follow(step, pads);
+                studio.anchor(self.rig, &mut self.pose, &self.matrices, &mut pads, shifts);
+            }
             travel.feet = footprints::supports(travel.gait, pads);
         }
     }
@@ -754,7 +763,12 @@ impl WorldPokemonSkin {
                 interest.settle();
             }
         }
-        self.place(swimming);
+        let step = if expressive_turn && hop.is_none() && gait == Some(Gait::Bound) {
+            paw_contacts::Step::between(&previous, &self.motion, scale, delta)
+        } else {
+            None
+        };
+        self.place(swimming, step);
         for (&entity, pose) in self.joints.iter().zip(&self.pose) {
             if let Ok(mut transform) = transforms.get_mut(entity) {
                 transform.set_if_neq(*pose);
