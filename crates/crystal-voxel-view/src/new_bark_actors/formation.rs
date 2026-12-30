@@ -60,8 +60,12 @@ impl Formation {
                 if !open_column(frame, point) || !open_column(frame, foot.lerp(point, 0.5)) {
                     return 0.;
                 }
+                // A transient grass rustle under a wing is not an obstacle.
                 frame.actors.iter()
-                    .filter(|a| a.id != partner.id && a.id != VisualActorId::Player)
+                    .filter(|a| {
+                        a.id != partner.id
+                            && matches!(a.id, VisualActorId::Object(_) | VisualActorId::RemotePlayer(_))
+                    })
                     .map(|a| actor_ground_point(frame, a).distance(point) / scale.square)
                     .fold(1., f32::min)
             };
