@@ -64,6 +64,7 @@ mod lakewalk;
 mod trail_clues;
 mod trestles;
 mod shore_walk;
+mod swim_lines;
 pub(super) mod stcloud_causeway;
 mod r18_buoy;
 mod stair_landings;
@@ -446,6 +447,7 @@ pub(super) struct Sheet<'a> {
     lakewalk: Option<lakewalk::Overlook>,
     trestles: Option<trestles::Art<'a>>,
     shore_walk: Option<shore_walk::Walks>,
+    swim_lines: Option<swim_lines::Course>,
     regional_flowers: Option<regional_flowers::Art<'a>>,
     st_paul: Option<st_paul::Streets<'a>>,
     steps: Option<stone_steps::Flights>,
@@ -496,6 +498,7 @@ impl<'a> Sheet<'a> {
             lakewalk: None,
             trestles: None,
             shore_walk: None,
+            swim_lines: None,
             regional_flowers: None,
             st_paul: None,
             steps: None,
@@ -611,6 +614,7 @@ pub(super) fn sheet<'a>(
     classic.lakewalk = lakewalk::Overlook::new(source, layout, classic.snow);
     classic.trestles = trestles::Art::new(source, layout, classic.snow);
     classic.shore_walk = shore_walk::Walks::new(source, layout, classic.snow);
+    classic.swim_lines = swim_lines::Course::new(source, layout);
     classic.regional_flowers = regional_flowers::Art::new(source, layout, tiles, ground);
     classic.north_civic = north_civic::Art::new(source, layout, &classic.tiles, classic.snow);
     classic.preserve = classic.meadow.and_then(|index| {
@@ -1070,6 +1074,14 @@ impl Sheet<'_> {
             && signs.draw(position, block, glyph, frame)
         {
             return Some(Paint { slot, fill: Fill::Tile });
+        }
+        if !animated && glyph == 0x58 && frame.priority_from_row.is_none()
+            && let Some(course) = &self.swim_lines
+            && let Some(water) = self.tiles.get(usize::from(lake::GLYPH))
+            && let Some(mask) = course.draw(position, block, frame, water.palette)
+        {
+            let fill = Fill::Lake(lake::Ripples::at(position), mask);
+            return Some(Paint { slot, fill });
         }
         if !animated
             && let Some(walk) = &self.shore_walk

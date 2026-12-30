@@ -19,6 +19,7 @@ pub mod northern_districts;
 pub mod mankato;
 pub mod shore_lights;
 pub mod shore_walk;
+pub mod swim_lines;
 pub mod shore_terrace;
 pub mod rapids_quay;
 pub mod mill_waterfront;

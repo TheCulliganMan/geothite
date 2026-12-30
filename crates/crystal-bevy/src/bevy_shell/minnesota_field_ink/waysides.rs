@@ -1,4 +1,4 @@
-//! The same 22 carved, enameled and brass ornaments as the modeled trail signs.
+//! The same carved, enameled and brass ornaments as the modeled trail signs.
 //! One complete 16px sign per existing interaction square, including the
 //! relocated Rose Walk trellis. Keep the route number legible below the motif.
 

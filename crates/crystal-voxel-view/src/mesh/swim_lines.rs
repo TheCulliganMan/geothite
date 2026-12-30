@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 use bevy::math::{Quat, Vec3};
+use crystal_render_api::swim_lines::Float;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::{FloatPose, float_posed};
@@ -18,10 +19,6 @@ pub(super) struct Line {
 }
 
 impl Line {
-    pub(super) fn accepts(map: &str) -> bool {
-        matches!(map, "MnMoorhead" | "MnStCloud" | "MnBemidji" | "MnDetroitLakes" | "MnMinneapolis")
-    }
-
     pub(super) fn add(
         &mut self,
         index: usize,
@@ -108,14 +105,12 @@ impl Line {
             }
             let u = (origin.x + x as i32).div_euclid(2);
             let v = (origin.y + y as i32).div_euclid(2);
-            let vertical = north || south;
-            let along = if vertical { v } else { u };
-            if west != east || north != south || !(west || north) || along.rem_euclid(7) == 3 {
-                housewares::place(&mut mesh.solid, &parts["End"], p, unit, across, false);
-            } else {
-                let turn = if vertical { down } else { across };
-                housewares::place(&mut mesh.solid, &parts["Cork"], p, unit, turn, false);
-            }
+            let (piece, turn) = match Float::at([u, v], [west, east, north, south]) {
+                Float::EastWest => ("Cork", across),
+                Float::NorthSouth => ("Cork", down),
+                Float::Marker => ("End", across),
+            };
+            housewares::place(&mut mesh.solid, &parts[piece], p, unit, turn, false);
         }
     }
 }

@@ -195,7 +195,7 @@ pub(super) fn append_from_frame(
             )
         });
         let at = origin + bevy::prelude::IVec2::new((i % g.width) as i32, (i / g.width) as i32);
-        if swim_lines::Line::accepts(map) {
+        if crystal_render_api::swim_lines::has_course(map) {
             line.add(i, center, radius, swatches, FloatPose::at(map, at.to_array()));
         } else if !super::atlas_harbor::channel_marker(&mut mesh.solid, map, at, [w, water, n], g) {
             float_posed(
