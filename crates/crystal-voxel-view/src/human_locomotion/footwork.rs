@@ -420,9 +420,20 @@ mod tests {
         assert!((current.shoes[0].yaw + 0.077).abs() < 1e-5);
         frame.turn = 0.;
         frame.phase = 0.91 * TAU;
+        // A free shoe still opens into the turn. Compare it with the
+        // same trajectory without a previous footprint to hold.
+        let mut free = Tracker {
+            pose: current,
+            steering: tracker.steering,
+            direction: tracker.direction,
+            ..Default::default()
+        };
+        let desired = free.advance(frame, 0.016);
         let released = tracker.advance(frame, 0.016);
         assert!(!tracker.contact[0].planted);
-        assert_eq!(released.shoes[0].yaw, 0.);
-        assert_eq!(released.shoes[0].offset, Vec2::ZERO);
+        let reach = step(frame.phase, frame.run).0 * frame.stride;
+        let (offset, yaw) = released.placement(0, 1., reach);
+        assert!(yaw > 0.);
+        assert_eq!((offset, yaw), desired.placement(0, 1., reach));
     }
 }
