@@ -709,6 +709,18 @@ pub(super) fn shore_support(
             return true;
         }
     }
+    if crystal_core::northstar::trail_clues::Site::at(
+        map, tileset, [x, y], block, glyph.into(),
+    ).is_some() {
+        *source = VisualTileSource {
+            tileset_id: Arc::from(tileset),
+            metatile_id: block,
+            subtile_column: x.rem_euclid(4) as u8,
+            subtile_row: y.rem_euclid(4) as u8,
+            tile_index: glyph.into(),
+        };
+        return true;
+    }
     if trestles::channel(map, tileset, [x, y], block, glyph) {
         *source = VisualTileSource {
             tileset_id: Arc::from("johto"),

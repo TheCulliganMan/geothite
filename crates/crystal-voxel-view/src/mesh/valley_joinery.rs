@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 
 use bevy::math::{IVec2, Quat, Vec3};
 use crystal_core::northstar::leech_erratic as rocks;
+use crystal_core::northstar::trail_clues::{Clue, Site};
 use crystal_core::northstar::trestles::{self, Span};
 use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
 
@@ -34,6 +35,28 @@ fn trestle_kit() -> &'static pieces::Collection {
         pieces::read(include_model!("models/northstar_furnishings/trestles.glb"), 145_000)
             .expect("the route trestles must contain complete deck and railing sections")
     })
+}
+
+fn trail_clue(out: &mut SurfaceMeshData, kind: Clue, mid: Vec3, unit: Vec3, snow: bool) {
+    static PARTS: OnceLock<pieces::Collection> = OnceLock::new();
+    let parts = PARTS.get_or_init(|| {
+        pieces::read(include_model!("models/northstar_furnishings/trail-clues.glb"), 140_000)
+            .expect("the trail clue collection must contain all eight landmarks")
+    });
+    let (key, drift) = match kind {
+        Clue::Balance => ("Balance", Some("BalanceSnow")),
+        Clue::Seam => ("Seam", Some("SeamSnow")),
+        Clue::Cairn => ("Cairn", Some("CairnSnow")),
+        Clue::Ring => ("Ring", Some("RingSnow")),
+        Clue::Sapling => ("Sapling", Some("SaplingSnow")),
+        Clue::Fir => ("Fir", Some("FirSnow")),
+        Clue::Cones => ("Cones", None),
+        Clue::Bandage => ("Bandage", None),
+    };
+    housewares::place(out, &parts[key], mid, unit, Quat::IDENTITY, false);
+    if snow && let Some(cap) = drift {
+        housewares::place(out, &parts[cap], mid, unit, Quat::IDENTITY, false);
+    }
 }
 
 fn add_section(
@@ -92,6 +115,7 @@ enum Lot {
     Return(&'static str),
     Cedar(&'static str),
     Rock(&'static str, leech_erratic::Erratic),
+    Landmark(Site),
 }
 
 impl Lot {
@@ -106,7 +130,7 @@ impl Lot {
             Self::Return(BORDER) => (4, 2),
             Self::Return(_) => (2, 4),
             Self::Cedar(_) => (2, 2),
-            Self::Rock(..) => (4, 4),
+            Self::Rock(..) | Self::Landmark(_) => (4, 4),
         }
     }
 
@@ -117,6 +141,7 @@ impl Lot {
             Self::Return(map) => map,
             Self::Cedar(map) => map,
             Self::Rock(map, _) => map,
+            Self::Landmark(site) => site.map,
         }
     }
 
@@ -130,6 +155,7 @@ impl Lot {
             Self::Cedar(FARM) => "northstar/prairie-split-rail",
             Self::Cedar(_) => "northstar/pine-split-rail",
             Self::Rock(..) => "northstar/trail-erratic",
+            Self::Landmark(_) => "northstar/trail-clue",
         }
     }
 
@@ -144,6 +170,9 @@ impl Lot {
         match self {
             Self::FarmBridge => super::minnesota_route_art::crossing_source(p.x, p.y, s),
             Self::Rock(map, _) => rocks::trail(map, bank, p.to_array(), block, glyph).is_some(),
+            Self::Landmark(site) => {
+                Site::at(site.map, bank, p.to_array(), block, glyph) == Some(site)
+            }
             Self::Cedar(map) if map != FARM => {
                 trestles::pine_rail(map, bank, p.to_array(), block, glyph).is_some()
             }
@@ -234,11 +263,17 @@ pub(super) fn reserve(
             }
             map if t.source.subtile_column == 0 && t.source.subtile_row == 0 => {
                 let s = &t.source;
-                let Some(owner) = rocks::trail(
+                if let Some(site) = Site::at(
                     map, &s.tileset_id, at.to_array(), s.metatile_id, s.tile_index,
-                ) else { continue };
-                let Some(stone) = leech_erratic::Erratic::trail(owner, at.to_array()) else { continue };
-                Lot::Rock(owner, stone)
+                ) {
+                    Lot::Landmark(site)
+                } else {
+                    let Some(owner) = rocks::trail(
+                        map, &s.tileset_id, at.to_array(), s.metatile_id, s.tile_index,
+                    ) else { continue };
+                    let Some(stone) = leech_erratic::Erratic::trail(owner, at.to_array()) else { continue };
+                    Lot::Rock(owner, stone)
+                }
             }
             _ => continue,
         };
@@ -289,12 +324,19 @@ fn path(
         let at = plot.at + IVec2::new((j % width) as i32, (j / width) as i32);
         let corners = [IVec2::ZERO, IVec2::Y, IVec2::ONE, IVec2::X]
             .map(|d| (at + d).as_vec2().to_array());
+        let map = plot.lot.owner();
+        let lawn = matches!(plot.lot, Lot::Landmark(site) if site.kind != Clue::Ring);
+        let (v, colors) = if lawn {
+            (-90_000., corners.map(|p| new_bark::regional_lawn_vertex(map, frame.snow_ground, p)))
+        } else {
+            (-110_000., corners.map(|p| new_bark::regional_path_vertex(map, frame.snow_ground, p, grid)))
+        };
         append_quad_colors(
             mesh,
             [[w, base, n], [w, base, s], [e, base, s], [e, base, n]],
             [0., 1., 0.],
-            corners.map(|[x, z]| [66_000. + x, -110_000. + z]),
-            corners.map(|p| new_bark::regional_path_vertex(plot.lot.owner(), frame.snow_ground, p, grid)),
+            corners.map(|[x, z]| [66_000. + x, v + z]),
+            colors,
         );
     }
 }
@@ -355,6 +397,10 @@ pub(super) fn append(
                 if snow {
                     put(out, "EasternReturnSnow", root, Quat::IDENTITY);
                 }
+            }
+            Lot::Landmark(site) => {
+                path(out, frame, grid, plot, base);
+                trail_clue(out, site.kind, mid, unit, snow);
             }
             Lot::Rock(owner, stone) => {
                 let cell = [plot.index % grid.width, plot.index / grid.width];

@@ -12,6 +12,7 @@ pub mod harbor_props;
 pub mod shiner;
 pub mod tree_seasons;
 pub mod lake_groves;
+pub mod trail_clues;
 pub mod trestles;
 pub mod winter_scenery;
 pub mod workshops;
