@@ -21,8 +21,9 @@ static GUARD: Front = Front::large(
     20_000,
 );
 
-/// Follow the modern sheet's one-column rail stripe at the water.
-/// The two walking squares opposite the River Access sign stay open.
+/// Follow the river rail through the old town and the grain yard. Only
+/// the original $44 stripes carry ironwork. The River Access lane and
+/// the trees between the two districts interrupt the run naturally.
 pub(in crate::mesh) fn promenade(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -43,9 +44,7 @@ pub(in crate::mesh) fn promenade(
         let p = frame.scenery_grid_origin_at(t.column, t.row)
             + IVec2::new(t.column as i32, t.row as i32);
         let (col, row) = (i % grid.width, i / grid.width);
-        if p.x != 20 || !(4..44).contains(&p.y) || (24..28).contains(&p.y)
-            || col + 2 > grid.width || row + 4 > grid.height
-        {
+        if p.x != 20 || col + 2 > grid.width || row + 4 > grid.height {
             continue;
         }
         let valid = (0..4).all(|z| {
