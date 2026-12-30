@@ -621,3 +621,71 @@ fn arcade_marquee_reads_on_both_sides_and_leads_into_the_game_room() {
         travel(&mut c, Down, board.map, (56, 52));
     }
 }
+
+#[test]
+#[ignore = "requires an authenticated Winona edition via MN_BADGE_TRAILS_PACK"]
+fn winona_roadside_board_native_both_lanes_and_adjacent_read() {
+    let (root, runtime) = load();
+    let map = "MnWinona";
+    let room = &runtime.data().maps[map];
+    assert_eq!(room.blocks[8 * 16 + 7], 0xb1);
+    assert_eq!(room.blocks[8 * 16 + 6], 0xc0);
+    assert_eq!(collision(&runtime, room, (12, 16)), Some("WALL"));
+    for x in [14, 15] {
+        let mut c = fixture(&root, &runtime, map, (x, 15));
+        for y in [16, 17] {
+            assert_eq!(collision(&runtime, room, (x, y)), Some("FLOOR"));
+            travel(&mut c, Down, map, (x, y));
+        }
+    }
+    let mut c = fixture(&root, &runtime, map, (13, 16));
+    press(&mut c, Left);
+    at(&mut c, map, (13, 16));
+    let read = c.shell.shell.current_overworld_interaction_checked().expect("Winona board interaction").expect("sign is readable from verge");
+    assert_eq!(read.target_tile, TilePosition::new(12, 16));
+    assert_eq!(read.target, OverworldInteractionTarget::Background { event_type: "BGEVENT_READ".into() });
+    assert_eq!(read.script, "MnWTownSign");
+    press(&mut c, A);
+    let raw = c.shell.shell.presentation_snapshot().expect("Winona board dialogue");
+    let pages = visible_field_dialog_pages(&raw, &c.shell).expect("original board dialogue");
+    assert!(!pages.is_empty());
+    settle(&mut c, "Winona board must release walking");
+    travel(&mut c, Right, map, (14, 16));
+}
+
+#[test]
+#[ignore = "requires an authenticated Detroit edition via MN_BADGE_TRAILS_PACK"]
+fn detroit_roadside_boards_native_gate_and_north_arrival_remain_open() {
+    let (root, runtime) = load();
+    let map = "MnDetroitLakes";
+    let room = &runtime.data().maps[map];
+    for x in [18,19] {
+        let mut c = fixture(&root, &runtime, map, (x,19));
+        for y in [20,21] {
+            assert_eq!(collision(&runtime,room,(x,y)),Some("FLOOR"));
+            travel(&mut c,Down,map,(x,y));
+        }
+    }
+    for (reading,board,facing,label) in [
+        ((22,19),(22,20),Down,"MN_DETROIT_BEACH_SIGN"),
+        ((27,4),(28,4),Right,"MN_DETROIT_NORTH_SIGN"),
+    ] {
+        let mut c=fixture(&root,&runtime,map,reading);
+        press(&mut c,facing);at(&mut c,map,reading);
+        let read=c.shell.shell.current_overworld_interaction_checked().expect("Detroit board interaction").expect("actual relocated board");
+        assert_eq!(read.target_tile,TilePosition::new(board.0,board.1));
+        assert_eq!(read.script,label);
+        assert_eq!(read.target,OverworldInteractionTarget::Background{event_type:"BGEVENT_READ".into()});
+        press(&mut c,A);
+        let raw=c.shell.shell.presentation_snapshot().expect("Detroit sign dialogue");
+        assert!(!visible_field_dialog_pages(&raw,&c.shell).expect("original sign pages").is_empty());
+        settle(&mut c,"Detroit directions must release movement");
+    }
+    assert_eq!(collision(&runtime,room,(26,4)),Some("FLOOR"));
+    // All five authored north arrival triggers stay present, and the ranger's
+    // y=5 corridor remains clear. Do not skip or erase the arrival scene.
+    for (x,y) in [(24,5),(25,5),(26,5),(24,6),(25,6)] {
+        assert!(room.events.coord_events.iter().any(|e|(e.x,e.y)==(x,y)&&e.script_name=="MnN2OptionalDetroitNorth"));
+    }
+    for x in [27,28,29] {assert_eq!(collision(&runtime,room,(x,5)),Some("FLOOR"));}
+}

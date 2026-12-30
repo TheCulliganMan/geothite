@@ -174,3 +174,78 @@ fn retained_terrain_and_actor_checks_preserve_real_material_change_ticks() {
         1.0
     );
 }
+
+/// Exercise the actual WESL compiler on the exact UV role declarations and
+/// material response statements, without a graphics device. This is a scope
+/// regression, not validation of the full imported shader or native pipeline.
+#[test]
+fn uv_optional_training_and_geology_roles_compile_for_material_response() {
+    use bevy::asset::AssetId;
+    use bevy::shader::{Shader, ShaderCache, ShaderCacheSource, ShaderDefVal};
+
+    let source = include_str!("voxel_surface.wesl");
+    let role_region = source
+        .split_once("var ns_floor_kind = -1.0;")
+        .expect("material role initialization")
+        .1;
+    let (initializers, uv_region) = role_region
+        .split_once("@if(VERTEX_UVS_A) {")
+        .expect("UV conditional follows material role initialization");
+    let declaration = |role: &str| {
+        initializers
+            .lines()
+            .map(str::trim)
+            .find(|line| *line == format!("var {role} = false;"))
+            .expect("neutral role initialized outside UV conditional")
+    };
+    let assignment = |role: &str| {
+        let prefix = format!("{role}=in.uv.");
+        uv_region
+            .lines()
+            .map(str::trim)
+            .find(|line| line.starts_with(&prefix))
+            .expect("UV role assignment without local shadowing")
+    };
+    let response = |role: &str| {
+        let prefix = format!("if {role} {{ response=");
+        uv_region
+            .lines()
+            .map(str::trim)
+            .find(|line| line.starts_with(&prefix))
+            .expect("material response uses the role")
+    };
+    let shader = format!(
+        "struct Input {{ uv: vec2<f32> }}\n\
+         @fragment fn fragment() -> @location(0) vec4<f32> {{\n\
+         let in = Input(vec2<f32>(88101.0, 51001.0));\n\
+         {}\n{}\n\
+         @if(VERTEX_UVS_A) {{\n{}\n{}\n}}\n\
+         var response = vec3<f32>(0.5);\n\
+         @if(VOXEL_MATERIAL_LIGHTING) {{\n{}\n{}\n}}\n\
+         return vec4<f32>(response, 1.0);\n}}",
+        declaration("training_floor"),
+        declaration("lower_geo"),
+        assignment("training_floor"),
+        assignment("lower_geo"),
+        response("training_floor"),
+        response("lower_geo"),
+    );
+    let id = AssetId::<Shader>::default();
+    let mut cache = ShaderCache::new((), |_, compiled, _| match compiled {
+        ShaderCacheSource::Wgsl(wgsl) => Ok(wgsl),
+        ShaderCacheSource::SpirV(_) => unreachable!("WESL produces WGSL"),
+    });
+    cache.set_shader(id, Shader::from_wesl(shader, "material_roles.wesl"));
+    for uv in [false, true] {
+        for lighting in [false, true] {
+            let defs = [
+                ShaderDefVal::Bool("VERTEX_UVS_A".into(), uv),
+                ShaderDefVal::Bool("VOXEL_MATERIAL_LIGHTING".into(), lighting),
+            ];
+            let wgsl = cache
+                .get(usize::from(uv) * 2 + usize::from(lighting), id, &defs)
+                .unwrap_or_else(|error| panic!("UV={uv}, material lighting={lighting}: {error}"));
+            assert!(!wgsl.is_empty());
+        }
+    }
+}

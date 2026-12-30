@@ -57,6 +57,15 @@ pub(crate) fn sign_shape(source: &VisualTileSource) -> Option<CellShape> {
         "kanto" if matches!(source.tile_index, 0x46 | 0x47 | 0x56 | 0x57) => {
             (4, source.subtile_row.saturating_sub(2), 0x39)
         }
+        // Rose Walk relocates the native four sign glyphs to the NE
+        // quarter of an exact green verge. Keep its actual grass backing.
+        "mn_river_park" if source.metatile_id == 0x73
+            && source.subtile_column >= 2 && source.subtile_row < 2
+            && matches!((source.subtile_column, source.subtile_row, source.tile_index),
+                (2, 0, 0x45) | (3, 0, 0x46) | (2, 1, 0x55) | (3, 1, 0x56)) =>
+        {
+            (2, source.subtile_row, 0x02)
+        }
         // Park signs appear in two placement variants, but keep the same
         // $45/$46 signboard and $55/$56 post artwork. Their source tile
         // identity is stable even where the surrounding block is mixed.

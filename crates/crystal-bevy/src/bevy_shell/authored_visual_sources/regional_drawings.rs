@@ -30,6 +30,10 @@ mod ridge_steps;
 #[path = "trail_edges.rs"]
 mod trail_edges;
 
+// The relocated Winona board keeps the original sign quadrant; its remaining
+// twelve glyphs are the existing grass verge, not the old road donor.
+const WINONA_VERGE_SIGN: [u8; 16] = [0x4e, 0x4f, 5, 5, 0x5e, 0x5f, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5];
+
 #[derive(Clone, Copy)]
 pub(super) struct Drawing<'a> {
     pub tileset: &'a str,
@@ -77,6 +81,11 @@ impl<'a> Drawing<'a> {
         if self.tileset=="mn_shiner_narrows" && shiner_bridge::drawing(self.block)==Some(self.glyphs)
             && shiner_bridge::water_row(self.block,row){
             return ("johto",0x35,0x14);
+        }
+        if matches!((self.tileset, self.block), ("johto_glacier_rail", 0xc0) | ("mn_detroit_lakes_glacier_rail", 0xa4)) && self.glyphs == WINONA_VERGE_SIGN {
+            // Native sign mesh for only the four actual sign glyphs; every
+            // other subtile belongs to the surrounding lawn.
+            return ("johto", if column < 2 && row < 2 { 0x45 } else { 2 }, glyph);
         }
         if encounter_grass::native_grass(self.tileset, self.block, &self.glyphs) {
             return encounter_grass::cell(glyph);
@@ -705,6 +714,39 @@ pub(super) fn resolve<'a>(
     } else if let Some((first, parents)) = repaint {
         mothlight::restore(runtime, name, source.layout, &mut result, first, parents);
     }
+    if name == "johto_glacier_rail"
+        && source.layout.get(0xc0) == Some(&WINONA_VERGE_SIGN)
+        && runtime.data().maps.get("MnWinona").is_some_and(|map| {
+            map.attributes.tileset_name == name
+                && (map.attributes.width, map.attributes.height) == (16, 14)
+                && map.blocks.get(8 * 16 + 6) == Some(&0xc0)
+                && map.blocks.get(8 * 16 + 7) == Some(&0xb1)
+                && map.events.bg_events.iter().any(|event| (event.x, event.y) == (12, 16)
+                    && event.event_type == "BGEVENT_READ" && event.script == "MnWTownSign")
+        })
+        && runtime.data().tilesets.get(name).and_then(|bank| bank.collision.get("c0"))
+            .is_some_and(|roles| roles == &["WALL", "FLOOR", "FLOOR", "FLOOR"])
+    {
+        // The old archived c0 donor was a path-backed sign. Do not use its
+        // path coverage now that the exact native drawing is grass-backed.
+        result[0xc0] = Some(Drawing { tileset: name, block: 0xc0, glyphs: WINONA_VERGE_SIGN });
+    }
+    if name == "mn_detroit_lakes_glacier_rail"
+        && source.layout.get(0xa4) == Some(&WINONA_VERGE_SIGN)
+        && runtime.data().maps.get("MnDetroitLakes").is_some_and(|map| {
+            map.attributes.tileset_name == name && (map.attributes.width, map.attributes.height) == (24, 18)
+                && [(18u16, 20u16, 22u16, 20u16, "MN_DETROIT_BEACH_SIGN"), (26, 4, 28, 4, "MN_DETROIT_NORTH_SIGN")]
+                    .into_iter().all(|(ox, oy, x, y, label)| {
+                        map.blocks.get(usize::from(oy / 2) * 24 + usize::from(ox / 2)) == Some(&1)
+                            && map.blocks.get(usize::from(y / 2) * 24 + usize::from(x / 2)) == Some(&0xa4)
+                            && map.events.bg_events.iter().any(|e| (e.x, e.y) == (x, y) && e.event_type == "BGEVENT_READ" && e.script == label)
+                    })
+        })
+        && runtime.data().tilesets.get(name).and_then(|bank| bank.collision.get("a4"))
+            .is_some_and(|roles| roles == &["WALL", "FLOOR", "FLOOR", "FLOOR"])
+    {
+        result[0xa4] = Some(Drawing { tileset: name, block: 0xa4, glyphs: WINONA_VERGE_SIGN });
+    }
     // The seven mixed compact Iron Descent conifer/path recipes were
     // redrawn in private glyphs; their physical owner is not a flat card.
     if name=="mn_iron_descent_thaw" {
@@ -766,6 +808,18 @@ pub(super) fn resolve<'a>(
                 *drawing = Some(Drawing { tileset: name, block: i as u16, glyphs: source.layout[i] });
             }
         }
+    }
+    // The two relocated Rose Walk boards share one exact NE sign graft.
+    // Preserve the live verge address for the complete sign and its own
+    // native grass backing, rather than borrowing the old sandy park block.
+    if name == "mn_river_park"
+        && let Some(art) = source.layout.get(0x73)
+        && *art == [2, 2, 0x45, 0x46, 2, 2, 0x55, 0x56, 2, 2, 2, 2, 2, 2, 2, 2]
+        && runtime.data().tilesets.get(name).and_then(|s| s.collision.get("73"))
+            .is_some_and(|r| r.iter().map(String::as_str).eq(["FLOOR", "WALL", "FLOOR", "FLOOR"]))
+        && let Some(slot) = result.get_mut(0x73)
+    {
+        *slot = Some(Drawing { tileset: name, block: 0x73, glyphs: *art });
     }
     // Do not broaden the general donor list to Kanto: unrelated terrain
     // would acquire the wrong geometry. These exact complete post signatures
@@ -1113,5 +1167,34 @@ mod tests {
         assert!(!source.same_art(&layout, &donor, &[0; 16]));
         layout[15] = 2;
         assert!(!source.same_art(&layout, &donor, &layout));
+    }
+}
+
+#[cfg(test)]
+mod winona_roadside_tests {
+    use super::*;
+
+    #[test]
+    fn winona_verge_board_projects_only_actual_sign_and_lawn_quadrants() {
+        let drawing = Drawing { tileset: "johto_glacier_rail", block: 0xc0, glyphs: WINONA_VERGE_SIGN };
+        for y in 0..4 {
+            for x in 0..4 {
+                let expected = if x < 2 && y < 2 { 0x45 } else { 2 };
+                assert_eq!(drawing.cell(x, y), ("johto", expected, WINONA_VERGE_SIGN[y * 4 + x]));
+            }
+        }
+        let mut other = drawing;
+        other.glyphs[15] = 6;
+        assert_ne!(other.cell(3, 3), ("johto", 2, 6));
+    }
+    #[test]
+    fn detroit_two_verge_boards_keep_native_sign_and_lawn_phases() {
+        let drawing = Drawing { tileset: "mn_detroit_lakes_glacier_rail", block: 0xa4, glyphs: WINONA_VERGE_SIGN };
+        for y in 0..4 {for x in 0..4 {
+            let expected = if x < 2 && y < 2 { 0x45 } else { 2 };
+            assert_eq!(drawing.cell(x,y), ("johto", expected, WINONA_VERGE_SIGN[y*4+x]));
+        }}
+        let mut unrelated=drawing; unrelated.glyphs[15]=6;
+        assert_ne!(unrelated.cell(3,3), ("johto",2,6));
     }
 }
