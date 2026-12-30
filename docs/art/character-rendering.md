@@ -153,6 +153,9 @@ the trainer doubles back underneath it. This follows their separation
 on the map. Where a winged partner would cover the trainer in the
 foreground, it eases up beside one shoulder. Its span, the angle of
 the view and nearby people and walls determine the room available.
+At the Grand Marais counter, look past the tail to the scientist.
+When a nearby head lines up with the bird, it climbs a little higher
+and moves farther out on the same side if the path is clear.
 The flight path keeps the same ground trail for heading and cadence.
 The wings cast their own shadow, leaving the contact under the hidden
 trail marker empty. The neck takes up most of the roll.
