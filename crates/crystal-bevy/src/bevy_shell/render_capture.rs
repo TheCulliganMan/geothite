@@ -387,12 +387,15 @@ fn world_coverage(image: &image::RgbImage) -> Result<f32, String> {
     let lower = world_region_coverage(image, [0, h / 2, w, h]);
     // Actual partial Gym frames: whole .211, center .050, lower .084.
     // Full native readbacks: whole .759, center .663, lower .607.
-    // Permit quiet colors with spatial material detail, not a requirement
-    // for saturated grass, buildings, a particular season or a dark palette.
+    // The outline pass can finish before the terrain material. At the
+    // Baptism headwaters that gave .117 whole coverage and .172 detail
+    // for several consecutive frames of silhouettes on a clear target.
+    // Require broader spatial detail on near-monochrome frames. Snow and
+    // ice can sit entirely in one color bin and still have textured ground.
     let region_ready = |region: WorldRegionCoverage| region.coarse >= 0.12 || region.detail >= 0.14;
     if !region_ready(center)
         || !region_ready(lower)
-        || (whole.coarse < 0.18 && whole.detail < 0.14)
+        || (whole.coarse < 0.18 && whole.detail < 0.25)
     {
         return Err(format!(
             "incomplete world GPU target: whole {:.1}%/{:.1}%, center {:.1}%/{:.1}%, lower {:.1}%/{:.1}% (coarse/detail)",
