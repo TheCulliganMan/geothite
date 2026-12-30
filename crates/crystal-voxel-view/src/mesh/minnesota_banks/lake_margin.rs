@@ -111,28 +111,43 @@ pub(super) fn append(
     let seam = |p| noise(vein(p) * Vec2::new(0.106, 0.329));
     let point = |p: Vec2| noise(vein(p) * Vec2::new(0.096, 0.087) + Vec2::new(28., -81.));
     let frost = Vec3::new(0.786, 0.888, 0.96);
+    // A glaciated shoulder comes up gradually over several shore cells.
+    // Sample it at common edge vertices so it rolls back into the turf
+    // without the identical end faces of a row of individual blocks.
+    let exposure = |layers: f32, headland: f32| {
+        let t = (1.14 * layers + 0.87 * headland + exposed - 1.36).clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
     let profile = |t: f32| {
         let p = center + tangent * t;
         let wash = noise(p * 0.22 + Vec2::new(12., -5.));
         let grit = noise(vein(p) * 1.13);
         let layers = seam(p);
         let headland = point(p);
+        let rock = exposure(layers, headland);
         let cover = (1.12 - exposed + 0.79 * (wash - headland)).clamp(0., 0.94);
         let peat = if marsh { Vec3::new(0.173, 0.161, 0.061) } else { Vec3::new(0.155, 0.225, 0.097) };
         let mineral = granite(area, 0.21 + 0.62 * layers);
-        let top = if snow { frost } else { mineral.lerp(peat, cover) };
+        let top = if snow {
+            frost
+        } else {
+            mineral.lerp(peat, cover * (1. - 0.78 * rock)) * (1. + 0.23 * rock)
+        };
         let silt = mineral.lerp(Vec3::new(0.42, 0.31, 0.17), 0.19 + 0.43 * wash);
         let wet = silt * 0.46 + Vec3::new(0.003, 0.017, 0.033);
-        let width = (0.06 + 0.91 * wash * wash + 0.12 * grit + 0.16 * layers).min(0.96);
-        let hummock = edge.lip + 0.009 + width * (0.026 + 0.135 * layers);
+        let width = (0.06 + 0.8 * wash * wash + 0.14 * grit + 0.51 * rock).min(0.96);
+        let hummock = edge.lip + 0.012 + width * 0.055 + rock * (0.095 + 0.32 * headland);
+        let shoulder = rock * (0.22 + 0.49 * layers);
+        let waterline = 0.016 + 0.021 * grit + 0.31 * rock * hummock;
+        let face = silt.lerp(mineral, rock);
         Profile {
             points: [
-                edge.point(t, -0.09 - 0.24 * wash, edge.lip - 0.047),
-                edge.point(t, width * (0.04 + 0.32 * wash), hummock),
-                edge.point(t, width * (0.48 + 0.22 * grit), 0.019 + grit * 0.016),
+                edge.point(t, -0.1 - 0.18 * wash - shoulder, edge.lip - 0.047),
+                edge.point(t, width * (0.06 + 0.28 * wash) - shoulder * 0.44, hummock),
+                edge.point(t, width * (0.46 + 0.26 * grit), waterline),
                 edge.point(t, width, -0.055),
             ],
-            color: [top * 0.74, top, if snow { frost * 0.72 } else { silt }, wet],
+            color: [top * 0.74, top, if snow { frost * 0.72 } else { face }, wet],
         }
     };
 
@@ -145,25 +160,27 @@ pub(super) fn append(
     // Cluster them where the grain outcrops and leave the quiet coves open.
     let chip = noise(center + Vec2::new(71., -13.));
     let stain = noise(center * 1.41 - Vec2::new(26., 18.));
-    let bed = 1.16 * seam(center) + 0.94 * point(center) + exposed - 1.46;
-    let rock = (bed * 1.47 + 0.16 * chip).clamp(0., 1.);
-    if rock > 0.23 {
+    let rock = exposure(seam(center), point(center));
+    // Only broken ends stand proud of the continuous shelf. The fracture
+    // direction is independent of the contour and of the camera.
+    let fracture = noise(vein(center) * Vec2::new(0.72, 1.35) + Vec2::new(17., 49.));
+    if rock > 0.14 && fracture + 0.36 * chip > 0.81 {
         let mineral = granite(area, 0.04 + 0.54 * stain);
         let lichen = Vec3::new(0.208, 0.25, 0.122);
         let top = if snow { frost } else { mineral.lerp(lichen, chip * 0.42) * 1.22 };
         // Bring the back of the slab onto the dry ledge. The polished
         // nose and its smaller submerged flake stop shy of the swim lane.
-        let height = edge.lip + rock * (0.25 + 0.59 * stain) + 0.084 * chip;
-        let depth = 0.05 + 0.15 * chip;
+        let height = edge.lip + rock * (0.25 + 0.53 * stain) + 0.078 * chip;
+        let depth = -0.19 + 0.42 * chip;
         edge.stone(
             mesh,
             [(stain - 0.5) * 0.82, depth],
-            [0.26 + 0.92 * rock, 0.18 + 0.58 * rock],
+            [0.23 + 0.96 * rock, 0.19 + 0.54 * rock],
             height,
             stain,
             [mineral, top],
         );
-        if rock > 0.57 && chip > 0.38 {
+        if rock > 0.38 && chip > 0.38 {
             edge.stone(
                 mesh,
                 [(0.5 - stain) * 1.12, 0.42 + 0.21 * chip],
@@ -179,7 +196,7 @@ pub(super) fn append(
     }
 
     let shelter = noise(0.18 * center + Vec2::new(-29., 18.));
-    if shelter + chip * 0.41 - rock * 0.78 > if marsh { 0.49 } else { 0.69 } {
+    if shelter + chip * 0.41 - rock * 0.64 > if marsh { 0.42 } else { 0.64 } {
         let unit = grid.tile_width.min(grid.tile_height);
         let width = (0.23 + chip * 0.16) * unit;
         let height = (0.46 + 0.66 * stain) * unit;
