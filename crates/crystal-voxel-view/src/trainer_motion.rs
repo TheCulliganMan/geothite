@@ -8,6 +8,7 @@ use crystal_render_api::VisualBattleSide;
 
 use super::Motion;
 use super::town_gesture::TownGesture;
+use super::travel::turn_arc;
 use crate::human_locomotion::footwork::{Footwork, Frame, Tracker};
 
 #[path = "trainer_motion/delivery.rs"]
@@ -43,8 +44,19 @@ impl Pivot {
         let long_turn =
             self.arc.abs() > 2. || self.carry.iter().any(|step| (self.arc - step.x).abs() > 2.);
         let beats = if long_turn { 2. } else { 1. };
-        let progress = (1. - angle(self.target - yaw) / self.arc).clamp(0., 1.);
-        if progress == 1. {
+        // Unwrap about the midpoint, so an arc just past 180 degrees
+        // does not look complete at its first sample.
+        let mut left = angle(self.target - yaw);
+        if (left - self.arc * 0.5).abs() > PI {
+            left -= TAU.copysign(left);
+        }
+        let progress = 1. - left / self.arc;
+        if progress < 0. {
+            // An interrupted pivot can coast a few degrees in the old
+            // direction before the hips reverse. Keep the stance planted.
+            return self.carry.map(|step| Vec2::new(step.x + left - self.arc, step.y));
+        }
+        if progress >= 1. {
             return [Vec2::ZERO; 2];
         }
         let beat = (progress * beats).fract();
@@ -298,7 +310,7 @@ impl TrainerMotion {
                 .pivot
                 .is_none_or(|p| angle(target - p.target).abs() > 0.02)
             {
-                let arc = angle(target - previous.yaw);
+                let arc = turn_arc(angle(target - previous.yaw), previous.yaw_rate);
                 if self.turn_age.is_none() && arc.abs() > 1.10 && walk < 0.05 && dt <= 0.18 {
                     self.turn_age = Some(dt);
                 }
@@ -877,6 +889,31 @@ mod tests {
                     assert_eq!(trainer.steps, [Vec2::ZERO; 2]);
                     assert_eq!(motion.phase, 0.);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn half_turn_keeps_the_loaded_shoe_on_the_same_side_as_the_hips() {
+        use crate::new_bark_actors::Travel;
+        use crystal_render_api::VisualGroundGait;
+
+        for rate in [-3., 3.] {
+            let mut motion = Motion::new(Vec2::ZERO, Vec2::NEG_Y);
+            motion.yaw_rate = rate;
+            let mut trainer = TrainerMotion::default();
+            let facing = Vec2::new(-rate * 0.006, 1.).normalize();
+            let dt = 1. / 120.;
+            for _ in 0..12 {
+                let previous = motion;
+                let step = Travel::Foot { gait: Some(VisualGroundGait::Standing), width: 1. };
+                motion.advance_with_stride(Vec2::ZERO, Some(facing), 1., dt, 1., step);
+                let pose = trainer.advance(&previous, &motion, Some(facing), Default::default(), 0., dt);
+                let support = usize::from(rate < 0.);
+                assert!(motion.yaw * rate > 0.);
+                assert!((motion.yaw + pose.steps[support].x).abs() < 1e-5);
+                assert_eq!(pose.steps[support].y, 0.);
+                assert!(pose.steps[1 - support].y > 0.);
             }
         }
     }

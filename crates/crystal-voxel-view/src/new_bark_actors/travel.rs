@@ -1,13 +1,24 @@
 //! Inputs for a single presentation update. The visible heading carries
 //! angular velocity across steering changes and mount transitions.
 
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 use crystal_render_api::VisualGroundGait;
 
 use super::stride::StridePlayback;
 use crate::bicycle::Ride;
 use crate::regional_species::Gait;
+
+/// Near a half turn, honor the direction the body is already turning.
+/// Both hips and feet need the same arc, including the small distance
+/// past the opposite heading when the carried direction is longer.
+pub(super) fn turn_arc(error: f32, rate: f32) -> f32 {
+    if error.abs() > PI - 0.025 && rate.abs() > 0.1 && error * rate < 0. {
+        error - TAU.copysign(error)
+    } else {
+        error
+    }
+}
 
 pub(super) enum Travel<'a> {
     Other,
@@ -44,7 +55,7 @@ impl Travel<'_> {
     pub(super) fn turn(
         &self,
         rate: &mut f32,
-        mut error: f32,
+        error: f32,
         walk: f32,
         run: f32,
         dt: f32,
@@ -66,9 +77,7 @@ impl Travel<'_> {
                 return (step, error);
             }
         };
-        if error.abs() > PI - 0.025 && rate.abs() > 0.1 {
-            error = error.abs().copysign(*rate);
-        }
+        let error = turn_arc(error, *rate);
         // Limit look-ahead so a long turn doesn't build up momentum
         // that would overshoot its final heading.
         let range = 2. * limit / frequency;

@@ -223,11 +223,14 @@ plain costume catalog still accepts the original roster.
 
 * `CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW=2` sets a side camera. Choose
   `CRYSTAL_PEOPLE_REVIEW_MOTION` from `walk`, `run`, `start`, `speedup`,
-  `slowdown`, `stop`, `corner`, `reverse` and `turn` (the default).
+  `slowdown`, `stop`, `corner`, `reverse`, `turn-back` and `turn` (the default).
   The eight cells share the same preceding movement and camera. The first
   is the last instant before the input changes. The remaining cells show
   the actual field pose after the change at the game tick rate. For a
-  quarter turn seen from behind, use view 3.
+  quarter turn seen from behind, use view 3. In `turn-back` a second
+  input asks for a half turn as a quarter turn finishes. Check that the
+  hips carry the turn in the same direction and the feet trade support
+  twice while crossing the boundary between positive and negative yaw.
 * `CRYSTAL_PEOPLE_REVIEW_IDLE_VIEW=0` samples the standing field gesture
   every quarter second, starting at `CRYSTAL_PEOPLE_REVIEW_IDLE_SECONDS`.
   Start at 0.54 seconds to see the first regrip on `mn_player_f`. Keep

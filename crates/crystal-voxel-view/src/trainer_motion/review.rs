@@ -100,6 +100,7 @@ pub(crate) enum Sequence {
 pub(crate) struct Transition {
     before: VisualGroundGait,
     after: VisualGroundGait,
+    approach: Vec2,
     facing: Vec2,
     frames: [usize; 8],
     from: Mode,
@@ -146,7 +147,7 @@ impl Transition {
         };
         if let Some((from, to, before, after)) = change {
             return Self {
-                before, after, from, to, facing: straight,
+                before, after, from, to, approach: straight, facing: straight,
                 frames: [0, 1, 3, 5, 7, 10, 13, 19],
             };
         }
@@ -162,7 +163,7 @@ impl Transition {
                 "reverse" => (Running, Running, Vec2::Y, [0, 3, 6, 10, 15, 19, 24, 36]),
                 _ => panic!("unknown bicycle movement for the character reviewer: {name}"),
             };
-            return Self { before, after, facing, frames, from: mode, to: mode };
+            return Self { before, after, approach: straight, facing, frames, from: mode, to: mode };
         }
         if canoe {
             let frames = [0, 3, 6, 10, 15, 21, 28, 39];
@@ -178,11 +179,13 @@ impl Transition {
                 "reverse" => (Walking, Walking, Vec2::Y),
                 _ => panic!("unknown canoe movement for the character reviewer: {name}"),
             };
-            return Self { before, after, facing, frames, from: mode, to: mode };
+            return Self { before, after, approach: straight, facing, frames, from: mode, to: mode };
         }
         let transition = [0, 2, 4, 7, 10, 14, 19, 26];
+        let approach = if name == "turn-back" { Vec2::X } else { straight };
         let (before, after, facing, frames) = match name {
             "turn" => (Standing, Standing, Vec2::NEG_X, [0, 3, 6, 10, 15, 20, 29, 58]),
+            "turn-back" => (Standing, Standing, Vec2::NEG_X, [0, 5, 13, 18, 22, 29, 38, 61]),
             "walk" => (Walking, Walking, straight, [0, 5, 9, 14, 18, 23, 28, 32]),
             "run" => (Running, Running, straight, [0, 3, 6, 9, 12, 15, 18, 21]),
             "start" => (Standing, Running, straight, transition),
@@ -193,7 +196,7 @@ impl Transition {
             "reverse" => (Running, Running, Vec2::Y, [0, 3, 6, 9, 12, 15, 19, 24]),
             _ => panic!("unknown field movement for the character reviewer: {name}"),
         };
-        Self { before, after, facing, frames, from: mode, to: mode }
+        Self { before, after, approach, facing, frames, from: mode, to: mode }
     }
 
     fn sample(self, kind: CharacterKind) -> [Cell; 8] {
@@ -212,13 +215,15 @@ impl Transition {
         let warmup = match self.from {
             Mode::Canoe if self.before == Walking && self.facing.x != 0. => 12,
             Mode::Canoe => 19,
+            // Request the half turn just before the quarter turn settles.
+            Mode::Foot if self.approach != Vec2::NEG_Y => 26,
             _ => 42,
         };
         let mut departure = [Frame::default(); 2];
         let mut bank = None;
         for tick in 1..=warmup + self.frames[7] {
             let (gait, heading, mode) = if tick <= warmup {
-                (self.before, Vec2::NEG_Y, self.from)
+                (self.before, self.approach, self.from)
             } else {
                 (self.after, self.facing, self.to)
             };
