@@ -2,8 +2,8 @@
 
 The production image serves the [Minnesota game](https://geothite.ryanculligan.com/#play),
 Northwoods Pokédex, Sound Explorer and desktop downloads. `/#play` opens a
-local game in 2D on first use. `/#play/3d` selects the dual-view client.
-Use `/#play/multiplayer` or `/#play/multiplayer/3d` for online play.
+local game in 2D. Publish only the 2D browser. Publish native installers and
+signed update feeds separately for the requested platforms.
 Both `/tui` and `/tui/` redirect to `/#play/2d`.
 Keep the [terminal clients](tui.md) and Flygon in separate local
 environments. Remove any legacy mounts over the site or its downloads when
@@ -167,7 +167,7 @@ the individual worker and art digests in `assets`.
 
 The Docker build separates the server, renderers, model exporters, audio worker and site.
 The Rust stages share a locked target cache. Per-file content stamps keep
-archived checkouts safe to reuse even when source timestamps go backwards.
+build inputs consistent even when source timestamps go backwards.
 When adding a workspace dependency, include its sources in the corresponding
 Docker stage. Missing source sets fail compilation. The `browser` stage can
 export the generated browser inputs with BuildKit's local output. It needs no site
@@ -330,8 +330,9 @@ node tools/northstar-save-smoke.mjs http://127.0.0.1:3047 "$fixtures"
 
 ## Historical notes (superseded, never retain these releases)
 
-The dated records below describe earlier images. Their commands, private
-paths, renderer choices and rollback targets apply only to those releases.
+These records describe historical results. All old release paths, installer
+locations and rollback targets are obsolete. Never follow the old commands,
+recreate old releases or retain copies. Only the active release exists.
 Use the [current build procedure](#build-a-candidate) for North Star.
 
 ## Verified homelab release, 2026-10-25
@@ -568,9 +569,7 @@ and private rollback configuration are retained under:
 The guarded rollback restores the captured service and terminal configuration,
 provided no subsequent deployment has changed them:
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/d7634794-northstar-2d-20261029t115843z/deploy.py rollback
-```
+This historical rollback has expired.
 
 ## Combined Minnesota release (2026-10-29)
 
@@ -621,9 +620,7 @@ Source/build recipes, pack and private rollback records are retained under
 `/mnt/homelab/config/geothite/releases/combined-native-2d-itasca-20261029`.
 Guarded rollback, provided the service has not changed since publication:
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/combined-native-2d-itasca-20261029/deploy.py rollback
-```
+This historical rollback has expired.
 
 ## Reviewed Minnesota release (2026-11-01)
 
@@ -647,9 +644,7 @@ Frozen source, build recipes and guarded rollback state are retained under
 Inactive build caches were removed after publication. To restore the captured
 previous service, provided its configuration has not changed:
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/reviewed-v11-20261101t134616z/deploy.py rollback
-```
+This historical rollback has expired.
 
 ## Optional Flygon
 
@@ -709,9 +704,7 @@ while retaining historical assets. Use fresh staging for another release.
 To restore the captured previous service, provided its configuration has not
 changed since publication:
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/integrated-20261116/deploy.py rollback
-```
+This historical rollback has expired.
 
 Inactive local debug/release/WASM compiler output and installer scratch were
 removed, retaining the finished clients, packs, saves and review evidence.
@@ -773,9 +766,7 @@ rollback state are retained outside Git at
 To restore the captured previous service, provided its configuration has not
 changed since publication:
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/adventure-20261116/deploy.py rollback
-```
+This historical rollback has expired.
 
 Inactive local Cargo caches were removed while retaining standalone clients,
 packs, saves, review evidence and publication records. Actual local free space
@@ -842,9 +833,7 @@ and guarded rollback state remain outside Git at
 To restore the captured adventure release, provided no later service or terminal
 publication has replaced this release:
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/refinement-20261117/deploy.py rollback
-```
+This historical rollback has expired.
 
 No gameplay, controller journeys, rendering, visual review or playthrough
 verification was performed, per the user's instruction. All ten implementation
@@ -906,9 +895,7 @@ was removed after verification.
 The previous refinement image is retained for guarded rollback. From the build
 host, use the release transaction if this is still the active deployment.
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/floorplans-20261117/deploy.py rollback
-```
+This historical rollback has expired.
 
 Paced local Cargo cleanup and removal of duplicate deployment inputs recovered
 12.79 GiB on the Mac. Remote cleanup of the isolated validation checkout,
@@ -963,9 +950,7 @@ previous production image remains available for rollback.
 
 To roll back the active Story Flow release, run this on the build host.
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/story-flow-20261117/deploy.py rollback
-```
+This historical rollback has expired.
 
 ## Minnesota regional design release (2026-11-18)
 
@@ -1008,9 +993,7 @@ the previous debug client, both updated release executables, and the two
 verified packs. If rollback is needed while this release is
 active, run this on the build host.
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/regional-design-20261118/deploy.py rollback
-```
+This historical rollback has expired.
 
 ## Minnesota wayfinding release (2026-11-18)
 
@@ -1054,9 +1037,7 @@ running service retained its existing storage mounts.
 While this release is active, the build host can restore the previous
 Regional Design image and its installer manifest with the transaction tool.
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/wayfinding-20261118/deploy.py rollback
-```
+This historical rollback has expired.
 
 ## Minnesota Crossings release (2026-11-18)
 
@@ -1077,9 +1058,7 @@ The first public attempt rolled back to Wayfinding when a compressed download wa
 
 The rollback for this release restores the preceding Wayfinding service and installer manifest.
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/crossings-20261118/deploy.py rollback
-```
+This historical rollback has expired.
 
 ## Minnesota Fair Patrols release (2026-11-20)
 
@@ -1098,9 +1077,7 @@ The public Pokédex uses `20261120-fair-patrols-sprite-edges-47`. The normal and
 
 The production image is `sha256:cbdf6d6098581e2c8e12c1f08911ca90d5e04a43cdcbafc51ba720321f742984`. The installer manifest SHA-256 is `2924bf4f8b0cbfd4b476598a24931955184e371796efb09392e553463fa75f33`. To restore the previous Lakeside game and installer while this release is active, run the following command on the deployment host. The existing player-data volume stays attached.
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/northstar-fair-20261120/deploy.py rollback
-```
+This historical rollback has expired.
 
 ## Minnesota Fair presentation release
 
@@ -1127,9 +1104,7 @@ The installer manifest SHA-256 is
 While this release is active, the deployment host can restore the previous
 Fair Patrols service and installer together.
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/northstar-fair-presentation-20261122-r2/deploy.py rollback
-```
+This historical rollback has expired.
 
 ## Regional Pokédex ordering release (2026-11-24)
 
@@ -1169,8 +1144,6 @@ The installer manifest SHA-256 is
 Existing mounts and immutable downloads remain available. This command restores
 the preceding Fair presentation game and installer while this release is active:
 
-```sh
-python3 /mnt/homelab/config/geothite/releases/northstar-pokedex-order-20261124-v1/deploy.py rollback
-```
+This historical rollback has expired.
 
 The static guide retains release 47 separately under its immutable release path.

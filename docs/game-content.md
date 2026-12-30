@@ -92,7 +92,7 @@ bundle. This digest covers both the original JS glue and WASM. Use the
 same raw pack across channels. The signer binds the renderer digest and
 hosted pack digest to each platform. Run the production release checker on
 the complete staged site before promotion. A changed 2D renderer or pack needs
-a new signed desktop set. Preserve prior installers for upgrade checks.
+a matching signed desktop plan. Never keep prior installers for upgrade checks.
 
 Each standalone desktop client ships both views in one executable. The
 `desktop` Cargo alias enables `standalone,fullscreen-scaling,voxel-view`.
@@ -104,10 +104,9 @@ when players switch views. Reserve `desktop-2d` for isolated 2D profiling.
 
 Before compiling the desktop clients, increase the ten-digit `desktop.version`
 in [the release plan](../tools/northstar-release.json) and set
-`desktop.views` to `["2d", "3d"]`. Use that version for all three builds
-and signing. Never reuse a number for a different file set. Each signed
-manifest must match the plan. When retaining older 2D downloads, leave
-`desktop.views` absent so the website shows their actual capabilities.
+`desktop.views` to `["2d", "3d"]`. Use that version when building and signing the requested platforms. Never reuse a number for a different file set. Each signed
+manifest must match the plan. For unchanged platforms, pin their current versions, renderer digests and
+signed manifest digests in `desktop.retained`. Keep only one installer per platform.
 
 ```sh
 git lfs pull --include='assets/open-models/**'
@@ -116,7 +115,7 @@ cargo desktop --release
 ```
 
 Run [the native workflow](../.github/workflows/northstar-native.yml)
-with `target=desktop`, `desktop.version` and
+with the requested platform, `desktop.version` and
 `desktop.raw` from [the release plan](../tools/northstar-release.json) as
 the release number and `pack_sha256`. Choose `linux` for just the Linux client
 or `macos` for both Mac architectures. Use the authenticated desktop update
@@ -144,7 +143,15 @@ desktop release plan. It checks the universal executable and
 installs the PKG on an isolated Mac.
 To test the published package, leave the run ID empty and supply its digest.
 
-Prepare a private build directory `INPUT` with Northstar.exe, Northstar
+For a Mac-only rollout, keep the universal app, PKG and update launcher
+together temporarily. Verify the package and both architectures, then create
+a single entry for the PKG in `SHA256SUMS.txt` and sign with
+`tools/northstar-updates.py --mac-only`. Merge that entry into the current
+public checksum list. Publish the new Mac feed and referenced blobs with the
+PKG. Keep other platforms at their current versions. After verification,
+remove the temporary job artifacts and local staging directory.
+
+For a requested full desktop release, prepare a private build directory `INPUT` with Northstar.exe, Northstar
 (Linux x86-64), Northstar.app and Northstar-macOS.pkg from the Mac job,
 core-modular.crystalpack, LICENSE, geothite.ico and geothite.png. Use
 `tools/desktop.py`'s windows_icon and icon functions for the desktop icons.
