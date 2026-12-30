@@ -51,7 +51,7 @@ export async function waitForNorthstarPlayer(page, base, pixelsOnly, release = f
   const player = new URL('/player.html?multiplayer=off', base);
   if (pixelsOnly) player.searchParams.set('view', '2d');
   assert.equal(shell.player, player.href, 'Wrong player or save slot');
-  // Plain Play always starts the lightweight client on the public site.
+  // A fresh profile has no saved view and starts the lightweight client.
   if (release) player.searchParams.set('view', '2d');
   const element = await page.waitForSelector('iframe[data-section=play]', { state: 'visible' });
   const frame = await element.contentFrame();
@@ -273,12 +273,6 @@ async function check(page, base, record, result, viewsOnly) {
     responses.add(url.href);
     if (response.request().resourceType() === 'document') documents.set(url.pathname, response.headers());
   });
-  if (viewsOnly) {
-    await page.addInitScript(() => {
-      // A prior explicit choice must not opt a new Play session into a download.
-      if (self === top) localStorage.setItem('crystal.display.mode.northstar.explicit', '3d');
-    });
-  }
   const start = Date.now();
   const response = await page.goto(new URL('/#play', base).href, { waitUntil: 'domcontentloaded' });
   assert.ok(response?.ok(), 'North Star homepage failed to load');

@@ -3,7 +3,7 @@
 The production image serves the [Minnesota game](https://geothite.ryanculligan.com/#play),
 Northwoods Pokédex, Sound Explorer and desktop downloads. `/#play` opens a
 local game in 2D. Load the 3D renderer, workers and models only when the player
-selects 3D or opens `/#play/3d`. Publish native installers and signed update
+selects 3D, has a saved 3D preference or opens `/#play/3d`. Publish native installers and signed update
 feeds separately for the requested platforms.
 Both `/tui` and `/tui/` redirect to `/#play/2d`.
 Keep the [terminal clients](tui.md) and Flygon in separate local
