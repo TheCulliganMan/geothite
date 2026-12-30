@@ -1093,6 +1093,54 @@ impl GameDataSet {
         Ok((state, overworld))
     }
 
+    /// A deliberate on-foot tap toward a real doorway should not be spent
+    /// solely turning. Match the current effective collision and the authored
+    /// warp event, not just decorative art or a coordinate in a map list.
+    /// This only removes CheckTurning's delay; the normal movement, actor,
+    /// connection, trainer sight, admission and warp checks still run.
+    fn single_tap_door_step(session: &OverworldSession, direction: Direction) -> bool {
+        if session.player.mode != MovementMode::Normal || session.player.facing == direction {
+            return false;
+        }
+        let declared = |tile| {
+            session.map_events.warps.iter().any(|warp| {
+                crystal_core::world::session::warp_tile_position_checked(warp) == Some(tile)
+            })
+        };
+        let permission_at = |tile| {
+            sample_collision(&session.map, &session.tileset, tile)
+                .map(|sample| sample.permission)
+        };
+        // An exit carpet is sometimes the arrival square itself. Only its
+        // authored outbound direction qualifies; side turns remain ordinary.
+        if declared(session.player.tile)
+            && permission_at(session.player.tile).is_some_and(|permission| {
+                crystal_core::world::collision::directional_warp_facing(permission)
+                    == Some(direction)
+            })
+        {
+            return true;
+        }
+        let Some(target) = checked_move_by_stride(
+            session.player.tile,
+            direction,
+            StepOptions::default().stride_tiles,
+        ) else {
+            return false;
+        };
+        declared(target)
+            && permission_at(target).is_some_and(|permission| {
+                matches!(
+                    permission,
+                    permissions::DOOR
+                        | permissions::DOOR_75
+                        | permissions::DOOR_79
+                        | permissions::DOOR_7D
+                ) || crystal_core::world::collision::directional_warp_facing(permission)
+                    == Some(direction)
+            })
+    }
+
     pub fn apply_overworld_input<S>(
         &self,
         state: &mut GameState,
@@ -1349,7 +1397,10 @@ impl GameDataSet {
             let direct_forced_step = tile_forced_permission.is_some_and(|permission| {
                 !matches!(permission, permissions::ICE | permissions::ICE_2B)
             });
-            let force_step_after_turn = tile_forced_direction.is_some() || continuous_step;
+            let force_step_after_turn = tile_forced_direction.is_some()
+                || continuous_step
+                || (forced_direction.is_none()
+                    && Self::single_tap_door_step(&staged_session, direction));
             let blocked_connection_edge = self.blocked_connection_edge_target(
                 &staged_state,
                 &staged_session,
@@ -1601,9 +1652,9 @@ impl GameDataSet {
                 warp_trigger = if moved {
                     staged_session.check_warp_tile_checked()
                 } else if matches!(movement, Some(StepOutcome::Turned { .. })) {
-                    // `.CheckTurning` returns before `.CheckWarp`. A
-                    // directional carpet therefore needs another matching
-                    // input after the player has finished turning.
+                    // Ordinary turns still finish before CheckWarp. A matching
+                    // declared on-foot doorway has already taken the ordinary step
+                    // path above (and may now be blocked by native collision).
                     Ok(None)
                 } else {
                     // PlayerMovement.CheckWarp only handles directional edge
