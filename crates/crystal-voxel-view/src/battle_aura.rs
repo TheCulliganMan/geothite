@@ -113,7 +113,8 @@ pub(super) fn register(app: &mut App) {
         app.init_resource::<Assets<AuraMaterial>>();
     }
     load_internal_asset!(app, SHADER, "battle_aura.wesl", Shader::from_wesl);
-    app.init_resource::<Auras>().add_systems(Startup, setup);
+    app.init_resource::<Auras>()
+        .add_systems(Update, crate::scene_setup::on_demand(setup));
 }
 
 fn setup(

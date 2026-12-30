@@ -149,7 +149,14 @@ impl Plugin for BattleViewPlugin {
             .init_resource::<BattleUiBounds>()
             .init_resource::<BattleSourceBodyRegistrations>()
             .init_resource::<capture_bridge::BattleCaptureBridge>()
-            .add_systems(Startup, (setup_battle_scene, stage_lighting::setup, trail_light::setup))
+            .add_systems(
+                Update,
+                crate::scene_setup::on_demand((
+                    setup_battle_scene,
+                    stage_lighting::setup,
+                    trail_light::setup,
+                )),
+            )
             .add_systems(
                 PostUpdate,
                 trace_battle_visibility
@@ -158,6 +165,7 @@ impl Plugin for BattleViewPlugin {
             .add_systems(
                 PostUpdate,
                 sync_battle_target
+                    .run_if(scene_initialized)
                     .after(BattleCanvasExtract)
                     .before(CameraUpdateSystems)
                     // These views start inactive. Activating after AddClusters
@@ -172,6 +180,7 @@ impl Plugin for BattleViewPlugin {
                     encounter_terrain::sync_grass_mask_materials,
                 )
                     .chain()
+                    .run_if(scene_initialized)
                     .after(sync_battle_target)
                     .before(CameraUpdateSystems)
                     .before(bevy::light::SimulationLightSystems::AssignLightsToClusters),
@@ -179,13 +188,17 @@ impl Plugin for BattleViewPlugin {
             .add_systems(
                 PostUpdate,
                 sync_battle_composite
+                    .run_if(scene_initialized)
                     .after(CameraUpdateSystems)
                     .before(bevy::transform::TransformSystems::Propagate),
             )
             .add_systems(
                 Update,
+                toggle_battle_flash_mode.in_set(WorldRenderSet::RenderSync),
+            )
+            .add_systems(
+                Update,
                 (
-                    toggle_battle_flash_mode,
                     encounter_terrain::prepare,
                     trainers::prepare,
                     sync_battle_layout,
@@ -204,6 +217,8 @@ impl Plugin for BattleViewPlugin {
                     sync_modeled_source_effects,
                 )
                     .chain()
+                    .run_if(scene_initialized)
+                    .after(toggle_battle_flash_mode)
                     .after(crate::toggle_voxel_view)
                     .after(crate::sync_voxel_view)
                     .after(crate::new_bark_actors::sync)
@@ -211,6 +226,12 @@ impl Plugin for BattleViewPlugin {
             );
         app.add_plugins(row_capture::BattleRowCapturePlugin);
     }
+}
+
+// Keep the flash shortcut available in classic play. Once allocated, the
+// arena still needs to hide its cameras on switches back to classic.
+fn scene_initialized(scene: Res<BattleScene>) -> bool {
+    scene.render_target.is_some()
 }
 
 /// Explicit diagnostics distinguish exact modeled species from source-art

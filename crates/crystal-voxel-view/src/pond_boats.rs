@@ -7,7 +7,7 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::light::NotShadowCaster;
 use bevy::prelude::{
     AlphaMode, App, Assets, Color, Commands, Component, Handle, IVec2, IntoScheduleConfigs, Local,
-    Mesh, Mesh3d, MeshMaterial3d, Quat, Query, Res, ResMut, StandardMaterial, Startup, Time,
+    Mesh, Mesh3d, MeshMaterial3d, Quat, Query, Res, ResMut, StandardMaterial, Time,
     Transform, UVec2, Update, Vec2, Vec3, Visibility,
 };
 use crystal_render_api::{VisualWorldFrame, WorldRenderSet};
@@ -161,7 +161,7 @@ fn marais_hull(hull: Hull) -> Option<crate::mesh::SurfaceMeshData> {
 }
 
 pub(super) fn register(app: &mut App) {
-    app.add_systems(Startup, setup).add_systems(
+    app.add_systems(Update, crate::scene_setup::on_demand(setup)).add_systems(
         Update,
         sync.after(crate::sync_voxel_view)
             .in_set(WorldRenderSet::RenderSync),

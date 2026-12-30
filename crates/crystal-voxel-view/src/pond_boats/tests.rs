@@ -8,7 +8,7 @@ use crystal_render_api::{
 };
 
 use super::{Craft, Harbor, Hull, model};
-use crate::{ReducedMotion, TerrainCacheKey, TerrainRevisionCache, VoxelViewStatus};
+use crate::{ReducedMotion, TerrainCacheKey, TerrainRevisionCache, VoxelViewSettings, VoxelViewStatus};
 
 fn river() -> VisualWorldFrame {
     VisualWorldFrame {
@@ -97,12 +97,16 @@ fn fleet_is_bounded_reduced_motion_is_still_and_swimmers_win() {
         ..Default::default()
     })
     .insert_resource(frame)
+    .init_resource::<VoxelViewSettings>()
     .init_resource::<VoxelViewStatus>()
     .init_resource::<Time>()
     .init_resource::<Assets<Mesh>>()
     .init_resource::<Assets<StandardMaterial>>()
     .insert_resource(ReducedMotion(true));
     super::register(&mut app);
+    app.update();
+    assert!(app.world().resource::<Assets<Mesh>>().is_empty());
+    app.world_mut().resource_mut::<VoxelViewSettings>().enabled = true;
     app.world_mut().resource_mut::<VoxelViewStatus>().active = true;
     app.update();
     let mut fleet = app.world_mut().query::<(&Craft, &Transform, &Visibility)>();
@@ -115,6 +119,12 @@ fn fleet_is_bounded_reduced_motion_is_still_and_swimmers_win() {
     };
     let initial = visible(&app);
     assert_eq!(initial.len(), 2);
+    for enabled in [false, true] {
+        app.world_mut().resource_mut::<VoxelViewSettings>().enabled = enabled;
+        app.world_mut().resource_mut::<VoxelViewStatus>().active = enabled;
+        app.update();
+    }
+    assert_eq!(visible(&app), initial);
     app.world_mut()
         .resource_mut::<Time>()
         .advance_by(Duration::from_secs(1));

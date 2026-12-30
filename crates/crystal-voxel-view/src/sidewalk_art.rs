@@ -10,7 +10,7 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::light::NotShadowCaster;
 use bevy::prelude::{
     App, Assets, Commands, Component, IntoScheduleConfigs, Local, Mesh, Mesh3d, MeshMaterial3d,
-    Query, Res, ResMut, StandardMaterial, Startup, Transform, Update, Vec3, Visibility,
+    Query, Res, ResMut, StandardMaterial, Transform, Update, Vec3, Visibility,
 };
 use crystal_render_api::{VisualWorldFrame, WorldRenderSet};
 
@@ -25,7 +25,7 @@ struct Mural {
 }
 
 pub(super) fn register(app: &mut App) {
-    app.add_systems(Startup, setup).add_systems(
+    app.add_systems(Update, crate::scene_setup::on_demand(setup)).add_systems(
         Update,
         sync.after(crate::sync_voxel_view)
             .in_set(WorldRenderSet::RenderSync),

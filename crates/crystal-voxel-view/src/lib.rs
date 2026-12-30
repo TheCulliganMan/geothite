@@ -14,6 +14,7 @@ mod minnesota;
 pub use minnesota::ice_cave as minnesota_ice_cave;
 mod north_light;
 mod regional_atmosphere;
+mod scene_setup;
 mod sidewalk_art;
 mod sky;
 mod sky_parade;
@@ -481,8 +482,13 @@ impl Plugin for VoxelViewPlugin {
             .init_resource::<VoxelViewSettings>()
             .init_resource::<VoxelViewStatus>()
             .init_resource::<NativeHealingEffectsStatus>()
-            .init_resource::<live_profiles::LiveProfiles>()
-            .add_systems(Update, live_profiles::reload.before(sync_voxel_view))
+            .add_systems(
+                Update,
+                live_profiles::reload
+                    .after(setup_voxel_view)
+                    .before(sync_voxel_view)
+                    .run_if(resource_exists::<live_profiles::LiveProfiles>),
+            )
             .init_resource::<ActorScreenHeads>()
             .init_resource::<VoxelScene>()
             .init_resource::<TerrainRevisionCache>()
@@ -502,6 +508,7 @@ impl Plugin for VoxelViewPlugin {
                 Update,
                 destination_preload::prepare
                     .after(world_stream::update_interest)
+                    .run_if(resource_exists::<live_profiles::LiveProfiles>)
                     .in_set(WorldRenderSet::RenderSync),
             )
             .init_resource::<ActorIdCache>()
@@ -520,13 +527,23 @@ impl Plugin for VoxelViewPlugin {
                     .after(bevy::transform::TransformSystems::Propagate)
                     .in_set(ActorHeadProjection),
             )
-            .add_systems(Startup, setup_voxel_view)
+            .add_systems(Update, scene_setup::on_demand(setup_voxel_view))
             .add_systems(
                 Update,
                 toggle_voxel_view.in_set(VoxelCameraInput).before(sync_voxel_view),
             )
-            .add_systems(Update, sync_voxel_view.in_set(WorldRenderSet::RenderSync))
-            .add_systems(Update, sync_voxel_atmosphere.after(sync_voxel_view))
+            .add_systems(
+                Update,
+                sync_voxel_view
+                    .in_set(WorldRenderSet::RenderSync)
+                    .run_if(resource_exists::<live_profiles::LiveProfiles>),
+            )
+            .add_systems(
+                Update,
+                sync_voxel_atmosphere
+                    .after(sync_voxel_view)
+                    .run_if(resource_exists::<live_profiles::LiveProfiles>),
+            )
             .add_systems(
                 Update,
                 city_lights::sync
@@ -1301,6 +1318,8 @@ fn setup_voxel_view(
     adapter: Option<Res<RenderAdapterInfo>>,
     device: Option<Res<bevy::render::renderer::RenderDevice>>,
 ) {
+    // Profile initialization parses the bundled geometry document.
+    commands.init_resource::<live_profiles::LiveProfiles>();
     #[cfg(not(target_arch = "wasm32"))]
     if std::env::var_os("CRYSTAL_SCENERY_METRICS").is_some() {
         if let Some(adapter) = adapter.as_ref() {

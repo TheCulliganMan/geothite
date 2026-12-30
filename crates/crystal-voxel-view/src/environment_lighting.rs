@@ -74,6 +74,7 @@ pub(super) fn register(app: &mut App) {
         Update,
         sync.after(crate::sync_voxel_atmosphere)
             .after(WorldRenderSet::RenderSync)
+            .run_if(crate::scene_setup::requested)
             .run_if(crate::can_refresh_field),
     );
 }

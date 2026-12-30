@@ -77,9 +77,8 @@ struct MenuHost {
 pub(super) fn install(app: &mut App, requested_view: Option<bool>) {
     let policy = *app.world().resource::<renderer_policy::RendererPolicy>();
     let defaults = Preferences {
-        // Keep Minnesota's camera and portrait policy when the player opts
-        // into 3D, but start new installations in classic pixel art.
-        view_3d: !cfg!(feature = "standalone") && policy.default_3d,
+        // Keep the pack's camera framing for the first switch to 3D.
+        // Preferences default to classic and explicit choices below win.
         #[cfg(feature = "voxel-view")]
         camera: app
             .world()

@@ -9,7 +9,7 @@ mod tests;
 use bevy::camera::visibility::RenderLayers;
 use bevy::prelude::{
     App, Assets, Commands, Component, Entity, Handle, Resource, IntoScheduleConfigs, Local, Mat3, Mesh, Mesh3d,
-    MeshMaterial3d, Quat, Query, Res, ResMut, StandardMaterial, Startup, Time, Transform, Update,
+    MeshMaterial3d, Quat, Query, Res, ResMut, StandardMaterial, Time, Transform, Update,
     Vec2, Vec3, Visibility,
 };
 use crystal_render_api::{VisualWorldFrame, WorldRenderSet, glacier_line};
@@ -101,9 +101,10 @@ enum Part {
 }
 
 pub(super) fn register(app: &mut App) {
-    app.add_systems(Startup, setup).add_systems(
+    app.add_systems(Update, crate::scene_setup::on_demand(setup)).add_systems(
         Update,
         sync.after(crate::sync_voxel_view)
+            .run_if(bevy::prelude::resource_exists::<SeasonalShells>)
             .in_set(WorldRenderSet::RenderSync),
     );
 }

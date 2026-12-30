@@ -132,7 +132,11 @@ pub(super) fn register(app: &mut App) {
     app.init_resource::<SummitBackdrop>()
         .init_resource::<SummitBackdropStatus>()
         .init_resource::<Build>()
-        .add_systems(Update, sync.after(crate::sync_voxel_view))
+        .add_systems(
+            Update,
+            sync.after(crate::sync_voxel_view)
+                .run_if(resource_exists::<crate::live_profiles::LiveProfiles>),
+        )
         .add_systems(Update, summit_projection.after(crate::sync_voxel_atmosphere));
 }
 fn summit_projection(

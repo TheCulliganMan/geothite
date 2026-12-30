@@ -36,10 +36,11 @@ pub(super) struct EnvironmentFxPlugin;
 impl Plugin for EnvironmentFxPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Emitters>()
-            .add_systems(Startup, setup)
+            .add_systems(Update, crate::scene_setup::on_demand(setup))
             .add_systems(
                 Update,
                 animate
+                    .run_if(resource_exists::<Vapor>)
                     .after(sync_voxel_view)
                     .after(crystal_render_api::WorldRenderSet::RenderSync),
             );

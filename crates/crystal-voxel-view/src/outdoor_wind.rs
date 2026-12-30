@@ -17,7 +17,7 @@ struct WindSites {
 
 pub(super) fn register(app: &mut App) {
     app.init_resource::<WindSites>()
-        .add_systems(Startup, setup)
+        .add_systems(Update, crate::scene_setup::on_demand(setup))
         .add_systems(
             Update,
             sync.after(sync_voxel_view)

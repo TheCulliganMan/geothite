@@ -265,7 +265,7 @@ fn material(second: u32, reduced_motion: bool) -> SkyMaterial {
 pub(super) fn register(app: &mut App) {
     load_internal_asset!(app, SHADER, "sky.wesl", Shader::from_wesl);
     app.add_plugins(MaterialPlugin::<SkyMaterial>::default())
-        .add_systems(Startup, setup)
+        .add_systems(Update, crate::scene_setup::on_demand(setup))
         .add_systems(
             Update,
             sync.after(crate::sync_voxel_view)

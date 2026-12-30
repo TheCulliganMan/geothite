@@ -13,7 +13,7 @@ mod model_lights;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn register_model_lights(app: &mut App) {
-    app.add_systems(Startup, model_lights::setup);
+    app.add_systems(Update, crate::scene_setup::on_demand(model_lights::setup));
 }
 
 pub(crate) const MAX_LIGHTS: usize = 32;
