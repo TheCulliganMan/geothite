@@ -1,6 +1,6 @@
 //! Bounded, cell-aligned region of the retained shore texture.
 use bevy::prelude::{IVec2, Image, UVec2, Vec2};
-use crystal_render_api::{TileEdits, VisualWorldFrame};
+use crystal_render_api::VisualWorldFrame;
 
 use super::{Field, HEIGHT_RANGE, SAMPLES, SIDE};
 
@@ -68,7 +68,7 @@ impl Window {
         self,
         shore: &mut Image,
         field: Option<&Field>,
-        mut patch: Option<&mut TileEdits>,
+        mark: &mut impl FnMut(u32, u32),
     ) {
         let _publish = crate::loading_trace::span(
             "water.ripples.publish",
@@ -100,10 +100,8 @@ impl Window {
                 }
                 pixel[2..].copy_from_slice(&next);
                 let col = (offset.x + x as u32) / 8;
-                if marked != Some(col)
-                    && let Some(edits) = patch.as_deref_mut()
-                {
-                    edits.include(col, row as u32 / 8);
+                if marked != Some(col) {
+                    mark(col, row as u32 / 8);
                     marked = Some(col);
                 }
             }

@@ -111,12 +111,23 @@ impl WaterRipples {
             return true;
         }
         let mut shore = images.get_mut(id).expect("validated shore asset");
-        let mut patch = TileEdits::new(id, frame.grid_size / 2);
+        // An empty edit hint falls back to comparing the entire atlas.
+        // Defer both the hint and Bevy's modified event until a byte changes.
+        let mut patch = None;
+        let mut mark = |column, row| {
+            patch
+                .get_or_insert_with(|| TileEdits::new(id, frame.grid_size / 2))
+                .include(column, row);
+        };
+        let pixels = shore.bypass_change_detection();
         if !retained && let Some(old) = old {
-            old.write(&mut shore, None, Some(&mut patch));
+            old.write(pixels, None, &mut mark);
         }
-        window.write(&mut shore, Some(field), Some(&mut patch));
-        self.patch = Some(patch);
+        window.write(pixels, Some(field), &mut mark);
+        if patch.is_some() {
+            let _ = shore.into_inner();
+        }
+        self.patch = patch;
         true
     }
 
@@ -206,7 +217,7 @@ impl WaterRipples {
             return false;
         };
         self.advance(frame, contact, steps);
-        window.write(shore, self.field.as_ref(), None);
+        window.write(shore, self.field.as_ref(), &mut |_, _| {});
         true
     }
 
