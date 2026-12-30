@@ -113,6 +113,18 @@ Starts and stops blend ankle targets in world space before solving the
 legs. At full stride the sampler writes its contact pose directly to the
 skin. Head turns, expressions and carried objects still update afterward.
 
+On a flight of outdoor steps, look at the downhill knee and the high
+toe as the leading foot reaches the landing. Compare
+[Epic's slope warping](https://dev.epicgames.com/documentation/unreal-engine/pose-warping-in-unreal-engine?lang=en-US)
+and the [Khronos foot placement example](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Procedural_Animation_IK/04_foot_placement.html).
+Geothite already has the fitted flight beneath the trainer. Read it in
+the same terrain rows as the mesh and sample each heel and toe after
+the stride and body turn. The ankle follows the grade under load and
+recovers its free swing as the foot rises. Limit the tilt, let the
+uphill knee bend and lower the pelvis when the other leg needs reach.
+The first and last treads blend into the level landings. A wall beside
+the steps cannot become a foot target. Ledge jumps keep their own arc.
+
 Minnesota field creatures use the same stride playback between position
 updates. The original rig still sets the length and cadence of each step,
 wingbeat or swimming stroke. Only the animation spends the distance from
@@ -123,6 +135,15 @@ positions while the player runs. A runner on paws can turn more
 tightly than a flier or a swimmer. The head leads the
 turn before the studio rig settles back onto its feet on land. Reduced
 motion and the seated surf mount keep the original sampled phase.
+
+The walking partner faces the tangent of the trail, including a diagonal
+approach to a corner. The sprite bank and tile permission still use
+cardinal directions. Park the sprite with the classic world whenever the
+model is visible, even when the lead appears after the camera changes.
+Standing between two tile centers still allows a greeting or a hop.
+On an in-place turn a grounded partner lifts one diagonal pair at a
+time. Each pair can take several short steps through a half turn. A
+reversal finishes the raised pair's step before shifting weight again.
 
 When a nearby Minnesota creature looks at the player, the standing
 trainer can look back. The same unobstructed line between their eye
@@ -290,6 +311,9 @@ over the rubber grip through steering and braking. Compare differently
 sized riders on the same sheet so both use the same camera scale.
 
 The bike shares the rider's scale, ground anchor, heading and bank.
+At a change of grade, sample the ground beneath the rear wheel and
+the steered fork. Tip the rider and frame together. The front wheel
+can already be on the landing as the rear finishes the climb.
 Wheel rotation follows distance. The crank has a separate cadence,
 so the rider can coast and the wheels can keep spinning. Compare the
 gaze, pressure on the outside pedal and lean against
