@@ -1,15 +1,15 @@
 //! The North Shore Trail's jointed rock faces, from the high red columns
 //! behind the Palisade grass to the two broken reefs out in Superior.
 
-use bevy::math::{IVec2, UVec2, Vec2, Vec3};
+use bevy::math::{IVec2, Quat, UVec2, Vec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-use super::Seat;
+use super::{Seat, pigment, specimen, talus};
 use crate::mesh::mountain_flanks::iron_shelves;
-use crate::mesh::new_bark::{lattice, pebble};
+use crate::mesh::new_bark::{crevice_plant, lattice, pebble};
 use crate::mesh::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_quad_colors, outdoor_mountains};
 use crate::minnesota;
-use crate::minnesota::habitat;
+use crate::minnesota::habitat::{self, Habitat};
 use crate::profile::CellShape;
 use crate::scenery_finish::ATLAS_STONE_UV;
 
@@ -19,6 +19,7 @@ enum Formation {
     Basalt,
     Beach,
     Reef,
+    Forest,
 }
 
 // MN_R11.layout.json is one chart of 32px blocks. The inland outcrops
@@ -34,6 +35,7 @@ fn formation(block: [i32; 2], id: u16) -> Option<Formation> {
             Some(Formation::Basalt)
         }
         ([38..=40, 44..=46] | [42..=44, 76..=78], 0x68..=0x72) => Some(Formation::Reef),
+        (_, 0x68..=0x6d | 0x72) => Some(Formation::Forest),
         _ => None,
     }
 }
@@ -61,7 +63,7 @@ pub(super) fn place(
     let Some(site) = formation((chart / 4).to_array(), id) else {
         return false;
     };
-    let radius = if matches!(site, Formation::Reef) { 1 } else { 2 };
+    let radius = if matches!(site, Formation::Reef | Formation::Forest) { 1 } else { 2 };
     let (x, z) = (i % grid.width, i / grid.width);
     if x < radius || z < radius || x + radius > grid.width || z + radius > grid.height {
         return false;
@@ -100,6 +102,26 @@ pub(super) fn place(
         Formation::Basalt => (0.77 + age * 0.95, Vec3::new(0.102, 0.121, 0.154)),
         Formation::Beach => (0.24 + age * 0.23, Vec3::new(0.209, 0.178, 0.175)),
         Formation::Reef => (0.43 + age * 1.53, Vec3::new(0.19, 0.169, 0.185)),
+        Formation::Forest => {
+            // A pair of blocked rows can carry a projecting rib. The
+            // woodland has to touch its edge, not just a diagonal corner.
+            let trees = |dx, dz| {
+                let (Some(a), Some(b)) = (x.checked_add_signed(dx), z.checked_add_signed(dz)) else {
+                    return false;
+                };
+                if a >= grid.width || b >= grid.height {
+                    return false;
+                }
+                let j = b * grid.width + a;
+                talus::grove(cells[j], shapes[j], mesh.authored_cells[j])
+            };
+            if ![-1, 0].into_iter().any(|d| {
+                trees(-2, d) || trees(1, d) || trees(d, -2) || trees(d, 1)
+            }) {
+                return false;
+            }
+            return forest_edge(mesh, seat, chart, span, age, snow);
+        }
     };
     // The broken fins share one strike. Shorter buttresses step down the
     // lake face. Their buried skirts meet the slope beneath the whole foot.
@@ -129,6 +151,41 @@ pub(super) fn place(
             }
         }
     }
+    let range = first..mesh.solid.positions.len();
+    mesh.solid.cutaway_ranges.push(range.clone());
+    mesh.depth_coverage_solid_ranges.push(range);
+    true
+}
+
+// Short broken ribs emerge from the folded cap along the tree line.
+// Bury them against the measured slope and reserve the wider gaps for
+// bunchberry and fern. Both fit within the same blocked plot.
+fn forest_edge(
+    mesh: &mut TerrainMeshData,
+    seat: Seat,
+    chart: IVec2,
+    span: f32,
+    age: f32,
+    snow: f32,
+) -> bool {
+    let drift = lattice(chart.y + 13, chart.x - 47);
+    if age < 0.31 {
+        let shade = if drift > 0.48 { Habitat::Pine } else { Habitat::Superior };
+        crevice_plant(&mut mesh.solid, shade, seat.point, seat.up, span * 0.87, drift, snow);
+        return true;
+    }
+    let Some(piece) = specimen(Habitat::Superior, age < 0.60) else { return false };
+    let width = (0.49 + age * 0.34) * span / piece.radius();
+    let scale = Vec3::new(width, width * (0.52 + drift * 0.41), width * 0.83);
+    let root = seat.point - Vec3::Y * (width * 0.17);
+    let up = Vec3::Y.lerp(seat.up, 0.55).normalize_or_zero();
+    let turn = Quat::from_rotation_arc(Vec3::Y, up) * Quat::from_rotation_y(0.43 + drift * 1.9);
+    let first = mesh.solid.positions.len();
+    piece.append(&mut mesh.solid, root, scale, turn, |p, n, rgb, _| {
+        let height = p.dot(up) / scale.y;
+        let color = pigment(rgb, n, height, snow);
+        (color, ATLAS_STONE_UV)
+    });
     let range = first..mesh.solid.positions.len();
     mesh.solid.cutaway_ranges.push(range.clone());
     mesh.depth_coverage_solid_ranges.push(range);

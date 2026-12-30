@@ -57,6 +57,10 @@ pub(in crate::mesh) fn dry_contact(
     surface(tile, shape, claim).is_some()
 }
 
+pub(super) fn grove(tile: &VisualTile, shape: CellShape, claim: Option<&str>) -> bool {
+    surface(tile, shape, claim) == Some(Surface::Grove)
+}
+
 fn chip(area: Habitat, snow: f32) -> Vec3 {
     let pigment = match area {
         Habitat::Iron => Vec3::new(0.23, 0.121, 0.095),
@@ -213,6 +217,23 @@ pub(super) fn append(
             let contact = Vec2::splat(0.5) + delta.as_vec2() * 0.5;
             let point = local.as_vec2() + contact;
             let snow = minnesota::frame_snow_cover(frame, map, point.to_array());
+            if forest && minnesota::chunk(map) == Some("MnR11") {
+                // The forest floor creeps onto the basalt in tongues,
+                // longest in the pockets between two exposed ribs. Keep
+                // the material on the real cap even where it tips steeply.
+                let fold = meadow_noise(x as f32 * 0.049 - 17., z as f32 * 0.068);
+                let reach = (0.52 + 0.85 * fold + 0.32 * seam).clamp(0.10, 0.92);
+                sod.join(g, grid, delta, Some(0.9 + scatter * 0.09), reach, snow);
+                let back = grid - delta;
+                if back.min_element() >= 0 && back.x < g.width as i32 && back.y < g.height as i32 {
+                    let k = back.y as usize * g.width + back.x as usize;
+                    if outdoor_mountains::permanent(&cells[k].source, shapes[k])
+                        && !outdoor_mountains::walking_surface(frame, back.as_uvec2())
+                    {
+                        sod.join(g, back, delta, Some(reach), 0.61 * reach * reach, snow);
+                    }
+                }
+            }
             let wet = crate::mesh::terrace_regions::north_shore::exposure(map, point.to_array());
             if wet > 0. {
                 // The stone walk can touch a steep cross-slope at the
