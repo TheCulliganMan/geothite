@@ -8,6 +8,27 @@ use crystal_core::northstar::berries::Berry::{
 
 type Section = (&'static str, &'static [(u16, u16, Berry)]);
 
+// The original position is part of both the fruit-tree flag and the
+// script name in saves. These plants now grow on soil beside the decks.
+pub(super) fn harvest_key(map: &str, x: u16, y: u16) -> (u16, u16) {
+    match (map, x, y) {
+        ("MnR02C00R00", 25, 18) => (29, 23),
+        ("MnR03C00R00", 17, 33) => (24, 30),
+        ("MnR06C00R01", 23, 16) => (28, 17),
+        ("MnR06C00R01", 40, 16) => (36, 17),
+        ("MnR07C00R00", 22, 34) => (29, 38),
+        ("MnR07C00R00", 44, 39) => (37, 38),
+        ("MnR07C00R00", 30, 17) => (35, 14),
+        ("MnR07C00R01", 24, 18) => (29, 19),
+        ("MnR07C00R01", 44, 23) => (37, 19),
+        ("MnR09C00R00", 22, 42) => (25, 44),
+        ("MnR14C00R00", 40, 39) => (51, 37),
+        ("MnR20C00R00", 37, 37) => (42, 41),
+        ("MnR20C01R00", 36, 39) => (30, 35),
+        _ => (x, y),
+    }
+}
+
 pub(super) const PLANTINGS: &[Section] = &[
     // Driftless Trail
     (
@@ -36,7 +57,7 @@ pub(super) const PLANTINGS: &[Section] = &[
             (37, 8, Haskap),
             (14, 11, Gooseberry),
             (54, 18, Raspberry),
-            (29, 23, Blueberry),
+            (25, 18, Blueberry),
             (40, 24, Haskap),
             (55, 28, Haskap),
             (7, 29, Juneberry),
@@ -56,7 +77,7 @@ pub(super) const PLANTINGS: &[Section] = &[
             (21, 17, Gooseberry),
             (2, 18, Raspberry),
             (16, 26, Haskap),
-            (24, 30, Blueberry),
+            (17, 33, Blueberry),
             (8, 41, Juneberry),
             (32, 41, Cranberry),
         ],
@@ -134,8 +155,8 @@ pub(super) const PLANTINGS: &[Section] = &[
         &[
             (48, 2, Gooseberry),
             (47, 10, Juneberry),
-            (28, 17, Cranberry),
-            (36, 17, Blueberry),
+            (23, 16, Cranberry),
+            (40, 16, Blueberry),
             (48, 19, Raspberry),
             (20, 21, Blueberry),
             (2, 23, Juneberry),
@@ -147,11 +168,11 @@ pub(super) const PLANTINGS: &[Section] = &[
         "MnR07C00R00",
         &[
             (18, 10, Blueberry),
-            (35, 14, Cranberry),
+            (30, 17, Cranberry),
             (16, 19, Juneberry),
             (19, 30, Haskap),
-            (29, 38, Blueberry),
-            (37, 38, Blueberry),
+            (22, 34, Blueberry),
+            (44, 39, Blueberry),
             (47, 41, Gooseberry),
         ],
     ),
@@ -162,8 +183,8 @@ pub(super) const PLANTINGS: &[Section] = &[
             (27, 16, Cranberry),
             (46, 18, Cranberry),
             (14, 19, Blueberry),
-            (29, 19, Raspberry),
-            (37, 19, Haskap),
+            (24, 18, Raspberry),
+            (44, 23, Haskap),
             (17, 20, Haskap),
             (20, 30, Blueberry),
             (18, 38, Juneberry),
@@ -208,7 +229,7 @@ pub(super) const PLANTINGS: &[Section] = &[
             (8, 32, Blueberry),
             (50, 39, Juneberry),
             (52, 41, Gooseberry),
-            (25, 44, Blueberry),
+            (22, 42, Blueberry),
             (35, 44, Raspberry),
         ],
     ),
@@ -408,7 +429,7 @@ pub(super) const PLANTINGS: &[Section] = &[
         "MnR14C00R00",
         &[
             (17, 22, Juneberry),
-            (51, 37, Blueberry),
+            (40, 39, Blueberry),
             (36, 39, Cranberry),
             (60, 39, Blueberry),
             (15, 40, Gooseberry),
@@ -550,7 +571,7 @@ pub(super) const PLANTINGS: &[Section] = &[
             (60, 33, Haskap),
             (55, 39, Blueberry),
             (15, 41, Juneberry),
-            (42, 41, Blueberry),
+            (37, 37, Blueberry),
             (2, 43, Cloudberry),
             (29, 43, Blueberry),
         ],
@@ -561,7 +582,7 @@ pub(super) const PLANTINGS: &[Section] = &[
         &[
             (41, 34, Juneberry),
             (19, 35, Blueberry),
-            (30, 35, Thimbleberry),
+            (36, 39, Thimbleberry),
             (6, 38, Blueberry),
             (52, 38, Cloudberry),
             (61, 38, Blueberry),

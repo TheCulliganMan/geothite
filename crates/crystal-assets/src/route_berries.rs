@@ -130,7 +130,8 @@ impl GameDataSet {
                 if !available(room, bank, x, y) {
                     continue;
                 }
-                let address = format!("{}_{x}_{y}", name.trim_start_matches("Mn"));
+                let (key_x, key_y) = plantings::harvest_key(name, x, y);
+                let address = format!("{}_{key_x}_{key_y}", name.trim_start_matches("Mn"));
                 let id = format!("FRUITTREE_MN_{address}");
                 let script = format!("MnPick_{address}");
                 ensure!(
