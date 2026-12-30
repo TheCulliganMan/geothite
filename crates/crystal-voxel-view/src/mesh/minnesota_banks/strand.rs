@@ -24,6 +24,8 @@ mod plunge_basin;
 mod preserve;
 #[path = "quays.rs"]
 mod quays;
+#[path = "shoreline.rs"]
+mod shoreline;
 #[path = "agate_beds.rs"]
 mod agate_beds;
 #[path = "split_rock.rs"]
@@ -1281,7 +1283,7 @@ pub(in crate::mesh) fn finish(
     route13_spring_rim(mesh, frame, cells, shapes, grid);
     finish_iron_existing_walls(mesh, frame, cells, shapes, grid);
     crate::mesh::terrace_regions::shore_rounding::light(&mut mesh.solid, frame, grid);
-    coves::append(mesh, frame, cells, shapes, grid);
+    let shoreline = coves::append(mesh, frame, cells, shapes, grid);
     quays::append(mesh, frame, cells, shapes, grid);
     high_falls::append(mesh, frame, cells, shapes, grid);
     agate_beds::append(mesh, frame, cells, shapes, grid);
@@ -1636,6 +1638,7 @@ pub(in crate::mesh) fn finish(
             );
         }
     }
+    shoreline.finish(mesh, grid);
 }
 #[cfg(test)]
 mod shiner_cap_tests {

@@ -7,6 +7,7 @@ use std::f32::consts::FRAC_PI_2;
 use bevy::math::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
+use super::shoreline::{self, Shoreline};
 use super::{Edge, deck, granite, lake_margin, natural};
 use crate::mesh::new_bark::{ledge_finish, meadow_noise};
 use crate::mesh::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_quad_colors};
@@ -159,21 +160,26 @@ pub(super) fn append(
     cells: &[&VisualTile],
     shapes: &[CellShape],
     grid: &GridGeometry,
-) {
+) -> Shoreline {
     let width = grid.width;
+    let mut shoreline = Shoreline::default();
     for row in 1..grid.height {
         for col in 1..width {
             let i = row * width + col;
             let ids = [i - width - 1, i - width, i, i - 1];
             let wet = ids.map(|j| shapes[j] == CellShape::Water);
-            let pocket = match wet.iter().filter(|&&w| w).count() {
-                1 => true,
-                3 => false,
-                _ => continue,
-            };
+            let count = wet.into_iter().filter(|&w| w).count();
+            if count == 0 || count == 4 {
+                continue;
+            }
             let at = cells[i];
             let map = frame.scenery_map_at(at.column, at.row);
             let region = minnesota::chunk(map).unwrap_or(map);
+            let fitted = shoreline::fit_region(region);
+            if count == 2 && !fitted {
+                continue;
+            }
+            let pocket = count == 1;
             let northern = lake_margin::northern(map);
             if !northern && !matches!(
                 region,
@@ -217,6 +223,12 @@ pub(super) fn append(
             let graded = crate::mesh::terrace_regions::shore_rounding::graded(map, cell);
             let max_rise = if graded { 1.1 } else { 0.37 };
             if !valid || !(0.04..=max_rise).contains(&((dry - water) / grid.tile_height)) {
+                continue;
+            }
+            if fitted {
+                shoreline.joint(grid, [col, row], cell, wet, water);
+            }
+            if count == 2 {
                 continue;
             }
 
@@ -315,4 +327,5 @@ pub(super) fn append(
             }
         }
     }
+    shoreline
 }
