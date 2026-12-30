@@ -4,6 +4,7 @@
 
 use bevy::math::Vec3;
 use crystal_render_api::VisualTile;
+use crystal_render_api::minnesota_places::flights::{Flight, layout};
 
 use super::{Form, Placement, Resolver, cave_hatch};
 use crate::mesh::{self, GridGeometry, SOURCE_TILE_HEIGHT, TerrainMeshData};
@@ -11,63 +12,6 @@ use crate::mesh::{self, GridGeometry, SOURCE_TILE_HEIGHT, TerrainMeshData};
 const STEEL: [f32; 4] = [0.21, 0.27, 0.33, 1.];
 const YELLOW: [f32; 4] = [1., 0.53, 0.05, 1.];
 const PLATE: [f32; 4] = [0.05, 0.08, 0.11, 1.];
-
-struct Layout {
-    sheet: &'static str,
-    first_glyph: u16,
-    // Active warp in player squares, source block, and vertical travel.
-    landings: &'static [([i32; 2], u16, Form)],
-}
-
-fn layout(map: &str) -> Option<Layout> {
-    use Form::{MineLadder, MineShaft};
-
-    Some(match map {
-        "MnIronHaulage" => Layout {
-            sheet: "mn_iron_haulage_rock",
-            first_glyph: 0x41,
-            landings: &[
-                ([13, 14], 0x46, MineShaft),
-                ([9, 4], 0x56, MineShaft),
-                ([15, 4], 0x46, MineShaft),
-                ([33, 4], 0x57, MineShaft),
-                ([39, 4], 0x46, MineShaft),
-            ],
-        },
-        "MnIronVentilation" => Layout {
-            sheet: "mn_iron_vent_rock",
-            first_glyph: 0x41,
-            landings: &[
-                ([7, 4], 0x46, MineLadder),
-                ([23, 26], 0x46, MineLadder),
-                ([11, 18], 0x46, MineShaft),
-                ([23, 10], 0x46, MineShaft),
-            ],
-        },
-        "MnIronSump" => Layout {
-            sheet: "mn_iron_sump_rock",
-            first_glyph: 0x55,
-            landings: &[
-                ([9, 22], 0x4e, MineLadder),
-                ([9, 4], 0x46, MineLadder),
-                ([25, 24], 0x46, MineLadder),
-                ([25, 16], 0x46, MineLadder),
-                ([23, 6], 0x46, MineShaft),
-            ],
-        },
-        "MnIronPumpGallery" => Layout {
-            sheet: "mn_iron_haulage_rock",
-            first_glyph: 0x41,
-            landings: &[([9, 4], 0x46, MineLadder), ([35, 4], 0x46, MineShaft)],
-        },
-        "MnIronDrillCore" => Layout {
-            sheet: "mn_iron_core_rock",
-            first_glyph: 0x52,
-            landings: &[([13, 24], 0x47, MineLadder)],
-        },
-        _ => return None,
-    })
-}
 
 pub(super) fn reserve(resolver: &mut Resolver, origin: [i32; 2]) {
     let Some(layout) = layout(resolver.map) else {
@@ -77,7 +21,12 @@ pub(super) fn reserve(resolver: &mut Resolver, origin: [i32; 2]) {
         return;
     };
     let grid = resolver.g;
-    for &([x, y], block, form) in layout.landings {
+    for &([x, y], block, direction) in layout.landings {
+        let form = match direction {
+            Flight::IronRise => Form::MineLadder,
+            Flight::IronDrop => Form::MineShaft,
+            _ => continue,
+        };
         let column = (2 * x).saturating_sub(origin[0]);
         let row = (2 * y).saturating_sub(origin[1]);
         let (Ok(column), Ok(row)) = (usize::try_from(column), usize::try_from(row)) else {

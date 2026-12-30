@@ -1,6 +1,7 @@
 //! Floor inlays, trails and water details shared by both graphical views.
 //! Positions belong to the map that owns the surface, including at a connection.
 
+pub mod flights;
 pub mod haulage;
 mod landmarks;
 pub mod lower_passage;

@@ -35,24 +35,13 @@ pub(super) fn paint(s: Style, site: Site, rgb: &mut [Color; 64]) {
             } else if site.block == 0x02 || matches!(site.block, 0x03 | 0x07) && (u < 16 || v < 16)
             {
                 *c = bench(s, x, y);
-            } else if matches!(site.block, 0x03 | 0x07) {
-                *c = ladder(s, u - 16, v - 16, bench(s, x, y));
             } else if site.block == 0x47 && site.rock.iter().all(|b| !b) {
                 *c = pillar(s, u, v, ice(s, site, x, y));
             }
         } else {
             let floor = lower_passage::dust(site.block).is_some();
-            if matches!(site.block, 7 | 11) {
-                let ground = if u < 16 || v < 16 {
-                    mix(s.ground, s.sun, 4)
-                } else {
-                    s.ground
-                };
-                *c = if u >= 16 && v >= 16 {
-                    ladder(s, u - 16, v - 16, ground)
-                } else {
-                    mix(*c, ground, 12)
-                };
+            if matches!(site.block, 7 | 11) && (u < 16 || v < 16) {
+                *c = mix(*c, mix(s.ground, s.sun, 4), 12);
             }
             if site.block == 0x34 {
                 *c = seam(s, x, y, *c);
@@ -395,16 +384,6 @@ fn pillar(s: Style, u: i32, v: i32, ice: Color) -> Color {
     color
 }
 
-fn ladder(s: Style, u: i32, v: i32, base: Color) -> Color {
-    match (u, v) {
-        (1..=14, 1..=14) if u == 1 || u == 14 || v == 1 || v == 14 => s.shadow,
-        (3 | 12, 2..=13) => BRASS,
-        (4..=11, 3 | 7 | 11) => LIGHT,
-        (4..=11, 4 | 8 | 12) => WOOD,
-        (2..=13, 2..=13) => mix(s.shadow, DARK, 18),
-        _ => base,
-    }
-}
 fn gate(s: Style, u: i32, v: i32, base: Color) -> Color {
     // Closed slatted shutter recessed into the existing full WALL cell.
     // On its live changeblock the same coordinate becomes FLOOR and no

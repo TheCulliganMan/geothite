@@ -19,7 +19,7 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
     };
     let inlay = site.surface == Surface::Inlay && !accent.as_ref().is_some_and(Accent::covers_inlay);
     let ledge = strata::wall_glyph(style, site.block, site.tile, site.x, site.y);
-    let shaft = mine_shaft(style.map, site);
+    let flight = super::flights::at(style, site);
     let feature = super::spring::detail(style.map, site);
     let gravel = crystal_render_api::minnesota_places::iron_gravel(
         style.map,
@@ -34,6 +34,9 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
         let source = tile.palette[tile.indices[i] as usize];
         if let Some(color) = super::equipment::pixel(style, site, x, y) {
             return color;
+        }
+        if let Some(flight) = flight {
+            return super::flights::pixel(flight, style, x, y);
         }
         if let Some(feature) = feature {
             let base = if feature == crystal_render_api::minnesota_places::spring::Detail::Bench {
@@ -79,9 +82,6 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
                 _ => dust,
             };
         }
-        if shaft {
-            return hatch(style, u, v, false);
-        }
         if ledge {
             return strata::wall(style, site, x, y);
         }
@@ -100,8 +100,6 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
             0x50..=0x53 if site.block == 0x4d && !style.industrial_sheet(site.block) => {
                 boulder(style, site, x, y)
             }
-            0x2a | 0x2b | 0x3a | 0x3b if site.block == 7 => hatch(style, u, v, false),
-            0x22 | 0x23 | 0x32 | 0x33 if site.block == 0x0b => hatch(style, u, v, true),
             // A north-facing lip blocks only upward travel. Leave the lateral
             // route open, even where the neighboring glyph is another lip.
             0x24 if !site.bank[0] && v % 8 < 3 => match v % 8 {
@@ -132,21 +130,6 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
             _ => source,
         }
     })
-}
-
-// The Iron Range sheets put a shaft in the northeast quadrant, sometimes
-// beside a track or a pump. Only its four glyphs get the brass ladder.
-fn mine_shaft(map: &str, site: Site) -> bool {
-    let first = match (map, site.block) {
-        ("MnIronHaulage" | "MnIronPumpGallery", 0x46 | 0x56 | 0x57)
-        | ("MnIronVentilation", 0x46) => 0x41,
-        ("MnIronSump", 0x46 | 0x4e) => 0x55,
-        ("MnIronDrillCore", 0x47) => 0x52,
-        _ => return false,
-    };
-    let col = site.x.rem_euclid(4) as u8;
-    let row = site.y.rem_euclid(4) as u8;
-    col >= 2 && row < 2 && site.tile == first + 2 * row + col - 2
 }
 
 // The four boulder quadrants belong to one movement square. A broken
@@ -227,21 +210,6 @@ fn boulder(s: Style, site: Site, x: i32, y: i32) -> Color {
         b'+' => mix(s.ground, top, 6),
         b'*' => top,
         _ => strata::floor(s, site, x, y),
-    }
-}
-
-fn hatch(s: Style, x: i32, y: i32, up: bool) -> Color {
-    let brass = [255, 196, 87];
-    let step = if up { y } else { 15 - y };
-    match (x, y) {
-        (0 | 15, 0 | 15) => s.ground,
-        (0 | 15, _) | (_, 0 | 15) => s.shadow,
-        (1 | 14, _) | (_, 1 | 14) => s.rock,
-        (3 | 11, _) => brass,
-        (4 | 12, _) => [152, 73, 39],
-        (5..=10, _) if step % 4 == 0 => [255, 231, 162],
-        (5..=10, _) if step % 4 == 1 => [191, 112, 53],
-        _ => mix(s.shadow, [0; 3], 17),
     }
 }
 

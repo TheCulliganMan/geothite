@@ -2,6 +2,7 @@
 use std::sync::OnceLock;
 
 use bevy::math::Quat;
+use crystal_render_api::minnesota_places::flights::{self, Flight};
 
 use super::*;
 use crate::model_storage::{include_model, pieces};
@@ -12,21 +13,14 @@ use crate::scenery_finish::ATLAS_LIGHT_UV;
 pub(super) fn flight(map: &str, tile: &VisualTile, origin: [i32; 2]) -> Form {
     let x = i64::from(origin[0]) + i64::from(tile.column);
     let y = i64::from(origin[1]) + i64::from(tile.row);
-    let at = |column: i64, row: i64| x == column * 2 && y == row * 2;
     let source = &tile.source;
-    match (map, source.tileset_id.as_ref(), source.metatile_id) {
-        ("MnR01Cave1F", "cave", 0x07) if at(21, 9) => Form::CaveShaft,
-        ("MnVoyageursIce1F", "ice_path", 0x03) if at(35, 9) => Form::IceShaft,
-        ("MnSuperiorIceCave1F", "ice_path", 0x03) if at(25, 5) => Form::IceShaft,
-        // The foreman replaces solid rock with this ladder. Both exits
-        // from the crosscut climb, to the public mine and to Haulage.
-        ("MnR09Cave1F", "cave", 0x07) if at(25, 9) => Form::MineShaft,
-        ("MnR10Cave1F", "cave", 0x0b) if at(29, 23) => Form::MineShaft,
-        ("MnR10CaveB1F", "cave", 0x07) if at(11, 25) => Form::MineLadder,
-        ("MnIronDrillApproach", "cave", 0x07) if at(7, 29) || at(19, 5) => Form::MineLadder,
-        (_, "ice_path", _) => Form::IceHatch,
-        (_, _, 0x0b | 0x15 | 0x1f) => Form::CaveShaft,
-        _ => Form::CaveHatch,
+    match flights::flight(map, &source.tileset_id, [x, y], source.metatile_id) {
+        Flight::TimberRise => Form::CaveHatch,
+        Flight::TimberDrop => Form::CaveShaft,
+        Flight::IceRise => Form::IceHatch,
+        Flight::IceDrop => Form::IceShaft,
+        Flight::IronRise => Form::MineLadder,
+        Flight::IronDrop => Form::MineShaft,
     }
 }
 
