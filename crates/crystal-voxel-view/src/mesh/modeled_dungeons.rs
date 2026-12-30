@@ -1328,9 +1328,7 @@ fn append_internal(
         p.form,
         Form::CaveHatch | Form::CaveShaft | Form::IceHatch | Form::IceShaft
     ) {
-        let datum = crate::cave::cave_shape(&cells[p.row * g.width + p.column].source)
-            .map(|shape| shape.surface_height(g.tile_height))
-            .unwrap_or(0.);
+        let datum = cave_hatch::landing_height(mesh, g, p, cells);
         if p.cuts_foundation() {
             cave_hatch::append_shaft(mesh, g, p, cells, datum, origin);
             return;

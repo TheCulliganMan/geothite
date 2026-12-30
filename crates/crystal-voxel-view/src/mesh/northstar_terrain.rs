@@ -1,7 +1,7 @@
 //! In Northstar the dust above a cliff drawing is a walking lane. Only
 //! the face belongs to the wall. A whole raised block would put a walker
 //! forty pixels above the adjoining ladder or the next step.
-use crystal_render_api::minnesota_places::lower_passage;
+use crystal_render_api::minnesota_places::{flights, lower_passage};
 use crystal_render_api::minnesota_places::spring::Detail;
 use crystal_render_api::{VisualTile, VisualTileSource};
 
@@ -229,12 +229,38 @@ pub(super) fn native_wall(map: &str, s: &VisualTileSource) -> Option<[u16; 16]> 
 // Several short banks use the darker $16 drawing for dust behind the
 // lip. If that patch meets the lit walking plane, carry its level through
 // the corner. Never import a height across a wall, pool or stair landing.
-fn join_dust(cells: &[&VisualTile], shapes: &mut [CellShape], g: &GridGeometry) {
+fn join_dust(map: &str, cells: &[&VisualTile], shapes: &mut [CellShape], g: &GridGeometry) {
+    let mine = flights::layout(map);
+    let upper = !lower_passage::mapped(map);
+    let joins = |s: &VisualTileSource, shape: CellShape| {
+        if bank_dust(s, shape) {
+            return true;
+        }
+        // The floor and ladder occupy the same level in these drawings.
+        // Include the rungs in the flood so the other three quarters of a
+        // landing cannot rise independently. Exclude mixed tracks and pumps.
+        if !upper || !matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0. }) {
+            return false;
+        }
+        if s.tileset_id.as_ref() == "cave" {
+            return matches!(s.metatile_id, 0x07 | 0x0b)
+                && (s.tile_index == 0x16 || crate::cave::flat_ladder_local(s).is_some());
+        }
+        mine.as_ref().is_some_and(|layout| {
+            s.tileset_id.as_ref() == layout.sheet
+                && matches!(s.metatile_id, 0x46 | 0x47)
+                && layout.landings.iter().any(|&(_, block, _)| block == s.metatile_id)
+                && (s.tile_index == 0x16
+                    || (s.subtile_column >= 2 && s.subtile_row < 2
+                        && s.tile_index == layout.first_glyph
+                            + u16::from(2 * s.subtile_row + s.subtile_column - 2)))
+        })
+    };
     let mut pending = Vec::new();
     let mut visited = vec![false; cells.len()];
     let mut patch = Vec::new();
     for start in 0..cells.len() {
-        if visited[start] || !bank_dust(&cells[start].source, shapes[start]) {
+        if visited[start] || !joins(&cells[start].source, shapes[start]) {
             continue;
         }
         pending.push(start);
@@ -255,12 +281,14 @@ fn join_dust(cells: &[&VisualTile], shapes: &mut [CellShape], g: &GridGeometry) 
             .flatten()
             {
                 let s = &cells[j].source;
-                if visited[j] || s.tileset_id.as_ref() != "cave" {
+                if visited[j] {
                     continue;
                 }
-                if bank_dust(s, shapes[j]) {
+                if joins(s, shapes[j]) {
                     visited[j] = true;
                     pending.push(j);
+                } else if s.tileset_id.as_ref() != "cave" {
+                    continue;
                 } else if (s.tile_index == 0x16 && shapes[j] == CellShape::Flat)
                     || matches!(shapes[j], CellShape::RampNorth { .. })
                 {
@@ -382,7 +410,7 @@ pub(super) fn resolve(
             });
         }
     }
-    join_dust(cells, shapes, g);
+    join_dust(map, cells, shapes, g);
 }
 
 #[cfg(test)]

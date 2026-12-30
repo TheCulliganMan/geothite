@@ -70,9 +70,12 @@ pub(super) fn append(
 ) {
     let (west, _, north, _) = grid.bounds(placement.column, placement.row);
     let unit = grid.tile_height / SOURCE_TILE_HEIGHT;
-    let point = |x: f32, y: f32, z: f32| Vec3::new(west + x * unit, y * unit, north + z * unit);
+    let datum = cave_hatch::landing_height(terrain, grid, placement, cells);
+    let point = |x: f32, y: f32, z: f32| {
+        Vec3::new(west + x * unit, datum + y * unit, north + z * unit)
+    };
     if placement.cuts_foundation() {
-        cave_hatch::append_shaft(terrain, grid, placement, cells, 0., origin);
+        cave_hatch::append_shaft(terrain, grid, placement, cells, datum, origin);
     } else {
         mesh::append_solid_quad(
             &mut terrain.solid,
@@ -80,7 +83,7 @@ pub(super) fn append(
             Vec3::Y.to_array(),
             PLATE,
         );
-        cave_hatch::rails(terrain, grid, placement, false, 0.);
+        cave_hatch::rails(terrain, grid, placement, false, datum);
     }
     let out = &mut terrain.solid;
     for x in [1., 15.] {

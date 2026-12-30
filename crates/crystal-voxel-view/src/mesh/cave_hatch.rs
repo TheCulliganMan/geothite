@@ -111,6 +111,21 @@ pub(super) fn rails(
     mount(mesh, g, p, dark, datum, name);
 }
 
+/// Keep shafts, collars, step plates and upper stays on the same floor as
+/// the player's feet. In the absence of a frame use the source sheet level.
+pub(super) fn landing_height(
+    mesh: &TerrainMeshData,
+    g: &GridGeometry,
+    p: &Placement,
+    cells: &[&VisualTile],
+) -> f32 {
+    let i = p.row * g.width + p.column;
+    let native = crate::cave::cave_shape(&cells[i].source)
+        .map(|shape| shape.surface_height(g.tile_height))
+        .unwrap_or(0.);
+    mesh.footing_heights.get(i).copied().unwrap_or(native).max(native)
+}
+
 /// On an upward flight the stay plates land on the uprights and the
 /// top rung meets a lit sill. Recessed shafts retain their open well.
 pub(in crate::mesh) fn landing(
@@ -126,13 +141,7 @@ pub(in crate::mesh) fn landing(
         _ => return,
     };
     let source = &cells[p.row * g.width + p.column].source;
-    let datum = if matches!(p.form, Form::MineLadder) {
-        0.
-    } else {
-        crate::cave::cave_shape(source)
-            .map(|shape| shape.surface_height(g.tile_height))
-            .unwrap_or(0.)
-    };
+    let datum = landing_height(mesh, g, p, cells);
     let start = mesh.solid.positions.len();
     mount(mesh, g, p, source.tileset_id.as_ref() == "dark_cave", datum, name);
     let range = start..mesh.solid.positions.len();
