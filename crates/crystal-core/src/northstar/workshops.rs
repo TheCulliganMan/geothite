@@ -40,6 +40,32 @@ pub fn display(map: &str) -> Option<(u16, &'static str)> {
     })
 }
 
+/// Footprint in movement squares of a walkable design set into an aisle.
+pub struct Inlay {
+    /// Name shared by the carved piece and its 16-pixel drawings.
+    pub name: &'static str,
+    /// Leftmost movement square, counting from the west wall.
+    pub x: usize,
+    /// Top movement square, counting from the north wall.
+    pub y: usize,
+    /// Width in movement squares.
+    pub width: usize,
+    /// Height in movement squares.
+    pub height: usize,
+}
+
+/// Places an inlay between the furniture and the clear approach to the exit.
+pub fn inlay(map: &str) -> Option<Inlay> {
+    let (name, x, y, width) = match map {
+        "MnMinneapolisSodaWorks" => ("Bubbles", 3, 3, 3),
+        "MnDuluthRiggingLoft" => ("Windrose", 1, 3, 3),
+        "MnRochesterChimeRoom" => ("HourRing", 6, 4, 3),
+        "MnMinneapolisPianoFlat" => ("FanWeave", 2, 3, 4),
+        _ => return None,
+    };
+    Some(Inlay { name, x, y, width, height: 3 })
+}
+
 /// Whether the installed map still has its complete workshop floor and furniture.
 pub fn matches_room(map: &str, bank: &str, width: usize, blocks: &[u16]) -> bool {
     bank == BANK && width == 6

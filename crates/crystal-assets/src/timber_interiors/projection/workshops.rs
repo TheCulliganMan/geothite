@@ -212,6 +212,37 @@ pub(super) fn project(
         drawing[1][x..x + 2].copy_from_slice(&[c, d]);
     }
     neighborhood_homes::paint(art, &mut room, palette, ["oakBoard", "oakJoin"], &drawing)?;
+    if map == "MnMinneapolisSodaWorks" {
+        for (cell, tile) in room.cells.iter_mut().zip(drawing.iter().flatten()) {
+            let name = match *tile {
+                "." => "glazedBoard",
+                "oakWest" => "glazedWest",
+                "oakEast" => "glazedEast",
+                "oakShade" | "oakShadeJoin" => "glazedShade",
+                "oakEastShade" => "glazedEastShade",
+                "oakWestShade" => "glazedWestShade",
+                _ => continue,
+            };
+            cell.as_mut()
+                .context("missing soda shop floor")?
+                .set_classic(art, name, "sodaPavers")
+                .with_context(|| format!("soda shop floor {name}"))?;
+        }
+    }
+    if let Some(inlay) = workshops::inlay(map) {
+        for row in 0..inlay.height {
+            for col in 0..inlay.width {
+                let (x, y) = (inlay.x + col, inlay.y + row);
+                anyhow::ensure!(drawing[y][x] == ".", "inlay overlaps furniture in {map}");
+                let tile = format!("aisle{}{row}{col}", inlay.name);
+                room.cells[y * 12 + x]
+                    .as_mut()
+                    .context("missing workshop floor")?
+                    .set_classic(art, &tile, "tradeInlay")
+                    .with_context(|| format!("workshop inlay {tile}"))?;
+            }
+        }
+    }
     // Use this room's own drawings for every exposed surface. A borrowed
     // home sheet otherwise supplies its sailboats, table settings and service bays.
     room.sheet = None;
