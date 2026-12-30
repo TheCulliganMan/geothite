@@ -544,17 +544,12 @@ pub(super) fn finish_with_source_regions(
         field = field.with_kanto_levels();
     }
     let h = crate::profile::JUMP_LEDGE_HEIGHT * g.tile_height / SOURCE_TILE_HEIGHT;
-    let water_continuation = mesh
-        .authored_cells
-        .iter()
-        .map(|owner| *owner == Some("outdoor/border-water"))
-        .collect::<Vec<_>>();
     for (i, height) in mesh.footing_heights.iter_mut().enumerate() {
         if level_water(&cells[i].source) || field.river_ice(i,cells[i]) {
             *height += field.water_offset(i,cells);
             continue;
         }
-        if water_continuation.get(i).copied().unwrap_or(false)
+        if mesh.authored_cells.get(i) == Some(&Some("outdoor/border-water"))
             || field.water_owned(i, cells)
             || super::elevated_piers::level_surface(map, &cells[i].source)
         {
@@ -611,6 +606,11 @@ pub(super) fn finish_with_source_regions(
         map,
     );
     if crate::cave_water::outdoor(map) || super::elevated_piers::has_piers(map) {
+        // The walker stands on the timber above the drainage ditch.
+        // Only the shoreline skirt follows the water below the crossing.
+        let water_continuation = mesh.authored_cells.iter().map(|owner| {
+            matches!(*owner, Some("outdoor/border-water" | super::valley_joinery::FARM_CHANNEL))
+        }).collect::<Vec<_>>();
         let recessed_rocks = recessed_rock_cells(mesh);
         append_low_water_shore_with_continuation(
             &mut mesh.solid,

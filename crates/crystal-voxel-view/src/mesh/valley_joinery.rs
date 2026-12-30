@@ -17,6 +17,7 @@ use crate::model_storage::{include_model, pieces};
 use crate::profile::CellShape;
 
 const FARM: &str = "MnR02C00R00";
+pub(super) const FARM_CHANNEL: &str = "northstar/prairie-timber-channel";
 const VALLEY: &str = "MnR03C00R00";
 const UPPER: &str = "MnR03C00R01";
 const BORDER: &str = "MnR20C01R00";
@@ -199,6 +200,7 @@ pub(super) struct Plot {
     index: usize,
     at: IVec2,
     lot: Lot,
+    water: Option<usize>,
 }
 
 impl Plot {
@@ -281,7 +283,7 @@ pub(super) fn reserve(
         if i % grid.width + width > grid.width || i / grid.width + depth > grid.height {
             continue;
         }
-        let plot = Plot { index: i, at, lot };
+        let mut plot = Plot { index: i, at, lot, water: None };
         if !plot.indices(grid.width).enumerate().all(|(j, index)| {
             let t = cells[index];
             let xy = at + IVec2::new((j % width) as i32, (j / width) as i32);
@@ -294,6 +296,25 @@ pub(super) fn reserve(
                 && lot.source(xy, &t.source)
         }) {
             continue;
+        }
+        if matches!(lot, Lot::FarmBridge) {
+            // A complete plank drawing alone cannot prove the water on a
+            // cropped edge. Look up and down the ditch past both fascias.
+            let row = i / grid.width;
+            let column = i % grid.width;
+            let same_map = |t: &VisualTile| frame.scenery_map_at(t.column, t.row) == FARM;
+            if row > 1 && row + depth + 2 < grid.height
+                && [row - 2, row + depth + 2].into_iter().all(|y| {
+                    (6..10).all(|x| {
+                        let t = cells[y * grid.width + column + x];
+                        same_map(t) && crate::cave_water::standing_water_source(&t.source)
+                    })
+                })
+            {
+                plot.water = cells.iter().position(|t| {
+                    same_map(t) && crate::cave_water::live_outdoor_water(t, FARM)
+                });
+            }
         }
         for index in plot.indices(grid.width) {
             reserved[index] = true;
@@ -431,9 +452,14 @@ pub(super) fn append(
                 }
             }
         }
-        for i in plot.indices(grid.width) {
+        for (j, i) in plot.indices(grid.width).enumerate() {
             claimed[i] = true;
-            mesh.authored_cells[i] = Some(plot.lot.label());
+            let owner = if plot.water.is_some() && (4..12).contains(&(j % width)) {
+                FARM_CHANNEL
+            } else {
+                plot.lot.label()
+            };
+            mesh.authored_cells[i] = Some(owner);
         }
     }
 }
@@ -474,6 +500,9 @@ pub(super) fn finish_decks(
                 out, west, north, grid.tile_width.min(grid.tile_height), snow,
             );
             super::public_piers::fit_deck(mesh, grid, first, plot.index, [width, depth], true);
+            if let Some(donor) = plot.water {
+                super::minnesota_route_art::farm_channel(mesh, grid, plot.index, donor);
+            }
             continue;
         };
         if span.map == VALLEY {

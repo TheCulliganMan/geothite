@@ -13,7 +13,7 @@ mod park_hedge_model;
 mod farm_props;
 #[path = "prairie_crossing.rs"]
 mod prairie_crossing;
-pub(super) use prairie_crossing::{crossing_source, timber_crossing};
+pub(super) use prairie_crossing::{crossing_source, farm_channel, timber_crossing};
 #[path = "field_rows.rs"]
 mod field_rows;
 #[path = "park_balustrade.rs"]

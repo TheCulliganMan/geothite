@@ -6,12 +6,97 @@ use crystal_core::northstar::trestles;
 use crystal_render_api::VisualTileSource;
 
 use super::{SurfaceMeshData, boxy, curved_tube, paint, tint};
+use crate::mesh::{GridGeometry, TerrainMeshData, append_quad_colors, outdoor_water};
+use crate::profile::CellShape;
 
 pub(in crate::mesh) fn crossing_source(x: i32, y: i32, s: &VisualTileSource) -> bool {
     matches!(s.tileset_id.as_ref(), "mn_prairie_kanto" | "kanto")
         && s.subtile_column == x.rem_euclid(4) as u8
         && s.subtile_row == y.rem_euclid(4) as u8
         && trestles::farm_crossing(x, y, s.metatile_id, s.tile_index)
+}
+
+/// Continue the live farm water beneath the planks after the two landings
+/// and the water have settled. The beam ends sit on oak piles and the
+/// two banks turn the corner into the space below the span.
+pub(in crate::mesh) fn farm_channel(
+    mesh: &mut TerrainMeshData,
+    grid: &GridGeometry,
+    root: usize,
+    donor: usize,
+) {
+    let (x, z) = (root % grid.width, root / grid.width);
+    let (west, _, north, _) = grid.bounds(x, z);
+    let (u, v) = (grid.tile_width, grid.tile_height);
+    let base = |i: usize| {
+        let h = mesh.footing_heights[i];
+        if h <= 0. {
+            outdoor_water::level(v)
+        } else {
+            h + CellShape::Water.surface_height(v)
+        }
+    };
+    let a = base(root + 8 - 2 * grid.width);
+    let b = base(root + 8 + 14 * grid.width);
+    let cross = |offset: f32| north + offset * v;
+    let along = |offset: f32| west + offset * u;
+    let level = |t: f32| a + (b - a) * t;
+    let (l, r, top, bottom) = grid.uv(donor % grid.width, donor / grid.width);
+    let run = 12. * v;
+    let normal = Vec3::new(0., run, a - b).normalize();
+    // Use the neighboring animated sample for phase. The wave field and
+    // the shade of the bridge are evaluated in world space.
+    for k in 0..4 {
+        let near = k as f32 / 4.;
+        let far = near + 0.25;
+        let bank = |t: f32| [along(4.), level(t), cross(t * 12.)];
+        let opposite = |t: f32| [along(12.), level(t), cross(t * 12.)];
+        let shade = |t: f32| {
+            let light = 1. - 0.54 * (1. - (2. * t - 1.).abs());
+            [light, light, light, 1.]
+        };
+        append_quad_colors(
+            &mut mesh.textured,
+            [bank(near), bank(far), opposite(far), opposite(near)],
+            normal.to_array(),
+            [[l, top], [l, bottom], [r, bottom], [r, top]],
+            [shade(near), shade(far), shade(far), shade(near)],
+        );
+    }
+    let deck = |column: usize| {
+        let i = root + column + 6 * grid.width;
+        (mesh.footing_heights[i] + mesh.footing_heights[i - grid.width]) * 0.5
+    };
+    for (left, right, axis) in [(3., 4.03, 5.5), (11.97, 13., 10.5)] {
+        let beam = deck(axis as usize) - v * 0.18;
+        let foot = a.min(b) - v * 0.15;
+        if beam <= foot {
+            continue;
+        }
+        // Water-darkened planks retain the soil behind the posts.
+        for tier in 0..4 {
+            let low = foot + (beam - foot) * (tier as f32 * 0.25);
+            let high = low + (beam - foot) * 0.25;
+            let wood = tint([0.244, 0.101, 0.048, 1.], 0.44 + tier as f32 * 0.12);
+            let inset = if tier % 2 == 0 { 0.035 } else { 0. };
+            boxy(&mut mesh.solid, [
+                along(left + inset), along(right - inset), low, high, north, cross(12.),
+            ], wood);
+        }
+        for d in [1., 11.] {
+            let water = level(d / 12.);
+            let post = |width: f32, y0: f32, y1: f32| [
+                along(axis - width), along(axis + width), y0, y1, cross(d - width), cross(d + width),
+            ];
+            boxy(&mut mesh.solid, post(0.235, foot, beam), [0.19, 0.069, 0.029, 1.]);
+            if beam > water + v * 0.32 {
+                boxy(
+                    &mut mesh.solid, post(0.27, water + 0.12 * v, water + 0.24 * v),
+                    [0.065, 0.057, 0.048, 1.],
+                );
+            }
+        }
+    }
 }
 
 pub(in crate::mesh) fn timber_crossing(
