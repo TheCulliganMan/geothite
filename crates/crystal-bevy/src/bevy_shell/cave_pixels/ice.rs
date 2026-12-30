@@ -1,4 +1,4 @@
-//! Voyageurs. The dry benches carry short, horizontal flecks. Reflected
+//! Voyageurs and Superior. Dry benches carry short horizontal flecks. Reflected
 //! light on the two glides runs diagonally across the movement squares.
 
 use super::super::minnesota_field_ink::stone_steps;
@@ -23,6 +23,24 @@ const LOWER: Palette = Palette {
         0x187997, 0x2caaa9, 0x44c0b7, 0x5dd4c4, 0x78e4cc, 0xa0f6d9, 0xdbfff1,
     ],
     rock: [0x131b37, 0x2a3e70, 0x476cb0, 0x72b9d1, 0xc5f7f2],
+};
+
+// Superior has narrow dry aisles between separate sheets of lake ice.
+// Ground the lower room in bluer shale so the exit stays warm by contrast.
+const SUPERIOR_MOUTH: Palette = Palette {
+    snow: [0x406376, 0x608697, 0x8caeb7, 0x96b6bf, 0xbad6d6],
+    ice: [
+        0x1b596f, 0x247f98, 0x359cb4, 0x4eb6c7, 0x70d2dc, 0x94e4e7, 0xd0f9fa,
+    ],
+    rock: [0x132f3f, 0x25485b, 0x34687c, 0x69aec0, 0xc3ece4],
+};
+
+const SUPERIOR_DEEP: Palette = Palette {
+    snow: [0x344c6e, 0x4b6984, 0x6688a0, 0x7494ac, 0xa6bbc8],
+    ice: [
+        0x103b61, 0x18697c, 0x26899d, 0x38a5b3, 0x51c5c8, 0x82e0d6, 0xc5f6eb,
+    ],
+    rock: [0x142139, 0x223e5c, 0x406d8d, 0x5b97ad, 0xa0dad5],
 };
 
 fn snow(p: &Palette, x: i32, y: i32) -> u32 {
@@ -192,6 +210,8 @@ pub(super) fn pixel(
     let p = match map {
         "MnVoyageursIce1F" => &UPPER,
         "MnVoyageursIceB1F" => &LOWER,
+        "MnSuperiorIceCave1F" => &SUPERIOR_MOUTH,
+        "MnSuperiorIceCaveB1F" => &SUPERIOR_DEEP,
         _ => return None,
     };
     let color = match (block, tile) {
