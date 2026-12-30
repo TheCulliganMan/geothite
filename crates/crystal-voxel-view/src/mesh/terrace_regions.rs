@@ -128,7 +128,7 @@ fn build(
     let mut levels = vec![[0.; 4]; w * h];
     let mut owners = vec![usize::MAX; w * h];
     let mut wet = vec![false; w * h];
-    let mut native_outdoor_cells = vec![false; w * h];
+    let mut join_water = vec![false; w * h];
     let mut dry_contacts = vec![false; w * h];
     let mut barriers = Vec::new();
     let mut river = vec![false; w * h];
@@ -141,6 +141,7 @@ fn build(
             .cells
             .iter()
             .all(|(_, s, _)| matches!(s.tileset_id.as_ref(), "kanto" | "johto" | "johto_modern"));
+        let regional_outdoor = crate::minnesota::outdoors(&r.map);
         let origin = if native_outdoor {
             r.cells
                 .iter()
@@ -189,12 +190,11 @@ fn build(
                 continue;
             }
             owners[i] = owner;
-            native_outdoor_cells[i] = native_outdoor;
             // A single regional facade or rail stamp makes a whole sheet
             // mixed. The adjacent ordinary trail and grove glyphs still
             // need one common edge when the next town uses a native sheet.
             dry_contacts[i] = native_outdoor
-                || (crate::minnesota::outdoors(&r.map)
+                || (regional_outdoor
                     && matches!(s.tileset_id.as_ref(), "johto" | "johto_modern" | "kanto")
                     && matches!(
                         shape_for_source(s),
@@ -213,6 +213,10 @@ fn build(
             wet[i] = terraces::water_owns_height(s)
                 || barrier
                 || elevated_piers::water_under_deck(&r.map, s, None);
+            // A custom trail or bridge drawing elsewhere on the sheet must
+            // not split a pond at a chunk boundary (Birch Island's east cove).
+            // Only follow cells with actual water or underwater supports.
+            join_water[i] = wet[i] && (native_outdoor || regional_outdoor);
             river[i] = datum
                 .as_ref()
                 .is_some_and(|d| d.open_water_at(*p - origin).is_some());
@@ -232,7 +236,7 @@ fn build(
     // Preserve separately authored waterfall pools and enclosed mineral ponds.
     let mut visited = vec![false; w * h];
     for start in 0..w * h {
-        if !wet[start] || !native_outdoor_cells[start] || visited[start] {
+        if !join_water[start] || visited[start] {
             continue;
         }
         let mut body = vec![start];
@@ -248,7 +252,7 @@ fn build(
                     waterfall |= shape_for_source(s) == CellShape::Waterfall;
                 }
                 if let Some(j) = index(p) {
-                    if wet[j] && native_outdoor_cells[j] && !visited[j] {
+                    if join_water[j] && !visited[j] {
                         visited[j] = true;
                         body.push(j);
                     }
