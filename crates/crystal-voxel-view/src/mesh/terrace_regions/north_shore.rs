@@ -301,6 +301,20 @@ impl River {
             distance += (bank - distance) * turn;
         }
         let start = self.drops[0].lip as f32;
+        // On the dry flanks of the five inland springs, broaden a rib in
+        // one direction and cut a cove on its lee side. Let the rock fall
+        // away sooner behind an outside corner. The water, the entire lip
+        // and the trail running down beside the fall keep their grades.
+        let head = self.approach[1] as f32;
+        if self.bank == Bank::Gorge && distance > 0. && z < start {
+            let along = z + 0.38 * x;
+            let rib = meadow_noise(x * 0.083 + 12., along * 0.16);
+            let cleft = meadow_noise(x * 0.178, along * 0.21 + 31.);
+            let end = ease(0., 5., head - z);
+            let falloff = ease(0., 3.7, start - z);
+            let variation = (0.93 * rib + 0.43 * cleft + 0.49 * end).clamp(-0.44, 0.76);
+            distance *= 1. + variation * falloff;
+        }
         let high: f32 = self.drops.iter().map(|d| d.height).sum();
         let trail = high * 0.47 * (1. - ease(start - 5., self.end() as f32, z));
         // A high, straight turf seam along the chute leaves a pronounced
@@ -425,6 +439,7 @@ pub(in crate::mesh) struct Headwater {
     pub row: i32,
     pub to_lip: i32,
     pub spur: f32,
+    pub spill_distance: f32,
     banks: [i32; 2],
 }
 
@@ -468,10 +483,18 @@ pub(in crate::mesh) fn headwater(map: &str, wet: IVec2) -> Option<Headwater> {
             };
             let row = wet.y - head;
             let offset = Vec2::new(wet.x as f32 + 0.5 - peak, row as f32 * 1.21);
+            let spill_distance = match (river.bank, drop.channels) {
+                (Bank::Gorge, &[[a, b]]) => {
+                    let x = wet.x as f32 + 0.5;
+                    (x - x.clamp(a as f32, b as f32)).abs()
+                }
+                _ => 0.,
+            };
             return Some(Headwater {
                 row,
                 to_lip: drop.lip - wet.y,
                 spur: rise * (1. - ease(0., reach, offset.length())),
+                spill_distance,
                 banks: [wet.x - left, right - 1 - wet.x],
             });
         }

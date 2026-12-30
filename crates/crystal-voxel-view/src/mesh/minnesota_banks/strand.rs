@@ -292,6 +292,22 @@ fn spring_head(
     };
     let first = mesh.positions.len();
     lake_margin::spring(mesh, edge, cell, round, snow);
+    if spring.to_lip == 1 && edge.out.z < 0. && spring.spill_distance > 0. {
+        // The south edge has bare bedrock and no gravel. Keep the crest
+        // of the waterfall wide open. Outside it, let a broken shelf
+        // narrow the last corner of the pool, lowest next to the chute.
+        let end = ((spring.spill_distance - 0.5) * 0.39).clamp(0., 1.);
+        let wedge = (0.34 + 0.58 * fold + 0.43 * grain) * (0.30 + 0.70 * end);
+        let level = edge.lip + (edge.rise * 0.5).clamp(0., 0.39);
+        edge.stone(
+            mesh,
+            [0.39 - 0.77 * fold, 0.07 + 0.23 * end],
+            [0.47 + 0.53 * grain, 0.45 + 0.69 * wedge],
+            level + 0.18 + 0.41 * wedge,
+            fold,
+            [stone * 0.71, crown],
+        );
+    }
     if gravel {
         // The dry shoulder is one cell behind the water, tucked under
         // the mineral walk. Let tilted slabs cross that join in groups.
