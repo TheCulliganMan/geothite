@@ -27,24 +27,58 @@ fn kit() -> &'static pieces::Collection {
     })
 }
 
-fn section(span: Span, snow: bool, center: Vec3, unit: Vec3, out: &mut SurfaceMeshData) {
+fn trestle_kit() -> &'static pieces::Collection {
     static PARTS: OnceLock<pieces::Collection> = OnceLock::new();
-    let parts = PARTS.get_or_init(|| {
+    PARTS.get_or_init(|| {
         pieces::read(include_model!("models/northstar_furnishings/trestles.glb"), 104_000)
             .expect("the route trestles must contain complete deck and railing sections")
-    });
-    let (deck, drift) = match span.map {
-        UPPER => ("Valley", "ValleySnow"),
-        "MnR06C00R01" => ("Pine", "PineSnow"),
-        "MnR07C00R00" => ("Landing", "LandingSnow"),
-        "MnR07C00R01" => ("Channel", "ChannelSnow"),
-        "MnR09C00R00" => ("Mine", "MineSnow"),
-        "MnR20C01R00" => ("Border", "BorderSnow"),
+    })
+}
+
+fn add_section(
+    span: Span,
+    column: i32,
+    snow: bool,
+    center: Vec3,
+    unit: Vec3,
+    out: &mut SurfaceMeshData,
+) {
+    let parts = trestle_kit();
+    let mut place = |part: &str, drift: &str, x: f32, z: f32| {
+        let at = center + Vec3::new(x, 0., z) * unit;
+        housewares::place(out, &parts[part], at, unit, Quat::IDENTITY, false);
+        if snow {
+            housewares::place(out, &parts[drift], at, unit, Quat::IDENTITY, false);
+        }
+    };
+    let (deck, frost, post, cap) = match span.map {
+        UPPER => ("Valley", "ValleySnow", "ValleyEnd", "ValleyEndSnow"),
+        "MnR06C00R01" => ("Pine", "PineSnow", "PineEnd", "PineEndSnow"),
+        "MnR07C00R00" => ("Landing", "LandingSnow", "LandingEnd", "LandingEndSnow"),
+        "MnR07C00R01" => ("Channel", "ChannelSnow", "LandingEnd", "LandingEndSnow"),
+        "MnR09C00R00" => ("Mine", "MineSnow", "MineEnd", "MineEndSnow"),
+        "MnR20C01R00" => ("Border", "BorderSnow", "BorderEnd", "BorderEndSnow"),
         _ => unreachable!("a single-bay model is required for {}", span.map),
     };
-    housewares::place(out, &parts[deck], center, unit, Quat::IDENTITY, false);
-    if snow {
-        housewares::place(out, &parts[drift], center, unit, Quat::IDENTITY, false);
+    place(deck, frost, 0., 0.);
+    let half_depth = (span.depth * 4) as f32;
+    let rail = half_depth - 6.16;
+    // Only the two outermost bays have end posts. Derive them from the
+    // source address so clipping a view cannot add posts in midstream.
+    for (edge, side) in [(0, -1.), (span.sections - 1, 1.)] {
+        if column != span.corner[0] + edge * 4 {
+            continue;
+        }
+        if span.map == UPPER && edge == 0 {
+            place("Socket", "SocketSnow", -17.8, -rail);
+        } else {
+            place(post, cap, 15.2 * side, -rail);
+        }
+        if span.map == UPPER {
+            place("Turn", "TurnSnow", 17.9 * side, half_depth - 2.35);
+        } else {
+            place(post, cap, 15.2 * side, rail);
+        }
     }
 }
 
@@ -263,11 +297,17 @@ pub(super) fn append(
         let out = &mut mesh.solid;
         match plot.lot {
             Lot::Bridge(span) if span.map != VALLEY => {
-                section(span, snow, mid, unit, out);
+                add_section(span, plot.at.x, snow, mid, unit, out);
             }
             Lot::Bridge(_) => {
                 put(out, "TimberDeck", mid, Quat::IDENTITY);
+                // The arch already has stone pillars with lamps. The eastern
+                // bank guard meets the outside of the southeast pillar.
+                let pier = mid + Vec3::new(68.7, 0., 45.65) * unit;
+                let parts = trestle_kit();
+                housewares::place(out, &parts["Turn"], pier, unit, Quat::IDENTITY, false);
                 if snow {
+                    housewares::place(out, &parts["TurnSnow"], pier, unit, Quat::IDENTITY, false);
                     put(out, "TimberRime", mid, Quat::IDENTITY);
                 }
                 for side in [-1., 1.] {

@@ -4,13 +4,12 @@ Voyageurs and Minnesota Valley. One bay is one complete map column.
 The four walking courses of a narrow bay double to eight on a broad bay.
 Only the two outer courses on either side carry uprights or bracing.
 """
-from math import atan2, pi
 from pathlib import Path
 from random import Random
 import sys
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -155,6 +154,35 @@ def spar(b, ice, y, hue, label):
                    .457, p.zinc[5] if label == "Mine" else c.gold[4], 7)
 
 
+def shore_castings():
+    # A single foot bridges the diagonally adjacent blocked cells where the
+    # handrail turns south. Both rails enter the stonework under the coping.
+    b = Joinery("Turn", c)
+    ice = Joinery("TurnSnow", c)
+    for z, w, h, mat in ((-.86, 10.26, 3.68, p.lime[2]), (1.04, 9.88, 1.22, p.lime[5]),
+                         (5.61, 9.41, 8.38, p.lime[4]), (9.47, 9.66, 1.73, lake[2]),
+                         (10.55, 9.67, .72, c.gold[4]), (11.31, 10.32, 1.15, lake[3]),
+                         (12.19, 8.84, .92, lake[2])):
+        b.eased((0, 0, z), (w, w+.63, h), min(h*.31, .48), mat, n=1)
+    for sign in (-1, 1):
+        b.eased((0, sign*5.022, 5.512), (6.156, .416, 6.317), .182, lake[2], n=1)
+        star(b, (0, sign*5.326, 5.512), 2.334, c.gold)
+    caught_snow(ice, 0, 0, 12.68, 9.05, 9.73, .914)
+    b.finish()
+    ice.finish()
+
+    # The northwest rail tees into an existing post on the long bank.
+    b = Joinery("Socket", c)
+    ice = Joinery("SocketSnow", c)
+    for z, h, mat in ((3.5, 1.772, lake[2]), (8.41, 3.01, lake[3]),
+                      (9.55, .644, c.gold[4]), (10.171, .76, lake[4])):
+        b.eased((0, 0, z), (6.321, 2.69, h), .132, mat, n=1)
+    caught_snow(ice, 0, 0, 10.61, 6.33, 2.73, .67)
+    b.finish()
+    ice.finish()
+
+
+shore_castings()
 for index, (name, (extent, stain, timber)) in enumerate(decking.items()):
     panel = Joinery(name, c)
     snow = Joinery(name+"Snow", c)
@@ -169,12 +197,27 @@ for index, (name, (extent, stain, timber)) in enumerate(decking.items()):
     panel.finish()
     snow.finish()
 
+    # Supply the terminal posts separately. They sit only at landings,
+    # never at the join between neighboring sections of the same run.
+    if name != "Channel":
+        post = Joinery(name+"End", c)
+        frost = Joinery(name+"EndSnow", c)
+        pier(post, frost, stain, 0., name)
+        post.finish()
+        frost.finish()
+
 export(MODELS / "northstar_furnishings" / "trestles.glb")
 for part in parts.objects:
     label = part.name.removesuffix("Snow")
-    if label in decking:
-        part.location.x = (list(decking).index(label)-2.5)*47.
-        if part.name.endswith("Snow"):
-            part.hide_set(True)
+    base = label.removesuffix("End")
+    if base in decking:
+        part.location.x = (list(decking).index(base)-2.5)*47.
+        if label.endswith("End"):
+            part.location.y = -62.
+    else:
+        part.location.x = 145.
+        part.location.y = -16. if label == "Turn" else 16.
+    if part.name.endswith("Snow"):
+        part.hide_set(True)
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / "trestles.blend"), compress=True)
