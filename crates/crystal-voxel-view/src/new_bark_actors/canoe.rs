@@ -3,6 +3,7 @@
 mod contact;
 mod geometry;
 mod landing;
+mod shore;
 
 pub(super) use landing::Bank;
 #[cfg(feature = "people-review")]
@@ -124,6 +125,7 @@ impl BoatMeshes {
             hull,
             paddle,
             glide: None,
+            clearance: Vec2::ZERO,
             paint: MountPaint::new(self.paint.clone()),
             cycle: Cycle::default(),
             departure: None,
@@ -135,6 +137,7 @@ pub(super) struct Boat {
     hull: Entity,
     paddle: Entity,
     glide: Option<Vec2>,
+    clearance: Vec2,
     paint: MountPaint,
     cycle: Cycle,
     departure: Option<Box<Bank>>,

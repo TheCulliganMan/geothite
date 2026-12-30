@@ -133,9 +133,15 @@ impl Boat {
         height: f32,
         scale: f32,
         progress: f32,
-    ) -> Landing {
-        let departure = self.departure.as_ref().expect("a landing starts at the bank");
-        departure.sample(motion, height, scale, progress)
+    ) -> (Landing, Vec3) {
+        let mut departure = *self.departure.as_deref().expect("a landing starts at the bank");
+        // Begin at the actual seat, then transfer the root to the path
+        // as the boots take the weight. Subtract that shift in the
+        // rider's frame so the hull stays put under the stepping leg.
+        let seat = self.offset() * (1. - ease(progress / 0.83));
+        departure.origin -= seat;
+        let exit = departure.sample(motion, height, scale, progress);
+        (exit, Vec3::new(seat.x, 0., -seat.y))
     }
 
     pub(crate) fn show_landing(

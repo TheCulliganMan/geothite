@@ -8,6 +8,9 @@ use crate::mesh::SurfaceMeshData;
 
 pub(super) use hull::hull;
 
+pub(super) const HALF_LENGTH: f32 = 1.136;
+pub(super) const HALF_BEAM: f32 = 0.347;
+
 type Paint = [f32; 4];
 
 const RUBY: Paint = [0.77, 0.029, 0.023, 1.];

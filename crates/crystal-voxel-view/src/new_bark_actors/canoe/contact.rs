@@ -16,7 +16,9 @@ impl Boat {
         }
         let elapsed = 14. * dt;
         let gain = -(-elapsed).exp_m1();
-        let offset = self.offset() * (1. - gain) - travel * (gain / elapsed);
+        // Follow only the published travel. The shore adjustment belongs
+        // to the current pose and must never accumulate into the glide.
+        let offset = self.glide.unwrap_or_default() * (1. - gain) - travel * (gain / elapsed);
         self.glide = Some(if offset.length_squared() < (scale * 0.0005).powi(2) {
             Vec2::ZERO
         } else {
@@ -26,7 +28,7 @@ impl Boat {
 
     /// Offset in the same Y-up pixels as the published actor foot.
     pub(in crate::new_bark_actors) fn offset(&self) -> Vec2 {
-        self.glide.unwrap_or_default()
+        self.glide.unwrap_or_default() + self.clearance
     }
 }
 
@@ -49,7 +51,8 @@ impl ModeledActors {
             return None;
         }
         let rider = self.instances.get(&VisualActorId::Player)?;
-        let offset = rider.canoe.as_ref()?.glide?;
+        let boat = rider.canoe.as_ref()?;
+        let offset = boat.glide? + boat.clearance;
         let stroke = rider.person.canoe?;
         let actor = frame
             .actors

@@ -3015,6 +3015,7 @@ pub(crate) fn sync(
                 let changed_cast = person.cast != cast;
                 person.cast = cast;
                 let crossing = person.water_transfer();
+                let mut landing = Vec3::ZERO;
                 if let Some(boat) = instance.canoe.as_mut() {
                     if let Some(t) = crossing.filter(|_| !paddling && !bicycle) {
                         if let Some(stroke) = person.canoe {
@@ -3025,7 +3026,8 @@ pub(crate) fn sync(
                             let bank = canoe::Bank::new(&previous, level, stroke);
                             boat.leave(bank);
                         }
-                        let exit = boat.landing(&instance.motion, height + 0.04, scale, t);
+                        let (exit, shift) = boat.landing(&instance.motion, height + 0.04, scale, t);
+                        landing = shift;
                         person.stow_paddle(exit.paddle_motion);
                         boat.show_landing(exit, person.model_scale, &mut commands, &mut materials);
                     } else if !paddling || boat.leaving() {
@@ -3093,15 +3095,14 @@ pub(crate) fn sync(
                     );
                     next.scale.x *= crate::npc_appearance::look(kind).width;
                     if let Some(stroke) = person.canoe {
-                        if let Some(boat) = &instance.canoe {
-                            let offset = boat.offset();
-                            next.translation += Vec3::new(offset.x, 0., -offset.y);
+                        if let Some(boat) = &mut instance.canoe {
+                            next.translation += boat.berth(&frame, &instance.motion, scale, crossing);
                         }
                         stroke.float_rider(&mut next, scale);
                     } else if let Some(ride) = person.bicycle {
                         ride.align(&mut next, scale * person.bike_scale, grade);
                     }
-                    next.translation += person.sitting.offset * person.sitting.eased_weight();
+                    next.translation += landing + person.sitting.offset * person.sitting.eased_weight();
                     if let Some(yaw) = person.sitting.yaw {
                         next.rotation = next
                             .rotation
@@ -3332,7 +3333,11 @@ pub(crate) fn sync(
                     &mut commands,
                 );
                 let canoe = boat_meshes.map(|parts| {
-                    parts.spawn(&mut commands, entity, person.model_scale, cast.is_some(), None)
+                    let mut boat =
+                        parts.spawn(&mut commands, entity, person.model_scale, cast.is_some(), None);
+                    root.translation += boat.berth(&frame, &motion, scale, None);
+                    commands.entity(entity).insert(root);
+                    boat
                 });
                 person.surfing = riding;
                 person.surf_half_width = surf_seat.map_or(0.25, |(seat, mount_scale)| {

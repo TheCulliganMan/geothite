@@ -3,12 +3,13 @@
 
 use bevy::prelude::Vec3;
 
-use super::{ASH, BRASS, CEDAR, CREAM, INK, OXBLOOD, Paint, RUBY, WALNUT, quad, triangle};
+use super::{
+    ASH, BRASS, CEDAR, CREAM, HALF_BEAM, HALF_LENGTH, INK, OXBLOOD, Paint, RUBY, WALNUT, quad, triangle,
+};
 use crate::bicycle::{self, PaddleStroke};
 use crate::mesh::SurfaceMeshData;
 
 const STATIONS: i32 = 24;
-const HALF_LENGTH: f32 = 1.136;
 const RAIL: usize = 12;
 const INWALE: usize = 13;
 const LINING: usize = 16;
@@ -23,7 +24,7 @@ const HALF_SECTION: [Paint; 21] = [
 type Section = [Vec3; HALF_SECTION.len() + 1];
 
 fn section(t: f32, side: f32) -> Section {
-    let beam = side * (0.347 - 0.252 * t * t - 0.084 * t.powi(4));
+    let beam = side * (HALF_BEAM - 0.252 * t * t - 0.084 * t.powi(4));
     let rise = 0.035 * t * t + 0.138 * t.powi(8);
     let z = t * HALF_LENGTH;
     let end = t.powi(5);
