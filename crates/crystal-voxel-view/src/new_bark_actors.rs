@@ -2898,6 +2898,13 @@ pub(crate) fn sync(
             if !bicycle {
                 person.bicycle = None;
             }
+            let stride_height = if bicycle {
+                person.bike_scale
+            } else if riding {
+                1.0
+            } else {
+                person_height(kind) / crate::human_locomotion::REFERENCE_HEIGHT
+            };
             let travel = if bicycle {
                 let ride = person.begin_ride();
                 let progress = hop_step.filter(|_| expressive_turns).map(|(p, _)| p);
@@ -2918,14 +2925,7 @@ pub(crate) fn sync(
             instance.motion.advance_with_stride(
                 world_foot,
                 actor.facing,
-                scale
-                    * if bicycle {
-                        person.bike_scale
-                    } else if riding {
-                        1.0
-                    } else {
-                        person_height(kind) / crate::human_locomotion::REFERENCE_HEIGHT
-                    },
+                scale * stride_height,
                 time.delta_secs(),
                 if bicycle || riding {
                     1.0
