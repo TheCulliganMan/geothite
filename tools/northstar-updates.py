@@ -15,6 +15,9 @@ from desktop import replace_outputs, sha256
 
 PUBLIC = bytes.fromhex("930d10b22be07279833860323829f49ff79bd8100b18cc21f09197263a710ff7")
 PACK = "core-modular.crystalpack"
+UPDATE_FILE_LIMIT = 1 << 30
+# Older installed clients download the launcher when the game exceeds this size.
+LEGACY_LAUNCHER_THRESHOLD = 512 << 20
 # The raw archive selects the desktop save slot. Only promote a release after
 # checking the exact previous and new packs with the runtime migration test.
 PLAN = json.loads(Path(__file__).with_name("northstar-release.json").read_text())
@@ -147,7 +150,7 @@ def stage_release(source, destination, staging, version, platforms=FILES):
         hashes = []
         for name in names:
             file = root / name
-            if not file.is_file() or file.is_symlink() or not 0 < file.stat().st_size <= 512 << 20:
+            if not file.is_file() or file.is_symlink() or not 0 < file.stat().st_size <= UPDATE_FILE_LIMIT:
                 raise ValueError(f"Invalid release input: {name}")
             digest = sha256(file)
             if digest not in blobs:

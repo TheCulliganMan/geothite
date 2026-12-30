@@ -187,7 +187,7 @@ export async function loadWasm(init, url, label, report, { idleMs = 0, digest } 
   // battle meshes. Keep the smaller bound for the classic client and audio.
   const largeRenderer = /^[a-f0-9]{64}$/.test(digest) &&
     /^\.\/crystal-bevy-(?:voxel|webgpu)-[a-f0-9]{64}\.wasm$/.test(url);
-  const maxBytes = largeRenderer ? 512 * 1024 * 1024 : undefined;
+  const maxBytes = largeRenderer ? 1024 ** 3 : undefined;
   const entry = await gameCache(url, digest, maxBytes);
   if (entry?.bytes) {
     const loaded = entry.bytes.length;

@@ -119,7 +119,7 @@ def build_linux(out, pack, version, work):
             raise ValueError(f"Linux installer changed {name}")
     (out / "geothite.png").unlink()
     (out / "LICENSE").unlink()
-    if (out / "Northstar").stat().st_size > 512 << 20:
+    if (out / "Northstar").stat().st_size > updates.LEGACY_LAUNCHER_THRESHOLD:
         create_launcher(out, "linux", version, work)
 
 

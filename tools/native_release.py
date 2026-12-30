@@ -323,7 +323,7 @@ def package_windows(source, executable, version):
     subprocess.run([compiler, "/V2", f"/DVERSION={version}", script], cwd=source, check=True)
     # Use a short temporary profile for the legacy NSIS path length limit.
     with tempfile.TemporaryDirectory() as temp:
-        if game.stat().st_size > 512 << 20:
+        if game.stat().st_size > updates.LEGACY_LAUNCHER_THRESHOLD:
             create_launcher(source, "windows", version, Path(temp))
         else:
             subprocess.run([game, "--check-installation"], env=dict(os.environ, LOCALAPPDATA=temp),

@@ -77,7 +77,7 @@ def stage(live, root):
             target = feeds / blob
             if not target.exists() and (platform not in job["platforms"] or blob == plan["raw"]):
                 os.link(origin / "updates" / blob, target)
-            require(target.stat().st_size <= 512 << 20 and sha256(target) == blob, f"Bad update blob {blob}")
+            require(0 < target.stat().st_size <= updates.UPDATE_FILE_LIMIT and sha256(target) == blob, f"Bad update blob {blob}")
             expected.add(blob)
     require({p.name for p in feeds.iterdir()} == expected, "Unexpected update file")
     require({p.name for p in downloads.iterdir()} == {*updates.INSTALLERS.values(), "updates", sums.name},

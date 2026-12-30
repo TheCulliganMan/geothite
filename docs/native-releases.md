@@ -94,9 +94,10 @@ Mac candidate on a Mac before publishing it.
 
 The Linux job uses the same `cargo desktop` target features and packages
 the game as a user-local self-extractor. The installer checks the release
-number and the 2D and 3D markers before installing. For executables over
-the client's 512 MiB per-file limit, the signed feed includes a small
-launcher that checks the installer and game hashes before executing it.
+number and the 2D and 3D markers before installing. Desktop updates accept
+files up to 1 GiB each. For compatibility with older clients that accept
+only 512 MiB, the signed Windows and Linux feeds use a small launcher for
+larger games. It verifies the installer and game hashes before launch.
 
 ## Sign and stage
 
