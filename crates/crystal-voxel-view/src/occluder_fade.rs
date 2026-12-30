@@ -154,9 +154,8 @@ fn set_residual(groups: &mut [PreparedGroup], opacity: f32) {
         }
     }
 }
-/// Outdoor buildings use smooth depth-tested reveals. Minnesota keeps the
-/// lower foreground visible beneath the player's projected feet. Room camera
-/// walls keep their separate fully open cutaway policy.
+/// Outdoor buildings fade down to their independent paved foundations.
+/// Room camera walls keep their separate fully open cutaway policy.
 pub(super) fn use_building_reveal(groups: &mut [PreparedGroup], ranges: &[Range<usize>]) {
     // Retain a smooth silhouette instead of speckling the street with the
     // building's opaque source pigments. Depth rejection keeps hidden layers

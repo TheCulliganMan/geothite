@@ -8,6 +8,41 @@ use crystal_render_api::mankato::GEODE_CENTER;
 use super::compass::Cell;
 use super::{SurfaceMeshData, append_quad_colors};
 
+// Split each source cell only at its two outer bevels. The joints
+// line up with the 16-pixel flags in the classic court, stopping at
+// the unbroken square that holds the star.
+fn limestone(
+    out: &mut SurfaceMeshData,
+    [w, e, n, s]: [f32; 4],
+    [x, z]: [i32; 2],
+    ivory: Vec3,
+    joint: Vec3,
+) {
+    let step = |axis: i32| {
+        if axis.rem_euclid(2) == 0 {
+            ([0., 0.90, 1.], 2)
+        } else {
+            ([0., 0.10, 1.], 0)
+        }
+    };
+    let (u, edge_u) = step(x);
+    let (v, edge_v) = step(z);
+    let slab = (x + 1).div_euclid(2) * 3 + (z + 1).div_euclid(2) * 5;
+    let stone = ivory * (0.912 + slab.rem_euclid(7) as f32 * 0.012);
+    let color = |i: usize, j: usize| {
+        let c = if i == edge_u || j == edge_v { joint } else { stone };
+        c.extend(1.).to_array()
+    };
+    for j in 0..2 {
+        for i in 0..2 {
+            let corners = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]];
+            let vertices = corners.map(|[a, b]| [w + (e - w) * u[a], 0., n + (s - n) * v[b]]);
+            let colors = corners.map(|[a, b]| color(a, b));
+            append_quad_colors(out, vertices, [0., 1., 0.], [[0.; 2]; 4], colors);
+        }
+    }
+}
+
 pub(in crate::mesh) fn append(
     out: &mut SurfaceMeshData,
     bounds: [f32; 4],
@@ -21,15 +56,7 @@ pub(in crate::mesh) fn append(
     let ivory = Vec3::new(0.941, 0.798, 0.541).lerp(Vec3::new(0.805, 0.883, 0.944), frost);
     let joint = Vec3::new(0.514, 0.389, 0.269).lerp(Vec3::new(0.476, 0.598, 0.695), frost);
     if !(-3..3).contains(&dx) || !(-3..3).contains(&dz) {
-        let [w, e, n, s] = bounds;
-        let positions = [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]];
-        let tint = 0.912 + ((x.div_euclid(2) * 3 + z.div_euclid(2) * 5).rem_euclid(7) as f32) * 0.012;
-        let colors = [[dx, dz], [dx, dz + 1], [dx + 1, dz + 1], [dx + 1, dz]].map(|[u, v]| {
-            let edge = u.rem_euclid(2) != 0 || v.rem_euclid(2) != 0;
-            let shade = if edge { 0.18 } else { 0. };
-            (ivory * tint).lerp(joint, shade).extend(1.).to_array()
-        });
-        append_quad_colors(out, positions, [0., 1., 0.], [[0.; 2]; 4], colors);
+        limestone(out, bounds, [dx, dz], ivory, joint);
         return;
     }
 

@@ -60,6 +60,17 @@ impl Foundation {
                 // and continue the street's running bond across the bed.
                 let court = width >= 12 && depth >= 12 && inside > 0;
                 let stone = self.stone.or_else(|| {
+                    // The smaller storefronts have room for one border
+                    // around the flagstones. Leave planted lots as turf.
+                    if !court && width >= 8 && depth >= 8 && inside > 0
+                        && self.material != GroundMaterial::Lawn
+                    {
+                        return Some(if inside == 1 {
+                            [0.37, 0.32, 0.26]
+                        } else {
+                            [0.52, 0.48, 0.41]
+                        });
+                    }
                     court.then_some(match inside {
                         1 => [0.28, 0.40, 0.41],
                         2 => [0.68, 0.52, 0.31],

@@ -2,7 +2,7 @@
 //! Each drawing uses three stone inks. The fourth belongs to the ground
 //! that shows through the rounded corners of the silhouette.
 
-use super::{Art, BattleTransitionTile, Color, Kind, Region, Role, cliff_palette, landscape, tint};
+use super::{Art, BattleTransitionTile, Color, Kind, Region, cliff_palette, landscape, tint};
 
 pub(super) const DRAWING: [u8; 16] = [
     0x2b, 0x2c, 0x2c, 0x2d, 0x3b, 0x3c, 0x3c, 0x3d,
@@ -10,26 +10,26 @@ pub(super) const DRAWING: [u8; 16] = [
 ];
 
 const MASS: [&[u8; 24]; 21] = [
-    b".........3333333........",
-    b".......33111111133......",
-    b"......31111111111233....",
-    b"....3311111111111223....",
-    b"...311111211111222223...",
-    b"..3111111111122222223...",
-    b".311111111222221222223..",
-    b".311111222222222222223..",
-    b".311222222222222222323..",
-    b"31222222221222222233223.",
-    b"31222122222222222332223.",
-    b"32222222222222233322223.",
-    b"312222222222333222222223",
-    b"312222223333222222222233",
-    b".32223332222222222222333",
-    b".3322222122222222223333.",
-    b".3222222222223222333333.",
-    b"..32222222223333333333..",
-    b"..3322222233333333333...",
-    b"....333233333333333.....",
+    b".........333333.........",
+    b".......33111111333......",
+    b"......3111111111223.....",
+    b"....3311111211112223....",
+    b"...31111211111232223....",
+    b"..3111111111223222223...",
+    b".311111111122232222223..",
+    b".311111122222232122223..",
+    b".311222222122223222223..",
+    b"31222212222222332222323.",
+    b"31222222222233222233223.",
+    b"32222122223322112322223.",
+    b"312222233322222232222223",
+    b"312223322222223322222233",
+    b".32222222222133222222333",
+    b".3322212222333222223333.",
+    b".3222222223222233333333.",
+    b"..32222223323333333333..",
+    b"..3322222333333333333...",
+    b"....333333333333333.....",
     b".......33333333.........",
 ];
 
@@ -72,20 +72,28 @@ fn rock<const WIDTH: usize>(art: &[&[u8; WIDTH]], u: i32, v: i32) -> Option<u8> 
 }
 
 fn footing(art: &Art<'_>, x: i32, y: i32) -> Color {
-    let ground = |u, v| match art.kind_at(u, v) {
-        Kind::Trail => Some(art.base_path),
-        Kind::Lawn | Kind::Grass => Some(art.base_lawn),
-        Kind::CliffTop => Some(art.light.illuminate(cliff_palette(art.region, art.snow, false))[0]),
-        _ if art.block(u, v).is_some_and(|b| art.role(b, u, v) == Role::Water) => {
-            let grey = art.light.illuminate(cliff_palette(art.region, art.snow, true))[1];
-            Some(tint(art.base_path, grey, 11))
+    // One stone can touch open water on two sides. Continue its dry
+    // ground through the entire drawing so no corner inherits lake sand.
+    let x = x - x.rem_euclid(4);
+    let y = y - y.rem_euclid(4);
+    let mut path = 0;
+    let mut turf = 0;
+    let mut stone = 0;
+    for (u, v) in [(x - 1, y + 1), (x + 1, y - 1), (x + 4, y + 2), (x + 2, y + 4)] {
+        match art.kind_at(u, v) {
+            Kind::Trail => path += 1,
+            Kind::Grass | Kind::Lawn => turf += 1,
+            Kind::CliffTop => stone += 1,
+            _ => {}
         }
-        _ => None,
-    };
-    let (col, row) = (x.rem_euclid(4), y.rem_euclid(4));
-    let dx = if col < 2 { -1 - col } else { 4 - col };
-    let dy = if row < 2 { -1 - row } else { 4 - row };
-    ground(x + dx, y).or_else(|| ground(x, y + dy)).unwrap_or(art.base_lawn)
+    }
+    if stone > turf && stone >= path {
+        art.light.illuminate(cliff_palette(art.region, art.snow, false))[0]
+    } else if path > turf {
+        art.base_path
+    } else {
+        art.base_lawn
+    }
 }
 
 pub(super) fn paint(art: &Art<'_>, x: i32, y: i32, tile: &mut BattleTransitionTile) {
@@ -93,7 +101,7 @@ pub(super) fn paint(art: &Art<'_>, x: i32, y: i32, tile: &mut BattleTransitionTi
     let inks = if art.snow {
         [[227, 240, 247], [144, 169, 188], [72, 94, 116], shade]
     } else if art.region == Region::Boreal {
-        [[214, 191, 161], [154, 128, 113], [86, 76, 78], shade]
+        [[212, 193, 168], [144, 132, 133], [70, 71, 81], shade]
     } else {
         [light, tint(light, mid, 11), shade, shade]
     };

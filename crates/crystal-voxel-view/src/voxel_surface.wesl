@@ -2823,30 +2823,13 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     // alpha keeps a zero capsule radius.
     if terrain.cutaway.fade.x > 0.0 {
         reveal_player(surface.world_position, in.position.xy, true, 2.0, false);
-        // A full translucent roof hides the path. Open it down to just
-        // below the shoes, retaining the real roof in the foreground.
-        // Project in capsule radii so the opening follows zoom and orbit.
-        // Linked panes, trim and walls use the same curved boundary.
-        let foot = terrain.cutaway.bottom_radius;
-        if terrain.sun_plane.z > 0.0 && foot.w > 0.0 {
-            let anchor = mesh_view_bindings::view.clip_from_world * vec4<f32>(foot.xyz, 1.0);
-            let clip = mesh_view_bindings::view.clip_from_world * surface.world_position;
-            if min(anchor.w, clip.w) > 0.0 {
-                let lens = vec2<f32>(mesh_view_bindings::view.clip_from_view[0][0],
-                    mesh_view_bindings::view.clip_from_view[1][1]);
-                let offset = (anchor.xy - clip.xy * anchor.w / clip.w) / (lens * foot.w);
-                let below = offset.y + 0.78 * smoothstep(1.0, 4.0, abs(offset.x));
-                let opening = smoothstep(0.0, 0.82, terrain.cutaway.fade.x);
-                // The stone bed under a shop is deliberately separate.
-                // Reveal that bed and the low entrance curb. Restoring
-                // the building by screen height alone exposes the inside
-                // of upper floors, especially behind the department store.
-                let rise = (surface.world_position.y - foot.y) / foot.w;
-                let curb = 1.0 - smoothstep(0.12, 0.32, rise);
-                let foreground = smoothstep(1.10, 2.55, below) * curb;
-                group_opacity = 1.0 - opening * (1.0 - foreground);
-                if group_opacity <= 0.001 { discard; }
-            }
+        // Outdoor shops have separately paved foundations. Their lowest
+        // stones include a closed bottom face which would cover that paving
+        // if we restored the shop below the player's shoes. Fade the whole
+        // obstruction together, including its glass, trim and underside.
+        if terrain.sun_plane.z > 0.0 && terrain.cutaway.bottom_radius.w > 0.0 {
+            group_opacity = 1.0 - smoothstep(0.0, 0.82, terrain.cutaway.fade.x);
+            if group_opacity <= 0.001 { discard; }
         }
     }
 }

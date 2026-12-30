@@ -179,7 +179,10 @@ impl<'a> Art<'a> {
         let forests = layout
             .chunks_exact(16)
             .enumerate()
-            .map(|(i, glyphs)| roles[i] == [Role::Wall; 4] && forest_recipe(bank, i as u16, glyphs))
+            .map(|(i, glyphs)| {
+                roles[i].contains(&Role::Understory)
+                    || roles[i] == [Role::Wall; 4] && forest_recipe(bank, i as u16, glyphs)
+            })
             .collect();
         // The untouched encounter blades and small plants keep their native
         // background pigment. Use that exact colour at the adjacent painted
@@ -274,10 +277,10 @@ impl<'a> Art<'a> {
     // A complete stand and the forest painter's neighbour lookup must
     // agree on each crown, including the middle rows of tall spruces.
     fn forest_square(&self, b: u16, x: i32, y: i32) -> bool {
-        self.forests.get(usize::from(b)) == Some(&true)
-            || (self.terrace_panels.get(usize::from(b)) == Some(&true)
-                && self.role(b, x, y) == Role::Wall
-                && matches!(self.glyph(x, y), Some(0x1e | 0x1f | 0x2e | 0x2f | 0x3e | 0x3f)))
+        self.role(b, x, y) == Role::Wall
+            && (self.forests.get(usize::from(b)) == Some(&true)
+                || (self.terrace_panels.get(usize::from(b)) == Some(&true)
+                    && matches!(self.glyph(x, y), Some(0x1e | 0x1f | 0x2e | 0x2f | 0x3e | 0x3f))))
     }
     fn forest(&self, x: i32, y: i32) -> bool {
         // At a reciprocal section seam the adjacent full tree stand
@@ -527,13 +530,19 @@ impl<'a> Art<'a> {
                     frame.palette[0] = self.base_lawn;
                     return true;
                 }
+                Role::Understory if self.snow => {
+                    grove::winter_brush(frame, x, y, g);
+                    frame.palette = self.light.illuminate(frame.palette);
+                    frame.palette[0] = self.base_lawn;
+                    return true;
+                }
                 Role::Understory => {
                     // Only change the backing ink in the original art. The
                     // colors above and below the flower heads use different
                     // ramps, but the outer corner is clear on all four tiles.
                     let corner = (x & 1) * 7 + (y & 1) * 56;
                     let paper = usize::from(frame.indices[corner as usize]);
-                    if matches!(g, 0xec..=0xef | 0x6e | 0x6f) && !self.snow {
+                    if matches!(g, 0xec..=0xef | 0x6e | 0x6f) {
                         let shade = self.light.illuminate([[32, 81, 57]; 4])[0];
                         frame.palette = frame.palette.map(|c| tint(c, shade, 5));
                     }
@@ -985,9 +994,9 @@ fn understory(bank: &str, id: u16, art: &[u8; 16], roles: &[String]) -> Option<u
     }
     let (column, plant) = match id {
         0xc7 | 0xd4 | 0xde => (0, [0xef, 0xee, 0xed, 0xec]),
-        0xd5 => (0, [0x73, 0x70, 0x6f, 0x6e]),
-        0xd1 | 0xdb => (2, [0x73, 0x70, 0x6f, 0x6e]),
-        0xd9 => (0, [0xe1, 0xe0, 0xd5, 0xd4]),
+        0xd5 | 0xe3 => (0, [0x73, 0x70, 0x6f, 0x6e]),
+        0xd1 | 0xdb | 0xe4 => (2, [0x73, 0x70, 0x6f, 0x6e]),
+        0xd9 | 0xe5 => (0, [0xe1, 0xe0, 0xd5, 0xd4]),
         0xca | 0xd7 => (2, [0xe1, 0xe0, 0xd5, 0xd4]),
         _ => return None,
     };
