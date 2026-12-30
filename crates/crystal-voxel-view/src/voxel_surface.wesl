@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 77627)
-Total output lines: 5363
-
 @if(PREPASS_PIPELINE)
 import bevy_pbr::prepass::io::{VertexOutput, FragmentOutput};
 @else
@@ -2770,7 +2767,213 @@ fn shade_model(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: i
     let key = mix(vec3<f32>(1.0), sun.color.rgb / energy, 0.49) * gain;
     let paint = surface.material.base_color.rgb;
     let rough = surface.material.perceptual_roughness;
-    l…2627 tokens truncated…=0.0;
+    let matte = smoothstep(0.29, 0.72, rough) * (1.0 - surface.material.metallic);
+    let occlusion = mix(vec3<f32>(1.0), surface.diffuse_occlusion, 0.56);
+    // A small sky return keeps the darker cloth folds and faces readable
+    // beside lit windows. Without ambient light there is no extra fill.
+    let up = smoothstep(-0.58, 0.70, surface.N.y);
+    let facing = dot(surface.N, direction);
+    let grazing = 1.0 - clamp(abs(dot(surface.N, surface.V)), 0.0, 1.0);
+    let edge = grazing * grazing * (0.24 + 0.76 * up);
+    if terrain.cave_reveal.z < 0.5 && terrain.sun_plane.z <= 0.0 {
+        // Keep the point lights and authored lamp colors on the actual
+        // skin. A small broad return lifts the shadow under a hat brim.
+        let room = room_diffuse(surface.N, direction, sky, key, occlusion, 0.84, footprint);
+        let fill = sky * occlusion * vec3<f32>(0.021, 0.025, 0.033) * (0.68 + 1.90 * edge);
+        let amount = 0.17 + 0.36 * matte;
+        return mix(physical * cel_fill(facing, footprint), paint * room + fill, amount);
+    }
+    let night = sky * occlusion * (0.14 * paint
+        + vec3<f32>(0.008, 0.011, 0.018) * (0.64 + 1.60 * edge));
+    let lit = (physical + night * matte * (1.0 - day))
+        * mix(cel_fill(facing, footprint), vec3<f32>(1.0), day);
+    if day <= 0.0 { return lit; }
+    var exposure = 1.0;
+    if (sun.flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
+        // A hat brim or passing branch should not black out an expression.
+        // The physical part retains the rig's NotShadowReceiver treatment.
+        let view = mesh_view_bindings::view.view_from_world * surface.world_position;
+        let shadow = fetch_directional_shadow(index, surface.world_position,
+            surface.world_normal, view.z, surface.frag_coord.xy);
+        exposure = mix(0.62, 1.0, cel_visibility(shadow));
+    }
+    let wrap = 1.0 - smoothstep(0.62, 0.90, rough);
+    let width = footprint + 0.032 * wrap + select(0.0, 0.045, skin);
+    var figure = clay_diffuse(paint, surface.N, surface.V, direction, sky, key,
+        occlusion, exposure, width);
+    let bounce = 0.5 - 0.5 * surface.N.y;
+    let ground = select(vec3<f32>(0.20, 0.14, 0.10), vec3<f32>(0.12, 0.16, 0.21), skin);
+    figure += paint * sky * ground * (0.38 + wrap) * bounce;
+    if skin {
+        // A narrow warm return on the shadow side of the cheek and ears.
+        // Scale with the authored complexion, including the lip color.
+        let through = 1.0 - smoothstep(0.0, 0.40, abs(facing + 0.05));
+        figure += paint * key * occlusion * vec3<f32>(0.135, 0.088, 0.067)
+            * through * exposure;
+        // Sky scattered back under a brim follows the rounded form of the
+        // face. Keep the sunlit forehead, ink and catchlights separate.
+        let shade = 1.0 - exposure * smoothstep(-0.48, 0.46, facing);
+        let pigment = sqrt(max(vec3<f32>(0.0), paint));
+        figure += pigment * sky * occlusion * vec3<f32>(0.14, 0.15, 0.18)
+            * (0.22 + 0.78 * shade) * (0.58 + 0.42 * up);
+        let half_vector = normalize(direction + surface.V * 0.97);
+        let gleam = smoothstep(0.76, 0.99, dot(surface.N, half_vector));
+        figure += key * exposure * occlusion * vec3<f32>(0.056, 0.037, 0.027)
+            * gleam * smoothstep(0.01, 0.54, facing);
+    } else if cloth || hair || leather {
+        // The soft nap of a coat catches the sky at glancing angles. Hair
+        // and tanned hide have a more directional, broad satin reflection.
+        let fiber = select(0.59, 1.0, cloth);
+        let nap = edge * fiber * (0.69 + 0.31 * smoothstep(-0.5, 0.5, facing));
+        figure += sky * occlusion * vec3<f32>(0.063, 0.085, 0.115) * nap;
+        // A larger patch of blue sky is reflected across curved dark
+        // locks and sleeves. Keep deep creases and the undersides dark.
+        let open_sky = smoothstep(-0.45, 0.86, reflect(-surface.V, surface.N).y);
+        let dark = 1.0 - smoothstep(0.032, 0.28, dot(paint, luma));
+        let softness = select(0.45, 1.0, hair);
+        figure += sky * occlusion * vec3<f32>(0.026, 0.038, 0.061)
+            * (dark * open_sky * softness * up);
+        if hair || leather {
+            let reflection = dot(reflect(-direction, surface.N), surface.V);
+            let roll = smoothstep(select(0.72, 0.45, hair), 1.0, reflection);
+            let sheen = roll * smoothstep(-0.10, 0.28, facing);
+            figure += key * occlusion * vec3<f32>(0.069, 0.052, 0.039) * sheen * exposure;
+        }
+    }
+    if terrain.sun_plane.z > 0.0 {
+        let gap = sun_breaks(surface.world_position.xyz, direction);
+        figure *= mix(vec3<f32>(1.0), cloud_light(gap), exposure);
+    }
+    let weight = max(0.16 + 0.78 * matte, select(0.0, 0.77, hair || leather));
+    let amount = day * weight * (1.0 - 0.17 * water_cloud_cover());
+    return outdoor_distance(mix(lit, figure, amount), surface.world_position, gain, false);
+}
+}
+
+@fragment
+fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+@if((VOXEL_FIELD_PERSON || VOXEL_STAGE_LIGHT) && !PREPASS_PIPELINE) {
+    var surface = pbr_input_from_standard_material(raw, is_front);
+    let footprint = length(fwidth(surface.N));
+    surface.material.base_color = alpha_discard(surface.material.flags,
+        surface.material.alpha_cutoff, surface.material.base_color);
+    var color = surface.material.base_color;
+    if (surface.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
+        color = apply_pbr_lighting(surface);
+@if(VOXEL_MATERIAL_LIGHTING) {
+        var finish = -1;
+@if(VOXEL_FIELD_PERSON && VERTEX_UVS_A) {
+        if (surface.material.flags & STANDARD_MATERIAL_FLAGS_METALLIC_ROUGHNESS_TEXTURE_BIT) != 0u {
+            finish = i32(floor(raw.uv.y * 8.0));
+        }
+}
+        color = vec4<f32>(shade_model(surface, color.rgb, footprint, finish), color.a);
+}
+    }
+    var out: FragmentOutput;
+    out.color = main_pass_post_lighting_processing(surface, color);
+    return out;
+}
+@else {
+    var in=raw;
+    var source_atlas=false;
+    var source_mineral=false;
+    var source_concrete=false;
+    var source_buoy=false;
+@if(VERTEX_UVS_A) {
+    source_buoy=in.uv.x>=-9.0 && in.uv.x<=-8.0 && in.uv.y>=0.0 && in.uv.y<=1.0;
+    source_concrete=in.uv.x>=-7.0 && in.uv.x<=-6.0 && in.uv.y>=0.0 && in.uv.y<=1.0;
+    source_mineral=in.uv.x>=-5.0 && in.uv.x<=-4.0 && in.uv.y>=0.0 && in.uv.y<=1.0;
+    source_atlas=(in.uv.x>=-3.0 && in.uv.x<=-2.0 && in.uv.y>=0.0 && in.uv.y<=1.0) || source_mineral || source_concrete || source_buoy;
+    if source_atlas {in.uv.x=select(select(select(-2.0,-4.0,source_mineral),-6.0,source_concrete),-8.0,source_buoy)-in.uv.x;}
+}
+    // Decode before the standard atlas sample and every mask/prepass path.
+    var surface = pbr_input_from_standard_material(in, is_front);
+@if(VOXEL_MATERIAL_LIGHTING && !PREPASS_PIPELINE)
+    let normal_footprint = length(fwidth(surface.world_normal));
+    source_atlas=source_atlas && (surface.material.flags & STANDARD_MATERIAL_FLAGS_BASE_COLOR_TEXTURE_BIT)!=0u;
+    source_buoy=source_buoy && source_atlas;
+    source_mineral=source_mineral && source_atlas;
+    if source_mineral {
+        let native=surface.material.base_color.rgb;
+        let value=(dot(native,vec3<f32>(0.2126,0.7152,0.0722))*0.58
+            +max(max(native.r,native.g),native.b)*0.42)*0.68;
+        let mineral=vec3<f32>(0.90,0.96,1.0)*value;
+        surface.material.base_color=vec4<f32>(mix(native,mineral,0.90),surface.material.base_color.a);
+    }
+    let world_dx = dpdx(surface.world_position.xyz);
+    let world_dy = dpdy(surface.world_position.xyz);
+    source_concrete=source_concrete && source_atlas;
+    if source_concrete {
+        let p=(surface.world_position.xz+terrain.water_enabled.zw)
+            /max(terrain.water_enabled.y,0.001);
+        let pixel=max(length(world_dx.xz),length(world_dy.xz))
+            /max(terrain.water_enabled.y,0.001);
+        let fine=1.0-smoothstep(0.5,1.5,pixel*42.0);
+        let grain=(town_grain(p*42.0)-0.5)*0.13*fine;
+        let weather=(town_grain(p*0.85)-0.5)*0.065;
+        let slab=(town_grain(floor(p*0.5)+vec2<f32>(17.0,31.0))-0.5)*0.08;
+        let native=surface.material.base_color.rgb;
+        let value=dot(native,vec3<f32>(0.2126,0.7152,0.0722));
+        let concrete=mix(native,vec3<f32>(value),0.65);
+        let pigment=vec3<f32>(0.66,0.65,0.63)*(1.0+grain+weather+slab);
+        surface.material.base_color=vec4<f32>(concrete*pigment,surface.material.base_color.a);
+    }
+@if(VERTEX_UVS_A)
+    let uv_dx = dpdx(in.uv);
+@if(VERTEX_UVS_A)
+    let uv_dy = dpdy(in.uv);
+    var water_normal = surface.world_normal;
+    // Fresnel, source crest, exposed sky strength and active optical surface.
+    var water_reflection = vec4<f32>(0.0);
+    var mineral_film = 0.0;
+    var water_caustic = vec3<f32>(0.0);
+    var wind_water = false;
+    // This material role is also read by the world lighting outside the
+    // optional vertex-UV block. UV-less primitives remain ordinary water.
+    var formal_park = false;
+    var enclosing_wall = false;
+    var frozen_platform = false;
+    var cave_portal = false;
+    var styled_outdoor_rock = false;
+    var bedding_slope = vec3<f32>(0.0);
+    var source_painted = source_atlas;
+    var spoon_finish = -1.0;
+    var atlas_paint = false;
+    var clock_face = false;
+    var source_paving = false;
+    var source_road = false;
+    var source_fabric = false;
+    var ns_floor_kind = -1.0;
+    // The lighting pass also runs on primitives without vertex UVs.
+    var training_floor = false;
+    var lower_geo = false;
+    var town_source_paint = false;
+    var town_ceramic = false;
+    var town_glass = false;
+    var source_glass = false;
+    var luminous_glass = false;
+    var city_source_window = false;
+    var town_timber = false;
+    var town_paint_kind = -1.0;
+    var timber_pigment = 1.0;
+    var pane = vec2<f32>(0.0);
+    var source_stone_relief = false;
+    var timber_relief_uv = vec2<f32>(0.0);
+    var source_forest_floor = false;
+    var ground_role = 0.0;
+    var woodland_floor_light = vec3<f32>(1.0);
+@if(VERTEX_UVS_A) {
+    var town_kind=round((in.uv.y-1024.0)/32.0);
+    var town_v=in.uv.y-(1024.0+town_kind*32.0);
+    let town_slate=abs(in.uv.x)<16.0 && abs(in.uv.y-1328.0)<8.0;
+    if town_slate {
+        town_kind=4.0;
+        town_v=in.uv.y-1328.0;
+    }
+    town_source_paint=town_kind>=0.0 && (town_kind<=3.0 || town_slate)
+        && abs(in.uv.x)<16.0 && abs(town_v)<8.0;
+    town_ceramic=town_source_paint && town_kind==0.0;
     if town_source_paint { town_paint_kind = town_kind; }
     pane=vec2<f32>(in.uv.x,in.uv.y-1152.0);
     town_glass=all(pane>=vec2<f32>(0.0)) && all(pane<=vec2<f32>(1.0));
