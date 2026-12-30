@@ -219,7 +219,9 @@ impl PaddleStroke {
     /// lacks the required arm, wrist or leg hierarchy.
     pub(crate) fn pose(self, rig: &PersonRig, pose: &mut [Transform], scale: Vec3) {
         Self::seat_rider(rig, pose, scale);
-        super::rotate_world(rig, pose, rig.skin_nodes[rig.chest_joint], self.torso);
+        // Start the reach low in the back before solving both arms on
+        // the shaft. The head still sees the full shoulder rotation.
+        super::bend_spine(rig, pose, self.torso, 0.29);
         super::rotate_world(
             rig,
             pose,

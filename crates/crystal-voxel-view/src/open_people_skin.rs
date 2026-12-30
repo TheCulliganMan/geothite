@@ -1615,17 +1615,17 @@ impl Person {
             let lead = trainer.lead * (1. - sitting);
             let bank = -lead * weight * (0.06 + 0.15 * self.run_blend);
             let pitch = trainer.drive * (0.095 + 0.05 * self.run_blend) * (1. - sitting);
-            for (joint, yaw, tilt, roll) in [
-                (self.rig.chest_joint, lead * 0.34, pitch, bank),
-                (self.rig.head_joint, lead * 0.66, -pitch * 0.77, -bank * 0.8),
-            ] {
-                crate::human_locomotion::rotate_world(
-                    &self.rig,
-                    &mut self.posed,
-                    self.rig.skin_nodes[joint],
-                    Quat::from_euler(EulerRot::YXZ, yaw, tilt, roll),
-                );
-            }
+            self.locomotion.turn_chest(
+                &self.rig,
+                &mut self.posed,
+                Quat::from_euler(EulerRot::YXZ, lead * 0.34, pitch, bank),
+            );
+            crate::human_locomotion::rotate_world(
+                &self.rig,
+                &mut self.posed,
+                self.rig.skin_nodes[self.rig.head_joint],
+                Quat::from_euler(EulerRot::YXZ, lead * 0.66, -pitch * 0.77, -bank * 0.8),
+            );
         }
         self.handoff.apply(&self.rig, &self.locomotion, self.model_scale, &mut self.posed);
         if let Some(cast) = self.cast {

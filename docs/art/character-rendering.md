@@ -99,6 +99,13 @@ swing of the shoulders and pelvis. The wrists finish the arc after the
 elbows. The head counters the torso turn. In a run, the heel folds up
 behind the body and the leading shoe stays lifted through flight. Both
 hip sockets follow the turn and tilt of the pelvis in the leg solver.
+The lower back carries about a third of the bend for a North Star
+walker, cyclist or paddler. The ribs finish the turn so that the neck
+and arms still start with the intended orientation. Compare the timing
+with [Preece, Mason and Bramah on the spine and pelvis during running](https://usir.salford.ac.uk/id/eprint/37173/3/2016_HMS_Spine%20in%20running.pdf#page=3).
+As the walk turns into a run the chest goes from following the hips
+to anticipating the swing slightly. Both sample the same stride clock.
+
 When movement updates arrive unevenly, the renderer eases between stride
 speeds over the distance already traveled. A planted shoe still follows
 its published contact and the game owns the actor's position.

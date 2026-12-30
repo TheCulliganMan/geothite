@@ -1,4 +1,5 @@
 //! Bicycle geometry contains no baked human. Riders use the shared weighted skin.
+use crate::human_locomotion::{bend_spine, rotate_world, world as joint_world};
 use crate::mesh::SurfaceMeshData;
 use crate::new_bark_actors::character_meshes::CharacterKind;
 use bevy::prelude::*;
@@ -214,13 +215,6 @@ mod tests {
     }
 }
 
-fn joint_world(rig: &crate::open_people::PersonRig, pose: &[Transform], node: usize) -> Mat4 {
-    rig.parents[node]
-        .map(|parent| joint_world(rig, pose, parent))
-        .unwrap_or(Mat4::IDENTITY)
-        * pose[node].to_matrix()
-}
-
 fn cached_joint_world(
     rig: &crate::open_people::PersonRig,
     pose: &[Transform],
@@ -339,18 +333,6 @@ pub(crate) fn body_bounds(
     (bounds.0 - margin, bounds.1 + margin)
 }
 
-fn rotate_world(
-    rig: &crate::open_people::PersonRig,
-    pose: &mut [Transform],
-    node: usize,
-    delta: Quat,
-) {
-    let parent = rig.parents[node]
-        .map(|p| joint_world(rig, pose, p).to_scale_rotation_translation().1)
-        .unwrap_or(Quat::IDENTITY);
-    pose[node].rotation = (parent.inverse() * delta * parent * pose[node].rotation).normalize();
-}
-
 fn wrist_node(rig: &crate::open_people::PersonRig, side: usize) -> usize {
     let hand = &rig.hand_joints[side];
     let joint = hand
@@ -446,18 +428,8 @@ fn pose_with_arm_roll(
         .map(|p| joint_world(rig, transforms, p))
         .unwrap_or(Mat4::IDENTITY);
     transforms[hips].translation = parent.inverse().transform_point3(desired_hips);
-    let (spine, chest, head) = ride.upper_body();
-    let thorax = rig.skin_nodes[rig.chest_joint];
-    if fitted.is_some()
-        && let Some(lower) = rig.parents[thorax].filter(|&node| node != hips)
-    {
-        // Carry part of the lean through the lower back. The rib cage
-        // finishes the bend while the rider keeps looking down the road.
-        rotate_world(rig, transforms, lower, spine);
-        rotate_world(rig, transforms, thorax, chest * spine.inverse());
-    } else {
-        rotate_world(rig, transforms, thorax, chest);
-    }
+    let (chest, head) = ride.upper_body();
+    bend_spine(rig, transforms, chest, if fitted.is_some() { 0.31 } else { 0. });
     rotate_world(rig, transforms, rig.skin_nodes[rig.head_joint], head);
     let arms = rig.arm_chains();
     let steer = ride.handlebar();

@@ -398,11 +398,9 @@ impl HumanIdle {
         let center = gait.idle_hips(self.hips + offset, pelvis, &feet, units);
         pose[hips].translation = parent.inverse().transform_point3(center);
         rotate_world(rig, pose, hips, pelvis);
-        let chest = rig.skin_nodes[rig.chest_joint];
-        rotate_world(
+        gait.turn_chest(
             rig,
             pose,
-            chest,
             Quat::from_euler(
                 EulerRot::YXZ,
                 gesture.shoulder + settle_yaw,

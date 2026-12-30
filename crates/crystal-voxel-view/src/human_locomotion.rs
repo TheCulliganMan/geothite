@@ -35,6 +35,20 @@ pub(super) fn rotate_world(rig: &PersonRig, pose: &mut [Transform], node: usize,
     pose[node].rotation = (parent.inverse() * delta * parent * pose[node].rotation).normalize();
 }
 
+/// Share the rotation between the lower back and the ribs, preserving
+/// the requested final chest orientation for the neck and arm solvers.
+pub(crate) fn bend_spine(rig: &PersonRig, pose: &mut [Transform], delta: Quat, share: f32) {
+    let chest = rig.skin_nodes[rig.chest_joint];
+    let hips = rig.skin_nodes[rig.hips_joint];
+    if share > 0. && let Some(lower) = rig.parents[chest].filter(|&node| node != hips) {
+        let bend = Quat::IDENTITY.slerp(delta, share);
+        rotate_world(rig, pose, lower, bend);
+        rotate_world(rig, pose, chest, delta * bend.conjugate());
+    } else {
+        rotate_world(rig, pose, chest, delta);
+    }
+}
+
 /// Narrow the stance without advancing the shoes. The ankle joint sits near
 /// the heel: centering that joint under the hips puts the sole too far forward
 /// and makes the entire cast stand back on their heels.
@@ -299,6 +313,7 @@ struct Style {
     elbow: f32,
     twist: f32,
     lean: f32,
+    lower_back: f32,
     stride: f32,
     lift: f32,
 }
@@ -344,6 +359,7 @@ impl Style {
             elbow,
             twist,
             lean,
+            lower_back: if matches!(kind, Northstar(_)) { 0.34 } else { 0. },
             stride,
             lift,
         };
@@ -666,6 +682,10 @@ impl HumanLocomotion {
         self.sample_step(rig, phase, contact, run, Footwork::default(), pose);
     }
 
+    pub(crate) fn turn_chest(&self, rig: &PersonRig, pose: &mut [Transform], delta: Quat) {
+        bend_spine(rig, pose, delta, self.style.lower_back);
+    }
+
     pub(crate) fn sample_step(
         &self,
         rig: &PersonRig,
@@ -713,17 +733,18 @@ impl HumanLocomotion {
             0.02 * units
         };
         let style = self.style;
-        // The pelvis turns toward the leading shoe. Shoulders counterturn
-        // with the arm swing, a little behind the hips. Sampling the same
-        // continuous path twice preserves the lag across a phase wrap and
-        // at every cadence without accumulating another animation clock.
+        // The pelvis turns toward the leading shoe. Let the shoulders
+        // follow on a walk, then lead the arm drive slightly on a run.
+        // Two points on the same periodic curve give the direction of
+        // travel even across a phase wrap, without another clock.
         let reach = arm_swing(phase, run);
         let follow = arm_swing(phase - 0.38, run);
         let split = 0.5 * (reach.x - reach.y);
         let trailing_split = 0.5 * (follow.x - follow.y);
         let twist = -(0.062 + 0.012 * run) * style.twist * split + 0.20 * feet.steer;
+        let lag = if style.lower_back > 0. { 0.28 - 0.44 * run } else { 0.28 };
         let counterturn = style.twist * (0.146 + 0.066 * run)
-            * (0.72 * split + 0.28 * trailing_split);
+            * (split + lag * (trailing_split - split));
         let roll = (0.027 + 0.014 * run) * style.twist * (phase + 0.62 * run).sin();
         let pelvis = Quat::from_euler(EulerRot::YXZ, twist, 0., roll);
         let support_sway = (0.020 - 0.008 * run) * units * (phase + 0.62 * run).sin();
@@ -744,12 +765,10 @@ impl HumanLocomotion {
             .unwrap_or(Mat4::IDENTITY);
         pose[hips].translation = parent.inverse().transform_point3(desired);
         rotate_world(rig, pose, hips, pelvis);
-        let chest = rig.skin_nodes[rig.chest_joint];
         let lean = 0.035 + 0.265 * run + style.lean - 0.089 * feet.corner;
-        rotate_world(
+        self.turn_chest(
             rig,
             pose,
-            chest,
             Quat::from_euler(
                 EulerRot::YXZ,
                 counterturn,
