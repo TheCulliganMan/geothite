@@ -101,7 +101,13 @@ async function checkViewSwitch(page, frame, base, record, responses) {
   await frame.locator('#view-navigation [data-view="3d"]').click();
   await frame.waitForURL(new URL('/player.html?multiplayer=off&view=3d', base).href,
     { waitUntil: 'domcontentloaded', timeout: 60000 });
-  const ready = await frame.waitForFunction(inspectPlayer, undefined, { timeout: 280000, polling: 250 });
+  // Allow the first full 3D download and software GPU compilation on slow links.
+  const progress = setInterval(async () => {
+    const message = await frame.locator('#loading').innerText({ timeout: 3000 }).catch(() => '');
+    if (message) console.log('3D startup', Math.round((Date.now() - start) / 1000), 's', message.trim());
+  }, 30000);
+  const ready = await frame.waitForFunction(inspectPlayer, undefined, { timeout: 900000, polling: 250 })
+    .finally(() => clearInterval(progress));
   assert.deepEqual(await ready.jsonValue(), { pixelsOnly: false, release: true, view: '3d' });
   const handle = await frame.evaluateHandle(() => window.__crystalRendererBundle);
   const bundle = await handle.jsonValue();
@@ -249,9 +255,11 @@ async function check(page, base, record, result, viewsOnly) {
       const hash = createHash('sha256').update(body).digest('hex');
       result.loaded[path] = { hash, bytes: body.length };
       if (hash !== expected) errors.push('wrong digest for ' + path);
-    }).catch(() => errors.push('response unavailable for ' + path)));
+    }).catch(() => {
+      if (path !== binary.pathname) errors.push('response unavailable for ' + path);
+    }));
   });
-  page.on('pageerror', () => errors.push('uncaught browser error'));
+  page.on('pageerror', error => errors.push('uncaught browser error: ' + error.message));
   page.on('websocket', () => errors.push('socket opened during local play'));
   let requested3D = false;
   page.on('request', request => {
@@ -288,6 +296,23 @@ async function check(page, base, record, result, viewsOnly) {
   await Promise.all(digests);
   await session.detach();
   assert.deepEqual([...required.keys()], []);
+  // Some Chromium builds release the streamed WASM body before CDP can read it.
+  // Check the same download in this fresh profile, without a second request.
+  if (!result.loaded[binary.pathname]) {
+    const expected = record.assets[binary.pathname.slice(1)];
+    const cached = await frame.evaluate(async ({ href, expected }) => {
+      const url = new URL(href);
+      url.searchParams.set('sha256', expected);
+      const response = await caches.match(url);
+      if (!response) throw Error('Missing cached renderer for ' + url.pathname);
+      const bytes = await response.arrayBuffer();
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      return { hash: Array.from(digest, b => b.toString(16).padStart(2, '0')).join(''), bytes: bytes.byteLength };
+    }, { href: binary.href, expected });
+    assert.equal(cached.hash, expected, 'Incorrect cached 2D renderer');
+    result.loaded[binary.pathname] = cached;
+  }
+  assert.deepEqual(errors, []);
   const paths = ['/', '/player.html'];
   if (viewsOnly) {
     requested3D = true;

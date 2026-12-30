@@ -1,32 +1,21 @@
 {
-  "version": 2026122801,
+  "version": 2026123002,
   "edition": "minnesota-mille-lacs-basin-v01",
   "raw": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
   "hosted": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "content": "43246225b99a6666435f6ed0a974a85b042e2f0a1747be0ee279864f89f4ad72",
-  "previousVersion": 2026122603,
+  "previousVersion": 2026122801,
   "desktop": {
-    "version": 2026123001,
+    "version": 2026123002,
     "raw": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
-    "checksums": "0b465035197bceb79773cb6fea6f944a103325fcd3e96552426e458904f94ad9",
-    "previousVersion": 2026122801,
+    "previousVersion": 2026123001,
     "previousPack": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
     "views": [
       "2d",
       "3d"
     ],
-    "retained": {
-      "linux": {
-        "version": 2026122801,
-        "rendererSha256": "29f119b45e17e7e35ae1ab31f287534ca075ba64338bde4e0a8d538950375390",
-        "manifestSha256": "06e0ca284635e0c78560b0ed40e5ae49360c2868a4b52d38b8678e70d5937c07"
-      },
-      "windows": {
-        "version": 2026122801,
-        "rendererSha256": "29f119b45e17e7e35ae1ab31f287534ca075ba64338bde4e0a8d538950375390",
-        "manifestSha256": "905e9f9d1cf8b300b013dbbb596cffda8daedc28d85ffbd8a7140b666a854f5e"
-      }
-    }
+    "checksums": "a7382df02ddbb64c9b75cce45e756daf03ae1e041872b69753f3208cce0b7a27",
+    "retained": {}
   },
-  "rendererSha256": "b965fcb170167d1bc960f30d122c5db0e74c04dce46a4491146bd1c9f5dadc72"
+  "rendererSha256": "3e1e77e6ba993a64af6d16f2d3149ce27e8f7b6ebdda845dddc256c8a855ff93"
 }
