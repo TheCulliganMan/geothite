@@ -703,18 +703,14 @@ impl HumanLocomotion {
         let units = rig.height / REFERENCE_HEIGHT;
         let hips = rig.skin_nodes[rig.hips_joint];
         let targets = std::array::from_fn::<_, 2, _>(|side| {
-            let (target, pitch) = self.foot_target(
+            self.foot_target(
                 side,
                 feet.phase(phase, contact, run, side),
                 contact,
                 run,
                 units,
                 feet,
-            );
-            let (offset, yaw) = feet.placement(side, units);
-            let turn = Quat::from_rotation_y(yaw);
-            let roll = Vec3::Z * self.support.0[side].ankle_offset(pitch).y;
-            (target + offset + turn * roll - roll, pitch, turn)
+            )
         });
         let phase = feet.torso_phase(phase, run);
         // In a walk the body vaults over the supporting foot. In a run
@@ -889,7 +885,7 @@ impl HumanLocomotion {
         run: f32,
         units: f32,
         feet: Footwork,
-    ) -> (Vec3, f32) {
+    ) -> (Vec3, f32, Quat) {
         let leg = self.legs[side];
         let (z, lift, pitch) = self.style.step(phase, run);
         let (lift, pitch) = feet.roll(contact, side, run, lift, pitch);
@@ -898,10 +894,11 @@ impl HumanLocomotion {
         } else {
             self.support.0[side].ankle_offset(pitch)
         };
-        (
-            leg.ankle + Vec3::new(0., lift * units + offset.x, z * units + offset.y),
-            pitch,
-        )
+        let (shift, yaw) = feet.placement(side, units, z);
+        let turn = Quat::from_rotation_y(yaw);
+        let roll = turn * Vec3::Z * offset.y;
+        let target = leg.ankle + Vec3::new(0., lift * units + offset.x, z * units) + shift + roll;
+        (target, pitch, turn)
     }
 
     fn fit_hips_to_feet(
@@ -1515,7 +1512,7 @@ pub(crate) mod validation {
                         }
                         assert!((p(leg.upper).distance(p(leg.lower)) - leg.lengths.x).abs() < 1e-4);
                         assert!((p(leg.lower).distance(p(leg.foot)) - leg.lengths.y).abs() < 1e-4);
-                        let (target, _) = gait.foot_target(
+                        let (target, _, _) = gait.foot_target(
                             side,
                             phase + side as f32 * PI,
                             phase,

@@ -26,7 +26,7 @@ pub(crate) struct Frame {
 
 #[derive(Default, Clone, Copy)]
 struct Shoe {
-    // Translation relative to the level footprint, before heel/toe roll.
+    // Residual contact lock, independent of the direction of the swing.
     offset: Vec2,
     yaw: f32,
     // Forward placement and sole height can settle at different times.
@@ -34,9 +34,25 @@ struct Shoe {
     clearance: f32,
 }
 
+#[derive(Clone, Copy)]
+struct Sweep {
+    axis: Vec2,
+    width: f32,
+}
+
+impl Sweep {
+    // The outside shoe can reach along the cut. Keep the inside shoe
+    // on its own side of the knee even on a full reversal.
+    fn offset(self, sign: f32, length: f32) -> Vec2 {
+        let lateral = (self.axis.x * length * sign).clamp(-0.042, 0.116);
+        Vec2::new(sign * lateral, (self.axis.y - 1.) * length)
+    }
+}
+
 #[derive(Default, Clone, Copy)]
 pub(crate) struct Footwork {
     shoes: [Shoe; 2],
+    sweep: Option<Sweep>,
     compression: f32,
     pub(super) coast: f32,
     pub(super) load: f32,
@@ -96,9 +112,16 @@ impl Footwork {
         current - remaining.min(lag) * (PI * t).sin().powi(2)
     }
 
-    pub(super) fn placement(self, side: usize, units: f32) -> (Vec3, f32) {
+    /// A swinging shoe can still be between published steps. Redirect
+    /// its actual reach, keeping the last planted correction separate.
+    pub(super) fn placement(self, side: usize, units: f32, length: f32) -> (Vec3, f32) {
         let shoe = self.shoes[side];
-        (Vec3::new(shoe.offset.x, 0., shoe.offset.y) * units, shoe.yaw)
+        let mut offset = shoe.offset;
+        if let Some(sweep) = self.sweep {
+            let sign = if side == 0 { 1. } else { -1. };
+            offset += sweep.offset(sign, length) / Vec2::new(sweep.width, 1.);
+        }
+        (Vec3::new(offset.x, 0., offset.y) * units, shoe.yaw)
     }
 
     /// At field speeds a whole contact can last under four frames.
@@ -157,7 +180,7 @@ impl Contact {
         phase: f32,
         steer: f32,
         corner: f32,
-        sweep: Vec2,
+        sweep: Sweep,
     ) -> Shoe {
         let sign = if side == 0 { 1. } else { -1. };
         let (z, _, _) = step(phase, frame.run);
@@ -165,11 +188,11 @@ impl Contact {
         let stance = stance_fraction(frame.run);
         let t = phase / TAU;
         let planted = t <= stance && frame.flight.is_none();
-        // The outside shoe can reach along the cut. Keep the inside
-        // shoe on its own side of the knee even on a full reversal.
-        let lateral = (sweep.x * length * sign).clamp(-0.042, 0.116) + 0.033 * corner;
+        let open = Vec2::X * (sign * 0.033 * corner);
+        let shift = sweep.offset(sign, length);
+        let lateral = sign * (open.x + shift.x);
         let base = Vec2::new(sign * 0.085 * frame.width, length);
-        let goal = base + Vec2::new(sign * lateral, (sweep.y - 1.) * length);
+        let goal = base + open + shift;
         let heading = 0.72 * steer;
         // Undo the actual root change, including turn, while the supporting
         // foot rolls. Drop the lock if a publication skipped a whole step.
@@ -196,7 +219,7 @@ impl Contact {
         self.position = goal + self.release * hold;
         self.yaw = heading + self.release_yaw * hold;
         self.planted = planted;
-        let offset = (self.position - base) / Vec2::new(frame.width, 1.);
+        let offset = (open + self.release * hold) / Vec2::new(frame.width, 1.);
         Shoe { offset, yaw: self.yaw, ..Default::default() }
     }
 }
@@ -258,10 +281,14 @@ impl Tracker {
         };
         self.direction = Some(direction);
         self.pose.backstep = ease(-direction.y / 0.65);
-        let sweep = Vec2::new(
-            0.76 * direction.x + 0.24 * self.steering.sin(),
-            direction.y.max(-0.65) * extension,
-        );
+        let sweep = Sweep {
+            axis: Vec2::new(
+                0.76 * direction.x + 0.24 * self.steering.sin(),
+                direction.y.max(-0.65) * extension,
+            ),
+            width: frame.width,
+        };
+        self.pose.sweep = Some(sweep);
         self.pose.coast *= (-20. * dt).exp();
         self.pose.load *= (-22. * dt).exp();
         self.pose.shift *= (-18. * dt).exp();
