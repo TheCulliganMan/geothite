@@ -110,7 +110,10 @@ impl Ground {
         tile.palette = light.illuminate([[0; 3], [29, 51, 72], [39, 108, 119], brass]);
         tile.palette[0] = b;
         tile.indices = std::array::from_fn(|i| {
-            BOARD[cy as usize + i / 8][cx as usize + i % 8] - b'0'
+            match BOARD[cy as usize + i / 8][cx as usize + i % 8] {
+                b'.' => 0,
+                digit => digit - b'0',
+            }
         });
         ground
     }
