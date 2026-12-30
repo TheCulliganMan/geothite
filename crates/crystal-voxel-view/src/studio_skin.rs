@@ -80,6 +80,7 @@ pub(crate) struct Performance {
     cues: [Take; 3],
     stride: Take,
     gait: Gait,
+    paws: Vec<usize>,
     pub(crate) focus: Focus,
     /// Front and reverse portrait rotations in radians, each [yaw, pitch].
     pub(crate) portrait: [[f32; 2]; 2],

@@ -16,6 +16,31 @@ fn matrices(joints: &[Joint], pose: &[Transform]) -> Vec<Mat4> {
 }
 
 #[test]
+fn partner_folds_around_planted_paws_then_tucks_them_in_flight() {
+    use crate::regional_species::{Gait, HopPose};
+
+    let source = crate::model_storage::include_model!("models/northstar_figures/kindlit.glb");
+    let rig = figure("kindlit", source).expect("authored partner");
+    let action = rig.studio.as_ref().expect("studio performance");
+    assert!(action.paws.len() >= 4);
+    let neutral: Vec<_> = rig.joints.iter().map(|joint| joint.bind).collect();
+    let mut pose = neutral.clone();
+    for phase in [-0.105, 0.44, 1.075] {
+        pose.copy_from_slice(&neutral);
+        action.hop(&mut pose, HopPose::sample(phase, Gait::Bound, 0.));
+        let skin = matrices(&rig.joints, &pose);
+        for &paw in &action.paws {
+            if (0.0..1.0).contains(&phase) {
+                let at = rig.joints[paw].inverse_bind.inverse().w_axis.truncate();
+                assert!(skin[paw].transform_point3(at).y > at.y + 0.01);
+            } else {
+                assert!(skin[paw].abs_diff_eq(Mat4::IDENTITY, 1e-4));
+            }
+        }
+    }
+}
+
+#[test]
 fn native_studio_normalization_preserves_actual_skin_pose_and_dex_measurement() {
     let models = [
         (

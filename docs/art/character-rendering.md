@@ -137,6 +137,12 @@ classic sprite. The sprite keeps its two height levels. The 3D actor
 stays on the trail and follows a vertical arc, finishing a hop if the
 trainer steps away. Terrain height, the stride clock and the turn use
 the ground point. Switching the lead clears the previous hop.
+Compare the [takeoff and landing breakdown by Jason Martinsen](https://www.animationmentor.com/blog/tutorial-animate-a-jump-and-land/).
+The chest lowers one beat before takeoff and settles for one beat
+after landing. The neck changes pitch on its own timing. The studio
+rig uses the skin weights under the soles to find the pivots to keep
+planted. Front paws tuck first and reach down before the rear pair.
+Winged and floating partners only dip and lift their head and body.
 
 Minnesota ground shading follows the rig's heel and toe through each step.
 Pressure moves toward the lower end of the shoe and fades with lift. The

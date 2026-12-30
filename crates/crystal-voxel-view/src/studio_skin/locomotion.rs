@@ -3,14 +3,12 @@
 
 use std::f32::consts::TAU;
 
-#[cfg(not(target_arch = "wasm32"))]
-use bevy::prelude::Vec3;
-use bevy::prelude::{Mat4, Quat, Transform};
+use bevy::prelude::{Mat4, Quat, Transform, Vec3};
 
 #[cfg(not(target_arch = "wasm32"))]
-use super::Bounds;
+use super::{Bounds, Focus, Joint};
 use super::{Boundary, Performance};
-use crate::regional_species::Gait;
+use crate::regional_species::{Gait, HopPose};
 use crate::species_rig::SpeciesRig;
 
 const BEATS: f32 = 2.;
@@ -52,7 +50,76 @@ pub(super) fn contacts(positions: &[[f32; 3]], bounds: Bounds) -> Vec<usize> {
     cells.into_iter().flatten().collect()
 }
 
+/// Find the control on each side of the body that actually bears weight
+/// at a low point of the sculpt. A claw can be several pivots below it.
+/// Central tails and the head can also touch the ground.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn paws(
+    joints: &[Joint],
+    focus: &Focus,
+    contacts: &[usize],
+    indices: &[[u16; 4]],
+    weights: &[[f32; 4]],
+) -> Vec<usize> {
+    let mut paws = Vec::new();
+    for &point in contacts {
+        for (id, weight) in indices[point].into_iter().zip(weights[point]) {
+            if weight < 0.25 {
+                continue;
+            }
+            let mut joint = usize::from(id);
+            while let Some(parent) = joints[joint].parent {
+                if parent == focus.body {
+                    let p = joints[joint].bind.translation;
+                    if Some(joint) != focus.head && p.x.abs() > 0.065 && p.y < 0.26
+                        && !paws.contains(&joint)
+                    {
+                        paws.push(joint);
+                    }
+                    break;
+                }
+                joint = parent;
+            }
+        }
+    }
+    paws
+}
+
 impl Performance {
+    /// Offset the trunk under the head while leaving each planted paw
+    /// where its idle or travel take put it. Use the actual parent frames
+    /// so different shoulder widths and front/rear spacing stay intact.
+    pub(crate) fn hop(&self, pose: &mut [Transform], action: HopPose) {
+        let index = self.focus.body;
+        let before = pose[index];
+        let mut body = before;
+        let planted = matches!(self.gait, Gait::Step | Gait::Bound | Gait::Hop)
+            && !self.paws.is_empty() && before.scale.abs().min_element() > 1e-5;
+        if planted {
+            body.translation -= before.rotation * Vec3::Y * action.dip;
+        }
+        let tilt = Quat::from_rotation_x(action.pitch);
+        body.rotation = (before.rotation * tilt).normalize();
+        pose[index] = body;
+        if let Some(head) = self.focus.head {
+            let nod = Quat::from_rotation_x(action.nod);
+            pose[head].rotation = (nod * pose[head].rotation).normalize();
+        }
+        if !planted {
+            return;
+        }
+        let preserve = tilt.conjugate();
+        for &joint in &self.paws {
+            let paw = &mut pose[joint];
+            let p = paw.translation;
+            let tuck = action.tuck(self.gait, p.x < 0., p.z >= 0.);
+            let offset = Vec3::new(0., action.dip + 0.044 * tuck, -0.028 * tuck);
+            paw.translation = preserve * (before.scale * p + offset) / body.scale;
+            let roll = Quat::from_rotation_x(0.18 * tuck);
+            paw.rotation = (preserve * roll * paw.rotation).normalize();
+        }
+    }
+
     pub(in crate::species_rig) fn cycles_per_second(&self) -> f32 {
         let beats = match self.gait {
             Gait::Hop => 2.3,

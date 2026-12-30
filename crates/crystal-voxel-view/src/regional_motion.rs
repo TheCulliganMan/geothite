@@ -3,6 +3,11 @@
 
 use std::f32::consts::{PI, TAU};
 
+#[path = "regional_hop.rs"]
+mod hop;
+
+pub(crate) use hop::HopPose;
+
 use bevy::prelude::{Quat, Transform, Vec3};
 
 use super::{

@@ -358,6 +358,7 @@ pub(crate) fn figure(name: &'static str, source: Source<'_>) -> Result<SpeciesRi
     };
     let performance = Performance {
         gait,
+        paws: locomotion::paws(&joints, &focus, &ground_vertices, &joint_indices, &joint_weights),
         supports,
         cues: [
             space.take(take(&document, bytes, "idle", count, 48)?, &joints),

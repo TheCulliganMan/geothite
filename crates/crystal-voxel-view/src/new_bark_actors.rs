@@ -663,6 +663,7 @@ impl WorldPokemonSkin {
         swimming: bool,
         expressive_turn: bool,
         visitor: Option<attention::Visitor>,
+        hop: Option<crystal_render_api::VisualCompanionHop>,
         transforms: &mut Query<&mut Transform, With<ModeledActor>>,
     ) {
         if !delta.is_finite() || delta < 0. {
@@ -688,6 +689,19 @@ impl WorldPokemonSkin {
             }
         }
         self.sample(swimming, phase);
+        if let (Some(gait), Some(beat)) = (gait, hop)
+            && beat.peak > 0.
+            && !swimming
+        {
+            let action = crate::regional_species::HopPose::sample(
+                beat.phase, gait, self.motion.walk_weight,
+            );
+            if let Some(studio) = &self.rig.studio {
+                studio.hop(&mut self.pose, action);
+            } else {
+                action.compact(gait, &mut self.pose);
+            }
+        }
         if expressive_turn && self.motion.turn_lead != 0. {
             let lead = self.motion.turn_lead;
             let weight = self.motion.walk_weight;
@@ -2291,9 +2305,10 @@ pub(crate) fn sync(
         });
         // The party member's hop is vertical. Leave the point used by
         // stride, footing and turn detection on the published trail.
-        let lift = partner
+        let hop = partner
             .filter(|p| p.actor.id == actor.id && p.actor.source_id == actor.source_id)
-            .map_or(0., |p| p.lift);
+            .and_then(|p| p.hop);
+        let lift = hop.map_or(0., crystal_render_api::VisualCompanionHop::lift);
         let mut transform = Transform::from_translation(visual_point_to_voxel(
             render_foot,
             height + 0.04 + lift - immersion - shelter,
@@ -2353,6 +2368,7 @@ pub(crate) fn sync(
                     swimming,
                     turn,
                     visitor,
+                    hop,
                     &mut transforms,
                 );
                 if let (Some(visitor), Some(interest)) = (visitor, &skin.attention) {

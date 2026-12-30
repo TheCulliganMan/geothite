@@ -16,7 +16,7 @@ use crystal_core::world::map::{Direction, TilePosition};
 use crystal_core::world::movement::MovementMode;
 use crystal_core::world::session::ConnectionTransition;
 #[cfg(feature = "voxel-view")]
-use crystal_render_api::{VisualActor, VisualActorId, VisualPokemonModelPalette};
+use crystal_render_api::{VisualActor, VisualActorId, VisualCompanionHop, VisualPokemonModelPalette};
 use crystal_runtime::{
     RuntimeMapCatalogSnapshot, RuntimeShellSnapshot, RuntimeTilesetCatalogSnapshot,
 };
@@ -361,42 +361,53 @@ impl Hop {
     const DURATION_MS: u64 = 4 * Self::FRAME_MS;
 
     fn sample(tick: u64, now: u64, peak: f32) -> Option<Self> {
+        // The first beat is a planted anticipation. It leaves the two
+        // classic four-frame hops at ticks 3–6 and 9–12 unchanged.
         let first = match tick {
-            3..=6 => 3,
-            9..=12 => 9,
+            2..=6 => 2,
+            8..=12 => 8,
             _ => return None,
         };
         let age = (tick - first) * Self::FRAME_MS + now % Self::FRAME_MS;
-        Some(Self { peak, landing_ms: now + Self::DURATION_MS - age })
+        Some(Self { peak, landing_ms: now + Self::FRAME_MS + Self::DURATION_MS - age })
     }
 
     fn sprite(self, now: u64) -> f32 {
         let remaining = self.landing_ms.saturating_sub(now);
         match remaining.saturating_sub(1) / Self::FRAME_MS {
             1 | 2 => self.peak,
-            _ if remaining > 0 => self.peak * 0.5,
+            0 | 3 if remaining > 0 => self.peak * 0.5,
             _ => 0.,
         }
     }
 
     #[cfg(feature = "voxel-view")]
-    fn flight(active: &mut Option<Self>, cue: Option<Self>, now: u64) -> f32 {
-        // Joining an idle midway through a hop must not place the partner
-        // at its apex. Only accept a takeoff during the first sprite frame.
-        if let Some(next) = cue
-            && next.landing_ms > now + 3 * Self::FRAME_MS
-        {
-            *active = Some(next);
+    fn flight(active: &mut Option<Self>, cue: Option<Self>, now: u64) -> Option<VisualCompanionHop> {
+        // Take the weight before leaving the ground. Do not start a
+        // jump if the trainer interrupted that preparation, or join a
+        // hop at its apex when the trainer stops.
+        if let Some(next) = cue {
+            let remaining = next.landing_ms.saturating_sub(now);
+            if remaining > Self::DURATION_MS {
+                let phase = 1. - remaining as f32 / Self::DURATION_MS as f32;
+                return (next.peak > 0.).then_some(VisualCompanionHop {
+                    phase,
+                    peak: STEP * next.peak,
+                });
+            }
+            if remaining > 3 * Self::FRAME_MS {
+                *active = Some(next);
+            }
         }
-        let Some(hop) = *active else { return 0. };
-        if now >= hop.landing_ms {
+        let hop = (*active)?;
+        let recovery = if hop.peak > 0. { Self::FRAME_MS } else { 0 };
+        if now >= hop.landing_ms + recovery {
             *active = None;
-            return 0.;
+            return None;
         }
-        let t = (hop.landing_ms - now) as f32 / Self::DURATION_MS as f32;
-        let arc = 4. * t * (1. - t);
-        // A digging partner eases into the ground and out again.
-        hop.peak * if hop.peak < 0. { arc * arc } else { arc }
+        let elapsed = (now + Self::DURATION_MS).saturating_sub(hop.landing_ms);
+        let phase = elapsed as f32 / Self::DURATION_MS as f32;
+        Some(VisualCompanionHop { phase, peak: STEP * hop.peak })
     }
 }
 
@@ -636,11 +647,11 @@ impl Scene<'_, '_> {
         );
         let follower = Companion {
             #[cfg(feature = "voxel-view")]
-            lift: if reduced {
+            hop: if reduced {
                 state.airborne = None;
-                0.
+                None
             } else {
-                Hop::flight(&mut state.airborne, hop, now) * STEP
+                Hop::flight(&mut state.airborne, hop, now)
             },
             #[cfg(feature = "voxel-view")]
             actor: VisualActor {
@@ -712,24 +723,32 @@ mod tests {
     #[cfg(feature = "voxel-view")]
     #[test]
     fn idle_hop_keeps_the_sprite_frames_and_lands_during_a_step() {
-        use super::Hop;
+        use super::{Hop, STEP};
 
         for first in [3, 9] {
             let mut active = None;
             let start = first * Hop::FRAME_MS;
+            let before = start - Hop::FRAME_MS / 2;
+            let preload = Hop::sample(first - 1, before, 1.).expect("anticipation");
+            assert_eq!(preload.sprite(before), 0.);
+            let load = Hop::flight(&mut active, Some(preload), before).expect("preparation");
+            assert!(load.phase < 0. && load.lift() == 0.);
+            assert!(Hop::flight(&mut active, None, start).is_none());
             for (i, level) in [0.5, 1., 1., 0.5].into_iter().enumerate() {
                 let now = start + i as u64 * Hop::FRAME_MS;
                 let cue = Hop::sample(first + i as u64, now, 1.).expect("hop frame");
                 assert_eq!(cue.sprite(now), level);
                 let arriving = (i == 0).then_some(cue);
-                let lift = Hop::flight(&mut active, arriving, now);
-                assert_eq!(lift, [0., 0.75, 1., 0.75][i]);
+                let flight = Hop::flight(&mut active, arriving, now).expect("in flight");
+                assert_eq!(flight.lift(), STEP * [0., 0.75, 1., 0.75][i]);
             }
             let end = start + Hop::DURATION_MS;
-            assert_eq!(Hop::flight(&mut active, None, end), 0.);
+            let land = Hop::flight(&mut active, None, end).expect("touchdown");
+            assert_eq!((land.phase, land.lift()), (1., 0.));
+            assert!(Hop::flight(&mut active, None, end + Hop::FRAME_MS).is_none());
             assert!(active.is_none());
             let late = Hop::sample(first + 2, start + 2 * Hop::FRAME_MS, 1.);
-            assert_eq!(Hop::flight(&mut active, late, start + 2 * Hop::FRAME_MS), 0.);
+            assert!(Hop::flight(&mut active, late, start + 2 * Hop::FRAME_MS).is_none());
         }
     }
 
