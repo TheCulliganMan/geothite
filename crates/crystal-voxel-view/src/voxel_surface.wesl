@@ -212,11 +212,10 @@ fn reveal_player(world: vec4<f32>, pixel: vec2<f32>, aperture_only: bool, radius
 fn reveal_cave_player(world: vec4<f32>, pixel: vec2<f32>, aperture_only: bool, radius_scale: f32) {
     if terrain.cave_reveal.x < 0.5 || terrain.cutaway.bottom_radius.w <= 0.0 { return; }
     if terrain.cave_reveal.z < -0.5 {
-        // Trim foreground rock down to its ledge. Leave the rear walls,
-        // pillars and mineral faces solid instead of stippling the whole
-        // screen through multiple layers of enclosing stone.
-        let cut = player_reveal_strength(world, aperture_only, radius_scale, true, false);
-        if cut > 0.52 { discard; }
+        // A threshold across the whole foot plane shears through pillars
+        // beside the path. Open only the rock projected over the trainer.
+        // Keep the same stable feather on both sides of a narrow pillar.
+        reveal_player(world, pixel, true, min(radius_scale, 2.25), true);
         return;
     }
     reveal_player(world, pixel, aperture_only, radius_scale, false);
