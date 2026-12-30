@@ -21,6 +21,7 @@ mod spring;
 mod stone;
 mod strata;
 mod style;
+mod superior;
 use scenery::Surface;
 pub(super) use style::{Motif, Style};
 
