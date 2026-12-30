@@ -382,7 +382,12 @@ impl Hop {
     }
 
     #[cfg(feature = "voxel-view")]
-    fn flight(active: &mut Option<Self>, cue: Option<Self>, now: u64) -> Option<VisualCompanionHop> {
+    fn flight(
+        active: &mut Option<Self>,
+        cue: Option<Self>,
+        previous: u64,
+        now: u64,
+    ) -> Option<VisualCompanionHop> {
         // Take the weight before leaving the ground. Do not start a
         // jump if the trainer interrupted that preparation, or join a
         // hop at its apex when the trainer stops.
@@ -395,7 +400,11 @@ impl Hop {
                     peak: STEP * next.peak,
                 });
             }
-            if remaining > 3 * Self::FRAME_MS {
+            // The first sprite beat spans 110 ms. Arriving near its end
+            // used to bring a resting partner straight to 3/4 height.
+            // Start only on the render that crossed takeoff.
+            let since_takeoff = Self::DURATION_MS - remaining;
+            if since_takeoff < Self::FRAME_MS && since_takeoff <= now.saturating_sub(previous) {
                 *active = Some(next);
             }
         }
@@ -651,7 +660,8 @@ impl Scene<'_, '_> {
                 state.airborne = None;
                 None
             } else {
-                Hop::flight(&mut state.airborne, hop, now)
+                let previous = self.time.elapsed().saturating_sub(self.time.delta());
+                Hop::flight(&mut state.airborne, hop, previous.as_millis() as u64, now)
             },
             #[cfg(feature = "voxel-view")]
             actor: VisualActor {
@@ -731,24 +741,28 @@ mod tests {
             let before = start - Hop::FRAME_MS / 2;
             let preload = Hop::sample(first - 1, before, 1.).expect("anticipation");
             assert_eq!(preload.sprite(before), 0.);
-            let load = Hop::flight(&mut active, Some(preload), before).expect("preparation");
+            let load = Hop::flight(&mut active, Some(preload), before - 16, before)
+                .expect("preparation");
             assert!(load.phase < 0. && load.lift() == 0.);
-            assert!(Hop::flight(&mut active, None, start).is_none());
+            assert!(Hop::flight(&mut active, None, before, start).is_none());
             for (i, level) in [0.5, 1., 1., 0.5].into_iter().enumerate() {
                 let now = start + i as u64 * Hop::FRAME_MS;
                 let cue = Hop::sample(first + i as u64, now, 1.).expect("hop frame");
                 assert_eq!(cue.sprite(now), level);
                 let arriving = (i == 0).then_some(cue);
-                let flight = Hop::flight(&mut active, arriving, now).expect("in flight");
+                let flight = Hop::flight(&mut active, arriving, now - 16, now).expect("in flight");
                 assert_eq!(flight.lift(), STEP * [0., 0.75, 1., 0.75][i]);
             }
             let end = start + Hop::DURATION_MS;
-            let land = Hop::flight(&mut active, None, end).expect("touchdown");
+            let land = Hop::flight(&mut active, None, end - 16, end).expect("touchdown");
             assert_eq!((land.phase, land.lift()), (1., 0.));
-            assert!(Hop::flight(&mut active, None, end + Hop::FRAME_MS).is_none());
+            assert!(Hop::flight(&mut active, None, end, end + Hop::FRAME_MS).is_none());
             assert!(active.is_none());
-            let late = Hop::sample(first + 2, start + 2 * Hop::FRAME_MS, 1.);
-            assert!(Hop::flight(&mut active, late, start + 2 * Hop::FRAME_MS).is_none());
+            let late = Hop::sample(first, start + 97, 1.);
+            assert!(Hop::flight(&mut active, late, start + 81, start + 97).is_none());
+            let peak = start + 2 * Hop::FRAME_MS;
+            let late = Hop::sample(first + 2, peak, 1.);
+            assert!(Hop::flight(&mut active, late, peak - 16, peak).is_none());
         }
     }
 
