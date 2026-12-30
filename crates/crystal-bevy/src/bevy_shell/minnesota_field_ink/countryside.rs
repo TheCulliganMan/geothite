@@ -38,7 +38,7 @@ pub(super) fn paint(
 // shoreline art, buoys, and signs. Paddlers can travel through the pads.
 fn coves(map: &str) -> &'static [(i32, i32, i32)] {
     match map {
-        "MnBoundaryWaters" => &[(9, 15, 40)],
+        "MnBoundaryWaters" => &[(9, 15, 40), (75, 10, 23), (101, 31, 32)],
         "MnBoundarySafariC00R00" => &[(12, 24, 57), (49, 10, 15)],
         "MnBoundarySafariC00R01" => &[(24, 20, 51), (19, 44, 33)],
         "MnBoundarySafariC00R02" => &[(37, 11, 15)],
@@ -60,10 +60,10 @@ fn cove(
     let [pool, glitter, leaf, dark] = if night {
         [0x0c5367, 0x8ab8d0, 0x428f87, 0x173654]
     } else {
-        [0x28b79d, 0xc3f9de, 0x8abc5a, 0x28736e]
+        [0x397e84, 0xbcdeda, 0x93b464, 0x245762]
     };
     let seed = variation(x, y);
-    // Broken turquoise bars reveal deeper blue water between the reflections.
+    // Leave some deep blue between the green reflections of the bank.
     for i in 0..radius {
         let v = i - radius / 2;
         let half = (radius * radius - v * v * 4).isqrt();

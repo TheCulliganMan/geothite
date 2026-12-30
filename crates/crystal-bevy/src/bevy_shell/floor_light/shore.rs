@@ -17,6 +17,7 @@ pub(in crate::bevy_shell) struct Bank<'a> {
     ramp: Palette,
     snow: bool,
     night: bool,
+    shield: bool,
     frozen_chart: Option<[i32;2]>,
 }
 
@@ -115,12 +116,21 @@ pub(in crate::bevy_shell) fn resolve<'a>(
         )).then(|| minnesota_field_ink::lake_ice_chart(&source.map.map_name));
     let stone = art.transition_tiles.get(rock)?;
     let winter = snow.then(|| minnesota_field_ink::winter_rock(&source.art_key.time_of_day));
+    let night = matches!(source.art_key.time_of_day.as_str(), "nite" | "night");
+    let shield = source.tileset.tileset_id == "mn_boundary_safari"
+        && source.map.map_name.starts_with("MnBoundary");
+    let ramp = match (shield, night) {
+        (true, true) => [[145, 153, 187], [94, 105, 145], [62, 72, 103], [29, 44, 72]],
+        (true, false) => [[215, 214, 193], [169, 173, 155], [107, 120, 120], [44, 66, 78]],
+        _ => stone.palette,
+    };
     Some(Bank {
         water,
         indices: &stone.indices,
-        ramp: winter.unwrap_or(stone.palette),
+        ramp: winter.unwrap_or(ramp),
         snow: winter.is_some(),
-        night: matches!(source.art_key.time_of_day.as_str(), "nite" | "night"),
+        night,
+        shield,
         frozen_chart,
     })
 }
@@ -135,7 +145,7 @@ impl Bank<'_> {
     #[cfg(test)]
     pub(super) fn itasca_frozen_bank_proof(indices:&[u8;64],night:bool)->Bank<'_>{
         Bank{water:0x35,indices,ramp:minnesota_field_ink::winter_rock(if night{"nite"}else{"day"}),
-            snow:true,night,frozen_chart:None}
+            snow:true,night,shield:false,frozen_chart:None}
     }
 
     // A bar is a cluster of exposed river stones and rushes, never a
@@ -330,7 +340,16 @@ impl Bank<'_> {
         let raised = face == Surface::Solid;
         let phase = along.rem_euclid(32) as usize;
         let roll = [0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 0];
-        let width = if raised { 3 } else { 1 } + roll[phase / 2];
+        // Long sloping plates with a short break where two slabs meet.
+        // Keep the narrow gravel lip at walkable launches.
+        let width = if raised && self.shield {
+            const LEDGE: [usize; 24] = [
+                3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 5, 3, 2, 4, 4, 4, 5, 5, 4, 4, 3, 2, 2, 3,
+            ];
+            LEDGE[along.rem_euclid(72) as usize / 3]
+        } else {
+            (if raised { 3 } else { 1 }) + roll[phase / 2]
+        };
         let ramp = self.ramp;
         let ink = self.indices[d * 8 + phase % 8] as usize;
         let stone = ramp[ink];
@@ -362,6 +381,17 @@ impl Bank<'_> {
             }
             if self.snow && d == 0 {
                 return mix(stone, sky, 11);
+            }
+            if self.shield && !self.snow {
+                let joint = (along - d as i32).rem_euclid(36);
+                if joint == 0 {
+                    return ramp[2];
+                }
+                if d + 1 == width {
+                    return mix(ramp[3], water, 5);
+                }
+                let tone = if d == 0 && (6..=19).contains(&joint) { 0 } else { 1 };
+                return mix(ramp[tone], stone, 5);
             }
             return mix(
                 mix(stone, ramp[if d + 1 == width { 2 } else { 1 }], 6),
@@ -405,7 +435,7 @@ mod tests {
             let ramp=if night {[[123,128,177],[93,107,142],[64,84,112],[35,52,81]]}
                 else {[[233,245,249],[184,205,215],[125,148,164],[64,84,102]]};
             let bank=Bank {water:0x35,indices:&indices,ramp,snow:true,night,
-                frozen_chart:Some([128,96])};
+                shield:true,frozen_chart:Some([128,96])};
             let mut ice=0;
             let mut rock=0;
             let old_water=if night {[24,24,82]}else{[49,148,222]};

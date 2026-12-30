@@ -922,6 +922,21 @@ pub(super) fn seasonal_water_paint<'a>(
             frame.palette = winter_rock(source.art_key.time_of_day.as_str());
             return Some(Paint { slot, fill: Fill::Tile });
         }
+        if !phase.frozen()
+            && raw == "WATER"
+            && glyph == lake::GLYPH
+            && frame.priority_from_row.is_none()
+            && source.tileset.tileset_id == "mn_boundary_safari"
+            && (name == "MnBoundaryWaters" || name.starts_with("MnBoundarySafariC"))
+            && let Some(light) = landscape::Light::for_time(&source.art_key.time_of_day)
+        {
+            let (wave, palette) = lake::boundary::surface(source, layout, position, light);
+            frame.palette = palette;
+            return Some(Paint {
+                slot,
+                fill: Fill::Lake(wave, lake::WaterMask::OPEN),
+            });
+        }
         // Warm native water remains on the existing animated water sheet.
         if !phase.frozen() && matches!(permission, permissions::WATER | permissions::WATER_21) { return None; }
         // Authenticated outdoor seasonal legacy ponds share the same real winter

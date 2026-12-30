@@ -2,6 +2,8 @@
 //! before ordinary groves are queued, then place the silhouettes at the final
 //! terrace elevation alongside the notice boards.
 
+mod camp;
+
 use std::f32::consts::TAU;
 
 use bevy::prelude::{IVec2, Vec3};
@@ -20,6 +22,7 @@ const BENCH: [u16; 16] = [6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 0x35, 0x5b, 6, 6, 0x9d, 
 #[derive(Clone, Copy)]
 enum Landmark {
     Bench,
+    Tent,
     Portage,
     JackPine,
     Palisade,
@@ -45,6 +48,11 @@ fn landmark(frame: &VisualWorldFrame, tile: &VisualTile) -> Option<Landmark> {
             Landmark::DryingLine
         }
         ("MnBoundaryWaters", [52, 16]) => Landmark::Outfitter,
+        _ if crystal_render_api::minnesota_places::boundary_camp(map)
+            .is_some_and(|(at, _)| local == IVec2::from_array(at) * 2) =>
+        {
+            Landmark::Tent
+        }
         _ => return None,
     })
 }
@@ -153,6 +161,7 @@ pub(super) fn append(
     };
     match site {
         Landmark::Bench => model.bench(),
+        Landmark::Tent => model.camp(),
         Landmark::Portage => model.portage(),
         Landmark::JackPine => model.pine(),
         Landmark::Palisade => model.palisade(),

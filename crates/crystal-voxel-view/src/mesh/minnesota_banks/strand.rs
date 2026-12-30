@@ -14,6 +14,8 @@ mod iron_shore_source;
 mod leech_rod_source;
 #[path = "mankato_pond_source.rs"]
 mod mankato_pond_source;
+#[path = "preserve.rs"]
+mod preserve;
 use crate::mesh::new_bark::{GroundMaterial, ground_material, ledge_finish, meadow_noise};
 use crate::mesh::{Direction, GridGeometry, SurfaceMeshData, TerrainMeshData, kanto_shore};
 use crate::minnesota::{self, habitat::Habitat};
@@ -137,6 +139,11 @@ fn dress(
     let snow = minnesota::snow_at(snow_ground, map, [x, z]) > 0.45;
     let [ox, oz] = minnesota::habitat::origin(map);
     let (x, z) = (x + ox, z + oz);
+    if minnesota::chunk(map) == Some("MnBoundarySafari")
+        && preserve::shelf(mesh, edge, [x, z], area, snow, grid, origin)
+    {
+        return;
+    }
     let reach = meadow_noise(x * 0.21 + 7., z * 0.21 - 11.) + 0.5;
     // A weathered bed often spans several adjacent cells. Leave short
     // gaps where the foot is exposed and shingle collects in the lee.

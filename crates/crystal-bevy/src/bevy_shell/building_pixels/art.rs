@@ -135,7 +135,7 @@ fn render(
         Manor => (PLUM, STONE),
         FlourMill | ClockTower => (COPPER, BRICK),
         LogSled | WindPump => (BERRY, CEDAR),
-        Paddock => (CLAY, IVORY),
+        Paddock | Tent => (CLAY, IVORY),
         PressureRidge | Crossing => (LAKE, STONE),
         Granite | Portage | FallenCedar | ParkGate | ShoreGate | HeadwatersPost => (PINE, CEDAR),
         Clinic => (BERRY, IVORY),
@@ -193,7 +193,11 @@ fn render(
         .filter(|_| plot.kind == Beacon || (plot.kind != Stall && plot.height * 8 == h))
         .map(|street| street.edges(plot))
         .unwrap_or_default();
-    if edges.is_empty() {
+    if plot.replaces_forest()
+        && street.is_some_and(|s| s.map.map_name.starts_with("MnBoundary"))
+    {
+        sprite.pine_clearing(plot, edges.is_empty());
+    } else if edges.is_empty() {
         sprite.street();
     }
     let detroit_gate=detroit_gate::applies(plot,street);
@@ -216,6 +220,7 @@ fn render(
             | Paddock
             | Granite
             | Portage
+            | Tent
             | FallenCedar
             | PressureRidge
             | Crossing

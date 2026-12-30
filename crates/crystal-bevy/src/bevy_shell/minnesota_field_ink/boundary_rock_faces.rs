@@ -97,7 +97,7 @@ fn weather(g: u8, gx: i32, gy: i32) -> Option<[u8; 64]> {
         }
     }))
 }
-// Quiet warm granite and ferric-weathered seams. The original bright
+// Silver granite and olive lichen in the seams. The original bright
 // rim and dark fissure palette entries stay exact; only occupied body-stone
 // pigments vary with a continuous exposure field across map boundaries.
 fn body_pigment(g: u8, x: i32, y: i32, light: Light) -> [[u8; 3]; 2] {
@@ -108,14 +108,14 @@ fn body_pigment(g: u8, x: i32, y: i32, light: Light) -> [[u8; 3]; 2] {
         })
     };
     match light {
-        Light::Night => [tint([106, 82, 126], d / 2), tint([71, 47, 65], d / 2)],
+        Light::Night => [tint([90, 94, 136], d / 2), tint([50, 58, 84], d / 2)],
         _ => {
-            let a = tint([207, 166, 109], d);
+            let a = tint([182, 181, 166], d);
             let b = tint(
                 if g == 0x3c {
-                    [187, 139, 89]
+                    [142, 147, 128]
                 } else {
-                    [157, 114, 85]
+                    [100, 109, 118]
                 },
                 d,
             );

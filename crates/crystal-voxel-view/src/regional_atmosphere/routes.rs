@@ -46,27 +46,66 @@ impl RegionalAtmosphere {
     }
 }
 
+// Cool skylight separates the far bank from the nearer trees. Fade back
+// to forest light in the narrows and on the sheltered portages.
+// Centers and radii are in the connected 8px chart used by the turf.
+fn lake_air(
+    inland: RegionalAtmosphere,
+    [x, z]: [f32; 2],
+    reaches: &[[f32; 4]],
+) -> RegionalAtmosphere {
+    let mut exposure = 0.0_f32;
+    for &[cx, cz, rx, rz] in reaches {
+        let delta = Vec2::new((x - cx) / rx, (z - cz) / rz);
+        exposure = exposure.max(1.0 - delta.length_squared());
+    }
+    let lake = RegionalAtmosphere {
+        haze_scale: 0.71,
+        fog_start: 16.,
+        fog_end: 48.,
+        ..air(Habitat::Lakes)
+    };
+    inland.blend(lake, exposure)
+}
+
 pub(super) fn at(map: &str, ground: Option<bool>, local: Vec2) -> RegionalAtmosphere {
-    if !minnesota::route(map) {
+    if !minnesota::route(map) && map != "MnBoundaryWaters" {
         return for_ground(map, ground);
     }
     // Use the same connected chart as the turf. The preserve and Route 19
     // both cross ecological boundaries in the middle of individual chunks.
     let point = (local + Vec2::from_array(habitat::origin(map))).to_array();
-    let summer = match minnesota::chunk(map) {
-        Some("MnR19") => {
+    let summer = match minnesota::chunk(map).unwrap_or(map) {
+        "MnBoundaryWaters" => lake_air(
+            air(Habitat::Pine),
+            point,
+            &[[28., 24., 27., 23.], [165., 24., 38., 22.], [205., 64., 25., 16.]],
+        ),
+        "MnR19" => {
             let meadow = habitat::prairie_weight(point);
             air(Habitat::Pine)
                 .blend(air(Habitat::Bluffs), meadow / 0.5)
                 .blend(air(Habitat::Prairie), (meadow - 0.5) / 0.5)
         }
-        Some("MnBoundarySafari") => {
+        "MnBoundarySafari" => {
             let p = Preserve::at(point);
             let west = air(Habitat::Pine)
                 .blend(air(Habitat::Thicket), p.thicket)
                 .blend(air(Habitat::Fen), p.marsh);
             let east = air(Habitat::Granite).blend(air(Habitat::Lakes), p.quiet);
-            west.blend(east, p.east)
+            lake_air(
+                west.blend(east, p.east),
+                point,
+                &[
+                    [28., 44., 23., 22.],
+                    [90., 53., 33., 51.],
+                    [140., 87., 54., 24.],
+                    [211., 101., 49., 28.],
+                    [119., 155., 92., 44.],
+                    [48., 188., 29., 21.],
+                    [160., 195., 40., 32.],
+                ],
+            )
         }
         _ => air(Habitat::at(map, local.to_array())),
     };

@@ -1,6 +1,8 @@
 //! Long, broken strips of reflected sky on open water. The pack's moving
 //! crest still catches light on every frame, with less contrast in the lee.
 
+pub(super) mod boundary;
+
 use super::{BattleTransitionTile, Color, Palette, WATER, landscape};
 
 pub(super) const GLYPH: u8 = 0x14;
@@ -120,6 +122,7 @@ pub(super) struct Ripples {
     top: i32,
     delay: usize,
     sparkle: Option<(usize, usize)>,
+    reflected: u64,
 }
 
 impl Ripples {
@@ -141,6 +144,7 @@ impl Ripples {
             left: column.rem_euclid(4) as usize * 8,
             top: y.rem_euclid(2) * 8 - (choice / 5 % 9) as i32,
             delay: choice / 45 % 32,
+            reflected: 0,
         }
     }
 
@@ -161,20 +165,23 @@ impl Ripples {
             flash,
             left: self.left,
             delay: self.delay,
+            reflected: (self.reflected >> (y * 8)) as u8,
         })
     }
 
     pub(super) fn color(self, x: usize, y: usize, ink: u8, palette: &Palette) -> Color {
+        let depth = if self.reflected & (1 << (y * 8 + x)) != 0 { 3 } else { 2 };
         let Some(strokes) = self.strokes.get((self.top + y as i32) as usize) else {
-            return palette[2];
+            return palette[depth];
         };
-        shade(strokes[self.left + x], ink, palette, 0)
+        shade(strokes[self.left + x], ink, palette, 0, depth)
     }
 }
 
 pub(super) struct Line {
     strokes: &'static [u8; 32],
     flash: Option<(usize, usize)>,
+    reflected: u8,
     left: usize,
     delay: usize,
 }
@@ -199,7 +206,8 @@ impl Line {
             let distance = (cycle % 16 * 2).abs_diff(col);
             let glint = 6_usize.saturating_sub(distance) as u16;
             let ink = if crest & (1 << x) != 0 { 1 } else { 2 };
-            pixel[..3].copy_from_slice(&shade(cell, ink, palette, glint));
+            let depth = if self.reflected & (1 << x) != 0 { 3 } else { 2 };
+            pixel[..3].copy_from_slice(&shade(cell, ink, palette, glint, depth));
             // Only the two sharpest crest drawings catch a four-point glint.
             // Keep the moon's reflection cooler than the midday sun.
             if let Some((center, dy)) = self.flash {
@@ -217,19 +225,19 @@ impl Line {
     }
 }
 
-fn shade(stroke: u8, ink: u8, palette: &Palette, glint: u16) -> Color {
+fn shade(stroke: u8, ink: u8, palette: &Palette, glint: u16, base: usize) -> Color {
     let moving = matches!(ink, 0 | 1);
     let (light, shade): (u16, u16) = match stroke {
         b'*' => (if moving { 16 } else { 13 }, 0),
         b'+' => (if moving { 13 } else { 9 }, 0),
         b':' => (if moving { 9 } else { 4 }, 0),
         b'-' => (if moving { 3 } else { 0 }, 2),
-        _ => return palette[2],
+        _ => return palette[base],
     };
     let light = (light + glint).min(16 - shade);
     std::array::from_fn(|i| {
         let sky = u16::from(palette[0][i]) + glint * 10;
-        let depth = u16::from(palette[2][i]);
+        let depth = u16::from(palette[base][i]);
         ((depth * (16 - light - shade) + sky * light + 8) / 16).min(255) as u8
     })
 }

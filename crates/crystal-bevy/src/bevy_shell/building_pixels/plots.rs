@@ -48,6 +48,7 @@ pub(super) enum Kind {
     Paddock,
     Granite,
     Portage,
+    Tent,
     FallenCedar,
     PressureRidge,
     HeadwatersPost,
@@ -81,7 +82,7 @@ impl Plot {
     /// raw collision donor's crowns. Bridges and tall open scenery that
     /// deliberately preserve water or trees are not covered by this rule.
     pub(super) fn replaces_forest(self) -> bool {
-        matches!(self.kind, Kind::Portage | Kind::NelsonFarm | Kind::WaterTower
+        matches!(self.kind, Kind::Portage | Kind::Tent | Kind::NelsonFarm | Kind::WaterTower
             | Kind::LogSled | Kind::WindPump | Kind::Paddock
             | Kind::Granite | Kind::FallenCedar)
     }
@@ -586,6 +587,11 @@ pub(super) fn build(
     if id == "MnStateFairgrounds" && gate(92, 70, "MN_ST_PAUL") {
         add(90, 70, 6, 2, 5, 5, Kind::FairReturn, -1, 32);
         add(94, 66, 2, 2, 5, 5, Kind::FairDirectory, -1, 32);
+    }
+    if tileset.tileset_id == "mn_boundary_safari"
+        && let Some(([x, y], raw)) = crystal_render_api::minnesota_places::boundary_camp(id)
+    {
+        add(x, y, 2, 2, raw, raw, Kind::Tent, -1, 32);
     }
     match id {
         "MnEly" if gate(25, 13, "MN_LEAGUE_LOBBY") => {

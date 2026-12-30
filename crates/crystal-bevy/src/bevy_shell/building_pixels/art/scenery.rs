@@ -1,6 +1,7 @@
 //! Large outdoor details use the same clock, edge clipping and battle copy as
 //! occupied buildings. Their footprints are checked in the street plan.
 
+mod camp;
 mod clock_tower;
 mod harbor;
 mod logging;
@@ -100,6 +101,7 @@ impl Sprite {
             Kind::PressureRidge => self.pressure_ridge(plot.x),
             Kind::Granite => self.granite(plot.x + plot.y),
             Kind::Portage => self.portage(plot.x == 24 || plot.x == 68),
+            Kind::Tent => self.camp(),
             Kind::FallenCedar => self.fallen_cedar(),
             Kind::HeadwatersPost => self.headwaters_post(),
             Kind::Crossing => self.stepping_stones(),

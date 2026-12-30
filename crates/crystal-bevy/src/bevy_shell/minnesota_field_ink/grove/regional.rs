@@ -205,6 +205,7 @@ pub(super) fn understory(snow:bool)->&'static Tree {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::bevy_shell::minnesota_field_ink) enum Stand {
     Shore,
+    Boundary,
     Boreal,
     River,
     Prairie,
@@ -212,6 +213,11 @@ pub(in crate::bevy_shell::minnesota_field_ink) enum Stand {
 }
 impl Stand {
     pub(in crate::bevy_shell::minnesota_field_ink) fn for_map(map: &str, env: &str) -> Self {
+        if matches!(map, "MnBoundaryWaters" | "MnPreservePineEntry")
+            || map.starts_with("MnBoundarySafariC")
+        {
+            return Self::Boundary;
+        }
         if matches!(map, "MnDuluth" | "MnGrandMarais" | "MnDevilsKettle")
             || map.starts_with("MnMarais")
             || map.starts_with("MnR11")
@@ -239,7 +245,7 @@ impl Stand {
         if env == "TOWN"
             && !matches!(
                 map,
-                "MnBoundaryWaters" | "MnLeechLake" | "MnMilleLacs" | "MnLakeItasca"
+                "MnLeechLake" | "MnMilleLacs" | "MnLakeItasca"
             )
         {
             return Self::Civic;
@@ -250,6 +256,7 @@ impl Stand {
         let back = super::SOUTH_FOREST_GROUND;
         match self {
             Self::Shore => [back, [148, 207, 110], [52, 142, 92], [24, 78, 64]],
+            Self::Boundary => [back, [141, 188, 107], [51, 117, 88], [22, 61, 62]],
             Self::Boreal => [back, [141, 208, 105], [54, 141, 88], [24, 80, 63]],
             Self::River => [back, [159, 211, 109], [66, 150, 88], [29, 82, 63]],
             Self::Prairie => [back, [158, 211, 100], [65, 148, 83], [30, 82, 60]],
@@ -273,7 +280,7 @@ pub(super) fn species(stand: Stand, local: u32, cluster: u32) -> (&'static Tree,
                 ShoreTree::Fir=>&FIR,ShoreTree::Spruce=>&SPRUCE,ShoreTree::Tamarack=>&TAMARACK,
             },[1,1,2,3])
         }
-        Stand::Boreal => {
+        Stand::Boreal | Stand::Boundary => {
             use crystal_core::northstar::tree_seasons::boreal::{BorealTree,boreal_tree};
             (match boreal_tree(pick,broad) {
                 BorealTree::Tamarack=>&TAMARACK,BorealTree::Aspen=>&ASPEN,
@@ -440,6 +447,7 @@ mod tests {
         for stand in [
             Stand::Shore,
             Stand::Boreal,
+            Stand::Boundary,
             Stand::River,
             Stand::Prairie,
             Stand::Civic,
@@ -478,7 +486,7 @@ mod tests {
     }
     #[test]
     fn every_regional_species_keeps_its_taxonomy_in_winter() {
-        for stand in [Stand::Shore,Stand::Boreal,Stand::River,Stand::Prairie,Stand::Civic] {
+        for stand in [Stand::Shore, Stand::Boundary, Stand::Boreal, Stand::River, Stand::Prairie, Stand::Civic] {
             for seed in 0..63 { for group in 0..49 {
                 let (tree,_) = species(stand,seed,group);
                 let w=regional_season(tree,true);
