@@ -364,8 +364,27 @@ pub(super) fn append(
             ("MnIronHaulage", _, 0x5a | 0x5d, _) | ("MnIronVentilation", _, 0x4d, _) => {
                 part.rails(true, -8., -16., 16.)
             }
-            ("MnIronPumpGallery", _, 0x5e, 1) => part.rails(true, 8., 0., 16.),
-            ("MnIronPumpGallery", _, 0x5f..=0x61, _) => part.rails(true, 8., -16., 16.),
+            ("MnIronPumpGallery", _, 0x5e..=0x61, _) => {
+                use crystal_render_api::minnesota_places::haulage::{self, Fitting};
+
+                // Only the perforated half is a drain. Keep the exposed
+                // boulders and the stair tread in the same drawing.
+                for dx in [0, 2] {
+                    let start = i + 2 * g.width + dx;
+                    if (0..4).all(|j| {
+                        let tile = &cells[start + j % 2 + j / 2 * g.width].source;
+                        haulage::fitting(
+                            map,
+                            id,
+                            tile.subtile_column,
+                            tile.subtile_row,
+                            tile.tile_index,
+                        ) == Some(Fitting::Drain)
+                    }) {
+                        part.grille(if dx == 0 { -8. } else { 8. });
+                    }
+                }
+            }
             _ => continue,
         }
         if part.out.positions[start..]

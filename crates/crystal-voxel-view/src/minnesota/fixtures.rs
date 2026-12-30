@@ -83,10 +83,8 @@ pub(crate) fn shape(source: &VisualTileSource) -> Option<CellShape> {
         ("mn_echo_champion", 0x41..=0x44, _)
         | ("mn_echo_champion", 0x45 | 0x47, NW | SW)
         | ("mn_echo_champion", 0x46 | 0x48, NE | SE)
-        | ("mn_iron_core_rock", 0x51..=0x54, _)
         | ("mn_iron_haulage_rock", 0x63, _) => 14.,
         ("mn_iron_core_rock", 0x50, NW | NE)
-        | ("mn_iron_haulage_rock", 0x61, NW | NE)
         | ("mn_gym_1", 0x19, NW)
         | ("mn_gym_1", 0x1a, NE)
         | ("mn_gym_2", 0x13, NW | SW | SE) => 8.,

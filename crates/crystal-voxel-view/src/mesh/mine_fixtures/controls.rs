@@ -11,6 +11,15 @@ use crate::scenery_finish::{ATLAS_LIGHT_UV, rotor};
 
 fn model(name: &str) -> Option<&'static pieces::Piece> {
     static CONTROLS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+    static FLOORS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+    if matches!(name, "DrainGrille" | "ServiceFloor") {
+        return FLOORS
+            .get_or_init(|| {
+                pieces::read(include_model!("models/northstar_geology/minebeds.glb"), 28_000)
+            })
+            .as_ref()?
+            .get(name);
+    }
     CONTROLS.get_or_init(|| {
         pieces::read(include_model!("models/northstar_geology/machines.glb"), 205_000)
     }).as_ref()?.get(name)
@@ -65,7 +74,15 @@ impl Machine<'_> {
         self.mount("Rotor", 0., 0., false);
     }
 
+    pub(super) fn grille(&mut self, x: f32) {
+        let center = self.center;
+        self.center += Vec3::new(x, 0., 8.) * self.scale;
+        self.mount("DrainGrille", 0., 0., false);
+        self.center = center;
+    }
+
     pub(super) fn drill(&mut self, stopped: bool) {
+        self.mount("ServiceFloor", 0., 0., false);
         self.mount("Headstock", 0., 0., stopped);
         self.mount("Spindle", if stopped { 3. } else { 0. }, 0., stopped);
     }
