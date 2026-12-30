@@ -154,18 +154,18 @@ impl Ride {
 
     /// Counterbalance each downstroke at the shoulders. Keep the horizon
     /// level as the rider looks into the bend ahead of the steering column.
-    pub(super) fn upper_body(self) -> (Quat, Quat) {
+    pub(super) fn upper_body(self) -> (Quat, Quat, Quat) {
         let push = self.effort * (self.crank - 0.6).cos();
         let load = self.standing() * self.support();
+        let lean = 0.50 + 0.085 * self.effort - 0.060 * self.brake - 0.293 * self.standing();
+        let spine = Quat::from_rotation_x(0.31 * lean);
         let chest = Quat::from_rotation_y(0.38 * self.lead - 0.044 * push - 0.074 * load)
             * Quat::from_rotation_z(0.19 * self.bank + 0.037 * push + 0.072 * load)
-            * Quat::from_rotation_x(
-                0.50 + 0.085 * self.effort - 0.060 * self.brake - 0.293 * self.standing(),
-            );
+            * Quat::from_rotation_x(lean);
         let gaze = Quat::from_rotation_z(0.86 * self.bank)
             * Quat::from_rotation_y(0.94 * self.lead)
             * Quat::from_rotation_x(-0.045 * self.effort + 0.052 * self.brake);
-        (chest, gaze * chest.inverse())
+        (spine, chest, gaze * chest.inverse())
     }
 
     pub(crate) fn follow_through(self) -> (Vec2, Vec2) {

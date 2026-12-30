@@ -218,7 +218,11 @@ impl Transition {
                 (self.after, self.facing, self.to)
             };
             let mounted = mode != Mode::Foot;
-            let scale = base * if mounted { 1. } else { look.height / REFERENCE_HEIGHT };
+            let scale = base * match mode {
+                Mode::Bike => crate::bicycle::frame_scale(kind),
+                Mode::Canoe => 1.,
+                Mode::Foot => look.height / REFERENCE_HEIGHT,
+            };
             let stride = if mounted { 1. } else { stride_scale(kind) };
             foot += heading * match gait {
                 Standing => 0.,

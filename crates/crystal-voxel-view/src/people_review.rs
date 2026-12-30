@@ -299,7 +299,7 @@ pub fn run() -> AppExit {
             kinds.iter().all(|&kind| match kind {
                 CharacterKind::Trainer | CharacterKind::TrainerFemale | CharacterKind::Biker => true,
                 CharacterKind::Northstar(model) => matches!(
-                    model.source(),
+                    model.design().semantic_source(),
                     "mn_player_m" | "mn_player_f" | "mn_city_cyclist_m" | "mn_city_cyclist_f"
                 ),
                 _ => false,
@@ -955,7 +955,7 @@ fn capture(
                     .spawn((
                         Mesh3d(frame.clone()),
                         MeshMaterial3d(paint.clone()),
-                        Transform::from_scale(person.model_scale.recip()),
+                        Transform::from_scale(person.model_scale.recip() * person.bike_scale),
                         RenderLayers::layer(VOXEL_RENDER_LAYER),
                     ))
                     .id();

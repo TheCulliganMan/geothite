@@ -1,5 +1,6 @@
 //! Bicycle geometry contains no baked human. Riders use the shared weighted skin.
 use crate::mesh::SurfaceMeshData;
+use crate::new_bark_actors::character_meshes::CharacterKind;
 use bevy::prelude::*;
 use std::f32::consts::TAU;
 mod chassis;
@@ -69,6 +70,19 @@ pub(crate) const BAR: Vec3 = Vec3::new(0., 0.743, 0.282);
 const SADDLE: Vec3 = Vec3::new(0., 0.537, -0.12);
 const CRANK: Vec3 = Vec3::new(0., 0.265, -0.015);
 const THROW: f32 = 0.078;
+
+/// The step-through frame is sized to the two 1.19 m North Star players.
+/// A taller city rider needs the same reach from saddle to pedal. Keep the
+/// wheels round and the handlebars in proportion even on a narrow build.
+pub(crate) fn frame_scale(kind: CharacterKind) -> f32 {
+    if let CharacterKind::Northstar(model) = kind {
+        let rider = model.design();
+        if matches!(rider.semantic_source(), "mn_city_cyclist_m" | "mn_city_cyclist_f") {
+            return rider.height / 1.19;
+        }
+    }
+    1.
+}
 
 /// A positive rotation about the axle moves the forward pedal down on
 /// the power stroke. The rig and the prop use exactly the same path.
@@ -432,8 +446,18 @@ fn pose_with_arm_roll(
         .map(|p| joint_world(rig, transforms, p))
         .unwrap_or(Mat4::IDENTITY);
     transforms[hips].translation = parent.inverse().transform_point3(desired_hips);
-    let (chest, head) = ride.upper_body();
-    rotate_world(rig, transforms, rig.skin_nodes[rig.chest_joint], chest);
+    let (spine, chest, head) = ride.upper_body();
+    let thorax = rig.skin_nodes[rig.chest_joint];
+    if fitted.is_some()
+        && let Some(lower) = rig.parents[thorax].filter(|&node| node != hips)
+    {
+        // Carry part of the lean through the lower back. The rib cage
+        // finishes the bend while the rider keeps looking down the road.
+        rotate_world(rig, transforms, lower, spine);
+        rotate_world(rig, transforms, thorax, chest * spine.inverse());
+    } else {
+        rotate_world(rig, transforms, thorax, chest);
+    }
     rotate_world(rig, transforms, rig.skin_nodes[rig.head_joint], head);
     let arms = rig.arm_chains();
     let steer = ride.handlebar();

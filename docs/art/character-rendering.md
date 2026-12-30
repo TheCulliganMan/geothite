@@ -221,6 +221,14 @@ and `mn_city_cyclist_f`. A city cyclist's named wardrobe variation also
 selects the matching bike. Mounted and unmounted sources share a costume
 key, so the output file for the blue cap is `mn_player_m.png`.
 
+Size the frame to the rider before solving the arms and legs. For example,
+compare `mn_city_cyclist_m_wardrobe_amber` with `mn_player_m_bike` in
+profile. At the bottom of the pedal stroke the knee should still bend
+slightly. The heel should travel with the pedal as the knee rises. The
+[dynamic saddle-height study](https://pubmed.ncbi.nlm.nih.gov/32022807/)
+compares a still fitting with a moving cyclist. Judge the bend during
+the stroke as well as in a still pose on these shorter, stylized legs.
+
 The bike shares the rider's scale, ground anchor, heading and bank.
 Wheel rotation follows distance. The crank has a separate cadence,
 so the rider can coast and the wheels can keep spinning. Compare the

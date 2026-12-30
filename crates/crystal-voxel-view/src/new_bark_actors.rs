@@ -2234,7 +2234,8 @@ pub(crate) fn sync(
         } else if kind.is_bicycle() {
             // The rider's joint targets are measured in frame units. Match
             // the actor's uniform presentation scale, excluding body width.
-            character_scale(actor, frame.tile_size.y)
+            let size = roles[&actor.id].person.map_or(1., crate::bicycle::frame_scale);
+            character_scale(actor, frame.tile_size.y) * size
         } else if kind == actor_props::PropKind::PokeBall {
             scale * 0.5
         } else {
@@ -2745,7 +2746,9 @@ pub(crate) fn sync(
                 world_foot,
                 actor.facing,
                 scale
-                    * if bicycle || riding {
+                    * if bicycle {
+                        person.bike_scale
+                    } else if riding {
                         1.0
                     } else {
                         person_height(kind) / crate::human_locomotion::REFERENCE_HEIGHT

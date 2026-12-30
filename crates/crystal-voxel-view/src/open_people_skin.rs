@@ -494,6 +494,7 @@ pub(crate) struct Person {
     seated: Vec<Transform>,
     pub rig: Arc<PersonRig>,
     pub(crate) model_scale: Vec3,
+    pub(crate) bike_scale: f32,
     head_scale: f32,
     hand_scale: f32,
     nodes: Vec<Entity>,
@@ -993,13 +994,14 @@ impl PeopleGpu {
         let glance =
             idle_motion.sample_field(&rig, &locomotion, field.seconds, field.trainer, &mut idle);
         let fitted_hands = personalized.is_some() || matches!(kind, CharacterKind::Northstar(_));
+        let bike_scale = crate::bicycle::frame_scale(kind);
         if bicycle {
             rig.sample("Idle", 0., &mut idle);
             crate::bicycle::pose(
                 &rig,
                 &mut idle,
                 Ride::default(),
-                model_scale,
+                model_scale / bike_scale,
                 fitted_hands.then_some(&locomotion),
             );
             if fitted_hands {
@@ -1198,6 +1200,7 @@ impl PeopleGpu {
             sitting: Default::default(),
             seated: idle.clone(),
             model_scale,
+            bike_scale,
             head_scale,
             hand_scale,
             wrist_nodes,
@@ -1508,7 +1511,7 @@ impl Person {
                 &self.rig,
                 &mut self.idle,
                 ride,
-                self.model_scale,
+                self.model_scale / self.bike_scale,
                 self.fitted_hands.then_some(&self.locomotion),
             );
             if self.fitted_hands {
