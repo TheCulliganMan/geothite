@@ -346,16 +346,16 @@ the forearm rises and the fingers open a few frames later, following
 [Nathaniel Seymour's gesture breakdown](https://www.animationmentor.com/blog/tutorial-how-to-animate-hand-gestures/).
 Actors with folded arms or clasped hands carry the emphasis in the
 shoulders and chin. Town and battle actions still have their own controls.
-Compare the same
-standing view with and without `CRYSTAL_PEOPLE_REVIEW_SPEECH_SECONDS=0.45`
-to see the first conversational accent.
+Compare the same standing view with and without
+`CRYSTAL_PEOPLE_REVIEW_SPEECH_SECONDS=0.45` to see the first
+conversational accent.
 
 For the send-out, set `CRYSTAL_PEOPLE_REVIEW_MOTION=throw` and
 `CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW=6` to see the throwing side. The
 sheet uses the battle renderer's hand contact, ball and flight path.
 It samples frames 0, 4, 8, 12, 15, 16, 20 and 26 of the controller's
-27-frame exit. The last two poses before the follow-through show when
-the ball leaves the fingers. Use `challenge` on a named opponent to
+27-frame exit. Compare frames 15 and 16 to see when the ball leaves
+the fingers. Use `challenge` on a named opponent to
 study their own battle stance and command.
 
 The hips start the throw and the elbow leads the wrist through the

@@ -226,7 +226,7 @@ impl HumanIdle {
             }
             manner.stance = stance::Stance::new(rig, model.design(), manner.elbow, manner.lean);
         }
-        let battle_feet = std::array::from_fn(|side| {
+        let mut battle_feet = std::array::from_fn(|side| {
             let shin = rig.skin_nodes[rig.leg_joints[side][1]];
             let foot = *rig
                 .skin_nodes
@@ -251,6 +251,12 @@ impl HumanIdle {
             (point, rotation)
         });
         let mut feet = battle_feet;
+        if battle_manner.player {
+            // The lead foot is already forward when the ball appears.
+            // The hips can now turn over it without sliding either sole.
+            battle_feet[0].0.z += 0.142 * units;
+            battle_feet[1].0.z -= 0.089 * units;
+        }
         if let CharacterKind::Northstar(model) = kind {
             stance::plant(model.design().semantic_source(), manner.stance.support, units, &mut feet);
         }
@@ -366,13 +372,14 @@ impl HumanIdle {
         // knee and let the rib cage counter it. Keep the feet where the
         // last step put them even when the character looks over a shoulder.
         let support = m.stance.support * freedom;
+        let delivery = trainer.and_then(TrainerPose::delivery);
         let carry = support.abs();
         let bias = m.lean * (1. - carry) + 0.054 * support;
         let transfer = bias + m.sway * shift + gesture.shift;
         let offset = Vec3::new(
             transfer * units,
             (-0.008 + 0.011 * freedom + 0.025 * carry + 0.0015 * breath - gesture.dip) * units,
-            -0.036 * carry * units,
+            (delivery.map_or(0., |d| d.forward) - 0.036 * carry) * units,
         );
         // Let the loaded shoulder turn a little as the weight transfers.
         // The neck cancels that yaw, so the gaze still follows the visitor.
@@ -382,7 +389,8 @@ impl HumanIdle {
         // Counter-rotate above the waist, keeping the eye line and hands
         // independent of this tilt. Both feet are planted after the shift.
         let hip_tilt = (transfer * (0.73 + 0.41 * carry)).clamp(-0.074, 0.074) * freedom;
-        let pelvis = Quat::from_rotation_z(hip_tilt) * Quat::from_rotation_y(0.113 * support);
+        let turn = 0.113 * support + delivery.map_or(0., |d| d.hip_turn);
+        let pelvis = Quat::from_rotation_z(hip_tilt) * Quat::from_rotation_y(turn);
         let center = gait.idle_hips(self.hips + offset, pelvis, &feet, units);
         pose[hips].translation = parent.inverse().transform_point3(center);
         rotate_world(rig, pose, hips, pelvis);
@@ -394,7 +402,7 @@ impl HumanIdle {
             Quat::from_euler(
                 EulerRot::YXZ,
                 gesture.shoulder + settle_yaw,
-                m.chest_pitch + breath * 0.014 + 0.052 * carry,
+                m.chest_pitch + breath * 0.014 + 0.052 * carry + delivery.map_or(0., |d| d.lean),
                 -transfer * 0.28 + gesture.shift * 0.49 - support * 0.069,
             ) * pelvis.inverse(),
         );
@@ -442,12 +450,11 @@ impl HumanIdle {
                 aim(rig, pose, lower, wrist, forearm);
                 continue;
             }
-            if let Some([arm, forearm]) = trainer.and_then(|p| p.throwing_arm(side)) {
+            if side == 1 && let Some(action) = delivery {
+                let [arm, forearm] = action.arm;
                 aim(rig, pose, upper, lower, arm);
                 aim(rig, pose, lower, wrist, forearm);
-                let grip = trainer.map_or(0., TrainerPose::throw_grip);
-                rotate_world(rig, pose, wrist, Quat::from_rotation_x(0.24 * (1. - grip))
-                    * Quat::from_rotation_z(-0.18 * grip));
+                rotate_world(rig, pose, wrist, action.wrist);
                 continue;
             }
             let sign = if side == 0 { 1. } else { -1. };
@@ -528,9 +535,9 @@ impl HumanIdle {
                 self.hands.unfurl(side, cue * unfold, pose);
             }
         }
-        if let Some(trainer) = trainer {
-            let grip = trainer.throw_grip();
-            if grip > 0. { self.hands.sample_hand(grip, breath, Some(1), pose); }
+        if let Some(action) = delivery {
+            self.hands.sample_hand(action.grip, breath, Some(1), pose);
+            self.hands.unfurl(1, action.spread, pose);
         }
         gesture.iris
     }
