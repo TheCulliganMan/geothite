@@ -293,3 +293,68 @@ fn league_finale_all_five_rematch_intros_require_recorded_championship() {
         }
     }
 }
+
+/// Scoped review of Champion staging through the actual 160×144 play camera.
+/// No real user saves, no campaign travel and no current release build.
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK and NORTHSTAR_CHAMPION_CAMERA_DIR"]
+fn champion_ceremonial_court_player_camera() -> anyhow::Result<()> {
+    use bevy::prelude::{Assets, Image, Mut, PostUpdate};
+    use crystal_core::systems::time::GameDate;
+    use crystal_core::world::map::Direction;
+    use std::path::PathBuf;
+    use crate::bevy_shell::{
+        BevyRuntimeShell, NativeRtcSource, RenderedViewport, RuntimeRtcSample,
+        minnesota_field_ink,
+    };
+    use crate::bevy_shell::tests::{
+        menu_render_test_app, pokemon_overworld_context_canvas_scaled,
+    };
+
+    const MAP: &str = "MnLeagueChampion";
+    let out = PathBuf::from(std::env::var("NORTHSTAR_CHAMPION_CAMERA_DIR")?);
+    std::fs::create_dir_all(&out)?;
+    for (label, at_tile, trigger) in [
+        ("arrival", [13, 22], false),
+        ("approach", [13, 10], false),
+        ("challenge", [13, 10], true),
+    ] {
+        for (period, hour) in [("day", 12), ("night", 22)] {
+            let (_, _, mut c) = setup(MAP, at_tile, false, 4);
+            c.shell.shell.session_mut().overworld_mut().set_player_facing(Direction::Up);
+            if trigger {
+                for _ in 0..6 {
+                    press(&mut c, GameButton::Up);
+                    if c.snapshot()?.overworld.tile.y == 9 { break; }
+                }
+                at(&mut c, MAP, (13, 9));
+                page(&mut c, "MnLeagueChampionBeforeText");
+            }
+            let expected = c.snapshot()?.overworld.tile;
+            let date = GameDate::new(2000, 1, 1);
+            c.shell.shell.update_clock_from_datetime(date, hour, 0, 0)?;
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            let mut app = menu_render_test_app(c.shell);
+            app.insert_resource(NativeRtcSource::fixed(RuntimeRtcSample {
+                date, hour, minute: 0, second: 0,
+            }));
+            app.add_systems(PostUpdate, minnesota_field_ink::animate);
+            app.update();
+            app.update();
+            let world = app.world_mut();
+            let shell = world.resource::<BevyRuntimeShell>();
+            assert_eq!(shell.last_error, None, "{label}-{period}");
+            assert_eq!(world.resource::<RenderedViewport>().map_name.as_deref(), Some(MAP));
+            assert_eq!(shell.shell.snapshot()?.overworld.tile, expected);
+            assert_eq!(shell.shell.session().state().time.registers.hours, hour);
+            let frame = world.resource_scope(|world, images: Mut<Assets<Image>>| {
+                pokemon_overworld_context_canvas_scaled(world, &images, 1)
+            });
+            assert_eq!(frame.dimensions(), (640, 576));
+            frame.save(out.join(format!("{label}-{period}-4x.png")))?;
+            image::imageops::resize(&frame, 160, 144, image::imageops::FilterType::Nearest)
+                .save(out.join(format!("{label}-{period}-1x.png")))?;
+        }
+    }
+    Ok(())
+}
