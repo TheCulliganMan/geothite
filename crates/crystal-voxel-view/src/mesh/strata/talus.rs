@@ -252,9 +252,15 @@ pub(super) fn append(
                     sod.join(g, grid, delta, Some(moss), moss * 0.37, snow * moss);
                 }
             }
-            if (upper || erratic) && !forest {
+            if erratic || (upper && !forest) {
                 let turf = lawn.then_some(if ground == Surface::TallGrass { 1. } else { 0.94 });
-                let spread = 0.21 + seam * 0.35 + scatter * 0.17;
+                // Carry the surrounding meadow in to the foot of the
+                // boulder. Paths and the higher shelf retain their worn lip.
+                let spread = if erratic && lawn {
+                    (0.64 + seam * 0.46 + scatter * 0.24).min(0.96)
+                } else {
+                    0.21 + seam * 0.35 + scatter * 0.17
+                };
                 sod.join(g, grid, delta, turf, spread, snow);
             }
             let stone = scatter < if upper { 0.23 + seam * 0.56 } else { 0.59 + seam * 0.87 };

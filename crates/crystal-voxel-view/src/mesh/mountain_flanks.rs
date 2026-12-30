@@ -504,6 +504,17 @@ impl Field {
 // faces on their dedicated cleavage profile and the non-route slopes
 // on their native chart.
 fn flank_profile(source: Vec2, map: Option<&str>) -> (f32, f32) {
+    // On the low bed under an isolated boulder the ordinary cliff inset
+    // would expose a wide, square strip of bare wall around the grass.
+    // Keep the cap and its turf almost flush with the meadow.
+    if let Some((_, sites)) = map.and_then(mapped_erratics)
+        && sites.iter().any(|&[x, z]| {
+            let p = source - Vec2::new(x as f32, z as f32);
+            p.min_element() >= 0. && p.max_element() <= 4.
+        })
+    {
+        return (0.024, 0.);
+    }
     let Some(map) = map.filter(|id| minnesota::route(id) && !id.starts_with("MnR10C")) else {
         let bed = cave_cliff::slab(source.x * 0.17 + 17., source.y * 0.17 - 31.);
         return (0.32 + bed * 0.08, 0.);
