@@ -208,10 +208,10 @@ impl Performance {
         for &joint in &self.paws {
             let paw = &mut pose[joint];
             let p = paw.translation;
-            let tuck = action.tuck(self.gait, p.x < 0., p.z >= 0.);
-            let offset = Vec3::new(0., action.dip + 0.044 * tuck, -0.028 * tuck);
+            let (shift, pitch) = action.paw(self.gait, p.x < 0., p.z >= 0.);
+            let offset = Vec3::Y * action.dip + shift;
             paw.translation = preserve * (before.scale * p + offset) / body.scale;
-            let roll = Quat::from_rotation_x(0.18 * tuck);
+            let roll = Quat::from_rotation_x(pitch);
             paw.rotation = (preserve * roll * paw.rotation).normalize();
         }
     }

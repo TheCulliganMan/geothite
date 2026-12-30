@@ -159,8 +159,27 @@ pub(crate) fn traversal_height(
     }
     let p = step.progress.clamp(0.0, 1.0);
     let arc = 4.0 * p * (1.0 - p);
-    let clearance = rise.abs().max(frame.tile_size.y * 0.75);
+    let minimum = frame.tile_size.y * 0.75;
+    let clearance = if step.ledge_jump && frame.map_id.starts_with("Mn") {
+        ledge_clearance(rise, minimum)
+    } else {
+        rise.abs().max(minimum)
+    };
     Some((from + rise * p + clearance * arc, arc))
+}
+
+/// Peak above the straight segment joining the two supports. On a drop
+/// the rear foot needs time to clear the lip, but the jump should not
+/// gain the full height of the cliff before the descent.
+pub(crate) fn ledge_clearance(rise: f32, minimum: f32) -> f32 {
+    if rise >= 0. {
+        return minimum.max(rise);
+    }
+    // At ten of sixteen ticks leave a quarter of the flat jump above
+    // the departure surface. Solve for the parabola through that point.
+    const LIP: f32 = 10. / 16.;
+    let required = (0.25 * minimum - rise * LIP) / (4. * LIP * (1. - LIP));
+    minimum.max(required)
 }
 
 pub fn visual_point_to_voxel(point: Vec2, height: f32) -> Vec3 {

@@ -753,7 +753,10 @@ impl WorldPokemonSkin {
             && beat.peak > 0.
             && !swimming
         {
-            let action = crate::regional_species::HopPose::sample(beat.phase, gait, walk);
+            let mut action = crate::regional_species::HopPose::sample(beat.phase, gait, walk);
+            if beat.ledge_span.is_some() && gait == Gait::Bound {
+                action.bound_over_ledge(beat.phase);
+            }
             if let Some(studio) = &self.rig.studio {
                 studio.hop(&mut self.pose, action);
             } else {
@@ -2348,7 +2351,7 @@ pub(crate) fn sync(
                 let start = render_foot - span * cue.phase;
                 let from = resolved_footing_height(&frame, start, heights)?;
                 let to = resolved_footing_height(&frame, start + span, heights)?;
-                cue.peak = cue.peak.max((to - from).abs());
+                cue.peak = crate::footing::ledge_clearance(to - from, cue.peak);
                 return Some(from + (to - from) * cue.phase);
             }
             resolved_footing_height(&frame, render_foot, heights)

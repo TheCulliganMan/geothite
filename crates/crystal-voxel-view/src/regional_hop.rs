@@ -15,13 +15,17 @@ pub(crate) struct HopPose {
     pub(crate) nod: f32,
     lead: f32,
     trail: f32,
+    push: f32,
+    reach: f32,
+}
+
+fn pulse(phase: f32, start: f32, peak: f32, end: f32) -> f32 {
+    smooth((phase - start) / (peak - start)) * smooth((end - phase) / (end - peak))
 }
 
 impl HopPose {
     pub(crate) fn sample(phase: f32, gait: Gait, walking: f32) -> Self {
-        let pulse = |start: f32, peak: f32, end: f32| {
-            smooth((phase - start) / (peak - start)) * smooth((end - phase) / (end - peak))
-        };
+        let pulse = |start, peak, end| pulse(phase, start, peak, end);
         let weight = 1. - 0.82 * walking;
         // Offset the head from the chest. It comes up first as the body
         // uncoils and dips after the feet have reached the ground.
@@ -45,7 +49,19 @@ impl HopPose {
             nod,
             lead: pulse(0., 0.34, 0.86) * weight,
             trail: pulse(0.095, 0.52, 1.) * weight,
+            push: 0.,
+            reach: 0.,
         }
+    }
+
+    /// Extend the hind legs off the lip, then tip the chest toward the
+    /// landing as the forelegs open. All four paws settle by touchdown.
+    pub(crate) fn bound_over_ledge(&mut self, phase: f32) {
+        self.push = pulse(phase, 0., 0.18, 0.49);
+        self.reach = pulse(phase, 0.31, 0.75, 1.);
+        self.pitch += 0.115 * self.reach - 0.047 * self.push;
+        self.nod += 0.074 * pulse(phase, 0.07, 0.4, 0.76) - 0.082 * self.reach;
+        self.dip += 0.016 * pulse(phase, 0.98, 1.085, 1.25);
     }
 
     /// A four-legged animal brings its front paws up and down first.
@@ -61,6 +77,22 @@ impl HopPose {
         }
     }
 
+    /// Translation and pitch relative to the paw's authored position.
+    pub(crate) fn paw(self, gait: Gait, left: bool, front: bool) -> (Vec3, f32) {
+        let tuck = self.tuck(gait, left, front);
+        let mut shift = Vec3::new(0., 0.044, -0.028) * tuck;
+        let mut pitch = 0.18 * tuck;
+        if front {
+            let reach = self.reach * if left { 1. } else { 0.73 };
+            shift += Vec3::new(0., 0.015 * self.push - 0.026 * reach, 0.072 * reach);
+            pitch -= 0.19 * reach;
+        } else {
+            shift += Vec3::new(0., 0.009, -0.071) * self.push;
+            pitch += self.push * 0.28;
+        }
+        (shift, pitch)
+    }
+
     /// Compact figures carry the two ends of a hinge as separate joints.
     /// Leave the foot anchors on the floor during the two compressions.
     pub(crate) fn compact(self, gait: Gait, pose: &mut [Transform]) {
@@ -72,9 +104,9 @@ impl HopPose {
         for foot in [LEFT_FOOT, RIGHT_FOOT, LEFT_HIND, RIGHT_HIND] {
             let left = matches!(foot, LEFT_FOOT | LEFT_HIND);
             let front = matches!(foot, LEFT_FOOT | RIGHT_FOOT);
-            let tuck = self.tuck(gait, left, front);
-            pose[foot].translation += Vec3::new(0., 0.043, -0.028) * tuck;
-            pose[foot].rotation = Quat::from_rotation_x(0.18 * tuck) * pose[foot].rotation;
+            let (shift, pitch) = self.paw(gait, left, front);
+            pose[foot].translation += shift;
+            pose[foot].rotation = Quat::from_rotation_x(pitch) * pose[foot].rotation;
         }
     }
 }

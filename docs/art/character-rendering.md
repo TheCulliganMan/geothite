@@ -238,7 +238,12 @@ Free movement can reach the lip halfway across the departure tile.
 Start the 3D path at the last foot position and sample the arc between
 ticks. The camera and partner take the same offset. Both the centered
 LCD step and the shorter free-movement jump land after 16 ticks.
-Only the foot locks release. The authored jump rotates the limbs over
+Compare [Cascadeur's ballistic trajectory controls](https://cascadeur.com/help/tools/physics_tools/ballistic_trajectory).
+Here the duration and landing are fixed. For a steep descent, solve
+the parabola so the trailing foot clears the upper shelf at ten ticks.
+This puts the apex before halfway. A shallow drop keeps the same
+minimum lift as a level jump.
+At takeoff the foot locks release. The authored jump rotates the limbs over
 that stride while the field step supplies the travel and clearance.
 The free knee at push-off leads through the apex. The opposite arm
 swings forward, then the leading shin opens toward the landing.
@@ -254,6 +259,21 @@ in between cannot support a paw or trigger a swimming pose. A runner
 gathers its paws in flight and reaches forward before touchdown. If the
 trainer has already turned, the partner catches up around the same corner.
 Stopping just past the landing lets the partner finish the jump and rest.
+
+[Söhnel et al.](https://pubmed.ncbi.nlm.nih.gov/32098886/) measured
+different roles for the two forelimbs in jumping dogs. Look for the
+hind legs to extend at takeoff, then one forepaw to reach farther as
+the chest tips toward the landing. The feet meet the ground before
+the chest takes the weight. The extra reach belongs to the long jump.
+
+For a side view of the North Star fossil bluff, set
+`CRYSTAL_RENDER_TEST_PARTY_SPECIES=TRAILPUP`,
+`CRYSTAL_RENDER_TEST_WALK_STEPS=1` and
+`CRYSTAL_RENDER_TEST_WALK_CAPTURE_TICK=7`. Use the location camera's
+`--map MnR01C00R00 --x 24 --y 16 --walk RR --partner --orbit -4 --zoom 5`.
+The first input crosses to (24, 18). The second clears the landing for
+the partner. Other [North Star drop coordinates](../../crates/crystal-assets/src/outdoor_contour_paths.rs)
+are listed alongside the outdoor stair crossings.
 
 For a field close-up, use the native `new_bark_3d` location review with
 `--partner` and two steps across open floor. Set
