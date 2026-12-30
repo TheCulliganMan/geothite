@@ -450,10 +450,17 @@ fn kettlurk_mirror_body_coverage(image: &image::RgbImage) -> Result<(), String> 
     };
     let left = fraction([335, 267, 490, 345]);
     let right = fraction([540, 250, 700, 320]);
-    if left < 0.12 || right < 0.12 {
+    // A real failed 1024x576 native idle frame had no model color pass
+    // but a blue blanket over the arena: both old body masks were >99.9%
+    // and the unoccupied near-floor control region was 100% blue. For
+    // 255 body-visible frames from the same exact idle/action capture,
+    // this floor region was 0..0.204% blue, including action effects.
+    // Only this exact mirror diagnostic uses a conservative 10% ceiling.
+    let near_floor = fraction([256, 350, 768, 400]);
+    if left < 0.12 || right < 0.12 || near_floor > 0.10 {
         return Err(format!(
-            "incomplete Kettlurk mirror body GPU target: left {:.1}%, right {:.1}% (each must be >=12%)",
-            left * 100., right * 100.,
+            "incomplete Kettlurk mirror body GPU target: left {:.1}%, right {:.1}%, near-floor blue {:.1}% (each body >=12%, floor <=10%)",
+            left * 100., right * 100., near_floor * 100.,
         ));
     }
     Ok(())
@@ -542,6 +549,7 @@ pub(super) struct Capture {
     recording_world_warmup: Option<RecordingWorldWarmup>,
     recording_battle_warmup: Option<RecordingWorldWarmup>,
     recording_kettlurk_mirror: bool,
+    recording_persistent_mirror: bool,
     preserve_alpha: bool,
     image_target: Option<bevy::camera::ImageRenderTarget>,
     image_size: UVec2,
@@ -687,6 +695,7 @@ pub(super) fn install(
             recording_world_warmup: None,
             recording_battle_warmup: None,
             recording_kettlurk_mirror: false,
+            recording_persistent_mirror: false,
             preserve_alpha,
             image_target: None,
             image_size: UVec2::ZERO,
@@ -747,9 +756,78 @@ pub(super) fn enable_recording_battle_warmup(app: &mut App) -> Result<()> {
         _ => anyhow::bail!("CRYSTAL_CAPTURE_KETTLURK_MIRROR must be 1 or absent"),
     };
     let mut capture = app.world_mut().resource_mut::<Capture>();
+    let route = std::env::var("CRYSTAL_CAPTURE_KETTLURK_READBACK");
+    let persistent = match route {
+        Ok(value) => requested_persistent_mirror_readback(Some(&value), mirror, capture.image_target_mode)?,
+        Err(std::env::VarError::NotPresent) => false,
+        Err(error) => return Err(error).context("read Kettlurk diagnostic readback route"),
+    };
+    anyhow::ensure!(!persistent || std::env::var_os("CRYSTAL_CAPTURE_PACING_PROBE").is_none(),
+        "persistent mirror readback is a visual diagnostic, not a performance probe");
     capture.recording_battle_warmup = Some(RecordingWorldWarmup::default());
     capture.recording_kettlurk_mirror = mirror;
+    capture.recording_persistent_mirror = persistent;
     Ok(())
+}
+
+// Separate diagnostic route only. Transient Screenshot remains the default.
+fn requested_persistent_mirror_readback(value: Option<&str>, mirror: bool, image_target: bool) -> Result<bool> {
+    match value {
+        None => Ok(false),
+        Some("persistent") if mirror && image_target && !cfg!(target_arch = "wasm32") => Ok(true),
+        _ => anyhow::bail!("persistent Kettlurk readback requires the native exact mirror image target"),
+    }
+}
+
+pub(super) fn kettlurk_mirror_diagnostic_enabled(capture: Option<&Capture>) -> bool {
+    capture.is_some_and(|c| c.recording_kettlurk_mirror)
+}
+
+pub(super) fn persistent_mirror_readback_enabled(capture: Option<&Capture>) -> bool {
+    capture.is_some_and(|c| c.recording_persistent_mirror)
+}
+
+pub(super) fn persistent_mirror_target(capture: Option<&Capture>) -> Option<Handle<Image>> {
+    capture.filter(|c| c.recording_persistent_mirror && c.image_size == UVec2::new(1024, 576))
+        .and_then(|c| c.image_target.as_ref().map(|target| target.handle.clone()))
+}
+
+fn persistent_mirror_image(bytes: &[u8]) -> Result<Image, String> {
+    // Exact RGBA8 target, width*4 is already 256-byte copy-row aligned.
+    // No row crop, color conversion, padding removal, or frame substitution.
+    if bytes.len() != 1024 * 576 * 4 {
+        return Err(format!("invalid persistent mirror byte count {}", bytes.len()));
+    }
+    let mut image = Image::new_target_texture(1024, 576,
+        bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb, None);
+    image.data = Some(bytes.to_vec());
+    Ok(image)
+}
+
+pub(super) fn queue_persistent_mirror_readback(
+    commands: &mut Commands, handle: Handle<Image>, ticket: String,
+    complete: impl FnOnce(Result<Image, String>) + Send + Sync + 'static,
+) {
+    use bevy::render::gpu_readback::{ReadbackComplete, ReadbackOnce};
+    // The locked Bevy 0.20 ReadbackOnce removes the request component at
+    // the next First schedule, after this update's render extraction.
+    // Readback's GPU copy is submitted after RenderGraph, without replacing
+    // ViewTargetAttachments. Screenshot uses a fresh transient attachment.
+    let mut complete = Some(complete);
+    let completed_ticket = ticket.clone();
+    let entity = commands.spawn(ReadbackOnce::texture(handle))
+        .observe(move |event: On<ReadbackComplete>, mut commands: Commands| {
+            let Some(complete) = complete.take() else {
+                eprintln!("persistent mirror duplicate callback {completed_ticket} entity={:?}", event.entity);
+                return;
+            };
+            let image = persistent_mirror_image(&event.data);
+            println!("persistent mirror readback complete {completed_ticket} entity={:?} bytes={} valid={}",
+                event.entity, event.data.len(), image.is_ok());
+            complete(image);
+            commands.entity(event.entity).despawn();
+        }).id();
+    println!("persistent mirror readback request {ticket} entity={entity:?}");
 }
 
 pub(super) fn recording_battle_warmup_enabled(capture: Option<&Capture>) -> bool {
@@ -790,17 +868,32 @@ fn validate_recording_battle(
         if warmup.accepted { return; }
     }
     if warmup.requested { return; }
-    let Some(screenshot) = window.and_then(|window| moving_screenshot(Some(capture), window)) else { return; };
+    let persistent = persistent_mirror_readback_enabled(Some(capture));
+    let target = persistent_mirror_target(Some(capture));
+    let screenshot = if persistent { None } else {
+        window.and_then(|window| moving_screenshot(Some(capture), window))
+    };
+    if (persistent && target.is_none()) || (!persistent && screenshot.is_none()) { return; }
     let warmup = capture.recording_battle_warmup.as_mut().unwrap();
     let completion = warmup.completion.clone();
-    // Same selected GPU target as the recorded frames, no PNG encode and
-    // no readback after three consecutive complete arena admissions.
-    commands.spawn(screenshot).observe(move |event: On<ScreenshotCaptured>| {
-        let result = event.image.clone().try_into_dynamic()
-            .map_err(|e| format!("decode battle recording warmup: {e}"))
-            .and_then(|image| recording_battle_gpu_coverage(&image.to_rgb8(), kettlurk_mirror));
-        *completion.lock().unwrap() = Some(result);
-    });
+    // Same selected GPU target and readback route as the recorded frames,
+    // no PNG encode, no cue delay beyond the unchanged readiness gate.
+    if let Some(target) = target {
+        let ticket = format!("warmup={}", warmup.ready_readbacks + 1);
+        queue_persistent_mirror_readback(commands, target, ticket, move |result| {
+            let result = result.and_then(|image| image.try_into_dynamic()
+                .map_err(|e| format!("decode persistent battle recording warmup: {e}")))
+                .and_then(|image| recording_battle_gpu_coverage(&image.to_rgb8(), kettlurk_mirror));
+            *completion.lock().unwrap() = Some(result);
+        });
+    } else if let Some(screenshot) = screenshot {
+        commands.spawn(screenshot).observe(move |event: On<ScreenshotCaptured>| {
+            let result = event.image.clone().try_into_dynamic()
+                .map_err(|e| format!("decode battle recording warmup: {e}"))
+                .and_then(|image| recording_battle_gpu_coverage(&image.to_rgb8(), kettlurk_mirror));
+            *completion.lock().unwrap() = Some(result);
+        });
+    }
     warmup.requested = true;
 }
 
@@ -909,6 +1002,13 @@ fn prepare_image_target(
         &mut commands,
     ) {
         capture.frame = 0;
+        if capture.recording_persistent_mirror {
+            // This newly allocated exact output exists only for the opt-in
+            // fixture. Normal target usages and camera routing stay unchanged.
+            let handle = &capture.image_target.as_ref().expect("new diagnostic target").handle;
+            let image = images.get_mut(handle).expect("new diagnostic target image");
+            image.texture_descriptor.usage |= bevy::render::render_resource::TextureUsages::COPY_SRC;
+        }
         // A callback submitted to an old resized image cannot validate the
         // new target. Once input is admitted the normal recorder owns it.
         if let Some(warmup) = capture.recording_world_warmup.as_mut().filter(|w| !w.accepted) {
@@ -1641,6 +1741,54 @@ mod image_target_tests {
     }
 
     #[test]
+    fn persistent_mirror_diagnostic_is_exact_opt_in_and_decodes_unchanged_rgba() {
+        assert!(!requested_persistent_mirror_readback(None, false, false).unwrap());
+        assert!(requested_persistent_mirror_readback(Some("persistent"), false, true).is_err());
+        assert!(requested_persistent_mirror_readback(Some("persistent"), true, false).is_err());
+        assert!(requested_persistent_mirror_readback(Some("unknown"), true, true).is_err());
+        if !cfg!(target_arch = "wasm32") {
+            assert!(requested_persistent_mirror_readback(Some("persistent"), true, true).unwrap());
+        }
+        assert!(persistent_mirror_image(&[0; 4]).is_err());
+        let mut pixels = vec![0; 1024 * 576 * 4];
+        pixels[0..4].copy_from_slice(&[11, 22, 33, 44]);
+        pixels[4096..4100].copy_from_slice(&[55, 66, 77, 88]);
+        let image = persistent_mirror_image(&pixels).unwrap();
+        assert_eq!(image.data.as_ref().unwrap(), &pixels);
+        assert_eq!(image.texture_descriptor.format,
+            bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb);
+        let actual = image.try_into_dynamic().unwrap().to_rgba8();
+        assert_eq!(actual.get_pixel(0, 0).0, [11, 22, 33, 44]);
+        assert_eq!(actual.get_pixel(0, 1).0, [55, 66, 77, 88]);
+    }
+
+    #[test]
+    fn exact_kettlurk_mirror_rejects_blue_blanket_even_when_arena_and_body_masks_pass() {
+        use image::{Rgb, RgbImage};
+        // A textured blue blanket can pass generic arena diversity and
+        // fill both model masks while neither creature is visibly present.
+        // This reproduces the failed native idle frame's control-region mask.
+        let mut im = RgbImage::new(1024, 576);
+        for y in 0..576 {
+            for x in 0..1024 {
+                let color = if (x / 8 + y / 8) % 2 == 0 {
+                    [25, 86, 135]
+                } else {
+                    [84, 153, 184]
+                };
+                im.put_pixel(x, y, Rgb(color));
+            }
+        }
+        assert!(battle_arena_coverage(&im).is_ok(),
+            "generic arena alone cannot identify the blue blanket");
+        assert!(recording_battle_gpu_coverage(&im, false).is_ok(),
+            "do not change ordinary battle readiness");
+        let rejection = recording_battle_gpu_coverage(&im, true)
+            .expect_err("same blue color outside the bodies is not valid evidence");
+        assert!(rejection.contains("near-floor blue 100.0%"), "{rejection}");
+    }
+
+    #[test]
     fn recording_world_coverage_rejects_actor_only_frames_but_accepts_terrain() {
         let mut im = image::RgbImage::from_pixel(960,864,image::Rgb([4,17,35]));
         for y in 400..510 { for x in 463..503 { im.put_pixel(x,y,image::Rgb([235,170,105])); } }
@@ -1893,6 +2041,7 @@ mod image_target_tests {
             recording_world_warmup: None,
             recording_battle_warmup: None,
             recording_kettlurk_mirror: false,
+            recording_persistent_mirror: false,
                 preserve_alpha: false,
                 image_target: None,
                 image_size: UVec2::ZERO,
@@ -1952,6 +2101,36 @@ mod image_target_tests {
             image_camera,
             owned_image,
         )
+    }
+
+    #[test]
+    fn persistent_mirror_copy_src_is_limited_to_the_owned_exact_image_target() {
+        use bevy::render::render_resource::TextureUsages;
+        for persistent in [false, true] {
+            let (mut app, window, camera, secondary, image_camera, owned) = fixture(true);
+            app.world_mut().get_mut::<Window>(window).unwrap().resolution
+                .set_physical_resolution(1024, 576);
+            let mut capture = app.world_mut().resource_mut::<Capture>();
+            capture.recording_kettlurk_mirror = persistent;
+            capture.recording_persistent_mirror = persistent;
+            drop(capture);
+            app.update();
+            let capture = app.world().resource::<Capture>();
+            let target = capture.image_target.as_ref().unwrap();
+            let images = app.world().resource::<Assets<Image>>();
+            assert_eq!(capture.image_size, UVec2::new(1024, 576));
+            assert_eq!(images.get(&target.handle).unwrap().texture_descriptor.usage
+                .contains(TextureUsages::COPY_SRC), persistent);
+            assert!(!images.get(&owned).unwrap().texture_descriptor.usage
+                .contains(TextureUsages::COPY_SRC));
+            assert_eq!(persistent_mirror_target(Some(capture)).is_some(), persistent);
+            assert!(matches!(app.world().get::<RenderTarget>(camera),
+                Some(RenderTarget::Image(image)) if image == target));
+            assert!(matches!(app.world().get::<RenderTarget>(secondary),
+                Some(RenderTarget::Window(WindowRef::Entity(_)))));
+            assert!(matches!(app.world().get::<RenderTarget>(image_camera),
+                Some(RenderTarget::Image(image)) if image.handle == owned));
+        }
     }
 
     #[test]
