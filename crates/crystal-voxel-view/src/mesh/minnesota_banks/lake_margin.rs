@@ -66,25 +66,29 @@ pub(super) fn append(
         _ => 0.44,
     };
     let vein = |p: Vec2| Vec2::new(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y);
+    // The long joints run diagonally across the lake. A separate, more
+    // slowly changing field breaks them into points and protected bays.
     let seam = |p| noise(vein(p) * Vec2::new(0.106, 0.329));
+    let point = |p: Vec2| noise(vein(p) * Vec2::new(0.096, 0.087) + Vec2::new(28., -81.));
     let frost = Vec3::new(0.786, 0.888, 0.96);
     let profile = |t: f32| {
         let p = center + tangent * t;
         let wash = noise(p * 0.22 + Vec2::new(12., -5.));
         let grit = noise(vein(p) * 1.13);
         let layers = seam(p);
-        let cover = (0.94 - exposed + 0.69 * (wash - 0.5)).clamp(0., 0.94);
+        let headland = point(p);
+        let cover = (1.12 - exposed + 0.79 * (wash - headland)).clamp(0., 0.94);
         let peat = if marsh { Vec3::new(0.173, 0.161, 0.061) } else { Vec3::new(0.155, 0.225, 0.097) };
         let mineral = granite(area, 0.21 + 0.62 * layers);
         let top = if snow { frost } else { mineral.lerp(peat, cover) };
         let silt = mineral.lerp(Vec3::new(0.42, 0.31, 0.17), 0.19 + 0.43 * wash);
         let wet = silt * 0.46 + Vec3::new(0.003, 0.017, 0.033);
-        let width = 0.15 + 0.61 * wash * wash + 0.13 * grit + 0.075 * layers;
-        let hummock = edge.lip + 0.027 + wash * 0.048 + layers * 0.054;
+        let width = (0.06 + 0.91 * wash * wash + 0.12 * grit + 0.16 * layers).min(0.96);
+        let hummock = edge.lip + 0.009 + width * (0.026 + 0.135 * layers);
         Profile {
             points: [
                 edge.point(t, -0.09 - 0.24 * wash, edge.lip - 0.047),
-                edge.point(t, width * 0.16, hummock),
+                edge.point(t, width * (0.04 + 0.32 * wash), hummock),
                 edge.point(t, width * (0.48 + 0.22 * grit), 0.019 + grit * 0.016),
                 edge.point(t, width, -0.055),
             ],
@@ -101,32 +105,47 @@ pub(super) fn append(
     // Cluster them where the grain outcrops and leave the quiet coves open.
     let chip = noise(center + Vec2::new(71., -13.));
     let stain = noise(center * 1.41 - Vec2::new(26., 18.));
-    let rock = (seam(center) * 0.93 + exposed - 0.55).clamp(0., 1.);
-    if rock + chip * 0.29 > 0.55 {
-        let mineral = granite(area, 0.095 + 0.61 * stain);
+    let bed = 1.16 * seam(center) + 0.94 * point(center) + exposed - 1.46;
+    let rock = (bed * 1.47 + 0.16 * chip).clamp(0., 1.);
+    if rock > 0.23 {
+        let mineral = granite(area, 0.04 + 0.54 * stain);
         let lichen = Vec3::new(0.208, 0.25, 0.122);
         let top = if snow { frost } else { mineral.lerp(lichen, chip * 0.42) * 1.22 };
+        // Bring the back of the slab onto the dry ledge. The polished
+        // nose and its smaller submerged flake stop shy of the swim lane.
+        let height = edge.lip + rock * (0.25 + 0.59 * stain) + 0.084 * chip;
+        let depth = 0.05 + 0.15 * chip;
         edge.stone(
             mesh,
-            [(stain - 0.5) * 0.57, 0.08 + 0.19 * chip],
-            [0.23 + 0.88 * rock, 0.21 + 0.41 * rock],
-            edge.lip + 0.053 + 0.27 * rock * stain + 0.109 * chip,
+            [(stain - 0.5) * 0.82, depth],
+            [0.26 + 0.92 * rock, 0.18 + 0.58 * rock],
+            height,
             stain,
             [mineral, top],
         );
+        if rock > 0.57 && chip > 0.38 {
+            edge.stone(
+                mesh,
+                [(0.5 - stain) * 1.12, 0.42 + 0.21 * chip],
+                [0.26 + 0.42 * chip, 0.19 + 0.14 * stain],
+                height * (0.28 + 0.17 * chip),
+                1. - stain,
+                [mineral * 0.64, top * 0.84],
+            );
+        }
     }
     for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
         *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
     }
 
     let shelter = noise(0.18 * center + Vec2::new(-29., 18.));
-    if shelter + chip * 0.35 - rock * 0.45 > if marsh { 0.56 } else { 0.72 } {
+    if shelter + chip * 0.41 - rock * 0.78 > if marsh { 0.49 } else { 0.69 } {
         let unit = grid.tile_width.min(grid.tile_height);
         let width = (0.23 + chip * 0.16) * unit;
         let height = (0.46 + 0.66 * stain) * unit;
         crate::understory::append_native_sedge(
             mesh,
-            edge.point((chip - 0.5) * 0.48, 0.12, -0.057),
+            edge.point((chip - 0.5) * 0.48, 0.12 + 0.29 * chip, -0.057),
             Vec3::new(width, height, width),
             stain * std::f32::consts::TAU,
             snow,
