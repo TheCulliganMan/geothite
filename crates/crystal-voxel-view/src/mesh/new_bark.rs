@@ -3371,16 +3371,32 @@ pub(super) mod minnesota_mosaic;
 #[path = "shore_blend.rs"]
 mod shore_blend;
 
+// Rounding exposes small pieces of the ground underneath a rock. Share the
+// adjacent floor's snow cover even when it is on top of a planted terrace.
+fn rock_floor<'a>(
+    map: &str,
+    cells: &[&VisualTile],
+    g: &'a GridGeometry,
+    origin: [i32; 2],
+    snow_ground: Option<bool>,
+) -> GroundFinish<'a> {
+    GroundFinish {
+        path_palette: Palette::for_ground(map, snow_ground),
+        ..GroundFinish::new(map, cells, g, origin)
+    }
+}
+
 /// Continue the verified neighboring floor beneath a rounded rock corner.
 pub(super) fn append_rock_floor_patches(
-    mesh: &mut SurfaceMeshData,
+    terrain: &mut TerrainMeshData,
     map: &str,
     cells: &[&VisualTile],
     g: &GridGeometry,
     origin: [i32; 2],
     patches: &[(usize, usize)],
 ) {
-    let finish = GroundFinish::new(map, cells, g, origin);
+    let finish = rock_floor(map, cells, g, origin, terrain.snow_ground);
+    let mesh = &mut terrain.solid;
     for &(cell, ground) in patches {
         let donor = &cells[ground].source;
         let trail = if crate::minnesota::route(map) {
@@ -3401,19 +3417,22 @@ pub(super) fn append_rock_floor_patches(
 /// Back only the existing sculpted cap silhouette; raw tile rectangles can
 /// protrude past rounded rock as exposed horizontal shelves.
 pub(super) fn append_rock_reveal_caps(
-    mesh: &mut SurfaceMeshData,
+    terrain: &mut TerrainMeshData,
     map: &str,
     cells: &[&VisualTile],
     g: &GridGeometry,
     origin: [i32; 2],
     caps: &[(usize, [[f32; 3]; 3])],
 ) {
-    let finish = GroundFinish::new(map, cells, g, origin);
+    let finish = rock_floor(map, cells, g, origin, terrain.snow_ground);
+    let mesh = &mut terrain.solid;
+    let planted = crate::minnesota::route(map);
     for &(ground, p) in caps {
         let raised = p[0][1] > 0.02;
-        let material = if raised || cells[ground].source.tileset_id.as_ref() == "kanto" {
+        let donor = &cells[ground].source;
+        let material = if (raised && !planted) || donor.tileset_id.as_ref() == "kanto" {
             GroundMaterial::Bank
-        } else if cells[ground].source.tile_index == 0x06 {
+        } else if donor.tile_index == 0x06 {
             GroundMaterial::Path
         } else {
             GroundMaterial::Lawn
@@ -3430,7 +3449,7 @@ pub(super) fn append_rock_reveal_caps(
         }));
         mesh.indices
             .extend([first as u32, first as u32 + 1, first as u32 + 2]);
-        if !raised {
+        if !raised || planted {
             finish.tag_floor(mesh, first, material);
         }
     }

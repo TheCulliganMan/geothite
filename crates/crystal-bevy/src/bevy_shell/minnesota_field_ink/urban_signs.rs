@@ -2,11 +2,14 @@
 //! 16x16 sign drawings. No event, tile ID, collision, or foreground mask
 //! changes. Raw 2bpp signatures reject reused glyph slots on other art.
 use super::super::tileset_collision_tokens;
-use super::{BattleTransitionTile, Color, Palette, ResolvedRenderSource, landscape::Light};
+use super::landscape::Light;
+use super::world_art_south::Art;
+use super::{BattleTransitionTile, Color, Palette, ResolvedRenderSource};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Style {
     Timber,
+    Bluff(Color),
     Enamel,
     Civic,
     Fair,
@@ -42,6 +45,25 @@ const TIMBER: [&[u8; 16]; 16] = [
     b"0003213003213000",
     b"0023333003333200",
     b"0002220000222000",
+    b"0000000000000000",
+];
+// A pale pine and two lines of lettering on the dark trail board.
+const BLUFF: [&[u8; 16]; 16] = [
+    b"0000000000000000",
+    b"0033333333333300",
+    b"0311111111111130",
+    b"0322222222222230",
+    b"0322212222222230",
+    b"0322111221111230",
+    b"0322111222222230",
+    b"0321111121121230",
+    b"0322212222222230",
+    b"0322222222222230",
+    b"0033333333333300",
+    b"0003230000323000",
+    b"0003130000313000",
+    b"0003230000323000",
+    b"0023332002333200",
     b"0000000000000000",
 ];
 const ENAMEL: [&[u8; 16]; 16] = [
@@ -134,8 +156,10 @@ fn authentic(glyphs: &[u8; 16], tiles: &[BattleTransitionTile], quad: usize) -> 
     }
     None
 }
-fn palette(style: Style, light: Light, snow: bool) -> Palette {
+fn palette(style: Style, light: Light, snow: bool, ground: Color) -> Palette {
     let colors = match (style, snow) {
+        (Style::Bluff(cap), false) => [cap, [255, 237, 185], [146, 81, 47], [66, 43, 49]],
+        (Style::Bluff(cap), true) => [cap, [245, 250, 251], [124, 83, 65], [48, 42, 55]],
         (Style::Timber, false) => [[0; 3], [229, 198, 132], [114, 78, 45], [42, 38, 36]],
         (Style::Timber, true) => [[0; 3], [220, 232, 228], [121, 93, 70], [40, 48, 55]],
         (Style::Civic, false) => [[0; 3], [239, 232, 200], [62, 125, 135], [36, 53, 69]],
@@ -145,7 +169,11 @@ fn palette(style: Style, light: Light, snow: bool) -> Palette {
         (Style::Enamel, false) => [[0; 3], [229, 219, 170], [67, 116, 120], [31, 53, 69]],
         (Style::Enamel, true) => [[0; 3], [224, 238, 237], [83, 127, 142], [30, 51, 75]],
     };
-    light.illuminate(colors)
+    let mut lit = light.illuminate(colors);
+    if !matches!(style, Style::Bluff(_)) {
+        lit[0] = backing(ground, light, snow);
+    }
+    lit
 }
 
 // The complete native sign painter preserves its underlay in warm weather,
@@ -181,6 +209,7 @@ impl Signs {
         tiles: &[BattleTransitionTile],
         layout: &[u8],
         snow: bool,
+        south: Option<&Art<'_>>,
     ) -> Option<Self> {
         let light = Light::for_time(&source.art_key.time_of_day)?;
         let bank = source.tileset.tileset_id.as_str();
@@ -222,7 +251,13 @@ impl Signs {
                     {
                         return None;
                     }
-                    authentic(glyphs, tiles, q).map(|s| contextual(s, bank))
+                    let style = authentic(glyphs, tiles, q)?;
+                    if style == Style::Timber
+                        && let Some(cap) = south.and_then(|art| art.bluff_sign_ground(b as u16))
+                    {
+                        return Some(Style::Bluff(cap));
+                    }
+                    Some(contextual(style, bank))
                 })
             })
             .collect::<Vec<_>>();
@@ -253,6 +288,7 @@ impl Signs {
         let i = dy * 2 + dx;
         let (ids, hashes, rows) = match style {
             Style::Timber => (JOHTO_GLYPHS, JOHTO_HASHES, &TIMBER),
+            Style::Bluff(_) => (JOHTO_GLYPHS, JOHTO_HASHES, &BLUFF),
             Style::Enamel => (KANTO_GLYPHS, KANTO_HASHES, &ENAMEL),
             Style::Civic => (JOHTO_GLYPHS, JOHTO_HASHES, &CIVIC),
             Style::Fair => (JOHTO_GLYPHS, JOHTO_HASHES, &FAIR),
@@ -263,9 +299,7 @@ impl Signs {
         {
             return false;
         }
-        let ground = frame.palette[0];
-        frame.palette = palette(style, self.light, self.snow);
-        frame.palette[0] = backing(ground,self.light,self.snow);
+        frame.palette = palette(style, self.light, self.snow, frame.palette[0]);
         frame.indices = std::array::from_fn(|n| sign_ink(rows,dx * 8 + n % 8,dy * 8 + n / 8,self.snow));
         true
     }

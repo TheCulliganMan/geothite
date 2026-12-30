@@ -1,7 +1,8 @@
-"""Original Northstar Lake Superior lift tower. Blender 4.5 source.
-blender -b --threads 4 --python tools/build-northstar-lift-tower.py -- target/northstar-lift
-The GLB/BLEND are export/studio products; the game's static mesh encoding
-preserves evaluated bevel geometry and actual material groups.
+"""Northstar's weather station and lockworks, in the native lot coordinate system.
+
+Blender 4.5 --background --python tools/build-northstar-northern-institutions.py
+    -- target/northstar-institutions weather [snow]
+Use lock for the Brainerd works. The playable mesh uses the evaluated surfaces.
 """
 import bpy, math, json, sys
 from pathlib import Path
@@ -10,7 +11,9 @@ out=Path(sys.argv[sys.argv.index('--')+1]).resolve();out.mkdir(parents=True,exis
 runtime=Path(__file__).resolve().parents[1]/'crates/crystal-voxel-view/models/northstar_landmarks'
 runtime.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
-colors={'galvanized_frame':(.24,.35,.39),'flange':(.43,.52,.54),'gusset':(.19,.25,.28),'bolt':(.48,.49,.45),'rust':(.36,.20,.12),'wire':(.13,.16,.17),'bearing':(.16,.19,.20),'sheave':(.38,.46,.47),'concrete':(.47,.48,.44),'gold':(.81,.48,.10),'beacon':(.78,.10,.045),'navy':(.065,.14,.18)}
+colors={'cedar':(.272,.122,.057),'tamarack':(.416,.214,.084),'sun':(1.,.495,.054),
+        'sky':(.22,.545,.63),'pale':(.58,.792,.86),'lamp':(1.,.684,.259),
+        'vermilion':(.632,.096,.043),'galvanized_frame':(.24,.35,.39),'flange':(.43,.52,.54),'gusset':(.19,.25,.28),'bolt':(.48,.49,.45),'rust':(.36,.20,.12),'wire':(.13,.16,.17),'bearing':(.16,.19,.20),'sheave':(.38,.46,.47),'concrete':(.47,.48,.44),'gold':(.81,.48,.10),'beacon':(.78,.10,.045),'navy':(.065,.14,.18)}
 mats={}
 for n,c in colors.items():
  m=bpy.data.materials.new(n);m.diffuse_color=(*c,1);m.use_nodes=True;p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Base Color'].default_value=(*c,1);p.inputs['Metallic'].default_value=.65 if n not in ('concrete','beacon') else .0;p.inputs['Roughness'].default_value=.34 if n in ('bolt','sheave','flange') else .62
@@ -53,7 +56,7 @@ snow='snow' in sys.argv[sys.argv.index('--')+3:]
 asset=('international_falls_weather_station' if kind=='weather' else 'brainerd_lockworks')+('_snow' if snow else '')
 for n,c in {'ivory':(.73,.79,.79),'concrete':(.54,.60,.59),'teal':(.11,.39,.40),'glass':(.075,.26,.33),'glass_lite':(.25,.52,.58),'aluminum':(.59,.68,.69),'steel':(.31,.40,.42),'dark':(.075,.13,.17),'snow':(.87,.94,.97),'snow_seam':(.75,.85,.90),'brick':(.47,.17,.12),'brick2':(.60,.23,.15),'brick3':(.37,.117,.09),'mortar':(.43,.37,.31),'sandstone':(.68,.60,.44),'roof':(.20,.26,.28),'red':(.70,.14,.07),'orange':(.86,.37,.08),'gold':(.78,.55,.17)}.items():
  m=bpy.data.materials.new(n);m.diffuse_color=(*c,1);m.use_nodes=True;p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Base Color'].default_value=(*c,1);p.inputs['Metallic'].default_value=.58 if n in ('steel','aluminum','gold','dark') else .0;p.inputs['Roughness'].default_value=.23 if n.startswith('glass') else .64;mats[n]=m
-R='snow' if snow else 'roof'
+R='snow' if snow else ('navy' if kind=='weather' else 'roof')
 w=6.;d=6. if kind=='weather' else 4.
 front=-d/2+.42;back=d/2-.16
 cx=.5 if kind=='weather' else -1.5
@@ -130,12 +133,99 @@ if kind=='weather':
   bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,radius=.115,location=p);o=put(bpy.context.object,'Vane cup','teal');o.scale=(1,.65,.65)
  beam('Wind direction vane',(mx-.35,my,4.65),(mx+.35,my,4.65),.028,.035,'steel')
  panel('Red wind vane tail',[(mx-.38,my,4.65),(mx-.16,my,4.65),(mx-.38,my,4.85)],'red')
- # Distinct public institution crest and integrated blue entrance canopy.
- box('Blue entrance canopy',(cx,front-.23,2.10),(1.47,.46,.14),'teal',.029)
-
-
-
-
+ # Standing seams and copper coping frame a raised observer's walk.
+ # Leave a clear swept disc around the radar at (1.72, 1.06).
+ ridge='snow_seam' if snow else 'flange'
+ for i in range(15):
+  x=(i-7)*.381
+  box('Standing seam',(x,.12,2.58),(.029,5.23,.038),ridge,.005)
+ for x in (-2.804,2.804):
+  box('Parapet return',(x,.13,2.616),(.104,5.47,.174),'navy')
+  box('Coping lip',(x,.13,2.722),(.149,5.47,.05),'snow' if snow else 'gold')
+ for y in (-2.55,2.82):
+  box('Parapet',(0,y,2.617),(5.70,.109,.175),'navy')
+  box('Parapet cap',(0,y,2.72),(5.75,.139,.05),'snow' if snow else 'gold')
+ for i in range(17):
+  x=(i-8)*.285
+  box('Catwalk grate',(x,-1.42,2.637),(.266,1.14,.076),'snow' if snow else ('cedar','tamarack','cedar')[i%3],.009)
+ for i in range(3):
+  box('Steps to tower',(-.83,-.74+.138*i,2.662+.04*i),(1.0,.157,.08),'snow' if snow else 'cedar')
+ # A ventilated thermometer screen under a double insulated lid,
+ # raised above the deck on four feet. Opposite it, a rain collector.
+ sx,sy=-1.94,-1.36
+ for x in (sx-.31,sx+.31):
+  for y in (sy-.234,sy+.234):
+   box('Screen stanchion',(x,y,2.99),(.063,.063,.74),'ivory',.006)
+ box('Sheltered bulb case',(sx,sy,3.226),(.651,.48,.439),'galvanized_frame')
+ for i in range(6):
+  box('Shelter louvers',(sx,sy,3.01+i*.077),(.753,.567,.041),'ivory',.008)
+ box('Air gap lid',(sx,sy,3.456),(.8,.63,.041),'aluminum',.007)
+ box('Weather hood',(sx,sy,3.539),(.91,.735,.071),'snow' if snow else 'ivory')
+ for z0,z1,r,m in [(2.65,2.78,.305,'navy'),(2.77,2.96,.112,'steel'),
+                   (2.95,3.36,.215,'teal'),(3.19,3.246,.224,'gold'),
+                   (3.36,3.421,.254,'aluminum'),(3.422,3.429,.185,'dark')]:
+  cylinder('Pluviometer',(1.92,-1.34,z0),(1.92,-1.34,z1),r,m,20)
+ for side in (-1,1):
+  for j in range(3):
+   x=side*(1.21+j*.65)
+   cylinder('Safety rail standard',(x,-2.096,2.568),(x,-2.096,2.987),.029,'steel',8)
+  for z in (2.815,2.987):
+   cylinder('Safety rail grip',(1.21*side,-2.096,z),(2.51*side,-2.096,z),.025,'gold' if z>2.9 else 'steel',10)
+ ring('Observation drum lower copper band',.969,2.801,2.894,'gold')
+ ring('Observation drum upper copper band',1.051,3.646,3.717,'gold')
+ ring('Observation cornice',1.122,3.785,3.865,'snow' if snow else 'navy')
+ ring('Observation crown',.818,3.858,3.933,'snow' if snow else 'teal')
+ for i in range(8):
+  angle=(i+.5)*math.tau/8
+  a=Vector((tx+1.06*math.cos(angle),ty+1.06*math.sin(angle),3.874))
+  cylinder('Copper crown rib',a,(tx,ty,4.042),.019,'gold',8)
+ cylinder('Instrument plinth',(tx,ty,3.90),(tx,ty,4.055),.204,'navy',16)
+ for z in (4.14,4.28,4.42):
+  cylinder('Mast paint',(tx,ty,z),(tx,ty,z+.07),.043,'red',10)
+ # The blue enamel fascia carries a raised sun peeking over a cloud.
+ def medallion(x,z,y,r,depth,paint):
+  cylinder('Enamel relief',(x,y,z),(x,y-depth,z),r,paint,32)
+ for side in (-1,1):
+  for x in (2.72*side, cx+.599*side):
+   box('Porch pier',(x,front-.226,1.239),(.147,.202,2.241),'teal',.019)
+   box('Cornice block',(x,front-.226,2.117),(.198,.23,.126),'gold')
+   box('Pier foot',(x,front-.226,.249),(.224,.267,.389),'navy',.021)
+  x=cx+.632*side
+  box('Lantern backplate',(x,front-.342,1.585),(.161,.06,.494),'navy',.011)
+  box('Lantern glass',(x,front-.382,1.592),(.118,.116,.31),'lamp',.018)
+  for z in (1.402,1.776):
+   box('Brass end',(x,front-.403,z),(.184,.142,.064),'gold')
+ for x,span in ((-2.05,1.24),(-.65,.86),(1.93,1.28)):
+  for i in (-1,0,1):
+   xx=x+span*i/3
+   box('Transom light',(xx,front-.174,1.787),(span*.296,.023,.256),'sky' if i!=0 else 'pale')
+  box('Apron trim',(x,front-.121,.685),(span,.117,.215),'teal')
+  box('Inlaid brass apron',(x,front-.194,.705),(span*.81,.042,.032),'gold',.006)
+ box('Storm door',(cx,front-.244,1.029),(.75,.068,1.597),'vermilion')
+ box('Vestibule',(cx,front-.281,1.27),(.594,.027,.853),'navy')
+ for i in (-1,1):
+  box('Entry light',(cx+.137*i,front-.301,1.287),(.225,.027,.687),'lamp')
+ for z in (.595,1.571):
+  box('Door stripe',(cx,front-.328,z),(.729,.022,.055),'gold',.007)
+ cylinder('Handgrip',(cx+.278,front-.345,.827),(cx+.278,front-.345,1.226),.027,'gold',10)
+ box('Projecting entrance eave',(cx,front-.229,2.094),(1.716,.55,.134),'navy',.023)
+ box('Copper drip trim',(cx,front-.499,2.102),(1.71,.042,.056),'gold',.011)
+ box('Sign surround',(cx,front-.252,2.547),(2.113,.216,.64),'gold',.059)
+ box('Sign face',(cx,front-.343,2.547),(2.015,.113,.558),'navy',.045)
+ for x in (cx-.896,cx+.896):
+  for z in (2.378,2.723):medallion(x,z,front-.399,.023,.02,'gold')
+ medallion(cx,3.074,front-.197,.518,.115,'gold')
+ medallion(cx,3.074,front-.306,.474,.043,'navy')
+ for i in range(7):
+  a=i*math.pi/6
+  def ray(r):return (cx+math.cos(a)*r,front-.371,3.081+math.sin(a)*r)
+  cylinder('Sun ray',ray(.285),ray(.39),.021,'gold',8)
+ medallion(cx,3.081,front-.353,.218,.051,'sun')
+ for x,z,r in [(-.207,2.999,.123),(-.055,3.041,.161),(.113,3.002,.119),(.24,2.979,.093)]:
+  medallion(cx+x,z,front-.419,r,.021,'ivory')
+ box('Cloud base',(cx,front-.424,2.952),(.458,.055,.148),'ivory',.029)
+ if snow:
+  box('Snow lip on entry eave',(cx,front-.438,2.19),(1.674,.161,.061),'snow')
 else:
  # Independently laid staggered red brick facades and thick stone lintels.
  for j in range(11):
@@ -192,11 +282,11 @@ else:
 # Clearly distinguish the facility, no real organization/brand names.
 label='WEATHER' if kind=='weather' else 'LOCKWORKS'
 sign_x=cx if kind=='weather' else -1.49
-sign_z=2.24 if kind=='weather' else 2.43
-sign_y=front-.14 if kind=='weather' else front-.16
-box('Facility enamel sign',(sign_x,sign_y,sign_z),(1.41,.06,.23),'teal' if kind=='weather' else 'dark',.018)
-bpy.ops.object.text_add(location=(sign_x,sign_y-.044,sign_z-.046),rotation=(math.pi/2,0,0))
-o=bpy.context.object;o.data.body=label;o.data.align_x='CENTER';o.data.size=.156 if kind=='weather' else .137;o.data.extrude=.005;o.data.bevel_depth=.001;o.data.materials.append(mats['ivory']);bpy.ops.object.convert(target='MESH')
+sign_z=2.548 if kind=='weather' else 2.43
+sign_y=front-.383 if kind=='weather' else front-.16
+if kind=='lock':box('Facility enamel sign',(sign_x,sign_y,sign_z),(1.41,.06,.23),'dark',.018)
+bpy.ops.object.text_add(location=(sign_x,sign_y-.044,sign_z-(.097 if kind=='weather' else .046)),rotation=(math.pi/2,0,0))
+o=bpy.context.object;o.data.body=label;o.data.align_x='CENTER';o.data.size=.273 if kind=='weather' else .137;o.data.extrude=.005;o.data.bevel_depth=.001;o.data.materials.append(mats['ivory']);bpy.ops.object.convert(target='MESH')
 # Facing side windows are oriented out from the masonry/limestone, no
 # clipped black rectangles on the exposed front-quarter camera angle.
 for side in (-1,1):
@@ -245,12 +335,4 @@ if kind=='weather':
 else:export_model(asset,objs)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=str(out/f'{asset}.glb'),export_format='GLB',use_selection=True,export_apply=True)
-# Studio render uses same evaluated objects, with a neutral pedestal for scale.
-box('Review stage',(0,0,-.16),(12,12,.30),'navy',.03)
-scene=bpy.context.scene;scene.world.color=(.22,.22,.22)
-for loc,power,size,col in [((-5,-8,12),2000,5,(1,.85,.68)),((5,-3,9),1600,5,(.66,.83,1)),((1,5,12),2200,6,(.91,.95,1))]:
- bpy.ops.object.light_add(type='AREA',location=loc);o=bpy.context.object;o.data.energy=power;o.data.size=size;o.data.color=col;o.rotation_euler=(Vector((0,0,5))-o.location).to_track_quat('-Z','Y').to_euler()
-bpy.ops.object.camera_add(location=(9,-13,10));o=bpy.context.object;o.rotation_euler=(Vector((0,0,2.1))-o.location).to_track_quat('-Z','Y').to_euler();o.data.type='ORTHO';o.data.ortho_scale=9.4;scene.camera=o
-scene.render.engine='CYCLES';scene.cycles.samples=14;scene.cycles.use_denoising=True;scene.render.resolution_x=1150;scene.render.resolution_y=1000;scene.render.resolution_percentage=100;scene.render.image_settings.file_format='PNG';scene.render.filepath=str(out/f'{asset}.png')
 bpy.ops.wm.save_as_mainfile(filepath=str(out/f'{asset}.blend'),compress=True)
-if not snow:bpy.ops.render.render(write_still=True)

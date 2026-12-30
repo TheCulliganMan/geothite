@@ -629,7 +629,7 @@ fn append_family_reveal_floor(
             caps.push((ground, triangle));
         }
     }
-    new_bark::append_rock_reveal_caps(&mut mesh.solid, map, cells, g, origin, &caps);
+    new_bark::append_rock_reveal_caps(mesh, map, cells, g, origin, &caps);
 }
 
 /// These native corner drawings contain mineral courses, not planted trees.

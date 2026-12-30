@@ -524,7 +524,6 @@ pub(super) fn sheet<'a>(
     classic.shore_terrace=shore_terrace::Art::new(source,layout,classic.snow);
     classic.rapids_quay=rapids_quay::Art::new(source,layout,classic.snow);
     classic.route20_islands=route20_islands::Art::new(source,layout,classic.snow);
-    classic.urban_signs = urban_signs::Signs::new(source, tiles, layout, classic.snow);
     classic.urban_fences = urban_fences::Fences::new(source, tiles, layout, classic.snow);
     classic.urban_benches = urban_benches::Benches::new(source, tiles, layout, classic.snow);
     classic.landscape = landscape::Landscape::new(source, tiles, layout, classic.snow);
@@ -570,6 +569,8 @@ pub(super) fn sheet<'a>(
         landscape.cabin_ground(&mut classic.tiles);
     }
     classic.south = world_art_south::Art::new(source, layout, &classic.tiles, classic.snow);
+    classic.urban_signs =
+        urban_signs::Signs::new(source, tiles, layout, classic.snow, classic.south.as_ref());
     classic.northern_floor = northern_floor::Art::new(source, layout, tiles, ground);
     classic.regional_trails = regional_trails::Art::new(source, layout, tiles, &classic.tiles, ground);
     classic.regional_meadows = regional_meadows::Art::new(source, layout, tiles, ground);

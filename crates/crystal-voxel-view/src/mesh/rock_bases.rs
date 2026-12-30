@@ -169,7 +169,7 @@ pub(super) fn round_geometry(
         }
     }
     if !patches.is_empty() {
-        new_bark::append_rock_floor_patches(&mut mesh.solid, map, cells, g, origin, &patches);
+        new_bark::append_rock_floor_patches(mesh, map, cells, g, origin, &patches);
     }
 }
 
