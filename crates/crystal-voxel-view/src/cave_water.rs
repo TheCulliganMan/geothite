@@ -428,6 +428,7 @@ pub(super) fn mask(frame: &VisualWorldFrame) -> Option<Image> {
     }
     let falls = receiving_falls(frame);
     let whirlpools = den_whirlpool_water(frame);
+    let regional = crate::minnesota::outdoors(&frame.map_id);
     for tile in &frame.tiles {
         if tile.column >= frame.grid_size.x || tile.row >= frame.grid_size.y {
             return None;
@@ -441,11 +442,7 @@ pub(super) fn mask(frame: &VisualWorldFrame) -> Option<Image> {
         // A static channel can borrow a live neighbour's clock. Store its
         // own bearing below the live bit so it can never supply a clock.
         let borrowed = [pool, fall] == [0, 0];
-        if borrowed
-            && !(frame.map_id.starts_with("Mn")
-                && (standing_water_source(&tile.source)
-                    || crate::water_surface::under_bridge(frame, tile)))
-        {
+        if borrowed && !(regional && crate::water_surface::static_bed(frame, tile)) {
             continue;
         }
         let current = if fall == 0 {
@@ -465,9 +462,7 @@ pub(super) fn mask(frame: &VisualWorldFrame) -> Option<Image> {
             for x in 0..8 {
                 let i = (((tile.row * 8 + y) * width + tile.column * 8 + x) * 4) as usize;
                 pixels[i..i + 4].copy_from_slice(&[
-                    current.as_ref().map_or(pool, |patch| {
-                        patch.encode(x, y) - if borrowed { 127 } else { 0 }
-                    }),
+                    current.as_ref().map_or(pool, |patch| patch.encode(x, y, !borrowed)),
                     fall,
                     live_phase,
                     impact(
@@ -480,7 +475,7 @@ pub(super) fn mask(frame: &VisualWorldFrame) -> Option<Image> {
             }
         }
     }
-    if crate::minnesota::outdoors(&frame.map_id) && falls.is_empty() {
+    if regional && falls.is_empty() {
         rapids::paint(frame, &mut pixels, width as usize);
     } else if crate::minnesota::cave(&frame.map_id) {
         mineral_springs(frame, &mut pixels, width, height);
@@ -1281,7 +1276,8 @@ mod tests {
             .data
             .expect("CPU mask");
         let channel = |y: usize, c: usize| pixels[(y * 8 + 4) * 4 + c];
-        assert_eq!(channel(12, 0), 0, "the source block has no live phase");
+        assert_eq!(channel(12, 0), 33, "southbound, with the live bit clear");
+        assert_eq!(channel(12, 2), 0, "the source block has no live phase");
         assert_eq!(channel(12, 3), 0, "strongest aeration is over the falls");
         assert!(channel(4, 3) > channel(19, 3));
         assert!(channel(19, 3) < channel(27, 3));

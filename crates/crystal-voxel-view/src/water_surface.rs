@@ -5,12 +5,12 @@ use bevy::{
     prelude::*,
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
-use crystal_render_api::VisualWorldFrame;
+use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 mod lakes;
 mod river;
 pub(super) use lakes::{Basin, fishing_pier, supports_panel};
-pub(super) use river::{CurrentPatch, under_bridge};
+pub(super) use river::CurrentPatch;
 
 const SAMPLES: usize = 4;
 const REACH: f32 = 8.0;
@@ -88,8 +88,14 @@ impl PreparedImages {
     }
 }
 
-/// Water contact follows the published player foot, never collision or a
-/// camera-relative decal. A dry tile, cascade or unavailable source clears it.
+/// Static wet beds follow another tile's source clock. The surface below
+/// a bridge is available to a waterborne actor, never to a pedestrian.
+pub(super) fn static_bed(frame: &VisualWorldFrame, tile: &VisualTile) -> bool {
+    crate::cave_water::standing_water_source(&tile.source) || river::under_bridge(frame, tile)
+}
+
+/// Water contact follows the published player foot in source coordinates.
+/// The canoe publishes its own hull and blade contacts.
 pub(super) fn contact(frame: &VisualWorldFrame) -> Vec4 {
     let Some(actor) = frame
         .actors
@@ -126,8 +132,12 @@ pub(super) fn contact(frame: &VisualWorldFrame) -> Vec4 {
                 .iter()
                 .find(|tile| tile.column == cell.x && tile.row == cell.y)
         });
-    let wet =
-        tile.is_some_and(|tile| crate::cave_water::role_for_map(tile, &frame.map_id) == [255, 0]);
+    let wet = tile.is_some_and(|tile| {
+        crate::cave_water::role_for_map(tile, &frame.map_id) == [255, 0]
+            || (crate::new_bark_actors::is_surf_avatar(actor)
+                && crate::minnesota::outdoors(&frame.map_id)
+                && static_bed(frame, tile))
+    });
     if !wet {
         return Vec4::ZERO;
     }

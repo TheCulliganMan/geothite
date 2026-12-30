@@ -1,7 +1,7 @@
 //! Minnesota currents in source space. The guides only direct water that
 //! the live source and shoreline already identify. They never create a bed.
 
-use std::f32::consts::TAU;
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 use bevy::math::{IVec2, UVec2, Vec2};
 use crystal_core::northstar::shiner;
@@ -93,16 +93,6 @@ fn channel_tangent(point: Vec2, stroke: &[[i16; 2]], radius: f32) -> Vec2 {
 // These strokes are in 8px cells. The head pools are wider than the cuts
 // through the rock. Keep the full pool moving into each narrow spillway.
 fn shore_current(map: &str, local: Vec2) -> Vec2 {
-    match (map, local.x as i32, local.y as i32) {
-        ("MnR11C00R00", 36..=39, 40..=51)
-        | ("MnR11C00R01", 40..=43, 36..=47)
-        | ("MnR11C00R02", 36..=39, 8..=19)
-        | ("MnR11C00R02", 48..=51, 44..=47)
-        | ("MnR11C00R03", 40..=43, 8..=15)
-        | ("MnR11C00R03", 44..=47, 20..=23)
-        | ("MnR11C00R03", 56..=59, 64..=75) => return Vec2::Y,
-        _ => {}
-    }
     let stroke: &[[i16; 2]] = match map {
         "MnR11C00R00" => &[
             [38, 16],
@@ -248,6 +238,11 @@ impl CurrentPatch {
         if !frame.map_id.starts_with("Mn") {
             return None;
         }
+        // Every Minnesota chute drops south. Follow the drawing itself,
+        // including short shelves, even where the inlet bends sharply.
+        if minnesota::rapids(&tile.source) {
+            return Some(Self([FRAC_PI_2; 4]));
+        }
         let cell = UVec2::new(tile.column, tile.row);
         let (map, origin) = chart(frame, cell);
         let point = (frame.grid_origin + cell.as_ivec2() - origin).as_vec2();
@@ -273,23 +268,24 @@ impl CurrentPatch {
         ]))
     }
 
-    /// Pool R is 128..254 for 127 headings, 255 for still water. GBA retain
-    /// cascade identity, source phase and aeration on every river and fall.
-    pub(crate) fn encode(&self, x: u32, y: u32) -> u8 {
+    /// R stores the same 127 headings in two bands. Only live source
+    /// water uses the high band. Zero and 255 have no direction.
+    pub(crate) fn encode(&self, x: u32, y: u32, live: bool) -> u8 {
         let [nw, ne, sw, se] = self.0;
         let u = (x as f32 + 0.5) / 8.;
         let v = (y as f32 + 0.5) / 8.;
         let top = nw + (ne - nw) * u;
         let bottom = sw + (se - sw) * u;
         let angle = top + (bottom - top) * v;
-        128 + ((angle * (127. / TAU)).round() as i32).rem_euclid(127) as u8
+        let base = if live { 128 } else { 1 };
+        base + ((angle * (127. / TAU)).round() as i32).rem_euclid(127) as u8
     }
 }
 
 /// Continue the submerged grid beneath the two-level bridge drawings. Use
 /// the actual owning chart and exact bridge courses, never a generic floor
 /// glyph. The deck remains dry to the actor and keeps its own atlas UV.
-pub(crate) fn under_bridge(frame: &VisualWorldFrame, tile: &VisualTile) -> bool {
+pub(super) fn under_bridge(frame: &VisualWorldFrame, tile: &VisualTile) -> bool {
     if !frame.map_id.starts_with("Mn") {
         return false;
     }
