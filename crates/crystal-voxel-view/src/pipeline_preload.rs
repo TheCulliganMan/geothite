@@ -1,6 +1,6 @@
 //! Specialize hidden destination materials against the live view before entry.
 //! Uses Bevy's ordinary caches; no proxy draw, extra camera, or geometry upload.
-use crate::{VoxelMaterial, occluder_fade};
+use crate::{VoxelActorCard, VoxelMaterial, VoxelScene, occluder_fade};
 use bevy::{
     asset::AssetId,
     material::{
@@ -9,8 +9,9 @@ use bevy::{
     },
     mesh::MeshVertexBufferLayoutRef,
     pbr::{
-        LightKeyCache, MeshPipelineKey, PreparedMaterial, PrepassFragmentShader,
-        PrepassVertexShader, ViewKeyCache, ViewKeyPrepassCache, alpha_mode_pipeline_key,
+        LightKeyCache, MaterialPipelineSpecializer, MeshPipelineKey, PreparedMaterial,
+        PrepassFragmentShader, PrepassPipelineSpecializer, PrepassVertexShader, ViewKeyCache,
+        ViewKeyPrepassCache, alpha_mode_pipeline_key,
     },
     prelude::*,
     render::{
@@ -19,7 +20,7 @@ use bevy::{
         extract_component::{ExtractComponent, ExtractComponentPlugin},
         mesh::RenderMesh,
         render_asset::RenderAssets,
-        render_resource::AsBindGroup,
+        render_resource::{AsBindGroup, SpecializedMeshPipelines},
         view::ExtractedView,
     },
 };
@@ -45,6 +46,8 @@ const MAX_PENDING: usize = 4096;
 const MAX_SIGNATURES: usize = 1024;
 const PAIRS_PER_FRAME: usize = 64;
 const PIPELINES_PER_FRAME: usize = 2;
+const MAX_CARD_PAIRS: usize = 64;
+const MAX_CARD_WORK: usize = 64;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Pass {
@@ -70,6 +73,9 @@ struct Queue {
     pairs: HashSet<Pair>,
     signatures: HashSet<Signature>,
     work: VecDeque<Work>,
+    // Only the actual shared actor quad and genuine current masked card materials.
+    card_pairs: Vec<(AssetId<Mesh>, AssetId<VoxelMaterial>)>,
+    card_work: VecDeque<Work>,
 }
 
 pub(super) fn register(app: &mut App) {
@@ -97,6 +103,8 @@ fn extract(
     groups: Extract<Query<&occluder_fade::OccluderGroup>>,
     roots: Extract<Query<(), With<HiddenDestination>>>,
     parents: Extract<Query<&ChildOf>>,
+    scene: Extract<Option<Res<VoxelScene>>>,
+    cards: Extract<Query<(&Mesh3d, &MeshMaterial3d<VoxelMaterial>), With<VoxelActorCard>>>,
     meshes: Extract<
         Query<
             (
@@ -115,6 +123,29 @@ fn extract(
     >,
 ) {
     queue.frame += 1;
+    // This small source snapshot survives GPU asset preparation delays and
+    // view-key changes without scanning resident terrain or stale mesh handles.
+    queue.card_pairs.clear();
+    if let Some(quad) = scene.as_ref().and_then(|scene| scene.actor_quad.as_ref()) {
+        for (mesh, material) in &cards {
+            if queue.card_pairs.len() >= MAX_CARD_PAIRS {
+                break;
+            }
+            if mesh.0.id() != quad.id() {
+                continue;
+            }
+            if !materials
+                .get(&material.0)
+                .is_some_and(|m| actual_masked_card(&m.base))
+            {
+                continue;
+            }
+            let pair = (mesh.0.id(), material.0.id());
+            if !queue.card_pairs.contains(&pair) {
+                queue.card_pairs.push(pair);
+            }
+        }
+    }
     let expires = queue.frame + 600;
     for (entity, mesh, material, visibility, parent) in &meshes {
         if visibility.get() || queue.pending.len() >= MAX_PENDING {
@@ -159,6 +190,10 @@ fn extract(
             queue.pending.push_back((pair, expires, fade));
         }
     }
+}
+
+fn actual_masked_card(base: &StandardMaterial) -> bool {
+    matches!(base.alpha_mode, AlphaMode::Mask(_)) && base.unlit && base.base_color_texture.is_some()
 }
 
 fn main_key(
@@ -264,7 +299,7 @@ fn fade_properties(source: &MaterialProperties, fade: FadeVariant) -> Arc<Materi
 
 fn prepare(world: &mut World) {
     world.resource_scope(|world, mut queue: Mut<Queue>| {
-        if queue.pending.is_empty() && queue.work.is_empty() {
+        if queue.pending.is_empty() && queue.work.is_empty() && queue.card_pairs.is_empty() && queue.card_work.is_empty() {
             return;
         }
         let view_entities: Vec<_> = world
@@ -273,9 +308,8 @@ fn prepare(world: &mut World) {
             .map(|view| view.retained_view_entity)
             .collect();
         let cache = world.resource::<ViewKeyCache>();
-        let views: HashSet<_> = view_entities
-            .iter()
-            .filter_map(|view| cache.get(view).copied())
+        let current_views: HashSet<_> = view_entities.iter().filter_map(|view| cache.get(view).copied()).collect();
+        let views: HashSet<_> = current_views.iter().copied()
             .flat_map(|view| {
                 // A hidden outdoor destination is prepared while the live
                 // camera is still indoors (and the reverse on entry). Warm
@@ -294,11 +328,12 @@ fn prepare(world: &mut World) {
             .filter_map(|view| prepass_cache.get(view).copied())
             .collect();
         // Directional shadow programs have no camera-position specialization.
-        let mut lights: HashSet<_> = world
+        let current_lights: HashSet<_> = world
             .resource::<LightKeyCache>()
             .values()
             .copied()
             .collect();
+        let mut lights = current_lights.clone();
         // The world's directional light can disable its shadow views indoors.
         // Keep its exact Bevy key even when only local shadow lights are active.
         lights.insert(
@@ -308,6 +343,33 @@ fn prepare(world: &mut World) {
         );
         if views.is_empty() {
             return;
+        }
+        // Exact actual card program only, not a hypothetical fade or an alternate
+        // indoor/outdoor filter. The real actor quad is shared by the proven
+        // follower and pickup cards whose cold shader previously stalled rebase.
+        for pair in queue.card_pairs.clone() {
+            if queue.card_work.len() >= MAX_CARD_WORK { break; }
+            let prepared = world.resource::<RenderAssets<RenderMesh>>().get(pair.0)
+                .zip(world.resource::<ErasedRenderAssets<PreparedMaterial>>().get(pair.1))
+                .map(|(mesh, material)| (mesh.layout.clone(), MeshPipelineKey::from_bits_retain(mesh.key_bits.bits()),material.properties.clone()));
+            let Some((layout, mesh, properties)) = prepared else { continue; };
+            if !matches!(properties.alpha_mode, AlphaMode::Mask(_)) { continue; }
+            let keys = current_views.iter().map(|&view|(Pass::Color,main_key(view,mesh,&properties)))
+                .chain(current_lights.iter().filter(|_|properties.shadows_enabled).map(|&light|(Pass::Shadow,shadow_key(light,mesh,&properties))))
+                .chain(prepasses.iter().filter_map(|&view|prepass_key(view,mesh,&properties).map(|key|(Pass::CameraPrepass,key))));
+            for (pass,mesh_key) in keys {
+                if queue.card_work.len() >= MAX_CARD_WORK { break; }
+                let signature=Signature {layout:layout.clone(),pass,key:ErasedMaterialPipelineKey {
+                    type_id:std::any::TypeId::of::<VoxelMaterial>(),mesh_key:ErasedMeshPipelineKey::new(mesh_key),material_key:properties.material_key.clone()}};
+                // The already queued/ready real Bevy cache is authoritative, so
+                // changing sprite textures will not repeatedly compile this key.
+                let known=if pass==Pass::Color {
+                    world.resource::<SpecializedMeshPipelines<MaterialPipelineSpecializer>>().get_pipeline(&signature.key,&signature.layout).is_some()
+                }else{
+                    world.resource::<SpecializedMeshPipelines<PrepassPipelineSpecializer>>().get_pipeline(&signature.key,&signature.layout).is_some()
+                };
+                if !known && queue.signatures.insert(signature.clone()) {queue.card_work.push_back(Work{signature,properties:properties.clone()});}
+            }
         }
         let attempts = queue.pending.len().min(PAIRS_PER_FRAME);
         for _ in 0..attempts {
@@ -373,14 +435,20 @@ fn prepare(world: &mut World) {
                 }
             }
         }
-        for _ in 0..PIPELINES_PER_FRAME {
-            let Some(work) = queue.work.pop_front() else {
+        for slot in 0..PIPELINES_PER_FRAME {
+            // Share the existing two-program budget. Preserve original FIFO
+            // destination order; the actual card can take one slot, remaining
+            // slot stays staged, with empty-slot fallback in either direction.
+            let (work,card) = if slot==0 {
+                if let Some(card)=queue.card_work.pop_front(){(Some(card),true)}else{(queue.work.pop_front(),false)}
+            } else if let Some(staged)=queue.work.pop_front(){(Some(staged),false)}else{(queue.card_work.pop_front(),true)};
+            let Some(work) = work else {
                 break;
             };
             let Signature { key, layout, pass } = &work.signature;
             let _trace = crate::loading_trace::span(
                 "render.preload_material_pipeline",
-                || serde_json::json!({"pass":format!("{pass:?}"),"frame":queue.frame}),
+                || serde_json::json!({"pass":format!("{pass:?}"),"frame":queue.frame,"owner":if card {"actual_actor_card"}else{"staged_destination"}}),
             );
             let result = if *pass != Pass::Color {
                 work.properties
@@ -402,7 +470,7 @@ fn prepare(world: &mut World) {
         if queue.signatures.len() > MAX_SIGNATURES {
             queue.signatures = queue
                 .work
-                .iter()
+                .iter().chain(queue.card_work.iter())
                 .map(|work| work.signature.clone())
                 .collect();
         }
@@ -424,6 +492,27 @@ mod tests {
         render::render_resource::{PipelineCache, SpecializedMeshPipelines, TextureFormat},
         window::{ExitCondition, WindowPlugin},
     };
+
+    #[test]
+    fn actual_card_warmup_only_accepts_texture_backed_unlit_masks() {
+        let mut base = StandardMaterial {
+            alpha_mode: AlphaMode::Mask(0.5),
+            unlit: true,
+            base_color_texture: Some(Handle::default()),
+            ..default()
+        };
+        assert!(actual_masked_card(&base));
+        base.alpha_mode = AlphaMode::Blend;
+        assert!(!actual_masked_card(&base));
+        base.alpha_mode = AlphaMode::Opaque;
+        assert!(!actual_masked_card(&base));
+        base.alpha_mode = AlphaMode::Mask(0.5);
+        base.unlit = false;
+        assert!(!actual_masked_card(&base));
+        base.unlit = true;
+        base.base_color_texture = None;
+        assert!(!actual_masked_card(&base));
+    }
 
     #[test]
     #[ignore = "requires a native GPU; compiles production hidden material and verifies visible cache reuse"]
@@ -776,6 +865,155 @@ mod tests {
             assert!(
                 std::time::Instant::now() < deadline,
                 "player-reveal draw did not reuse its precompiled pipeline"
+            );
+            std::thread::yield_now();
+        }
+        // Actual actor quad + actual material constructor (not fabricated
+        // specialization). Off-frustum pickup identity has no visible cache
+        // entry yet, but its exact real color/prepass/shadow programs must be
+        // ready for the current view. No alternate view variant is requested.
+        use bevy::ecs::system::RunSystemOnce;
+        let quad = app
+            .world_mut()
+            .resource_mut::<Assets<Mesh>>()
+            .add(crate::actor_quad_mesh());
+        app.world_mut().insert_resource(VoxelScene {
+            actor_quad: Some(quad.clone()),
+            ..default()
+        });
+        let texture =
+            app.world_mut()
+                .resource_mut::<Assets<Image>>()
+                .add(Image::new_target_texture(
+                    8,
+                    8,
+                    TextureFormat::Rgba8UnormSrgb,
+                    None,
+                ));
+        let actor = crystal_render_api::VisualActor {
+            id: crystal_render_api::VisualActorId::Object(5),
+            source_id: "poke_ball".into(),
+            texture,
+            center: Vec2::ZERO,
+            size: Vec2::splat(16.),
+            flip_x: false,
+            above_priority: false,
+            facing: None,
+            model_palette: None,
+        };
+        let material = app
+            .world_mut()
+            .run_system_once(move |mut materials: ResMut<Assets<VoxelMaterial>>| {
+                crate::actor_material(&actor, &mut crate::ActorIdCache::default(), &mut materials)
+            })
+            .unwrap();
+        let key = ErasedMaterialKey::new(
+            app.world()
+                .resource::<Assets<VoxelMaterial>>()
+                .get(&material)
+                .unwrap()
+                .bind_group_data(),
+        );
+        assert!(
+            app.sub_app(RenderApp)
+                .world()
+                .resource::<Queue>()
+                .signatures
+                .iter()
+                .all(|s| s.key.material_key != key),
+            "actual pickup mask variant must be unique before spawn"
+        );
+        let card = app
+            .world_mut()
+            .spawn((
+                Mesh3d(quad),
+                MeshMaterial3d(material),
+                Transform::from_xyz(5000., 0., 0.),
+                Visibility::Visible,
+                VoxelActorCard,
+            ))
+            .id();
+        let main: bevy::render::sync_world::MainEntity = card.into();
+        let (color, prepass, shadow) = loop {
+            app.update();
+            let render = app.sub_app(RenderApp).world();
+            let warm = render.resource::<Queue>();
+            let find = |pass| {
+                warm.signatures
+                    .iter()
+                    .filter(|s| s.pass == pass && s.key.material_key == key)
+                    .find_map(|s| {
+                        let id = if pass == Pass::Color {
+                            render
+                                .resource::<SpecializedMeshPipelines<MaterialPipelineSpecializer>>()
+                                .get_pipeline(&s.key, &s.layout)?
+                        } else {
+                            render
+                                .resource::<SpecializedMeshPipelines<PrepassPipelineSpecializer>>()
+                                .get_pipeline(&s.key, &s.layout)?
+                        };
+                        render.resource::<PipelineCache>().get_render_pipeline(id)?;
+                        Some(id)
+                    })
+            };
+            if let (Some(c), Some(p), Some(s)) = (
+                find(Pass::Color),
+                find(Pass::CameraPrepass),
+                find(Pass::Shadow),
+            ) {
+                break (c, p, s);
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "actual actor card programs not ready while off-frustum"
+            );
+            std::thread::yield_now();
+        };
+        let render = app.sub_app(RenderApp).world();
+        assert!(
+            !render
+                .resource::<SpecializedMaterialPipelineCache>()
+                .values()
+                .any(|cache| cache.contains_key(&main))
+        );
+        assert!(
+            render
+                .resource::<Queue>()
+                .signatures
+                .iter()
+                .filter(|s| s.pass == Pass::Color && s.key.material_key == key)
+                .all(|s| s
+                    .key
+                    .mesh_key
+                    .downcast::<MeshPipelineKey>()
+                    .intersection(MeshPipelineKey::SHADOW_FILTER_METHOD_RESERVED_BITS)
+                    == MeshPipelineKey::SHADOW_FILTER_METHOD_HARDWARE_2X2)
+        );
+        app.world_mut()
+            .get_mut::<Transform>(card)
+            .unwrap()
+            .translation = Vec3::ZERO;
+        loop {
+            app.update();
+            let render = app.sub_app(RenderApp).world();
+            let c = render
+                .resource::<SpecializedMaterialPipelineCache>()
+                .values()
+                .any(|cache| cache.get(&main) == Some(&color));
+            let p = render
+                .resource::<SpecializedPrepassMaterialPipelineCache>()
+                .values()
+                .any(|cache| cache.get(&main).is_some_and(|e| e.1 == prepass));
+            let s = render
+                .resource::<SpecializedShadowMaterialPipelineCache>()
+                .values()
+                .any(|cache| cache.get(&main).is_some_and(|e| e.0 == shadow));
+            if c && p && s {
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "visible actual card did not reuse all real warmed pipelines"
             );
             std::thread::yield_now();
         }
