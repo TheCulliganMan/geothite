@@ -150,8 +150,13 @@ the corner. A flying partner's beak clears the trainer's cap through
 the idle beat. The height accounts for the trainer's stature and the
 species' own head pivot, size and existing lift. The partner rises when
 the trainer doubles back underneath it. This follows their separation
-on the map, independent of the camera. The neck takes up most of the
-roll. Wingbeats and swimming strokes follow filtered speed
+on the map. Where a winged partner would cover the trainer in the
+foreground, it eases up beside one shoulder. Its span, the angle of
+the view and nearby people and walls determine the room available.
+The flight path keeps the same ground trail for heading and cadence.
+The wings cast their own shadow, leaving the contact under the hidden
+trail marker empty. The neck takes up most of the roll.
+Wingbeats and swimming strokes follow filtered speed
 through a stop until the idle takes over. A slow position update cannot
 hold the wingtip in midair. The initial pitch and the rise of the nose
 under braking come from changes in forward speed.
@@ -193,9 +198,13 @@ On an in-place turn a grounded partner lifts one diagonal pair at a
 time. Each pair can take several short steps through a half turn. A
 reversal finishes the raised pair's step before shifting weight again.
 
-Compare a square corner with a direct reversal on the same path. On
-the reversal the partner steps to one side as the trainer passes. The
-model holds the side it picked at entry, even during a pause. Following
+Compare a square corner with a direct reversal on the same path.
+[Max Dyckhoff's account of companion movement](https://www.gameaipro.com/GameAIPro2/GameAIPro2_Chapter35_Ellie_Buddy_AI_in_The_Last_of_Us.pdf#page=4)
+describes the cost of repeatedly switching sides or changing gait at
+the boundary between speeds. In North Star the trainer supplies the
+path. The partner can blend its own gait as it catches up. On a
+reversal the partner steps aside as the trainer passes and holds that
+side even during a pause. Following
 [Craig Reynolds' separation and steering examples](https://www.red3d.com/cwr/steer/gdc99/),
 the offset is perpendicular to the trail. The partner stays inside its
 own walkable square and leaves space for other visible actors. On a
@@ -259,6 +268,14 @@ For flight, set `CRYSTAL_RENDER_TEST_PARTY_SPECIES=GLOAMOWL` and leave
 direction-only `--walk` route, the screenshot camera advances at 30 Hz.
 Use `CRYSTAL_RENDER_TEST_WALK_CAPTURE_TICK=8` to inspect a moving pose.
 This timing belongs to the disposable preview and has no effect on play.
+
+Apply [Mark Haigh-Hutchinson's player visibility principle](https://media.gdcvault.com/gdc05/slides/GD_Haigh-Hutchinson_FundamentalsReal-TimeCameraDesign2.pdf#page=6)
+from both directions. At `MnGrandMaraisFieldStation`, use
+`--x 2 --y 5 --partner --walk RDU --orbit 0 --zoom 4`. In profile
+look for clearance between the bill and cap. On the turn check the
+eyes, then look for the trainer's silhouette through the reversal.
+Check the settled pose too. The lowest part of the wingbeat can
+close a gap that looked generous during the turn.
 
 [Epic's guide to capsule shadows](https://dev.epicgames.com/documentation/unreal-engine/capsule-shadows-quick-start-in-unreal-engine)
 emphasizes the placement of the foot shapes in soft light. Minnesota

@@ -94,6 +94,12 @@ impl RegionalTravel {
 }
 
 impl ModeledActors {
+    /// A flying partner casts a directional shadow. Its trail marker
+    /// has no contact with the ground beneath the wings.
+    pub(crate) fn flying_partner(&self) -> Option<VisualActorId> {
+        self.flight.airborne
+    }
+
     /// Project the supports from the same pose as the rendered actor.
     pub(crate) fn footprint(
         &self,

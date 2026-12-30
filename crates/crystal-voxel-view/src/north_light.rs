@@ -117,6 +117,7 @@ fn shoe_contact([heel, toe]: [Vec3; 2], support: f32, unit: f32) -> Vec4 {
 pub(super) fn contacts(
     frame: &VisualWorldFrame,
     heights: &[f32],
+    flying_partner: Option<VisualActorId>,
     footprint: impl Fn(VisualActorId) -> Option<Footprint>,
 ) -> [Vec4; MAX_CONTACTS] {
     let mut result = [Vec4::ZERO; MAX_CONTACTS];
@@ -126,7 +127,7 @@ pub(super) fn contacts(
     let mut distances = [f32::INFINITY; MAX_CONTACTS];
     let mut actors = [None; MAX_CONTACTS];
     for actor in &frame.actors {
-        if matches!(
+        if flying_partner == Some(actor.id) || matches!(
             actor.id,
             VisualActorId::Effect(_) | VisualActorId::SurfMount
         ) {

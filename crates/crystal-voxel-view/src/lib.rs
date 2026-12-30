@@ -4165,7 +4165,8 @@ fn sync_interior_cutaway(
     // Only the floor needs foot positions. Updating actor and foliage assets
     // with every step would force those materials back through GPU preparation.
     let contacts = if status.active && !dark {
-        north_light::contacts(&frame, &cache.footing_heights, |id| {
+        let flyer = actors.as_deref().and_then(|actors| actors.flying_partner());
+        north_light::contacts(&frame, &cache.footing_heights, flyer, |id| {
             actors.as_deref()?.footprint(id, &roots)
         })
     } else {

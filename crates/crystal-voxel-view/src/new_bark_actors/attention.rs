@@ -65,19 +65,7 @@ impl Visitor {
             if distance * t < cell * 0.87 || distance * (1. - t) < cell * 0.87 {
                 continue;
             }
-            let tile = tile_at_visual_point(frame, sample)?;
-            let index = tile.y as usize * frame.grid_size.x as usize + tile.x as usize;
-            let drawing = frame.tiles.get(index)?;
-            if drawing.column != tile.x || drawing.row != tile.y {
-                return None;
-            }
-            let map = frame.scenery_map_at(tile.x, tile.y);
-            let shape = shape_for_source_on_map(map, &drawing.source);
-            if matches!(shape, CellShape::FacadeBand { .. } | CellShape::Waterfall)
-                || (matches!(shape, CellShape::RaisedTop { .. } | CellShape::Cutout { .. })
-                    && matches!(shape.solid_kind(),
-                        SolidKind::Building | SolidKind::Tree | SolidKind::Ship | SolidKind::Rock))
-            {
+            if !open_column(frame, sample) {
                 return None;
             }
         }
@@ -162,6 +150,20 @@ pub(super) struct Interest {
     phase: f32,
     tempo: f32,
     look: Look,
+}
+
+/// Authored barriers block both a line of sight and a wing passing over a shoulder.
+pub(super) fn open_column(frame: &VisualWorldFrame, sample: Vec2) -> bool {
+    let Some(tile) = tile_at_visual_point(frame, sample) else { return false; };
+    let Some(source) = super::source_at(frame, tile) else { return false; };
+    let map = frame.scenery_map_at(tile.x, tile.y);
+    let shape = shape_for_source_on_map(map, source);
+    let high = matches!(shape, CellShape::RaisedTop { .. } | CellShape::Cutout { .. })
+        && matches!(
+            shape.solid_kind(),
+            SolidKind::Building | SolidKind::Tree | SolidKind::Ship | SolidKind::Rock
+        );
+    !high && !matches!(shape, CellShape::FacadeBand { .. } | CellShape::Waterfall)
 }
 
 fn focus_height(rig: &SpeciesRig) -> Option<f32> {

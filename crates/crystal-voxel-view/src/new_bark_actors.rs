@@ -14,6 +14,7 @@ pub(crate) mod character_meshes;
 mod connected_motion;
 mod follow_through;
 mod footprints;
+mod formation;
 mod glide;
 pub(crate) mod ledge;
 pub(crate) mod mount_paint;
@@ -835,6 +836,7 @@ pub(crate) struct ModeledActors {
     actor_warmup: crate::actor_worker::browser::Warmup,
     pub(crate) people_gpu: crate::open_people_skin::PeopleGpu,
     field_materials: crate::open_people_skin::FigureMaterials,
+    flight: formation::Formation,
     canoe_meshes: Option<canoe::BoatMeshes>,
     bike_meshes: Option<crate::bicycle::BikeMeshes>,
     town_props: town_props::Library,
@@ -2172,6 +2174,7 @@ pub(crate) fn sync(
     let player = frame.actors.iter().find(|actor| actor.id == VisualActorId::Player);
     let mut greeting = attention::Greeting::default();
     let partner = companions.single().ok().filter(|_| battle.is_none());
+    state.flight.airborne = None;
     // A camera change can introduce the two halves of a bicycle on a
     // frame where neither deferred entity is queryable yet.
     let bike_entry = |actor: &VisualActor| {
@@ -2425,7 +2428,23 @@ pub(crate) fn sync(
         } else {
             0.
         };
-        let lift = cruise + hop.map_or(0., crystal_render_api::VisualCompanionHop::lift);
+        let (flank, climb) = if cruise > 0. && let (Some(player), Some(rig)) = (player, rig) {
+            if state.props.get(&actor.id).is_none_or(|previous| previous.kind != kind) {
+                state.flight = formation::Formation::default();
+            }
+            state.flight.offset(
+                &frame,
+                settings.as_ref().map(|s| s.camera).unwrap_or_default(),
+                actor,
+                player,
+                rig,
+                CreatureScale { square: scale, model: prop_scale },
+                expressive_turns.then_some(time.delta_secs()),
+            )
+        } else {
+            (Vec2::ZERO, 0.)
+        };
+        let lift = cruise + climb + hop.map_or(0., crystal_render_api::VisualCompanionHop::lift);
         let grade = if regional && !swimming && tabletop.is_none() && span.is_none()
             && (rig.is_some() || kind.is_bicycle())
         {
@@ -2439,7 +2458,7 @@ pub(crate) fn sync(
             None
         };
         let mut transform = Transform::from_translation(visual_point_to_voxel(
-            render_foot,
+            render_foot + flank,
             height + 0.04 + lift - immersion - shelter,
         ))
         .with_rotation(Quat::from_rotation_y(facing_yaw(facing)))
@@ -2490,7 +2509,7 @@ pub(crate) fn sync(
                         attention::Visitor::nearby(
                             &frame,
                             player,
-                            render_foot,
+                            render_foot + flank,
                             transform.translation.y
                                 + prop_scale * (interest.height + skin.pose[0].translation.y),
                             &footing.footing_heights,
