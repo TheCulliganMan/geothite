@@ -10,9 +10,11 @@ enum Ground {
     Brick,
     Yard,
     Green,
+    Promenade,
 }
 fn area(b: u16, bx: i32, by: i32) -> Option<Ground> {
     match (b, bx, by) {
+        (0x44, 5, _) => Some(Ground::Promenade),
         (6, 6..=13, 16..=17) => Some(Ground::Yard),
         (6, 13, 11..=15) => Some(Ground::Yard),
         (6, 6..=15, 1..=10) | (6, 5, 6) => Some(Ground::Brick),
@@ -22,6 +24,18 @@ fn area(b: u16, bx: i32, by: i32) -> Option<Ground> {
 }
 fn inks(g: Ground, snow: bool) -> [[u8; 3]; 4] {
     match (g, snow) {
+        (Ground::Promenade, false) => [
+            [33, 49, 56],
+            [74, 112, 109],
+            [221, 146, 74],
+            [255, 219, 138],
+        ],
+        (Ground::Promenade, true) => [
+            [39, 54, 71],
+            [83, 128, 131],
+            [226, 169, 96],
+            [234, 248, 255],
+        ],
         (Ground::Brick, false) => [
             [114, 76, 59],
             [162, 112, 83],
@@ -66,6 +80,27 @@ fn tex(g: Ground, x: i32, y: i32, snow: bool) -> usize {
     let v = y.rem_euclid(32);
     let joint = (x + (y.div_euclid(8).rem_euclid(2)) * 8).rem_euclid(16);
     match g {
+        Ground::Promenade => {
+            // A wrought-iron upright and brass diamond follow the bank.
+            // The adjacent paving occupies the full public walking lane.
+            let (dx, dy) = ((u - 4).abs(), (v - 16).abs());
+            if dy <= 4 && dx + dy < 4 {
+                return match dx + dy {
+                    3 => 0,
+                    2 => 2,
+                    _ => 3,
+                };
+            }
+            match (u, v % 16) {
+                (1..=7, 0 | 6) | (1 | 7, 1..=5) => 0,
+                (2..=6, 1) | (2, 2..=4) | (4, 3) => 3,
+                (2..=6, 2..=4) => 2,
+                (2..=6, 5) | (2 | 6, _) => 0,
+                (3, _) => 3,
+                (4, _) => 2,
+                _ => 1,
+            }
+        }
         Ground::Brick => {
             if y.rem_euclid(8) == 0 || joint == 0 {
                 1
@@ -132,11 +167,17 @@ pub(super) fn paint(
             let Some(g) = area(b, x.div_euclid(4), z.div_euclid(4)) else {
                 continue;
             };
+            let expected = if g == Ground::Promenade {
+                ["WALL", "FLOOR", "WALL", "FLOOR"]
+            } else {
+                ["FLOOR"; 4]
+            };
             if !tileset_collision_tokens(source.tileset, b)
-                .is_some_and(|roles| roles.len() == 4 && roles.iter().all(|s| s == "FLOOR"))
+                .is_some_and(|roles| roles.iter().map(String::as_str).eq(expected))
             {
                 continue;
             }
+            let g = if g == Ground::Promenade && x % 4 != 0 { Ground::Brick } else { g };
             let slot = sy as usize * COLUMNS + sx as usize;
             let tile = &mut tiles[slot];
             if tile.priority_from_row.is_some() || tile.palette == [[0; 3]; 4] {
