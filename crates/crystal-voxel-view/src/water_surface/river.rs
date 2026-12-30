@@ -1,4 +1,4 @@
-//! Mississippi currents in source space. The guides only direct water that
+//! Minnesota currents in source space. The guides only direct water that
 //! the live source and shoreline already identify. They never create a bed.
 
 use std::f32::consts::TAU;
@@ -45,9 +45,43 @@ fn tangent(point: Vec2, stroke: &[[i16; 2]]) -> Vec2 {
     sum.normalize_or_zero()
 }
 
+// The ledges and spring basins have their own animated surface. Continue
+// their current into the level, narrower tailwater and below each crossing.
+// These strokes are in 8px cells, so tangent's four-unit falloff fits a
+// two-step channel and cannot span the divide between neighboring rivers.
+fn shore_current(map: &str, local: Vec2) -> Vec2 {
+    let stroke: &[[i16; 2]] = match map {
+        "MnR11C00R00" => &[
+            [38, 16], [38, 23], [42, 29], [42, 31], [38, 37], [38, 55],
+            [42, 60], [42, 62], [50, 62], [50, 74], [74, 74], [74, 82], [90, 82],
+        ],
+        "MnR11C00R01" => &[[42, 28], [42, 54], [58, 54], [58, 58], [90, 58]],
+        "MnR11C00R02" if local.y < 34. => &[
+            [36, 0], [38, 8], [38, 22], [42, 22], [42, 30], [90, 30],
+        ],
+        "MnR11C00R02" => &[[48, 36], [50, 44], [50, 54], [78, 54]],
+        "MnR11C00R03" if local.y < 45. => &[
+            [42, 0], [42, 16], [46, 20], [46, 30], [62, 30], [62, 38], [90, 38],
+        ],
+        "MnR11C00R03" => &[[56, 56], [58, 64], [58, 82], [74, 82], [74, 86], [102, 86]],
+        _ => return Vec2::ZERO,
+    };
+    tangent(local, stroke)
+}
+
 fn direction(map: &str, local: Vec2) -> Vec2 {
     let p = local * 0.25 - Vec2::splat(0.5);
     match minnesota::chunk(map).unwrap_or(map) {
+        "MnR11" => shore_current(map, local),
+        "MnDevilsKettle" if (8.0..=20.0).contains(&local.y) => match local.x as i32 {
+            16..=23 | 28..=35 => Vec2::Y,
+            _ => Vec2::ZERO,
+        },
+        // The narrow brook exits the level lake under the survey bridge.
+        // Keep the broad basin and its fishing holes out of the current.
+        "MnLakeItasca" if (42.0..=72.0).contains(&local.y) => {
+            tangent(local, &[[46, 44], [46, 71]])
+        }
         family @ ("MnMississippiUpstreamWoods" | "MnMississippiLowerWoods") => {
             // Both woods have 32 × 24 metatile charts, shortened at the foot.
             let origin = match &map.as_bytes()[family.len()..] {
