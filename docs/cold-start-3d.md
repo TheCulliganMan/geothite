@@ -948,6 +948,19 @@ against the previous route's 229.45 ms and the 25 ms target. On the
 first probe the remaining catalog took 92.51 ms from runtime start,
 maps took 64.27 ms and audio took 38.53 ms. These intervals overlap.
 
+#### Running coverage queue
+
+Two older coverage requests can finish while a third advances. All
+three share the existing terrain budget and the unchanged proof of
+visible coverage. Sustained running can request up to 36 cells ahead.
+The first run with these changes returned to temporary terrain twice
+instead of eight times. The gaps lasted 3.37 and 9.64 seconds, so the
+count alone understates the problem. The first surface readback arrived
+late, 21.24 seconds into this fresh run. Peak working set was 4.89 GB.
+The repeat walk and six-crossing reversal each had zero fallbacks and
+zero held frames. The walk took 104.72 ms to initialize and recorded
+10.84 / 19.34 / 26.38 ms, a 37.15 ms worst crossing and 3.69 GB staged.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.
