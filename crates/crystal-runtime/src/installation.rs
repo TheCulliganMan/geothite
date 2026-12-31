@@ -341,7 +341,7 @@ impl Installation {
         })
     }
 
-    fn bytes(&self, section: &Section) -> io::Result<&[u8]> {
+    fn bytes<'a>(&'a self, section: &'a Section) -> io::Result<&'a [u8]> {
         let verify = |bytes: &[u8]| -> io::Result<()> {
             if <[u8; 32]>::from(Sha256::digest(bytes)) != section.hash {
                 return Err(io::Error::new(
