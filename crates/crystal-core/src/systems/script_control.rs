@@ -11,6 +11,7 @@ const RUNNING_TRAINER_BATTLE_SCRIPT_MEMORY: &str = "wRunningTrainerBattleScript"
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(bincode::Encode, bincode::Decode))]
 pub struct ScriptControlCommand {
     #[serde(deserialize_with = "required_control_command_token")]
     pub command: String,

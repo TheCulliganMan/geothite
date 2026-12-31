@@ -218,6 +218,7 @@ impl<'de> Deserialize<'de> for MapScriptSectionCommand {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(bincode::Encode, bincode::Decode))]
 pub struct MapEventSectionCommand {
     #[serde(deserialize_with = "required_map_token")]
     pub command: String,
@@ -562,6 +563,7 @@ fn has_reserved_pack_prefix(value: &str) -> bool {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(bincode::Encode, bincode::Decode))]
 pub struct ObjectEvent {
     #[serde(deserialize_with = "required_map_token")]
     pub sprite: String,

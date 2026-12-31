@@ -18,8 +18,8 @@ use super::{CrystalRuntime, GameViewport, RuntimeAssetMountCache, RuntimeAudioCa
 #[path = "installed_audio.rs"]
 mod installed_audio;
 
-const FORMAT: &[u8; 8] = b"GEO3D005";
-const ENGINE: &str = concat!("geothite/", env!("CARGO_PKG_VERSION"), "/native-5");
+const FORMAT: &[u8; 8] = b"GEO3D006";
+const ENGINE: &str = concat!("geothite/", env!("CARGO_PKG_VERSION"), "/native-6");
 const ALIGN: u64 = 256;
 const MAX_INDEX: u64 = 32 << 20;
 const ENTRY: usize = 48;
@@ -44,6 +44,48 @@ pub(crate) struct Installation {
     sections: BTreeMap<String, Section>,
 }
 
+// The external pack has already passed command validation. Store the
+// high-volume typed indices in field order, with no repeated JSON keys.
+// This encoding is private to the versioned, authenticated installation.
+fn take_indices(map: &mut crystal_assets::MapModule) -> Result<Vec<u8>> {
+    let indices = (
+        std::mem::take(&mut map.script_text_bodies),
+        std::mem::take(&mut map.script_text_commands),
+        std::mem::take(&mut map.script_control_commands),
+        std::mem::take(&mut map.map_event_section_commands),
+        std::mem::take(&mut map.objects),
+        std::mem::take(&mut map.script_flag_commands),
+        std::mem::take(&mut map.script_object_commands),
+        std::mem::take(&mut map.blocks),
+    );
+    encode_indices(indices)
+}
+
+fn encode_indices<T: bincode::Encode + bincode::Decode<()> + Eq>(indices: T) -> Result<Vec<u8>> {
+    let bytes = bincode::encode_to_vec(&indices, bincode::config::standard())?;
+    let (decoded, used): (T, _) = bincode::decode_from_slice(&bytes, bincode::config::standard())?;
+    ensure!(indices == decoded && used == bytes.len(), "map index mismatch");
+    Ok(bytes)
+}
+
+fn restore_indices(map: &mut crystal_assets::MapModule, bytes: &[u8]) -> Result<()> {
+    let (indices, used) = bincode::decode_from_slice(bytes, bincode::config::standard())?;
+    ensure!(used == bytes.len(), "trailing map index data");
+    (
+        map.script_text_bodies,
+        map.script_text_commands,
+        map.script_control_commands,
+        map.map_event_section_commands,
+        map.objects,
+        map.script_flag_commands,
+        map.script_object_commands,
+        map.blocks,
+    ) = indices;
+    Ok(())
+}
+
+type Definitions = BTreeMap<String, serde_json::Value>;
+
 struct Compiler {
     file: File,
     entries: BTreeMap<String, (u64, u64, [u8; 32])>,
@@ -67,6 +109,14 @@ impl Compiler {
         // reader spends most startup time dispatching primitive values.
         let bytes = serde_json::to_vec(value).with_context(|| format!("encode {name}"))?;
         self.write(name.into(), &bytes)
+    }
+
+    fn definitions(&mut self, name: &str, mut entries: Definitions) -> Result<()> {
+        let tail = entries.keys().nth(entries.len() / 2).cloned()
+            .map(|key| entries.split_off(&key))
+            .unwrap_or_default();
+        self.encode(name, &entries)?;
+        self.encode(&format!("{name}/tail"), &tail)
     }
 
     fn finish(mut self) -> Result<String> {
@@ -156,14 +206,24 @@ pub fn compile_native(
         for (index, programs) in music.iter().enumerate() {
             writer.encode(&format!("music/{index}"), programs)?;
         }
+        writer.encode("cries", &std::mem::take(&mut audio.cries))?;
         writer.encode("audio", &audio)?;
         for (key, mut map) in std::mem::take(&mut data.maps) {
             writer.write(format!("code/{key}"), std::mem::take(&mut map.scripts).native_bytes()?.as_slice())?;
+            writer.write(format!("indices/{key}"), &take_indices(&mut map)?)?;
             writer.encode(&format!("map/{key}"), &map)?;
         }
-        writer.encode("scripts", &std::mem::take(&mut data.map_scripts))?;
+        writer.definitions("scripts", std::mem::take(&mut data.map_scripts))?;
         if let Some(bank) = data.global_scripts.as_mut() {
-            writer.encode("definitions", &std::mem::take(&mut bank.definitions))?;
+            let indices = encode_indices((
+                std::mem::take(&mut bank.script_text_bodies),
+                std::mem::take(&mut bank.script_text_commands),
+                std::mem::take(&mut bank.script_control_commands),
+                std::mem::take(&mut bank.script_flag_commands),
+                std::mem::take(&mut bank.script_object_commands),
+            ))?;
+            writer.write("global-indices".into(), &indices)?;
+            writer.definitions("definitions", std::mem::take(&mut bank.definitions))?;
             writer.write("global-code".into(), &std::mem::take(&mut bank.scripts).native_bytes()?)?;
         }
         writer.encode("global", &data.global_scripts.take())?;
@@ -243,7 +303,7 @@ impl Installation {
             .context("invalid key extent")?;
         let names = flatbuffers::root::<Vector<'_, ForwardsUOffset<&str>>>(keys)?;
         ensure!(entries.len() == names.len() * ENTRY, "invalid extent count");
-        let mut sections = BTreeMap::new();
+        let mut records = Vec::with_capacity(names.len());
         for (name, entry) in names.iter().zip(entries.chunks_exact(ENTRY)) {
             let offset = number(&entry[..8])?;
             let size = number(&entry[8..16])?;
@@ -260,11 +320,10 @@ impl Installation {
                 #[cfg(not(windows))]
                 bytes: OnceLock::new(),
             };
-            ensure!(
-                sections.insert(name.to_owned(), record).is_none(),
-                "duplicate section"
-            );
+            records.push((name.to_owned(), record));
         }
+        let sections: BTreeMap<_, _> = records.into_iter().collect();
+        ensure!(sections.len() == names.len(), "duplicate section");
         Ok(Self {
             #[cfg(windows)]
             // SAFETY: The retained Windows descriptor denies concurrent
@@ -363,8 +422,10 @@ impl Installation {
                     &format!("music/{index}"),
                 ))
             }).collect();
+            let cries = scope.spawn(|| self.decode("cries"));
             let audio = scope.spawn(move || -> Result<_> {
                 let mut audio = store.decode::<RuntimeAudioCatalog>("audio")?;
+                audio.cries = finish(cries)?;
                 for job in music {
                     audio.music.append(&mut finish(job)?);
                 }
@@ -377,21 +438,25 @@ impl Installation {
                 mark("catalog");
                 Ok(data)
             });
-            let scripts = scope.spawn(|| -> Result<_> {
-                let scripts = self.decode("scripts")?;
-                mark("scripts");
-                Ok(scripts)
-            });
-            let definitions = scope.spawn(|| {
-                if self.sections.contains_key("definitions") {
-                    self.decode("definitions")
-                } else {
-                    Ok(BTreeMap::new())
-                }
-            });
+            let scripts = scope.spawn(|| self.decode::<Definitions>("scripts"));
+            let script_tail = scope.spawn(|| self.decode::<Definitions>("scripts/tail"));
+            let definitions = self.sections.contains_key("global-code").then(|| (
+                scope.spawn(|| self.decode::<Definitions>("definitions")),
+                scope.spawn(|| self.decode::<Definitions>("definitions/tail")),
+            ));
             let global = scope.spawn(|| -> Result<_> {
                 let mut bank = self.decode::<Option<crystal_assets::GlobalScriptModule>>("global")?;
                 if let Some(bank) = &mut bank {
+                    let bytes = self.get("global-indices")?.context("missing global indices")?;
+                    let (indices, used) = bincode::decode_from_slice(bytes, bincode::config::standard())?;
+                    ensure!(used == bytes.len(), "trailing global index data");
+                    (
+                        bank.script_text_bodies,
+                        bank.script_text_commands,
+                        bank.script_control_commands,
+                        bank.script_flag_commands,
+                        bank.script_object_commands,
+                    ) = indices;
                     bank.scripts = self.code("global-code")?;
                 }
                 mark("global");
@@ -408,7 +473,7 @@ impl Installation {
             let events = scope.spawn(|| self.decode("events"));
             let workers = std::thread::available_parallelism()
                 .map_or(1, usize::from)
-                .min(16);
+                .min(12);
             let jobs: Vec<_> = (0..workers).map(|_| {
                 scope.spawn(|| -> Result<_> {
                     let mut loaded = Vec::new();
@@ -417,6 +482,9 @@ impl Installation {
                         let Some(&(key, _)) = keys.get(i) else { break };
                         let name = &key[4..];
                         let mut map: crystal_assets::MapModule = self.decode(key)?;
+                        let indices = self.get(&format!("indices/{name}"))?
+                            .context("missing map indices")?;
+                        restore_indices(&mut map, indices)?;
                         map.scripts = self.code(&format!("code/{name}"))?;
                         loaded.push((name.to_owned(), map));
                     }
@@ -442,15 +510,18 @@ impl Installation {
             (data.story_event_script_constants, data.asm_text, data.phone_scripts,) = finish(events)?;
             data.maps = maps;
             data.global_scripts = finish(global)?;
-            let definitions = finish(definitions)?;
             if let Some(bank) = &mut data.global_scripts {
-                bank.definitions = definitions;
+                let (head, tail) = definitions.context("missing global definitions")?;
+                bank.definitions = finish(head)?;
+                bank.definitions.append(&mut finish(tail)?);
             }
             data.npcs = finish(characters)?;
             data.battle_animations = finish(animations)?;
             data.tilesets = finish(tilesets)?;
             data.story_events = finish(story)?;
             data.map_scripts = finish(scripts)?;
+            data.map_scripts.append(&mut finish(script_tail)?);
+            mark("scripts");
             let (audio, assets) = finish(audio)?;
             data.audio = assets;
             mark("join");

@@ -3111,6 +3111,7 @@ name = "crystal-runtime"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "bincode",
  "crystal-assets",
  "crystal-audio",
  "crystal-core",
