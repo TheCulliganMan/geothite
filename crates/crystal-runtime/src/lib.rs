@@ -13,6 +13,10 @@ mod music_catalog;
 mod native_assets;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native_assets::StreamingPack;
+#[cfg(not(target_arch = "wasm32"))]
+mod installation;
+#[cfg(not(target_arch = "wasm32"))]
+pub use installation::compile_native;
 mod northstar_balls;
 mod northstar_save_migration;
 pub use northstar_save_migration::migrate_northstar_reviewed_save;
@@ -337,7 +341,7 @@ impl Default for GameViewport {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RuntimeAudioCatalog {
     manifest: ModpackAudioManifest,
     playback: ModpackAudioPlaybackPlan,
@@ -419,6 +423,8 @@ struct RuntimeAssetMountCache {
     root: OnceLock<AssetRoot>,
     #[cfg(not(target_arch = "wasm32"))]
     packed: Option<crystal_assets::packed_files::PackedFiles>,
+    #[cfg(not(target_arch = "wasm32"))]
+    installation: Option<installation::Installation>,
 }
 
 /// Shared access to the active game's patched files and decoded asset cache.
@@ -462,6 +468,10 @@ impl RuntimeAssetMountCache {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(packed) = &self.packed {
             return packed.get(key);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(store) = &self.installation {
+            return store.get(key);
         }
         Ok(None)
     }

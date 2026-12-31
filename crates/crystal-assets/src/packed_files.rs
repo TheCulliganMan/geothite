@@ -291,6 +291,7 @@ impl PackedFiles {
     }
 
     fn decode_entry(file: &mut File, name: &str, entry: &Entry) -> io::Result<Vec<u8>> {
+        let _trace = pack_load_trace::Span::new("pack.sync_asset_read");
         file.seek(SeekFrom::Start(entry.offset))?;
         let mut encoded = vec![0; entry.length];
         file.read_exact(&mut encoded)?;

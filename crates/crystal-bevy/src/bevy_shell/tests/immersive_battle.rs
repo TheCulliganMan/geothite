@@ -1067,11 +1067,81 @@ fn immersive_battle_starter_preview_controller(
         starter,
         None,
         None,
+        None,
         false,
         None,
     )
     .unwrap();
     VisibleShellController { shell }
+}
+
+/// The 60-level model fixture would have forgotten Bubblebeam. Use the
+/// original level-up learnset and the real controller in a disposable wild
+/// encounter instead of installing a presentation-only move program.
+#[cfg(feature = "location-tester")]
+#[test]
+#[ignore = "requires an external verified pack via CRYSTAL_RENDER_TEST_PACK"]
+fn regional_lead_level_preview_uses_actual_bubblebeam_turn_against_mothosaic() {
+    use crate::core::world::collision::{is_grass_encounter_permission, sample_collision};
+    let pack = PathBuf::from(std::env::var_os("CRYSTAL_RENDER_TEST_PACK").expect("verified pack"));
+    let root = AssetRoot::new(pack.parent().unwrap());
+    let loaded = crystal_assets::read_loaded_verified_compiled_game_pack(&pack).unwrap();
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded).unwrap();
+    let map_name = "MnDevilsKettle";
+    let data = runtime.data();
+    let module = &data.maps[map_name];
+    let map = data.overworld_map(map_name).unwrap();
+    let tileset = data.tileset_collision(data.map_tileset_name(map_name).unwrap()).unwrap();
+    let (width, height) = data.saved_map_tile_bounds(map_name).unwrap();
+    let encounters = data.wild_encounters_for_map(map_name).unwrap();
+    assert!(encounters.grass_rates.as_ref().unwrap()["day"] > 0);
+    assert!(encounters.grass.as_ref().unwrap().day.iter().any(|slot| slot.species == "MOTHOSAIC"));
+    let tile = (1..height.saturating_sub(1))
+        .flat_map(|y| (1..width.saturating_sub(1)).map(move |x| (x,y)))
+        .find(|&(x,y)| encounters.zone_at(x as i16,y as i16).is_none()
+            && sample_collision(&map,&tileset,TilePosition::new(x as i16,y as i16))
+                .is_some_and(|sample| is_grass_encounter_permission(sample.permission))
+            && !module.objects.iter().any(|o| (o.x,o.y)==(x,y))
+            && !module.events.warps.iter().any(|o| (o.x,o.y)==(x,y))
+            && !module.events.bg_events.iter().any(|o| (o.x,o.y)==(x,y))
+            && !module.events.coord_events.iter().any(|o| (o.x,o.y)==(x,y)))
+        .expect("unoccupied native Mothosaic grass");
+    let shell = initialize_bevy_runtime_shell(
+        root, runtime.clone(),
+        BevyShellStart::NewGameAtRuntimeTile {
+            spawn_identifier:runtime.title_new_game_spawn_identifier().unwrap(),
+            map_name:map_name.into(), tile_x:tile.0 as i16, tile_y:tile.1 as i16,
+        }, BevyShellConfig::default(),
+    ).unwrap();
+    let shell = prepare_immersive_battle_preview(
+        shell, false,false,false,false,false,false,false,false,
+        Some("KETTLURK"),None,Some("MOTHOSAIC"),Some(40),false,None,
+    ).unwrap();
+    let mut controller = VisibleShellController { shell };
+    assert!(controller.shell.quick_save_path.is_none());
+    let before = controller.snapshot().unwrap();
+    let lead = &before.party.slots[0].pokemon;
+    assert_eq!(lead.species.id, "KETTLURK");
+    assert_eq!(lead.level, 40);
+    let battle = before.battle.as_ref().expect("native selected wild encounter");
+    assert_eq!(battle.enemy_pokemon.species.id, "MOTHOSAIC");
+    let slot = battle.player_moves.iter().position(|m| m.name == "BUBBLEBEAM").expect("real learned move");
+    let pp = battle.player_moves[slot].current_pp;
+    assert!(pp > 0);
+    controller.press(GameButton::A).unwrap(); // FIGHT: actual visible menu.
+    assert!(controller.shell.battle_move_cursor.is_some());
+    for _ in 0..slot {
+        controller.press(GameButton::Down).unwrap();
+    }
+    assert_eq!(controller.shell.battle_move_cursor.as_ref().unwrap().option_index, slot);
+    controller.press(GameButton::A).unwrap(); // chooses a real move and resolves the turn.
+    let after = controller.snapshot().unwrap();
+    let battle = after.battle.as_ref().expect("opponent must survive for actual return motion");
+    assert_eq!(battle.enemy_pokemon.species.id, "MOTHOSAIC");
+    assert!(battle.enemy_pokemon.hp > 0);
+    assert_eq!(battle.player_moves[slot].current_pp, pp-1);
+    assert!(controller.shell.visible_move_animations.iter().any(|cue| cue.player_move && cue.move_id == "BUBBLEBEAM"));
+    assert!(controller.shell.quick_save_path.is_none());
 }
 
 #[cfg(feature = "location-tester")]

@@ -102,9 +102,12 @@ and embeds those PNGs alongside individually compressed rigs and furniture. The 
 demand. The game pack, save slot and signed update file list stay the same
 when players switch views. Reserve `desktop-2d` for isolated 2D profiling.
 
-Build the requested clients from the local commit on the
+For a Mac-only publication use `just publish-mac` on Apple Silicon. This
+builds from GitHub main and publishes the signed PKG and feed on Pop.
+
+For offline packaging build the requested clients from the local commit on the
 [Docker and QEMU release server](native-releases.md). Run `just release-linux`
-for Linux and Steam Deck, `just release-mac` for the universal DMG and PKG,
+for Linux and Steam Deck, `just release-mac-offline` for the Apple Silicon DMG and PKG,
 or `just release` for both. To repackage the current authenticated Mac
 installer without rebuilding, run `just release-dmg`.
 
@@ -3426,8 +3429,7 @@ That command uploads the signed DMG to Apple's notary service, waits for an
 accepted result, then staples and validates its ticket. Normal build/install/
 package commands do not upload anything. See
 [Apple's notarization documentation](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
-An Intel Mac must build its own native artifact; this checkout's local Apple
-Silicon artifact does not establish Intel, Windows or Linux runtime acceptance.
+Mac releases support Apple Silicon only. Verify Windows and Linux separately.
 
 ## Initialize once
 

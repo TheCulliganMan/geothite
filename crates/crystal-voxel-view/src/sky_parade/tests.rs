@@ -38,6 +38,23 @@ fn plaza(flight: &Flight) -> VisualWorldFrame {
 }
 
 #[test]
+fn only_original_non_balloon_overflights_remain_in_the_sky() {
+    use super::aircraft::Aircraft::{Airship, Sailplane};
+    // Exact list protects the unchanged route and model identity of the
+    // seven permitted existing aircraft, while rejecting new balloon flights.
+    let actual: Vec<_> = FLIGHTS.iter().map(|f| (f.town, f.craft, f.route)).collect();
+    let expected = [
+        ("MnWinona", Sailplane, [11, 10, 8]),
+        ("MnRochester", Sailplane, [23, 13, -11]),
+        ("MnStCloud", Sailplane, [24, 15, 16]),
+        ("MnMinneapolis", Airship, [22, 13, -13]),
+        ("MnStPaul", Airship, [40, 14, 11]),
+        ("MnDuluth", Airship, [61, 62, 14]),
+        ("MnGrandMarais", Sailplane, [23, 29, -9]),
+    ];
+    assert!(actual == expected);
+}
+#[test]
 fn routes_cross_the_plazas_then_leave_long_quiet_intervals() {
     let towns: serde_json::Value = serde_json::from_str(include_str!(
         "../../../../planning/minnesota/revisions/streets-v01/sites.json"
@@ -79,7 +96,7 @@ fn routes_cross_the_plazas_then_leave_long_quiet_intervals() {
 #[test]
 fn leisure_flights_follow_live_season_and_precipitation_without_resetting_summer_routes(){
     use crystal_render_api::{VisualOutdoorWeather,VisualSkyFront};
-    use super::aircraft::Aircraft::{Airship,Balloon,Sailplane};
+    use super::aircraft::Aircraft::{Airship,Sailplane};
     for flight in FLIGHTS {
         let mut frame=plaza(flight);
         frame.snow_ground=Some(false);
@@ -97,7 +114,7 @@ fn leisure_flights_follow_live_season_and_precipitation_without_resetting_summer
         assert!(!flight.weather_open(&frame,Some(&VisualOutdoorWeather{intensity:Some(Vec2::new(0.,0.6)),..clear})));
         frame.snow_ground=Some(true);
         assert_eq!(flight.weather_open(&frame,Some(&clear)),matches!(flight.craft,Airship));
-        if matches!(flight.craft,Balloon|Sailplane){assert!(!flight.weather_open(&frame,None));}
+        if matches!(flight.craft,Sailplane){assert!(!flight.weather_open(&frame,None));}
         frame.snow_ground=Some(false);
         assert!(flight.weather_open(&frame,Some(&clear)));
         assert_eq!(flight.at(&frame,&[],3.).unwrap().craft,original);
@@ -221,6 +238,39 @@ fn held_frames_freeze_the_flight_and_reduced_motion_hides_it() {
     app.update();
     let resumed=visible(&app).expect("the same leisure flight resumes");
     assert!(resumed.translation.distance(before_weather.translation)<8.0);
+    // Former hot-air balloon towns must stay quiet even with an active,
+    // current terrain cache and a clear summer sky.
+    for (town, route) in [
+        ("MnMankato", [16, 16, 9]),
+        ("MnMoorhead", [19, 14, -9]),
+        ("MnStateFairgrounds", [18, 22, -12]),
+        ("MnBrainerd", [18, 25, -11]),
+        ("MnDetroitLakes", [18, 19, 12]),
+    ] {
+        let f = plaza(&super::flight(
+            town, super::Sailplane, [aircraft::CORAL, aircraft::GOLD], route,
+        ));
+        {
+            let mut cache = app.world_mut().resource_mut::<TerrainRevisionCache>();
+            cache.key = Some(TerrainCacheKey::from_frame(&f));
+            cache.built_frame = Some(f.clone());
+        }
+        app.insert_resource(f);
+        for _ in 0..45 {
+            app.update();
+            assert!(all_parts.iter(app.world()).all(|(_, v)| *v == Visibility::Hidden), "{town}");
+        }
+    }
+    // Revisit a remaining town: its existing aircraft still operates.
+    let frame = plaza(&FLIGHTS[0]);
+    {
+        let mut cache = app.world_mut().resource_mut::<TerrainRevisionCache>();
+        cache.key = Some(TerrainCacheKey::from_frame(&frame));
+        cache.built_frame = Some(frame.clone());
+    }
+    app.insert_resource(frame);
+    app.update();
+    assert!(visible(&app).is_some());
     app.insert_resource(ReducedMotion(true));
     app.update();
     assert!(visible(&app).is_none());

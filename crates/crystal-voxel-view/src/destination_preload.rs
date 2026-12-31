@@ -38,6 +38,7 @@ pub(super) struct PreparedDestination {
     cache: TerrainRevisionCache,
     builds: TerrainBuildQueue,
     ready_frames: u8,
+    requested_at: Option<bevy::platform::time::Instant>,
     source_frame: Option<Arc<VisualWorldFrame>>,
     source_compatibility: Option<(TerrainCacheKey, AssetId<Image>, bool)>,
     live_compatibility: Option<(TerrainCacheKey, AssetId<Image>, bool)>,
@@ -56,9 +57,9 @@ impl PreparedDestination {
 #[derive(Resource, Default)]
 pub(super) struct PreparedWorld {
     next: PreparedDestination,
-    // One older outdoor request can finish independently while the next
-    // snapped target starts. Both use normal upload receipts and promotion.
-    bridge: PreparedDestination,
+    // At running speed a preparation can span two more 16-cell strides.
+    // Keep both in flight under the same upload budget and coverage proofs.
+    bridges: [PreparedDestination; 2],
     retained: retention::RetainedWindows,
 }
 
@@ -461,28 +462,33 @@ pub(super) fn prepare(
                     .is_some_and(|key| key.profiles_revision == profiles.revision)
         });
         (already_resident || (submitted && next.missing_ground.is_none()))
-            && requested.map_id != target.map_id
+            // Native lookahead is already expressed in the receiving
+            // map's coordinates. Avoid building the same border twice.
+            && (requested.map_id != target.map_id || world_stream::compact_field(requested))
             && crate::sky::outdoors(&current)
             && crate::sky::outdoors(target)
+            && requested.pending_terrace.is_none()
             && coverage.border.covers(requested, target)
     });
-    let bridge_source;
-    let mut bridge_lane = None;
+    let bridge_sources;
+    let mut bridge_lanes = [None, None];
     let mut forward_lane = None;
     if let Some(world) = world.as_deref_mut() {
         let mut target = request.stream_frame.as_ref().filter(|_| !already_resident);
-        let bridge = &mut world.bridge;
+        let bridges = &mut world.bridges;
         let next = &mut world.next;
         if let Some(requested) = target
             && world_stream::compact_field(requested)
             && requested.pending_terrace.is_none()
         {
-            if bridge.source_frame.as_ref().is_some_and(|old| {
-                world_stream::same_window(old, requested)
-                    && cached_compatible(old, requested, &mut bridge.source_compatibility)
+            if bridges.iter_mut().any(|bridge| {
+                bridge.source_frame.as_ref().is_some_and(|old| {
+                    world_stream::same_window(old, requested)
+                        && cached_compatible(old, requested, &mut bridge.source_compatibility)
+                })
             }) {
                 target = None;
-            } else if bridge.source_frame.is_none()
+            } else if let Some(bridge) = bridges.iter_mut().find(|lane| lane.source_frame.is_none())
                 && next.source_frame.as_ref().is_some_and(|old| {
                     world_stream::compact_field(old)
                         && old.connected_source_shift(requested).is_some_and(|shift| {
@@ -497,14 +503,18 @@ pub(super) fn prepare(
         }
         // Keep polling even during an atlas rebase or a pending elevation
         // solve. Neither a missing new target nor a door cancels the bridge.
-        bridge_source = bridge.source_frame.clone();
-        if bridge_source.is_some() {
-            bridge_lane = Some((bridge_source.as_deref(), bridge, None, true));
+        bridge_sources = bridges.each_ref().map(|lane| lane.source_frame.clone());
+        for ((slot, lane), source) in bridge_lanes.iter_mut().zip(bridges).zip(&bridge_sources) {
+            if let Some(frame) = source.as_deref() {
+                *slot = Some((Some(frame), lane, None, true));
+            }
         }
         forward_lane = Some((target, next, Some(&mut world.retained), true));
     }
+    let [first, second] = bridge_lanes;
     let lanes = [
-        bridge_lane,
+        first,
+        second,
         forward_lane,
         Some((
             if remembered_exit || streamed_border {
@@ -604,6 +614,7 @@ pub(super) fn prepare(
             cache,
             builds,
             ready_frames,
+            requested_at,
             settled_key,
             missing_ground,
             source_frame,
@@ -696,7 +707,7 @@ pub(super) fn prepare(
             cache.painted_bedrock = active.painted_bedrock.clone();
         }
         let previous_started = builds.started;
-        cache.uploads.require_gpu(active.uploads.gpu_required());
+        cache.uploads.share(&active.uploads);
         builds.speculative = true;
         builds.defer_to_world_preload = false;
         let terrain_state = sync_terrain(
@@ -711,6 +722,8 @@ pub(super) fn prepare(
             &mut entities,
         );
         if builds.started != previous_started {
+            *requested_at = (streaming && world_stream::compact_field(frame))
+                .then(bevy::platform::time::Instant::now);
             *source_frame = Some(Arc::new(frame.clone()));
             *source_compatibility = None;
             *live_compatibility = None;
@@ -722,6 +735,13 @@ pub(super) fn prepare(
         }
         match terrain_state {
             Ok(TerrainSyncState::Ready) => {
+                if let Some(start) = requested_at.take() {
+                    let seconds = start.elapsed().as_secs_f32();
+                    cache.uploads.pool.record_preparation(seconds);
+                    drop(loading_trace::span("world.preparation_latency", || {
+                        serde_json::json!({"seconds":seconds, "map":frame.map_id.as_ref()})
+                    }));
+                }
                 if grove_stream::warm_window(cache, &mut commands, &mut meshes, &mut materials) {
                     *ready_frames = 0;
                 } else {
@@ -760,14 +780,13 @@ pub(super) fn prepare(
         hide(cache, &mut commands);
     }
     if let Some(world) = world.as_deref_mut() {
-        let bridge = &mut world.bridge;
-        if bridge.cache.built_frame.is_some() && bridge.builds.key.is_none()
-            && bridge.cache.uploads.ready()
-        {
-            // The visible grove streamer can finish foliage after promotion.
-            // Do not wait for distant trees to start the next terrain window.
-            let finished = std::mem::take(bridge);
-            world.retained.remember(finished.cache, "bridge_ready", &mut commands);
+        for bridge in &mut world.bridges {
+            if bridge.cache.built_frame.is_some() && bridge.builds.key.is_none()
+                && bridge.cache.uploads.ready()
+            {
+                let finished = std::mem::take(bridge);
+                world.retained.remember(finished.cache, "bridge_ready", &mut commands);
+            }
         }
     }
 }
@@ -781,7 +800,7 @@ pub(super) fn pending_world_covers(
 ) -> bool {
     crate::sky::outdoors(frame)
         && (pending_destination_covers(frame, profiles, &mut world.next)
-            || pending_destination_covers(frame, profiles, &mut world.bridge))
+            || world.bridges.iter_mut().any(|lane| pending_destination_covers(frame, profiles, lane)))
 }
 
 pub(super) fn pending_destination_covers(

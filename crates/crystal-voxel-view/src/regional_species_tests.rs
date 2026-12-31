@@ -996,6 +996,36 @@ fn every_face_has_an_attached_gaze_and_a_short_reversible_blink() {
     }
 }
 
+/// Independent authored reference, bypassing the production lazy selector
+/// and its shared cache. Native studio artifacts intentionally differ from
+/// the portable compact sculpts. Select the expected *source* explicitly,
+/// then callers may compare it to the actual pack-prepared renderer rig.
+pub(crate) fn pack_authored_fixture(
+    id: &str,
+    name: &'static str,
+    pack: &crystal_assets::CompiledGamePack,
+) -> SpeciesRig {
+    let index = super::slot(id).expect("active regional species");
+    assert_eq!(super::ROSTER[index], (id, name));
+    let art = RegionalSpeciesArt::read(name, |key| pack.runtime_files().get(key).cloned())
+        .filter(RegionalSpeciesArt::complete)
+        .expect("exact original complete pack art");
+    #[cfg(not(target_arch = "wasm32"))]
+    if name != "kettlurk" {
+        let rig = species_rig::studio::figure(name, super::FIGURES[index])
+            .expect("independently decoded native authored GLB");
+        assert!(rig.studio.is_some(), "{id}: expected studio selection");
+        return rig;
+    }
+    let mut compact = regional_mesh::build(name, &art).expect("independent compact authored sculpt");
+    // Match the documented model input contract: palette metadata is owned
+    // by the cache, not by the geometric rig. No production selector call.
+    let _paint = std::mem::take(&mut compact.paint);
+    let rig = super::skin(name, compact);
+    assert!(rig.studio.is_none(), "{id}: expected compact selection");
+    rig
+}
+
 // This helper never populates a production species slot with test art.
 pub(crate) fn fixture(name: &'static str) -> SpeciesRig {
     super::skin(

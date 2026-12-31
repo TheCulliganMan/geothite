@@ -68,29 +68,11 @@ def read_manifest(data, platform):
     return item
 
 
-def mac_slices(data):
-    """Read the two Mach-O ranges from lipo's big-endian universal header."""
-    # FAT_MAGIC and FAT_MAGIC_64 use different widths for offsets and lengths.
-    magic = int.from_bytes(data[:4], "big")
-    count = int.from_bytes(data[4:8], "big")
-    layout = {0xCAFEBABE: struct.Struct(">IIIII"), 0xCAFEBABF: struct.Struct(">IIQQII")}.get(magic)
-    if not layout or count != 2 or len(data) < 8 + count * layout.size:
-        raise ValueError("Expected a universal Northstar Mac executable")
-    expected = {0x01000007, 0x0100000C}  # CPU_TYPE_X86_64 and CPU_TYPE_ARM64
-    ranges = []
-    for index in range(count):
-        cpu, _, start, size, *_ = layout.unpack_from(data, 8 + index * layout.size)
-        if cpu not in expected or size < 32 or start + size > len(data):
-            raise ValueError("Expected native Intel and Apple Silicon Mac executables")
-        # The inner 64-bit Mach-O header must name the advertised CPU and MH_EXECUTE.
-        if struct.unpack_from("<II4xI", data, start) != (0xFEEDFACF, cpu, 2):
-            raise ValueError("Mac executable slice does not match the universal header")
-        expected.remove(cpu)
-        ranges.append((start, start + size))
-    ranges.sort()
-    if ranges[0][0] < 8 + count * layout.size or ranges[0][1] > ranges[1][0]:
-        raise ValueError("Invalid Mac executable boundaries")
-    return ranges
+def check_mac_executable(data):
+    """Require a thin 64-bit ARM Mach-O executable for the game and updater."""
+    # MH_MAGIC_64, CPU_TYPE_ARM64 and MH_EXECUTE. Reject fat headers as well.
+    if len(data) < 32 or struct.unpack_from("<II4xI", data) != (0xFEEDFACF, 0x0100000C, 2):
+        raise ValueError("Expected an Apple Silicon Mac executable")
 
 
 def linux_executable(data):
@@ -119,19 +101,17 @@ def windows_executable(data):
 def check_client(path, platform, version):
     """Validate the exact bytes to be signed without running foreign executables."""
     with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
-        ranges = [(0, len(data))]
         if platform == "linux" and not linux_executable(data):
             raise ValueError("Expected a native Linux x86-64 executable for Steam Deck")
         elif platform == "macos":
-            ranges = mac_slices(data)
+            check_mac_executable(data)
         elif platform == "windows" and not windows_executable(data):
             raise ValueError("Expected a native Windows x64 executable")
         marker = re.compile(rb"Northstar release: ([0-9]+)\n")
-        for start, end in ranges:
-            if set(marker.findall(data, start, end)) != {str(version).encode("ascii")}:
-                raise ValueError(f"{platform} client must embed NORTHSTAR_RELEASE {version}")
-            if data.find(b"Northstar views: 2D + 3D\n", start, end) < 0:
-                raise ValueError(f"{platform} client must include both views and their artwork")
+        if set(marker.findall(data)) != {str(version).encode("ascii")}:
+            raise ValueError(f"{platform} client must embed NORTHSTAR_RELEASE {version}")
+        if data.find(b"Northstar views: 2D + 3D\n") < 0:
+            raise ValueError(f"{platform} client must include both views and their artwork")
 
 
 def stage_release(source, destination, staging, version, platforms=FILES):
@@ -173,7 +153,7 @@ def stage_release(source, destination, staging, version, platforms=FILES):
 
 
 def verify_mac_update(source, version):
-    """Bind both launcher architectures to the checked universal app and PKG."""
+    """Bind the Apple Silicon launcher to the checked app and PKG."""
     update = source / "update"
     pins = json.loads((update / "pins.json").read_text())
     package = source / INSTALLERS["macos"]
@@ -190,10 +170,10 @@ def verify_mac_update(source, version):
     if actual != set(names):
         raise ValueError("Unexpected files in Mac update")
     with (update / names[0]).open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
-        for start, end in mac_slices(data):
-            for value in [pins["packageHash"], *hashes.values()]:
-                if data.find(value.encode("ascii"), start, end) < 0:
-                    raise ValueError("Mac launcher is missing a verified package or resource digest")
+        check_mac_executable(data)
+        for value in [pins["packageHash"], *hashes.values()]:
+            if data.find(value.encode("ascii")) < 0:
+                raise ValueError("Mac launcher is missing a verified package or resource digest")
 
 
 def verify_launcher(source, version, platform):

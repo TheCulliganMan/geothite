@@ -41,9 +41,11 @@ fn main() -> Result<()> {
     let mut enemy_gust = false;
     let mut wild_species = false;
     let mut regional_opponent: Option<String> = None;
+    let mut regional_lead_level: Option<u8> = None;
     let mut regional_trainer: Option<(String, String)> = None;
     let mut starter = None;
     let mut study_move = None;
+    let mut controller_move = None;
     let mut shiny = false;
     let mut unown_form = None;
     let mut poke_ball_failure = false;
@@ -51,6 +53,10 @@ fn main() -> Result<()> {
     let mut reduced_flashes = false;
     while let Some(flag) = args.next() {
         match flag.as_str() {
+            "--controller-move" => {
+                anyhow::ensure!(controller_move.is_none(), "choose only one --controller-move");
+                controller_move = Some(args.next().context("--controller-move MOVE_ID")?.to_ascii_uppercase());
+            }
             "--study-move" => {
                 study_move = Some(
                     args.next()
@@ -105,6 +111,12 @@ fn main() -> Result<()> {
                     "--starter expects chikorita, bayleef, meganium, cyndaquil or totodile"
                 );
                 starter = Some(name);
+            }
+            "--regional-lead-level" => {
+                anyhow::ensure!(regional_lead_level.is_none(), "choose only one --regional-lead-level");
+                let level: u8 = args.next().context("--regional-lead-level LEVEL")?.parse()?;
+                anyhow::ensure!((1..=60).contains(&level), "regional preview lead level must be 1..=60");
+                regional_lead_level = Some(level);
             }
             "--regional-opponent" => {
                 anyhow::ensure!(regional_opponent.is_none(), "choose only one --regional-opponent");
@@ -197,6 +209,11 @@ fn main() -> Result<()> {
         "--regional-opponent requires --wild-species and a disposable battle preview"
     );
     anyhow::ensure!(
+        regional_lead_level.is_none() || (wild_species && regional_opponent.is_some()
+            && !catalog_only && regional_trainer.is_none() && study_move.is_none()),
+        "--regional-lead-level requires a disposable explicit regional wild preview with normal controller moves"
+    );
+    anyhow::ensure!(
         !shiny || enemy_gust || wild_species || regional_trainer.is_some(),
         "--shiny requires --enemy-gust or --wild-species"
     );
@@ -281,6 +298,17 @@ fn main() -> Result<()> {
     if let Some(opponent) = &regional_opponent {
         anyhow::ensure!(regional && runtime.data().pokemon.contains_key(opponent.as_str()),
             "--regional-opponent requires an active species in the Minnesota pack");
+    }
+    if let Some(id) = &controller_move {
+        anyhow::ensure!(id == "BUBBLEBEAM"
+            && enabled && wild_species && starter.as_deref() == Some("KETTLURK")
+            && regional_opponent.as_deref() == Some("MOTHOSAIC")
+            && regional_lead_level == Some(40) && regional_trainer.is_none()
+            && study_move.is_none() && record.is_some() && !record_on_move && !record_on_capture
+            && screenshot.is_none() && walk.is_none() && !live && !catalog_only
+            && std::env::var("CRYSTAL_RENDER_TEST_HEADLESS").as_deref() == Ok("1")
+            && std::env::var("CRYSTAL_RENDER_TEST_CAPTURE_TARGET").as_deref() == Ok("image"),
+            "--controller-move is the isolated headless Kettlurk40/Mothosaic genuine-turn recording only");
     }
     if let Some(id) = &study_move {
         anyhow::ensure!(regional_opponent.as_deref().is_none_or(|name| name == "KETTLURK"),
@@ -521,10 +549,12 @@ fn main() -> Result<()> {
             render_test_enemy_gust: enemy_gust,
             render_test_battle_starter: starter,
             render_test_regional_opponent: regional_opponent,
+            render_test_regional_lead_level: regional_lead_level,
             render_test_regional_trainer: regional_trainer
                 .as_ref()
                 .map(|(_, script)| script.clone()),
             render_test_study_move: study_move,
+            render_test_controller_move: controller_move,
             render_test_battle_shiny: shiny,
             render_test_unown_form: unown_form,
             render_test_poke_ball_failure: poke_ball_failure,

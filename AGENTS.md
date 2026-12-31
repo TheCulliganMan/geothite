@@ -1,5 +1,11 @@
 # Repository rules
 
+Build and release macOS clients and update launchers for Apple Silicon only.
+Use aarch64-apple-darwin. Do not build Intel or universal Mac binaries.
+For a Mac release use `just publish-mac` on the Mac and the guarded Pop
+transaction. Reuse prepared output and the active Cargo and site caches.
+Use `just release-mac` for preparation without publication. A DMG is optional.
+
 ## Current release only
 
 - Never archive releases, old installers, worktrees, build output or scratch

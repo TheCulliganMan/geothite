@@ -966,7 +966,7 @@ mod tests {
 
         let mut frame = VisualWorldFrame {
             snow_ground: None,
-            bare_branches: false,
+            canopy_stage: crystal_render_api::CanopyStage::Bloom,
             source_regions: Default::default(),
             view_center: Vec2::ZERO,
             pending_terrace: None,

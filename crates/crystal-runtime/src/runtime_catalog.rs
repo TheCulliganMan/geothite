@@ -307,6 +307,11 @@ impl CrystalRuntime {
     /// `data()` will contain only scripts without an identical local copy.
     /// Shared runtimes are left intact to avoid a copy of the entire dataset.
     pub fn compact_for_play(mut self) -> Self {
+        // The native importer already compacted every map before encoding.
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.runtime_asset_mount.installation.is_some() {
+            return self;
+        }
         if let Some(data) = Arc::get_mut(&mut self.data) {
             data.compact_maps();
             for map in data.maps.values_mut() {
@@ -359,7 +364,8 @@ impl CrystalRuntime {
     /// Whether presentation files are available directly from an open pack.
     pub fn has_indexed_assets(&self) -> bool {
         #[cfg(not(target_arch = "wasm32"))]
-        let indexed = self.runtime_asset_mount.packed.is_some();
+        let indexed = self.runtime_asset_mount.packed.is_some()
+            || self.runtime_asset_mount.installation.is_some();
         #[cfg(target_arch = "wasm32")]
         let indexed = false;
         indexed
@@ -400,6 +406,9 @@ impl CrystalRuntime {
         let names = self.runtime_files.keys();
         #[cfg(not(target_arch = "wasm32"))]
         let names = names.chain(self.runtime_asset_mount.packed.iter().flat_map(|pack| pack.names()));
+        #[cfg(not(target_arch = "wasm32"))]
+        let names = names.map(String::as_str)
+            .chain(self.runtime_asset_mount.installation.iter().flat_map(|store| store.names()));
         for relative in names {
             let bytes = self.try_runtime_file(relative)?
                 .with_context(|| format!("missing verified asset {relative}"))?;

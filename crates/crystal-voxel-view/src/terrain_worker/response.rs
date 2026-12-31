@@ -173,6 +173,7 @@ impl Batch {
             .rooted_grass
             .unwrap_or_else(|| crate::terrain_batches::has_rooted_grass(&mesh));
         Ok(PreparedBatch {
+            placement: None,
             mesh,
             rooted_grass,
             bounds: self.bounds.map(Bounds::restore),

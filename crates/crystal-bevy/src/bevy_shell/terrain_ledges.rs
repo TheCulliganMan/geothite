@@ -8,11 +8,66 @@ use crystal_render_api::VisualJumpLedge;
 #[cfg(feature = "voxel-view")]
 #[derive(Default)]
 pub(super) struct TerraceCache {
+    edges: std::collections::VecDeque<(u64, Arc<[VisualJumpLedge]>)>,
     recent: std::collections::VecDeque<(u64, crystal_render_api::TerraceJob)>,
 }
 
 #[cfg(feature = "voxel-view")]
+pub(super) fn placement_key(sources: &[ResolvedRenderSource<'_>], edges: &[VisualJumpLedge]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    // Ownership depends on ordered placements. Include saved block edits,
+    // but leave animation phase and camera coordinates out of the key.
+    for source in sources {
+        source.map.map_name.hash(&mut hash);
+        source.tileset.tileset_id.hash(&mut hash);
+        source.map.attributes.border_block.hash(&mut hash);
+        (
+            source.origin_x,
+            source.origin_y,
+            source.width,
+            source.height,
+        )
+            .hash(&mut hash);
+        source.map.blocks.hash(&mut hash);
+    }
+    edges.hash(&mut hash);
+    hash.finish()
+}
+
+#[cfg(feature = "voxel-view")]
 impl TerraceCache {
+    // The source order and block revisions determine the complete ledge
+    // domain. Camera movement and water animation cannot change it.
+    pub(super) fn edges(
+        &mut self,
+        sources: &[ResolvedRenderSource<'_>],
+        runtime: &CrystalRuntime,
+    ) -> anyhow::Result<Arc<[VisualJumpLedge]>> {
+        let key = placement_key(sources, &[]);
+        if let Some((_, edges)) = self.edges.iter().find(|(id, _)| *id == key) {
+            return Ok(Arc::clone(edges));
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let installed = runtime.terrain_record(&format!("ledges/{key:016x}"))?
+            .map(super::installed_grade::decode_ledges)
+            .transpose()?;
+        #[cfg(target_arch = "wasm32")]
+        let installed: Option<Arc<[VisualJumpLedge]>> = None;
+        let edges = match installed {
+            Some(edges) => {
+                drop(crystal_voxel_view::loading_trace::span(
+                    "region.installed_ledges", || serde_json::json!({"edges": edges.len()}),
+                ));
+                edges
+            }
+            None => collect(sources, runtime.data())?,
+        };
+        self.edges.push_front((key, Arc::clone(&edges)));
+        self.edges.truncate(8);
+        Ok(edges)
+    }
+
     pub(super) fn resolve<'a>(
         &mut self,
         sources: &[ResolvedRenderSource<'a>],
@@ -20,26 +75,7 @@ impl TerraceCache {
         edges: &[VisualJumpLedge],
         projection: &mut authored_visual_sources::Projection<'a>,
     ) -> anyhow::Result<crystal_render_api::TerraceJob> {
-        use std::hash::{Hash, Hasher};
-
-        let mut hash = std::collections::hash_map::DefaultHasher::new();
-        // Ownership depends on ordered placements. Include saved block edits,
-        // but leave animation phase and camera coordinates out of the key.
-        for source in sources {
-            source.map.map_name.hash(&mut hash);
-            source.tileset.tileset_id.hash(&mut hash);
-            source.map.attributes.border_block.hash(&mut hash);
-            (
-                source.origin_x,
-                source.origin_y,
-                source.width,
-                source.height,
-            )
-                .hash(&mut hash);
-            source.map.blocks.hash(&mut hash);
-        }
-        edges.hash(&mut hash);
-        let key = hash.finish();
+        let key = placement_key(sources, edges);
         if let Some((_, value)) = self.recent.iter().find(|(id, _)| *id == key) {
             return Ok(value.clone());
         }
@@ -55,6 +91,20 @@ impl TerraceCache {
             && sources.iter().map(|s| s.width * s.height).sum::<i32>() >= 4096
             && let Some(pool) = bevy::tasks::AsyncComputeTaskPool::try_get()
         {
+            // A grade is on the critical path to accepting a connected
+            // placement. Keep its short reads out of the grove work queue.
+            #[cfg(not(target_arch = "wasm32"))]
+            let pool: &bevy::tasks::TaskPool = if pool.thread_num() >= 4 {
+                static GRADES: std::sync::OnceLock<bevy::tasks::TaskPool> = std::sync::OnceLock::new();
+                GRADES.get_or_init(|| bevy::tasks::TaskPoolBuilder::new()
+                    .thread_name("Connected grades".to_owned())
+                    .num_threads(1)
+                    .stack_size(32 * 1024 * 1024)
+                    .build())
+            } else {
+                pool
+            };
+            let queued = bevy::platform::time::Instant::now();
             let output = Arc::clone(&value);
             let edges = edges.to_vec();
             let runtime = runtime.clone();
@@ -75,8 +125,25 @@ impl TerraceCache {
             pool.spawn(async move {
                 let _trace = crystal_voxel_view::loading_trace::span(
                     "region.grade",
-                    || serde_json::json!({ "map": &name }),
+                    || serde_json::json!({ "map": &name, "queue_us": queued.elapsed().as_micros() }),
                 );
+                #[cfg(not(target_arch = "wasm32"))]
+                match runtime.terrain_record(&format!("grade/{key:016x}")) {
+                    Ok(Some(bytes)) => {
+                        let _read = crystal_voxel_view::loading_trace::span(
+                            "region.installed_grade", || serde_json::json!({"map": &name,"bytes":bytes.len()}),
+                        );
+                        match super::installed_grade::decode(bytes) {
+                            Ok(field) => {
+                                let _ = output.set(field);
+                                return;
+                            }
+                            Err(error) => bevy::log::warn!("Invalid installed grade for {name}: {error:#}"),
+                        }
+                    }
+                    Err(error) => bevy::log::warn!("Cannot read installed grade for {name}: {error:#}"),
+                    Ok(None) => {}
+                }
                 let sources: Vec<_> = owned
                     .iter()
                     .map(

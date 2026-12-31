@@ -9,7 +9,6 @@ play=yes
 case ${1:-} in '' ) ;; --no-play) play=no ;; *) echo 'Usage: sh install.sh [--no-play]' >&2; exit 1 ;; esac
 case "$(uname -s):$(uname -m)" in
   Darwin:arm64) platform=aarch64-apple-darwin ;;
-  Darwin:x86_64) platform=x86_64-apple-darwin ;;
   Linux:x86_64) platform=x86_64-unknown-linux-gnu ;;
   Linux:aarch64|Linux:arm64) platform=aarch64-unknown-linux-gnu ;;
   *) echo 'Unsupported platform. Use https://geothite.ryanculligan.com/tui/ or Linux via WSL.' >&2; exit 1 ;;

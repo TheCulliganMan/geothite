@@ -244,9 +244,11 @@ def output_files(action, oversized=False):
     return names
 
 
-def verify_output(root, job):
+def verify_output(root, job, *, pkg_only=False):
     action = job["platform"]
     files = output_files(action, (root / "linux-update").exists())
+    if pkg_only and action == "macos":
+        files.remove(DMG)
     actual = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() or p.is_symlink()}
     if actual != files or any((root / name).is_symlink() for name in actual):
         raise ValueError(f"Unexpected files for {action}: {sorted(actual ^ files)}")
@@ -257,7 +259,7 @@ def verify_output(root, job):
         if sha256(root / name) != expected:
             raise ValueError(f"Transfer checksum failed for {name}")
     installers = [] if action == "dmg" else [updates.INSTALLERS[action]]
-    if action in ("macos", "dmg"):
+    if action == "dmg" or (action == "macos" and not pkg_only):
         installers.append(DMG)
     expected = [receipt["files"][name] + "  " + name for name in installers]
     if (root / "SHA256SUMS.txt").read_text().splitlines() != expected:
@@ -330,7 +332,7 @@ def package_windows(source, executable, version):
                            check=True)
 
 
-def stage(opts, live, platforms, work, windows_exe, renderer):
+def stage(opts, live, platforms, work, windows_exe, renderer, *, pkg_only=False):
     if not live:
         raise ValueError("Staging requires the active release directory on the server")
     key = Path(os.environ.get("SIGNING_KEY") or opts.get("signing_key", "~/.northstar-signing/updates.pem"))
@@ -359,7 +361,7 @@ def stage(opts, live, platforms, work, windows_exe, renderer):
             job["windowsSha256"] = sha256(source / "Northstar.exe")
         else:
             root = OUTPUT / platform
-            verify_output(root, dict(job, platform=platform))
+            verify_output(root, dict(job, platform=platform), pkg_only=pkg_only)
             # Same-filesystem links are private and only live through signing.
             for file in root.iterdir():
                 if file.name in ("receipt.json", "SHA256SUMS.txt", DMG):

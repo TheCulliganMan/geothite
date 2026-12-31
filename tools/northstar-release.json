@@ -6,16 +6,35 @@
   "content": "43246225b99a6666435f6ed0a974a85b042e2f0a1747be0ee279864f89f4ad72",
   "previousVersion": 2026123002,
   "desktop": {
-    "version": 2026123003,
+    "version": 2026123101,
     "raw": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
-    "previousVersion": 2026123002,
+    "previousVersion": 2026123003,
     "previousPack": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
     "views": [
       "2d",
       "3d"
     ],
-    "checksums": "8f8e6508e3c882a72345d7e6bd148ef12740cabe6299e1ea75697250f2d98154",
-    "retained": {}
+    "checksums": "e55d2d298d6a7229a22725db73dc7979082744fee99d0b12d77d8d31fe8f67ab",
+    "retained": {
+      "linux": {
+        "version": 2026123003,
+        "manifestSha256": "7da2ad2e5e159dc82efde3a0101cc3838a93786f6b355caf8e8f368145d9528f",
+        "rendererSha256": "ca46dd6963e4415f20e92ddf147fe0b9deb484a9a8bab8988f14fc6e08149ab9",
+        "views": [
+          "2d",
+          "3d"
+        ]
+      },
+      "windows": {
+        "version": 2026123003,
+        "manifestSha256": "811d9f949b35caa7c7a9ebdb83f0fb684c6d1f9c726999d4e5ba218e4b6fe2ff",
+        "rendererSha256": "ca46dd6963e4415f20e92ddf147fe0b9deb484a9a8bab8988f14fc6e08149ab9",
+        "views": [
+          "2d",
+          "3d"
+        ]
+      }
+    }
   },
   "rendererSha256": "ca46dd6963e4415f20e92ddf147fe0b9deb484a9a8bab8988f14fc6e08149ab9"
 }

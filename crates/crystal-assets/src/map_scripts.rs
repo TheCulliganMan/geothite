@@ -15,8 +15,19 @@ type Source = BTreeMap<String, Value>;
 struct Instruction(Box<str>, Box<[Box<str>]>);
 
 #[derive(Debug)]
+enum Instructions {
+    Cbor(Box<[u8]>),
+    #[cfg(not(target_arch = "wasm32"))]
+    Native(Box<str>),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "native_scripts.rs"]
+mod native_scripts;
+
+#[derive(Debug)]
 struct Program {
-    bytes: Box<[u8]>,
+    bytes: Instructions,
     code: OnceLock<Box<[Instruction]>>,
     source: OnceLock<Value>,
 }
@@ -39,7 +50,7 @@ impl Program {
         }
         ciborium::into_writer(&records, &mut bytes).ok()?;
         Some(Self {
-            bytes: bytes.into_boxed_slice(),
+            bytes: Instructions::Cbor(bytes.into_boxed_slice()),
             code: OnceLock::new(),
             source: OnceLock::new(),
         })
@@ -50,9 +61,17 @@ impl Program {
     }
 
     fn decode(&self) -> Box<[Instruction]> {
-        // This buffer is private and came from the checked tuple encoder
-        // above. No untrusted file bytes reach this decoder.
-        ciborium::from_reader(self.bytes.as_ref()).expect("internally encoded instructions")
+        match &self.bytes {
+            Instructions::Cbor(bytes) => {
+                ciborium::from_reader(bytes.as_ref()).expect("internally encoded instructions")
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Instructions::Native(text) => text.split_terminator('\x01').map(|line| {
+                let mut fields = line.split('\0');
+                let name = fields.next().expect("split always yields a first field");
+                Instruction(name.into(), fields.map(Box::from).collect())
+            }).collect(),
+        }
     }
 
     fn value(&self) -> Value {

@@ -645,7 +645,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mille_lacs_wave_lip_excludes_open_water_and_the_dry_trail() {
+    fn mille_lacs_wave_and_open_water_never_become_dry_trail() {
         let source = |row, tile_index| VisualTileSource {
             tileset_id: "mn_r18_shore".into(),
             metatile_id: 0x97,
@@ -653,11 +653,15 @@ mod tests {
             subtile_row: row,
             tile_index,
         };
-        assert!(strand(&source(2, 0x63)));
-        assert!(!strand(&source(2, 0x62)));
-        assert!(!strand(&source(1, 6)));
-        assert!(!strand(&source(3, 0x14)));
-        assert!(!strand(&source(3, 0x63)));
+        // The original lower two rows are a wet swash and open water,
+        // not a separate land lip. Both must stay outside the native dry
+        // material mask. Only the proven upper trail is a dry path.
+        // Keep checking both stale glyph probes against the true phase.
+        assert_eq!(material(&source(2, 0x63)), None);
+        assert_eq!(material(&source(2, 0x62)), None);
+        assert_eq!(material(&source(1, 6)), Some(GroundMaterial::Path));
+        assert_eq!(material(&source(3, 0x14)), None);
+        assert_eq!(material(&source(3, 0x63)), None);
     }
     #[test]
     fn authenticated_source_phase_masks_reject_non_ground_and_stale_glyphs() {

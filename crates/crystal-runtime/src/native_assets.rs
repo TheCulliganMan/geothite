@@ -22,7 +22,14 @@ struct Mount {
 static MOUNTS: Mutex<Vec<Mount>> = Mutex::new(Vec::new());
 
 /// A verified pack paired with the file ranges from the same open descriptor.
-pub struct StreamingPack {
+pub struct StreamingPack(Source);
+
+enum Source {
+    External(External),
+    Installed(super::installation::Installation),
+}
+
+struct External {
     pack: CompiledGamePack,
     identity: SaveModpackIdentity,
     packed: Option<PackedFiles>,
@@ -31,16 +38,25 @@ pub struct StreamingPack {
 impl StreamingPack {
     /// Open a native pack. Returns errors from file I/O and pack verification.
     pub fn open(path: &Path) -> Result<Self> {
+        if path.extension().is_some_and(|suffix| suffix == "geo3d") {
+            let digest = std::env::var("GEOTHITE_NATIVE_ROOT")
+                .context("installed content requires a trusted GEOTHITE_NATIVE_ROOT")?;
+            return Ok(Self(Source::Installed(super::installation::Installation::open(path, &digest)?)));
+        }
         let (pack, identity, packed) = packed_files::open(path, true)?;
-        Ok(Self { pack, identity, packed })
+        Ok(Self(Source::External(External { pack, identity, packed })))
     }
 
     /// Construct a runtime, keeping the original files through all startup
     /// patches and identity checks. Returns runtime initialization errors.
     pub fn into_runtime(self, root: &AssetRoot) -> Result<CrystalRuntime> {
-        let mut index = self.packed;
+        let external = match self.0 {
+            Source::Installed(store) => return store.runtime(),
+            Source::External(source) => source,
+        };
+        let mut index = external.packed;
         let mut runtime = CrystalRuntime::prepare_verified_pack(
-            root, self.pack, self.identity, |files| {
+            root, external.pack, external.identity, |files| {
                 if let Some(packed) = &mut index {
                     // Validate the combined tree before separating unchanged
                     // assets. Release their storage before building catalogs.
@@ -85,6 +101,7 @@ pub(super) struct MountedFile<'a> {
 impl MountedFile<'_> {
     pub(super) fn exists(&self) -> bool {
         self.files.contains_key(self.key)
+            || self.cache.installation.as_ref().is_some_and(|store| store.contains(self.key))
             || self.cache.packed.as_ref().is_some_and(|packed| packed.contains(self.key))
     }
 

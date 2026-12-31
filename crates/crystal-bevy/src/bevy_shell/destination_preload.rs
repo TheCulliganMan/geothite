@@ -178,7 +178,7 @@ fn connection_destination<'a>(
             if forward_only && (!ahead || distance > 16) {
                 return None;
             }
-            let priority = current.map_name.starts_with("Mn") && ahead && distance <= 16;
+            let priority = current.map_name.starts_with("Mn") && ahead && distance <= 24;
             Some((!priority, distance, target, TilePosition::new(ax as i16, ay as i16)))
         })
         .min_by_key(|(ordinary, distance, _, _)| (*ordinary, *distance))
@@ -191,10 +191,19 @@ fn render_sources<'a>(
     window: VisualWorldWindow,
     period: &str,
 ) -> Result<Vec<ResolvedRenderSource<'a>>> {
+    catalog_sources(&snapshot.maps, &snapshot.tilesets, map, window, period)
+}
+
+pub(super) fn catalog_sources<'a>(
+    maps: &'a [Arc<crate::RuntimeMapCatalogSnapshot>],
+    tilesets: &'a [crate::RuntimeTilesetCatalogSnapshot],
+    map: &crate::RuntimeMapCatalogSnapshot,
+    window: VisualWorldWindow,
+    period: &str,
+) -> Result<Vec<ResolvedRenderSource<'a>>> {
     let mut sources = Vec::new();
-    for (map, x, y) in connected_world_sources::placements(&map.map_name, &snapshot.maps, window)? {
-        let tileset = snapshot
-            .tilesets
+    for (map, x, y) in connected_world_sources::placements(&map.map_name, maps, window)? {
+        let tileset = tilesets
             .iter()
             .find(|t| t.tileset_id == map.attributes.tileset_name)
             .context("destination tileset")?;
@@ -243,7 +252,7 @@ fn warm_forward_grade(
     // Smaller jobs run synchronously and can wait for the actual preload.
     if sources.iter().map(|s| s.width * s.height).sum::<i32>() >= 4096 {
         let runtime = runtime.shell.runtime();
-        let ledges = terrain_ledges::collect(&sources, runtime.data())?;
+        let ledges = cache.terrace_cache.edges(&sources, runtime)?;
         let mut projection = authored_visual_sources::Projection::prepare(runtime, &sources);
         cache.terrace_cache.resolve(&sources, runtime, &ledges, &mut projection)?;
     }
@@ -392,9 +401,17 @@ pub(super) fn publish(
     };
     // Preserve in-flight work across small movements parallel to a boundary.
     if let Some((name, old)) = &previous.anchor {
+        let tolerance = if cfg!(not(target_arch = "wasm32"))
+            && current.grid_size == UVec2::splat(80)
+            && map.map_name.starts_with("Mn") && is_outdoors(map)
+        {
+            8
+        } else {
+            4
+        };
         if name == &map.map_name
-            && (i32::from(old.x) - i32::from(arrival.x)).abs() <= 4
-            && (i32::from(old.y) - i32::from(arrival.y)).abs() <= 4
+            && (i32::from(old.x) - i32::from(arrival.x)).abs() <= tolerance
+            && (i32::from(old.y) - i32::from(arrival.y)).abs() <= tolerance
         {
             arrival = *old;
         }
@@ -756,7 +773,7 @@ fn compose_source_frame(
     }
     drop(source_art);
     cache.visual_seasonal=seasonal;
-    let ledges = terrain_ledges::collect(&sources, runtime.shell.runtime().data())?;
+    let ledges = cache.terrace_cache.edges(&sources, runtime.shell.runtime())?;
     let datum = cache.terrace_cache.resolve(
         &sources,
         runtime.shell.runtime(),

@@ -319,7 +319,15 @@ fn validate(
     validation.drain_frames += 1;
     // A direct 3D battle fixture has its own camera and no field frame.
     // Require the same warmup and actual GPU readback from either producer.
-    let field_ready = status.active && !status.profiles_pending && status.active_frames >= 30;
+    // CPU publication can precede usable pipelines. A readback of the
+    // temporary atlas can still contain a broad range of colors.
+    let field_ready = status.active
+        && !status.profiles_pending
+        && !status.progressive
+        && !status.warming_field
+        && !status.models_pending
+        && !status.scene_held
+        && status.active_frames >= 30;
     let battle_ready = battle.is_some_and(|view| view.active && view.active_frames >= 30);
     if validation.requested
         || validation.drain_frames < DRAIN_FRAMES
@@ -332,6 +340,7 @@ fn validate(
     else {
         return;
     };
+    let detailed_field = field_ready && !battle_ready;
     let path = validation.path.clone();
     let completion = validation.completion.clone();
     commands
@@ -340,6 +349,11 @@ fn validate(
             if progressive_measurement() && !field_visible(&event.image) {
                 *completion.lock().unwrap() = Some(Err("sky-only or empty field".into()));
                 return;
+            }
+            if detailed_field {
+                drop(crystal_voxel_view::loading_trace::span(
+                    "startup.detailed_readback", || serde_json::json!({}),
+                ));
             }
             let image = event.image.clone();
             let completion = completion.clone();

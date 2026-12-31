@@ -15,7 +15,7 @@ use bevy::prelude::{
 };
 use crystal_render_api::{VisualActorId, VisualOutdoorWeather, VisualSkyFront, VisualWorldFrame, WorldRenderSet};
 
-use self::aircraft::Aircraft::{Airship, Balloon, Sailplane};
+use self::aircraft::Aircraft::{Airship, Sailplane};
 use self::aircraft::{Aircraft, BLUE, CORAL, GOLD, LAGOON, PLUM};
 use crate::profile::{self, CellShape};
 use crate::{
@@ -45,19 +45,14 @@ const fn flight(
     }
 }
 
-// Keep these crossings over wide public spaces and open water. In particular,
+// Retain only sailplanes and working airships over public spaces and water. In particular,
 // leave the northern survey sites, portage and League skies undisturbed.
 const FLIGHTS: &[Flight] = &[
     flight("MnWinona", Sailplane, [CORAL, GOLD], [11, 10, 8]),
     flight("MnRochester", Sailplane, [LAGOON, CORAL], [23, 13, -11]),
-    flight("MnMankato", Balloon, [PLUM, GOLD], [16, 16, 9]),
-    flight("MnMoorhead", Balloon, [GOLD, LAGOON], [19, 14, -9]),
     flight("MnStCloud", Sailplane, [BLUE, GOLD], [24, 15, 16]),
     flight("MnMinneapolis", Airship, [PLUM, GOLD], [22, 13, -13]),
     flight("MnStPaul", Airship, [LAGOON, GOLD], [40, 14, 11]),
-    flight("MnStateFairgrounds", Balloon, [CORAL, BLUE], [18, 22, -12]),
-    flight("MnBrainerd", Balloon, [BLUE, LAGOON], [18, 25, -11]),
-    flight("MnDetroitLakes", Balloon, [CORAL, GOLD], [18, 19, 12]),
     flight("MnDuluth", Airship, [BLUE, CORAL], [61, 62, 14]),
     flight("MnGrandMarais", Sailplane, [GOLD, BLUE], [23, 29, -9]),
 ];
@@ -145,7 +140,7 @@ impl Flight {
     // Legacy callers without an outdoor forecast retain their old clear
     // schedule; actual controller weather remains authoritative.
     fn weather_open(&self,frame:&VisualWorldFrame,weather:Option<&VisualOutdoorWeather>)->bool {
-        if matches!(self.craft,Balloon|Sailplane)
+        if matches!(self.craft,Sailplane)
             && crate::minnesota::frame_snow_cover(frame,self.town,[self.route[0]as f32*2.,self.route[1]as f32*2.])>0.45
         {return false;}
         !weather.is_some_and(|weather|
@@ -154,12 +149,11 @@ impl Flight {
             || weather.intensity.is_some_and(|amount|amount.max_element()>0.05))
     }
     // Seconds to fly one half of the route, then a quiet interval between
-    // passes. Airships cruise, sailplanes bank, balloons drift on the wind.
+    // passes. Airships cruise and sailplanes bank.
     fn timing(&self) -> (f32, f32) {
         let (speed, quiet) = match self.craft {
             Sailplane => (1.51, 29.),
             Airship => (0.93, 36.),
-            Balloon => (0.64, 42.),
         };
         let half = (self.route[2] as f32).abs() / speed;
         (half, half * 2. + quiet)
@@ -176,7 +170,6 @@ impl Flight {
         let (altitude, lift, sway, roll) = match self.craft {
             Sailplane => (77., 1.87, 0.43, 0.37),
             Airship => (80., 1.23, 0.17, 0.054),
-            Balloon => (76., 2.6, 0.32, 0.082),
         };
         let bend = progress * 3.7 + 0.38;
         let local = Vec2::new(
@@ -208,7 +201,6 @@ impl Flight {
         let shadow = shadow_height(frame, grid, heights).map(|height| {
             let width = match self.craft {
                 Airship => Vec3::new(12., 1., 6.),
-                Balloon => Vec3::new(8., 1., 8.),
                 Sailplane => Vec3::new(6., 1., 10.),
             };
             Transform {

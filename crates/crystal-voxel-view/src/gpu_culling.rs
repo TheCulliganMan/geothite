@@ -138,7 +138,7 @@ struct Applied {
 }
 
 fn supported(map: &str) -> bool {
-    matches!(map, "NewBarkTown" | "Route29")
+    matches!(map, "NewBarkTown" | "Route29") || crate::minnesota::outdoors(map)
 }
 
 fn sync(
@@ -169,6 +169,9 @@ fn sync(
             if applied.is_some() {
                 continue;
             }
+            drop(crate::loading_trace::span("gpu.hzb_enabled", || {
+                serde_json::json!({"camera":camera,"map":frame.map_id.as_ref()})
+            }));
             let owned = Applied {
                 depth: camera && !depth,
                 culling: !culling,

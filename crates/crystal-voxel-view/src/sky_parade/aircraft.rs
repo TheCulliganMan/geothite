@@ -1,5 +1,5 @@
 //! Small airshow models in source pixels. Positive X is the nose and
-//! positive Z is the right wing. The basket hangs below the envelope.
+//! positive Z is the right wing.
 
 use std::f32::consts::TAU;
 
@@ -15,13 +15,11 @@ pub(super) const BLUE: Paint = [0.022, 0.20, 0.89, 1.];
 pub(super) const PLUM: Paint = [0.392, 0.036, 0.685, 1.];
 pub(super) const GOLD: Paint = [1., 0.53, 0.016, 1.];
 const IVORY: Paint = [1., 0.934, 0.748, 1.];
-const BRONZE: Paint = [0.49, 0.20, 0.052, 1.];
 const NIGHT: Paint = [0.021, 0.043, 0.098, 1.];
 const GLASS: Paint = [0.063, 0.32, 0.535, 1.];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Aircraft {
-    Balloon,
     Airship,
     Sailplane,
 }
@@ -50,103 +48,29 @@ fn line(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, width: f32, paint: Paint) 
     }
 }
 
-// Profiles run from tail to nose for the two rigid aircraft, and from
-// skirt to crown for the balloon. The two half-axes allow a flattened
+// Profiles run from tail to nose. The two half-axes allow a flattened
 // cabin, a rounded canopy and a narrow tail boom on the same drawing.
 fn loft(
     mesh: &mut SurfaceMeshData,
     stations: &[[f32; 4]],
     sides: usize,
-    upright: bool,
     paint: impl Fn(usize, usize) -> Paint,
 ) {
     let point = |[x, y, ry, rz]: [f32; 4], i: usize| {
         let (s, c) = (TAU * (i % sides) as f32 / sides as f32).sin_cos();
-        if upright {
-            let seam = if i.is_multiple_of(2) { 0.956 } else { 1. };
-            Vec3::new(x + ry * c * seam, y, rz * s * seam)
-        } else {
-            Vec3::new(x, y + c * ry, s * rz)
-        }
+        Vec3::new(x, y + c * ry, s * rz)
     };
     for (row, pair) in stations.windows(2).enumerate() {
         for i in 0..sides {
-            let mut panel = [
+            let panel = [
                 point(pair[0], i),
                 point(pair[0], i + 1),
                 point(pair[1], i + 1),
                 point(pair[1], i),
             ];
-            if upright {
-                panel.reverse();
-            }
             face(mesh, panel, paint(row, i));
         }
     }
-}
-
-fn balloon(mesh: &mut SurfaceMeshData, body: Paint, trim: Paint) {
-    // Pairs of panels form twelve inflated gores. The cream band carries
-    // a checkerboard round the equator and a scallop at the skirt.
-    loft(
-        mesh,
-        &[
-            [0., -4.1, 1.34, 1.34],
-            [0., -3.5, 1.48, 1.48],
-            [0., -1.6, 3.32, 3.32],
-            [0., -0.5, 4.34, 4.34],
-            [0., 0.9, 5.01, 5.01],
-            [0., 2.22, 5.23, 5.23],
-            [0., 3.56, 5.13, 5.13],
-            [0., 4.9, 4.56, 4.56],
-            [0., 6.06, 3.33, 3.33],
-            [0., 6.84, 1.79, 1.79],
-            [0., 7.05, 0.03, 0.03],
-        ],
-        24,
-        true,
-        |row, i| match (row, i / 2 % 2) {
-            (0 | 9, _) => trim,
-            (2 | 5, 1) | (4, 0) => IVORY,
-            (_, 0) => body,
-            _ => trim,
-        },
-    );
-    // Wicker basket, leather rim, suspension lines and a golden burner.
-    loft(
-        mesh,
-        &[
-            [0., -7.69, 0.02, 0.02],
-            [0., -7.64, 1.19, 1.19],
-            [0., -6.98, 1.33, 1.33],
-            [0., -6.42, 1.44, 1.44],
-            [0., -6.09, 1.45, 1.45],
-            [0., -6.2, 0.02, 0.02],
-        ],
-        8,
-        true,
-        |row, i| {
-            if row >= 3 {
-                NIGHT
-            } else if (i + row).is_multiple_of(2) {
-                BRONZE
-            } else {
-                GOLD
-            }
-        },
-    );
-    for x in [-0.89, 0.89] {
-        for z in [-0.89, 0.89] {
-            line(
-                mesh,
-                Vec3::new(x, -6.2, z),
-                Vec3::new(x, -3.94, z),
-                0.084,
-                NIGHT,
-            );
-        }
-    }
-    line(mesh, Vec3::Y * -5.1, Vec3::Y * -3.9, 0.4, GOLD);
 }
 
 fn airship(mesh: &mut SurfaceMeshData, body: Paint, trim: Paint) {
@@ -165,7 +89,6 @@ fn airship(mesh: &mut SurfaceMeshData, body: Paint, trim: Paint) {
             [8.05, 0., 0.03, 0.03],
         ],
         16,
-        false,
         |row, i| match (row, i) {
             (0 | 2 | 6, _) => trim,
             (_, 3 | 4 | 11 | 12) => body,
@@ -190,7 +113,6 @@ fn airship(mesh: &mut SurfaceMeshData, body: Paint, trim: Paint) {
             [3.34, -3.08, 0.08, 0.08],
         ],
         8,
-        false,
         |_, i| if (3..=4).contains(&i) { trim } else { body },
     );
     for z in [-0.96, 0.96] {
@@ -223,7 +145,6 @@ fn sailplane(mesh: &mut SurfaceMeshData, body: Paint, trim: Paint) {
             [6.1, -0.08, 0.035, 0.035],
         ],
         10,
-        false,
         |row, i| {
             if row >= 4 {
                 trim
@@ -243,7 +164,6 @@ fn sailplane(mesh: &mut SurfaceMeshData, body: Paint, trim: Paint) {
             [4.81, 0.63, 0.13, 0.13],
         ],
         10,
-        false,
         |_, i| if i == 0 { GLASS } else { NIGHT },
     );
     for side in [-1., 1.] {
@@ -299,7 +219,6 @@ impl Aircraft {
         let mut mesh = SurfaceMeshData::default();
         let [body, trim] = colors;
         match self {
-            Self::Balloon => balloon(&mut mesh, body, trim),
             Self::Airship => airship(&mut mesh, body, trim),
             Self::Sailplane => sailplane(&mut mesh, body, trim),
         }

@@ -21,6 +21,7 @@ pub const SCRIPT_MOVEMENT_JUMP_TILE_STRIDE: i16 = SCRIPT_MOVEMENT_EVENT_TILE_STR
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(bincode::Encode, bincode::Decode))]
 pub struct ScriptObjectCommand {
     #[serde(deserialize_with = "required_script_object_command_token")]
     pub command: String,

@@ -8,6 +8,7 @@ use crate::state::{
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(bincode::Encode, bincode::Decode))]
 pub struct ScriptTextCommand {
     #[serde(deserialize_with = "required_script_text_command_token")]
     pub command: String,
@@ -49,6 +50,7 @@ impl<'de> Deserialize<'de> for ScriptTextCommand {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(bincode::Encode, bincode::Decode))]
 pub struct ScriptTextBody {
     #[serde(deserialize_with = "required_script_label_token")]
     pub label: String,
@@ -57,6 +59,7 @@ pub struct ScriptTextBody {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(bincode::Encode, bincode::Decode))]
 pub struct ScriptTextBodyCommand {
     #[serde(deserialize_with = "required_script_text_command_token")]
     pub command: String,

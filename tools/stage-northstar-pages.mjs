@@ -77,7 +77,7 @@ if (!downloads.every(([, path]) => existsSync(join(output, path)))) {
     home = home.replace('href="' + link + '"', 'href="' + link + '?v=' + desktopPlan(platform).version + '"');
   }
   if (!desktopHas3d() && desktopPlan('macos').views?.includes('3d')) {
-    home = home.replace('Intel &amp; Apple Silicon · PKG', 'Intel &amp; Apple Silicon · 2D &amp; 3D · PKG');
+    home = home.replace('Apple Silicon · PKG', 'Apple Silicon · 2D &amp; 3D · PKG');
   }
 }
 writeFileSync(join(output, 'index.html.next'), home);

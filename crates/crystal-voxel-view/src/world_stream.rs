@@ -30,19 +30,51 @@ pub struct WorldStreamStatus {
     pub promotions: u64,
     basis: Option<VisualWorldFrame>,
     origin: IVec2,
-    // The first centered native window already owns a complete halo.
-    // Preserve the initial anchor through a tiny local walk/turn; release
-    // permanently once the trainer actually travels two gameplay cells.
+    // Until movement establishes a heading, only predict an adjacent owner
+    // inside the compact coverage guard. Larger views already have a halo.
     initial_anchor: Option<Vec2>,
     // In source coordinates so a connected map change preserves direction.
     travel_anchor: Option<Vec2>,
     lead: Vec2,
+    motion_sample: Option<(Vec2, bevy::platform::time::Instant)>,
+    speed: f32,
+    running: bool,
+    preparation_seconds: Option<f32>,
+    lookahead: f32,
 }
 
 pub(super) fn compact_field(frame: &VisualWorldFrame) -> bool {
     cfg!(not(target_arch = "wasm32"))
         && frame.grid_size == bevy::prelude::UVec2::splat(80)
         && frame.map_id.starts_with("Mn")
+}
+
+// Only consider a cardinal approach to an authored neighbor. A region
+// beyond a bend in the graph cannot claim a diagonal shortcut. Facing
+// breaks ties without allowing a turn to invalidate a moving prediction.
+fn initial_connection(frame: &VisualWorldFrame, point: Vec2, facing: Option<Vec2>) -> Option<Vec2> {
+    let heading = facing.unwrap_or_default() * Vec2::new(1., -1.);
+    frame.source_regions.iter().filter_map(|region| {
+        if region.map_id == frame.map_id || region.size.min_element() == 0 {
+            return None;
+        }
+        let min = region.origin.as_vec2();
+        let max = min + region.size.as_vec2();
+        let delta = point.clamp(min, max) - point;
+        let distance = delta.abs().max_element();
+        if distance <= 0. || distance > 20. || delta.abs().min_element() != 0. {
+            return None;
+        }
+        let direction = delta / distance;
+        let sample = (point + direction * 20.).floor().as_ivec2() - frame.grid_origin;
+        if sample.min_element() < 0
+            || !frame.source_region_at(sample.x as u32, sample.y as u32)
+                .is_some_and(|owner| owner == region)
+        {
+            return None;
+        }
+        Some((distance - heading.dot(direction), direction))
+    }).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, direction)| direction)
 }
 
 impl WorldStreamStatus {
@@ -55,6 +87,8 @@ impl WorldStreamStatus {
             self.target = None;
             self.travel_anchor = None;
             self.lead = Vec2::ZERO;
+            self.motion_sample = None;
+            self.speed = 0.;
             return;
         }
         let first_window = self.basis.is_none();
@@ -101,19 +135,57 @@ impl WorldStreamStatus {
         let global = source + self.origin.as_vec2();
         let compact = compact_field(frame);
         if compact {
+            let now = bevy::platform::time::Instant::now();
+            let (last, time) = *self.motion_sample.get_or_insert((global, now));
+            let elapsed = now.duration_since(time).as_secs_f32();
+            if elapsed >= 0.2 {
+                let distance = (global - last).length();
+                if elapsed < 1. && distance > 0. && distance < 32. {
+                    let speed = distance / elapsed;
+                    self.speed = if self.speed == 0. { speed } else { self.speed * 0.75 + speed * 0.25 };
+                }
+                // Keep the same lattice through short corners.
+                self.running = self.speed > if self.running { 16. } else { 20. };
+                self.motion_sample = Some((global, now));
+            }
             let anchor = self.travel_anchor.get_or_insert(global);
             let travel = global - *anchor;
             // Establish initial direction quickly, then follow displacement
-            // over six steps. A short detour around an actor should not send
+            // over four steps. A short detour around an actor should not send
             // the worker a whole window sideways.
-            let threshold = if self.lead == Vec2::ZERO { 4. } else { 12. };
+            let threshold = if self.lead == Vec2::ZERO {
+                2.
+            } else if travel.dot(self.lead) <= 0. {
+                4.
+            } else {
+                8.
+            };
             if travel.abs().max_element() > 64. {
                 self.lead = Vec2::ZERO;
                 *anchor = global;
             } else if travel.abs().max_element() >= threshold
                 || travel.dot(self.lead) < -4.
             {
+                let continuing = travel.dot(self.lead) > 0.;
+                let first = self.lead == Vec2::ZERO;
                 self.lead = (travel / travel.abs().max_element()).round();
+                // Change the deadline only on a movement sample. Per-frame
+                // jitter must not keep cancelling an in-flight preparation.
+                // A turn needs a nearby bridge first. Once speed confirms
+                // sustained running, request the next two strides early.
+                // Keep the perpendicular axis centered on the same grid.
+                let latency = self.preparation_seconds.unwrap_or(1.25);
+                self.lookahead = if first && self.target.is_some() {
+                    // The nearest connected strip is already in flight.
+                    // Use the first step to start its successor.
+                    WINDOW_STRIDE * 2.
+                } else if continuing && self.running {
+                    // Avoid snapping a brief sideways detour two strips
+                    // off course. Divide the lead across both axes.
+                    (self.speed * latency + 8.).clamp(26., 36.) / self.lead.abs().element_sum()
+                } else {
+                    (self.speed * latency + 6.).clamp(WINDOW_STRIDE, 20.)
+                };
                 *anchor = global;
             }
         } else {
@@ -131,22 +203,22 @@ impl WorldStreamStatus {
         {
             self.initial_anchor = Some(global);
         }
+        let mut predicted = global + self.lead * self.lookahead;
         if self.initial_anchor.is_some_and(|anchor| {
-            // Four 8px source cells are two game steps, well inside the
-            // host 16-cell scroll reserve and the terrain overlap guard.
-            // Do not synchronously assemble a speculative outdoor atlas
-            // on the very first subpixel of a one-step movement. Release
-            // immediately if the player begins near the guard instead.
-            (global - anchor).abs().max_element() < 4.
+            (global - anchor).abs().max_element() < (if compact { 2. } else { 4. })
                 && offset.abs().max_element() < WINDOW_STRIDE * 0.5
         }) {
-            self.target = None;
-            return;
+            if compact && let Some(direction) = initial_connection(frame, source, player.facing) {
+                predicted = global + direction * 20.;
+            } else {
+                self.target = None;
+                return;
+            }
+        } else {
+            self.initial_anchor = None;
         }
-        self.initial_anchor = None;
         let center =
-            (global / WINDOW_STRIDE).floor() * WINDOW_STRIDE + Vec2::splat(WINDOW_STRIDE * 0.5);
-        let center = center + self.lead * WINDOW_STRIDE;
+            (predicted / WINDOW_STRIDE).floor() * WINDOW_STRIDE + Vec2::splat(WINDOW_STRIDE * 0.5);
         self.target = Some(WorldStreamTarget {
             map_id: Arc::clone(&frame.map_id),
             tile: ((center - self.origin.as_vec2()) * 0.5).round().as_ivec2(),
@@ -179,6 +251,9 @@ pub(super) fn update_interest(
                     "window_promotions": stream.promotions,
                 })
             });
+        }
+        if compact_field(&frame) {
+            stream.preparation_seconds = resident.uploads.pool.preparation_seconds();
         }
         stream.update(&frame);
     } else {

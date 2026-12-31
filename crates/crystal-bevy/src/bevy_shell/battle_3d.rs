@@ -1348,9 +1348,13 @@ fn prepare_immersive_battle_preview(
     starter: Option<&str>,
     regional_trainer: Option<&str>,
     regional_opponent: Option<&str>,
+    regional_lead_level: Option<u8>,
     shiny: bool,
     unown_form: Option<u8>,
 ) -> Result<BevyRuntimeShell> {
+    anyhow::ensure!(regional_lead_level.is_none_or(|level| (1..=60).contains(&level)
+        && regional_opponent.is_some() && regional_trainer.is_none() && shell.quick_save_path.is_none()),
+        "regional lead level requires a fresh disposable explicit regional wild fixture");
     let model_dvs = model_preview::dvs(starter.unwrap_or(""), shiny, unown_form)?;
     let regional = starter.is_some_and(|name| prepare_regional_species(&shell.asset_root, name));
     if let Some(opponent) = regional_opponent {
@@ -1440,7 +1444,7 @@ fn prepare_immersive_battle_preview(
     if regional {
         shell.shell.add_party_pokemon(
             starter.context("regional preview lead")?,
-            60,
+            regional_lead_level.unwrap_or(60),
             None,
             None,
             &trainer.player_name,
@@ -1787,6 +1791,150 @@ fn native_move_study_waits_for_complete_gpu_arena_before_first_cue() {
     assert!(!move_study_start_ready(500, true, false));
     assert!(move_study_start_ready(66, true, true));
     assert!(move_study_start_ready(66, false, false));
+}
+
+/// Native location-tester only. Observe the real command owner; inject only
+/// logical joypad edges into the same accepted key snapshot as native review
+/// walks. Never write menu cursors, battle state, a move program or rewards.
+#[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
+fn install_controller_move_proof(app: &mut App, move_id: String) -> Result<()> {
+    use crystal_render_api::{VisualBattleCueKind, VisualBattleFrame, VisualBattleSide};
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    let snapshot = shell.shell.snapshot()?;
+    let lead = snapshot.party.slots.first().context("preview lead")?;
+    let battle = snapshot.battle.as_ref().context("preview battle")?;
+    anyhow::ensure!(shell.quick_save_path.is_none() && move_id == "BUBBLEBEAM"
+        && lead.pokemon.species.id == "KETTLURK" && lead.pokemon.level == 40
+        && battle.enemy_pokemon.species.id == "MOTHOSAIC" && !battle.is_double,
+        "controller proof requires the exact native disposable pair");
+    let slot = battle.player_moves.iter().position(|m| m.name == move_id)
+        .context("controller proof move must actually be learned")?;
+    let pp = battle.player_moves[slot].current_pp;
+    anyhow::ensure!(pp > 0, "learned move must have usable PP");
+    let enemy_hp = battle.enemy_pokemon.hp;
+    let mut warm = 0_u32;
+    let mut phase = 0_u8;
+    let mut last_input = 0_u32;
+    let mut expected_cursor: Option<usize> = None;
+    let mut saw_cue = false;
+    let mut settled = 0_u32;
+    eprintln!("controller-proof prepared KETTLURK Lv40 vs MOTHOSAIC Lv{}; {} slot {} PP {} enemy HP {}",
+        battle.enemy_pokemon.level, move_id, slot, pp, enemy_hp);
+    app.add_systems(Update,
+        (move |status: Res<crystal_voxel_view::BattleViewStatus>,
+               frame: Res<VisualBattleFrame>,
+               capture: Option<Res<render_capture::Capture>>,
+               runtime: Res<BevyRuntimeShell>,
+               mut input: ResMut<handheld_input::HandheldInput>| {
+            if phase == 5 { return; }
+            assert!(runtime.quick_save_path.is_none(), "controller proof cannot attach a save");
+            if status.last_error.is_some() { panic!("controller proof renderer error: {:?}",status.last_error); }
+            let ready = status.active && status.prepared && !status.preparation_pending
+                && status.active_frames >= 66
+                && status.source_art_species.is_empty()
+                && status.modeled_species.iter().any(|s| s == "KETTLURK")
+                && status.modeled_species.iter().any(|s| s == "MOTHOSAIC")
+                && render_capture::recording_battle_warmup_enabled(capture.as_deref())
+                && render_capture::recording_battle_readback_ready(capture.as_deref());
+            if !ready { assert!(phase == 0, "controller proof lost native renderer after input"); return; }
+            let current = runtime.shell.snapshot().expect("native controller snapshot");
+            let battle = current.battle.as_ref().expect("native pair must remain in battle");
+            assert_eq!(battle.enemy_pokemon.species.id, "MOTHOSAIC");
+            assert!(battle.enemy_pokemon.hp > 0, "native pair must remain alive");
+            let lead = &current.party.slots[0].pokemon;
+            assert_eq!(lead.species.id, "KETTLURK");
+            assert!(lead.hp > 0, "native lead must remain alive");
+            let actual = &battle.player_moves[slot];
+            assert_eq!(actual.name, move_id);
+            assert!((pp-1..=pp).contains(&actual.current_pp), "exactly one move may consume PP");
+            saw_cue |= frame.cues.iter().any(|cue| cue.side == VisualBattleSide::Player
+                && cue.kind == VisualBattleCueKind::Move && cue.move_id.as_ref() == move_id.as_str());
+            let now = status.active_frames;
+            let clear = !visible_battle_command_animation_active(&runtime)
+                && runtime.pending_ui_button_presses.is_empty();
+            // Modelled readback is ready before counting a further idle second;
+            // ordinary recording includes this natural command scene.
+            if phase == 0 {
+                if !clear || !frame.cues.is_empty() || !runtime.battle_messages.is_empty() || runtime.battle_action_cursor.is_none() {
+                    warm = 0; return;
+                }
+                warm += 1;
+                if warm < 60 { return; }
+                let cursor = runtime.battle_action_cursor.as_ref().unwrap();
+                assert_eq!(cursor.option_index, 0, "FIGHT must be selected");
+                assert_eq!(actual.current_pp, pp);
+                eprintln!("controller-proof idle verified at active frame {now}; press normal A/FIGHT");
+                input.keys.press(KeyCode::KeyZ); // logical GameButton::A
+                last_input = now; phase = 1;
+                return;
+            }
+            if now.saturating_sub(last_input) < 3 || !clear { return; }
+            match phase {
+                1 => {
+                    if let Some(cursor) = runtime.battle_move_cursor.as_ref() {
+                        assert!(runtime.battle_messages.is_empty(), "FIGHT menu has unexpected narration");
+                        expected_cursor = Some(cursor.option_index);
+                        phase = 2;
+                        eprintln!("controller-proof real move menu visible; selected slot {}", cursor.option_index);
+                    } else {
+                        assert!(now.saturating_sub(last_input)<180, "FIGHT did not open via normal input");
+                    }
+                }
+                2 => {
+                    let cursor = runtime.battle_move_cursor.as_ref().expect("move menu still owns input");
+                    let expected = expected_cursor.unwrap();
+                    if cursor.option_index != expected {
+                        assert!(now.saturating_sub(last_input)<180, "move selection did not advance exactly");
+                        return;
+                    }
+                    assert_eq!(actual.current_pp, pp);
+                    if expected == slot {
+                        eprintln!("controller-proof selecting actual menu slot {slot} {} PP {pp}",move_id);
+                        input.keys.press(KeyCode::KeyZ);
+                        phase = 3;
+                    } else if expected < slot {
+                        input.keys.press(KeyCode::ArrowDown);
+                        expected_cursor = Some(expected+1);
+                    } else {
+                        input.keys.press(KeyCode::ArrowUp);
+                        expected_cursor = Some(expected-1);
+                    }
+                    last_input = now;
+                }
+                3 | 4 => {
+                    if phase == 3 {
+                        if actual.current_pp == pp {
+                            assert!(now.saturating_sub(last_input)<180, "normal move command did not consume PP");
+                            return;
+                        }
+                        eprintln!("controller-proof actual turn PP {} -> {}; enemy HP {} -> {}",
+                            pp,actual.current_pp,enemy_hp,battle.enemy_pokemon.hp);
+                        phase = 4;
+                    }
+                    assert_eq!(actual.current_pp, pp-1);
+                    if runtime.battle_messages.is_empty() && runtime.battle_action_cursor.is_some()
+                        && runtime.battle_move_cursor.is_none() && frame.cues.is_empty() {
+                        assert!(saw_cue, "command returned without native Bubblebeam cue");
+                        settled += 1;
+                        if settled >= 30 {
+                            eprintln!("controller-proof PASS genuine Bubblebeam; 30 stable return frames; PP {}; enemy HP {}",actual.current_pp,battle.enemy_pokemon.hp);
+                            phase = 5;
+                        }
+                    } else {
+                        settled = 0;
+                        // Acknowledge actual narration only after its animation
+                        // owner releases input; never enter another FIGHT.
+                        if !runtime.battle_messages.is_empty() && now.saturating_sub(last_input)>=18 {
+                            input.keys.press(KeyCode::KeyZ);
+                            last_input=now;
+                        }
+                    }
+                }
+                _ => unreachable!(),
+            }
+        }).after(handheld_input::gather_input).before(apply_keyboard_input)
+    );
+    Ok(())
 }
 
 #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]

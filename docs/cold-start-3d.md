@@ -526,6 +526,536 @@ the latest measured outdoor full-readiness time was 31.38 seconds, with the
 production Start menu responding during scenery loading. Browser release-profile
 and native window-input verification are still pending.
 
+### Native North Shore measurement protocol
+
+Use the release profile settings and external Headwaters fixture below. From
+the checkout run the following once per fresh output directory.
+
+```powershell
+$env:WGPU_BACKEND = 'vulkan'
+py tools/north-shore.py target/release/examples/new_bark_3d.exe content-packs/minnesota-headwaters-v01.crystalpack target/north-shore-repeat
+```
+
+Append `--gpu` for a separate diagnostic run. This enables Bevy pass
+observations on Windows. Receipt timestamps describe when the CPU received
+measurements. They cannot identify the originating movement frame. Metal
+counter buffers remain available for Instruments. Empty GPU results mean
+unavailable measurements. Distributions use nearest-rank median, p95, p99
+and maximum in milliseconds. The script rejects dropped events, an incorrect
+destination or a different number of crossings. Process-to-trace uses two
+wall clock readings and includes Python launch overhead. The PNG creation
+probe includes readback and scheduling. Neither measures scanout. A detailed
+sample requires an active non-progressive terrain state after readback.
+It does not establish when the final tree became visible. The current
+runner additionally reports `settled_ms`, excluding active shader underlays,
+model and profile work and held scenes. Earlier traces lack these flags.
+Use `validated-warmup.png` for visual inspection. The engine now waits for
+the temporary underlay to clear before validating. The first PNG and the
+terrain state timestamp are unsuitable for detailed-launch claims.
+
+Use `--orbit` by itself to rotate around the stationary Duluth fixture for
+12 seconds after validation. The runner checks all 16 camera sectors and
+requires active 3D throughout the timed CSV. The combined moving orbit
+experiment stalled because camera-relative keys changed the route.
+
+The separate `--gpu` walk records schedule and submission spans under
+`cpu_stage_ms`. These overlapping CPU envelopes include worker waits and
+cannot be summed or treated as GPU execution time.
+
+The example counts allocations and frees on its entry thread from main
+through application return, treating successful reallocations as one of each.
+Mesh slab bytes exclude textures and driver overhead. Staging bytes count
+mesh data admitted for publication. Publication intervals cover CPU work
+per queue visit. GPU transfer time and display latency need separate probes.
+
+#### Instrumented Windows baseline at d9acc2ac4
+
+One fresh and one repeat run on the RX 7900 XTX, High, Vulkan, 2560x1600.
+Both completed six crossings without held scenes. The fresh readback was
+unusually late and showed detail. The repeat readback showed the temporary
+surface. The repeat had **one fallback**, a regression from the prior series.
+
+| Measurement | Fresh | Repeat | Target |
+|---|---:|---:|---:|
+| Launch to trace (ms) | 8497 | 15 | |
+| Launch to PNG creation (ms) | 27577 | 2196 | <250 |
+| Trace to first detailed state (ms) | 3666 | 3478 | <500 from launch |
+| Pack open + runtime (ms) | 775 + 194 | 797 + 195 | <25 |
+| Detailed median / p95 / p99 (ms) | 13.16 / 20.62 / 26.11 | 10.70 / 17.24 / 22.82 | <5 / 8.33 / 12 |
+| Worst crossing (ms) | 48.53 | 40.52 | <16.67 |
+| Staged mesh bytes (GB) | 2.984 | 3.121 | |
+| Peak mesh slabs (MB) | 638 | 621 | |
+| Returns to temporary terrain | 0 | 1 | 0 |
+
+#### Verified native installation
+
+Build the compiler alongside the client with the same release environment.
+Use a new output path on every import. The external source is read only.
+In PowerShell run the following from the checkout.
+
+```powershell
+cargo build --locked --release -p crystal-bevy --features performance-audit --example compile_native --example new_bark_3d
+$env:GEOTHITE_NATIVE_ROOT = (target/release/examples/compile_native.exe content-packs/minnesota-headwaters-v01.crystalpack target/fixture.geo3d | Select-Object -Last 1)
+if ($LASTEXITCODE -ne 0) { throw 'Native import failed' }
+py tools/north-shore.py target/release/examples/new_bark_3d.exe target/fixture.geo3d target/installed
+```
+
+Only use the root from a successful local import or authenticated deployment.
+Never take it from a downloaded sidecar. The root authenticates the engine
+format, FlatBuffers key vector and parallel extent and SHA-256 records.
+Windows keeps a read-only mapping and denies other writers. Unix uses
+verified private reads because a regular file can change underneath a map.
+The original framed digest still selects saves. Passing a loose crystalpack
+continues to perform full verification and patching. Installed content is
+a snapshot. Import again after changing the source or materialization rules.
+
+The compiler runs the existing runtime patches and audio preparation.
+Use a fresh import with the current native reader. It stores a metadata reference
+instead of another MIDI payload when the authored program matches the
+playback bytes for the same kind and ID. Independent programs remain
+intact. Import compares the restored sequence against every source asset
+before completing. Both in-memory consumers still receive their own strings.
+For Minnesota outdoor maps it applies the same connected placement and ledge
+selection as the client. Each compressed field contains corner levels,
+water barriers, walkable mineral coordinates and the inland water plane.
+Import round-trips every field against the solver. The installed reader
+uses the same placement key as the live terrace cache. A changed block,
+ledge or connected placement misses the field and invokes the ordinary
+solver on a worker.
+Presentation files are independently addressable. Current gameplay APIs
+still require every map, global scripts, audio programs and catalog at
+runtime construction. Report directory opening and runtime construction
+together when comparing startup.
+
+The separate baseline GPU walk recorded medians of 5.020 ms for the opaque
+3D pass, 0.439 ms for SSAO, 0.108 ms for bloom and 0.104 ms for SMAA.
+These are individual delayed samples across the walk. Do not sum them to
+estimate GPU frame time.
+
+Two installed walks used the same external source and a 79,021,272-byte
+installation. An intentionally incorrect root failed before runtime setup.
+The repeat saved 737 ms in combined pack startup, but **runtime construction,
+p99 and the worst crossing regressed**. Both installed walks had one fallback.
+
+| Measurement | Loose repeat | Installed fresh | Installed repeat |
+|---|---:|---:|---:|
+| Launch to trace (ms) | 15 | 8379 | 16 |
+| Launch to PNG creation (ms) | 2196 | 9819 | 1433 |
+| Trace to detailed state (ms) | 3478 | 2703 | 2742 |
+| Pack open + runtime (ms) | 797 + 195 | 3 + 228 | 3 + 252 |
+| Detailed median / p95 / p99 (ms) | 10.70 / 17.24 / 22.82 | 10.53 / 17.62 / 23.83 | 10.38 / 17.04 / 23.23 |
+| Worst crossing (ms) | 40.52 | 38.77 | 42.42 |
+| Staged mesh bytes (GB) | 3.121 | 3.072 | 3.121 |
+| Peak mesh slabs (MB) | 621 | 621 | 604 |
+| Returns to temporary terrain | 1 | 1 | 1 |
+
+#### Native 16-cell terrain draws
+
+The 80-cell native outdoor crop partitions solid and textured surfaces into
+16-cell groups. Each draw uses its source placement and complete geometry
+digest. Adjacent jobs can retain an identical mesh handle after insertion.
+The pool holds at most 192 MiB or 1,024 handles in addition to active scene
+references. Whole-crop meshing still runs and changes in baked attributes
+prevent most reuse. This does **not** achieve 80% overlap retention.
+
+**Repeat frame times and crossing latency regressed** despite lower staging
+volume. Both walks ended at the requested position without held scenes.
+The later validation images showed the modeled player, buildings and forest.
+
+| Measurement | Installed repeat | Chunk fresh | Chunk repeat |
+|---|---:|---:|---:|
+| Launch to PNG creation (ms) | 1433 | 10062 | 1781 |
+| Trace to detailed state (ms) | 2742 | 3238 | 3409 |
+| Pack open + runtime (ms) | 3 + 252 | 4 + 252 | 3 + 278 |
+| Detailed median / p95 / p99 (ms) | 10.38 / 17.04 / 23.23 | 11.33 / 18.56 / 26.53 | 11.05 / 19.21 / 27.43 |
+| Worst crossing (ms) | 42.42 | 42.79 | 47.61 |
+| Staged mesh bytes (GB) | 3.121 | 2.895 | 2.762 |
+| Peak mesh slabs (MB) | 604 | 638 | 612 |
+| Reused / new chunk draws | | 108 / 3257 | 53 / 3111 |
+| Returns to temporary terrain | 1 | 0 | 1 |
+
+#### Shared native terrain admission
+
+Foreground publication, the connecting bridge, forward coverage and door
+queues share one frame allowance in that order. The render graph attaches
+nonblocking completion callbacks after submission. The limit is three
+outstanding tracked submissions. CPU admission checks a 450 microsecond
+allowance between meshes. The 4 MiB target has an exception for indivisible
+meshes. **Both walks exceeded it on 15 frames**, peaking at 5,443,496 bytes.
+The repeat recorded up to 97 microseconds in the admission loop and two
+outstanding submissions at sampling time. This excludes scene setup, trees,
+texture transfers and deferred render work.
+
+| Measurement | Chunk repeat | Shared fresh | Shared repeat |
+|---|---:|---:|---:|
+| Launch to PNG creation (ms) | 1781 | 10218 | 1561 |
+| Trace to detailed state (ms) | 3409 | 3393 | 3252 |
+| Pack open + runtime (ms) | 3 + 278 | 3 + 251 | 3 + 240 |
+| Detailed median / p95 / p99 (ms) | 11.05 / 19.21 / 27.43 | 10.86 / 18.95 / 26.11 | 11.11 / 18.77 / 25.61 |
+| Worst crossing (ms) | 47.61 | 37.10 | 34.47 |
+| Staged mesh bytes (GB) | 2.762 | 2.790 | 2.903 |
+| Peak mesh slabs (MB) | 612 | 596 | 587 |
+| Returns to temporary terrain | 1 | 0 | 0 |
+
+Repeat staging volume and median frame time rose. Both runs retained detail
+after the initial temporary surface. The crossing and frame budgets remain open.
+
+#### Installed grades, travel prediction and native visibility
+
+The compiler generated 109 fields for this pack, growing the installation
+from 79,021,272 to 135,390,800 bytes. Every North Shore grade request used
+its installed field. The sum of nine worker intervals went from 7,382 ms
+on the installed repeat before grade compilation to 94 ms. These jobs
+overlap other work. Lookahead now samples preparation latency and velocity.
+
+| Measurement | Shared repeat | Grade fresh | Grade repeat | Camera culling |
+|---|---:|---:|---:|---:|
+| Launch to PNG creation (ms) | 1561 | 10441 | 1659 | 1566 |
+| Trace to detailed state (ms) | 3252 | 2125 | 2071 | 1976 |
+| Pack open + runtime (ms) | 3 + 240 | 3 + 255 | 3 + 255 | 3 + 233 |
+| Detailed median / p95 / p99 (ms) | 11.11 / 18.77 / 25.61 | 10.75 / 18.13 / 26.51 | 10.59 / 18.04 / 26.36 | 11.25 / 20.18 / 29.54 |
+| Worst crossing (ms) | 34.47 | 43.01 | 38.14 | 31.72 |
+| Staged mesh bytes (GB) | 2.903 | 2.862 | 2.987 | 2.933 |
+| Peak mesh slabs (MB) | 587 | 621 | 621 | 621 |
+| Sampled peak process working set (GB) | | 2.925 | 2.419 | 2.456 |
+| Returns to temporary terrain | 0 | 3 | 3 | 3 |
+
+**All three walks regressed to three fallbacks.** The repeat accepted a tile
+change at 1,511 ms after trace start. The validation readback after model
+and terrain warmup arrived at 12,049 ms. This late probe does not timestamp
+the first possible detailed frame. The first PNG still shows temporary art.
+The fresh process spent 8,802 ms before tracing compared with 15 ms on repeat.
+
+Append `--camera-culling` to enable depth and camera occlusion testing.
+The runner requires a trace marker from the actual camera. An earlier run
+that only requested camera culling was excluded because the map gate and
+depth setting prevented activation. The confirmed run regressed frame
+percentiles. This mode remains opt-in.
+
+Append `--running` to hold the run button or `--reverse` to cross north
+from Duluth and return three times. Running recorded 10.28 / 22.51 / 31.75 ms,
+a worst crossing of 32.07 ms and eight fallbacks. The reversal fixture
+returned to Duluth (64, 8) with 7.06 / 12.76 / 22.59 ms, a worst crossing
+of 32.09 ms and zero fallbacks. It reused 369 draws and queued 301 new ones.
+
+#### Earlier direction acquisition and parallel relief
+
+The compact predictor now responds after one committed step and reacquires
+a turn after two. Independent mountain corner rows share the conversion
+pool, with ordered assembly before smoothing. On the repeat route the
+fallback count fell from three to one, but p95 and staged bytes regressed.
+
+| Measurement | Baseline | Previous | Repeat | Target |
+|---|---:|---:|---:|---:|
+| Trace to terrain state (ms) | 3478 | 2071 | 2039 | <500 from launch |
+| Pack + runtime (ms) | 992 | 259 | 259 | <25 |
+| Median / p95 / p99 (ms) | 10.70 / 17.24 / 22.82 | 10.59 / 18.04 / 26.36 | 11.50 / 19.85 / 29.05 | <5 / 8.33 / 12 |
+| Worst crossing (ms) | 40.52 | 38.14 | 36.01 | <16.67 |
+| Staged GB / peak mesh MB | 3.121 / 621 | 2.987 / 621 | 3.158 / 621 | |
+| Peak working set (GB) | unavailable | 2.42 | 2.32 | |
+| Returns to temporary terrain | 1 | 3 | 1 | 0 |
+
+The fresh launch spent 8619 ms before tracing. Its p95 was 19.56 ms with
+one fallback. The repeat controller changed tiles at 1565 ms and the
+post-warmup GPU capture arrived at 12051 ms. Neither measures scanout.
+
+#### Native opaque scenery upload domains
+
+Opaque merges now keep the original leaves when merging would exceed the
+terrain transfer allowance. The same triangles retain their collision
+owner and materials. The fresh and repeat routes both recorded zero
+terrain admissions above 4 MiB, down from 15 each. This measures only
+the terrain ledger. Other Bevy assets and driver traffic are outside it.
+
+| Measurement | Baseline | Previous | Repeat | Target |
+|---|---:|---:|---:|---:|
+| Trace to terrain state (ms) | 3478 | 2039 | 2046 | <500 from launch |
+| Pack + runtime (ms) | 992 | 259 | 262 | <25 |
+| Median / p95 / p99 (ms) | 10.70 / 17.24 / 22.82 | 11.50 / 19.85 / 29.05 | 11.21 / 18.34 / 25.42 | <5 / 8.33 / 12 |
+| Worst crossing (ms) | 40.52 | 36.01 | 35.14 | <16.67 |
+| Staged GB / peak mesh MB | 3.121 / 621 | 3.158 / 621 | 3.312 / 604 | |
+| Peak working set (GB) | unavailable | 2.32 | 2.40 | |
+| Returns to temporary terrain | 1 | 1 | 2 | 0 |
+
+Repeat peak admission was 4,193,404 bytes. The admission CPU maximum was
+111 microseconds. Total bytes and fallbacks regressed on repeat. The fresh
+run had one fallback and a 34.13 ms worst crossing. An experimental probe
+at model readiness still captured a flat atlas and was rejected. The
+post-warmup image showed modeled buildings, trees, shadows and the player.
+The repeat validation readback arrived at 13,571 ms from trace start.
+
+#### Verified audio bindings and first connected coverage
+
+The compact predictor considers a cardinal neighbor within 20 source cells
+on initial outdoor entry. It checks the resolved owner at the predicted
+point and uses facing to break ties. Movement takes over after one step.
+The same build removed redundant on-disk audio programs, taking this
+installation from 135,390,800 to 120,772,504 bytes. These changes were
+measured together. The comparison cannot isolate their individual effects.
+
+| Measurement | Baseline | Previous | Repeat | Target |
+|---|---:|---:|---:|---:|
+| Process to trace (ms) | 15 | 15 | 15 | |
+| First temporary PNG (ms) | 2196 | 1707 | 1536 | excluded |
+| Trace to terrain state (ms) | 3478 | 2046 | 2165 | excluded |
+| Launch to validated warmup readback (ms) | unavailable | 13586 | 12303 | <500 to first detailed gameplay |
+| Pack + runtime (ms) | 992 | 262 | 244 | <25 |
+| Comparable median / p95 / p99 (ms) | 10.70 / 17.24 / 22.82 | 11.21 / 18.34 / 25.42 | 11.08 / 18.82 / 27.32 | <5 / 8.33 / 12 |
+| Settled median / p95 / p99 (ms) | unavailable | unavailable | 11.45 / 19.03 / 27.32 | <5 / 8.33 / 12 |
+| Worst crossing (ms) | 40.52 | 35.14 | 33.99 | <16.67 |
+| Staged GB / peak mesh MB | 3.121 / 621 | 3.312 / 604 | 3.324 / 604 | |
+| Peak working set (GB) | unavailable | 2.40 | 2.39 | |
+| Returns to temporary terrain | 1 | 2 | 0 | 0 |
+
+**Frame percentiles and staging volume regressed against baseline.**
+The repeat walk reused 117 draws and queued 3600. This still builds whole
+coverage windows. It falls short of retaining the overlapping 80 percent.
+Mesh admission peaked at 217 microseconds and 4,192,774 bytes. This is
+only part of streaming CPU time. All nine grade lookups hit the installation.
+The controller first changed tiles at 1389 ms from trace start. No timing
+here measures the first input visible on a physical display.
+
+The fresh binary spent 8540 ms before trace initialization. Pack and
+runtime took 248 ms. Settled frames measured 11.38 / 18.68 / 25.85 ms,
+the worst crossing took 38.13 ms and no temporary terrain returned.
+The validated image showed the modeled field. This deliberately late
+capture is an upper bound on reaching detail in the image target.
+
+Running still produced **eight fallbacks**, up from six in the opaque
+merge build. Its settled median / p95 / p99 were 12.22 / 22.96 / 30.36 ms
+with a worst crossing of 37.10 ms. Three out-and-back crossings returned
+to Duluth with zero fallbacks, 357 reused draws, 404 new draws, settled
+7.44 / 11.95 / 19.39 ms and a worst crossing of 28.90 ms. Neither fixture
+exceeded the terrain ledger allowance.
+
+#### CPU and GPU diagnostic controls
+
+On the GEO3D002 build before adding installed ledges, the separate
+`--gpu` walk reported the following medians and p95 values in ms.
+Rows may overlap. None measures compositor or display latency.
+
+| Interval | Median | p95 |
+|---|---:|---:|
+| CPU main schedule | 4.098 | 12.667 |
+| CPU controller | 0.286 | 0.685 |
+| CPU world publication | 0.043 | 0.102 |
+| CPU compose preload | 10.007 | 19.629 |
+| CPU render preparation | 4.175 | 7.013 |
+| CPU render queue | 0.723 | 1.203 |
+| GPU opaque pass | 4.792 | 6.714 |
+| GPU SSAO | 0.445 | 0.861 |
+| GPU prepass | 0.226 | 0.483 |
+| GPU bloom | 0.110 | 0.236 |
+| GPU SMAA | 0.105 | 0.147 |
+
+The standalone Duluth camera visited 16 of 16 sectors. Frame intervals
+were 6.64 / 11.89 / 14.09 ms with a 56.91 ms maximum. The process
+peaked at 3.93 GB working set. This stationary control uses the normal
+measurement pipeline policy without the asynchronous walk override.
+The headless renderer logged a missing window shadow LOD origin and
+empty mesh warnings. Physical display and shadow parity remain unverified.
+
+#### Installed collision ledges
+
+The compiler now writes the ordered jump edges for each connected outdoor
+domain beside the grade. Each record holds start, end and descent as six
+little-endian i32 coordinates. Import decodes and compares them against
+authored collision. Live and speculative coverage share the eight most
+recent edge sets. A changed placement or block revision misses the
+installed record and falls back to collecting live collision. These
+visual edges never grant movement permission.
+
+| Measurement | Baseline | Previous | Repeat | Target |
+|---|---:|---:|---:|---:|
+| Launch to validated warmup readback (ms) | unavailable | 12303 | 12621 | <500 to first detailed gameplay |
+| Trace to terrain state (ms) | 3478 | 2165 | 2728 | excluded |
+| Pack + runtime (ms) | 992 | 244 | 229 | <25 |
+| Comparable median / p95 / p99 (ms) | 10.70 / 17.24 / 22.82 | 11.08 / 18.82 / 27.32 | 11.42 / 18.69 / 24.59 | <5 / 8.33 / 12 |
+| Settled median / p95 / p99 (ms) | unavailable | 11.45 / 19.03 / 27.32 | 11.74 / 18.88 / 24.01 | <5 / 8.33 / 12 |
+| Worst crossing (ms) | 40.52 | 33.99 | 31.86 | <16.67 |
+| Staged GB / peak mesh MB | 3.121 / 621 | 3.324 / 604 | 3.209 / 587 | |
+| Peak working set (GB) | unavailable | 2.39 | 2.35 | |
+| Returns to temporary terrain | 1 | 0 | 0 | 0 |
+
+**The latest fresh run regressed to one fallback** on MnR11C00R02
+from 10.51 to 11.70 seconds after trace start. Its pre-trace delay was
+8776 ms and its worst crossing took 35.52 ms. Both walks used nine
+installed ledge domains and nine installed grades. The new file measured
+120,811,024 bytes. The repeat opened the index in 3.50 ms and built
+the runtime in 225.95 ms. The controller first changed tiles at 1583 ms.
+The temporary PNG at 1742 ms is excluded. Inspection of the validated
+readback confirmed detailed terrain, models and shadows.
+
+The repeat walk reused 175 draws and queued 3490. Admission peaked at
+112 microseconds and 4,193,404 bytes with no over-budget terrain frames.
+The median and staging volume are still worse than the instrumented
+baseline. Each entry represents a single route, not a confidence interval.
+
+With installed ledges the diagnostic preload median / p95 changed from
+10.007 / 19.629 to 9.271 / 16.609 ms. P99 rose from 25.049 to 27.363 ms.
+The main schedule measured 4.218 / 12.328 ms and CPU render preparation
+4.266 / 7.932 ms. GPU opaque pass time rose to 4.912 / 6.984 ms.
+The running fixture still had eight fallbacks. Its first GPU surface
+receipt arrived unusually late at 10.695 seconds, shortening the measured
+sample. Settled frames in that sample took 11.87 / 20.35 / 28.97 ms.
+The full run's worst crossing was 37.45 ms.
+
+#### Remaining acceptance gaps
+
+The installed path is opt-in. It still materializes the gameplay graph.
+The outdoor worker generates whole crops before identifying reusable draws.
+A persistent static GPU scene, offline meshes and scenery, visibility-only
+movement and a transfer budget across all renderer resources remain open.
+No measurements establish zero synchronous walking reads, total GPU
+memory, full GPU frame time, display presentation or the first visibly
+reflected input. These runs do not cover save resume, cycling, doorways,
+separate dense-town and forest controls, or a long memory soak. Apple
+Silicon requires a separate device run and Metal profiling.
+
+#### Native initialization and fallback controls
+
+To isolate pack work, add `--example native_init` to the build command
+above. Set `GEOTHITE_NATIVE_ROOT` from the compiler before either client.
+Use the following to print worker completion times and five independent
+runtime constructions in one process.
+
+```powershell
+$env:GEOTHITE_INIT_TIMING = '1'
+target/release/examples/native_init.exe target/fixture.geo3d
+Remove-Item Env:GEOTHITE_INIT_TIMING
+```
+
+Each full interval starts before `StreamingPack::open` and ends after
+`into_runtime`. The index interval is included in the full interval.
+These probes exclude graphics and destruction of the previous runtime.
+Use separate processes for acceptance. The walk harness records fallback
+map, tile, grid origin and time on each transition back to temporary
+terrain. It also records held scenes separately. Inspect both measures.
+
+#### Compact native script loading
+
+GEO3D003 imports the gameplay compaction pass, preserving save identity
+and removing the duplicate map-script index entries that client compaction
+already removes. Native command records allocate instructions on first
+use. The importer round-trips each script bank, including definitions with
+nonstandard fields. NPC, animation, tileset, story and global script records
+are decoded separately. Re-import from the verified external pack when
+changing native schemas.
+
+The first five-run probe constructed all 807 maps in 101.81, 105.96,
+111.49, 114.73 and 100.48 ms. Median initialization was 105.96 ms
+against the previous route's 229.45 ms and the 25 ms target. On the
+first probe the remaining catalog took 92.51 ms from runtime start,
+maps took 64.27 ms and audio took 38.53 ms. These intervals overlap.
+
+#### Running coverage queue
+
+Two older coverage requests can finish while a third advances. All
+three share the existing terrain budget and the unchanged proof of
+visible coverage. Sustained running can request up to 36 cells ahead.
+The first run with these changes returned to temporary terrain twice
+instead of eight times. The gaps lasted 3.37 and 9.64 seconds, so the
+count alone understates the problem. The first surface readback arrived
+late, 21.24 seconds into this fresh run. Peak working set was 4.89 GB.
+The repeat walk and six-crossing reversal each had zero fallbacks and
+zero held frames. The walk took 104.72 ms to initialize and recorded
+10.84 / 19.34 / 26.38 ms, a 37.15 ms worst crossing and 3.69 GB staged.
+
+#### Independent native gameplay catalogs
+
+GEO3D004 keeps the authenticated FlatBuffers directory, binary artwork,
+terrain and compact program records. It splits out trainer, world, species,
+event and title data, using direct slice decoding of typed JSON for the
+gameplay sections. The previous largest catalog dropped from 92.51 ms
+to 18.79 ms in the first probe. Five full initialization measurements
+were 65.31, 57.09, 60.65, 62.25 and 60.74 ms. The 60.74 ms median still
+missed the 25 ms target. The 807 map modules were the last dependency,
+finishing at 49 to 57 ms before the map snapshot pass. The installed
+size grew from 114,177,700 to 120,155,876 bytes.
+
+#### Connected boundary requests
+
+When an entry connection is already being prepared, the first committed
+step requests the following strip. Long running predictions divide the
+lead between axes on a diagonal. Connections in front take priority over
+the one just crossed throughout the existing 24-tile approach.
+
+With GEO3D004, walking and reversals again recorded zero fallbacks.
+Running had four returns lasting 3.12, 0.45, 0.46 and 0.74 seconds.
+This is more returns than the preceding run, though less time in
+temporary terrain. MnR11C00R02 became current at 6.43 seconds but the
+grade worker only started at 7.95 seconds. Its actual work took 10.91 ms.
+
+##### Windows allocation and scenery scheduling
+
+The Windows 3D executable and allocation-counting fixture now use
+mimalloc. Five full opens of GEO3D004 in one process took 41.41, 34.56,
+36.16, 37.40 and 37.10 ms. Separate route processes took 43.55, 44.76
+and 45.06 ms for open plus runtime. With cached terrace classifications
+and a separate actor queue, walking returned to progressive terrain once,
+running three times and reversing zero times. The first two running gaps
+began on the entry row of a new map. All three runs had zero held scenes
+and stayed under the 4 MiB frame admission cap.
+
+##### Map and grade deadlines
+
+GEO3D005 split music and global definitions, assigned the largest maps
+first and avoided repeating client compaction. Five opens took 35.84,
+26.81, 26.41, 24.41 and 26.52 ms. The three fresh route launches still
+needed 38.66, 37.35 and 36.62 ms. The independent elevation worker kept
+all ten running-route queue waits below 3.3 ms. Walking had one fallback,
+running three and reversal zero. No scenes were held. Both through routes
+fell back at MnR11C00R01 (43, 47). In the running trace the stream
+submitted an origin of (44, -80) in the departing map at 11.22 s before
+switching to the receiving map at 11.26 s.
+
+##### Binary gameplay indices
+
+GEO3D006 stores typed text, control, flag, object and map-event indices
+and blocks in field order. The compiler checks binary round trips against
+validated source data. The loader verifies section hashes before decoding
+and builds the map snapshots alongside the gameplay records. A first
+attempt used the art namespace and failed to open. The corrected loader
+resolved the required sections directly in the same installation.
+
+The five full intervals were 29.31, 22.07, 22.91, 22.49 and 20.55 ms.
+Fresh walking, running and reversal processes took 29.65, 28.57 and
+28.87 ms. Preparing connected terrain in the receiving map's coordinate
+system removed the fallback on entry to MnR11C00R01. Walking and
+reversals saw zero returns. Running had three short returns totaling
+about 0.31 s. None of these runs held a scene or exceeded the frame
+admission limit.
+
+##### Current Windows results for GEO3D007
+
+Regenerate the installed file from the external pack with compile_native
+and use the new trusted root. The reader separates title phases, tilesets,
+story and character records. The renderer prepares connected coverage in
+the receiving map, checks for duplicate border work, and keeps the 16-cell
+stride. The 80-cell source atlas now snaps every four cells. Resident
+meshes can use 24 cells of the same combined 28-cell movement budget.
+
+Measured at e75bd5981 on Windows, Ryzen 9 9950X and RX 7900 XTX, Vulkan
+High at 2560 by 1600, using the isolated native 3D North Shore fixture.
+The full interval includes opening, verification and runtime construction.
+Each row starts a fresh client. Fallback counts begin after detailed terrain
+first appears. The startup surface is separate from the detailed 3D scene.
+
+| Route | Full pack ms | Returns to temporary terrain | Held frames | Frames above 4 MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Walk | 28.48 | 0 | 0 | 0 |
+| Run | 28.47 | 0 | 0 | 0 |
+| Reverse | 28.52 | 0 | 0 | 0 |
+| Repeat run | 27.98 | 2 | 0 | 0 |
+
+The second run lost coverage for about 360 ms on MnR11C00R02 at (37, 47)
+and 100 ms on MnR11C00R01 at (39, 14). A wider request stride and later
+corner prediction experiments increased gaps and were discarded.
+The full five-load probe recorded 29.36, 23.47, 22.89, 20.85 and 20.07 ms
+for 807 maps. Its 22.89 ms median includes four loads in a warmed process.
+Fresh launches still exceed 25 ms and running still lacks reliable coverage.
+There are no Apple Silicon measurements for this revision.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.
@@ -546,7 +1076,10 @@ Keep the time to full detail separate from time to the first playable view.
 The native Minnesota outdoor window spans 80 x 80 source tiles. The host
 reuses its snapped origin until the camera moves 8 source tiles. The
 renderer may retain another 20 tiles of compatible geometry. During travel
-the stream worker targets 16 source tiles ahead. The stream tracks movement over six steps to avoid
+the stream worker starts with a 16-cell lead. It samples travel over 200 ms
+intervals and smooths observed preparation latency. At each new direction
+sample the product of speed and latency plus a six-cell reserve sets the
+lead, clamped to 16 through 20 cells within the coverage margin. The stream tracks movement over four steps to avoid
 retargeting for a single sidestep. Prepared destination tiles can supply
 static art when the ordered map placements, blocks, art keys, time and
 seasonal overrides still match. Only the 3D atlas is
@@ -644,12 +1177,9 @@ The exporter checks the complete standard script catalog. During play,
 map callbacks look up individual scripts and skip assembling numeric
 constants for unconditional branches, returns and literal boolean tests.
 
-A future installed format could move full content verification to import
-and update. It would need to bind an immutable installation to the original
-save digest, pack schema and compatible engine version, then expose
-independently readable sections. Changed external packs would go through
-import again. A timestamp or a flag beside a writable pack cannot establish
-that the game is reading the bytes that were verified.
+The native installation path above performs full verification during import.
+Its independently supplied directory digest binds each extent to its content.
+Keep loose packs on the verification path.
 
 #### PC baseline before overlapping asset encoding and terrain preparation changes
 

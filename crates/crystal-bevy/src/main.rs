@@ -3,6 +3,10 @@
     windows_subsystem = "windows"
 )]
 
+#[cfg(all(target_os = "windows", feature = "voxel-view"))]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use std::env;
 use std::path::{Path, PathBuf};
 

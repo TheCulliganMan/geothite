@@ -1071,6 +1071,7 @@ fn modeled_layout_body(
             bounds.max,
         ) {
             let mut body = BattleBody::modeled(&battler.species_id, bounds.min, bounds.max, scale);
+            body.authored_forward_yaw = crate::battle_layout::authored_forward_yaw(battler.model_id());
 
             if let Some(rig) = crate::species_rig::for_species(battler.model_id()) {
                 body.visual_bounds = Some(crate::species_rig::motion::battle_bounds(rig));
@@ -3764,10 +3765,15 @@ fn actor_pose(
         // staging. Source sprite footprints do not squash species geometry.
         let direction = (side_position(battler.side.opposite()) - origin).normalize();
         let camera_direction = (camera_pose().translation - origin) * Vec3::new(1.0, 0.0, 1.0);
-        let facing = direction
-            .lerp(camera_direction.normalize(), 0.40)
-            .normalize();
-        transform.rotation = Quat::from_rotation_y(facing.x.atan2(facing.z));
+        let local_front = crate::battle_layout::authored_forward_yaw(battler.model_id());
+        let facing = if local_front != 0. {
+            direction
+        } else {
+            direction.lerp(camera_direction.normalize(), 0.40).normalize()
+        };
+        transform.rotation = Quat::from_rotation_y(crate::battle_layout::battle_heading_yaw(
+            facing.x.atan2(facing.z),local_front));
+
         transform.scale = Vec3::splat(scale);
         transform.translation.y -= bounds.min.y * scale;
     } else {
@@ -5850,6 +5856,106 @@ pub(super) mod tests {
         assert_eq!(paused.uv_transform,bevy::math::Affine2::IDENTITY);
         assert!(material(&app,&other).base_color_texture.is_none());
         assert_eq!(app.world().resource::<BattleScene>().actors[0].as_ref().unwrap().mesh.as_ref(),Some(&mesh));
+    }
+
+    #[test]
+    #[ignore = "requires CRYSTAL_RENDER_TEST_PACK, the verified Northstar actor bank"]
+    fn kettlurk_reciprocal_live_actor_roots_face_each_other_without_source_card_substitution() {
+        let pack=crystal_assets::read_verified_compiled_game_pack(
+            std::env::var_os("CRYSTAL_RENDER_TEST_PACK").expect("verified native pack")).unwrap();
+        for id in ["KETTLURK","MOTHOSAIC"] {
+            assert!(crate::regional_species::prepare_regional_species(id,|key|
+                pack.runtime_files().get(key).cloned()));
+        }
+        let rig=crate::species_rig::for_species("KETTLURK").unwrap();
+        let eyes=rig.anatomy.iter().filter(|p|p.name.contains("/tiny pointed spectral gaze-"))
+            .map(|p| p.vertices.clone().map(|i|Vec3::from_array(rig.neutral.positions[i]))
+                .sum::<Vec3>()/p.vertices.len() as f32).collect::<Vec<_>>();
+        assert_eq!(eyes.len(),2);
+        let eye_line=eyes[1]-eyes[0];
+        let gaze=Vec3::new(-eye_line.z,0.,eye_line.x).normalize();
+        for pair in [["KETTLURK","MOTHOSAIC"],["MOTHOSAIC","KETTLURK"]] {
+            let mut app=headless_battle_app();
+            {
+                let mut frame=app.world_mut().resource_mut::<VisualBattleFrame>();
+                frame.source=None;
+                for (i,id) in pair.into_iter().enumerate(){
+                    let b=frame.battlers[i].as_mut().unwrap();
+                    b.species_id=Arc::from(id);
+                    let digits=pack.data().pokedex_entries[id].height_digits;
+                    b.pokedex_size_m=Some(f32::from(digits/100*12+digits%100)*0.0254);
+                    let key=format!("gfx/pokemon/{}/normal.gbcpal",id.to_ascii_lowercase());
+                    let bytes=&pack.runtime_files()[&key];
+                    assert_eq!(bytes.len(),8);
+                    let palette=std::array::from_fn(|j|{
+                        let word=u16::from_le_bytes([bytes[2*j],bytes[2*j+1]]);
+                        [0,5,10].map(|shift|{let v=((word>>shift)&31) as u8;(v<<3)|(v>>2)})
+                    });
+                    b.model_palette=Some(crystal_render_api::VisualPokemonModelPalette{normal:palette,appearance:palette});
+                    assert_eq!(b.model_id(),id);
+                }
+            }
+            // The current production plugin allocates the 3D stage on demand.
+            // Start classic, confirm no hidden scene was created, then enter
+            // the modeled view using the real settings and production systems.
+            app.world_mut().resource_mut::<VoxelViewSettings>().enabled = false;
+            app.update();
+            assert!(app.world().resource::<BattleScene>().render_target.is_none());
+            app.world_mut().resource_mut::<VoxelViewSettings>().enabled = true;
+            app.update();
+            assert!(app.world().resource::<BattleScene>().render_target.is_some());
+
+            let check = |world: &World| {
+                let status=world.resource::<BattleViewStatus>();
+                let scene=world.resource::<BattleScene>();
+                let layout=world.resource::<BattleSceneLayout>();
+                let axis=((layout.origins[1]-layout.origins[0])*Vec3::new(1.,0.,1.)).normalize();
+                let floor = world.resource::<Assets<crate::VoxelMaterial>>()
+                    .get(&scene.surface_material).expect("current native battle terrain material");
+                assert_eq!(floor.extension.light, crate::SurfaceLight::BattleScenery);
+                std::array::from_fn::<_, 2, _>(|i| {
+                    assert!(status.modeled_species.iter().any(|id|id==pair[i]));
+                    assert!(!status.source_art_species.iter().any(|id|id==pair[i]));
+                    let actor=scene.actors[i].as_ref().unwrap();
+                    assert!(actor.skinned.is_some());
+                    let pose=*world.get::<Transform>(actor.entity).unwrap();
+                    let facing=if pair[i]=="KETTLURK" {gaze} else {Vec3::Z};
+                    assert!((pose.rotation*facing).dot(axis*if i==0{1.}else{-1.})>0.995);
+                    assert_eq!(pose.rotation,actor.base_pose.rotation);
+                    assert_eq!(pose.scale,actor.base_pose.scale);
+                    (actor.entity, actor.base_pose.rotation, actor.base_pose.scale)
+                })
+            };
+            let initial = check(app.world());
+            let k = if pair[0]=="KETTLURK" {0} else {1};
+            let side = if k == 0 {VisualBattleSide::Player} else {VisualBattleSide::Enemy};
+            // This is a headless renderer packet probe, not a game battle.
+            // The native controller's real Bubblebeam is captured separately.
+            // Retained root and model identity must survive the action camera
+            // phases and return instead of snapping back to canonical +Z.
+            for (kind, progress) in [
+                (Some(VisualBattleCueKind::Move), 0.),
+                (Some(VisualBattleCueKind::Move), 0.5),
+                (Some(VisualBattleCueKind::Impact), 0.85),
+                (None, 1.),
+            ] {
+                let cues = kind.map(|kind| VisualBattleCue {
+                    kind, side, move_id: "BUBBLEBEAM".into(),
+                    element: "WATER".into(), progress, damaging: true,
+                }).into_iter().collect();
+                app.world_mut().resource_mut::<VisualBattleFrame>().cues = cues;
+                app.update();
+                assert_eq!(check(app.world()), initial);
+            }
+            // Also cover the real no-layout fallback used on the first
+            // scene frame, with the exact prepared compact rig bounds.
+            let world = app.world();
+            let battler = world.resource::<VisualBattleFrame>().battlers[k].as_ref().unwrap();
+            let bounds = BattleModelBounds {min: rig.neutral_bounds.0, max: rig.neutral_bounds.1};
+            let pose = actor_pose(battler,&[],0.,Some(bounds),None);
+            let toward=(side_position(side.opposite())-side_position(side)).normalize();
+            assert!((pose.rotation*gaze).dot(toward)>0.995);
+        }
     }
 
     #[test]
