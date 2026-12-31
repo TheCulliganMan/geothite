@@ -18,8 +18,8 @@ use super::{CrystalRuntime, GameViewport, RuntimeAssetMountCache, RuntimeAudioCa
 #[path = "installed_audio.rs"]
 mod installed_audio;
 
-const FORMAT: &[u8; 8] = b"GEO3D003";
-const ENGINE: &str = concat!("geothite/", env!("CARGO_PKG_VERSION"), "/native-3");
+const FORMAT: &[u8; 8] = b"GEO3D004";
+const ENGINE: &str = concat!("geothite/", env!("CARGO_PKG_VERSION"), "/native-4");
 const ALIGN: u64 = 256;
 const MAX_INDEX: u64 = 32 << 20;
 const ENTRY: usize = 48;
@@ -62,8 +62,9 @@ impl Compiler {
     }
 
     fn encode(&mut self, name: &str, value: &impl Serialize) -> Result<()> {
-        let mut bytes = Vec::new();
-        ciborium::into_writer(value, &mut bytes)?;
+        // The installed catalog uses slice decoding. A byte-at-a-time
+        // reader spends most startup time dispatching primitive values.
+        let bytes = serde_json::to_vec(value).with_context(|| format!("encode {name}"))?;
         self.write(name.into(), &bytes)
     }
 
@@ -157,6 +158,11 @@ pub fn compile_native(
         writer.encode("characters", &std::mem::take(&mut data.npcs))?;
         writer.encode("tilesets", &std::mem::take(&mut data.tilesets))?;
         writer.encode("story", &std::mem::take(&mut data.story_events))?;
+        writer.encode("trainer", &(std::mem::take(&mut data.trainers),))?;
+        writer.encode("species", &(std::mem::take(&mut data.pokemon), std::mem::take(&mut data.pokemon_frontpic_anim), std::mem::take(&mut data.pokedex_entries), std::mem::take(&mut data.learnsets), std::mem::take(&mut data.level_up_moves),))?;
+        writer.encode("world", &(std::mem::take(&mut data.map_attributes), std::mem::take(&mut data.map_blocks), std::mem::take(&mut data.runtime_map_metadata), std::mem::take(&mut data.wild_encounters), std::mem::take(&mut data.field_encounters),))?;
+        writer.encode("titles", &(std::mem::take(&mut data.runtime_title_screen), std::mem::take(&mut data.battle_anim_bundle), std::mem::take(&mut data.sprite_anim_bundle),))?;
+        writer.encode("events", &(std::mem::take(&mut data.story_event_script_constants), std::mem::take(&mut data.asm_text), std::mem::take(&mut data.phone_scripts),))?;
         writer.encode("catalog", &data)?;
         for (key, bytes) in runtime.runtime_files.iter() {
             writer.write(format!("file/{key}"), bytes)?;
@@ -311,7 +317,7 @@ impl Installation {
             .sections
             .get(key)
             .with_context(|| format!("missing section {key}"))?;
-        ciborium::from_reader(self.bytes(entry)?).with_context(|| format!("decode section {key}"))
+        serde_json::from_slice(self.bytes(entry)?).with_context(|| format!("decode section {key}"))
     }
 
     fn code(&self, name: &str) -> Result<crystal_assets::MapScripts> {
@@ -363,6 +369,11 @@ impl Installation {
             let animations = scope.spawn(|| self.decode("animation"));
             let tilesets = scope.spawn(|| self.decode("tilesets"));
             let story = scope.spawn(|| self.decode("story"));
+            let trainer = scope.spawn(|| self.decode("trainer"));
+            let species = scope.spawn(|| self.decode("species"));
+            let world = scope.spawn(|| self.decode("world"));
+            let titles = scope.spawn(|| self.decode("titles"));
+            let events = scope.spawn(|| self.decode("events"));
             let workers = std::thread::available_parallelism()
                 .map_or(1, usize::from)
                 .min(8);
@@ -395,6 +406,11 @@ impl Installation {
                 job.join().map_err(|_| anyhow::anyhow!("native catalog worker failed"))?
             }
             let mut data = finish(catalog)?;
+            (data.trainers,) = finish(trainer)?;
+            (data.pokemon, data.pokemon_frontpic_anim, data.pokedex_entries, data.learnsets, data.level_up_moves,) = finish(species)?;
+            (data.map_attributes, data.map_blocks, data.runtime_map_metadata, data.wild_encounters, data.field_encounters,) = finish(world)?;
+            (data.runtime_title_screen, data.battle_anim_bundle, data.sprite_anim_bundle,) = finish(titles)?;
+            (data.story_event_script_constants, data.asm_text, data.phone_scripts,) = finish(events)?;
             data.maps = maps;
             data.global_scripts = finish(global)?;
             data.npcs = finish(characters)?;

@@ -3110,7 +3110,6 @@ name = "crystal-runtime"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "ciborium",
  "crystal-assets",
  "crystal-audio",
  "crystal-core",

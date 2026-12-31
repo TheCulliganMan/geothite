@@ -610,7 +610,7 @@ continues to perform full verification and patching. Installed content is
 a snapshot. Import again after changing the source or materialization rules.
 
 The compiler runs the existing runtime patches and audio preparation.
-Use a fresh import with the GEO3D002 reader. It stores a metadata reference
+Use a fresh import with the current native reader. It stores a metadata reference
 instead of another MIDI payload when the authored program matches the
 playback bytes for the same kind and ID. Independent programs remain
 intact. Import compares the restored sequence against every source asset
@@ -960,6 +960,18 @@ late, 21.24 seconds into this fresh run. Peak working set was 4.89 GB.
 The repeat walk and six-crossing reversal each had zero fallbacks and
 zero held frames. The walk took 104.72 ms to initialize and recorded
 10.84 / 19.34 / 26.38 ms, a 37.15 ms worst crossing and 3.69 GB staged.
+
+#### Independent native gameplay catalogs
+
+GEO3D004 keeps the authenticated FlatBuffers directory, binary artwork,
+terrain and compact program records. It splits out trainer, world, species,
+event and title data, using direct slice decoding of typed JSON for the
+gameplay sections. The previous largest catalog dropped from 92.51 ms
+to 18.79 ms in the first probe. Five full initialization measurements
+were 65.31, 57.09, 60.65, 62.25 and 60.74 ms. The 60.74 ms median still
+missed the 25 ms target. The 807 map modules were the last dependency,
+finishing at 49 to 57 ms before the map snapshot pass. The installed
+size grew from 114,177,700 to 120,155,876 bytes.
 
 ### Minnesota native walking benchmark on Windows
 
