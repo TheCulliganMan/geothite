@@ -1232,8 +1232,13 @@ mod tests {
 
         let ely = "MnElyShorePass";
         let shore = &world.maps[ely];
-        assert_eq!((shore.attributes.width, shore.attributes.height), (7, 34));
-        for (x, y) in [(6, 26), (7, 35)] {
+        assert_eq!((shore.attributes.width, shore.attributes.height), (39, 38));
+        let water_tiles = (0..usize::from(shore.attributes.height) * 2)
+            .flat_map(|y| (0..usize::from(shore.attributes.width) * 2).map(move |x| (x, y)))
+            .filter(|&(x, y)| terrain(&world, ely, x, y) == Some("WATER"))
+            .count();
+        assert_eq!(water_tiles, 723);
+        for (x, y) in [(6, 26), (7, 35), (44, 30), (51, 9), (15, 60)] {
             assert_eq!(terrain(&world, ely, x, y), Some("WATER"));
             assert!(crystal_core::northstar::winter_water::ice_hole(
                 ely, crystal_core::world::map::TilePosition::new(x as i16, y as i16),

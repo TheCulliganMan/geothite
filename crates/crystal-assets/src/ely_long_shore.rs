@@ -582,9 +582,59 @@ mod tests {
             &room.events.bg_events[..before.events.bg_events.len()],
             &before.events.bg_events
         );
+        // The original authored guide was redirected before this shoreline pass.
+        // Preserve every original program globally, but the compiled map includes
+        // only programs reachable from its script and event section roots.
+        use std::collections::BTreeSet;
+        const LEGACY_TEXT: &str = "MnElyShorePassTrailGuideText";
+        let active = [
+            "MnAfterChampionShoreGuideText",
+            "MnElyShorePassTrailGuide",
+            "MnElyShorePassTrailGuideVisit0",
+            "MnElyShorePassTrailGuideVisit0Text",
+        ];
+        let expected: BTreeSet<_> = active.into_iter().chain([LEGACY_TEXT]).collect();
+        assert_eq!(
+            before.scripts.keys().map(String::as_str).collect::<BTreeSet<_>>(),
+            expected
+        );
+        assert_eq!(before.objects.len(), 1);
+        assert_eq!(before.objects[0].script, "MnElyShorePassTrailGuide");
+        assert!(before.events.warps.is_empty());
+        assert!(before.events.coord_events.is_empty());
+        assert!(before.events.bg_events.is_empty());
+        assert!(before.map_script_section_commands.iter().all(|row| {
+            matches!(row.command.as_str(), "def_scene_scripts" | "def_callbacks")
+                && row.args.is_empty()
+        }));
+        let mut pending = vec![before.objects[0].script.as_str()];
+        let mut reachable = BTreeSet::new();
         for (key, old_script) in &before.scripts {
-            assert_eq!(&room.scripts[key], old_script);
+            assert_eq!(data.map_scripts.get(key), Some(old_script), "{key}");
+            assert!(old_script.as_array().unwrap().iter().all(|row| {
+                row["args"].as_array().unwrap().iter().all(|arg| {
+                    arg.as_str() != Some(LEGACY_TEXT)
+                })
+            }), "unexpected inbound legacy text reference in {key}");
         }
+        while let Some(label) = pending.pop() {
+            if !reachable.insert(label) {
+                continue;
+            }
+            let body = before.scripts.get(label).unwrap();
+            for row in body.as_array().unwrap() {
+                for arg in row["args"].as_array().unwrap().iter().filter_map(Value::as_str) {
+                    if before.scripts.contains_key(arg) {
+                        pending.push(arg);
+                    }
+                }
+            }
+        }
+        assert_eq!(reachable, active.into_iter().collect::<BTreeSet<_>>());
+        for key in active {
+            assert_eq!(room.scripts.get(key), before.scripts.get(key), "{key}");
+        }
+        assert!(!room.scripts.contains_key(LEGACY_TEXT));
         let kind_at = |p| kind(&data, room, p);
         use crystal_core::northstar::winter_water::{self, Phase};
         use crystal_core::world::collision::permissions;

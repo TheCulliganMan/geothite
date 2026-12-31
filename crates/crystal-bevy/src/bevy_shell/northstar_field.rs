@@ -555,7 +555,16 @@ mod tests {
             if design.source.starts_with("mn_player_") || design.source == "mn_prof_tamarack" {
                 continue;
             }
-            if let Some(shared) = design.source.strip_prefix("mn_resident_") {
+            if design.source == "mn_story_jo" {
+                // Jo is intentionally generated from her own authored look but
+                // the installed street/home actors share the stock teacher
+                // bitmap. The actual named-witness test exercises this native
+                // preimage through field::art; do not demand a nonexistent
+                // image named after Jo's procedural design.
+                assert_eq!(super::shared_sheet("teacher"), Some(0xe0815f62403536af));
+                let teacher = northstar_cast::find("mn_resident_teacher").expect("shared resident teacher design");
+                assert_ne!(design.walking_sheet(None), teacher.walking_sheet(None));
+            } else if let Some(shared) = design.source.strip_prefix("mn_resident_") {
                 assert!(super::shared_sheet(shared).is_some(), "{shared}");
             } else {
                 assert!(
@@ -598,8 +607,8 @@ mod tests {
                 }
             }
         }
-        assert_eq!(cache.characters.len(), 78);
-        assert_eq!(images.len(), 78 * 10);
+        assert_eq!(cache.characters.len(), 79);
+        assert_eq!(images.len(), 790);
     }
 
     #[test]

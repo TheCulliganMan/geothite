@@ -414,7 +414,7 @@ fn cinematic_ely_east_arrival_names_the_red_carpet_and_lobby_services() -> Resul
     travel(&mut c,Left,"MnEly",(39,14));
     page(&mut c,"MnN2LateElyArrivalText");
     assert!(!event(&c,"EVENT_MN_N2_ELY_ARRIVAL_SEEN"));
-    super::winona::cinematic_read(&mut c,"MnN2LateElyArrivalText",&["SHORE PASS", "road WEST", "blue roof", "red carpet", "nurse is on the left", "supply clerk is on the right", "CASEY"]);
+    super::winona::cinematic_read(&mut c,"MnN2LateElyArrivalText",&["SHORE PASS", "road WEST", "Blue roof", "red carpet", "nurse is on the left", "supply clerk is on the right", "CASEY"]);
     assert!(event(&c,"EVENT_MN_N2_ELY_ARRIVAL_SEEN"));
     assert!(!event(&c,"EVENT_MN_LEAGUE_RUN_ACTIVE"));
     walk(&mut c,&r,(25,14));travel(&mut c,Up,"MnLeagueLobby",(11,17));

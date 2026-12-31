@@ -32,18 +32,101 @@ fn plan() -> Value {
         .expect("input plan")
 }
 
+
+// Reviewed against the post-overlay native map, not the old compact-coast
+// itinerary. Keep the original town apron, main seams and clinic apron.
+const ELY_APRON_COURSE: &[(i16, i16)] = &[
+    (27,14),(27,15),(27,16),(27,17),(28,17),(29,17),(30,17),(31,17),
+    (31,16),(31,15),(32,15),(33,15),(34,15),(35,15),(36,15),(37,15),
+    (38,15),(39,15),(39,14),
+];
+const SHORE_CLINIC_COURSE: &[(i16, i16)] = &[
+    (0,30),(1,30),(2,30),(3,30),(4,30),(5,30),(5,29),(5,28),(5,27),
+    (6,27),(7,27),(8,27),(9,27),(10,27),(11,27),(11,28),(12,28),
+    (13,28),(14,28),(15,28),(16,28),(17,28),(18,28),(19,28),(20,28),
+    (21,28),(22,28),(23,28),(23,29),(23,30),(23,31),(23,32),(24,32),
+    (25,32),(26,32),(27,32),(28,32),(29,32),(30,32),(31,32),(31,33),
+    (31,34),(32,34),(33,34),
+];
+
+fn validate_reviewed_course(c: &VisibleShellController, name: &str, points: &[(i16, i16)]) {
+    use crystal_core::northstar::winter_water::Phase;
+    use crystal_core::world::{collision::{permissions, sample_collision}, map::{OverworldMapData, TilePosition}};
+    use std::collections::BTreeSet;
+    let runtime = c.shell.shell.runtime();
+    let room = &runtime.data().maps[name];
+    let bank = runtime.data().tileset_collision(&room.attributes.tileset_name).unwrap();
+    let mut model = OverworldMapData::from_attributes(name,&room.attributes,room.blocks.clone());
+    let mut occupied = BTreeSet::new();
+    let mut sight = BTreeSet::new();
+    for object in &room.objects {
+        let (x,y) = (object.x as i16, object.y as i16);
+        let (rx,ry) = (object.move_range_x as i16, object.move_range_y as i16);
+        // The clockwise patrol rectangles have their authored top-left at
+        // the object's coordinate. Otherwise reserve both movement directions.
+        let (left,top) = if object.spritemovedata.contains("PATROL_CLOCKWISE") {(0,0)} else {(-rx,-ry)};
+        let directions: &[(i16,i16)] = match object.sightline_direction_override.as_deref() {
+            Some("LEFT") => &[(-1,0)],
+            Some("RIGHT") => &[(1,0)],
+            Some("UP") => &[(0,-1)],
+            Some("DOWN") => &[(0,1)],
+            _ => &[(-1,0),(1,0),(0,-1),(0,1)],
+        };
+        for dx in left..=rx {
+            for dy in top..=ry {
+                let at = (x+dx,y+dy);
+                occupied.insert(at);
+                if object.object_type == "OBJECTTYPE_TRAINER" {
+                    for &(sx,sy) in directions {
+                        for n in 1..=object.radius as i16 {
+                            sight.insert((at.0+n*sx,at.1+n*sy));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (index,&p) in points.iter().enumerate() {
+        let tile = TilePosition::new(p.0,p.1);
+        assert!(!occupied.contains(&p) && !sight.contains(&p),"{name}: reviewed local course intersects actor or trainer sight {p:?}");
+        let is_clinic_apron = name == SHORE && p == (33,34) && (index == 0 || index+1 == points.len());
+        let is_warp = room.events.warps.iter().any(|w| (w.x as i16,w.y as i16)==p);
+        assert!(!is_warp || is_clinic_apron,"{name}: reviewed local course enters unrelated warp {p:?}");
+        assert!(!room.events.coord_events.iter().any(|e|(e.x as i16,e.y as i16)==p)
+            && !room.events.bg_events.iter().any(|e|(e.x as i16,e.y as i16)==p)
+            && !room.script_block_changes.iter().any(|e|(e.x as i16/2,e.y as i16/2)==(p.0/2,p.1/2)),
+            "{name}: reviewed local course intersects another authored event {p:?}");
+        for phase in [Phase::Native,Phase::Open,Phase::Frozen,Phase::FrozenLocked] {
+            model.seasonal_water = phase;
+            assert!(sample_collision(&model,&bank,tile).is_some_and(|s|
+                matches!(s.permission,permissions::FLOOR|permissions::TALL_GRASS)),
+                "{name}: reviewed local course is no longer dry in {phase:?} at {p:?}");
+        }
+    }
+}
+
 fn course(c: &mut VisibleShellController, key: &str, reverse: bool) {
-    let mut points = plan()[key]
-        .as_array()
-        .expect("course")
-        .iter()
-        .map(|p| {
-            (
-                p[0].as_i64().expect("x") as i16,
-                p[1].as_i64().expect("y") as i16,
-            )
-        })
-        .collect::<Vec<_>>();
+    let mut points = match key {
+        "ely_apron_to_east" => {
+            assert_eq!(ELY_APRON_COURSE.len(), 19);
+            ELY_APRON_COURSE.to_vec()
+        }
+        "shore_backroad_to_clinic" => {
+            assert_eq!(SHORE_CLINIC_COURSE.len(), 44);
+            SHORE_CLINIC_COURSE.to_vec()
+        }
+        _ => plan()[key]
+            .as_array()
+            .expect("course")
+            .iter()
+            .map(|p| {
+                (
+                    p[0].as_i64().expect("x") as i16,
+                    p[1].as_i64().expect("y") as i16,
+                )
+            })
+            .collect::<Vec<_>>(),
+    };
     if key == "pass_west_to_east" {
         points.last_mut().expect("pass endpoint").0 =
             i16::try_from(c.shell.shell.runtime().data().maps[PASS].attributes.width * 2 - 1).unwrap();
@@ -80,6 +163,7 @@ fn course(c: &mut VisibleShellController, key: &str, reverse: bool) {
         points.reverse();
         assert!(points.len()>=144,"shore course must remain substantial");
     }
+    validate_reviewed_course(c, &name, &points);
     for pair in points.windows(2) {
         if c.shell.shell.session().state().repel_steps_remaining == 0 {
             let runtime = c.shell.shell.runtime().clone();
@@ -163,7 +247,12 @@ fn ely_shore_pass_controller_round_trip_heals_pc_and_continue() {
     cross(&mut c, GameButton::Right, SHORE, (0, 30));
     course(&mut c, "shore_backroad_to_clinic", false);
     save_view(&mut c, "split-rock-center");
-    cross(&mut c, GameButton::Up, CLINIC, (3, 6));
+    // Exterior door #3 arrives on the actual return carpet, facing inward.
+    cross(&mut c, GameButton::Up, CLINIC, (3, 7));
+    assert_eq!(c.snapshot().expect("clinic entrance").overworld.facing,
+        crystal_core::world::map::Direction::Up);
+    press(&mut c, GameButton::Up);
+    assert_eq!(at(&mut c), (CLINIC.into(), (3, 6)), "actual inward step");
     walk(&mut c, &r, (3, 3));
     let pages = talk(&mut c, (3, 2));
     assert!(!pages.is_empty());
@@ -184,8 +273,10 @@ fn ely_shore_pass_controller_round_trip_heals_pc_and_continue() {
     );
     c = continue_save(root.clone(), r.clone(), &mut c);
     // The real PC interaction must open the native menu.
-    walk(&mut c, &r, (8, 1));
+    // The current clinic PC is at (9,1), with public floor immediately south.
+    walk(&mut c, &r, (9, 2));
     press(&mut c, GameButton::Up);
+    assert_eq!(at(&mut c), (CLINIC.into(), (9, 2)), "actual PC blocks walking");
     press(&mut c, GameButton::A);
     for _ in 0..10 {
         if c.shell.pc_hub_cursor.is_some() {
