@@ -569,15 +569,40 @@ from kettlurk_crest_whitewater import enrich_kettlurk
 enrich_kettlurk(parts)
 from kettlurk_horizontal_wave import apply_horizontal_wave
 apply_horizontal_wave(parts)
-# Exact source mesh and the editable preview use the same real
-# continuous sloping breaker surfaces and protected horned gaze.
+from kettlurk_wave_refinement import apply_wave_refinement
+apply_wave_refinement(parts)
+# The editable mesh uses the exact frozen compact triangle stream. Blender
+# originally sampled evaluated quads *before* the analytic deformation, so
+# preserving those quads in the saved file allows its tessellator to choose
+# a different diagonal after deformation. Rebuild only the mesh datablock;
+# the original objects, collection, owner tags and material stay intact.
 for i,(ob,p) in enumerate(zip(objects[name].objects,parts)):
  assert ob['native_part']==p['name'] and ob['native_joint']==p['joint']
- for j,(v,w) in enumerate(zip(p['positions'],p['pigments'])):
-  ob.data.vertices[j].co=xyz(v)
-  ob.data.color_attributes['NativePigmentWeights'].data[j].color=(*w,1)
-  ob.data.color_attributes['PreviewPigmentWeights'].data[j].color=live_mix(p['name'],(*w,1))
- ob.data.update()
+ old=ob.data;old_name=old.name
+ assert old.users==1 and old.shape_keys is None
+ assert len(old.vertices)==len(p['positions'])==len(p['pigments'])
+ materials=list(old.materials)
+ assert len(materials)==1
+ faces=[tuple(p['indices'][j:j+3]) for j in range(0,len(p['indices']),3)]
+ me=bpy.data.meshes.new(old_name+' / exact native triangles')
+ me.from_pydata([xyz(v) for v in p['positions']],[],faces)
+ me.update()
+ for key,value in old.items():me[key]=value
+ for mat in materials:me.materials.append(mat)
+ native_weights=me.color_attributes.new(name='NativePigmentWeights',type='FLOAT_COLOR',domain='POINT')
+ preview_weights=me.color_attributes.new(name='PreviewPigmentWeights',type='FLOAT_COLOR',domain='POINT')
+ for j,w in enumerate(p['pigments']):
+  native_weights.data[j].color=(*w,1)
+  preview_weights.data[j].color=live_mix(p['name'],(*w,1))
+ for poly in me.polygons:poly.use_smooth=True
+ me.update();me.calc_loop_triangles()
+ # Compare cyclic oriented faces, not unoriented triples or vertex counts.
+ def cyclic(v):
+  v=tuple(v);return min(v,v[1:]+v[:1],v[2:]+v[:2])
+ assert sorted(cyclic(t.vertices) for t in me.loop_triangles)==sorted(cyclic(t) for t in faces),(i,p['name'])
+ ob.data=me
+ bpy.data.meshes.remove(old)
+ me.name=old_name
 (out/'kettlurk-guardian.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'kettlurk-guardian.blend'),compress=True)
 print('vertices',sum(len(p['positions'])for p in parts),'parts',len(parts),flush=True)

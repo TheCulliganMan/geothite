@@ -67,7 +67,7 @@ def transport_side_current(parts,part_index,seams,shift):
         q['positions']=verts;q['normals'],volume=normals(verts,q['indices']);assert volume>0
 
 def apply_horizontal_wave(parts):
-    for i,parent,lo,hi,a,r in [(1,0,.15,.91,1.25,4.3),(2,0,.24,.86,4.40,4.7),(4,1,.10,.91,1.88,4.4),(5,1,.19,.85,5.02,3.6)]:
+    for i,parent,lo,hi,a,r in [(1,0,.15,.91,1.25,5.16),(2,0,.24,.86,4.40,5.64),(4,1,.10,.91,1.88,5.28),(5,1,.19,.85,5.02,4.32)]:
         replace(parts[i],10,lambda t,b,p=parent,l=lo,h=hi,a=a,r=r:foam_ribbon(p,l,h,a,r,t,b))
     for i in (0,1,2,3,4,5,7,45,46):
         p=parts[i];pos=[horizontal_vertex(v)for v in p['positions']]

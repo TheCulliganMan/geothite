@@ -16,9 +16,14 @@ def plunging_crest(t,a):
     # the moving slope instead of stretching across it as a draped band.
     w=(4.1+1.8*sin(pi*t))*r
     d=(4.2+4.2*sin(pi*t*.78))*r
+    # Narrow only the actual lip thickness, leaving the crest centerline,
+    # pale water edge and closed taper/attachment ends intact.
+    # Preserve native crest roll weights, which are keyed to vertex Y:
+    # thin the horizontal component of the local normal, not its height.
+    thin=1.-.30*sin(pi*clamp((t-.15)/.72))**2
     scallop=1.+.09*sin(8*pi*t+2.8*u)+.05*sin(13*pi*t+1.5*f)
     turn=(1.4*sin(2*pi*t)+.6)*r*u*u
-    return tuple(c[k]+side[k]*soft(u,.74)*w*scallop+thick[k]*(soft(f,.76)*d+turn) for k in range(3))
+    return tuple(c[k]+side[k]*soft(u,.74)*w*scallop+thick[k]*(soft(f,.76)*d*(1. if k==1 else thin)+turn) for k in range(3))
 
 def surging_body(which,t,a):
     p=body(which,t,a)
