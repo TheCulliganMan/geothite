@@ -573,6 +573,56 @@ surface. The repeat had **one fallback**, a regression from the prior series.
 | Peak mesh slabs (MB) | 638 | 621 | |
 | Returns to temporary terrain | 0 | 1 | 0 |
 
+#### Verified native installation
+
+Build the compiler alongside the client with the same release environment.
+Use a new output path on every import. The external source is read only.
+In PowerShell run the following from the checkout.
+
+```powershell
+cargo build --locked --release -p crystal-runtime -p crystal-bevy --features performance-audit --example compile_native --example new_bark_3d
+$env:GEOTHITE_NATIVE_ROOT = (target/release/examples/compile_native.exe content-packs/minnesota-headwaters-v01.crystalpack target/fixture.geo3d | Select-Object -Last 1)
+if ($LASTEXITCODE -ne 0) { throw 'Native import failed' }
+py tools/north-shore.py target/release/examples/new_bark_3d.exe target/fixture.geo3d target/installed
+```
+
+Only use the root from a successful local import or authenticated deployment.
+Never take it from a downloaded sidecar. The root authenticates the engine
+format, FlatBuffers key vector and parallel extent and SHA-256 records.
+Windows keeps a read-only mapping and denies other writers. Unix uses
+verified private reads because a regular file can change underneath a map.
+The original framed digest still selects saves. Passing a loose crystalpack
+continues to perform full verification and patching. Installed content is
+a snapshot. Import again after changing the source or materialization rules.
+
+The compiler runs the existing runtime patches and audio preparation.
+Presentation files are independently addressable. Current gameplay APIs
+still require every map, global scripts, audio programs and catalog at
+runtime construction. Report directory opening and runtime construction
+together when comparing startup.
+
+The separate baseline GPU walk recorded medians of 5.020 ms for the opaque
+3D pass, 0.439 ms for SSAO, 0.108 ms for bloom and 0.104 ms for SMAA.
+These are individual delayed samples across the walk. Do not sum them to
+estimate GPU frame time.
+
+Two installed walks used the same external source and a 79,021,272-byte
+installation. An intentionally incorrect root failed before runtime setup.
+The repeat saved 737 ms in combined pack startup, but **runtime construction,
+p99 and the worst crossing regressed**. Both installed walks had one fallback.
+
+| Measurement | Loose repeat | Installed fresh | Installed repeat |
+|---|---:|---:|---:|
+| Launch to trace (ms) | 15 | 8379 | 16 |
+| Launch to PNG creation (ms) | 2196 | 9819 | 1433 |
+| Trace to detailed state (ms) | 3478 | 2703 | 2742 |
+| Pack open + runtime (ms) | 797 + 195 | 3 + 228 | 3 + 252 |
+| Detailed median / p95 / p99 (ms) | 10.70 / 17.24 / 22.82 | 10.53 / 17.62 / 23.83 | 10.38 / 17.04 / 23.23 |
+| Worst crossing (ms) | 40.52 | 38.77 | 42.42 |
+| Staged mesh bytes (GB) | 3.121 | 3.072 | 3.121 |
+| Peak mesh slabs (MB) | 621 | 621 | 604 |
+| Returns to temporary terrain | 1 | 1 | 1 |
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.

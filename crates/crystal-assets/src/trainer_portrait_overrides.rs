@@ -16,7 +16,7 @@ pub(crate) struct TrainerPortraitOverride {
 }
 
 /// Validated presentation bindings. Missing entries retain ordinary class art.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrainerPortraitOverrides {
     pub(crate) trainers: BTreeMap<String, TrainerPortraitOverride>,
 }
