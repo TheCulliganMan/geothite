@@ -929,10 +929,17 @@ directory. Keep the old download until **Continue** works in the new one.
 Changing game packs can select a separate save slot. On Linux, run the menu
 helper again if the new game folder has a different path.
 
+#### Publish Northstar for Apple Silicon
+
+Use `just publish-mac` on the Mac to publish GitHub main on Pop. To prepare
+the same commit ahead of time, use `just release-mac`. The publish command
+verifies and reuses the package. Run `just rehearse-mac` to time an isolated
+Pop candidate without switching production. See the [release guide](docs/native-releases.md).
+
 #### Build Northstar on your server
 
 Use [the native release guide](docs/native-releases.md) to configure the
-Linux Docker host. Run `just release-setup` once. Then `just release-mac`
+Linux Docker host. Run `just release-setup` once. Then `just release-mac-offline`
 produces an Apple Silicon DMG and PKG, `just release-linux` produces the Steam
 Deck installer, and `just release` builds both from the same local commit.
 No push or hosted runner is involved. `just release-dmg` packages the

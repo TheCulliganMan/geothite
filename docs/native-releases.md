@@ -1,5 +1,38 @@
 # Build and sign Northstar desktop releases
 
+## Apple Silicon to Pop
+
+Use `just publish-mac` from the main checkout on the Mac. It fetches GitHub
+main, fast-forwards a clean checkout, builds locally if needed, signs the
+update on this Mac and runs the guarded Geothite rollout on Pop. No other
+platform or browser renderer is built. It stops if game or tooling inputs
+are dirty, the signed parent changes or players are connected.
+
+For a short release window, run `just release-mac` ahead of time on the
+intended commit. This creates the PKG and launcher without publishing.
+Publication checks all hashes and reuses the package for the same commit,
+version, pack, tools and live feeds. Keep the shared Cargo target warm.
+A first build or a large source change can take longer than ten minutes.
+The DMG is optional and stays outside the publication path.
+
+The Mac needs native arm64 Python, Xcode command line tools, Rust, OpenSSL
+3, Git LFS, the external pack and the signing key described below. Set
+`server`, `expected_host` and `root` in the ignored configuration. An optional
+`cargo_target` selects an existing Cargo cache below the checkout's target
+directory. The default is the regular project target. Do not share it with
+a concurrent build if you need a predictable release window.
+
+Use `just rehearse-mac` to warm the Pop site layer and test an isolated
+candidate with the live signed downloads. This requires the managed Pop
+deployment and its reviewed transaction scripts. The stable layer excludes
+all Mac installers, update blobs, feeds and HTML. The changing layer carries
+the new downloads, pages, policy and receipt. A site change invalidates the
+base. The site validator checks complete installer and blob hashes before
+activation. The public check compares the signed feed, versioned link,
+length and first 64 KiB. A failed public check triggers rollback.
+
+## Offline builds
+
 Run these recipes from the repository root on the signing PC. The PC sends
 local source over SSH. Docker starts a fresh Ubuntu 22.04 guest under
 QEMU/KVM on the server for each Linux or Mac build. The guest has no network card.
@@ -10,7 +43,7 @@ This path needs no GitHub login, push, hosted runner, artifact or run ID.
 | --- | --- |
 | `just release-setup` | Install or update the toolchain and boot it once. |
 | `just release-linux` | Build `linux/Northstar-Linux-x86_64.run` for x86-64 Linux and Steam Deck. |
-| `just release-mac` | Build `macos/Northstar-macOS.dmg`, `macos/Northstar-macOS.pkg` and the Apple Silicon update launcher. |
+| `just release-mac-offline` | Build `macos/Northstar-macOS.dmg`, `macos/Northstar-macOS.pkg` and the Apple Silicon update launcher. |
 | `just release` | Build Linux and Mac in sequence from one source export and release number. |
 | `just release-dmg` | Make `dmg/Northstar-macOS.dmg` from the current authenticated Mac PKG on the server, without Cargo. |
 | `just release-stage linux` | Sign and stage only a new Linux release. Use `macos` or `both` for the other selections. |
