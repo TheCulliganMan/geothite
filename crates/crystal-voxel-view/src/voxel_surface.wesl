@@ -2635,11 +2635,36 @@ fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
         let edge=min(min(local.x,128.-local.x),min(local.y,96.-local.y));
         let cut=min(min(local.x+local.y,128.-local.x+local.y),min(local.x+96.-local.y,224.-local.x-local.y));
         let shape=min(edge,cut*0.7071-5.65);
-        var green=vec3<f32>(0.085,0.25,0.19)*(0.94+fract(local.y/24.0)*0.14);
-        green=mix(green,vec3<f32>(0.55,0.66,0.45),ns_band(local.x,64.,0.32,aa)*0.82);
-        let circle=ns_ellipse(local-vec2<f32>(64.,48.),vec2<f32>(24.,22.));
-        green=mix(green,gold,ns_band(circle,1.,0.020,max(0.006,aa/22.)));
-        green=ns_compass(local,vec2<f32>(64.,48.),vec2<f32>(9.,8.),aa,green);
+        // Exact native court crop (192,64) to (320,160), not generic
+        // field texture. Six alternating 12px courses have pale green
+        // scoring lines, a center axis, paired side boxes and two rings.
+        let band=floor(local.y/12.0);
+        let darkgreen=vec3<f32>(0.043,0.22,0.24);
+        let mintgreen=vec3<f32>(0.105,0.44,0.34);
+        var green=mix(darkgreen,mintgreen,band-2.0*floor(band/2.0));
+        green *= 0.99+0.016*sin(local.y*0.42);
+        let line=vec3<f32>(0.70,0.91,0.70);
+        let within_width=smoothstep(9.5-aa,9.5+aa,local.x)*(1.0-smoothstep(117.5-aa,117.5+aa,local.x));
+        var crossbars=0.0;
+        for(var j=0u;j<6u;j=j+1u){
+            crossbars=max(crossbars,ns_band(local.y,13.+12.*f32(j),0.43,aa));
+        }
+        green=mix(green,line,crossbars*within_width);
+        let across=smoothstep(9.5-aa,9.5+aa,local.y)*(1.0-smoothstep(85.5-aa,85.5+aa,local.y));
+        green=mix(green,line,ns_band(local.x,64.,0.45,aa)*across);
+        let box_depth=smoothstep(25.5-aa,25.5+aa,local.y)*(1.0-smoothstep(70.5-aa,70.5+aa,local.y));
+        let boxes=max(ns_band(local.x,33.,0.45,aa),ns_band(local.x,94.,0.45,aa));
+        let box_leg=max(
+            smoothstep(13.5-aa,13.5+aa,local.x)*(1.0-smoothstep(33.5-aa,33.5+aa,local.x)),
+            smoothstep(93.5-aa,93.5+aa,local.x)*(1.0-smoothstep(113.5-aa,113.5+aa,local.x))
+        );
+        green=mix(green,line,max(boxes*box_depth,ns_band(local.y,70.,0.42,aa)*box_leg));
+        let circle=ns_ellipse(local-vec2<f32>(64.,48.),vec2<f32>(23.,22.));
+        let ca=max(0.007,aa/22.);
+        green=mix(green,navy,ns_band(circle,1.0,0.057,ca));
+        green=mix(green,line,ns_band(circle,0.98,0.025,ca));
+        green=mix(green,line,ns_band(circle,0.86,0.022,ca));
+        green=ns_compass(local,vec2<f32>(64.,48.),vec2<f32>(10.,10.),aa,green);
         var court=mix(green,navy,ns_mask(shape,4.,aa));
         court=mix(court,gold,ns_band(shape,5.6,0.50,aa));
         return mix(stone,court,smoothstep(0.5-aa,0.5+aa,shape));
