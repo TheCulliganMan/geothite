@@ -211,6 +211,7 @@ mod pond_boats;
 mod port;
 mod power_plant;
 mod profile;
+mod progressive_field;
 #[cfg(not(target_arch = "wasm32"))]
 mod render_metrics;
 mod rock_platform;
@@ -426,6 +427,8 @@ impl Plugin for VoxelViewPlugin {
         loading_trace::register(app);
         #[cfg(not(target_arch = "wasm32"))]
         pipeline_preload::register(app);
+        #[cfg(not(target_arch = "wasm32"))]
+        progressive_field::register(app);
 
         #[cfg(not(target_arch = "wasm32"))]
         render_metrics::register(app);
@@ -674,7 +677,7 @@ fn project_actor_heads(
             if !camera.is_active || status.scene_held {
                 continue;
             }
-            let crown = if let Some((entity, local)) = actors.emote_anchor(*id) {
+            let crown = if !status.progressive && let Some((entity, local)) = actors.emote_anchor(*id) {
                 let Ok(anchor) = models.get(entity) else {
                     continue;
                 };
@@ -733,8 +736,12 @@ pub struct VoxelViewStatus {
     pub active_frames: u32,
     /// Completed or pending geometry builds; useful for movement profiling.
     pub terrain_builds: u64,
-    /// Map whose completed geometry is currently installed in the scene.
+    /// Map currently presented by the field camera, including its first surface.
     pub terrain_map: Option<String>,
+    /// The live atlas and actor cards are visible while detailed geometry loads.
+    pub progressive: bool,
+    /// Native character preparation is still running for this field.
+    pub models_pending: bool,
     /// The desired terrain revision has not reached the scene yet.
     pub terrain_pending: bool,
     /// Keep the previous complete camera, terrain and actors during a handoff.
@@ -749,7 +756,7 @@ pub struct VoxelViewStatus {
 // Run after sync_voxel_view. A pending replacement may already have a new
 // map ID and climate while the camera still shows the previous scene.
 fn can_refresh_field(status: Option<Res<VoxelViewStatus>>) -> bool {
-    !status.is_some_and(|view| view.scene_held)
+    !status.is_some_and(|view| view.scene_held || view.progressive)
 }
 
 impl Default for VoxelViewSettings {
@@ -1462,6 +1469,8 @@ fn sync_voxel_view(
         Option<ResMut<WorldStreamStatus>>,
         Option<Res<crystal_render_api::VisualBattleFrame>>,
         Option<Res<GuideOverviewCapture>>,
+        Local<progressive_field::Base>,
+        Option<Res<progressive_field::Pipelines>>,
     ),
     mut status: ResMut<VoxelViewStatus>,
     mut last_failure: Local<Option<String>>,
@@ -1504,7 +1513,10 @@ fn sync_voxel_view(
         mut streaming,
         battle_frame,
         overview,
+        mut base,
+        pipelines,
     ) = presentation;
+    let was_progressive = std::mem::take(&mut status.progressive);
     if battle_frame.as_ref().is_none_or(|frame| !frame.active) {
         grove_stream::clear_battle_interest(&mut terrain_cache);
     }
@@ -1620,6 +1632,7 @@ fn sync_voxel_view(
         set_output_active(&scene, false, &mut cameras, pose, None)
     };
     if valid && !output_ready {
+        base.clear(&mut commands);
         let failure = "voxel world camera is unavailable";
         status.active = false;
         status.terrain_pending = false;
@@ -1629,6 +1642,7 @@ fn sync_voxel_view(
         return;
     }
     if !valid {
+        base.clear(&mut commands);
         #[cfg(not(target_arch = "wasm32"))]
         {
             terrain_builds.painted.cancel();
@@ -1662,22 +1676,28 @@ fn sync_voxel_view(
         &mut meshes,
         &mut materials,
     );
-    let terrain_state = match sync_terrain(
-        &frame,
-        &profiles,
-        &mut commands,
-        &mut terrain_cache,
-        &mut terrain_builds,
-        &mut images,
-        &mut meshes,
-        &mut materials,
-        &mut terrain_entities,
-    ) {
+    let terrain = if frame.pending_terrace.is_some() {
+        Ok(TerrainSyncState::Pending)
+    } else {
+        sync_terrain(
+            &frame,
+            &profiles,
+            &mut commands,
+            &mut terrain_cache,
+            &mut terrain_builds,
+            &mut images,
+            &mut meshes,
+            &mut materials,
+            &mut terrain_entities,
+        )
+    };
+    let terrain_state = match terrain {
         Ok(state) => state,
         Err(TerrainSyncError::SourceTextureUnavailable) if holding_lighthouse => {
             TerrainSyncState::Pending
         }
         Err(error) => {
+            base.clear(&mut commands);
             let failure = format!("terrain sync failed: {error:?}");
             status.active = false;
             status.terrain_pending = false;
@@ -1702,11 +1722,25 @@ fn sync_voxel_view(
     })));
     // A ready publication already proved its terrain key. Only a pending
     // replacement can require holding the old camera and actor transforms.
-    if matches!(terrain_state, TerrainSyncState::Pending)
+    let exhausted = matches!(terrain_state, TerrainSyncState::Pending)
         && terrain_cache.uploads.gpu_required()
         && terrain_cache.built_frame.is_some()
-        && !resident_reusable(&frame, &mut terrain_cache)
-    {
+        && !resident_reusable(&frame, &mut terrain_cache);
+    let initial = must_wait_for_initial_terrain(terrain_state, &terrain_cache);
+    // A preloaded or still-compatible field wins. Otherwise present today's
+    // live atlas immediately, without replacing the full scene's build key,
+    // upload queue, support data or battle evidence with temporary geometry.
+    let progressive = cfg!(not(target_arch = "wasm32"))
+        && terrain_cache.uploads.gpu_required()
+        && overview.is_none()
+        && images.contains(&frame.map_texture)
+        && (initial || exhausted || (was_progressive && status.models_pending));
+    let underlay = !progressive && !exhausted && !initial && overview.is_none()
+        && images.contains(&frame.map_texture) && base.warming(pipelines.as_deref());
+    if !progressive && !underlay {
+        base.clear(&mut commands);
+    }
+    if exhausted && !progressive {
         // Keep the last complete field, camera and actors together while its
         // replacement warms. Rebasing an exhausted window exposed empty sky
         // at route boundaries before the next scene reached the GPU.
@@ -1721,8 +1755,22 @@ fn sync_voxel_view(
         status.active_frames = 0;
         return;
     }
-    status.connected_terrain = retain_connected_terrain(&frame, &mut terrain_cache);
-    if !holding_lighthouse || matches!(terrain_state, TerrainSyncState::Ready) {
+    status.progressive = progressive;
+    status.connected_terrain = !progressive && retain_connected_terrain(&frame, &mut terrain_cache);
+    let base_heights = if progressive || underlay {
+        let heights = base.show(
+            &frame,
+            underlay,
+            scene.camera.expect("validated field camera"),
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+        );
+        progressive.then_some(heights)
+    } else {
+        None
+    };
+    if progressive || !holding_lighthouse || matches!(terrain_state, TerrainSyncState::Ready) {
         let _trace = loading_trace::span(
             "frame.resolve_world_camera",
             || serde_json::json!({"map":frame.map_id.as_ref()}),
@@ -1732,12 +1780,13 @@ fn sync_voxel_view(
         // jump followed by a correction without any player movement.
         pose = settings.camera.world_pose_with_traversal(
             &frame,
-            &terrain_cache.footing_heights,
+            base_heights.unwrap_or(&terrain_cache.footing_heights),
             traversal.as_deref(),
         );
         if let Some((overview_pose,_)) = guide_fit { pose = overview_pose; }
-        if previous_root != destination_preload::roots(&terrain_cache).next()
-            || (previous_build_pending && terrain_builds.key.is_none())
+        if !progressive && (was_progressive
+            || previous_root != destination_preload::roots(&terrain_cache).next()
+            || (previous_build_pending && terrain_builds.key.is_none()))
         {
             let old_eye = scene.camera.and_then(|entity| {
                 cameras
@@ -1754,16 +1803,20 @@ fn sync_voxel_view(
                 pose,
             );
         }
-        if !holding_lighthouse {
+        if progressive || !holding_lighthouse {
             set_output_active(&scene, true, &mut cameras, pose, guide_fit.map(|(_,extent)|extent));
         }
     }
     status.terrain_builds = terrain_builds.started;
-    let applied_map = terrain_cache.key.as_ref().map(|key| key.map_id.as_ref());
+    let applied_map = if progressive {
+        Some(frame.map_id.as_ref())
+    } else {
+        terrain_cache.key.as_ref().map(|key| key.map_id.as_ref())
+    };
     if status.terrain_map.as_deref() != applied_map {
         status.terrain_map = applied_map.map(str::to_owned);
     }
-    status.terrain_pending = matches!(terrain_state, TerrainSyncState::Pending);
+    status.terrain_pending = progressive || underlay || matches!(terrain_state, TerrainSyncState::Pending);
     if matches!(terrain_state, TerrainSyncState::Ready) {
         // The pose already observes support published or aligned in this call.
         let projection = cameras
@@ -1798,22 +1851,19 @@ fn sync_voxel_view(
     if status.terrain_pending {
         status.active_frames = 0;
     }
-    if retain_lighthouse_room(&frame, &terrain_cache) && status.terrain_pending {
+    if !progressive && retain_lighthouse_room(&frame, &terrain_cache) && status.terrain_pending {
         // Keep the previous actors with their room until geometry, atlas and
         // support for the destination can be published together.
         status.active = true;
         status.inactive_reason = None;
         return;
     }
-    if holding_lighthouse {
+    if holding_lighthouse && !progressive {
         set_output_active(&scene, true, &mut cameras, pose, guide_fit.map(|(_,extent)|extent));
     }
-    if must_wait_for_initial_terrain(terrain_state, &terrain_cache) {
-        // Initial activation has no authored mesh to present yet. Keep the
-        // manually selected 2.5D presentation inactive until the first build
-        // completes; the classic world remains parked on its hidden layer.
-        // Subsequent revisions keep the last complete terrain alive while its
-        // replacement builds.
+    if initial && !progressive {
+        // Capture overviews and clients without progressive output still
+        // require the authored mesh before activating the field camera.
         status.active = false;
         status.active_frames = 0;
         status.inactive_reason = Some("building authored terrain".to_owned());
@@ -1834,7 +1884,8 @@ fn sync_voxel_view(
         && healing_effects::profile_allows(&frame, &profiles.document);
     if let Err(error) = sync_actor_cards(
         &frame,
-        &terrain_cache.footing_heights,
+        base_heights.unwrap_or(&terrain_cache.footing_heights),
+        progressive,
         pose,
         healing_allowed,
         dimensions.as_deref(),
@@ -1954,7 +2005,7 @@ fn sync_cave_water_phases(
     mut atlas_updates: Local<terrain_animation::AtlasUpdates>,
     mut edits: Option<ResMut<Messages<crystal_render_api::TileEdits>>>,
 ) {
-    if status.scene_held {
+    if status.scene_held || status.progressive {
         ripples.observe(None, 0.);
         return;
     }
@@ -4014,7 +4065,7 @@ fn sync_interior_cutaway(
     images: Res<Assets<Image>>,
     mut materials: ResMut<Assets<VoxelMaterial>>,
 ) {
-    if status.scene_held {
+    if status.scene_held || status.progressive {
         return;
     }
     let Some(handle) = cache.solid_material.as_ref() else {
@@ -4211,6 +4262,7 @@ mod surf_defaults_tests;
 fn sync_actor_cards(
     frame: &VisualWorldFrame,
     footing_heights: &[f32],
+    progressive: bool,
     pose: VoxelCameraPose,
     healing_allowed: bool,
     dimensions: Option<&crystal_render_api::VisualPokemonDimensions>,
@@ -4242,12 +4294,14 @@ fn sync_actor_cards(
         // Surf has one 3D presentation: the trainer on the actual user's
         // canonical body. Neither the source avatar nor a mount sprite is a
         // substitute while identity/artwork is unavailable.
-        if new_bark_actors::is_surf_avatar(actor) || actor.id == VisualActorId::SurfMount {
+        if !progressive
+            && (new_bark_actors::is_surf_avatar(actor) || actor.id == VisualActorId::SurfMount)
+        {
             continue;
         }
         // A deferred spawn cannot be hidden by the model query on that
         // frame. Keep modeled actors out of the card cache altogether.
-        if new_bark_actors::uses_model(frame, actor, dimensions) {
+        if !progressive && new_bark_actors::uses_model(frame, actor, dimensions) {
             continue;
         }
         // Native blades consume this event; the source sprite belongs to 2D.
@@ -4315,7 +4369,7 @@ fn sync_actor_cards(
         let entity = commands
             .spawn((
                 (Mesh3d(mesh), MeshMaterial3d(material), transform),
-                RenderLayers::layer(VOXEL_RENDER_LAYER),
+                RenderLayers::from_layers(&[VOXEL_RENDER_LAYER, progressive_field::LAYER]),
                 VoxelActorCard,
             ))
             .id();
@@ -4366,6 +4420,7 @@ fn sync_player_silhouette_system(
     // A card silhouette would be occluded by the player's own 3D body and
     // incorrectly paint the old pixel sprite across its front.
     if !status.active
+        || status.progressive
         || settings.camera.first_person
         || new_bark_actors::has_modeled_player(&frame)
         || frame.actors.iter().any(new_bark_actors::is_surf_avatar)

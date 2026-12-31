@@ -969,6 +969,7 @@ mod tests {
             canopy_stage: crystal_render_api::CanopyStage::Bloom,
             source_regions: Default::default(),
             view_center: Vec2::ZERO,
+            pending_terrace: None,
             terrace_datum: None,
             active: true,
             grid_origin: bevy::prelude::IVec2::ZERO,

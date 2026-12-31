@@ -526,6 +526,122 @@ the latest measured outdoor full-readiness time was 31.38 seconds, with the
 production Start menu responding during scenery loading. Browser release-profile
 and native window-input verification are still pending.
 
+### Minnesota native walking benchmark on Windows
+
+Native Minnesota 3D reads presentation assets from the verified pack in memory.
+On a terrain miss the native GPU client first shows the live map texture.
+Large elevation domains are solved on a worker. The first grid starts flat
+when necessary and takes on the solved heights as soon as they are ready. The same camera follows the player
+and source sprites show the current actors. The detailed mesh replaces this
+surface after its structural uploads settle. The atlas remains underneath
+while the GPU specializes the first shaders. Trees can continue streaming
+in camera order. A door fade can finish on the destination's first surface.
+Pack loading, source composition and the first GPU draw still take time.
+
+In a loading trace, `presentation.frame` reports `progressive` while that
+first surface is active. Use `terrain_map` and `scene_held` to distinguish
+movement on the destination from a retained view of the previous map.
+Keep the time to full detail separate from time to the first playable view.
+
+The native Minnesota outdoor window spans 80 x 80 source tiles. The host
+reuses its snapped origin until the camera moves 12 source tiles. The
+renderer may retain another 15 tiles of compatible geometry. During travel
+the stream worker targets 24 source tiles ahead. Only the 3D atlas is
+rebuilt on ordinary outdoor movement. Returning to classic forces the LCD
+to refresh. At shallow angles the distant terrain ends sooner than with
+the previous 152 x 152 window.
+
+The following two isolated cases exercise initial load and a connected crossing
+using the production asynchronous pipeline policy. Run from the checkout in
+PowerShell with an external Minnesota pack. Use fresh ignored output paths
+each time and delete the outputs after comparison.
+
+```powershell
+$env:CARGO_INCREMENTAL = '0'
+$env:CARGO_PROFILE_RELEASE_LTO = 'off'
+$env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '64'
+$env:CARGO_PROFILE_RELEASE_OPT_LEVEL = '2'
+cargo build --locked --release -p crystal-bevy --features performance-audit --example new_bark_3d
+$env:WGPU_BACKEND = 'vulkan'
+$env:CRYSTAL_RENDER_QUALITY = 'high'
+$env:CRYSTAL_RENDER_TEST_HEADLESS = '1'
+$env:CRYSTAL_RENDER_TEST_CAPTURE_TARGET = 'image'
+$env:CRYSTAL_MEASURE_3D_VALIDATION = 'on'
+$env:CRYSTAL_RENDER_TEST_UPDATE_POLICY = 'focused'
+$env:CRYSTAL_RENDER_TEST_WALK_INPUT = 'synthetic'
+$env:CRYSTAL_RENDER_TEST_WALK_STEPS = '1'
+$env:CRYSTAL_RENDER_TEST_ASYNC_WALK_PIPELINES = '1'
+$env:CRYSTAL_TRACE_PIPELINE_INVENTORY = '1'
+$env:CRYSTAL_LOADING_TRACE_PREFIX = 'pack.,region.,world.,frame.,presentation.,terrain.,renderer.,render.frame,render.pipeline_inventory'
+$client = 'target/release/examples/new_bark_3d.exe'
+$pack = 'content-packs/minnesota-headwaters-v01.crystalpack'
+$env:CRYSTAL_LOADING_TRACE = "$PWD/target/winona.json"
+& $client $pack --map MnWinona --hour 12 --date 2026-07-15 --size 2560x1600 --measure target/winona --seconds 6 --walk RRRRRRRRRRRR
+$env:CRYSTAL_LOADING_TRACE = "$PWD/target/crossing.json"
+& $client $pack --map MnR01C00R00 --x 61 --y 24 --orbit 0 --hour 12 --date 2026-07-15 --size 2560x1600 --measure target/crossing --seconds 6 --walk RRRRRRRR
+```
+
+To measure the first visible field and walk during streaming, keep the
+PowerShell settings above and run the North Shore fixture. It starts on
+Duluth's north road, routes around occupied tiles through six map crossings
+and ends at Grand Marais (4, 9).
+Only this disposable location session marks the route trainers as defeated
+and suppresses wild battles. It accepts no player save.
+
+```powershell
+$env:CRYSTAL_MEASURE_PROGRESSIVE = '1'
+$env:CRYSTAL_LOADING_TRACE_PREFIX = 'startup.,movement.,pack.,region.,world.,frame.main,frame.visual_source_scan,frame.sync_3d,presentation.frame,render.frame,render.pipeline_inventory'
+$env:CRYSTAL_LOADING_TRACE = "$PWD/target/north-shore.json"
+& $client $pack --map MnDuluth --x 64 --y 8 --orbit 0 --hour 12 --date 2026-07-15 --size 2560x1600 --measure target/north-shore --seconds 6 --walk north-shore
+```
+
+The progressive run sends arrows once the field is active. It extends the
+timing interval until the walk settles. Inspect `first-surface.png` alongside
+`startup.first_surface`, the first GPU readback passing a color-diversity
+threshold. The trace starts in the executable and excludes OS launch.
+Use `walk.movement.csv` to check the controller positions and frame times.
+The GPU probe adds readback overhead. PNG encoding and warmup validation
+run on the I/O pool. Inspect the images because color count alone cannot
+prove that all the terrain and actors are visible.
+
+Report the median, p95 and p99 of the CSV `frame_ms` column, including
+startup samples, plus the worst gap after first draw. For each consecutive
+pair of `presentation.frame` events with different maps, subtract their
+trace timestamps and divide by 1000 for milliseconds. These are CPU
+presentation intervals. They do not measure monitor scanout. Count
+`movement.sample` events with `progressive=false` separately. They include
+shader warmup and do not guarantee that all scenery is visible. Compare a
+fresh executable launch and a second launch of that same executable.
+
+#### PC measurement with the 80-tile window
+
+Two instrumented runs used the Ryzen 9 9950X and Radeon RX 7900 XTX with
+Vulkan, high quality and a 2560 x 1600 offscreen target. Both reached
+Grand Marais (4, 9) with zero held scenes, no fade and no dropped trace
+events. These are local observations, not timing guarantees.
+
+| Metric | Fresh executable | Repeat |
+| --- | ---: | ---: |
+| Process launch to first surface PNG | 11.705 s | 2.779 s |
+| Trace start to first GPU readback | 2.677 s | 2.654 s |
+| Trace start to first detailed terrain state | 5.716 s | 5.677 s |
+| Movement median / p95 / p99 (ms) | 4.45 / 12.75 / 22.56 | 4.50 / 12.78 / 22.94 |
+| Six crossings in order (ms) | 28.0 / 34.9 / 34.0 / 36.0 / 57.8 / 60.8 | 36.7 / 36.7 / 36.8 / 40.5 / 54.1 / 56.0 |
+| Movement samples outside progressive mode | 744 / 7050 | 727 / 6997 |
+
+The initial GPU draw is still expensive. The largest CSV sample was 707 ms
+during startup. The worst presentation interval after first readback was
+61 ms. The progressive field can show its distant edge and remains visible
+for most of the route. The median alone overstates how smooth the game feels.
+Unset `CRYSTAL_MEASURE_PROGRESSIVE` for ordinary post-warmup timing.
+
+Measure launch through creation of `validated-warmup.png` separately from
+the initial `region.build_source` span. Compare the maximum difference between
+adjacent `seconds` in `render-timing.csv` and check `presentation.frame` for
+the destination terrain and released scene hold. A changed map name alone
+can still mean the camera is waiting on the previous scene. The headless
+update times and queue callbacks do not measure display presentation.
+
 For the prepared local client, `just play-3d` starts `PlayersHouse2F` in 3D and
 skips the intro; `just trace-3d` records `.local/loading-trace.json`. A trace can
 also be collected with the source-built native example:

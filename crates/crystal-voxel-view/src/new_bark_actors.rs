@@ -2065,6 +2065,10 @@ pub(crate) fn sync(
         }
     }
     #[cfg(not(target_arch = "wasm32"))]
+    {
+        status.models_pending = false;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
     if ((frame.active && enabled_map(&frame.map_id)) || battle.is_some())
         && settings.as_ref().is_none_or(|settings| settings.enabled)
         && {
@@ -2082,13 +2086,16 @@ pub(crate) fn sync(
         }
         && status.active
     {
+        status.models_pending = true;
         status.terrain_pending = true;
         status.active_frames = 0;
         return;
     }
     // Background body preparation may advance for the destination, but its
     // instances must stay with the retained room until terrain publication.
-    if status.scene_held || (status.active && crate::retain_lighthouse_room(&frame, &footing)) {
+    if status.progressive || status.scene_held
+        || (status.active && crate::retain_lighthouse_room(&frame, &footing))
+    {
         return;
     }
     let enabled = frame.active && status.active && enabled_map(&frame.map_id);

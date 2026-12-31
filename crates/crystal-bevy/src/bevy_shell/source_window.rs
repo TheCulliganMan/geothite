@@ -12,11 +12,13 @@ pub(super) fn select(
     desired: VisualWorldWindow,
     same_map_valid_basis: bool,
 ) -> (VisualWorldWindow, bool) {
+    let compact = desired.size == bevy::prelude::UVec2::splat(80);
+    let reserve = if compact { 12 } else { SCROLL_RESERVE };
     if same_map_valid_basis
-        && desired.size.min_element() >= 192
+        && (desired.size.min_element() >= 152 || compact)
         && let Some(previous) = previous
         && previous.size == desired.size
-        && (previous.origin - desired.origin).abs().max_element() < SCROLL_RESERVE
+        && (previous.origin - desired.origin).abs().max_element() < reserve
     {
         (previous, true)
     } else {

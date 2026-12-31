@@ -1146,7 +1146,7 @@ fn lighthouse_stair_arrivals_ignore_blocked_steps_and_allow_reentry() {
 
 #[cfg(feature = "voxel-view")]
 #[test]
-fn warp_fade_waits_for_destination_terrain_and_actor_preparation() {
+fn warp_fade_releases_on_the_first_playable_destination_surface() {
     use crystal_voxel_view::{VoxelViewSettings, VoxelViewStatus};
     let path = std::env::var_os("CRYSTAL_RENDER_TEST_PACK").map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -1186,11 +1186,15 @@ fn warp_fade_waits_for_destination_terrain_and_actor_preparation() {
     {
         let mut status = app.world_mut().resource_mut::<VoxelViewStatus>();
         status.terrain_map=Some("OlivineLighthouse6F".into());
-        status.terrain_pending=true; // Terrain installed, bodies still preparing.
+        status.terrain_pending=true;
+        status.progressive=true;
     }
-    for _ in 0..16 { app.update(); }
-    assert_eq!(app.world().resource::<BevyRuntimeShell>().screen_fade.unwrap().elapsed_frames,0);
-    app.world_mut().resource_mut::<VoxelViewStatus>().terrain_pending=false;
+    #[cfg(target_arch = "wasm32")]
+    {
+        for _ in 0..16 { app.update(); }
+        assert_eq!(app.world().resource::<BevyRuntimeShell>().screen_fade.unwrap().elapsed_frames,0);
+        app.world_mut().resource_mut::<VoxelViewStatus>().terrain_pending=false;
+    }
     app.world_mut().resource_mut::<Time>().advance_by(std::time::Duration::from_millis(200));
     app.update();
     assert_eq!(app.world().resource::<BevyRuntimeShell>().screen_fade.unwrap().elapsed_frames,0,

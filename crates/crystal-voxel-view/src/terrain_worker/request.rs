@@ -328,6 +328,7 @@ impl Frame {
                 })
                 .collect(),
             source_map_size_core_tiles: self.source_size.map(UVec2::from_array),
+            pending_terrace: None,
             terrace_datum: self
                 .datum
                 .as_ref()

@@ -748,7 +748,10 @@ fn record(
         );
     }
     let elapsed = time.elapsed_secs_f64() - recording.start.unwrap();
-    if elapsed >= recording.seconds {
+    // A progressive route can outlast the stationary measurement interval.
+    let walking = super::render_measure_validation::progressive_measurement()
+        && walk.as_ref().is_some_and(|walk| !walk.settled());
+    if elapsed >= recording.seconds && !walking {
         recording.observe_probe_update(
             elapsed,
             time.delta_secs_f64() * 1000.0,

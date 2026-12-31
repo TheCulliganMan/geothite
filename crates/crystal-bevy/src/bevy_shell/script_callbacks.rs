@@ -82,14 +82,18 @@ fn tick_visible_screen_fade(
     let released_render_wait = {
         if runtime_shell.visible_walk_warp_phase == Some(VisibleWalkWarpPhase::FadeIn)
             && voxel_settings.as_ref().is_some_and(|settings| settings.enabled)
-            && voxel_status.as_ref().is_some_and(|status| !status.connected_terrain
-                && (status.terrain_pending || (status.active && status.terrain_map.as_deref()
-                    != Some(runtime_shell.shell.current_map_name()))))
+            && voxel_status.as_ref().is_some_and(|status| {
+                let live_destination = cfg!(not(target_arch = "wasm32"))
+                    && status.active
+                    && !status.scene_held
+                    && status.terrain_map.as_deref() == Some(runtime_shell.shell.current_map_name());
+                !live_destination && !status.connected_terrain
+                    && (status.terrain_pending || (status.active && status.terrain_map.as_deref()
+                        != Some(runtime_shell.shell.current_map_name())))
+            })
         {
-            // MAPSETUP_DOOR loads the destination before FadeInFromWhite. Keep
-            // that white palette while asynchronous terrain/actor preparation
-            // catches up; the existing fade phase continues to own input. The
-            // renderer-neutral controller has no such asynchronous prerequisite.
+            // A previous room must not show through the doorway fade. Once
+            // the destination is playable, scenery can finish during movement.
             *render_wait = true;
             return;
         }

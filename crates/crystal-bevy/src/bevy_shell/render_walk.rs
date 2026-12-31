@@ -2,6 +2,7 @@
 use super::*;
 use bevy::time::TimeUpdateStrategy;
 pub(super) mod league;
+pub(super) mod north_shore;
 
 #[derive(Resource)]
 pub(super) struct RenderWalk {
@@ -26,6 +27,8 @@ pub(super) struct RenderWalk {
     pc_input_pulse: bool,
     pc_mail_review: bool,
     pc_item_review: bool,
+    north_shore: bool,
+    segment_start: usize,
     step_input: bool,
     segment_position: Option<(String, TilePosition)>,
     running_input: bool,
@@ -585,11 +588,12 @@ pub(super) fn install(
     {
         std::fs::create_dir_all(parent)?;
     }
-    let route = route
+    let north_shore = route == "north-shore";
+    let route = if north_shore { "" } else { route }
         .chars()
         .map(review_logical_key)
         .collect::<Result<Vec<_>>>()?;
-    anyhow::ensure!(!route.is_empty(), "--walk must contain directions");
+    anyhow::ensure!(north_shore || !route.is_empty(), "--walk must contain directions");
     let pc_input_pulse = match std::env::var("CRYSTAL_RENDER_TEST_WALK_PC_PULSE").as_deref() {
         Ok("1") => true,
         Ok("0") | Err(std::env::VarError::NotPresent) => false,
@@ -683,6 +687,8 @@ pub(super) fn install(
         pc_input_pulse,
         pc_mail_review,
         pc_item_review,
+        north_shore,
+        segment_start: 0,
         step_input: std::env::var("CRYSTAL_RENDER_TEST_WALK_STEPS").as_deref()==Ok("1"),
         segment_position: None,
         running_input: std::env::var("CRYSTAL_RENDER_TEST_RUN").as_deref() == Ok("1"),
@@ -1077,8 +1083,16 @@ pub(super) fn drive(
         }
         return;
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    let early_walk = settings.enabled && super::render_measure_validation::progressive_measurement();
+    #[cfg(target_arch = "wasm32")]
+    let early_walk = false;
     if walk.first_builds.is_none() {
-        if settings.enabled {
+        if early_walk {
+            if !status.active || status.scene_held {
+                return;
+            }
+        } else if settings.enabled {
             let warmup = if walk.mount_preview { 30 } else { 90 };
             if status.active_frames < warmup
                 || (walk.mount_preview && (status.terrain_pending || status.profiles_pending))
@@ -1135,7 +1149,7 @@ pub(super) fn drive(
         walk.league = Some(league);
         return;
     }
-    if walk.step_input && walk.started() && status.terrain_pending {
+    if !early_walk && walk.step_input && walk.started() && status.terrain_pending {
         // A debug terrain build can take longer than a step. Release input
         // while it fits the accepted position; don't audit empty/stale frames.
         for key in [
@@ -1165,9 +1179,16 @@ pub(super) fn drive(
         }
     }
     if walk.tick % 32 == 0 {
+        walk.segment_start = walk.times.len();
         walk.segment_position = Some((map.to_owned(), tile));
     }
     let segment = walk.tick / 32;
+    if walk.north_shore && segment == walk.route.len() {
+        assert!(segment < 450, "North Shore walk stalled on {map} at {tile:?}");
+        if let Some(key) = north_shore::next(&runtime.shell).expect("North Shore walking route") {
+            walk.route.push(key);
+        }
+    }
     if segment == walk.route.len() {
         assert!(
             !walk.hold_on_battle || visible_command_menu,
@@ -1192,6 +1213,10 @@ pub(super) fn drive(
         walk.finished = true;
         std::fs::write(walk.path.with_extension("movement.csv"), &walk.trace)
             .expect("write movement trace");
+        if walk.north_shore {
+            assert!(map == "MnGrandMarais" && (tile.x, tile.y) == (4, 9),
+                "North Shore ended at {map} ({}, {})", tile.x, tile.y);
+        }
         // Manual capture time says nothing about the wall-clock frame budget.
         if !walk.mount_preview {
             let mut times = walk.times.clone();
@@ -1313,6 +1338,46 @@ pub(super) fn drive(
             ) && (runtime.start_menu_cursor.is_some() || runtime.save_menu_open)));
     // Reaching the source move owner is enough to stop choosing actions while
     // the native menu finishes rendering; the capture still waits for it.
+    // Continuous movement commits at the tile boundary. Finish the last
+    // half-step before turning, or the next arrow can hit the previous wall.
+    let changed = position_changed(walk.segment_position.as_ref(), map, tile);
+    let motion = runtime.natural_movement.displacement(map, tile);
+    let centered = if early_walk && walk.step_input && changed {
+        let along = match key {
+            KeyCode::ArrowLeft => -motion.x,
+            KeyCode::ArrowRight => motion.x,
+            KeyCode::ArrowUp => motion.y,
+            KeyCode::ArrowDown => -motion.y,
+            _ => 0.,
+        };
+        along >= -0.12 * TILE_SIZE
+    } else {
+        changed
+    };
+    let key = if walk.north_shore {
+        use KeyCode::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp};
+        // A long display frame can advance several fixed ticks. Correct a
+        // straddled footprint before steering into a narrow perpendicular lane.
+        let margin = TILE_SIZE * f32::from(RENDER_TILES_PER_RUNTIME_TILE) * 0.2;
+        let steer = match key {
+            ArrowUp | ArrowDown if motion.x.abs() > margin => {
+                if motion.x > 0. { ArrowLeft } else { ArrowRight }
+            }
+            ArrowLeft | ArrowRight if motion.y.abs() > margin => {
+                if motion.y > 0. { ArrowDown } else { ArrowUp }
+            }
+            _ => key,
+        };
+        for other in [ArrowDown, ArrowUp, ArrowLeft, ArrowRight] {
+            if other != steer { keyboard.release(other); }
+        }
+        if walk.times.len() - walk.segment_start == 60 {
+            eprintln!("North Shore retry {map} {tile:?}, offset {motion:?}, key {key:?}, steering {steer:?}");
+        }
+        steer
+    } else {
+        key
+    };
     if (review_battle_menu && move_menu_is_presented(&runtime, true))
         || ((pulse_pc || review_battle_menu) && walk.tick % 32 >= 8)
         // A repeated A segment must contain actual source button-up frames.
@@ -1322,7 +1387,7 @@ pub(super) fn drive(
         // Release halfway through the final leg to see the coast, then
         // leave the regular settling interval for the last screenshot.
         || (walk.mount_preview && segment + 1 == walk.route.len() && walk.tick % 32 >= 16)
-        || (walk.step_input && position_changed(walk.segment_position.as_ref(), map, tile))
+        || (walk.step_input && centered)
     {
         keyboard.release(key);
     } else {
@@ -1366,7 +1431,7 @@ pub(super) fn drive(
     drop(crystal_voxel_view::loading_trace::span("movement.sample", || serde_json::json!({
         "walk_frame": walk.tick, "map": frame.map_id.as_ref(),
         "grid_origin": frame.grid_origin.to_array(), "core_tile": [tile.x, tile.y],
-        "frame_ms": dt, "terrain_pending": status.terrain_pending,
+        "frame_ms": dt, "terrain_pending": status.terrain_pending, "progressive": status.progressive,
         "terrain_active": status.active, "terrain_builds": status.terrain_builds,
     })));
     if runtime.visible_walk_warp_phase == Some(VisibleWalkWarpPhase::FadeOut) {
@@ -1411,7 +1476,19 @@ pub(super) fn drive(
             }
         }
     }
-    if walk.step_input && walk.tick % 32 == 31 {
+    // At high refresh rates 32 updates can expire before a single fixed-tick
+    // step commits. Never skip the next turn in a measured walking route.
+    if walk.north_shore && centered {
+        walk.tick = segment * 32 + 31;
+    }
+    if early_walk && walk.step_input && walk.tick % 32 == 31
+        && !centered
+        && matches!(key, KeyCode::ArrowLeft | KeyCode::ArrowRight | KeyCode::ArrowUp | KeyCode::ArrowDown)
+        && walk.times.len() - walk.segment_start < if walk.north_shore { 64 } else { 240 }
+    {
+        return;
+    }
+    if walk.step_input && walk.tick % 32 == 31 && (!early_walk || segment % 8 == 0) {
         std::fs::write(walk.path.with_extension("movement.csv"), &walk.trace)
             .expect("write exact route progress");
     }

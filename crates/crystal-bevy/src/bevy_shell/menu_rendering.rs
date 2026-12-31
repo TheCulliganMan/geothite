@@ -4607,10 +4607,18 @@ fn visual_world_map_window(
                 .iter()
                 .any(|kind| environment.eq_ignore_ascii_case(kind))
         });
-    if enabled && !outdoor && cfg!(feature = "voxel-view") {
-        // Preserve the modeled room's context independently of the smaller
-        // classic browser surface, which only needs a scrolling LCD margin.
-        let halo: i16 = if cfg!(feature = "fullscreen-scaling") { 48 } else { 32 };
+    let regional = outdoor && cfg!(not(target_arch = "wasm32")) && map.map_name.starts_with("Mn");
+    if enabled && (!outdoor || regional) && cfg!(feature = "voxel-view") {
+        // Native outdoor detail is built in a compact neighborhood. The host
+        // and renderer each keep a movement reserve inside its 28-cell halo.
+        // Live, doorway and streaming composers must agree on the footprint.
+        let halo: i16 = if regional {
+            28
+        } else if cfg!(feature = "fullscreen-scaling") {
+            48
+        } else {
+            32
+        };
         let native = viewport_origin - IVec2::splat(i32::from(halo));
         return VisualWorldWindow {
             origin: IVec2::new(native.x.div_euclid(4) * 4, native.y.div_euclid(4) * 4),
@@ -6385,6 +6393,8 @@ fn render_playfield(
         // Include both actual surfaces in source resolution. The full-map
         // guide atlas may be smaller than the classic padded LCD on any side.
         let classic_scan=classic_scan_window(IVec2::new(i32::from(start_x),i32::from(start_y)));
+        let native_field = cfg!(not(target_arch = "wasm32")) && visual_world_enabled
+            && map.map_name.starts_with("Mn") && visual_window.size == UVec2::splat(80);
         let source_scan=union_scan_windows(visual_window,classic_scan);
         #[cfg(feature = "voxel-view")]
         let source_window_trace = crystal_voxel_view::loading_trace::span("frame.visual_source_window", || serde_json::json!({
@@ -6398,7 +6408,9 @@ fn render_playfield(
             connected_world_sources::placements(
                 &map.map_name,
                 &snapshot.maps,
-                source_scan,
+                // Match the stream worker. Invisible LCD padding must not
+                // change the contributors as the camera moves.
+                if native_field { visual_window } else { source_scan },
             )
         } else {
             connected_render_map_placements(&map.map_name, &snapshot.maps)
@@ -6802,13 +6814,25 @@ fn render_playfield(
         let mut bridge_viewport_tiles = Vec::new();
         let mut prairie_board_tiles = Vec::new();
         let mut transition_tiles = Vec::new();
-        let building_window = rendered.building_pixels.begin(
+        // Keep the invisible LCD pair between source refreshes. The visible
+        // atlas still advances sparse animation below. Returning to classic
+        // forces a complete composite, even at the same camera position.
+        let keep_hidden_lcd = native_field
+            && visual_world_mode_unchanged && rendered.map_texture.is_some()
+            && rendered.map_priority_texture.is_some()
+            && snapshot.battle.is_none() && runtime_shell.visible_battle_transition.is_none()
+            && runtime_shell.visible_walk_warp_phase.is_none();
+        let building_window = !keep_hidden_lcd && rendered.building_pixels.begin(
             map_visual_key, &render_sources, start_x, start_y, snow,
         );
-        let carrier_water = rendered.building_pixels.carrier_water(
-            &render_sources, &tileset_art, &images, runtime_shell.lcd_animation_frame,
-            || source_art_by_map.get("MnDuluth").map(|(_, classic)| classic.tiles.as_ref()),
-        );
+        let carrier_water = if keep_hidden_lcd {
+            None
+        } else {
+            rendered.building_pixels.carrier_water(
+                &render_sources, &tileset_art, &images, runtime_shell.lcd_animation_frame,
+                || source_art_by_map.get("MnDuluth").map(|(_, classic)| classic.tiles.as_ref()),
+            )
+        };
         let mut railway = glacier_classic::Window::at(&map.map_name, start_x, start_y)
             .or_else(|| glacier_classic::Window::through_gate(&render_sources, start_x, start_y));
         if map.map_name == "MnStPaul"
@@ -6913,15 +6937,13 @@ fn render_playfield(
         let restored_room = room_key.and_then(|key| {
             room_surfaces::restore(&mut rendered, key, &mut images)
         });
-        // Retained outdoor source art stays anchored while the LCD scrolls. Only
-        // scan the classic surface here; it must keep exact source animation/OAM.
-        let (scan_min, scan_max) = if restored_room.is_some() {
+        let (scan_min, scan_max) = if restored_room.is_some() || (keep_hidden_lcd && retain_visual_world) {
             (IVec2::ZERO, IVec2::ZERO)
         } else {
             // Reused visual atlas needs only the complete LCD. A new one is
             // scanned over the union; each destination retains independent
             // membership and ordering even if either origin is negative.
-            let scan=if retain_visual_world { classic_scan } else { source_scan };
+            let scan = if keep_hidden_lcd { visual_window } else if retain_visual_world { classic_scan } else { source_scan };
             let min=scan.origin-visual_window.origin;
             (min,min+scan.size.as_ivec2())
         };
@@ -6931,6 +6953,11 @@ fn render_playfield(
             "scan_min": scan_min.to_array(), "scan_max": scan_max.to_array(),
             "retained": retain_visual_world,
         }));
+        #[cfg(feature = "voxel-view")]
+        let reuse_overlap = native_field && !retain_visual_world
+            && rendered.map_visual_key == Some(map_visual_key)
+            && rendered.visual_world_grid_size == visual_window.size
+            && rendered.visual_tiles.len() == visual_window.size.element_product() as usize;
         for visual_y in scan_min.y as i16..scan_max.y as i16 {
             for visual_x in scan_min.x as i16..scan_max.x as i16 {
                 let x = visual_x - visual_padding_x as i16;
@@ -6938,13 +6965,39 @@ fn render_playfield(
                 let map_x = i32::from(start_x) + i32::from(x);
                 let map_y = i32::from(start_y) + i32::from(y);
                 let point=IVec2::new(map_x,map_y);
-                let inside_scroll_surface=inside_scan_window(classic_scan,point);
+                let inside_scroll_surface = !keep_hidden_lcd && inside_scan_window(classic_scan, point);
                 let inside_visual_surface=inside_scan_window(visual_window,point);
                 if !inside_scroll_surface && !inside_visual_surface {continue;}
                 if inside_scroll_surface {
                     let local=point-classic_scan.origin;
                     debug_assert_eq!(transition_tiles.len(),local.y as usize*classic_scan.size.x as usize+local.x as usize,
                         "classic slot must use the complete padded viewport origin");
+                }
+                // The native field has its own complete atlas. Preserve every
+                // LCD slot but skip hidden expanded-view overlays beyond the
+                // jump margin. A switch to classic invalidates this composite.
+                let hidden = native_field && inside_scroll_surface
+                    && (!(-8..VIEWPORT_TILES_X + 8).contains(&x)
+                        || !(-8..VIEWPORT_TILES_Y + 8).contains(&y));
+                #[cfg(feature = "voxel-view")]
+                let reused = if reuse_overlap && inside_visual_surface {
+                    let old = point - rendered.visual_world_grid_origin;
+                    if old.min_element() >= 0 && old.as_uvec2().cmplt(visual_window.size).all() {
+                        let index = old.y as usize * visual_window.size.x as usize + old.x as usize;
+                        let tile = &rendered.visual_tiles[index];
+                        if tile.animation_frames.is_none() {
+                            visual_world_tile_handles.push(tile.texture.clone());
+                            visual_tiles.push(crystal_render_api::VisualTile {
+                                column: visual_x as u32, row: visual_y as u32, ..tile.clone()
+                            });
+                            true
+                        } else { false }
+                    } else { false }
+                } else { false };
+                #[cfg(not(feature = "voxel-view"))]
+                let reused = false;
+                if reused && !inside_scroll_surface {
+                    continue;
                 }
                 let (source, source_x, source_y) =
                     resolved_render_source_at(&render_sources, map_x, map_y);
@@ -6960,6 +7013,18 @@ fn render_playfield(
                         return;
                     }
                 };
+                if hidden && let Some(art) = source_art {
+                    banks.push(None);
+                    prairie_board_tiles.push(None);
+                    bridge_viewport_tiles.push(None);
+                    transition_tiles.push(art.transition_tiles[source_tile_index as usize].clone());
+                    viewport_tile_handles.push(tile_handle.clone());
+                    priority_viewport_tiles.push(None);
+                    if retain_visual_world || reused || !inside_visual_surface {
+                        continue;
+                    }
+                }
+                let inside_scroll_surface = inside_scroll_surface && !hidden;
                 // Cave shelves have no eaves. Leave the upper floor under boots
                 // and the rock face behind a partner hopping on the lower path.
                 // Keep explicit foreground objects on mixed blocks.
@@ -7099,7 +7164,7 @@ fn render_playfield(
                     viewport_tile_handles.push(tile_handle);
                 }
                 #[cfg(any(test, feature = "voxel-view"))]
-                if collect_visual_tiles && !retain_visual_world && inside_visual_surface {
+                if collect_visual_tiles && !retain_visual_world && inside_visual_surface && !reused {
                     let (visual_source,sx,sy)=if visual_world_enabled {
                         resolved_visual_render_source_at(&render_sources,map_x,map_y)
                     } else {(source,source_x,source_y)};
@@ -7354,7 +7419,7 @@ fn render_playfield(
             && rendered.player_sprite_mode == Some(snapshot.overworld.mode)
             && rendered.player_sprite_facing != Some(snapshot.overworld.facing)
             && !ambient_tile_frame_due;
-        let retained_texture_content = restored_room.is_some()
+        let retained_texture_content = keep_hidden_lcd || restored_room.is_some()
             || (visual_world_mode_unchanged
                 && rendered.map_texture.is_some()
                 && rendered.map_priority_texture.is_some()
@@ -7492,7 +7557,9 @@ fn render_playfield(
         };
         // Once allocated, retain a transparent surface on ordinary maps. This
         // keeps deferred entities/handles coherent without changing native pixels.
-        let bridge_viewport_texture = if rendered.bridge_scene || rendered.map_bridge_texture.is_some() {
+        let bridge_viewport_texture = if keep_hidden_lcd {
+            rendered.map_bridge_texture.clone()
+        } else if rendered.bridge_scene || rendered.map_bridge_texture.is_some() {
             Some(if facing_only_redraw || retained_texture_content {
                 rendered.map_bridge_texture.clone().unwrap_or_else(|| {
                     compose_priority_tile_grid(
@@ -7550,13 +7617,14 @@ fn render_playfield(
             if !visual_world_enabled && rendered.visual_world_texture.is_some() {
                 rendered.visual_world_texture = None;
                 rendered.visual_terrace_datum = None;
+                rendered.pending_terrace = None;
                 rendered.visual_source_regions = Default::default();
                 rendered.visual_jump_ledges = Default::default();
             }
             if visual_world_enabled
                 && !retain_visual_world
                 && !facing_only_redraw
-                && !retained_texture_content
+                && (!retained_texture_content || keep_hidden_lcd)
             {
                 // Fullscreen 2D and 2.5D often request exactly the same grid.
                 // Reuse its complete image instead of composing and uploading a
@@ -7617,7 +7685,7 @@ fn render_playfield(
             {
                 // Full native domains depend on map/connection identity, not on
                 // the camera crop or a live water-animation frame.
-                rendered.visual_terrace_datum = match terrain_ledges::datum(
+                let job = match tileset_art.terrace_cache.resolve(
                     &render_sources,
                     runtime_shell.shell.runtime(),
                     &rendered.visual_jump_ledges,
@@ -7629,6 +7697,9 @@ fn render_playfield(
                         return;
                     }
                 };
+                let ready = job.get().cloned();
+                rendered.pending_terrace = ready.is_none().then_some(job);
+                rendered.visual_terrace_datum = ready.flatten();
             }
             if !retain_visual_world {
                 #[cfg(feature = "voxel-view")]
@@ -7661,7 +7732,7 @@ fn render_playfield(
         rendered.viewport_origin = Some((start_x, start_y));
         rendered.walk_viewport_origin = next_walk_viewport_origin;
         rendered.map_visual_key = Some(map_visual_key);
-        rendered.tile_frame_key = Some(tile_frame_key);
+        rendered.tile_frame_key = (!keep_hidden_lcd).then_some(tile_frame_key);
         let mut visible_tileset_art_keys = vec![tileset_art_key.clone()];
         for connection in &map.attributes.connections {
             if let Some(target_map) = snapshot

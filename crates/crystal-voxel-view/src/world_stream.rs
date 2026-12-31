@@ -34,6 +34,15 @@ pub struct WorldStreamStatus {
     // Preserve the initial anchor through a tiny local walk/turn; release
     // permanently once the trainer actually travels two gameplay cells.
     initial_anchor: Option<Vec2>,
+    // In source coordinates so a connected map change preserves direction.
+    travel_anchor: Option<Vec2>,
+    lead: Vec2,
+}
+
+pub(super) fn compact_field(frame: &VisualWorldFrame) -> bool {
+    cfg!(not(target_arch = "wasm32"))
+        && frame.grid_size == bevy::prelude::UVec2::splat(80)
+        && frame.map_id.starts_with("Mn")
 }
 
 impl WorldStreamStatus {
@@ -44,6 +53,8 @@ impl WorldStreamStatus {
             || frame.tile_size.cmple(Vec2::ZERO).any()
         {
             self.target = None;
+            self.travel_anchor = None;
+            self.lead = Vec2::ZERO;
             return;
         }
         let first_window = self.basis.is_none();
@@ -88,13 +99,34 @@ impl WorldStreamStatus {
             return;
         }
         let global = source + self.origin.as_vec2();
+        let compact = compact_field(frame);
+        if compact {
+            let anchor = self.travel_anchor.get_or_insert(global);
+            let travel = global - *anchor;
+            // Avoid changing speculative targets for every fractional step.
+            // Lead the camera by roughly a second and a half at walking speed.
+            if travel.abs().max_element() > 64. {
+                self.lead = Vec2::ZERO;
+                *anchor = global;
+            } else if travel.abs().max_element() >= 4. {
+                self.lead = if travel.x.abs() > travel.y.abs() {
+                    Vec2::X * travel.x.signum()
+                } else {
+                    Vec2::Y * travel.y.signum()
+                };
+                *anchor = global;
+            }
+        } else {
+            self.travel_anchor = None;
+            self.lead = Vec2::ZERO;
+        }
         // On a fresh outdoor load the snapped window can differ by just a
         // few cells. Building both competes with the first visible frame.
         // Never delay a late off-center window or browser worker recovery.
         if cfg!(not(target_arch = "wasm32"))
             && first_window
             && frame.map_id.starts_with("Mn")
-            && frame.grid_size.min_element() >= 192
+            && (compact || frame.grid_size.min_element() >= 152)
             && offset.abs().max_element() <= WINDOW_STRIDE * 0.5
         {
             self.initial_anchor = Some(global);
@@ -102,7 +134,7 @@ impl WorldStreamStatus {
         if self.initial_anchor.is_some_and(|anchor| {
             // Four 8px source cells are two game steps, well inside the
             // host 16-cell scroll reserve and the terrain overlap guard.
-            // Do not synchronously assemble a 216x216 speculative atlas
+            // Do not synchronously assemble a speculative outdoor atlas
             // on the very first subpixel of a one-step movement. Release
             // immediately if the player begins near the guard instead.
             (global - anchor).abs().max_element() < 4.
@@ -114,6 +146,7 @@ impl WorldStreamStatus {
         self.initial_anchor = None;
         let center =
             (global / WINDOW_STRIDE).floor() * WINDOW_STRIDE + Vec2::splat(WINDOW_STRIDE * 0.5);
+        let center = center + self.lead * (WINDOW_STRIDE * 1.5);
         self.target = Some(WorldStreamTarget {
             map_id: Arc::clone(&frame.map_id),
             tile: ((center - self.origin.as_vec2()) * 0.5).round().as_ivec2(),

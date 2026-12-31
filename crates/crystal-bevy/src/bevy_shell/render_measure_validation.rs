@@ -1,4 +1,4 @@
-//! A single validated GPU readback before opt-in 3D timing, never during it.
+//! Validate detailed GPU output before timing and optionally probe the first playable field.
 use super::*;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 use std::sync::{
@@ -202,7 +202,35 @@ fn selected_screenshot(
     }
 }
 
+pub(super) fn progressive_measurement() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var("CRYSTAL_MEASURE_PROGRESSIVE").as_deref() == Ok("1"))
+}
+
+// Clear-only frames and a sky gradient can both arrive during async shader
+// compilation. Sample across rows before accepting an outdoor field.
+fn field_visible(image: &Image) -> bool {
+    let mut colors = std::collections::HashSet::new();
+    let pixels = image.data.as_deref().unwrap_or_default();
+    let stride = (pixels.len() / 65536).clamp(1, 257);
+    pixels.chunks_exact(4).step_by(stride | 1).any(|pixel| {
+        colors.insert(pixel);
+        colors.len() >= 512
+    })
+}
+
+fn save_readback(image: Image, path: &Path) -> Result<(), String> {
+    let image = image
+        .try_into_dynamic()
+        .map_err(|error| format!("decode GPU readback: {error}"))?;
+    image
+        .to_rgb8()
+        .save(path)
+        .map_err(|error| error.to_string())
+}
+
 fn validate(
+    mut first_surface: Local<Option<Arc<std::sync::atomic::AtomicBool>>>,
     mut validation: ResMut<TimingValidation>,
     status: Res<crystal_voxel_view::VoxelViewStatus>,
     battle: Option<Res<crystal_voxel_view::BattleViewStatus>>,
@@ -219,11 +247,44 @@ fn validate(
         exit.write(AppExit::error());
         return;
     }
+    // Probe before the usual detailed warmup. Async shader compilation can
+    // produce a clear-only readback, so retry until the GPU returns content.
+    if progressive_measurement() && status.active && !status.scene_held {
+        let requested = first_surface.get_or_insert_with(Arc::default);
+        if !requested.load(Ordering::Relaxed)
+            && let Some(target) =
+                selected_screenshot(&validation, windows.single().ok().map(|w| w.0))
+        {
+            requested.store(true, Ordering::Relaxed);
+            let pending = requested.clone();
+            let path = validation.path.with_file_name("first-surface.png");
+            let progressive = status.progressive;
+            commands
+                .spawn(target)
+                .observe(move |event: On<ScreenshotCaptured>| {
+                    if !field_visible(&event.image) {
+                        pending.store(false, Ordering::Relaxed);
+                        return;
+                    }
+                    drop(crystal_voxel_view::loading_trace::span(
+                        "startup.first_surface",
+                        || serde_json::json!({ "progressive": progressive }),
+                    ));
+                    let image = event.image.clone();
+                    let output = path.clone();
+                    bevy::tasks::IoTaskPool::get()
+                        .spawn(async move {
+                            if let Err(error) = save_readback(image, &output) {
+                                eprintln!("First surface capture failed: {error}");
+                            }
+                        })
+                        .detach();
+                });
+        }
+    }
     let completed = validation.completion.lock().unwrap().take();
     if let Some(result) = completed {
-        match result.and_then(|()| {
-            validate_render_test_screenshot(&validation.path).map_err(|error| error.to_string())
-        }) {
+        match result {
             Ok(()) => {
                 validation.accepted = true;
                 validation.drain_frames = 0;
@@ -276,18 +337,21 @@ fn validate(
     commands
         .spawn(screenshot)
         .observe(move |event: On<ScreenshotCaptured>| {
-            let result = event
-                .image
-                .clone()
-                .try_into_dynamic()
-                .map_err(|error| format!("decode GPU readback: {error}"))
-                .and_then(|image| {
-                    image
-                        .to_rgb8()
-                        .save(&path)
-                        .map_err(|error| error.to_string())
-                });
-            *completion.lock().unwrap() = Some(result);
+            if progressive_measurement() && !field_visible(&event.image) {
+                *completion.lock().unwrap() = Some(Err("sky-only or empty field".into()));
+                return;
+            }
+            let image = event.image.clone();
+            let completion = completion.clone();
+            let path = path.clone();
+            bevy::tasks::IoTaskPool::get()
+                .spawn(async move {
+                    let result = save_readback(image, &path).and_then(|()| {
+                        validate_render_test_screenshot(&path).map_err(|error| error.to_string())
+                    });
+                    *completion.lock().unwrap() = Some(result);
+                })
+                .detach();
         });
     validation.requested = true;
 }
