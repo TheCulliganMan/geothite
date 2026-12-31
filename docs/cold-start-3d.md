@@ -973,6 +973,19 @@ missed the 25 ms target. The 807 map modules were the last dependency,
 finishing at 49 to 57 ms before the map snapshot pass. The installed
 size grew from 114,177,700 to 120,155,876 bytes.
 
+#### Connected boundary requests
+
+When an entry connection is already being prepared, the first committed
+step requests the following strip. Long running predictions divide the
+lead between axes on a diagonal. Connections in front take priority over
+the one just crossed throughout the existing 24-tile approach.
+
+With GEO3D004, walking and reversals again recorded zero fallbacks.
+Running had four returns lasting 3.12, 0.45, 0.46 and 0.74 seconds.
+This is more returns than the preceding run, though less time in
+temporary terrain. MnR11C00R02 became current at 6.43 seconds but the
+grade worker only started at 7.95 seconds. Its actual work took 10.91 ms.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.

@@ -164,15 +164,25 @@ impl WorldStreamStatus {
                 || travel.dot(self.lead) < -4.
             {
                 let continuing = travel.dot(self.lead) > 0.;
+                let first = self.lead == Vec2::ZERO;
                 self.lead = (travel / travel.abs().max_element()).round();
                 // Change the deadline only on a movement sample. Per-frame
                 // jitter must not keep cancelling an in-flight preparation.
                 // A turn needs a nearby bridge first. Once speed confirms
                 // sustained running, request the next two strides early.
                 // Keep the perpendicular axis centered on the same grid.
-                let limit = if continuing && self.speed > 19. { 36. } else { 20. };
                 let latency = self.preparation_seconds.unwrap_or(1.25);
-                self.lookahead = (self.speed * latency + 6.).clamp(WINDOW_STRIDE, limit);
+                self.lookahead = if first && self.target.is_some() {
+                    // The nearest connected strip is already in flight.
+                    // Use the first step to start its successor.
+                    WINDOW_STRIDE * 2.
+                } else if continuing && self.speed > 19. {
+                    // Avoid snapping a brief sideways detour two strips
+                    // off course. Divide the lead across both axes.
+                    (self.speed * latency + 6.).clamp(24., 36.) / self.lead.abs().element_sum()
+                } else {
+                    (self.speed * latency + 6.).clamp(WINDOW_STRIDE, 20.)
+                };
                 *anchor = global;
             }
         } else {

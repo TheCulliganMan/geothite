@@ -178,7 +178,7 @@ fn connection_destination<'a>(
             if forward_only && (!ahead || distance > 16) {
                 return None;
             }
-            let priority = current.map_name.starts_with("Mn") && ahead && distance <= 16;
+            let priority = current.map_name.starts_with("Mn") && ahead && distance <= 24;
             Some((!priority, distance, target, TilePosition::new(ax as i16, ay as i16)))
         })
         .min_by_key(|(ordinary, distance, _, _)| (*ordinary, *distance))
