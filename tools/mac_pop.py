@@ -11,7 +11,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 
 from mac_layers import build
 
@@ -145,24 +144,37 @@ def public_check(new, version):
     web = new / "image/web"
     pkg = web / "downloads" / PKG
     link = f"downloads/{PKG}?v={version}"
-    for attempt in range(4):
+    curl = ["curl", "-fsS", "--connect-timeout", "8", "--max-time", "45"]
+    for attempt in range(3):
         try:
-            with urllib.request.urlopen(PUBLIC, timeout=10) as response:
-                require(link.encode() in response.read(), "Wrong public installer link")
+            home = subprocess.check_output([*curl, PUBLIC])
+            require(link.encode() in home, "Wrong public installer link")
             manifest = "downloads/updates/macos.signed"
-            with urllib.request.urlopen(PUBLIC + manifest, timeout=10) as response:
-                require(response.read() == (web / manifest).read_bytes(), "Wrong public signature")
-            request = urllib.request.Request(PUBLIC + link, headers={"Range": "bytes=0-65535"})
-            with urllib.request.urlopen(request, timeout=12) as response, pkg.open("rb") as local:
+            signed = subprocess.check_output([*curl, PUBLIC + manifest])
+            require(signed == (web / manifest).read_bytes(), "Wrong public signature")
+            response = subprocess.check_output(
+                [
+                    *curl,
+                    "--range",
+                    "0-65535",
+                    "--max-filesize",
+                    "65536",
+                    "--dump-header",
+                    "-",
+                    PUBLIC + link,
+                ]
+            )
+            headers = response[:-65536].decode("iso-8859-1").lower().splitlines()
+            with pkg.open("rb") as local:
                 require(
-                    response.status == 206
-                    and response.headers["Content-Range"] == f"bytes 0-65535/{pkg.stat().st_size}"
-                    and response.read(65536) == local.read(65536),
+                    any(line.startswith("http/") and line.split()[1:2] == ["206"] for line in headers)
+                    and f"content-range: bytes 0-65535/{pkg.stat().st_size}" in headers
+                    and response[-65536:] == local.read(65536),
                     "Wrong public installer range",
                 )
             return
-        except (OSError, ValueError):
-            if attempt == 3:
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            if attempt == 2:
                 raise
             time.sleep(3)
 
