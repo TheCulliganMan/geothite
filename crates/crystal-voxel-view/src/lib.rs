@@ -229,6 +229,8 @@ mod source_color;
 mod terrain_animation;
 mod terrain_batches;
 mod terrain_chunks;
+#[cfg(not(target_arch = "wasm32"))]
+mod terrain_budget;
 mod terrain_disposal;
 mod terrain_publication;
 mod terrain_tracking;

@@ -11,9 +11,9 @@ use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-// Scheduling allowance per preload lane and frame, not a memory/residency cap.
+// Shared by all native terrain queues, reset once per app frame.
 // A single larger spatial batch still progresses without being split or lost.
-const BYTES_PER_FRAME: usize = 4 * 1024 * 1024;
+pub(super) const BYTES_PER_FRAME: usize = 4 * 1024 * 1024;
 const GPU_BUFFER_PAGE_BYTES: u64 = 8 * 1024 * 1024;
 
 #[derive(Clone, Component, ExtractComponent)]
@@ -35,6 +35,8 @@ impl Receipt {
 pub(super) struct Pending {
     require_gpu: bool,
     pool: crate::terrain_chunks::Pool,
+    #[cfg(not(target_arch = "wasm32"))]
+    budget: Option<crate::terrain_budget::Budget>,
     keys: std::collections::HashMap<AssetId<Mesh>, crate::terrain_chunks::Key>,
     reused: Vec<AssetId<Mesh>>,
     meshes: VecDeque<(Handle<Mesh>, Mesh)>,
@@ -45,6 +47,10 @@ impl Pending {
     pub(super) fn share(&mut self, source: &Self) {
         self.require_gpu = source.require_gpu;
         self.pool = source.pool.clone();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.budget = source.budget.clone();
+        }
     }
 
     pub(super) fn fork(&self) -> Self {
@@ -133,12 +139,22 @@ impl Pending {
             if bytes > 0 && bytes + size > BYTES_PER_FRAME {
                 break;
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            if self.budget.as_ref().is_some_and(|budget| !budget.admit(size)) {
+                break;
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            let start = std::time::Instant::now();
             let (handle, mesh) = self.meshes.pop_front().expect("front mesh is present");
             assets
                 .insert(handle.id(), mesh)
                 .expect("reserved upload handle remains live");
             if let Some(key) = self.keys.remove(&handle.id()) {
                 self.pool.insert(key, handle, size);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(budget) = &self.budget {
+                budget.charge(start);
             }
             bytes += size;
             largest_batch_bytes = largest_batch_bytes.max(size);
@@ -166,6 +182,11 @@ pub(super) fn register(app: &mut App) {
     crate::gpu_retirement::register(app);
     if app.get_sub_app(RenderApp).is_none() {
         return;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let budget = crate::terrain_budget::Budget::install(app);
+        app.world_mut().resource_mut::<crate::TerrainRevisionCache>().uploads.budget = Some(budget);
     }
     app.world_mut()
         .resource_mut::<crate::TerrainRevisionCache>()

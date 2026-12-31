@@ -648,6 +648,32 @@ The later validation images showed the modeled player, buildings and forest.
 | Reused / new chunk draws | | 108 / 3257 | 53 / 3111 |
 | Returns to temporary terrain | 1 | 0 | 1 |
 
+#### Shared native terrain admission
+
+Foreground publication, the connecting bridge, forward coverage and door
+queues share one frame allowance in that order. The render graph attaches
+nonblocking completion callbacks after submission. The limit is three
+outstanding tracked submissions. CPU admission checks a 450 microsecond
+allowance between meshes. The 4 MiB target has an exception for indivisible
+meshes. **Both walks exceeded it on 15 frames**, peaking at 5,443,496 bytes.
+The repeat recorded up to 97 microseconds in the admission loop and two
+outstanding submissions at sampling time. This excludes scene setup, trees,
+texture transfers and deferred render work.
+
+| Measurement | Chunk repeat | Shared fresh | Shared repeat |
+|---|---:|---:|---:|
+| Launch to PNG creation (ms) | 1781 | 10218 | 1561 |
+| Trace to detailed state (ms) | 3409 | 3393 | 3252 |
+| Pack open + runtime (ms) | 3 + 278 | 3 + 251 | 3 + 240 |
+| Detailed median / p95 / p99 (ms) | 11.05 / 19.21 / 27.43 | 10.86 / 18.95 / 26.11 | 11.11 / 18.77 / 25.61 |
+| Worst crossing (ms) | 47.61 | 37.10 | 34.47 |
+| Staged mesh bytes (GB) | 2.762 | 2.790 | 2.903 |
+| Peak mesh slabs (MB) | 612 | 596 | 587 |
+| Returns to temporary terrain | 1 | 0 | 0 |
+
+Repeat staging volume and median frame time rose. Both runs retained detail
+after the initial temporary surface. The crossing and frame budgets remain open.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.
