@@ -40,6 +40,8 @@ struct SkyMaterial {
     sun: Vec4,
     #[uniform(0)]
     parameters: Vec4,
+    #[uniform(0)]
+    skyline: Vec4,
 }
 impl Material for SkyMaterial {
     // The dome paints the background without writing depth. It cannot supply
@@ -255,6 +257,7 @@ fn material(second: u32, reduced_motion: bool) -> SkyMaterial {
     let cycle = DayCycle::at_seconds(second);
     SkyMaterial {
         center: Vec4::ZERO,
+        skyline: Vec4::ZERO,
         zenith: linear(palette.zenith),
         horizon: cycle.horizon.to_linear().to_vec4(),
         cloud: linear(palette.cloud),

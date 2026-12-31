@@ -22,6 +22,8 @@ mod mankato_pond_source;
 mod plunge_basin;
 #[path = "quays.rs"]
 mod quays;
+#[path = "promenade.rs"]
+mod promenade;
 #[path = "shoreline.rs"]
 mod shoreline;
 #[path = "agate_beds.rs"]
@@ -1350,6 +1352,7 @@ pub(in crate::mesh) fn finish(
     crate::mesh::terrace_regions::shore_rounding::light(&mut mesh.solid, frame, grid);
     let mut shoreline = coves::append(mesh, frame, cells, shapes, grid);
     quays::append(mesh, frame, cells, shapes, grid);
+    promenade::append(mesh, frame, cells, shapes, grid);
     high_falls::append(mesh, frame, cells, shapes, grid);
     agate_beds::append(mesh, frame, cells, shapes, grid);
     crate::mesh::north_shore_life::append(mesh, frame, cells, shapes, grid);

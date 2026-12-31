@@ -184,7 +184,7 @@ fn sample_lake(
 }
 
 // Source-space centres and uniform sizes in movement squares. The approach
-// piers leave a channel for the tender. The ore carrier runs north along the
+// piers leave the channel open. The ore carrier runs north along the
 // outer breakwater so the whole bow clears the eastern playable edge.
 #[derive(Clone, Copy)]
 struct Landmark {
@@ -197,15 +197,7 @@ struct Landmark {
 
 impl Landmark {
     fn append(self, surface: &mut SurfaceMeshData, base: [f32; 3], scale: [f32; 3]) -> bool {
-        // Sample the wind direction once at the mooring in movement squares.
-        // A cropped terrain rebuild changes the local base, never this phase.
-        // Only these two hulls are entirely pigment, including the rigging.
-        let phase = if matches!(self.key, "skiff" | "sailboat") {
-            1. + (self.x * 0.58 - self.z * 0.46).rem_euclid(std::f32::consts::TAU)
-        } else {
-            0.
-        };
-        atlas_art::append_with_phase(surface, self.key, base, scale, self.yaw, phase)
+        atlas_art::append(surface, self.key, base, scale, self.yaw)
     }
 }
 
@@ -223,10 +215,7 @@ const fn berth(key: &'static str, x: f32, z: f32, size: f32, yaw: f32) -> Landma
 // Leave the centre of the channel open below the keeper's porch. Creature
 // sightings belong to the regional roster, never the static scenery.
 const GRAND_MARAIS: &[Landmark] = &[
-    berth("sailboat", 7.4, 40.7, 1.26, 0.4),
-    berth("cutter", 24.4, 40.84, 0.93, 1.57),
     berth("pier", 26.35, 40.71, 1., 0.),
-    berth("skiff", 28.07, 40.62, 1.09, -1.39),
     berth("boulders", 25.74, 43.08, 1.11, 0.16),
     berth("boulders", 27.21, 43.25, 1.47, -0.21),
     berth("boulders", 28.95, 43.02, 1.42, 0.39),
@@ -234,14 +223,11 @@ const GRAND_MARAIS: &[Landmark] = &[
     berth("boulders", 31.57, 41.69, 0.94, 0.28),
     berth("boulders", 32.43, 41.27, 0.58, 0.5),
     // A second small landing along the east-facing boardwalk.
-    berth("sailboat", 42.15, 19.56, 1.09, -0.29),
     berth("pier", 42.58, 21.76, 0.97, std::f32::consts::FRAC_PI_2),
-    berth("skiff", 42.42, 23.27, 0.99, 0.14),
     berth("boulders", 44.98, 21.58, 1.29, 1.14),
     berth("boulders", 45.19, 23.1, 1.25, 1.31),
     berth("boulders", 44.88, 24.82, 1.06, 1.58),
     berth("boulders", 44.26, 25.94, 0.79, 0.86),
-    berth("sailboat", 42.35, 32.47, 1.26, 1.21),
 ];
 
 const BRIDGE: Landmark = berth("liftBridge", 119., 98., 1.03, 0.);
@@ -255,39 +241,11 @@ const HARBOR: &[Landmark] = &[
         yaw: 2.5,
     },
     Landmark {
-        key: "cutter",
-        x: 120.5,
-        z: 94.3,
-        size: 0.82,
-        yaw: 1.18,
-    },
-    Landmark {
         key: "laker",
         x: 131.,
         z: 87.5,
         size: 1.45,
         yaw: 1.36,
-    },
-    Landmark {
-        key: "sailboat",
-        x: 130.8,
-        z: 39.4,
-        size: 1.28,
-        yaw: 1.03,
-    },
-    Landmark {
-        key: "cutter",
-        x: 18.,
-        z: 94.2,
-        size: 1.08,
-        yaw: -0.24,
-    },
-    Landmark {
-        key: "sailboat",
-        x: 95.,
-        z: 94.5,
-        size: 1.12,
-        yaw: -0.45,
     },
 ];
 
@@ -643,40 +601,10 @@ mod tests {
     }
 
     #[test]
-    fn superior_heave_is_rigid_and_stays_inside_the_waterline() {
-        let mut phases = Vec::new();
-        for site in landmarks().chain(GRAND_MARAIS.iter().copied()) {
-            let mut fixed = SurfaceMeshData::default();
-            let mut placed = SurfaceMeshData::default();
-            let scale = [16. * site.size; 3];
-            assert!(atlas_art::append(
-                &mut fixed, site.key, [0.; 3], scale, site.yaw
-            ));
-            assert!(site.append(&mut placed, [0.; 3], scale));
-            if !matches!(site.key, "skiff" | "sailboat") {
-                assert_eq!(fixed, placed, "{} must stay fixed", site.key);
-                continue;
-            }
-            let phase = placed.uvs[0][1];
-            assert!(phase > 0. && !phases.contains(&phase));
-            phases.push(phase);
-            for uv in &mut fixed.uvs {
-                assert_eq!(*uv, crate::scenery_finish::ATLAS_PAINT_UV);
-                uv[1] = phase;
-            }
-            assert_eq!(placed, fixed, "{} changed beyond its phase", site.key);
-            let mut cropped = SurfaceMeshData::default();
-            assert!(site.append(&mut cropped, [24., -2., 48.], scale));
-            assert_eq!(placed.uvs, cropped.uvs);
-            // The two wave amplitudes in grass_vertex.wesl are fractions of
-            // an 8px tile. Neither extreme crosses a ring of the painted hull.
-            let travel = (0.036 + 0.011) * 8.;
-            let points = &placed.positions;
-            assert!(points.iter().any(|p| p[1] < -travel));
-            assert!(points.iter().any(|p| p[1] > travel));
-            assert!(points.iter().all(|p| p[1].abs() > travel), "{}", site.key);
-        }
-        assert_eq!(phases.len(), 7);
+    fn harbor_keeps_the_ore_carrier_and_leaves_small_channels_clear() {
+        let sites: Vec<_> = landmarks().chain(GRAND_MARAIS.iter().copied()).collect();
+        assert_eq!(sites.iter().filter(|site| site.key == "laker").count(), 1);
+        assert!(!sites.into_iter().any(|site| matches!(site.key, "skiff" | "sailboat" | "cutter")));
     }
 
     #[test]
@@ -692,9 +620,6 @@ mod tests {
                         | "lighthouse"
                         | "pier"
                         | "boulders"
-                        | "cutter"
-                        | "sailboat"
-                        | "skiff"
                         | "laker"
                         | "buoy"
                 ),
