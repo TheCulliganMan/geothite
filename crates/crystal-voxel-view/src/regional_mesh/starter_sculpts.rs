@@ -1340,7 +1340,7 @@ mod tests {
         // Frozen independent opposing-ring measurements of a1f84ff7
         // compact runtime JSON, SHA256
         // 561d773e6e456e613097a9c587900212437eaa580becb1960d1e919f6b012cc9.
-        // Design target: 25–35% less normal depth at exposed midspan,
+        // Design target: 25-35% less normal depth at exposed midspan,
         // rooted ends and vertical flow/crest exact. Allow 5 percentage
         // points around target for the curved physical cross-section;
         // inner bearing r17 retains extra depth for the actual left arm.
