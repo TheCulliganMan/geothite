@@ -580,7 +580,7 @@ Use a new output path on every import. The external source is read only.
 In PowerShell run the following from the checkout.
 
 ```powershell
-cargo build --locked --release -p crystal-runtime -p crystal-bevy --features performance-audit --example compile_native --example new_bark_3d
+cargo build --locked --release -p crystal-bevy --features performance-audit --example compile_native --example new_bark_3d
 $env:GEOTHITE_NATIVE_ROOT = (target/release/examples/compile_native.exe content-packs/minnesota-headwaters-v01.crystalpack target/fixture.geo3d | Select-Object -Last 1)
 if ($LASTEXITCODE -ne 0) { throw 'Native import failed' }
 py tools/north-shore.py target/release/examples/new_bark_3d.exe target/fixture.geo3d target/installed
@@ -596,6 +596,13 @@ continues to perform full verification and patching. Installed content is
 a snapshot. Import again after changing the source or materialization rules.
 
 The compiler runs the existing runtime patches and audio preparation.
+For Minnesota outdoor maps it applies the same connected placement and ledge
+selection as the client. Each compressed field contains corner levels,
+water barriers, walkable mineral coordinates and the inland water plane.
+Import round-trips every field against the solver. The installed reader
+uses the same placement key as the live terrace cache. A changed block,
+ledge or connected placement misses the field and invokes the ordinary
+solver on a worker.
 Presentation files are independently addressable. Current gameplay APIs
 still require every map, global scripts, audio programs and catalog at
 runtime construction. Report directory opening and runtime construction
@@ -674,6 +681,44 @@ texture transfers and deferred render work.
 Repeat staging volume and median frame time rose. Both runs retained detail
 after the initial temporary surface. The crossing and frame budgets remain open.
 
+#### Installed grades, travel prediction and native visibility
+
+The compiler generated 109 fields for this pack, growing the installation
+from 79,021,272 to 135,390,800 bytes. Every North Shore grade request used
+its installed field. The sum of nine worker intervals went from 7,382 ms
+on the installed repeat before grade compilation to 94 ms. These jobs
+overlap other work. Lookahead now samples preparation latency and velocity.
+
+| Measurement | Shared repeat | Grade fresh | Grade repeat | Camera culling |
+|---|---:|---:|---:|---:|
+| Launch to PNG creation (ms) | 1561 | 10441 | 1659 | 1566 |
+| Trace to detailed state (ms) | 3252 | 2125 | 2071 | 1976 |
+| Pack open + runtime (ms) | 3 + 240 | 3 + 255 | 3 + 255 | 3 + 233 |
+| Detailed median / p95 / p99 (ms) | 11.11 / 18.77 / 25.61 | 10.75 / 18.13 / 26.51 | 10.59 / 18.04 / 26.36 | 11.25 / 20.18 / 29.54 |
+| Worst crossing (ms) | 34.47 | 43.01 | 38.14 | 31.72 |
+| Staged mesh bytes (GB) | 2.903 | 2.862 | 2.987 | 2.933 |
+| Peak mesh slabs (MB) | 587 | 621 | 621 | 621 |
+| Sampled peak process working set (GB) | | 2.925 | 2.419 | 2.456 |
+| Returns to temporary terrain | 0 | 3 | 3 | 3 |
+
+**All three walks regressed to three fallbacks.** The repeat accepted a tile
+change at 1,511 ms after trace start. The validation readback after model
+and terrain warmup arrived at 12,049 ms. This late probe does not timestamp
+the first possible detailed frame. The first PNG still shows temporary art.
+The fresh process spent 8,802 ms before tracing compared with 15 ms on repeat.
+
+Append `--camera-culling` to enable depth and camera occlusion testing.
+The runner requires a trace marker from the actual camera. An earlier run
+that only requested camera culling was excluded because the map gate and
+depth setting prevented activation. The confirmed run regressed frame
+percentiles. This mode remains opt-in.
+
+Append `--running` to hold the run button or `--reverse` to cross north
+from Duluth and return three times. Running recorded 10.28 / 22.51 / 31.75 ms,
+a worst crossing of 32.07 ms and eight fallbacks. The reversal fixture
+returned to Duluth (64, 8) with 7.06 / 12.76 / 22.59 ms, a worst crossing
+of 32.09 ms and zero fallbacks. It reused 369 draws and queued 301 new ones.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.
@@ -694,7 +739,10 @@ Keep the time to full detail separate from time to the first playable view.
 The native Minnesota outdoor window spans 80 x 80 source tiles. The host
 reuses its snapped origin until the camera moves 8 source tiles. The
 renderer may retain another 20 tiles of compatible geometry. During travel
-the stream worker targets 16 source tiles ahead. The stream tracks movement over six steps to avoid
+the stream worker starts with a 16-cell lead. It samples travel over 200 ms
+intervals and smooths observed preparation latency. At each new direction
+sample the product of speed and latency plus a four-cell reserve sets the
+lead, clamped to 12 through 20 cells within the coverage margin. The stream tracks movement over six steps to avoid
 retargeting for a single sidestep. Prepared destination tiles can supply
 static art when the ordered map placements, blocks, art keys, time and
 seasonal overrides still match. Only the 3D atlas is
@@ -792,12 +840,9 @@ The exporter checks the complete standard script catalog. During play,
 map callbacks look up individual scripts and skip assembling numeric
 constants for unconditional branches, returns and literal boolean tests.
 
-A future installed format could move full content verification to import
-and update. It would need to bind an immutable installation to the original
-save digest, pack schema and compatible engine version, then expose
-independently readable sections. Changed external packs would go through
-import again. A timestamp or a flag beside a writable pack cannot establish
-that the game is reading the bytes that were verified.
+The native installation path above performs full verification during import.
+Its independently supplied directory digest binds each extent to its content.
+Keep loose packs on the verification path.
 
 #### PC baseline before overlapping asset encoding and terrain preparation changes
 

@@ -34,7 +34,7 @@ impl Receipt {
 #[derive(Default)]
 pub(super) struct Pending {
     require_gpu: bool,
-    pool: crate::terrain_chunks::Pool,
+    pub(super) pool: crate::terrain_chunks::Pool,
     #[cfg(not(target_arch = "wasm32"))]
     budget: Option<crate::terrain_budget::Budget>,
     keys: std::collections::HashMap<AssetId<Mesh>, crate::terrain_chunks::Key>,

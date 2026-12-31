@@ -37,6 +37,10 @@ pub struct WorldStreamStatus {
     // In source coordinates so a connected map change preserves direction.
     travel_anchor: Option<Vec2>,
     lead: Vec2,
+    motion_sample: Option<(Vec2, bevy::platform::time::Instant)>,
+    speed: f32,
+    preparation_seconds: Option<f32>,
+    lookahead: f32,
 }
 
 pub(super) fn compact_field(frame: &VisualWorldFrame) -> bool {
@@ -55,6 +59,8 @@ impl WorldStreamStatus {
             self.target = None;
             self.travel_anchor = None;
             self.lead = Vec2::ZERO;
+            self.motion_sample = None;
+            self.speed = 0.;
             return;
         }
         let first_window = self.basis.is_none();
@@ -101,6 +107,17 @@ impl WorldStreamStatus {
         let global = source + self.origin.as_vec2();
         let compact = compact_field(frame);
         if compact {
+            let now = bevy::platform::time::Instant::now();
+            let (last, time) = *self.motion_sample.get_or_insert((global, now));
+            let elapsed = now.duration_since(time).as_secs_f32();
+            if elapsed >= 0.2 {
+                let distance = (global - last).length();
+                if elapsed < 1. && distance > 0. && distance < 32. {
+                    let speed = distance / elapsed;
+                    self.speed = if self.speed == 0. { speed } else { self.speed * 0.75 + speed * 0.25 };
+                }
+                self.motion_sample = Some((global, now));
+            }
             let anchor = self.travel_anchor.get_or_insert(global);
             let travel = global - *anchor;
             // Establish initial direction quickly, then follow displacement
@@ -114,6 +131,12 @@ impl WorldStreamStatus {
                 || travel.dot(self.lead) < -4.
             {
                 self.lead = (travel / travel.abs().max_element()).round();
+                // Change the deadline only on a movement sample. Per-frame
+                // jitter must not keep cancelling an in-flight preparation.
+                self.lookahead = self.preparation_seconds.filter(|_| self.speed > 0.)
+                    .map_or(WINDOW_STRIDE, |latency| {
+                        (self.speed * latency + 4.).clamp(12., 20.)
+                    });
                 *anchor = global;
             }
         } else {
@@ -144,9 +167,9 @@ impl WorldStreamStatus {
             return;
         }
         self.initial_anchor = None;
+        let predicted = global + self.lead * self.lookahead;
         let center =
-            (global / WINDOW_STRIDE).floor() * WINDOW_STRIDE + Vec2::splat(WINDOW_STRIDE * 0.5);
-        let center = center + self.lead * WINDOW_STRIDE;
+            (predicted / WINDOW_STRIDE).floor() * WINDOW_STRIDE + Vec2::splat(WINDOW_STRIDE * 0.5);
         self.target = Some(WorldStreamTarget {
             map_id: Arc::clone(&frame.map_id),
             tile: ((center - self.origin.as_vec2()) * 0.5).round().as_ivec2(),
@@ -179,6 +202,9 @@ pub(super) fn update_interest(
                     "window_promotions": stream.promotions,
                 })
             });
+        }
+        if compact_field(&frame) {
+            stream.preparation_seconds = resident.uploads.pool.preparation_seconds();
         }
         stream.update(&frame);
     } else {

@@ -35,12 +35,24 @@ struct Cache {
     items: HashMap<Key, Entry>,
     bytes: usize,
     generation: u64,
+    preparation_seconds: Option<f32>,
 }
 
 #[derive(Clone, Default)]
 pub(super) struct Pool(Arc<Mutex<Cache>>);
 
 impl Pool {
+    pub(super) fn preparation_seconds(&self) -> Option<f32> {
+        self.0.lock().expect("terrain pool lock").preparation_seconds
+    }
+
+    pub(super) fn record_preparation(&self, seconds: f32) {
+        let mut cache = self.0.lock().expect("terrain pool lock");
+        let observed = seconds.clamp(0.05, 3.);
+        let previous = cache.preparation_seconds.unwrap_or(observed);
+        cache.preparation_seconds = Some(previous * 0.75 + observed * 0.25);
+    }
+
     pub(super) fn find(&self, key: &Key) -> Option<Handle<Mesh>> {
         let mut cache = self.0.lock().expect("terrain pool lock");
         cache.generation += 1;

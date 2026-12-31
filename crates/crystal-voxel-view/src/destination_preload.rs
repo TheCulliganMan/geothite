@@ -38,6 +38,7 @@ pub(super) struct PreparedDestination {
     cache: TerrainRevisionCache,
     builds: TerrainBuildQueue,
     ready_frames: u8,
+    requested_at: Option<bevy::platform::time::Instant>,
     source_frame: Option<Arc<VisualWorldFrame>>,
     source_compatibility: Option<(TerrainCacheKey, AssetId<Image>, bool)>,
     live_compatibility: Option<(TerrainCacheKey, AssetId<Image>, bool)>,
@@ -604,6 +605,7 @@ pub(super) fn prepare(
             cache,
             builds,
             ready_frames,
+            requested_at,
             settled_key,
             missing_ground,
             source_frame,
@@ -711,6 +713,8 @@ pub(super) fn prepare(
             &mut entities,
         );
         if builds.started != previous_started {
+            *requested_at = (streaming && world_stream::compact_field(frame))
+                .then(bevy::platform::time::Instant::now);
             *source_frame = Some(Arc::new(frame.clone()));
             *source_compatibility = None;
             *live_compatibility = None;
@@ -722,6 +726,13 @@ pub(super) fn prepare(
         }
         match terrain_state {
             Ok(TerrainSyncState::Ready) => {
+                if let Some(start) = requested_at.take() {
+                    let seconds = start.elapsed().as_secs_f32();
+                    cache.uploads.pool.record_preparation(seconds);
+                    drop(loading_trace::span("world.preparation_latency", || {
+                        serde_json::json!({"seconds":seconds, "map":frame.map_id.as_ref()})
+                    }));
+                }
                 if grove_stream::warm_window(cache, &mut commands, &mut meshes, &mut materials) {
                     *ready_frames = 0;
                 } else {
