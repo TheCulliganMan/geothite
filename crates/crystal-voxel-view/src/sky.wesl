@@ -145,8 +145,15 @@ fn cloud_volume(p: vec2<f32>, light: vec2<f32>, overcast: f32,
     return vec4<f32>(body+silver,opacity);
 }
 
+// Keep the open prairie, city profiles and Superior sightlines clear.
+// The inland river valleys have low relief but a substantial tree canopy.
+fn woodland_weight() -> f32 {
+    let city = dot(sky.skyline, vec4<f32>(1.0));
+    return (1.0 - city) * (1.0 - sky.cloud.w) * (1.0 - sky.center.z)
+        * smoothstep(0.12, 0.24, sky.center.w);
+}
+
 fn northstar(ray: vec3<f32>) -> vec3<f32> {
-    // Continue the low, wind-driven cloud bank down to the distant lake.
     // Keep the light, aurora and star field in their actual sky directions.
     let h = ray.y + sky.parameters.w * (1.0 - smoothstep(0.0, 0.55, ray.y));
     let horizon = sky.horizon.rgb;
@@ -180,6 +187,10 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     // Keep a cooler upper sky above the low sun. The belt of warm light
     // narrows as the sun drops and is extinguished under a storm deck.
     let belt = direct * twilight * (1.0 - night);
+    let woodland = woodland_weight();
+    let low_air = woodland * belt * (1.0 - pow(to_light, 5.0))
+        * (1.0 - smoothstep(0.08, 0.34, h));
+    color = mix(color, mix(blue, sky.cloud.rgb, 0.32), 0.52 * low_air);
     let shade = mix(vec3<f32>(0.21,0.19,0.39), blue, 0.42);
     color = mix(color, shade, belt * smoothstep(0.075, 0.55, h) * 0.78);
     color += vec3<f32>(0.32, 0.125, 0.014) * belt * pow(to_light, 5.0)
@@ -210,7 +221,9 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     let angle=sky_elapsed()*0.58177642;
     let wind=vec2<f32>(sin(angle),cos(angle)-1.0);
     let unit=sky.sun.xz/max(length(sky.sun.xz),0.001);
-    let plane=ray.xz/max(0.115,h+0.105);
+    // Flatten the change in sampling distance near the horizon. Otherwise
+    // successive cloud banks compress into stripes behind the trees.
+    let plane=ray.xz/mix(h+0.105, sqrt(h*h+0.0625)+0.06, woodland);
     let high=plane*2.36+wind*1.44;
     // Curve the high wisps across the wind rather than stretching
     // long parallel streaks toward the camera at cardinal bearings.
@@ -222,7 +235,7 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     let upper=cloud_volume(plane*1.82+wind*2.7+vec2<f32>(23.3,-6.5),
         unit,storm,0.82,0.59,direct,night);
     let near_cloud=cloud_volume(plane*1.07+wind*4.4,unit,storm,0.24,0.52,direct,night);
-    let depth_fade=smoothstep(0.018,0.16,h);
+    let depth_fade=smoothstep(0.018+0.112*woodland,0.16+0.18*woodland,h);
     let distance_tint=mix(sky.horizon.rgb,sky.cloud.rgb,0.32);
     color=mix(color,mix(distance_tint,upper.rgb,depth_fade),
         upper.a*depth_fade*(0.51+0.14*storm));
@@ -374,7 +387,7 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     let height = ray.y + sky.parameters.w;
     let pixel = max(fwidth(height), 0.0001);
     let edge = clamp(pixel * 0.77, 0.00055, 0.006);
-    if height > 0.14 + 0.095 * highlands { return sky_color; }
+    if height > 0.17 + 0.095 * highlands { return sky_color; }
     let day = sky.parameters.z;
     let dir = ray.xz / max(length(ray.xz), 0.001);
     let lakeward = dot(dir, vec2<f32>(0.941, 0.338));
@@ -404,21 +417,29 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     }
     let firs = pines * (1.0 - open_lake);
     let town = dot(sky.skyline, vec4<f32>(1.0));
-    let woods = dot(sky.skyline, vec4<f32>(0.22, 0.36, 0.64, 1.0));
+    let woodland = woodland_weight();
+    let woods = dot(sky.skyline, vec4<f32>(0.22, 0.36, 0.64, 1.0))
+        + woodland * (0.85 - 0.35 * forest);
     let grove = woods * (0.010 + 0.021 * r1 + 0.008 * stand);
     let nearline = ridges.x + grove + firs * (0.33 + 0.67 * stand + 1.6 * woods);
-    let midline = max(nearline + 0.001, ridges.y + firs * 0.27 + woods * (0.025 + 0.036 * r0));
-    let farline = max(midline + 0.001, ridges.z + firs * highlands * 0.12 + woods * (0.040 + 0.047 * r1));
+    // Stagger the crowns across the river so the two banks don't echo
+    // each other as the camera turns.
+    let far_trees = treeline(turn * 823.0 + 2.1 * r0, 31.7, forest) * woodland * filter_width;
+    let midline = max(nearline + 0.001, ridges.y + firs * 0.27 + woods * (0.025 + 0.036 * r0)
+        + far_trees);
+    let farline = max(midline + 0.001, ridges.z + firs * highlands * 0.12 + woods * (0.040 + 0.047 * r1)
+        + 0.38 * far_trees);
 
     let facing = dot(dir, sky.sun.xz / max(length(sky.sun.xz), 0.001));
     let snow = sky.horizon.w;
     let field = mix(vec3<f32>(0.15,0.202,0.075), vec3<f32>(0.043,0.114,0.094), forest);
-    let hills = mix(field, vec3<f32>(0.28,0.39,0.50), snow * (0.92 - 0.34 * forest));
+    let canopy = mix(field, vec3<f32>(0.034,0.124,0.105), woodland);
+    let hills = mix(canopy, vec3<f32>(0.28,0.39,0.50), snow * (0.92 - 0.34 * forest));
     let blue_hour = mix(vec3<f32>(0.004,0.009,0.019), vec3<f32>(0.032,0.044,0.095), sky.zenith.w);
     let light = day * (1.0 - 0.53 * sky.zenith.w);
     let ground = mix(blue_hour, hills, light) * (0.94 - 0.13 * facing);
-    let air = sky.horizon.rgb;
     let warmth = max(facing, 0.0) * sky.zenith.w * day;
+    let air = mix(sky.horizon.rgb, sky.zenith.rgb, woodland * day * (0.58 - 0.34 * warmth));
     // Thin valley haze at the feet of the hills. The nearest silhouette
     // is still beyond the last physical grove and its distance fog.
     let fold = smoothstep(0.012, 0.071, farline - height);
@@ -439,7 +460,7 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     // the same blue air as the finite ground mesh. Let it dip down at
     // the gullies. A hard switch to the dry plain at height zero made
     // an unbroken green line hover above the last real trees.
-    let inland = highlands * (1.0 - coast);
+    let inland = highlands * (1.0 - coast) + woodland;
     let valley = height + 0.041 * (r2 - 0.46) + 0.009 * (ravine - 0.5);
     let basin = mix(blue_hour, vec3<f32>(0.156, 0.285, 0.344), light)
         + vec3<f32>(0.11, 0.052, 0.024) * sky.zenith.w * day;
