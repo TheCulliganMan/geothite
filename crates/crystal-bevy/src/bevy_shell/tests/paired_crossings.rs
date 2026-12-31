@@ -3,10 +3,10 @@ use super::{badge_trails::load, interior_life::fixture_at_tile};
 #[test]
 #[ignore = "requires the Shores pack in MN_BADGE_TRAILS_PACK"]
 fn itasca_contact_station_is_the_through_trail() {
-    use crystal_core::input::GameButton::{Left, Right};
+    use crystal_core::input::GameButton::{A, Down, Left, Right};
 
-    use super::interior_life::fixture;
-    use super::winona::travel;
+    use super::interior_life::{collision, fixture};
+    use super::winona::{at, press, travel};
 
     let (root, runtime) = load();
     let lake = "MnLakeItasca";
@@ -17,6 +17,29 @@ fn itasca_contact_station_is_the_through_trail() {
         assert!(!room.attributes.connections.iter().any(|edge| edge.direction == side));
         assert_eq!(runtime.data().map_attributes[map], room.attributes);
     }
+    // The route berry must not obstruct either lane. Its old harvest identity
+    // remains valid on the south shoulder, including the daily receipt.
+    let data = runtime.data();
+    let room = &data.maps[road];
+    for y in 42..=43 {
+        for x in 5..=14 {
+            assert_eq!(collision(&runtime, room, (x, y)), Some("FLOOR"));
+            assert!(!room.objects.iter().any(|o| (o.x, o.y) == (x as u16, y as u16)));
+        }
+    }
+    const TREE: &str = "FRUITTREE_MN_R14C00R00_7_43";
+    const PICK: &str = "MnPick_R14C00R00_7_43";
+    let trees: Vec<_> = room.objects.iter().filter(|o| o.script == PICK).collect();
+    assert_eq!(trees.len(), 1);
+    assert_eq!((trees[0].x, trees[0].y), (15, 45));
+    assert_eq!(trees[0].object_identifier.as_deref(), Some(TREE));
+    assert_eq!(data.fruit_trees.0[TREE], "MN_BLUEBERRY");
+    assert_eq!(
+        data.script_field_pickup(road, PICK, 0).expect("native tree script")
+            .fruit_tree_id.as_deref(),
+        Some(TREE)
+    );
+    assert_eq!(collision(&runtime, room, (15, 44)), Some("FLOOR"));
     for lane in 0..2 {
         let mut c = fixture(&root, &runtime, road, (6, 42 + lane));
         // No prerequisites. Walk the full width, turn around outside, and
@@ -29,6 +52,23 @@ fn itasca_contact_station_is_the_through_trail() {
         travel(&mut c, Right, gate, (8, 4 + lane));
         travel(&mut c, Right, road, (5, 42 + lane));
         travel(&mut c, Right, road, (14, 42 + lane));
+        // Leave the existing through-lane assertions intact. Approach the
+        // relocated tree by the actual shoulder, then harvest with native A.
+        travel(&mut c, Down, road, (14, 44));
+        travel(&mut c, Right, road, (15, 44));
+        press(&mut c, Down);
+        at(&mut c, road, (15, 44));
+        assert_eq!(
+            c.shell.shell.current_overworld_interaction().expect("reachable tree").script,
+            PICK
+        );
+        let berry = &data.items["MN_BLUEBERRY"];
+        let flag = crystal_core::systems::field_items::fruit_tree_collected_flag(TREE);
+        let before = c.shell.shell.session().state().bag.quantity(berry);
+        assert!(!c.shell.shell.session().state().flags.is_event_flag_set(&flag).expect("daily flag"));
+        c.press(A).expect("actual berry harvest");
+        assert_eq!(c.shell.shell.session().state().bag.quantity(berry), before + 1);
+        assert!(c.shell.shell.session().state().flags.is_event_flag_set(&flag).expect("same daily flag"));
     }
 }
 
