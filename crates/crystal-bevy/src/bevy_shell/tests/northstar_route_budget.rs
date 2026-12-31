@@ -875,7 +875,7 @@ fn seasonal_trainer_ecology_preserves_local_catch_levels_and_complete_prior_part
     let rows:Vec<serde_json::Value>=serde_json::from_str(include_str!(
         "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/seasonal-teams.json"
     ))?;
-    ensure!(rows.len()==11,"seasonal receipt scope");
+    ensure!(rows.len()==12,"seasonal receipt scope");
     // Eino patrols the actual Route 15 bank. His revised partner is an
     // ordinary, unconditionally catchable local Good Rod resident well
     // below the unchanged trainer level. The Route 3 rod gift precedes it.
@@ -903,6 +903,35 @@ fn seasonal_trainer_ecology_preserves_local_catch_levels_and_complete_prior_part
     absent_rod.fishing.groups.get_mut(rod).context("native Eino rod")?.bite_threshold=0;
     ensure!(!absent_rod.local_trainer_ecology_replacement("MN_R15_T05",0,"PIKEMAN","RONDIVE"),
         "disabled local bite source cannot justify the replacement");
+    // Early Old Rod fishing is already available by Boyd's Route 3
+    // practice battle; prove each positive native roll and the actual free
+    // earlier gift rather than assuming a later rod or a higher catch level.
+    let boyd_bank="MnR03C00R00";
+    let boyd_rod=data.maps[boyd_bank].attributes.fishing_group.as_deref().context("Boyd's native rod group")?;
+    ensure!(boyd_rod=="FISHGROUP_MN_ECO_MNR03C00R00" && data.fishing.groups[boyd_rod].bite_threshold==128,
+        "actual local Old Rod table and bite rate");
+    for phase in [TimeOfDay::Morning,TimeOfDay::Day,TimeOfDay::Night] {
+        let actual=(0..=u8::MAX).filter(|roll|resolve_fishing_slot(&data.fishing,boyd_rod,"OLD_ROD",phase,*roll)
+            .is_ok_and(|e|e.species=="LEECHIMP"&&e.level==10)).collect::<Vec<_>>();
+        ensure!(actual==(218..=255u8).collect::<Vec<_>>(),"ordinary 38/256 local native rolls before Lv11");
+    }
+    let tutor=&data.maps["MnDriftlessFishingGuruHouse"];
+    ensure!(tutor.scripts["MnDriftlessFishingGuruHouseGuru"].as_array().context("earlier rod gift")?.iter()
+        .any(|r|r["command"]=="verbosegiveitem"&&r["args"]==serde_json::json!(["OLD_ROD","1"])),
+        "actual free Route 1 Old Rod reward precedes Boyd");
+    ensure!(!(1..=11).any(|level|data.saved_wild_encounter_exists(boyd_bank,"MUDNIP",level)),
+        "former partner has no ordinary same-map capture by the trainer's level");
+    let boyd=data.maps[boyd_bank].objects.iter().find(|o|o.object_identifier.as_deref()==Some("MN_R03_T09"))
+        .context("native Boyd fisherman")?;
+    ensure!((boyd.x,boyd.y,boyd.radius,boyd.move_range_x,boyd.move_range_y)==(30,34,2,0,0)
+        && boyd.spritemovedata=="SPRITEMOVEDATA_SPINCOUNTERCLOCKWISE" && boyd.object_type=="OBJECTTYPE_TRAINER",
+        "existing sightline and practice fight geometry retained");
+    let mut disabled=data.clone();
+    disabled.fishing.groups.get_mut(boyd_rod).context("Boyd's local rod")?.bite_threshold=0;
+    ensure!(!disabled.local_trainer_ecology_replacement("MN_R03_T09",0,"MUDNIP","LEECHIMP"),"disabled bite source cannot justify replacement");
+    let mut ungifted=data.clone();
+    ungifted.maps.remove("MnDriftlessFishingGuruHouse");
+    ensure!(!ungifted.local_trainer_ecology_replacement("MN_R03_T09",0,"MUDNIP","LEECHIMP"),"missing earlier gift cannot justify a low-level rod replacement");
     // The current local-variety overlay already has Fencicle@47 in the
     // eastern section. Preserve the actual Sten plan through the shared
     // native/Guide seasonal projection on his own western section instead.
@@ -1005,6 +1034,30 @@ fn seasonal_trainer_ecology_preserves_local_catch_levels_and_complete_prior_part
                 ensure!(to*100>=from*80,"neutral average-roll pressure {from}% -> {to}%");
                 ensure!(pressure(data,&fish,&current.enemy_party)>=pressure(data,&fish,&previous.enemy_party),
                     "real local water opponent pressure cannot regress");
+            }
+            if id=="MN_R03_T09" {
+                ensure!(authored.trainer_class=="FISHER"&&current.enemy_party.len()==1
+                    && request.event_flag=="EVENT_MN_R03_TRAINER_09","same single early fisherman and victory receipt");
+                let new=&current.enemy_party[0];let old=&previous.enemy_party[0];
+                ensure!(new.species.id=="LEECHIMP"&&old.species.id=="MUDNIP"&&new.level==11&&old.level==11,
+                    "only the locally obtainable partner changes");
+                ensure!(new.max_hp==old.max_hp && new.speed>old.speed && new.defense<old.defense
+                    && new.special_attack>old.special_attack,"different tactical shape, same HP and an accessible physical weakness");
+                ensure!(new.moves.iter().any(|m|m.name=="WATER_GUN")&&new.moves.iter().any(|m|m.name=="POUND"),
+                    "real early Water/Normal attacks at the unchanged level");
+                let neutral=data.create_pokemon("BRISTUB",11,Dv::default())?;
+                let before=pressure(data,&neutral,&previous.enemy_party);
+                let after=pressure(data,&neutral,&current.enemy_party);
+                ensure!(after*100>=before*80 && after*100<=before*160,
+                    "comparable neutral practice pressure {before}% -> {after}%");
+                // The fire starter remains a challenge rather than a new
+                // one-shot wall; the grass choice can attack the former
+                // Ground weakness less, but receives resistive Water damage.
+                for partner in ["KINDLIT","POUCHID"] {
+                    let lead=data.create_pokemon(partner,11,Dv::default())?;
+                    let p=pressure(data,&lead,&current.enemy_party);
+                    ensure!(p<=55,"early practice battle may not spike into an immediate KO: {partner} {p}%");
+                }
             }
             for battle in [&current,&previous] {
                 data.validate_saved_trainer_enemy_party_for_player(authored,&battle.enemy_party,&battle.enemy_pokemon,
