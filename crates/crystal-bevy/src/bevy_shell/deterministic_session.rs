@@ -137,6 +137,8 @@ fn apply_keyboard_input(
     mut runtime_shell: ResMut<BevyRuntimeShell>,
     mut timer: ResMut<RuntimeTickTimer>,
 ) {
+    #[cfg(feature = "voxel-view")]
+    let _input_trace = crystal_voxel_view::loading_trace::span("frame.controller", || serde_json::json!({}));
     #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
     let _profile_span = native_profile::input();
     #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]

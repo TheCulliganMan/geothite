@@ -108,6 +108,15 @@ pub(crate) fn append_styled_patch(
     let unit = (e - w).min(s - n);
     // Construct locally before translating: normals and colors stay exact when
     // the visible source grid scrolls, even at large world coordinates.
+    // Distant field grass retains every seeded root, arch midpoint and tip.
+    // Skip the central fold and intermediate bends below useful screen size.
+    let stride = if cfg!(not(target_arch = "wasm32")) && !detailed
+        && kind == PatchKind::NativeMeadow && !crate::new_bark_models::scenery_full_detail()
+    {
+        2
+    } else {
+        1
+    };
     let connected = joined.iter().any(|v| *v);
     let count = if connected {
         if detailed { 64 } else { 32 }
@@ -322,13 +331,13 @@ pub(crate) fn append_styled_patch(
             let upper = rows[(r + 1).min(4)][1];
             (upper - lower).cross(side).normalize_or_zero()
         });
-        for row in 0..4 {
-            for col in 0..2 {
+        for row in (0..4).step_by(stride) {
+            for col in (0..2).step_by(stride) {
                 let p = [
                     rows[row][col],
-                    rows[row + 1][col],
-                    rows[row + 1][col + 1],
-                    rows[row][col + 1],
+                    rows[row + stride][col],
+                    rows[row + stride][col + stride],
+                    rows[row][col + stride],
                 ];
                 for ids in [[0, 1, 2], [0, 2, 3]] {
                     let p = ids.map(|i| p[i]);
@@ -338,7 +347,7 @@ pub(crate) fn append_styled_patch(
                     }
                     let normals = if kind == PatchKind::NativeMeadow {
                         ids.map(|id| {
-                            let r = row + usize::from(id == 1 || id == 2);
+                            let r = row + stride * usize::from(id == 1 || id == 2);
                             normal.lerp(arch[r], 0.59).normalize_or_zero()
                         })
                     } else {

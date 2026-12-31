@@ -531,9 +531,7 @@ pub(super) fn prepare(
                     "source_map": old.map_id.as_ref(), "source_origin": old.grid_origin.to_array(),
                     "requested_map": requested.map_id.as_ref(), "requested_origin": requested.grid_origin.to_array(),
                     "publishing": destination.cache.built_frame.is_some(),
-                    "live_compatible": compatible(old, &current),
-                    "connected_rejection": (old.map_id != current.map_id).then(||
-                        terrain_tracking::connected_frame_shift(old, &current).err()).flatten()})
+                    "live_compatible": cached_compatible(old, &current, &mut destination.live_compatibility)})
             });
         }
         let frame = retained.as_deref().unwrap_or(requested);

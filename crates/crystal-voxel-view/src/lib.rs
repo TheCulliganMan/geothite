@@ -1216,17 +1216,22 @@ fn resident_reusable(frame: &VisualWorldFrame, cache: &mut TerrainRevisionCache)
     if cache.key.is_some() && built.map_id != frame.map_id {
         return retain_connected_terrain(frame, cache);
     }
+    if world_stream::compact_field(frame) && cache.key.is_some() {
+        return retained_source_matches(frame, cache);
+    }
     terrain_tracking::can_reuse(built, frame)
 }
 
 fn retain_connected_terrain(frame: &VisualWorldFrame, cache: &mut TerrainRevisionCache) -> bool {
-    let Some(built) = cache
-        .built_frame
-        .as_ref()
-        .filter(|built| cache.key.is_some() && built.map_id != frame.map_id)
-    else {
-        return false;
-    };
+    cache.key.is_some()
+        && cache.built_frame.as_ref().is_some_and(|built| built.map_id != frame.map_id)
+        && retained_source_matches(frame, cache)
+}
+
+// The same revision may be queried by the scheduler, footing and camera in
+// every frame while the worker runs. Invalidate on replacement or new grade.
+fn retained_source_matches(frame: &VisualWorldFrame, cache: &mut TerrainRevisionCache) -> bool {
+    let Some(built) = cache.built_frame.as_ref() else { return false };
     let key = TerrainCacheKey::from_frame(frame);
     let same_datum = |old: &Option<std::sync::Arc<crystal_render_api::VisualTerraceDatum>>| match (
         old,
@@ -1243,7 +1248,7 @@ fn retain_connected_terrain(frame: &VisualWorldFrame, cache: &mut TerrainRevisio
     {
         return proof.valid;
     }
-    let valid = terrain_tracking::connected_frame_shift(built, frame).is_ok();
+    let valid = terrain_tracking::can_reuse(built, frame);
     cache.connected_proof = Some(ConnectedTerrainProof {
         key,
         datum: frame.terrace_datum.clone(),

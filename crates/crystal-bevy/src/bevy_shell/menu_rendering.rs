@@ -4680,6 +4680,7 @@ fn render_playfield(
     #[cfg(feature = "location-tester")] capture_hold: Option<Res<render_capture::PairedCaptureHold>>,
     #[cfg(feature = "voxel-view")] world_status: Option<Res<crystal_voxel_view::VoxelViewStatus>>,
     #[cfg(feature = "voxel-view")] policy: Option<Res<renderer_policy::RendererPolicy>>,
+    #[cfg(feature = "voxel-view")] preload: Option<Res<crystal_voxel_view::DestinationPreload>>,
 ) {
     #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
     let _profile_span = native_profile::playfield();
@@ -5487,6 +5488,8 @@ fn render_playfield(
     {
         return;
     }
+    #[cfg(feature = "voxel-view")]
+    let _field_setup = crystal_voxel_view::loading_trace::span("frame.field_setup", || serde_json::json!({}));
     let Ok(current_snapshot) = cached_runtime_snapshot(&mut runtime_shell) else {
         return;
     };
@@ -6393,6 +6396,12 @@ fn render_playfield(
         // Include both actual surfaces in source resolution. The full-map
         // guide atlas may be smaller than the classic padded LCD on any side.
         let classic_scan=classic_scan_window(IVec2::new(i32::from(start_x),i32::from(start_y)));
+        #[cfg(feature = "voxel-view")]
+        drop(_field_setup);
+        #[cfg(feature = "voxel-view")]
+        let mut field_phase = None;
+        #[cfg(feature = "voxel-view")]
+        crystal_voxel_view::loading_trace::phase(&mut field_phase, "frame.resolve_field");
         let native_field = cfg!(not(target_arch = "wasm32")) && visual_world_enabled
             && map.map_name.starts_with("Mn") && visual_window.size == UVec2::splat(80);
         let source_scan=union_scan_windows(visual_window,classic_scan);
@@ -6796,6 +6805,8 @@ fn render_playfield(
                 Some((source.map.map_name.as_str(), (art, classic)))
             })
             .collect();
+        #[cfg(feature = "voxel-view")]
+        crystal_voxel_view::loading_trace::phase(&mut field_phase, "frame.prepare_lcd");
         let mut field_slots = Vec::new();
         let mut field_priority = Vec::new();
         let mut banks = Vec::new();
@@ -6895,6 +6906,8 @@ fn render_playfield(
             retain_visual_world,
         );
         #[cfg(feature = "voxel-view")]
+        crystal_voxel_view::loading_trace::phase(&mut field_phase, "frame.project_field");
+        #[cfg(feature = "voxel-view")]
         let source_projection_trace = crystal_voxel_view::loading_trace::span("frame.visual_source_projection", || serde_json::json!({
             "map": map.map_name.as_str(), "origin": visual_window.origin.to_array(),
             "retained": retain_visual_world,
@@ -6958,6 +6971,15 @@ fn render_playfield(
             && rendered.map_visual_key == Some(map_visual_key)
             && rendered.visual_world_grid_size == visual_window.size
             && rendered.visual_tiles.len() == visual_window.size.element_product() as usize;
+        // The arrival worker already projected these source cells. Borrow
+        // the immutable tiles directly, leaving animated cells to the live clock.
+        #[cfg(feature = "voxel-view")]
+        let arrival = preload.as_deref().and_then(|preload| preload.frame.as_ref())
+            .filter(|frame| native_field && !retain_visual_world && !reuse_overlap
+                && frame.map_id.as_ref() == map.map_name.as_str()
+                && frame.grid_size == visual_window.size
+                && tileset_art.arrival_art == Some((frame.map_texture.id(),
+                    destination_preload::drawing_key(&render_sources, &snapshot, ground))));
         for visual_y in scan_min.y as i16..scan_max.y as i16 {
             for visual_x in scan_min.x as i16..scan_max.x as i16 {
                 let x = visual_x - visual_padding_x as i16;
@@ -6980,11 +7002,17 @@ fn render_playfield(
                     && (!(-8..VIEWPORT_TILES_X + 8).contains(&x)
                         || !(-8..VIEWPORT_TILES_Y + 8).contains(&y));
                 #[cfg(feature = "voxel-view")]
-                let reused = if reuse_overlap && inside_visual_surface {
-                    let old = point - rendered.visual_world_grid_origin;
+                let overlap = if reuse_overlap {
+                    Some((rendered.visual_world_grid_origin, rendered.visual_tiles.as_slice()))
+                } else {
+                    arrival.map(|frame| (frame.grid_origin, frame.tiles.as_slice()))
+                };
+                #[cfg(feature = "voxel-view")]
+                let reused = if let Some((origin, tiles)) = overlap && inside_visual_surface {
+                    let old = point - origin;
                     if old.min_element() >= 0 && old.as_uvec2().cmplt(visual_window.size).all() {
                         let index = old.y as usize * visual_window.size.x as usize + old.x as usize;
-                        let tile = &rendered.visual_tiles[index];
+                        let tile = &tiles[index];
                         if tile.animation_frames.is_none() {
                             visual_world_tile_handles.push(tile.texture.clone());
                             visual_tiles.push(crystal_render_api::VisualTile {
@@ -7317,6 +7345,8 @@ fn render_playfield(
                 }
             }
         }
+        #[cfg(feature = "voxel-view")]
+        crystal_voxel_view::loading_trace::phase(&mut field_phase, "frame.compose_field");
         #[cfg(feature = "voxel-view")]
         drop(source_scan_trace);
         #[cfg(feature = "voxel-view")]
@@ -7731,6 +7761,8 @@ fn render_playfield(
         {tileset_art.visual_seasonal=visual_seasonal;}
         rendered.viewport_origin = Some((start_x, start_y));
         rendered.walk_viewport_origin = next_walk_viewport_origin;
+        #[cfg(feature = "voxel-view")]
+        crystal_voxel_view::loading_trace::phase(&mut field_phase, "frame.field_actors");
         rendered.map_visual_key = Some(map_visual_key);
         rendered.tile_frame_key = (!keep_hidden_lcd).then_some(tile_frame_key);
         let mut visible_tileset_art_keys = vec![tileset_art_key.clone()];

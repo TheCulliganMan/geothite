@@ -4202,7 +4202,20 @@ impl<'a> GroundFinish<'a> {
         // Spend the extra ground samples only where a root flare can land
         // between the corners of the coarse lattice.
         let center = [(w + e) * 0.5, positions[0][1], (n + s) * 0.5];
-        let subdivisions = if self.forest
+        // Keep the original color field and walking plane. Outside the focus
+        // area, sample that field more coarsely and leave sub-tile lawn
+        // decoration to the closer window. Encounter grass is a separate mesh.
+        let adaptive = cfg!(not(target_arch = "wasm32"))
+            && self.geometry.width == 80 && self.geometry.height == 80
+            && self.path_palette.is_some_and(|p| p.regional)
+            && !crate::new_bark_models::scenery_full_detail();
+        let distance = (center[0] / self.geometry.tile_width).abs()
+            .max((center[2] / self.geometry.tile_height).abs());
+        let subdivisions = if adaptive && distance > 20. {
+            1
+        } else if adaptive && distance > 12. {
+            2
+        } else if self.forest
             || (self.sunlit_grove
                 && self
                     .shadow_cells
@@ -4265,7 +4278,9 @@ impl<'a> GroundFinish<'a> {
             }
         }
         self.tag_floor(mesh, first_floor, material);
-        self.append_grain(mesh, material, positions);
+        if !adaptive || distance <= 15. {
+            self.append_grain(mesh, material, positions);
+        }
     }
 
     fn append_accents(

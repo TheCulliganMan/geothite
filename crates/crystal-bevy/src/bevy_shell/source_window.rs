@@ -13,7 +13,7 @@ pub(super) fn select(
     same_map_valid_basis: bool,
 ) -> (VisualWorldWindow, bool) {
     let compact = desired.size == bevy::prelude::UVec2::splat(80);
-    let reserve = if compact { 12 } else { SCROLL_RESERVE };
+    let reserve = if compact { 8 } else { SCROLL_RESERVE };
     if same_map_valid_basis
         && (desired.size.min_element() >= 152 || compact)
         && let Some(previous) = previous

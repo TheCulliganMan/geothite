@@ -5327,6 +5327,8 @@ struct RenderedTilesetArt {
     #[cfg(feature = "voxel-view")]
     terrace_cache: terrain_ledges::TerraceCache,
     #[cfg(feature = "voxel-view")]
+    arrival_art: Option<(bevy::asset::AssetId<Image>, u64)>,
+    #[cfg(feature = "voxel-view")]
     visual_seasonal: minnesota_field_ink::VisualSeasonCache,
     angler: fishing_art::Cache,
     battle_panels: battle_panel::BattlePanels,
