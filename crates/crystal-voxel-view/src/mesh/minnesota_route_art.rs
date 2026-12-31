@@ -1915,7 +1915,7 @@ mod tests {
         source.tile_index = 0x2b;
         assert!(!crossing_source(56, 44, &source));
         let mut m = SurfaceMeshData::default();
-        timber_crossing(&mut m, 0., 0., 0., 8., false);
+        timber_crossing(&mut m, 0., 0., 8., false);
         assert!(
             m.positions
                 .iter()

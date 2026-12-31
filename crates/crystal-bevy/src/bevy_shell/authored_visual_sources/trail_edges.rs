@@ -302,3 +302,55 @@ pub(super) fn cell(
         },
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::accepts;
+    use super::super::Drawing;
+
+    #[test]
+    fn mille_lacs_original_wave_and_open_water_stay_wet_and_trail_stays_dry() {
+        // Native block 0x97: two upper FLOOR quadrants and two lower WATER
+        // quadrants. The actual swash glyph is 0x63, plain water 0x14.
+        let bank = "mn_r18_shore";
+        let block = 0x97;
+        let recipes: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../../planning/minnesota/revisions/shore-watch-v01/route-terrain.json"
+        )).expect("published Route 18 shore");
+        let recipe = &recipes["metatiles"][1]; // second appended block, 0x97
+        let art: [u8; 16] = serde_json::from_value(recipe["tiles"].clone()).unwrap();
+        let roles: [String; 4] = serde_json::from_value(recipe["collision"].clone()).unwrap();
+        assert_eq!(art, [
+            6, 6, 6, 6, 6, 6, 6, 6,
+            0x63, 0x63, 0x63, 0x63, 0x14, 0x14, 0x14, 0x14,
+        ]);
+        assert_eq!(roles, ["FLOOR", "FLOOR", "WATER", "WATER"].map(str::to_owned));
+        assert!(accepts(bank, block, &art, &roles));
+
+        let drawing = Drawing { tileset: bank, block, glyphs: art };
+        for row in 0..4 {
+            for col in 0..4 {
+                let expected = if row < 2 {
+                    ("johto", 1, 6)
+                } else {
+                    ("johto", 0x35, 0x14)
+                };
+                assert_eq!(drawing.cell(col, row), expected, "phase {col},{row}");
+            }
+        }
+
+        let mut wrong_roles = roles.clone();
+        wrong_roles[3] = "FLOOR".into();
+        assert!(!accepts(bank, block, &art, &wrong_roles));
+        wrong_roles = roles.clone();
+        wrong_roles[1] = "WATER".into();
+        assert!(!accepts(bank, block, &art, &wrong_roles));
+
+        let mut wrong_art = art;
+        wrong_art[10] = 0x6e; // outside the authenticated wet glyph family
+        assert!(!accepts(bank, block, &wrong_art, &roles));
+        wrong_art = art;
+        wrong_art[6] = 0x63; // wet swash in a dry FLOOR quadrant
+        assert!(!accepts(bank, block, &wrong_art, &roles));
+    }
+}
