@@ -12,13 +12,29 @@ use crystal_bevy::{BevyShellConfig, BevyShellStart};
 use crystal_runtime::StreamingPack;
 use std::path::PathBuf;
 
+#[cfg(feature = "performance-audit")]
+#[path = "location/main_allocations.rs"]
+mod main_allocations;
+
 fn main() -> Result<()> {
+    #[cfg(feature = "performance-audit")]
+    main_allocations::begin();
     if std::env::var("CRYSTAL_TREE_DEPTH_PREPASS").as_deref() == Ok("on") {
         crystal_voxel_view::configure_tree_depth_prepass_diagnostics(true)
             .map_err(anyhow::Error::msg)?;
     }
     if std::env::var_os("CRYSTAL_LOADING_TRACE").is_some() {
         crystal_voxel_view::loading_trace::start();
+        if let Ok(origin) = std::env::var("CRYSTAL_LAUNCH_NS") {
+            let elapsed = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+                .checked_sub(origin.parse()?)
+                .map(|ns| ns as f64 / 1e6);
+            drop(crystal_voxel_view::loading_trace::span("startup.process", || {
+                serde_json::json!({"launch_to_trace_ms": elapsed})
+            }));
+        }
     }
     let mut args = std::env::args().skip(1).peekable();
     let pack = args
@@ -269,6 +285,8 @@ fn main() -> Result<()> {
             ..Default::default()
         },
     );
+    #[cfg(feature = "performance-audit")]
+    main_allocations::finish();
     crystal_voxel_view::loading_trace::flush_native();
     result
 }

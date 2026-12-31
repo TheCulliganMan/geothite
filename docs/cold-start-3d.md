@@ -526,6 +526,53 @@ the latest measured outdoor full-readiness time was 31.38 seconds, with the
 production Start menu responding during scenery loading. Browser release-profile
 and native window-input verification are still pending.
 
+### Native North Shore measurement protocol
+
+Use the release profile settings and external Headwaters fixture below. From
+the checkout run the following once per fresh output directory.
+
+```powershell
+$env:WGPU_BACKEND = 'vulkan'
+py tools/north-shore.py target/release/examples/new_bark_3d.exe content-packs/minnesota-headwaters-v01.crystalpack target/north-shore-repeat
+```
+
+Append `--gpu` for a separate diagnostic run. This enables Bevy pass
+observations on Windows. Receipt timestamps describe when the CPU received
+measurements. They cannot identify the originating movement frame. Metal
+counter buffers remain available for Instruments. Empty GPU results mean
+unavailable measurements. Distributions use nearest-rank median, p95, p99
+and maximum in milliseconds. The script rejects dropped events, an incorrect
+destination or a different number of crossings. Process-to-trace uses two
+wall clock readings and includes Python launch overhead. The PNG creation
+probe includes readback and scheduling. Neither measures scanout. A detailed
+sample requires an active non-progressive terrain state after readback.
+It does not establish when the final tree became visible.
+
+The example counts allocations and frees on its entry thread from main
+through application return, treating successful reallocations as one of each.
+Mesh slab bytes exclude textures and driver overhead. Staging bytes count
+mesh data admitted for publication. Publication intervals cover CPU work
+per queue visit. GPU transfer time and display latency need separate probes.
+
+#### Instrumented Windows baseline at d9acc2ac4
+
+One fresh and one repeat run on the RX 7900 XTX, High, Vulkan, 2560×1600.
+Both completed six crossings without held scenes. The fresh readback was
+unusually late and showed detail. The repeat readback showed the temporary
+surface. The repeat had **one fallback**, a regression from the prior series.
+
+| Measurement | Fresh | Repeat | Target |
+|---|---:|---:|---:|
+| Launch to trace (ms) | 8497 | 15 | |
+| Launch to PNG creation (ms) | 27577 | 2196 | <250 |
+| Trace to first detailed state (ms) | 3666 | 3478 | <500 from launch |
+| Pack open + runtime (ms) | 775 + 194 | 797 + 195 | <25 |
+| Detailed median / p95 / p99 (ms) | 13.16 / 20.62 / 26.11 | 10.70 / 17.24 / 22.82 | <5 / 8.33 / 12 |
+| Worst crossing (ms) | 48.53 | 40.52 | <16.67 |
+| Staged mesh bytes (GB) | 2.984 | 3.121 | |
+| Peak mesh slabs (MB) | 638 | 621 | |
+| Returns to temporary terrain | 0 | 1 | 0 |
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.

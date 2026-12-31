@@ -85,6 +85,9 @@ impl Pending {
     }
 
     pub(super) fn advance(&mut self, assets: &mut Assets<Mesh>) {
+        let _stage = crate::loading_trace::span("region.publish_cpu", || {
+            serde_json::json!({"pending": self.meshes.len()})
+        });
         let mut bytes = 0;
         let mut largest_batch_bytes = 0;
         while let Some((_, mesh)) = self.meshes.front() {

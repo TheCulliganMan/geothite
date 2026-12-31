@@ -105,6 +105,8 @@ mod outdoor_weather_policy;
 mod overworld_step_events;
 #[cfg(all(feature = "performance-audit", not(target_arch = "wasm32")))]
 mod performance_audit;
+#[cfg(all(feature = "performance-audit", not(target_arch = "wasm32")))]
+mod walk_diagnostics;
 #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
 mod render_measure_validation;
 #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
@@ -7377,6 +7379,8 @@ pub fn run_bevy_shell(
     #[cfg(all(feature = "performance-audit", not(target_arch = "wasm32")))]
     if let Some(request) = audit_request {
         performance_audit::install(&mut app, request)?;
+    } else if render_test_measure.is_some() && std::env::var_os("CRYSTAL_WALK_DIAGNOSTICS").is_some() {
+        walk_diagnostics::install(&mut app);
     }
     #[cfg(all(not(target_arch = "wasm32"), feature = "desktop-app"))]
     if !headless_capture && !cpu_profile {
