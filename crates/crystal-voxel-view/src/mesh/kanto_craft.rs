@@ -10,7 +10,7 @@ pub(super) fn house_roof_paint(color: [f32; 3]) -> [f32; 3] {
     let light = color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
     mix(color, [light * 0.95, light * 0.99, light * 1.06], 0.45).map(|v| v * 0.84)
 }
-pub(super) fn face(
+pub(in crate::mesh) fn face(
     out: &mut SurfaceMeshData,
     mut p: Vec<Vec3>,
     center: Vec3,
@@ -98,7 +98,7 @@ pub(super) fn ceramic_tile(
 }
 // Closed bevelled boxes use a full inner body and a recessed eight-sided
 // crown; physical arrises supply shape instead of drawn black outlines.
-pub(super) fn block(
+pub(in crate::mesh) fn block(
     out: &mut SurfaceMeshData,
     b: [f32; 6],
     bevel: f32,

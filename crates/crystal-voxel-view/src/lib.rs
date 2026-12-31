@@ -207,7 +207,6 @@ mod park_scenery_models;
 mod players_house;
 mod pokecenter;
 mod pokecom;
-mod pond_boats;
 mod port;
 mod power_plant;
 mod profile;
@@ -596,7 +595,6 @@ impl Plugin for VoxelViewPlugin {
         glacier_service::register(app);
         grass_rustle::register(app);
         outdoor_wind::register(app);
-        pond_boats::register(app);
         hatchery_swimmers::register(app);
         sidewalk_art::register(app);
         sky_parade::register(app);

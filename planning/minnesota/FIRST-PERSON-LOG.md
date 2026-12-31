@@ -23,3 +23,22 @@ Same d9acc2ac4 source base and pack as above. Only the voxel sky material, its M
 Used four before/after pairs from the native --view both mode. The visual review found no shifted pavement, changed buildings or displaced player. The strict comparison flagged three scenes. Pairing holds state between views within one process. It does not synchronize animation phase across builds. The visual differences are consistent with animation, and are not proof of identical underlying game state. No movement, night, seasonal transition, frame time or deployment claims.
 
 **Open next step.** Track the light strip between the physical street and distant foliage in St. Cloud and Saint Paul. Inspect connected region coverage and the background apron at the next block before adding any detail. The new silhouette improves the skyline only. Do not close the terrain issue or move native map boundaries to hide it.
+
+## 2026-12-31 · Waterfront pass 2
+
+Same d9acc2ac4 renderer base and external pack. The local changes also include the skyline pass. The new work lives in the voxel renderer. Removed the decorative mooring system and the small static sailboat, skiff and cutter placements in the Duluth and Grand Marais harbor meshes. Kept the ore carrier, playable canoe, indoor exhibits and 2D drawings.
+
+**Street-level results.** Saint Paul and St. Cloud now have iron lanterns with brass collars, hanging flower baskets, pennants and small lights. Their bases sit at the water edge. The day and dusk captures show the lantern glass changing with the scene lighting. Minneapolis reads best facing across the bridge rail. Bemidji's lake is clear of the miniature boat. Lily groups are placed only on eligible water cells and are hard to distinguish from these approaches. The other harbor sites were edited in source and not independently photographed.
+
+| Additional first-person view | Movement tile | Rotation | Pitch | Hour |
+|---|---|---|---|---|
+| MnStPaul canal | 12,47 | 4.25 | 0 | 16 |
+| MnStPaul dusk | 10,47 | 5.10 | −2 | 20 |
+| MnStCloud bank | 26,14 | 5.18 | 0 | 16 |
+| MnMinneapolis river | 35,37 | 4 | 2 | 16 |
+
+The St. Cloud recording uses CRYSTAL_CAPTURE_CLOCK=game with --record and --seconds 5. It contains 150 images at 30 fps. Use this to judge movement, never wall-clock performance. The camera is stationary. The actors still use their existing movement and gestures.
+
+The 14:00 comparison against pass 1 flagged 3,825 native pixels at west, 12,925 at civic, 18,200 at downtown and 3,075 at bemidji. Difference images show isolated sprite poses/positions, water and small animated features. No visible street layout shift. No exact 2D pixel pass claimed. No game logic, map data or native artwork edits.
+
+**Open.** Foreground detail improved. These are quiet streets. Check activity along the café frontage and loading areas, with special attention to arrivals, stops and departures. The flat far strip is still visible. Keep canal edges open and avoid repeating the same lamp and pennant arrangement in additional cities.
