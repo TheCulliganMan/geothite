@@ -1026,6 +1026,36 @@ reversals saw zero returns. Running had three short returns totaling
 about 0.31 s. None of these runs held a scene or exceeded the frame
 admission limit.
 
+##### Current Windows results for GEO3D007
+
+Regenerate the installed file from the external pack with compile_native
+and use the new trusted root. The reader separates title phases, tilesets,
+story and character records. The renderer prepares connected coverage in
+the receiving map, checks for duplicate border work, and keeps the 16-cell
+stride. The 80-cell source atlas now snaps every four cells. Resident
+meshes can use 24 cells of the same combined 28-cell movement budget.
+
+Measured at e75bd5981 on Windows, Ryzen 9 9950X and RX 7900 XTX, Vulkan
+High at 2560 by 1600, using the isolated native 3D North Shore fixture.
+The full interval includes opening, verification and runtime construction.
+Each row starts a fresh client. Fallback counts begin after detailed terrain
+first appears. The startup surface is separate from the detailed 3D scene.
+
+| Route | Full pack ms | Returns to temporary terrain | Held frames | Frames above 4 MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Walk | 28.48 | 0 | 0 | 0 |
+| Run | 28.47 | 0 | 0 | 0 |
+| Reverse | 28.52 | 0 | 0 | 0 |
+| Repeat run | 27.98 | 2 | 0 | 0 |
+
+The second run lost coverage for about 360 ms on MnR11C00R02 at (37, 47)
+and 100 ms on MnR11C00R01 at (39, 14). A wider request stride and later
+corner prediction experiments increased gaps and were discarded.
+The full five-load probe recorded 29.36, 23.47, 22.89, 20.85 and 20.07 ms
+for 807 maps. Its 22.89 ms median includes four loads in a warmed process.
+Fresh launches still exceed 25 ms and running still lacks reliable coverage.
+There are no Apple Silicon measurements for this revision.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.
