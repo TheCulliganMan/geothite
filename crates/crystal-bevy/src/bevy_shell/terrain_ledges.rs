@@ -91,6 +91,20 @@ impl TerraceCache {
             && sources.iter().map(|s| s.width * s.height).sum::<i32>() >= 4096
             && let Some(pool) = bevy::tasks::AsyncComputeTaskPool::try_get()
         {
+            // A grade is on the critical path to accepting a connected
+            // placement. Keep its short reads out of the grove work queue.
+            #[cfg(not(target_arch = "wasm32"))]
+            let pool: &bevy::tasks::TaskPool = if pool.thread_num() >= 4 {
+                static GRADES: std::sync::OnceLock<bevy::tasks::TaskPool> = std::sync::OnceLock::new();
+                GRADES.get_or_init(|| bevy::tasks::TaskPoolBuilder::new()
+                    .thread_name("Connected grades".to_owned())
+                    .num_threads(1)
+                    .stack_size(32 * 1024 * 1024)
+                    .build())
+            } else {
+                pool
+            };
+            let queued = bevy::platform::time::Instant::now();
             let output = Arc::clone(&value);
             let edges = edges.to_vec();
             let runtime = runtime.clone();
@@ -111,7 +125,7 @@ impl TerraceCache {
             pool.spawn(async move {
                 let _trace = crystal_voxel_view::loading_trace::span(
                     "region.grade",
-                    || serde_json::json!({ "map": &name }),
+                    || serde_json::json!({ "map": &name, "queue_us": queued.elapsed().as_micros() }),
                 );
                 #[cfg(not(target_arch = "wasm32"))]
                 match runtime.terrain_record(&format!("grade/{key:016x}")) {

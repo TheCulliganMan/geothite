@@ -306,6 +306,11 @@ impl CrystalRuntime {
     /// `data()` will contain only scripts without an identical local copy.
     /// Shared runtimes are left intact to avoid a copy of the entire dataset.
     pub fn compact_for_play(mut self) -> Self {
+        // The native importer already compacted every map before encoding.
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.runtime_asset_mount.installation.is_some() {
+            return self;
+        }
         if let Some(data) = Arc::get_mut(&mut self.data) {
             data.compact_maps();
             for map in data.maps.values_mut() {

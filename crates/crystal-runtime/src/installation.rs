@@ -18,11 +18,12 @@ use super::{CrystalRuntime, GameViewport, RuntimeAssetMountCache, RuntimeAudioCa
 #[path = "installed_audio.rs"]
 mod installed_audio;
 
-const FORMAT: &[u8; 8] = b"GEO3D004";
-const ENGINE: &str = concat!("geothite/", env!("CARGO_PKG_VERSION"), "/native-4");
+const FORMAT: &[u8; 8] = b"GEO3D005";
+const ENGINE: &str = concat!("geothite/", env!("CARGO_PKG_VERSION"), "/native-5");
 const ALIGN: u64 = 256;
 const MAX_INDEX: u64 = 32 << 20;
 const ENTRY: usize = 48;
+const MUSIC_SECTIONS: usize = 4;
 
 #[derive(Debug)]
 struct Section {
@@ -136,7 +137,6 @@ pub fn compile_native(
             Arc::try_unwrap(runtime.data).map_err(|_| anyhow::anyhow!("shared import data"))?;
         writer.encode("identity", &(runtime.modpack, runtime.pack_identity))?;
         writer.encode("portraits", &runtime.trainer_portraits)?;
-        writer.encode("audio", runtime.audio.as_ref())?;
         let assets = std::mem::take(&mut data.audio);
         let bindings = installed_audio::bind(assets.clone(), &runtime.audio);
         writer.encode("audio-bindings", &bindings)?;
@@ -145,12 +145,25 @@ pub fn compile_native(
             "native audio bindings changed authored data"
         );
         drop(assets);
+        let mut audio = Arc::try_unwrap(runtime.audio)
+            .map_err(|_| anyhow::anyhow!("shared import audio"))?;
+        // Distribute complete playback records without changing IDs,
+        // programs, order within each record, or any playback metadata.
+        let mut music: [BTreeMap<_, _>; MUSIC_SECTIONS] = std::array::from_fn(|_| BTreeMap::new());
+        for (index, (id, program)) in std::mem::take(&mut audio.music).into_iter().enumerate() {
+            music[index % MUSIC_SECTIONS].insert(id, program);
+        }
+        for (index, programs) in music.iter().enumerate() {
+            writer.encode(&format!("music/{index}"), programs)?;
+        }
+        writer.encode("audio", &audio)?;
         for (key, mut map) in std::mem::take(&mut data.maps) {
             writer.write(format!("code/{key}"), std::mem::take(&mut map.scripts).native_bytes()?.as_slice())?;
             writer.encode(&format!("map/{key}"), &map)?;
         }
         writer.encode("scripts", &std::mem::take(&mut data.map_scripts))?;
         if let Some(bank) = data.global_scripts.as_mut() {
+            writer.encode("definitions", &std::mem::take(&mut bank.definitions))?;
             writer.write("global-code".into(), &std::mem::take(&mut bank.scripts).native_bytes()?)?;
         }
         writer.encode("global", &data.global_scripts.take())?;
@@ -335,15 +348,27 @@ impl Installation {
         };
         let (modpack, pack_identity) = self.decode("identity")?;
         let trainer_portraits = self.decode("portraits")?;
-        let keys: Vec<_> = self
-            .sections
-            .keys()
-            .filter(|k| k.starts_with("map/"))
+        let mut keys: Vec<_> = self.sections.iter()
+            .filter(|(name, _)| name.starts_with("map/"))
+            .map(|(name, section)| (name, section.size))
             .collect();
+        // Scheduling the largest maps first keeps a single dense town
+        // from extending the tail of an otherwise completed worker.
+        keys.sort_unstable_by_key(|(_, size)| std::cmp::Reverse(*size));
+        let cursor = std::sync::atomic::AtomicUsize::new(0);
         let (data, audio) = std::thread::scope(|scope| -> Result<_> {
-            let audio = scope.spawn(|| -> Result<_> {
-                let audio = self.decode::<RuntimeAudioCatalog>("audio")?;
-                let assets = installed_audio::restore(self.decode("audio-bindings")?, &audio)?;
+            let store = &self;
+            let music: Vec<_> = (0..MUSIC_SECTIONS).map(|index| {
+                scope.spawn(move || store.decode::<BTreeMap<String, crystal_audio::AudioProgram>>(
+                    &format!("music/{index}"),
+                ))
+            }).collect();
+            let audio = scope.spawn(move || -> Result<_> {
+                let mut audio = store.decode::<RuntimeAudioCatalog>("audio")?;
+                for job in music {
+                    audio.music.append(&mut finish(job)?);
+                }
+                let assets = installed_audio::restore(store.decode("audio-bindings")?, &audio)?;
                 mark("audio");
                 Ok((audio, assets))
             });
@@ -356,6 +381,13 @@ impl Installation {
                 let scripts = self.decode("scripts")?;
                 mark("scripts");
                 Ok(scripts)
+            });
+            let definitions = scope.spawn(|| {
+                if self.sections.contains_key("definitions") {
+                    self.decode("definitions")
+                } else {
+                    Ok(BTreeMap::new())
+                }
             });
             let global = scope.spawn(|| -> Result<_> {
                 let mut bank = self.decode::<Option<crystal_assets::GlobalScriptModule>>("global")?;
@@ -376,24 +408,21 @@ impl Installation {
             let events = scope.spawn(|| self.decode("events"));
             let workers = std::thread::available_parallelism()
                 .map_or(1, usize::from)
-                .min(8);
-            let jobs: Vec<_> = keys
-                .chunks(keys.len().div_ceil(workers).max(1))
-                .map(|chunk| {
-                    let store = &self;
-                    scope.spawn(move || {
-                        chunk
-                            .iter()
-                            .map(|key| {
-                                let name = &key[4..];
-                                let mut map: crystal_assets::MapModule = store.decode(key)?;
-                                map.scripts = store.code(&format!("code/{name}"))?;
-                                Ok((name.to_owned(), map))
-                            })
-                            .collect::<Result<Vec<_>>>()
-                    })
+                .min(16);
+            let jobs: Vec<_> = (0..workers).map(|_| {
+                scope.spawn(|| -> Result<_> {
+                    let mut loaded = Vec::new();
+                    loop {
+                        let i = cursor.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(&(key, _)) = keys.get(i) else { break };
+                        let name = &key[4..];
+                        let mut map: crystal_assets::MapModule = self.decode(key)?;
+                        map.scripts = self.code(&format!("code/{name}"))?;
+                        loaded.push((name.to_owned(), map));
+                    }
+                    Ok(loaded)
                 })
-                .collect();
+            }).collect();
             let mut maps = BTreeMap::<String, crystal_assets::MapModule>::new();
             for job in jobs {
                 maps.extend(
@@ -413,6 +442,10 @@ impl Installation {
             (data.story_event_script_constants, data.asm_text, data.phone_scripts,) = finish(events)?;
             data.maps = maps;
             data.global_scripts = finish(global)?;
+            let definitions = finish(definitions)?;
+            if let Some(bank) = &mut data.global_scripts {
+                bank.definitions = definitions;
+            }
             data.npcs = finish(characters)?;
             data.battle_animations = finish(animations)?;
             data.tilesets = finish(tilesets)?;
