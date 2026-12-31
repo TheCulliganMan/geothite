@@ -148,7 +148,7 @@ fn tube(
 fn droplet(mesh: &mut SurfaceMeshData, p: Vec3, radius: f32, stream: f32, t: f32) {
     const SIDES: usize = 8;
     const RINGS: usize = 6;
-    // Rounded drops retain smooth highlights in a close first-person view.
+    // Rounded drops retain smooth highlights in close views.
     // The two poles are real closed fans, never needle-shaped diamonds.
     let ring = |latitude: usize, angle: f32| {
         let phi = latitude as f32 / RINGS as f32 * std::f32::consts::PI;

@@ -7,7 +7,6 @@ pub(super) struct Camera {
     pub zoom: f32,
     pub rotation: f32,
     pub pitch: f32,
-    pub first_person: bool,
 }
 
 impl Default for Camera {
@@ -16,7 +15,6 @@ impl Default for Camera {
             zoom: 1.0,
             rotation: 0.0,
             pitch: 45.0,
-            first_person: false,
         }
     }
 }
@@ -71,7 +69,6 @@ pub(super) enum Action {
     Volume(u8),
     Mute,
     Toggle3d,
-    ToggleFirstPerson,
     Camera(Preset),
     ResetCamera,
     Fullscreen,
@@ -103,14 +100,10 @@ impl Preferences {
         self.volume = self.volume.min(100);
         self.camera.zoom = finite(self.camera.zoom, 1.0).clamp(0.0, 5.0);
         self.camera.rotation = finite(self.camera.rotation, 0.0).rem_euclid(8.0);
-        self.camera.pitch = finite(
-            self.camera.pitch,
-            if self.camera.first_person { 0.0 } else { 45.0 },
-        )
-        .clamp(if self.camera.first_person { -85.0 } else { 5.0 }, 85.0);
+        self.camera.pitch = finite(self.camera.pitch, 45.0).clamp(5.0, 85.0);
     }
 
-    pub fn apply(&mut self, action: Action, facing: [f32; 2], defaults: Self) {
+    pub fn apply(&mut self, action: Action, defaults: Self) {
         match action {
             #[cfg(feature = "standalone")]
             Action::AutomaticUpdates => self.auto_updates = !self.auto_updates,
@@ -122,29 +115,13 @@ impl Preferences {
             }
             Action::Mute => self.muted = !self.muted,
             Action::Toggle3d => self.view_3d = !self.view_3d,
-            Action::ToggleFirstPerson => {
-                self.camera.first_person = !(self.view_3d && self.camera.first_person);
-                self.view_3d = true;
-                self.camera.pitch = if self.camera.first_person { 0.0 } else { 45.0 };
-                if self.camera.first_person
-                    && facing.iter().all(|value| value.is_finite())
-                    && facing[0].hypot(facing[1]) > 0.0
-                {
-                    self.camera.rotation = (-facing[0])
-                        .atan2(facing[1])
-                        .rem_euclid(std::f32::consts::TAU)
-                        / std::f32::consts::FRAC_PI_4;
-                }
-            }
             Action::Camera(preset) => {
                 self.view_3d = true;
-                self.camera.first_person = false;
-                self.camera.zoom = match preset {
-                    Preset::Close => 3.0,
-                    Preset::Wide => 0.0,
-                    Preset::Default => 1.0,
+                (self.camera.zoom, self.camera.pitch) = match preset {
+                    Preset::Close => (3.0, 45.0),
+                    Preset::Wide => (0.0, 45.0),
+                    Preset::Default => (defaults.camera.zoom, defaults.camera.pitch),
                 };
-                self.camera.pitch = 45.0;
             }
             Action::ResetCamera => self.camera = defaults.camera,
             #[cfg(all(feature = "standalone", feature = "fullscreen-scaling"))]
@@ -155,15 +132,16 @@ impl Preferences {
         self.sanitize();
     }
 
-    pub fn selected_camera(self) -> Option<Preset> {
-        if self.camera.first_person {
-            return None;
+    pub fn selected_camera(self, default: Camera) -> Option<Preset> {
+        if (self.camera.zoom - default.zoom).abs() < 0.01
+            && (self.camera.pitch - default.pitch).abs() < 0.01
+        {
+            return Some(Preset::Default);
         }
         if (self.camera.pitch - 45.0).abs() > 0.01 {
             return None;
         }
         match self.camera.zoom {
-            zoom if (zoom - 1.0).abs() < 0.01 => Some(Preset::Default),
             zoom if (zoom - 3.0).abs() < 0.01 => Some(Preset::Close),
             zoom if zoom.abs() < 0.01 => Some(Preset::Wide),
             _ => None,
@@ -179,66 +157,40 @@ mod tests {
     fn mute_restores_the_selected_volume_and_zero_survives_unmute() {
         let defaults = Preferences::default();
         let mut prefs = defaults;
-        prefs.apply(Action::Volume(25), [0.0, -1.0], defaults);
+        prefs.apply(Action::Volume(25), defaults);
         assert_eq!(prefs.gain(), 0.25);
-        prefs.apply(Action::Mute, [0.0, -1.0], defaults);
+        prefs.apply(Action::Mute, defaults);
         assert_eq!(prefs.gain(), 0.0);
-        prefs.apply(Action::Mute, [0.0, -1.0], defaults);
+        prefs.apply(Action::Mute, defaults);
         assert_eq!(prefs.gain(), 0.25);
-        prefs.apply(Action::Volume(0), [0.0, -1.0], defaults);
-        prefs.apply(Action::Mute, [0.0, -1.0], defaults);
-        prefs.apply(Action::Mute, [0.0, -1.0], defaults);
+        prefs.apply(Action::Volume(0), defaults);
+        prefs.apply(Action::Mute, defaults);
+        prefs.apply(Action::Mute, defaults);
         assert_eq!(prefs.gain(), 0.0);
     }
 
     #[test]
-    fn camera_presets_align_first_person_and_preserve_audio_preferences() {
+    fn camera_presets_preserve_rotation_and_audio_preferences() {
         let defaults = Preferences::default();
         let mut prefs = Preferences {
             volume: 50,
             muted: true,
             ..defaults
         };
-        prefs.apply(Action::ToggleFirstPerson, [1.0, 0.0], defaults);
-        assert!(prefs.view_3d && prefs.camera.first_person);
-        assert_eq!(prefs.camera.rotation, 6.0);
-        assert_eq!(prefs.camera.pitch, 0.0);
-        prefs.apply(Action::Camera(Preset::Wide), [1.0, 0.0], defaults);
-        assert_eq!(prefs.selected_camera(), Some(Preset::Wide));
+        prefs.camera.rotation = 6.0;
+        prefs.apply(Action::Camera(Preset::Wide), defaults);
+        assert_eq!(prefs.selected_camera(Camera::default()), Some(Preset::Wide));
         assert_eq!(prefs.camera.rotation, 6.0);
         assert_eq!((prefs.volume, prefs.muted), (50, true));
-        prefs.apply(Action::ResetCamera, [1.0, 0.0], defaults);
+        prefs.apply(Action::ResetCamera, defaults);
         assert_eq!(prefs.camera, Camera::default());
         assert_eq!((prefs.volume, prefs.muted), (50, true));
     }
 
     #[test]
-    fn first_person_toggle_returns_to_orbit_and_enables_3d_from_classic() {
-        let defaults = Preferences::default();
-        let mut prefs = defaults;
-        prefs.apply(Action::Camera(Preset::Close), [1.0, 0.0], defaults);
-        prefs.apply(Action::ToggleFirstPerson, [1.0, 0.0], defaults);
-        assert!(prefs.view_3d && prefs.camera.first_person);
-        assert_eq!(prefs.camera.zoom, 3.0);
-        assert_eq!(prefs.camera.rotation, 6.0);
-        assert_eq!(prefs.selected_camera(), None);
-        prefs.apply(Action::ToggleFirstPerson, [0.0, -1.0], defaults);
-        assert!(prefs.view_3d && !prefs.camera.first_person);
-        assert_eq!(prefs.camera.zoom, 3.0);
-        assert_eq!(prefs.camera.pitch, 45.0);
-        assert_eq!(prefs.selected_camera(), Some(Preset::Close));
-        prefs.apply(Action::ToggleFirstPerson, [0.0, -1.0], defaults);
-        prefs.apply(Action::Toggle3d, [0.0, -1.0], defaults);
-        assert!(!prefs.view_3d && prefs.camera.first_person);
-        prefs.apply(Action::ToggleFirstPerson, [0.0, -1.0], defaults);
-        assert!(prefs.view_3d && prefs.camera.first_person);
-        assert!((prefs.camera.rotation - 4.0).abs() < 0.00001);
-    }
-
-    #[test]
     fn switching_views_keeps_2d_framing_and_the_3d_camera_until_reset() {
         let defaults = Preferences {
-            camera: Camera { zoom: 0.75, pitch: 35., ..Camera::default() },
+            camera: Camera { zoom: 1.6, pitch: 47., ..Camera::default() },
             ..Preferences::default()
         };
         let mut prefs = Preferences {
@@ -247,12 +199,12 @@ mod tests {
             ..defaults
         };
         let previous = prefs;
-        prefs.apply(Action::Toggle3d, [0., -1.], defaults);
+        prefs.apply(Action::Toggle3d, defaults);
         assert!(prefs.view_3d);
-        prefs.apply(Action::Toggle3d, [0., -1.], defaults);
+        prefs.apply(Action::Toggle3d, defaults);
         assert_eq!(prefs, previous);
-        prefs.apply(Action::Toggle3d, [0., -1.], defaults);
-        prefs.apply(Action::Reset, [0., -1.], defaults);
+        prefs.apply(Action::Toggle3d, defaults);
+        prefs.apply(Action::Reset, defaults);
         assert_eq!(prefs, defaults);
     }
 
@@ -263,7 +215,6 @@ mod tests {
                 zoom: f32::NAN,
                 rotation: -9.0,
                 pitch: f32::INFINITY,
-                first_person: true,
             },
             ..Preferences::default()
         };
@@ -273,14 +224,13 @@ mod tests {
             Camera {
                 zoom: 1.0,
                 rotation: 7.0,
-                pitch: 0.0,
-                first_person: true
+                pitch: 45.0,
             }
         );
         prefs.camera = Camera {
             zoom: 2.25,
             ..Camera::default()
         };
-        assert_eq!(prefs.selected_camera(), None);
+        assert_eq!(prefs.selected_camera(Camera::default()), None);
     }
 }

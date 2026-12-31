@@ -87,7 +87,6 @@ pub(super) fn install(app: &mut App, requested_view: Option<bool>) {
                 zoom: view.camera.zoom_step,
                 rotation: view.camera.rotation_step,
                 pitch: view.camera.pitch_degrees,
-                first_person: view.camera.first_person,
             })
             .unwrap_or_default(),
         ..Preferences::default()
@@ -228,7 +227,6 @@ fn camera_controls(camera: Camera) -> crystal_voxel_view::VoxelCameraControls {
         camera.zoom,
         camera.rotation,
         camera.pitch,
-        camera.first_person,
     )
 }
 
@@ -265,7 +263,6 @@ fn apply_actions(
     policy: Res<renderer_policy::RendererPolicy>,
     host: NonSend<MenuHost>,
     #[cfg(feature = "standalone")] mut panel_input: PanelInput,
-    frame: Option<Res<crystal_render_api::VisualWorldFrame>>,
     #[cfg(feature = "voxel-view")] mut view: Option<ResMut<crystal_voxel_view::VoxelViewSettings>>,
     mut windows: Query<&mut Window, With<bevy::window::PrimaryWindow>>,
 ) {
@@ -342,17 +339,6 @@ fn apply_actions(
     if actions.is_empty() {
         return;
     }
-    let facing = frame
-        .as_ref()
-        .and_then(|frame| {
-            frame
-                .actors
-                .iter()
-                .find(|actor| actor.id == crystal_render_api::VisualActorId::Player)
-                .and_then(|actor| actor.facing)
-        })
-        .unwrap_or(Vec2::NEG_Y)
-        .to_array();
     for action in actions {
         #[cfg(feature = "standalone")]
         if let Action::Save(request) = action {
@@ -378,14 +364,13 @@ fn apply_actions(
             && matches!(
                 action,
                 Action::Toggle3d
-                    | Action::ToggleFirstPerson
                     | Action::Camera(_)
                     | Action::ResetCamera
             )
         {
             continue;
         }
-        prefs.state.apply(action, facing, host.defaults);
+        prefs.state.apply(action, host.defaults);
         #[cfg(feature = "standalone")]
         if matches!(action, Action::AutomaticUpdates | Action::Reset) && prefs.state.auto_updates {
             desktop_update::check(Request::Manual);
@@ -395,13 +380,13 @@ fn apply_actions(
         if let Some(view) = view.as_mut() {
             if matches!(
                 action,
-                Action::Toggle3d | Action::ToggleFirstPerson | Action::Camera(_) | Action::Reset
+                Action::Toggle3d | Action::Camera(_) | Action::Reset
             ) {
                 view.enabled = prefs.state.view_3d;
             }
             if matches!(
                 action,
-                Action::ToggleFirstPerson | Action::Camera(_) | Action::ResetCamera | Action::Reset
+                Action::Camera(_) | Action::ResetCamera | Action::Reset
             ) {
                 view.camera = camera_controls(prefs.state.camera);
             }
@@ -433,7 +418,6 @@ fn sync_actual_settings(
             zoom: view.camera.zoom_step,
             rotation: view.camera.rotation_step,
             pitch: view.camera.pitch_degrees,
-            first_person: view.camera.first_person,
         };
         if prefs.state.view_3d != view.enabled || prefs.state.camera != camera {
             prefs.state.view_3d = view.enabled;
@@ -459,6 +443,7 @@ fn sync_actual_settings(
     {
         native.sync(
             prefs.state,
+            host.defaults.camera,
             cfg!(feature = "voxel-view") && policy.voxel_allowed,
         );
     }

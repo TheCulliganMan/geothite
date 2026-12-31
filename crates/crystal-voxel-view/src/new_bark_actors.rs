@@ -1993,11 +1993,7 @@ pub(crate) fn sync(
             .chain(battle_kinds.iter().copied())
             .collect::<Vec<_>>()
     };
-    let player_visibility = if settings.as_ref().is_some_and(|s| s.camera.first_person) {
-        Visibility::Hidden
-    } else {
-        Visibility::Inherited
-    };
+    let player_visibility = Visibility::Inherited;
     #[cfg(all(target_arch = "wasm32", feature = "actor-worker-browser"))]
     {
         let requested = ((frame.active && enabled_map(&frame.map_id)) || battle.is_some())
@@ -4925,19 +4921,12 @@ mod tests {
             }
             let frame = world.resource::<VisualWorldFrame>();
             let traversal = world.resource::<VisualPlayerTraversal>();
-            for first_person in [false, true] {
-                let mut camera = crate::camera::VoxelCameraControls::default();
-                camera.first_person = first_person;
-                let plain = camera.world_pose(frame, &[6.0, 0.0]);
-                let animated =
-                    camera.world_pose_with_traversal(frame, &[6.0, 0.0], Some(traversal));
-                let expected_delta = if first_person {
-                    expected - ground
-                } else {
-                    6.0 * progress - ground
-                };
-                assert!((animated.eye.y - plain.eye.y - expected_delta).abs() < 0.001);
-            }
+            let camera = crate::camera::VoxelCameraControls::default();
+            let plain = camera.world_pose(frame, &[6.0, 0.0]);
+            let animated =
+                camera.world_pose_with_traversal(frame, &[6.0, 0.0], Some(traversal));
+            let expected_delta = 6.0 * progress - ground;
+            assert!((animated.eye.y - plain.eye.y - expected_delta).abs() < 0.001);
         }
     }
 
@@ -5006,22 +4995,11 @@ mod tests {
             "camera motion must not dirty a parked bike"
         );
 
-        for first_person in [true, false] {
-            app.world_mut()
-                .resource_mut::<VoxelViewSettings>()
-                .camera
-                .first_person = first_person;
-            update(&mut app);
-            let expected = if first_person {
-                Visibility::Hidden
-            } else {
-                Visibility::Inherited
-            };
-            for entity in [rider, bike] {
-                assert_eq!(app.world().get::<Visibility>(entity), Some(&expected));
-            }
-            assert_eq!(ticks(&app).0, idle.0);
+        let expected = Visibility::Inherited;
+        for entity in [rider, bike] {
+            assert_eq!(app.world().get::<Visibility>(entity), Some(&expected));
         }
+        assert_eq!(ticks(&app).0, idle.0);
         app.world_mut()
             .resource_mut::<TerrainRevisionCache>()
             .footing_heights[0] = 5.;

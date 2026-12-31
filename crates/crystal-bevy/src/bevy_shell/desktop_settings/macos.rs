@@ -1,5 +1,5 @@
 //! AppKit owns menu tracking; actions enter a bounded queue for the Bevy thread.
-use super::state::{Action, Preferences, Preset};
+use super::state::{Action, Camera, Preferences, Preset};
 use objc2::{
     ClassType, class, msg_send,
     rc::Retained,
@@ -44,7 +44,6 @@ fn action_tag(action: Action) -> isize {
         Action::ResetCamera => 3,
         Action::Fullscreen => 4,
         Action::Reset => 5,
-        Action::ToggleFirstPerson => 6,
         Action::Camera(preset) => {
             10 + match preset {
                 Preset::Default => 0,
@@ -71,7 +70,6 @@ fn tag_action(tag: isize) -> Option<Action> {
         3 => Action::ResetCamera,
         4 => Action::Fullscreen,
         5 => Action::Reset,
-        6 => Action::ToggleFirstPerson,
         10 => Action::Camera(Preset::Default),
         11 => Action::Camera(Preset::Close),
         12 => Action::Camera(Preset::Wide),
@@ -179,7 +177,6 @@ impl Menu {
             result.separator();
             if cfg!(feature = "voxel-view") {
                 result.add("3D View", Some(Action::Toggle3d), target);
-                result.add("First Person", Some(Action::ToggleFirstPerson), target);
                 let camera = menu("Camera");
                 let camera_item = result.add("Camera", None, target);
                 let _: () = msg_send![&camera_item, setSubmenu: &*camera];
@@ -231,7 +228,7 @@ impl Menu {
         }
     }
 
-    fn sync(&self, prefs: Preferences, supports_3d: bool) {
+    fn sync(&self, prefs: Preferences, default: Camera, supports_3d: bool) {
         for (action, item) in &self.items {
             let checked = match *action {
                 Action::Volume(volume) => volume == prefs.volume,
@@ -239,8 +236,7 @@ impl Menu {
                 Action::AutomaticUpdates => prefs.auto_updates,
                 Action::Mute => prefs.muted,
                 Action::Toggle3d => prefs.view_3d,
-                Action::ToggleFirstPerson => prefs.view_3d && prefs.camera.first_person,
-                Action::Camera(preset) => prefs.selected_camera() == Some(preset),
+                Action::Camera(preset) => prefs.selected_camera(default) == Some(preset),
                 Action::Fullscreen => prefs.fullscreen,
                 _ => false,
             };
@@ -248,7 +244,6 @@ impl Menu {
                 || !matches!(
                     action,
                     Action::Toggle3d
-                        | Action::ToggleFirstPerson
                         | Action::Camera(_)
                         | Action::ResetCamera
                 );
@@ -335,9 +330,9 @@ impl NativeMenus {
         }
     }
 
-    pub fn sync(&self, prefs: Preferences, supports_3d: bool) {
+    pub fn sync(&self, prefs: Preferences, default: Camera, supports_3d: bool) {
         for menu in &self.menus {
-            menu.sync(prefs, supports_3d);
+            menu.sync(prefs, default, supports_3d);
         }
     }
 }

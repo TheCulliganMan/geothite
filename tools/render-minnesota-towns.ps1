@@ -71,7 +71,7 @@ try {
     $env:GEOTHITE_REDUCED_MOTION = '1'
     foreach ($name in $Map) {
         $x, $y, $hour, $pitch = $views[$name]
-        $env:CRYSTAL_RENDER_TEST_CAMERA = "0 0 $pitch 0"
+        $env:CRYSTAL_RENDER_TEST_CAMERA = "0 0 $pitch"
         $png = Join-Path $directory "$name.png"
         & $Renderer --pack $Pack --map $name --x $x --y $y --hour $hour --view 3d --screenshot $png
         if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $png -PathType Leaf)) {

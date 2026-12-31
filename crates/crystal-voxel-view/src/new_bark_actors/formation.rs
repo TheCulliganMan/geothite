@@ -47,7 +47,7 @@ impl Formation {
         let lane = 0.40 + 0.48 * breadth;
         let overlap = ease((depth - 0.08) / 0.82) * ease((lane - across.abs()) / (lane - 0.24));
         let mut goal = Vec3::ZERO;
-        if camera.first_person || overlap == 0. {
+        if overlap == 0. {
             self.side = None;
         } else {
             // Keep the body at its authored size. Test both the shoulder

@@ -35,6 +35,14 @@ pub(super) fn load(path: &Path, mut prefs: Preferences) -> io::Result<Preference
         prefs.fullscreen = fullscreen;
     }
     let camera = &value["camera"];
+    // Migrate saved eye-level views and the former wide starting pose.
+    let old_default = camera["zoom"].as_f64() == Some(0.75)
+        && camera["pitch"].as_f64() == Some(35.0)
+        && camera["rotation"].as_f64() == Some(0.0);
+    if camera["first_person"] == true || (value["version"] == 2 && old_default) {
+        prefs.sanitize();
+        return Ok(prefs);
+    }
     prefs.camera = Camera {
         zoom: camera["zoom"]
             .as_f64()
@@ -45,7 +53,6 @@ pub(super) fn load(path: &Path, mut prefs: Preferences) -> io::Result<Preference
         pitch: camera["pitch"]
             .as_f64()
             .map_or(prefs.camera.pitch, |value| value as f32),
-        first_person: camera["first_person"].as_bool().unwrap_or(false),
     };
     prefs.sanitize();
     Ok(prefs)
@@ -65,11 +72,11 @@ pub(super) fn save(path: &Path, prefs: Preferences) -> io::Result<()> {
         .create_new(true)
         .write(true)
         .open(&pending)?;
-    let data = serde_json::json!({ "version": 2, "auto_updates": prefs.auto_updates, "volume": prefs.volume, "muted": prefs.muted,
+    let data = serde_json::json!({ "version": 3, "auto_updates": prefs.auto_updates, "volume": prefs.volume, "muted": prefs.muted,
     "expanded_overworld": prefs.expanded_overworld,
     "view_3d": prefs.view_3d, "fullscreen": prefs.fullscreen, "camera": {
         "zoom": prefs.camera.zoom, "rotation": prefs.camera.rotation,
-        "pitch": prefs.camera.pitch, "first_person": prefs.camera.first_person,
+        "pitch": prefs.camera.pitch,
     }});
     let result = output
         .write_all(data.to_string().as_bytes())
@@ -125,6 +132,23 @@ mod tests {
         let migrated = load(&path, prefs).unwrap();
         assert!(migrated.view_3d);
         assert_eq!(migrated.volume, 20);
+        let defaults = Preferences {
+            camera: Camera { zoom: 1.6, rotation: 0., pitch: 47. },
+            ..prefs
+        };
+        for camera in [
+            serde_json::json!({"first_person":true,"pitch":-30,"zoom":1}),
+            serde_json::json!({"zoom":0.75,"pitch":35,"rotation":0}),
+        ] {
+            let old = serde_json::json!({"version":2,"camera":camera,"volume":40});
+            std::fs::write(&path, old.to_string()).unwrap();
+            let migrated = load(&path, defaults).unwrap();
+            assert_eq!(migrated.camera, defaults.camera);
+            assert_eq!(migrated.volume, 40);
+        }
+        let custom = Camera { zoom: 0.75, rotation: 0., pitch: 35. };
+        save(&path, Preferences { camera: custom, ..defaults }).unwrap();
+        assert_eq!(load(&path, defaults).unwrap().camera, custom);
         save(&path, Preferences::default()).unwrap();
         assert!(!load(&path, prefs).unwrap().view_3d);
         std::fs::remove_dir_all(directory).unwrap();

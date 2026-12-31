@@ -40,7 +40,7 @@ pub(super) fn crossing(
         "MnDetroitLakes" => 0.75,
         _ => return 0.,
     };
-    if controls.first_person || frame.tile_size.min_element() <= 0. {
+    if frame.tile_size.min_element() <= 0. {
         return 0.;
     }
     let mid = frame.grid_origin.as_vec2() + frame.grid_size.as_vec2() * 0.5;
@@ -83,8 +83,7 @@ pub(super) fn orbit(
     frame: &VisualWorldFrame,
     foot: Vec2,
 ) -> f32 {
-    if controls.first_person
-        || controls.zoom_step >= 1.
+    if controls.zoom_step >= 1.
         || !crate::minnesota::outdoors(&frame.map_id)
         || frame.tile_size.min_element() <= 0.
     {
@@ -140,7 +139,7 @@ mod tests {
             let frame = scene(map);
             for yaw in [0., 1.4, 4., 7.5] {
                 for zoom in [0., 0.75, 0.99] {
-                    let controls = VoxelCameraControls::with_pose(zoom, yaw, 35., false);
+                    let controls = VoxelCameraControls::with_pose(zoom, yaw, 35.);
                     let pose = controls.world_pose(&frame, &[]);
                     let forward = (pose.target - pose.eye).normalize();
                     let up = forward.cross(pose.up).normalize().cross(forward);
@@ -167,7 +166,7 @@ mod tests {
             let frame=scene(map);
             for yaw in [0.0,1.25,4.0,7.75] {
                 for zoom in [0.0,0.75] {
-                    let controls=VoxelCameraControls::with_pose(zoom,yaw,35.0,false);
+                    let controls=VoxelCameraControls::with_pose(zoom,yaw,35.0);
                     let plain=controls.pose(frame.viewport_size);
                     let composed=controls.world_pose(&frame,&[]);
                     let expected=(plain.eye-plain.target).length();
@@ -195,13 +194,13 @@ mod tests {
     fn inspection_extremes_and_harbor_distance_are_bounded() {
         let frame=scene("MnGrandMarais");
         for pitch in [5.0,80.0,85.0] {
-            let controls=VoxelCameraControls::with_pose(0.0,0.0,pitch,false);
+            let controls=VoxelCameraControls::with_pose(0.0,0.0,pitch);
             let raw=controls.pose(frame.viewport_size);
             let actual=controls.world_pose(&frame,&[]);
             assert!((actual.eye-raw.eye).length()<0.001);
             assert!((actual.target-raw.target).length()<0.001);
         }
-        let controls=VoxelCameraControls::with_pose(0.0,0.0,35.0,false);
+        let controls=VoxelCameraControls::with_pose(0.0,0.0,35.0);
         let raw=controls.pose(frame.viewport_size);
         let actual=controls.world_pose(&frame,&[]);
         assert!((actual.eye-raw.target).length() <= (raw.eye-raw.target).length()*1.121);
@@ -215,14 +214,13 @@ mod tests {
         scene.center += Vec2::new(144., 208.);
         assert_eq!(waterfront(&scene, Vec2::ZERO), 1.);
         assert_eq!(waterfront(&scene, Vec2::new(240., 0.)), 0.);
-        for (map, zoom, first) in [
-            ("MnGrandMarais", 1., false),
-            ("MnWinona", 0.75, true),
-            ("MnWinonaHome2F", 0.75, false),
-            ("GoldenrodCity", 0., false),
+        for (map, zoom) in [
+            ("MnGrandMarais", 1.),
+            ("MnWinonaHome2F", 0.75),
+            ("GoldenrodCity", 0.),
         ] {
             scene.map_id = map.into();
-            let camera = VoxelCameraControls::with_pose(zoom, 0.3, 35., first);
+            let camera = VoxelCameraControls::with_pose(zoom, 0.3, 35.);
             assert_eq!(
                 camera.world_pose(&scene, &[]),
                 camera.pose(scene.viewport_size)

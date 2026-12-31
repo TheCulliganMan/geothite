@@ -349,7 +349,7 @@ discussed in [Roystan's outline guide](https://roystan.net/articles/outline-shad
 Thin leaves, distant objects and bright lights receive less ink. The
 stroke fades out as the lens moves out of focus.
 
-First person, 2D, Low, Legacy, software adapters, battle cameras, portraits
+2D, Low, Legacy, software adapters, battle cameras, portraits
 and the UI stay free of the lens pass. The battle-entry overlay still runs
 independently. Set `CRYSTAL_TILT_SHIFT=off` at native launch to compare the
 same scene with the aperture closed and the cel shading and contours intact.
@@ -652,7 +652,7 @@ follows the trainer and disappears after clearing the ridge.
 Native town and route orbit cameras also check higher foreground walking
 surfaces and increase pitch when a bank would hide the trainer. The requested
 yaw, orbit distance, and target remain fixed; flat ground and rear terrain do
-not raise the view. First person, caves, and forest presentation keep their
+not raise the view. Caves and forest presentation keep their
 existing policy. Camera support is refreshed in the same update that publishes
 completed terrain, avoiding a stale initial view until the first movement.
 Review Route 24 `(9, 15)` with `CRYSTAL_RENDER_TEST_CAMERA='0 2 30'` and walk
@@ -696,9 +696,7 @@ and an `800x640` viewport. Also review Route35
 `(9, 32)`, orbit `8`, zoom `0`, with `LR` at noon and 22:00, plus Goldenrod
 `(19, 3)`, orbit `1`, zoom `0`, with `LR`. Check both northern entrance lanes
 by pressing `DD` separately from Route35 `(9, 32)` and `(10, 32)`.
-Inspect the open corridor from the same Route35 position with production
-first-person camera settings `CRYSTAL_RENDER_TEST_CAMERA='0 4 -10 1'`;
-the overhead camera looks down onto its floor and obscures the far opening.
+Inspect the open corridor from the same Route35 position using a low orbit.
 
 The shared modern Gym keeps the native two paired front window banks and
 raised dark `GYM` lettering on a pale fascia. Fine closed running-bond masonry,
@@ -734,7 +732,7 @@ silhouette height. The mast steel and red warning lamp retain separate
 material/light roles. Footprint, total height and native entrance location stay
 fixed; one canonical `world_exteriors/radio_tower` asset serves the drawing.
 Review the upper silhouette and entry from Goldenrod's street at `(11, 18)`,
-noon and 22:00, first person with `CRYSTAL_RENDER_TEST_CAMERA='0 1 -25 1'`,
+noon and 22:00, with the default orbit,
 an `800x960` viewport and `LR`, against 2D at the same state. Walk `UUUU` from `(5, 18)` to verify the
 unchanged entrance into `RadioTower1F`.
 
@@ -904,9 +902,7 @@ visible between its posts. A closed ribbed Fresnel optic, eight framed clear
 bays, narrow reflection strips and hollow weather rings replace the opaque
 drum that hid the beacon. Clear panes are represented by open space in the
 existing opaque terrain material; the lens retains its warm night-light role.
-Inspect Olivine `(22, 22)` with first-person camera
-`CRYSTAL_RENDER_TEST_CAMERA='3 5.3 -45 1'` at noon and 22:00 against paired 2D.
-For the complete silhouette use camera `'0 5 -25 1'` and an `800x960` viewport.
+Inspect Olivine `(22, 22)` at noon and 22:00 against paired 2D.
 Check the ordinary approach at `(29, 29)`, orbit `1`, zoom `0`, with `LR`.
 The shared smashable `actor_props/rock` is one closed fractured stone rather
 than four rounded stacked lumps. Broad cleavage planes, an asymmetric shoulder

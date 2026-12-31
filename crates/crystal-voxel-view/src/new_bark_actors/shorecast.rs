@@ -75,7 +75,6 @@ impl Placement {
         heights: &[f32],
         pose: Pose,
         root: Transform,
-        first_person: bool,
     ) -> Option<Self> {
         // A runtime tile spans two render cells on each axis. This location
         // must not follow camera drift or the player's sub-tile displacement.
@@ -102,7 +101,7 @@ impl Placement {
             pose,
             water,
             through_ice,
-            alert: pose.alert && !first_person,
+            alert: pose.alert,
         })
     }
 }
@@ -190,7 +189,7 @@ pub(crate) fn draw(
         let size = frame.tile_size.y * 2. * PLAYER_PRESENTATION_SCALE;
         let root = (*bodies.get(player.entity).ok()?).with_scale(Vec3::splat(size));
         let placement = Placement::locate(
-            &frame, &heights.footing_heights, pose, root, settings.camera.first_person,
+            &frame, &heights.footing_heights, pose, root,
         )?;
         tackle.show(root, placement, &mut commands, &mut meshes, &mut materials)?;
         Some(placement)

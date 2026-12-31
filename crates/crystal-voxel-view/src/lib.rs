@@ -1918,13 +1918,7 @@ fn sync_voxel_view(
         return;
     }
     if let Some(entity) = actor_cache.entities.get(&VisualActorId::Player) {
-        commands
-            .entity(*entity)
-            .insert(if settings.camera.first_person {
-                Visibility::Hidden
-            } else {
-                Visibility::Visible
-            });
+        commands.entity(*entity).insert(Visibility::Visible);
     }
     healing_status.consumed =
         healing_allowed && frame.actors.iter().any(healing_effects::is_healing);
@@ -4457,7 +4451,6 @@ fn sync_player_silhouette_system(
     // incorrectly paint the old pixel sprite across its front.
     if !status.active
         || status.progressive
-        || settings.camera.first_person
         || new_bark_actors::has_modeled_player(&frame)
         || frame.actors.iter().any(new_bark_actors::is_surf_avatar)
     {

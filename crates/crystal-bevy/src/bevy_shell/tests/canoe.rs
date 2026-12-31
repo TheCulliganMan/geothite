@@ -65,7 +65,7 @@ fn canoe_continuous_keyboard_launch_power_stroke_and_portage() {
     let mut app = super::menu_render_test_app(c.shell);
     app.insert_resource(VoxelViewSettings {
         enabled: true,
-        camera: VoxelCameraControls::with_pose(1., 0., 45., false),
+        camera: VoxelCameraControls::with_pose(1., 0., 45.),
         ..Default::default()
     });
     app.update();

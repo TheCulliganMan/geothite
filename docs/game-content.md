@@ -3372,9 +3372,9 @@ including release builds of preview tools; `CRYSTAL_PREVIEW_SOUND` no longer
 enables them. `CRYSTAL_PREVIEW_MUTE=1` can explicitly silence a packaged client.
 Opt-in `CRYSTAL_AUDIO_TRACE=1` records the native sink volume and playback timing.
 The Mac window's title-bar Settings button and native Settings menu expose
-volume (0–100% in 10% steps), mute, the 2D/3D toggle, a direct checkable First Person
-toggle, default/close/wide orbit, camera reset, fullscreen and Reset Settings.
-Turning First Person off returns to orbit; enabling it from 2D also enables 3D.
+volume (0–100% in 10% steps), mute, the 2D/3D toggle, default/close/wide
+orbit, camera reset, fullscreen and Reset Settings. Minnesota starts at
+115% zoom with a 47-degree downward pitch.
 Orbit uses the interpolated trainer footing as its pivot, so clamped indoor
 viewports no longer rotate around the room center. These controls edit
 presentation resources, while the production controller retains gameplay input.
@@ -3925,8 +3925,8 @@ source and build caches and is not another cold-start proof.
 ## Natural controller movement
 
 The 3D client defaults to continuous movement for existing and new packs;
-arrows, WASD, D-pad, and left-stick movement follow the camera in orbit and
-first person, with equal-speed keyboard diagonals. Native Q/E and controller
+arrows, WASD, D-pad, and left-stick movement follow the orbit camera,
+with equal-speed keyboard diagonals. Native Q/E and controller
 shoulders rotate continuously while held. 2D and the text client retain tile
 controls. Existing Natural Movement packs need no regeneration. The optional Rust
 `pack_natural_movement` builder records that choice explicitly in an external

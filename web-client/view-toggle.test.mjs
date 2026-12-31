@@ -35,7 +35,7 @@ function mount(saved, savedCamera = {}, startIn2D = false, startIn3D = false, su
     wasm.crystal_set_voxel_camera_pose = (...args) => cameraCalls.push(args);
     wasm.crystal_cycle_voxel_camera = () => {
       const [zoom, rotation] = cameraCalls.at(-1);
-      return JSON.stringify({ zoom, rotation, pitch: 0, firstPerson: true });
+      return JSON.stringify({ zoom: zoom > 1 ? 0 : 3, rotation, pitch: 45 });
     };
   }
   const controller = mountViewToggle(wasm, {
@@ -61,9 +61,9 @@ test('Northstar uses the same 3D campaign controls on a fresh start and continue
       storage: { getItem: () => saved, setItem: () => {} },
       startIn3D: true,
     });
-    assert.deepEqual(poses[0], saved ? [3, 3, 34, false] : [0, 7.5, 34, false]);
+    assert.deepEqual(poses[0], saved ? [3, 3, 47] : [1.6, 0, 47]);
     controls.resetCamera();
-    assert.deepEqual(poses.at(-1), [0, 7.5, 34, false]);
+    assert.deepEqual(poses.at(-1), [1.6, 0, 47]);
     dom.window.close();
   }
 });
@@ -100,15 +100,15 @@ test('camera preferences survive reload and invalid saved values are sanitized',
   assert.deepEqual(invalid.cameraCalls, [[1, 0]]);
 });
 
-test('reset leaves first person, clears a drag and saves the default camera without switching view', () => {
+test('reset clears a drag and saves the default camera without switching view', () => {
   const ui = mount('true', { 'crystal.display.zoom': '4', 'crystal.display.rotation': '6' }, false, false, true);
   ui.controller.cycleCamera();
   ui.pointer('pointerdown', 0, 100);
   ui.pointer('pointermove', 100, 0);
-  assert.equal(ui.cameraCalls.at(-1)[3], true);
+  assert.equal(ui.cameraCalls.at(-1)[0], 1.25);
   ui.controller.resetCamera();
   ui.pointer('pointermove', 200, 50);
-  assert.deepEqual(ui.cameraCalls.at(-1), [1, 0, 45, false]);
+  assert.deepEqual(ui.cameraCalls.at(-1), [1, 0, 45]);
   assert.equal(ui.values.get('crystal.display.zoom'), '1');
   assert.equal(ui.values.get('crystal.display.rotation'), '0');
   assert.deepEqual(ui.calls, [true]);
@@ -191,16 +191,16 @@ test('explicit local modeled preview starts in 3D without rewriting saved prefer
 });
 
 
-test('primary mouse drag looks, touch looks in first person, and wheel zoom respects overlays', () => {
+test('primary mouse drag looks, touch orbits and zooms, and wheel zoom respects overlays', () => {
   const ui = mount('true', {}, false, false, true);
   ui.pointer('pointerdown', 0, 100, 1, 'mouse');
   ui.pointer('pointermove', 100, 0, 1, 'mouse');
-  assert.deepEqual(ui.cameraCalls.at(-1), [1, 6, 15, false]);
+  assert.deepEqual(ui.cameraCalls.at(-1), [1, 6, 15]);
   ui.pointer('pointerup', 100, 0);
   ui.controller.cycleCamera();
   ui.pointer('pointerdown', 0, 100);
   ui.pointer('pointermove', 100, 0);
-  assert.deepEqual(ui.cameraCalls.at(-1), [1, 4, -30, true]);
+  assert.deepEqual(ui.cameraCalls.at(-1), [4.25, 0, 45]);
   ui.pointer('pointerup', 100, 0);
   const canvas = ui.dom.window.document.querySelector('canvas');
   const wheel = () => {
@@ -209,7 +209,7 @@ test('primary mouse drag looks, touch looks in first person, and wheel zoom resp
     return e;
   };
   assert.equal(wheel().defaultPrevented, true);
-  assert.deepEqual(ui.cameraCalls.at(-1), [1.5, 4, -30, true]);
+  assert.deepEqual(ui.cameraCalls.at(-1), [4.75, 0, 45]);
   const dialog = ui.dom.window.document.createElement('dialog');
   dialog.setAttribute('open', '');
   ui.dom.window.document.body.append(dialog);

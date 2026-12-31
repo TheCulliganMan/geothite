@@ -152,10 +152,8 @@ CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image \
     --screenshot target/day-night-review/sky-day.png
 ```
 
-`CRYSTAL_RENDER_TEST_CAMERA` accepts zoom, orbit (45-degree units), optional
-pitch in degrees, and optional first-person (`0` or `1`). It affects render-test
-presentation only. For sky-facing first-person reviews use `1 5 -25 1` at
-06:00 for the sun, or `1 3 -25 1` at 00:00 for the moon.
+`CRYSTAL_RENDER_TEST_CAMERA` accepts zoom, orbit (45-degree units), and
+optional downward pitch (5–85 degrees). It affects capture presentation only.
 
 The native sky review passed at 06:00, 12:00, 18:00, and 00:00, plus sun-facing
 and moon-facing first-person captures. All six paired 2D/3D state witnesses

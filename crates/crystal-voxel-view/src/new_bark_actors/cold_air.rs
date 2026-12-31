@@ -62,7 +62,6 @@ impl Air {
         people: &ModeledActors,
         bodies: &Query<&Transform, With<ModeledActor>>,
         seconds: f32,
-        first_person: bool,
         weather: Option<&VisualOutdoorWeather>,
     ) {
         let ice = minnesota::ice_cave(&frame.map_id);
@@ -76,9 +75,7 @@ impl Air {
             if self.breaths.len() == LIMIT {
                 break;
             }
-            if matches!(actor.id, VisualActorId::RemotePlayer(_))
-                || (actor.id == VisualActorId::Player && first_person)
-            {
+            if matches!(actor.id, VisualActorId::RemotePlayer(_)) {
                 continue;
             }
             let distance = ((actor.center - frame.view_center) / (frame.tile_size * 2.)).length();
@@ -213,7 +210,7 @@ pub(crate) fn update(
         breath.age += time.delta_secs();
         breath.age < 1.06
     });
-    air.release(&frame, &people, &bodies, time.elapsed_secs(), settings.camera.first_person,
+    air.release(&frame, &people, &bodies, time.elapsed_secs(),
         weather.as_deref());
     let camera = cameras.single().map_or_else(
         |_| settings.camera.pose(frame.viewport_size).transform().rotation,

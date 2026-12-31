@@ -49,9 +49,7 @@ impl RendererPolicy {
             Some((zoom, rotation)) => {
                 VoxelCameraControls::new(f32::from(zoom), f32::from(rotation) * 0.5)
             }
-            // A shallower orbit shows the fronts of the lakeside buildings.
-            // This is a starting pose only. Stored and live poses stay exact.
-            None if self.default_3d => VoxelCameraControls::with_pose(0.75, 0., 35., false),
+            None if self.default_3d => VoxelCameraControls::with_pose(1.6, 0., 47.),
             None => VoxelCameraControls::default(),
         }
     }
@@ -97,9 +95,8 @@ mod tests {
                 default_3d,
             };
             let camera = policy.initial_camera(None);
-            assert_eq!(camera.pitch_degrees, if default_3d { 35. } else { 45. });
-            assert_eq!(camera.zoom_step, if default_3d { 0.75 } else { 1. });
-            assert!(!camera.first_person);
+            assert_eq!(camera.pitch_degrees, if default_3d { 47. } else { 45. });
+            assert_eq!(camera.zoom_step, if default_3d { 1.6 } else { 1. });
             assert_eq!(
                 policy.initial_camera(Some((2, -1))),
                 VoxelCameraControls::new(2., -0.5)

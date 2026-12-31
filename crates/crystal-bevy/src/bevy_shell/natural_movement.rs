@@ -430,46 +430,44 @@ mod tests {
             ),
             (&[KeyCode::KeyS], Vec2::Y),
         ];
-        for first_person in [false, true] {
-            for rotation in [0., 0.37, 1., 2., 3.8, 4., 6., 7.99] {
-                let camera = VoxelCameraControls::with_pose(1., rotation, 45., first_person);
-                app.world_mut().resource_mut::<VoxelViewSettings>().camera = camera;
-                // Derive expectations from the actual 3D camera basis, including
-                // first-person and fractional yaw, rather than a second yaw formula.
-                let transform = camera.pose(Vec2::new(160., 144.)).transform();
-                let forward = transform.forward();
-                let forward = Vec2::new(forward.x, forward.z).normalize();
-                let right = transform.right();
-                let right = Vec2::new(right.x, right.z).normalize();
-                for &(chord, local) in chords {
-                    app.world_mut()
-                        .resource_mut::<BevyRuntimeShell>()
-                        .natural_movement = NaturalMovement::default();
-                    app.world_mut()
-                        .resource_mut::<ButtonInput<KeyCode>>()
-                        .reset_all();
-                    for &key_code in chord {
-                        key(&mut app, key_code, true);
-                    }
-                    app.update();
-                    let shell = app.world().resource::<BevyRuntimeShell>();
-                    assert_eq!(shell.last_error, None);
-                    assert!(
-                        shell.natural_movement.enabled,
-                        "3D defaults to natural movement"
-                    );
-                    assert_eq!(shell.shell.session().overworld().player.tile, start);
-                    let offset = Vec2::from_array(shell.natural_movement.position.offset);
-                    let expected = (right * local.x - forward * local.y) * 0.125;
-                    assert!(
-                        offset.abs_diff_eq(expected, 1e-5),
-                        "rotation={rotation} first_person={first_person} chord={chord:?}: {offset:?} != {expected:?}"
-                    );
-                    assert!(
-                        (offset.length() - 0.125).abs() < 1e-5,
-                        "diagonals retain the cardinal walking speed"
-                    );
+        for rotation in [0., 0.37, 1., 2., 3.8, 4., 6., 7.99] {
+            let camera = VoxelCameraControls::with_pose(1., rotation, 45.);
+            app.world_mut().resource_mut::<VoxelViewSettings>().camera = camera;
+            // Derive expectations from the actual 3D camera basis, including
+            // fractional yaw, rather than a second yaw formula.
+            let transform = camera.pose(Vec2::new(160., 144.)).transform();
+            let forward = transform.forward();
+            let forward = Vec2::new(forward.x, forward.z).normalize();
+            let right = transform.right();
+            let right = Vec2::new(right.x, right.z).normalize();
+            for &(chord, local) in chords {
+                app.world_mut()
+                    .resource_mut::<BevyRuntimeShell>()
+                    .natural_movement = NaturalMovement::default();
+                app.world_mut()
+                    .resource_mut::<ButtonInput<KeyCode>>()
+                    .reset_all();
+                for &key_code in chord {
+                    key(&mut app, key_code, true);
                 }
+                app.update();
+                let shell = app.world().resource::<BevyRuntimeShell>();
+                assert_eq!(shell.last_error, None);
+                assert!(
+                    shell.natural_movement.enabled,
+                    "3D defaults to natural movement"
+                );
+                assert_eq!(shell.shell.session().overworld().player.tile, start);
+                let offset = Vec2::from_array(shell.natural_movement.position.offset);
+                let expected = (right * local.x - forward * local.y) * 0.125;
+                assert!(
+                    offset.abs_diff_eq(expected, 1e-5),
+                    "rotation={rotation} chord={chord:?}: {offset:?} != {expected:?}"
+                );
+                assert!(
+                    (offset.length() - 0.125).abs() < 1e-5,
+                    "diagonals retain the cardinal walking speed"
+                );
             }
         }
     }

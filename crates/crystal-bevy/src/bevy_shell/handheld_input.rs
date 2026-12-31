@@ -499,13 +499,7 @@ fn controller_camera(
             || input.controller_keys.just_pressed(KeyCode::ShiftRight));
     // Select owns the camera only while the 3D overworld is visible.
     if select {
-        let facing = frame
-            .actors
-            .iter()
-            .find(|a| a.id == crystal_render_api::VisualActorId::Player)
-            .and_then(|a| a.facing)
-            .unwrap_or(Vec2::NEG_Y);
-        camera.cycle_view(facing);
+        camera.cycle_view();
     }
     if !input.unfocused && !input.wait_for_neutral {
         let pad = pads
@@ -653,7 +647,7 @@ mod tests {
 
     #[cfg(feature = "voxel-view")]
     #[test]
-    fn first_person_select_and_right_stick_obey_edges_focus_and_world_ownership() {
+    fn orbit_select_and_right_stick_obey_edges_focus_and_world_ownership() {
         use crystal_render_api::VisualWorldFrame;
         use crystal_voxel_view::VoxelViewSettings;
         let mut app = App::new();
@@ -683,12 +677,7 @@ mod tests {
                 );
             });
         app.update();
-        assert!(
-            app.world()
-                .resource::<VoxelViewSettings>()
-                .camera
-                .first_person
-        );
+        assert_eq!(app.world().resource::<VoxelViewSettings>().camera.zoom_step, 3.0);
         assert!(
             !app.world()
                 .resource::<HandheldInput>()
@@ -710,13 +699,7 @@ mod tests {
                 );
             });
         app.update();
-        assert!(
-            app.world()
-                .resource::<VoxelViewSettings>()
-                .camera
-                .first_person,
-            "held Select cannot toggle repeatedly"
-        );
+        assert_eq!(app.world().resource::<VoxelViewSettings>().camera.zoom_step, 3.0);
         let before_look = app.world().resource::<VoxelViewSettings>().camera;
         {
             let mut pad = app.world_mut().get_mut::<Gamepad>(entity).unwrap();

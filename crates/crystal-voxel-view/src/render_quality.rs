@@ -158,10 +158,6 @@ fn sync_exterior_grade(
     }
 }
 
-fn tilt_shift_enabled(quality: Quality, first_person: bool) -> bool {
-    quality.smaa() && !first_person
-}
-
 fn tilt_shift_requested() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| std::env::var("CRYSTAL_TILT_SHIFT").as_deref() != Ok("off"))
@@ -225,7 +221,7 @@ fn sync_tilt_shift(
         return;
     };
     let quality = effective(adapter.as_deref());
-    let enabled = tilt_shift_enabled(quality, settings.camera.first_person);
+    let enabled = quality.smaa();
     let heights = terrain
         .as_ref()
         .map_or(&[][..], |t| t.footing_heights.as_slice());
@@ -611,7 +607,6 @@ mod tests {
         let mut app = App::new();
         let mut settings = crate::VoxelViewSettings::default();
         settings.enabled = true;
-        settings.camera.first_person = true; // deliberately disables the focus blur
         app.insert_resource(settings)
             .insert_resource(crystal_render_api::VisualWorldFrame {
                 active: true,
@@ -730,7 +725,7 @@ mod tests {
         let torso = Vec3::new(0., 32., 0.);
         for zoom in [0., 1., 5.] {
             for pitch in [5., 40., 85.] {
-                let pose = crate::VoxelCameraControls::with_pose(zoom, 1.5, pitch, false)
+                let pose = crate::VoxelCameraControls::with_pose(zoom, 1.5, pitch)
                     .pose(viewport);
                 let projection = Projection::Perspective(PerspectiveProjection {
                     fov: pose.vertical_fov_radians,
@@ -761,11 +756,10 @@ mod tests {
                 }
             }
         }
-        assert!(!tilt_shift_enabled(Quality::Low, false));
-        assert!(!tilt_shift_enabled(Quality::Legacy, false));
-        assert!(!tilt_shift_enabled(Quality::High, true));
-        assert!(tilt_shift_enabled(Quality::Balanced, false));
-        assert!(tilt_shift_enabled(Quality::High, false));
+        assert!(!Quality::Low.smaa());
+        assert!(!Quality::Legacy.smaa());
+        assert!(Quality::Balanced.smaa());
+        assert!(Quality::High.smaa());
     }
 
     #[test]
@@ -834,21 +828,6 @@ mod tests {
                 assert!(app.world().get::<TiltShift>(capture).is_none());
             }
         }
-        app.world_mut()
-            .resource_mut::<crate::VoxelViewSettings>()
-            .camera
-            .first_person = true;
-        app.update();
-        assert!(app.world().get::<TiltShift>(camera).is_none());
-        app.world_mut()
-            .resource_mut::<crate::VoxelViewSettings>()
-            .camera
-            .first_person = false;
-        app.update();
-        assert_eq!(
-            app.world().get::<TiltShift>(camera).is_some(),
-            requested().smaa()
-        );
         app.world_mut().get_mut::<Camera>(camera).unwrap().is_active = false;
         app.update();
         assert!(app.world().get::<TiltShift>(camera).is_none());

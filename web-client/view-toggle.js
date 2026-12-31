@@ -15,24 +15,23 @@ export function mountViewToggle(wasm, { button, canvas, storage, startIn2D = fal
   const northstar = allow3D && wasm.crystal_voxel_view_default?.() === true;
   const saved = northstar ? (savedRendererView(storage, northstar) ?? '3d') === '3d' : storage.getItem(VIEW_KEY) === 'true';
   let enabled = allow3D && !startIn2D && (startIn3D || saved);
-  const defaultZoom = startIn3D || northstar ? 0 : 1;
-  const defaultRotation = startIn3D || northstar ? 7.5 : 0;
-  const defaultPitch = northstar ? 34 : 45;
+  const defaultZoom = northstar ? 1.6 : startIn3D ? 0 : 1;
+  const defaultRotation = startIn3D && !northstar ? 7.5 : 0;
+  const defaultPitch = northstar ? 47 : 45;
   let zoom = savedStep(storage, ZOOM_KEY, defaultZoom, 5);
   let rotation = savedStep(storage, ROTATION_KEY, defaultRotation, 8);
-  let firstPerson = false;
   let pitch = defaultPitch;
   const supportsPose = typeof wasm.crystal_set_voxel_camera_pose === 'function';
   const updateCamera = () => {
     if (!allow3D) return;
-    if (supportsPose) wasm.crystal_set_voxel_camera_pose(zoom, rotation, pitch, firstPerson);
+    if (supportsPose) wasm.crystal_set_voxel_camera_pose(zoom, rotation, pitch);
     else wasm.crystal_set_voxel_camera(zoom, rotation);
   };
   const saveCamera = () => {
     storage.setItem(ZOOM_KEY, String(zoom));
     storage.setItem(ROTATION_KEY, String(rotation));
   };
-  const tilt = amount => { pitch = Math.max(firstPerson ? -85 : 5, Math.min(85, pitch + amount)); };
+  const tilt = amount => { pitch = Math.max(5, Math.min(85, pitch + amount)); };
   let drag = null;
   let pinch = null;
   const endDrag = () => {
@@ -108,8 +107,8 @@ export function mountViewToggle(wasm, { button, canvas, storage, startIn2D = fal
     drag.x = event.clientX;
     drag.y = event.clientY;
     if (width > 0 && height > 0) {
-      rotation = ((rotation + (supportsPose && (firstPerson || !drag.touch) ? -dx : dx) / width * 8) % 8 + 8) % 8;
-      if (supportsPose && (firstPerson || !drag.touch)) tilt(dy / height * 120);
+      rotation = ((rotation + (supportsPose && !drag.touch ? -dx : dx) / width * 8) % 8 + 8) % 8;
+      if (supportsPose && !drag.touch) tilt(dy / height * 120);
       else zoom = Math.max(0, Math.min(5, zoom - dy / height * 5));
       updateCamera();
     }
@@ -141,7 +140,6 @@ export function mountViewToggle(wasm, { button, canvas, storage, startIn2D = fal
       zoom = defaultZoom;
       rotation = defaultRotation;
       pitch = defaultPitch;
-      firstPerson = false;
       updateCamera();
       saveCamera();
     },
@@ -157,7 +155,7 @@ export function mountViewToggle(wasm, { button, canvas, storage, startIn2D = fal
       const state = wasm.crystal_cycle_voxel_camera();
       if (!state) return false;
       endDrag();
-      ({ zoom, rotation, pitch, firstPerson } = JSON.parse(state));
+      ({ zoom, rotation, pitch } = JSON.parse(state));
       updateCamera();
       saveCamera();
       return true;
@@ -170,8 +168,7 @@ export function mountViewToggle(wasm, { button, canvas, storage, startIn2D = fal
       }
       const dt = Number.isFinite(seconds) ? Math.max(0, Math.min(seconds, 0.05)) : 0;
       rotation = (rotation + (supportsPose ? -yaw : yaw) * dt * 2 + 8) % 8;
-      if (firstPerson && supportsPose) tilt(-zoomAxis * dt * 100);
-      else zoom = Math.max(0, Math.min(5, zoom + zoomAxis * dt * 2));
+      zoom = Math.max(0, Math.min(5, zoom + zoomAxis * dt * 2));
       moving = true;
       updateCamera();
       return true;

@@ -177,9 +177,9 @@ try {
     window.streamBridge = createGameBridge(streamWasm, { timeoutMs: 30000 });
     // Production movement is camera-relative. Use the same north-facing
     // presentation as the native benchmark for these authored cardinal routes.
-    streamWasm.crystal_set_voxel_camera_pose(0, 0, 45, false);
+    streamWasm.crystal_set_voxel_camera_pose(0, 0, 45);
   });
-  report.camera = { zoom: 0, rotation: 0, pitch: 45, firstPerson: false };
+  report.camera = { zoom: 0, rotation: 0, pitch: 45 };
   const observe = () => page.evaluate(() => streamBridge.execute({ kind: 'observe' }));
   const ready = async () => {
     const stop = Date.now() + 120000;

@@ -1622,19 +1622,12 @@ fn parse_camera_request(value: &str) -> Result<crystal_voxel_view::VoxelCameraCo
         .map(str::parse::<f32>)
         .collect::<std::result::Result<Vec<_>, _>>()?;
     anyhow::ensure!(
-        (2..=4).contains(&values.len()) && values.iter().all(|value| value.is_finite()),
-        "expected finite zoom, orbit, optional pitch and first-person (0/1), e.g. 1.0 0.5 5.0 0"
+        (2..=3).contains(&values.len()) && values.iter().all(|value| value.is_finite()),
+        "expected finite zoom, orbit and optional pitch, e.g. 1.0 0.5 45.0"
     );
     let mut camera = crystal_voxel_view::VoxelCameraControls::new(values[0], values[1]);
-    if let Some(first_person) = values.get(3) {
-        anyhow::ensure!(
-            *first_person == 0.0 || *first_person == 1.0,
-            "first-person must be 0 or 1"
-        );
-        camera.first_person = *first_person == 1.0;
-    }
     if let Some(pitch) = values.get(2) {
-        camera.pitch_degrees = pitch.clamp(if camera.first_person { -85.0 } else { 5.0 }, 85.0);
+        camera.pitch_degrees = pitch.clamp(5.0, 85.0);
     }
     Ok(camera)
 }

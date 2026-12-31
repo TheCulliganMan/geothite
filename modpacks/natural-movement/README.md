@@ -5,7 +5,7 @@ existing packs that omit `natural_movement`. 2D and text clients keep their
 standard controls.
 
 Arrow keys, WASD, the D-pad, and the left stick supply continuous,
-camera-relative movement in 3D, including first person. Combine two keyboard
+camera-relative movement in 3D. Combine two keyboard
 directions to walk diagonally at the same speed as walking straight. Held
 movement follows the current camera angle smoothly as it rotates. The left
 stick adds a radial deadzone and proportional walking speed. On native Bevy,

@@ -88,7 +88,7 @@ function Map-Case([string]$Name,[string]$Map,[int]$X,[int]$Y,[int]$Hour=12,[swit
             $pondProof=@('2d','2.5d' | ForEach-Object { Join-Path $out "$Name-$_.paired-state.txt" } | Where-Object { Test-Path -LiteralPath $_ })
             if ($pondProof.Count -ne 1) { throw 'Missing or ambiguous pond pair state receipt.' }
             $proofPath=$pondProof[0]; Require-File $proofPath
-            if ((Get-Content -LiteralPath $proofPath -Raw) -notmatch 'VoxelCameraControls \{ zoom_step: 0\.75, rotation_step: 0\.0, pitch_degrees: 35\.0, first_person: false \}') { throw 'Pond camera differs from exact 17f camera.' }
+            if ((Get-Content -LiteralPath $proofPath -Raw) -notmatch 'VoxelCameraControls \{ zoom_step: 0\.75, rotation_step: 0\.0, pitch_degrees: 35\.0 \}') { throw 'Pond camera differs from exact 17f camera.' }
         }
         if ($Fishing) {
             if ($log -notmatch 'native regional rod contact: MnLeechLake \(31,22\) facing Right -> \(32,22\)') {throw 'Actual rod shore target did not match.'}
@@ -132,7 +132,7 @@ try {
     if ($Group -in 'all','pond') {
         # Match immutable 17f source camera and viewport for meaningful comparison.
         $env:CRYSTAL_RENDER_TEST_WINDOW_SIZE='960x864'
-        $env:CRYSTAL_RENDER_TEST_CAMERA='0.75 0 35 0'
+        $env:CRYSTAL_RENDER_TEST_CAMERA='0.75 0 35'
         try {
             Map-Case 'cherry-canonical' 'MnR04C00R00' 28 19 13
             Map-Case 'cherry-south' 'MnR04C00R00' 31 29 13

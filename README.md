@@ -975,7 +975,7 @@ full detail. See the [rendering performance notes](docs/johto-3d-performance.md#
 for measurements and the full-detail comparison control.
 
 On Mac, **Settings** appears in the window title bar and the Mac menu bar.
-It controls master volume, mute, 2D/3D view, a checkable First Person toggle,
+It controls master volume, mute, 2D/3D view,
 camera presets and fullscreen. Orbit rotation follows the character, including
 inside rooms where the classic viewport stops scrolling.
 Settings follow keyboard/controller changes and persist in
@@ -1128,7 +1128,7 @@ or turn off on-screen controls when using a keyboard or gamepad. Choose
 In **3D**, drag to rotate the field camera and scroll or pinch to zoom. The 3D view
 also animates battle models and menu portraits. Dialogue, commands, health
 bars and other interface elements stay anchored to the screen. **Settings →
-Reset 3D camera** restores the initial angle and zoom and leaves first person.
+Reset 3D camera** restores the initial angle and zoom.
 
 Local play requires no online identity. Choose **Multiplayer** to resume,
 transfer a previous identity or create one. Keep the latest recovery code
@@ -1223,7 +1223,7 @@ Add `--load-save content-packs/player.crystalsave` to load that save.
 3D uses natural movement by default for every input device: walk diagonally,
 stop between tiles, and use partial left-stick tilt for slower movement.
 Arrow keys, WASD, the D-pad, and the left stick follow the camera, including
-while it rotates and in first person. Combine two directions for diagonals
+while it rotates. Combine two directions for diagonals
 at the same walking speed. Collision, encounters, doors, and
 scripts still use the shared production controller. 2D and the text client
 retain their normal tile controls. See [natural movement](modpacks/natural-movement/README.md)
@@ -1266,21 +1266,19 @@ Steam Input's gamepad output; keyboard mappings remain available alongside it.
 | Toggle borderless fullscreen | X (west), or keyboard `F11` |
 | Toggle optional 2.5D view | Y (north) |
 | Steer 3D camera | Right stick (yaw and pitch), or hold either mouse button and drag |
-| Cycle close orbit / wide orbit / first person | Select / Back, or keyboard Backspace or Right Shift |
+| Cycle close orbit / wide orbit | Select / Back, or keyboard Backspace or Right Shift |
 | Rotate 3D camera continuously | Hold LB / RB, or keyboard `Q` / `E` |
 | Zoom optional 2.5D camera out / in | LT / RT |
 
 Drag the game to rotate and tilt: use either mouse button on desktop, or the
 left button in the browser. Two-finger trackpad scrolling rotates horizontally
-and zooms vertically; pinch zooms. Gamepad Select / Back cycles **close orbit
-(150%) → wide orbit (75%) → first person**, aligning first person with the
-trainer's facing direction. The right stick looks around in first person.
-Touch dragging rotates horizontally and zooms vertically in orbit view, and
-looks vertically in first person; two fingers pinch to zoom.
+and zooms vertically. Gamepad Select / Back alternates between close orbit
+(150%) and wide orbit (75%). Touch dragging rotates horizontally and zooms
+vertically. Pinch with two fingers to zoom.
 
 In the 3D overworld, forward follows where the camera looks and left/right
-strafe across the view with keyboard, D-pad, or stick. The first-person preset switches to the trainer’s eye level and hides
-the local player model. Menus and 2D retain the original Select action.
+strafe across the view with keyboard, D-pad, or stick. Menus and 2D retain
+the original Select action.
 
 Sticks use a deadzone; menus and tile movement keep stable cardinal selection. Disconnecting a controller
 releases its inputs; a docked controller can take over from an idle built-in pad.

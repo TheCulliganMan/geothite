@@ -29,6 +29,7 @@ def library(name, version=None):
 
 def compile_and_run(path, binary, libraries, test=False):
     command = ["rustc", "--edition=2024", "-A", "dead_code", str(path), "-L", f"dependency={DEPS}", "-o", str(binary)]
+    command.extend(['--cfg', 'feature="voxel-view"'])
     if test:
         command.append("--test")
     for name, version in libraries:
@@ -57,38 +58,30 @@ pub fn smoke() {
         let target = target();
         let menus = [Menu::new(&target, false), Menu::new(&target, true)];
         let mut prefs = Preferences::default();
-        for action in [Action::Volume(30), Action::Mute, Action::ToggleFirstPerson,
-            Action::ToggleFirstPerson, Action::ToggleFirstPerson, Action::Toggle3d,
-            Action::ToggleFirstPerson, Action::Camera(Preset::Wide), Action::Fullscreen, Action::Reset] {
+        for action in [Action::Volume(30), Action::Mute, Action::Toggle3d,
+            Action::Camera(Preset::Wide), Action::Fullscreen, Action::Reset] {
             let item = &menus[0].items.iter().find(|(value, _)| *value == action).unwrap().1;
             let parent: *mut AnyObject = msg_send![item, menu];
             let index: isize = msg_send![parent, indexOfItem: &**item];
             let _: () = msg_send![parent, performActionForItemAtIndex: index];
             assert_eq!(take_actions(), vec![action], "native target/action must dispatch exactly once");
-            prefs.apply(action, [1.0, 0.0]);
+            prefs.apply(action, Preferences::default());
             for menu in &menus {
-                menu.sync(prefs, true);
+                menu.sync(prefs, Camera::default(), true);
                 let mute = &menu.items.iter().find(|(action, _)| *action == Action::Mute).unwrap().1;
                 let checked: isize = msg_send![mute, state];
                 assert_eq!(checked == 1, prefs.muted, "both menu copies mirror the effective preference");
-                let first_person = &menu.items.iter().find(|(action, _)| *action == Action::ToggleFirstPerson).unwrap().1;
-                let checked: isize = msg_send![first_person, state];
-                assert_eq!(checked == 1, prefs.view_3d && prefs.camera.first_person,
-                    "both native menus mirror the active first-person toggle");
             }
         }
-        menus[0].sync(prefs, false);
+        menus[0].sync(prefs, Camera::default(), false);
         let view = &menus[0].items.iter().find(|(action, _)| *action == Action::Toggle3d).unwrap().1;
         let enabled: bool = msg_send![view, isEnabled];
         assert!(!enabled, "a client without the renderer must not offer an ineffective view toggle");
-        let first_person = &menus[0].items.iter().find(|(action, _)| *action == Action::ToggleFirstPerson).unwrap().1;
-        let enabled: bool = msg_send![first_person, isEnabled];
-        assert!(!enabled, "first person requires the 3D renderer");
         for menu in &menus {
-            menu.sync(prefs, false);
+            menu.sync(prefs, Camera::default(), false);
             for (action, item) in &menu.items {
                 let hidden: bool = msg_send![item, isHidden];
-                let camera_action = matches!(action, Action::Toggle3d | Action::ToggleFirstPerson
+                let camera_action = matches!(action, Action::Toggle3d
                     | Action::Camera(_) | Action::ResetCamera);
                 assert_eq!(hidden, camera_action, "Minnesota must remove camera options in both menus");
             }
@@ -116,7 +109,7 @@ pub fn smoke() {
         let _: () = msg_send![layer, addSublayer: &*drawable];
         let native = NativeMenus::new("Settings offscreen test")
             .expect("settings attach before a window becomes main or visible");
-        native.sync(prefs, true);
+        native.sync(prefs, Camera::default(), true);
         let button: *mut AnyObject = msg_send![&native.accessory, view];
         let refuses_focus: bool = msg_send![button, refusesFirstResponder];
         assert!(refuses_focus, "a native popup must not take game keyboard ownership");

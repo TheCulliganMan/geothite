@@ -198,7 +198,7 @@ impl<'surface> Site<'surface> {
     }
 
     /// Attenuate a particle before it gets close enough to cover a face.
-    /// Keep the flight path in world space, including for first-person turns.
+    /// Keep the flight path in world space, including for camera turns.
     pub(super) fn lens_gain(
         &self,
         center: Vec3,
