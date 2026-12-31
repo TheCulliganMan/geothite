@@ -4,7 +4,7 @@ All existing anatomy records, optical geometry and articulated side/foot
 roots survive. The actual body curtain and its small attached flow ribbons
 are generated together so they cannot drift apart.
 """
-from math import sin,cos,pi,sqrt,copysign,exp
+from math import sin,cos,pi,sqrt,copysign,exp,fsum
 
 def clamp(x):
     return max(0.,min(1.,x))
@@ -204,7 +204,9 @@ def apply_kettlurk_breaker(parts):
         for j in range(count):
             t=(j+1)/(count+1);start=1+j*sides
             ring=v[start:start+sides]
-            center=[sum(q[k]for q in ring)/sides for k in range(3)]
+            # Canonical six-decimal crown export must agree across Blender
+            # Python and desktop Python, whose built-in sum differs.
+            center=[fsum(q[k]for q in ring)/sides for k in range(3)]
             gain=1.+.40*sin(pi*t)**2
             for q in ring:
                 out.append([round(center[0]+(q[0]-center[0])*gain,6),q[1],
