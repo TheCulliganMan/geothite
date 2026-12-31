@@ -82,6 +82,7 @@ pub(super) fn paint(
     tiles: &mut [BattleTransitionTile],
     active_frozen: bool,
     ground_snow: bool,
+    ely_layout: Option<&[u8]>,
 ) {
     let west = i32::from(start_x) - i32::from(CLASSIC_SCROLL_HALO_TILES);
     let north = i32::from(start_y) - i32::from(CLASSIC_SCROLL_HALO_TILES);
@@ -115,6 +116,9 @@ pub(super) fn paint(
         residences::paint(source, col, row, data, tiles);
         stairs::paint(source, col, row, data, tiles);
         world_art_north::paint(sources, source, col, row, west, north, data, tiles, ground_snow, frozen);
+        if let Some(layout) = ely_layout {
+            world_art_north::ely::paint(sources, source, layout, col, row, west, north, data, tiles, ground_snow);
+        }
         // The classic furniture plans already include complete rugs and
         // thresholds. A second print clipped by collision leaves fragments.
         let name = source.map.map_name.as_str();
