@@ -434,6 +434,41 @@ pub struct VisualOpenWaterDatum {
     pub level: f32,
     pub cells: Arc<[bevy::prelude::IVec2]>,
 }
+// The same immutable elevation field accompanies many camera crops and
+// connected-map retention checks. Weak pointers keep neither levels nor
+// river cells alive and prevent allocation reuse from producing a false hit.
+// Arc::make_mut detaches the weak pointers before exposing mutable data.
+fn valid_terrace(datum: &Arc<VisualTerraceDatum>) -> bool {
+    use std::cell::RefCell;
+    use std::sync::Weak;
+
+    thread_local! {
+        static VALIDATED: RefCell<Vec<Weak<VisualTerraceDatum>>> = const { RefCell::new(Vec::new()) };
+    }
+    VALIDATED.with_borrow_mut(|recent| {
+        if recent.iter().any(|old| old.as_ptr() == Arc::as_ptr(datum)) {
+            return true;
+        }
+        let cells = u64::from(datum.size.x) * u64::from(datum.size.y);
+        if cells == 0
+            || cells > 2_000_000
+            || datum.levels.len() as u64 != cells
+            || datum.levels.iter().flatten().any(|&v| !v.is_finite() || v < 0.)
+            || !datum.valid_water_barriers()
+            || !datum.valid_walkable_mineral()
+            || !datum.valid_open_water()
+        {
+            return false;
+        }
+        recent.retain(|old| old.strong_count() > 0);
+        if recent.len() == 8 {
+            recent.remove(0);
+        }
+        recent.push(Arc::downgrade(datum));
+        true
+    })
+}
+
 impl VisualTerraceDatum {
     pub fn water_barrier_at(&self, point: bevy::prelude::IVec2) -> bool {
         self.water_barriers
@@ -724,16 +759,7 @@ impl VisualWorldFrame {
         if self.map_texture == Handle::<Image>::default() {
             return Err(VisualWorldFrameError::MissingMapTexture);
         }
-        if self.terrace_datum.as_ref().is_some_and(|d| {
-            d.size.x == 0
-                || d.size.y == 0
-                || u64::from(d.size.x) * u64::from(d.size.y) > 2_000_000
-                || d.levels.len() as u64 != u64::from(d.size.x) * u64::from(d.size.y)
-                || d.levels.iter().flatten().any(|&v| !v.is_finite() || v < 0.)
-                || !d.valid_water_barriers()
-                || !d.valid_walkable_mineral()
-                || !d.valid_open_water()
-        }) {
+        if self.terrace_datum.as_ref().is_some_and(|d| !valid_terrace(d)) {
             return Err(VisualWorldFrameError::InvalidTerraceDatum);
         }
         if !self.center.is_finite() || !self.view_center.is_finite() {
@@ -1399,6 +1425,11 @@ mod tests {
         }));
         assert!(frame.validate().is_ok());
         let mut valid = frame.terrace_datum.as_ref().unwrap().as_ref().clone();
+        // Even the last strong owner can edit a previously validated field.
+        let datum = Arc::make_mut(frame.terrace_datum.as_mut().expect("elevation field"));
+        datum.levels = vec![[f32::NAN; 4]].into();
+        assert_eq!(frame.validate(), Err(VisualWorldFrameError::InvalidTerraceDatum));
+        frame.terrace_datum = Some(Arc::new(valid.clone()));
         valid.size = UVec2::splat(2);
         valid.levels = vec![[0.; 4]; 4].into();
         for cells in [

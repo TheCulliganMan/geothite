@@ -4102,8 +4102,14 @@ impl GameDataSet {
     }
 
     pub fn compiled_standard_script_body(&self, script_label: &str) -> Result<&[Value]> {
-        validate_compiled_standard_script_catalog(self)?;
+        // Compilation checks the entire catalog. Local map commands also
+        // probe this lookup, so avoid walking unrelated scripts on a miss.
         let catalog = compiled_standard_script_catalog(self)?;
+        if !catalog.contains_key(script_label) {
+            anyhow::bail!(
+                "compiled standard script {script_label} is not declared by the StdScripts pointer table"
+            );
+        }
         let pointer_table = catalog
             .get("StdScripts")
             .and_then(Value::as_array)
@@ -4120,13 +4126,14 @@ impl GameDataSet {
                 "compiled standard script {script_label} is not declared by the StdScripts pointer table"
             );
         }
-        catalog
+        let body = catalog
             .get(script_label)
             .and_then(Value::as_array)
-            .map(Vec::as_slice)
             .with_context(|| {
                 format!("compiled StdScripts pointer {script_label} has no command body")
-            })
+            })?;
+        standard_script_execution_path(script_label, body)?;
+        Ok(body)
     }
 
     pub fn map_declares_object(&self, map_name: &str, object_id: &str) -> bool {

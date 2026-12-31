@@ -105,7 +105,9 @@ impl TerraceCache {
             let _ = value.set(datum(sources, runtime, edges, projection)?);
         }
         self.recent.push_front((key, value.clone()));
-        self.recent.truncate(3);
+        // The live crop, two overlapping stream windows and a nearby
+        // doorway can each span different neighbors during a crossing.
+        self.recent.truncate(8);
         Ok(value)
     }
 }

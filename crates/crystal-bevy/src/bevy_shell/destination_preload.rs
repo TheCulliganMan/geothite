@@ -93,10 +93,10 @@ fn exterior_destination(
     None
 }
 
-// Minnesota's live outdoor window already covers the distant approaches.
-// Reserve the extra full-scene build for the last twelve movement squares.
 fn approaching_connection(map: &str, distance: i32) -> bool {
-    distance <= if map.starts_with("Mn") { 12 } else { 40 }
+    // Grade and build the far side before reaching the last visible
+    // tiles. At walking speed 24 steps provide about three seconds.
+    distance <= if map.starts_with("Mn") { 24 } else { 40 }
 }
 
 // A small room's next physical doorway/stair is a stronger prediction
@@ -131,6 +131,125 @@ fn nearby_room_destination<'a>(
 
 // Keep one nearby destination warm. Indoors, prepare the next physical room
 // before falling back to an exterior lookahead; outdoors, keep existing rules.
+fn connection_destination<'a>(
+    snapshot: &'a RuntimeShellSnapshot,
+    current: &crate::RuntimeMapCatalogSnapshot,
+    tile: TilePosition,
+    forward_only: bool,
+) -> Option<(i32, &'a crate::RuntimeMapCatalogSnapshot, TilePosition)> {
+    current
+        .attributes
+        .connections
+        .iter()
+        .filter_map(|connection| {
+            let target = snapshot
+                .maps
+                .iter()
+                .find(|map| map.map_name == connection.target_map)?;
+            if !is_outdoors(target) {
+                return None;
+            }
+            let width = i32::from(current.attributes.width) * 2;
+            let height = i32::from(current.attributes.height) * 2;
+            let tw = i32::from(target.attributes.width) * 2;
+            let th = i32::from(target.attributes.height) * 2;
+            let offset = connection.offset * 2;
+            let x = i32::from(tile.x);
+            let y = i32::from(tile.y);
+            let (distance, ax, ay) = match connection.direction.to_ascii_lowercase().as_str() {
+                "north" if (0..tw).contains(&(x - offset)) => (y + 1, x - offset, th - 1),
+                "south" if (0..tw).contains(&(x - offset)) => (height - y, x - offset, 0),
+                "west" if (0..th).contains(&(y - offset)) => (x + 1, tw - 1, y - offset),
+                "east" if (0..th).contains(&(y - offset)) => (width - x, 0, y - offset),
+                _ => return None,
+            };
+            if !approaching_connection(&current.map_name, distance) {
+                return None;
+            }
+            // A short connector can be crossed in less time than it takes
+            // to grade and build its far side. Prefer the exit ahead over
+            // the one just crossed, while leaving nearby doors eligible.
+            let facing = snapshot.overworld.facing.delta();
+            let ahead = matches!(
+                (connection.direction.to_ascii_lowercase().as_str(), facing),
+                ("north", (0, -1)) | ("south", (0, 1))
+                    | ("east", (1, 0)) | ("west", (-1, 0))
+            );
+            if forward_only && (!ahead || distance > 16) {
+                return None;
+            }
+            let priority = current.map_name.starts_with("Mn") && ahead && distance <= 16;
+            Some((!priority, distance, target, TilePosition::new(ax as i16, ay as i16)))
+        })
+        .min_by_key(|(ordinary, distance, _, _)| (*ordinary, *distance))
+        .map(|(_, distance, map, position)| (distance, map.as_ref(), position))
+}
+
+fn render_sources<'a>(
+    snapshot: &'a RuntimeShellSnapshot,
+    map: &crate::RuntimeMapCatalogSnapshot,
+    window: VisualWorldWindow,
+    period: &str,
+) -> Result<Vec<ResolvedRenderSource<'a>>> {
+    let mut sources = Vec::new();
+    for (map, x, y) in connected_world_sources::placements(&map.map_name, &snapshot.maps, window)? {
+        let tileset = snapshot
+            .tilesets
+            .iter()
+            .find(|t| t.tileset_id == map.attributes.tileset_name)
+            .context("destination tileset")?;
+        let key = TilesetArtKey {
+            tileset_id: tileset.tileset_id.clone(),
+            time_of_day: visible_effective_map_time_of_day(map, period, false).into(),
+            palette_map: tileset.palette_map.clone(),
+        };
+        sources.push(ResolvedRenderSource {
+            map,
+            tileset,
+            art_key: key,
+            origin_x: x,
+            origin_y: y,
+            width: i32::from(map.attributes.width) * 4,
+            height: i32::from(map.attributes.height) * 4,
+        });
+    }
+    Ok(sources)
+}
+
+// On a short connector the next crossing may precede completion of a
+// single grade job. Queue its elevation only, without painting another atlas.
+fn warm_forward_grade(
+    snapshot: &RuntimeShellSnapshot,
+    runtime: &BevyRuntimeShell,
+    connector: &crate::RuntimeMapCatalogSnapshot,
+    tile: TilePosition,
+    period: &str,
+    cache: &mut RenderedTilesetArt,
+) -> Result<()> {
+    let Some((_, map, arrival)) = connection_destination(snapshot, connector, tile, true) else {
+        return Ok(());
+    };
+    if map.map_name == snapshot.overworld.map_name || !map.map_name.starts_with("Mn") {
+        return Ok(());
+    }
+    let (width, height) =
+        render_tile_bounds_i16(&map.map_name, map.attributes.width, map.attributes.height)?;
+    let (x, y) = connection_composite_viewport_origin(
+        snapshot, map, arrival.x * 2, arrival.y * 2, width, height,
+    )
+    .context("forward viewport")?;
+    let window = visual_world_map_window(true, IVec2::new(i32::from(x), i32::from(y)), map);
+    let sources = render_sources(snapshot, map, window, period)?;
+    // Smaller jobs run synchronously and can wait for the actual preload.
+    if sources.iter().map(|s| s.width * s.height).sum::<i32>() >= 4096 {
+        let runtime = runtime.shell.runtime();
+        let ledges = terrain_ledges::collect(&sources, runtime.data())?;
+        let mut projection = authored_visual_sources::Projection::prepare(runtime, &sources);
+        cache.terrace_cache.resolve(&sources, runtime, &ledges, &mut projection)?;
+    }
+    Ok(())
+}
+
 fn destination(
     snapshot: &RuntimeShellSnapshot,
 ) -> Option<(&crate::RuntimeMapCatalogSnapshot, TilePosition)> {
@@ -169,46 +288,15 @@ fn destination(
                 .warps
                 .get(warp.target_warp_id as usize - 1)
                 .and_then(warp_tile_position_checked)?;
-            Some((distance, target, arrival))
+            Some((distance, target.as_ref(), arrival))
         })
         .min_by_key(|(distance, _, _)| *distance);
-    let connection = current
-        .attributes
-        .connections
-        .iter()
-        .filter_map(|connection| {
-            let target = snapshot
-                .maps
-                .iter()
-                .find(|map| map.map_name == connection.target_map)?;
-            if !is_outdoors(target) {
-                return None;
-            }
-            let width = i32::from(current.attributes.width) * 2;
-            let height = i32::from(current.attributes.height) * 2;
-            let tw = i32::from(target.attributes.width) * 2;
-            let th = i32::from(target.attributes.height) * 2;
-            let offset = connection.offset * 2;
-            let x = i32::from(snapshot.overworld.tile.x);
-            let y = i32::from(snapshot.overworld.tile.y);
-            let (distance, ax, ay) = match connection.direction.to_ascii_lowercase().as_str() {
-                "north" if (0..tw).contains(&(x - offset)) => (y + 1, x - offset, th - 1),
-                "south" if (0..tw).contains(&(x - offset)) => (height - y, x - offset, 0),
-                "west" if (0..th).contains(&(y - offset)) => (x + 1, tw - 1, y - offset),
-                "east" if (0..th).contains(&(y - offset)) => (width - x, 0, y - offset),
-                _ => return None,
-            };
-            if !approaching_connection(&current.map_name, distance) {
-                return None;
-            }
-            Some((distance, target, TilePosition::new(ax as i16, ay as i16)))
-        })
-        .min_by_key(|(distance, _, _)| *distance);
+    let connection = connection_destination(snapshot, current, snapshot.overworld.tile, false);
     doorway
         .into_iter()
         .chain(connection)
         .min_by_key(|(distance, _, _)| *distance)
-        .map(|(_, map, arrival)| (map.as_ref(), arrival))
+        .map(|(_, map, arrival)| (map, arrival))
 }
 
 pub(super) fn publish(
@@ -338,16 +426,48 @@ pub(super) fn publish(
         }
         return;
     }
+    // Center a connected arrival slightly inside the destination. The
+    // boundary remains in the overlap guard, with eight more render cells
+    // ahead if the player turns before the next stream window is ready.
+    // Keep the real arrival for the cache key and onward prediction.
+    let mut center = arrival;
+    if cfg!(not(target_arch = "wasm32"))
+        && current.grid_size == UVec2::splat(80)
+        && map.map_name.starts_with("Mn")
+        && is_outdoors(map)
+        && let Some(connection) = snapshot.maps.iter()
+            .find(|entry| entry.map_name == snapshot.overworld.map_name)
+            .and_then(|entry| entry.attributes.connections.iter()
+                .find(|edge| edge.target_map == map.map_name))
+    {
+        match connection.direction.to_ascii_lowercase().as_str() {
+            "north" if map.attributes.height > 4 => center.y -= 4,
+            "south" if map.attributes.height > 4 => center.y += 4,
+            "west" if map.attributes.width > 4 => center.x -= 4,
+            "east" if map.attributes.width > 4 => center.x += 4,
+            _ => {}
+        }
+    }
     match source_frame(
         snapshot,
         &runtime,
         map,
-        arrival,
+        center,
         period,
         &mut cache,
         &mut images,
     ) {
         Ok(frame) => {
+            if cfg!(not(any(test, target_arch = "wasm32")))
+                && frame.grid_size == UVec2::splat(80)
+                && map.map_name.starts_with("Mn")
+                && is_outdoors(map)
+                && let Err(error) = warm_forward_grade(
+                    snapshot, &runtime, map, arrival, period, &mut cache,
+                )
+            {
+                bevy::log::debug!("forward grade unavailable: {error:#}");
+            }
             previous.last_error = None;
             request.actor_sources = lookahead_actor_sources(snapshot, &runtime, map);
             previous.actor_map = snapshot.overworld.map_name.clone();
@@ -522,19 +642,10 @@ fn compose_source_frame(
     )
     .context("destination viewport")?;
     let window = visual_world_map_window(true, IVec2::new(i32::from(x), i32::from(y)), map);
-    let mut sources = Vec::new();
-    for (map, x, y) in connected_world_sources::placements(&map.map_name, &snapshot.maps, window)? {
-        let tileset = snapshot
-            .tilesets
-            .iter()
-            .find(|t| t.tileset_id == map.attributes.tileset_name)
-            .context("destination tileset")?;
-        let key = TilesetArtKey {
-            tileset_id: tileset.tileset_id.clone(),
-            time_of_day: visible_effective_map_time_of_day(map, period, false).into(),
-            palette_map: tileset.palette_map.clone(),
-        };
-        if !cache.cache.contains_key(&key) {
+    let sources = render_sources(snapshot, map, window, period)?;
+    for source in &sources {
+        let key = &source.art_key;
+        if !cache.cache.contains_key(key) {
             let art = load_tileset_art(
                 &runtime.asset_root,
                 &key.tileset_id,
@@ -544,15 +655,6 @@ fn compose_source_frame(
             )?;
             cache.cache.insert(key.clone(), art);
         }
-        sources.push(ResolvedRenderSource {
-            map,
-            tileset,
-            art_key: key,
-            origin_x: x,
-            origin_y: y,
-            width: i32::from(map.attributes.width) * 4,
-            height: i32::from(map.attributes.height) * 4,
-        });
     }
     timber_rooms::prepare(&sources, cache, images)?;
     // Match the live visual atlas. Bridge OAM is composited separately on
@@ -749,8 +851,8 @@ mod tests {
     #[test]
     fn minnesota_connections_prefetch_only_on_the_near_approach() {
         for map in ["MnWinona", "MnR01C00R00"] {
-            assert!(approaching_connection(map, 12));
-            assert!(!approaching_connection(map, 13));
+            assert!(approaching_connection(map, 24));
+            assert!(!approaching_connection(map, 25));
         }
         assert!(approaching_connection("Route29", 40));
         assert!(!approaching_connection("Route29", 41));

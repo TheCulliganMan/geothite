@@ -645,6 +645,8 @@ mod fair_recovery;
 include!("game_data.rs");
 mod pack_load_trace;
 #[cfg(not(target_arch = "wasm32"))]
+mod parallel_pack;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod packed_files;
 pub use pack_load_trace::with_compiled_pack_load_observer;
 include!("mutation_protocol.rs");

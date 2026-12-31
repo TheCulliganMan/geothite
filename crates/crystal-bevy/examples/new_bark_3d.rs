@@ -7,9 +7,9 @@ mod stops;
 
 use anyhow::{Context, Result};
 use clock::{ensure_render_hour, parse_render_date};
-use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+use crystal_assets::AssetRoot;
 use crystal_bevy::{BevyShellConfig, BevyShellStart};
-use crystal_runtime::CrystalRuntime;
+use crystal_runtime::StreamingPack;
 use std::path::PathBuf;
 
 fn main() -> Result<()> {
@@ -151,16 +151,16 @@ fn main() -> Result<()> {
         if std::env::var_os("CRYSTAL_LOADING_TRACE").is_some() {
             crystal_assets::with_compiled_pack_load_observer(
                 crystal_bevy::loading_pack_trace::observe_stage,
-                || read_loaded_verified_compiled_game_pack(&pack),
+                || StreamingPack::open(&pack),
             )?
         } else {
-            read_loaded_verified_compiled_game_pack(&pack)?
+            StreamingPack::open(&pack)?
         }
     };
     let runtime = {
         let _trace =
             crystal_voxel_view::loading_trace::span("pack.load_runtime", || serde_json::json!({}));
-        CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?
+        loaded.into_runtime(&root)?
     };
     let (map, trailhead) = match (map, route_stop) {
         (_, Some(route)) => {

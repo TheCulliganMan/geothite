@@ -31,7 +31,7 @@ struct Cached {
     map: String,
     regions: Vec<TerraceSourceRegion>,
     edges: Vec<VisualJumpLedge>,
-    datum: Option<Arc<VisualTerraceDatum>>,
+    datum: Arc<OnceLock<Option<Arc<VisualTerraceDatum>>>>,
 }
 
 /// Regions arrive in the same ownership order as the rendered source maps.
@@ -43,15 +43,40 @@ pub fn connected_source_terrace_datum(
 ) -> Option<Arc<VisualTerraceDatum>> {
     static CACHE: OnceLock<Mutex<VecDeque<Cached>>> = OnceLock::new();
     let mut cache = CACHE.get_or_init(Default::default).lock().unwrap();
-    if let Some(i) = cache
+    let cell = if let Some(i) = cache
         .iter()
         .position(|v| v.map == map && v.regions == regions && v.edges == edges)
     {
-        let entry = cache.remove(i).unwrap();
-        let result = entry.datum.clone();
+        let entry = cache.remove(i).expect("matched terrace entry");
+        let result = Arc::clone(&entry.datum);
         cache.push_back(entry);
-        return result;
-    }
+        result
+    } else {
+        let cell = Arc::new(OnceLock::new());
+        if regions.iter().map(|r| r.cells.len()).sum::<usize>() <= 65_536 {
+            if cache.len() == 4 {
+                cache.pop_front();
+            }
+            cache.push_back(Cached {
+                map: map.into(),
+                regions: regions.to_vec(),
+                edges: edges.to_vec(),
+                datum: Arc::clone(&cell),
+            });
+        }
+        cell
+    };
+    // Different regions can solve independently. Never hold the global
+    // cache lock while a worker grades terrain or the host opens a room.
+    drop(cache);
+    cell.get_or_init(|| grade(map, regions, edges)).clone()
+}
+
+fn grade(
+    map: &str,
+    regions: &[TerraceSourceRegion],
+    edges: &[VisualJumpLedge],
+) -> Option<Arc<VisualTerraceDatum>> {
     let mut datum = build(map, regions, edges);
     // Settle the channel before seating the planted ledge beside it.
     north_shore::fit(regions, &mut datum);
@@ -63,17 +88,6 @@ pub fn connected_source_terrace_datum(
     super::north_exposed_piers::level_decks(regions, &mut datum);
     super::park_basin::level_landings(regions, &mut datum);
     forest_margin::hollow(regions, &mut datum);
-    if regions.iter().map(|r| r.cells.len()).sum::<usize>() <= 65_536 {
-        if cache.len() == 4 {
-            cache.pop_front();
-        }
-        cache.push_back(Cached {
-            map: map.into(),
-            regions: regions.to_vec(),
-            edges: edges.to_vec(),
-            datum: datum.clone(),
-        });
-    }
     datum
 }
 

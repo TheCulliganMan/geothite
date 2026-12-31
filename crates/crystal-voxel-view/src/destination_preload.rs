@@ -56,6 +56,9 @@ impl PreparedDestination {
 #[derive(Resource, Default)]
 pub(super) struct PreparedWorld {
     next: PreparedDestination,
+    // One older outdoor request can finish independently while the next
+    // snapped target starts. Both use normal upload receipts and promotion.
+    bridge: PreparedDestination,
     retained: retention::RetainedWindows,
 }
 
@@ -102,6 +105,22 @@ pub(super) fn hide(cache: &TerrainRevisionCache, commands: &mut Commands) {
 }
 
 pub(super) fn compatible(built: &VisualWorldFrame, live: &VisualWorldFrame) -> bool {
+    if world_stream::compact_field(live)
+        && crate::sky::outdoors(live)
+        && (built.map_id != live.map_id || built.grid_origin != live.grid_origin)
+    {
+        // The overlap proof already compares textures and animation families
+        // throughout the retained band. Padding beyond it can legitimately
+        // change when another connection comes into range.
+        let proof = terrain_tracking::prove_overlap(built, live);
+        if let Err(reason) = proof {
+            drop(loading_trace::span("world.reject_window", || serde_json::json!({
+                "reason": reason, "map": live.map_id.as_ref(),
+                "built": built.grid_origin.to_array(), "live": live.grid_origin.to_array(),
+            })));
+        }
+        return proof.is_ok();
+    }
     if !terrain_tracking::can_reuse(built, live) {
         return false;
     }
@@ -150,7 +169,9 @@ pub(super) fn activate(
     // A resident base scene is reusable even while its grove pages settle.
     // The active streamer can finish those pages without rebuilding the town.
     let ready = destination.cache.uploads.ready()
-        && (destination.cache.groves.is_none() || destination.ready_frames >= 3)
+        && (destination.cache.groves.is_none()
+            || destination.ready_frames >= 3
+            || (world_stream::compact_field(frame) && destination.builds.key.is_none()))
         && destination
             .cache
             .key
@@ -228,17 +249,18 @@ pub(super) fn activate_world(
     builds: &mut TerrainBuildQueue,
     commands: &mut Commands,
 ) {
-    let resident = live.built_frame.as_ref();
-    // During a progressive start there is no older mesh to advance from.
-    // A compatible uploaded window can supply the first detailed surface.
-    let compact = world_stream::compact_field(frame);
-    if !crate::sky::outdoors(frame)
-        || frame.pending_terrace.is_some()
-        || resident.map_or(!compact, |old| !world_stream::needs_refresh(old, frame))
-    {
+    if !crate::sky::outdoors(frame) || frame.pending_terrace.is_some() {
         return;
     }
-    let retained = resident.and_then(|old| destination.retained.take_ready(old, frame, profiles));
+    // Distance is a useful ranking only while the old mesh can cover the
+    // player. An incompatible old map can be closer than a valid new window.
+    let compact = world_stream::compact_field(frame);
+    let missing = compact && !resident_reusable(frame, live);
+    let resident = live.built_frame.as_ref().filter(|_| !missing);
+    if resident.map_or(!compact, |old| !world_stream::needs_refresh(old, frame)) {
+        return;
+    }
+    let retained = destination.retained.take_ready(resident, frame, profiles);
     let from_retained = retained.is_some();
     let mut next = if let Some(cache) = retained {
         cache
@@ -444,16 +466,46 @@ pub(super) fn prepare(
             && crate::sky::outdoors(target)
             && coverage.border.covers(requested, target)
     });
+    let bridge_source;
+    let mut bridge_lane = None;
+    let mut forward_lane = None;
+    if let Some(world) = world.as_deref_mut() {
+        let mut target = request.stream_frame.as_ref().filter(|_| !already_resident);
+        let bridge = &mut world.bridge;
+        let next = &mut world.next;
+        if let Some(requested) = target
+            && world_stream::compact_field(requested)
+            && requested.pending_terrace.is_none()
+        {
+            if bridge.source_frame.as_ref().is_some_and(|old| {
+                world_stream::same_window(old, requested)
+                    && cached_compatible(old, requested, &mut bridge.source_compatibility)
+            }) {
+                target = None;
+            } else if bridge.source_frame.is_none()
+                && next.source_frame.as_ref().is_some_and(|old| {
+                    world_stream::compact_field(old)
+                        && old.connected_source_shift(requested).is_some_and(|shift| {
+                            (requested.grid_origin - old.grid_origin - shift)
+                                .abs().max_element() >= 16
+                        })
+                })
+                && (next.builds.key.is_some() || next.cache.built_frame.is_some())
+            {
+                std::mem::swap(bridge, next);
+            }
+        }
+        // Keep polling even during an atlas rebase or a pending elevation
+        // solve. Neither a missing new target nor a door cancels the bridge.
+        bridge_source = bridge.source_frame.clone();
+        if bridge_source.is_some() {
+            bridge_lane = Some((bridge_source.as_deref(), bridge, None, true));
+        }
+        forward_lane = Some((target, next, Some(&mut world.retained), true));
+    }
     let lanes = [
-        world.as_mut().map(|world| {
-            let world = &mut **world;
-            (
-                request.stream_frame.as_ref().filter(|_| !already_resident),
-                &mut world.next,
-                Some(&mut world.retained),
-                true,
-            )
-        }),
+        bridge_lane,
+        forward_lane,
         Some((
             if remembered_exit || streamed_border {
                 None
@@ -707,6 +759,17 @@ pub(super) fn prepare(
         // Mesh/material asset preparation still uploads the hidden scene to GPU.
         hide(cache, &mut commands);
     }
+    if let Some(world) = world.as_deref_mut() {
+        let bridge = &mut world.bridge;
+        if bridge.cache.built_frame.is_some() && bridge.builds.key.is_none()
+            && bridge.cache.uploads.ready()
+        {
+            // The visible grove streamer can finish foliage after promotion.
+            // Do not wait for distant trees to start the next terrain window.
+            let finished = std::mem::take(bridge);
+            world.retained.remember(finished.cache, "bridge_ready", &mut commands);
+        }
+    }
 }
 
 // Player support can temporarily leave a late resident window. That must not
@@ -716,7 +779,9 @@ pub(super) fn pending_world_covers(
     profiles: &live_profiles::LiveProfiles,
     world: &mut PreparedWorld,
 ) -> bool {
-    crate::sky::outdoors(frame) && pending_destination_covers(frame, profiles, &mut world.next)
+    crate::sky::outdoors(frame)
+        && (pending_destination_covers(frame, profiles, &mut world.next)
+            || pending_destination_covers(frame, profiles, &mut world.bridge))
 }
 
 pub(super) fn pending_destination_covers(

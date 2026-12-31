@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 
 use crate::{
     COMPILED_GAME_PACK_HEADER_LEN, CompiledGamePack, check_pack_hash, compiled_pack_header,
-    decode_pack_payload, pack_load_trace, validate_compiled_game_pack_path,
+    decode_compiled_game_pack, decode_pack_payload, pack_load_trace, validate_compiled_game_pack_path,
     verify_compiled_game_pack_for_runtime,
 };
 
@@ -51,19 +51,26 @@ pub fn open(
     validate_compiled_game_pack_path(path)?;
     let mut file = File::open(path).with_context(|| format!("read {}", path.display()))?;
     let (pack, digest, offset) = decode(&mut file, path, index_files)?;
-    verify_compiled_game_pack_for_runtime(&pack)?;
-    let identity = SaveModpackIdentity::new(pack.runtime_modpack_id()?, digest)?;
-    if !index_files {
-        return Ok((pack, identity, None));
-    }
-    let _span = pack_load_trace::Span::new("pack.file_index");
-    let files = offset
-        .and_then(|start| index(&mut file, &pack, start))
-        .map(|entries| PackedFiles {
-            file: Mutex::new(file),
-            entries,
+    // Indexing compares the file against the decoded data. Run it alongside
+    // the independent catalog checks, and only publish after both finish.
+    let entries = std::thread::scope(|scope| -> Result<_> {
+        let task = offset.and_then(|start| {
+            let pack = &pack;
+            let file = &mut file;
+            std::thread::Builder::new()
+                .spawn_scoped(scope, move || index(file, pack, start))
+                .ok()
         });
-    if files.is_none() {
+        verify_compiled_game_pack_for_runtime(&pack)?;
+        let _span = pack_load_trace::Span::new("pack.file_index_wait");
+        Ok(task.and_then(|task| task.join().ok().flatten()))
+    })?;
+    let identity = SaveModpackIdentity::new(pack.runtime_modpack_id()?, digest)?;
+    let files = entries.map(|entries| PackedFiles {
+        file: Mutex::new(file),
+        entries,
+    });
+    if index_files && files.is_none() {
         let _fallback = pack_load_trace::Span::new("pack.files_resident");
     }
     Ok((pack, identity, files))
@@ -89,8 +96,35 @@ fn decode(
     path: &Path,
     index_files: bool,
 ) -> Result<(CompiledGamePack, String, Option<u64>)> {
-    let _trace = pack_load_trace::Span::new("pack.decode");
     let len = usize::try_from(file.metadata()?.len())?;
+    // A bounded snapshot gives decoding and the save digest identical
+    // bytes without a second disk pass or a second full SHA-256. Keep
+    // streaming for larger packs and memory-constrained machines.
+    if (8 * 1024 * 1024..=128 * 1024 * 1024).contains(&len)
+        && std::thread::available_parallelism().is_ok_and(|n| n.get() >= 4)
+    {
+        let mut bytes = Vec::new();
+        if bytes.try_reserve_exact(len).is_ok() {
+            bytes.resize(len, 0);
+            file.read_exact(&mut bytes)?;
+            let identify = || {
+                let offset = index_files
+                    .then(|| bytes.windows(FILES_KEY.len()).rposition(|w| w == FILES_KEY))
+                    .flatten()
+                    .map(|pos| (pos + FILES_KEY.len()) as u64);
+                (format!("{:x}", Sha256::digest(&bytes)), offset)
+            };
+            return std::thread::scope(|scope| {
+                let task = std::thread::Builder::new().spawn_scoped(scope, identify).ok();
+                let pack = decode_compiled_game_pack(&bytes, path)?;
+                let (digest, offset) = task
+                    .and_then(|task| task.join().ok())
+                    .unwrap_or_else(identify);
+                Ok((pack, digest, offset))
+            });
+        }
+    }
+    let _trace = pack_load_trace::Span::new("pack.decode");
     let mut header = [0; COMPILED_GAME_PACK_HEADER_LEN];
     let header = &mut header[..len.min(COMPILED_GAME_PACK_HEADER_LEN)];
     file.read_exact(header)?;
@@ -180,18 +214,14 @@ fn index(file: &mut File, pack: &CompiledGamePack, start: u64) -> Option<BTreeMa
         offset: start,
         hash: Sha256::new(),
     });
-    // Encode the canonical map length with the CBOR map major type.
-    let mut header = Vec::with_capacity(9);
-    ciborium::ser::into_writer(&files.len(), &mut header).ok()?;
-    header[0] |= 0xa0;
-    cursor.write_all(&header).ok()?;
+    crate::cbor_identity_hash::write_length(files.len(), 0xa0, &mut cursor).ok()?;
     let mut entries = BTreeMap::new();
     for (name, data) in files {
         ciborium::ser::into_writer(name, &mut cursor).ok()?;
         cursor.flush().ok()?;
         let offset = cursor.get_ref().offset;
         cursor.get_mut().hash = Sha256::new();
-        ciborium::ser::into_writer(data, &mut cursor).ok()?;
+        crate::cbor_identity_hash::write_file(data, &mut cursor).ok()?;
         cursor.flush().ok()?;
         entries.insert(
             name.clone(),
@@ -269,6 +299,9 @@ impl PackedFiles {
                 io::ErrorKind::InvalidData,
                 format!("pack asset changed after verification: {name}"),
             ));
+        }
+        if let Some(data) = crate::parallel_pack::read_file(&encoded) {
+            return Ok(data);
         }
         ciborium::from_reader(encoded.as_slice())
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error.to_string()))

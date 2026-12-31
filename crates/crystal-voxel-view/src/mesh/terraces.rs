@@ -1346,8 +1346,10 @@ fn shape_surface_excluding_with_lips_on_map(
         let geometric_normal = (Vec3::from_array(old[ids[1]]) - Vec3::from_array(old[ids[0]]))
             .cross(Vec3::from_array(old[ids[2]]) - Vec3::from_array(old[ids[0]]))
             .normalize_or_zero();
-        let mineral_cell = (mineral && field.datum.is_some()).then(|| {
-            let source = ids.map(|i| source_point(i, surface.uvs[i]));
+        // Recover each mineral corner once. Choosing the terrace, finding
+        // contact walls and lifting vertices all use these same source UVs.
+        let mineral_points = mineral.then(|| ids.map(|i| source_point(i, surface.uvs[i])));
+        let mineral_cell = mineral_points.filter(|_| field.datum.is_some()).map(|source| {
             let mut center = source.into_iter().sum::<Vec2>() / 3.;
             let lo = source
                 .into_iter()
@@ -1382,11 +1384,10 @@ fn shape_surface_excluding_with_lips_on_map(
             obsolete[number] = true;
             continue;
         }
-        let mineral_wall = if mineral {
+        let mineral_wall = if let Some(source) = mineral_points {
             // Sculpting/rounded contacts can move a facet into the adjoining
             // cell and tilt its normal. The mineral shader's original map
             // coordinates retain the source face independently of that relief.
-            let source = ids.map(|i| source_point(i, surface.uvs[i]));
             let extent = source.iter().copied().fold(
                 (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
                 |(lo, hi), p| (lo.min(p), hi.max(p)),
@@ -1436,7 +1437,7 @@ fn shape_surface_excluding_with_lips_on_map(
             obsolete[number] = true;
             continue;
         }
-        for &i in &ids {
+        for (corner, &i) in ids.iter().enumerate() {
             if changed[i] {
                 continue;
             }
@@ -1466,8 +1467,8 @@ fn shape_surface_excluding_with_lips_on_map(
             // Both faces of a mineral contact must remove the same legacy
             // bank rise. A zero-floor side may bury its toe, but cannot tear
             // away from the neighboring bank side above that ground contact.
-            let contact = mineral
-                .then(|| source_point(i, surface.uvs[i]))
+            let mineral_point = mineral_points.map(|points| points[corner]);
+            let contact = mineral_point
                 .and_then(|p| {
                     let key = mineral_contact_cells(p)?;
                     let top = *contact_tops
@@ -1475,8 +1476,7 @@ fn shape_surface_excluding_with_lips_on_map(
                         .or_insert_with(|| mineral_contact_top(key, cells, field, h));
                     top.map(|top| (h, top))
                 });
-            let joined_height = mineral
-                .then(|| source_point(i, surface.uvs[i]))
+            let joined_height = mineral_point
                 .filter(|_| contact.or(mineral_wall).is_none())
                 .and_then(|p| field.joined_mineral_height(p, cells));
             let upper = if let Some(height) = joined_height {
@@ -1486,8 +1486,10 @@ fn shape_surface_excluding_with_lips_on_map(
                 // cap from its raised native neighbor. Real authored drops keep
                 // their owning-side sampling and existing closing faces.
                 height
-            } else if let Some(cell) = mineral_cell.filter(|_| contact.or(mineral_wall).is_none()) {
-                let source = source_point(i, surface.uvs[i])
+            } else if let Some((cell, point)) = mineral_cell.zip(mineral_point)
+                .filter(|_| contact.or(mineral_wall).is_none())
+            {
+                let source = point
                     .clamp(cell + Vec2::splat(0.0001), cell + Vec2::splat(0.9999));
                 field.map_height(source)
             } else if normal.y > 0.999

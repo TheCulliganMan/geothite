@@ -1443,6 +1443,7 @@ pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &m
 #[derive(Default)]
 pub(super) struct VisualSeasonCache {
     tiles: std::collections::HashMap<[u8;256], bevy::prelude::Handle<bevy::prelude::Image>>,
+    previous_tiles: std::collections::HashMap<[u8;256], bevy::prelude::Handle<bevy::prelude::Image>>,
     thawed: [Option<std::sync::Arc<[bevy::prelude::Handle<bevy::prelude::Image>]>>;2],
 }
 
@@ -1545,8 +1546,19 @@ impl VisualSeasonCache {
         for (i,&ink) in frame.indices.iter().enumerate(){pixels[i*4..i*4+3].copy_from_slice(&frame.palette[ink as usize]);}
         // Cached 8x8 swatches are shared across geometry and preloads. Bound
         // allocations even in a long session across all four seasons.
-        if self.tiles.len()>=4096 && !self.tiles.contains_key(&pixels){self.tiles.clear();}
+        if let Some(texture) = self.tiles.get(&pixels) {
+            return Some(texture.clone());
+        }
+        // Keep handles for overlapping preloads across a cache rotation.
+        // A full clear gives identical pixels new IDs and rejects the mesh.
+        let previous = self.previous_tiles.remove(&pixels);
+        if self.tiles.len() >= 4096 {
+            self.previous_tiles = std::mem::take(&mut self.tiles);
+        }
         Some(self.tiles.entry(pixels).or_insert_with(||{
+            if let Some(texture) = previous {
+                return texture;
+            }
             let mut image=Image::new(Extent3d{width:8,height:8,depth_or_array_layers:1},TextureDimension::D2,pixels.to_vec(),TextureFormat::Rgba8UnormSrgb,RenderAssetUsages::default());
             image.sampler=ImageSampler::nearest();images.add(image)
         }).clone())

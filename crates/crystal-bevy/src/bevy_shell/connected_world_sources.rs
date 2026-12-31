@@ -24,6 +24,22 @@ pub(super) fn placements<'a, M: VisibleMapCatalogEntry>(
     window: VisualWorldWindow,
 ) -> Result<Vec<(&'a crate::RuntimeMapCatalogSnapshot, i32, i32)>> {
     let nearby = connected_render_map_placements_to_depth(active, maps, Some(4))?;
+    // The grade solver consumes entire connected drawings. Keep its inputs
+    // fixed while a compact camera moves by covering every possible crop
+    // of this map. Only the requested 80-cell window is meshed.
+    let window = if cfg!(not(target_arch = "wasm32"))
+        && active.starts_with("Mn")
+        && window.size == UVec2::splat(80)
+        && let Some((map, _, _)) = nearby.first()
+    {
+        let size = UVec2::new(u32::from(map.attributes.width), u32::from(map.attributes.height));
+        VisualWorldWindow {
+            origin: -window.size.as_ivec2() / 2,
+            size: size * 4 + window.size,
+        }
+    } else {
+        window
+    };
     let known = nearby
         .iter()
         .map(|(map, _, _)| map.map_name.as_str())

@@ -3948,7 +3948,18 @@ impl GameDataSet {
         // objects. Source scripts routinely execute sjump/if/end after a
         // warp has already installed the destination map (Battle Tower's
         // prize handoff is one canonical case).
-        let constants = self.script_numeric_constants();
+        // Match the literal boolean cases in require_boolean. Neither these
+        // nor unconditional control flow needs the world-wide symbol table.
+        let constants = match command.command.as_str() {
+            "end" | "endcallback" | "sjump" | "farsjump" | "scall" | "farscall"
+            | "sdefer" | "jumpstd" | "callstd" => BTreeMap::new(),
+            "iftrue" | "iffalse"
+                if matches!(
+                    state.script_runtime.script_value.as_deref(),
+                    Some("0" | "1" | "TRUE" | "FALSE")
+                ) => BTreeMap::new(),
+            _ => self.script_numeric_constants(),
+        };
         let action = core_apply_script_control_command(state, map_name, command, &constants)
             .map_err(|error| anyhow::anyhow!("apply script control command: {error:?}"))?;
         if let ScriptControlAction::Jump {

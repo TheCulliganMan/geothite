@@ -28,6 +28,9 @@ pub(super) fn point(
         ) {
             let candidate = painted + shift;
             let error = candidate.distance_squared(placed);
+            if error == 0. {
+                return candidate - origin;
+            }
             if error < distance {
                 best = candidate;
                 distance = error;

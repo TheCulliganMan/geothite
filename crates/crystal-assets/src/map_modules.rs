@@ -508,8 +508,8 @@ fn derive_compiled_game_pack_identity_from_manifest(
     runtime_files: &BTreeMap<String, Vec<u8>>,
     report: &ModpackCompileReport,
 ) -> Result<CompiledGamePackIdentity> {
-    let content_hash = cbor_identity_hash::hash(
-        &(format_version, data, manifest, runtime_files, report),
+    let content_hash = cbor_identity_hash::pack_hash(
+        format_version, data, manifest, runtime_files, report,
     )?;
     Ok(CompiledGamePackIdentity {
         format_version,

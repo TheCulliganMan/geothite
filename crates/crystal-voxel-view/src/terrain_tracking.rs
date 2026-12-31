@@ -43,6 +43,26 @@ pub fn connected_frame_shift(
     if built.map_id == live.map_id {
         return Err("same map uses ordinary retention");
     }
+    prove_overlap(built, live)
+}
+
+// A moving outdoor crop can acquire or lose neighboring maps before the
+// logical map changes. Use the same cell-by-cell ownership and elevation
+// proof for these crops as for a connection across the map boundary.
+pub(super) fn prove_overlap(
+    built: &VisualWorldFrame,
+    live: &VisualWorldFrame,
+) -> Result<IVec2, &'static str> {
+    if built.snow_ground != live.snow_ground || built.canopy_stage != live.canopy_stage {
+        return Err("different native ground or tree season");
+    }
+    if built.map_id == live.map_id
+        && (built.boundary_warps != live.boundary_warps
+            || built.source_map_size_core_tiles != live.source_map_size_core_tiles
+            || built.jump_ledges != live.jump_ledges)
+    {
+        return Err("changed authored map features");
+    }
     let _trace = crate::loading_trace::span(
         "region.prove_connected",
         || serde_json::json!({"map":live.map_id.as_ref()}),
@@ -64,6 +84,24 @@ pub fn connected_frame_shift(
     {
         return Err("different retained grid geometry");
     }
+    // Reject distant speculative windows before validating two complete
+    // tile grids. Widen first because the frame has not been checked yet.
+    let distance = live.grid_origin.as_i64vec2()
+        - built.grid_origin.as_i64vec2()
+        - shift.as_i64vec2();
+    if !live.tile_size.is_finite()
+        || !live.viewport_size.is_finite()
+        || live.tile_size.cmple(Vec2::ZERO).any()
+        || live.viewport_size.cmple(Vec2::ZERO).any()
+        || live.grid_size.max_element() > i32::MAX as u32
+    {
+        return Err("invalid connected frame");
+    }
+    let allowance = retention_allowance(live);
+    if distance.abs().cmpgt(allowance.as_i64vec2()).any() {
+        return Err("connected view exhausts retained halo");
+    }
+    let delta = distance.as_ivec2();
     if built.validate().is_err() || live.validate().is_err() {
         return Err("invalid connected frame");
     }
@@ -76,11 +114,6 @@ pub fn connected_frame_shift(
             .any(|t| crate::interior::has_back_wall(&t.source.tileset_id))
     {
         return Err("connected retention requires outdoor terrain");
-    }
-    let delta = live.grid_origin - built.grid_origin - shift;
-    let allowance = retention_allowance(live);
-    if delta.abs().cmpgt(allowance).any() {
-        return Err("connected view exhausts retained halo");
     }
     // The source lookup falls back to the base map outside all rectangles.
     // Distinguish that fill with one bounds check on the selected region.
@@ -141,6 +174,13 @@ pub fn connected_frame_shift(
             && !(previous.animation_frames.is_some()
                 && previous.animation_frames == tile.animation_frames)
         {
+            drop(crate::loading_trace::span("world.art_mismatch", || serde_json::json!({
+                "map": live.map_id.as_ref(), "source": built.map_id.as_ref(),
+                "tileset": tile.source.tileset_id.as_ref(), "block": tile.source.metatile_id,
+                "glyph": tile.source.tile_index, "cell": new_point.to_array(),
+                "previous_animated": previous.animation_frames.is_some(),
+                "animated": tile.animation_frames.is_some()
+            })));
             return Err("connected source art differs");
         }
         let old_owner = owner(built, old);
@@ -163,6 +203,11 @@ pub fn connected_frame_shift(
         // Authored cells use their owning map as scenery context. Equality
         // of the owner and source above proves identical shape inputs too.
         if levels(built, old_point) != levels(live, new_point) {
+            drop(crate::loading_trace::span("world.grade_mismatch", || serde_json::json!({
+                "map": live.map_id.as_ref(), "source": built.map_id.as_ref(),
+                "before": levels(built, old_point), "after": levels(live, new_point),
+                "cell": new_point.to_array()
+            })));
             return Err("connected elevation context differs");
         }
     }
@@ -178,6 +223,12 @@ pub(super) fn can_reuse(built: &VisualWorldFrame, live: &VisualWorldFrame) -> bo
         // Reuse only after proving source art, shapes, elevation and coverage
         // in the destination's coordinate basis.
         return connected_frame_shift(built, live).is_ok();
+    }
+    if crate::world_stream::compact_field(live)
+        && built.grid_origin != live.grid_origin
+        && crate::sky::outdoors(live)
+    {
+        return prove_overlap(built, live).is_ok();
     }
     if built.source_map_size_core_tiles != live.source_map_size_core_tiles
         || built.boundary_warps != live.boundary_warps

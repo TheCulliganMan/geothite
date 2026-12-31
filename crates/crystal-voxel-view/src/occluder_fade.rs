@@ -1395,6 +1395,11 @@ fn prepare_collision_mode(
     deferred: bool,
     layered_ranges: &[Range<usize>],
 ) -> (SurfaceMeshData, Vec<PreparedGroup>) {
+    // Without cutaway ownership there is nothing to extract. Downstream
+    // spatial partitioning validates its own input before reading indices.
+    if source.cutaway_ranges.is_empty() {
+        return (source, Vec::new());
+    }
     let n = source.positions.len();
     if source.indices.len() % 3 != 0
         || source.normals.len() != n
