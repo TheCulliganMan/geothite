@@ -143,7 +143,7 @@ pub(super) fn layout(
         let rotation = if body.modeled {
             let yaw = if slot % 2 == 0 { PI } else { 0. };
             let turn = if slot == 0 || slot == 3 { -0.17 } else { 0.17 };
-            Quat::from_rotation_y(yaw + turn)
+            Quat::from_rotation_y(body.yaw_towards(yaw + turn))
         } else {
             view
         };
@@ -617,6 +617,38 @@ impl Effects {
 #[cfg(test)]
 mod native_camera_tests {
     use super::*;
+    #[test]
+    fn kettlurk_double_station_gaze_targets_opposing_row_without_rotating_other_models() {
+        let data=[("KETTLURK","kettlurk",2.1336),("PINIT","pinit",0.254)];
+        let samples=data.map(|(id,token,meters)| {
+            let rig=crate::regional_species::tests::fixture(token);
+            let (min,max)=rig.neutral_bounds;
+            let scale=crate::battle_layout::model_scale(id,Some(meters),min,max).unwrap();
+            BattleBody::modeled(id,min,max,scale)
+        });
+        let viewport=Vec2::new(1024.,576.);
+        let frame=VisualBattleFrame::default();
+        let bounds=BattleUiBounds::default();
+        for guardian in 0..4 {
+            let mut bodies=[samples[1];4];
+            bodies[guardian]=samples[0];
+            let (_,formation)=layout(bodies,&frame,viewport,&bounds);
+            for i in 0..4 {
+                let body=bodies[i];
+                let pose=formation.poses[i];
+                let target=(formation.origins[i^1]-formation.origins[i]).normalize();
+                assert!((pose.rotation*body.authored_forward()).dot(target)>0.98);
+                let contact=Vec3::new((body.min.x+body.max.x)*0.5,body.support_y,(body.min.z+body.max.z)*0.5);
+                assert!(pose.transform_point(contact).distance(formation.origins[i])<0.0001);
+                if i!=guardian {
+                    let yaw=if i%2==0 {PI} else {0.};
+                    let turn=if i==0||i==3 {-0.17} else {0.17};
+                    assert_eq!(pose.rotation,Quat::from_rotation_y(yaw+turn));
+                }
+            }
+        }
+    }
+
     #[test]
     fn witnessed_d4_cave_doubles_expand_real_idle_height_without_scaling_species() {
         // Same actual frame and four earned starters/opponents as the d4

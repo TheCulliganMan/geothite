@@ -140,6 +140,23 @@ pub(crate) const SOURCE_PIXEL_WORLD: f32 = 0.045;
 const DEFAULT_SEPARATION: f32 = 5.161_395;
 const FLOOR_Y: f32 = 0.12;
 
+/// The authored Kettlurk mask, eyes and current travel point diagonally
+/// (-X,+Z) in its immutable compact rig. Other battle models retain their
+/// established +Z convention. Correct the outer battle pose, not mesh or rig,
+/// so the articulated currents, eye tracks and weighted spray stay together.
+pub(crate) fn authored_forward_yaw(model_id: &str) -> f32 {
+    if model_id.eq_ignore_ascii_case("KETTLURK") {
+        (-0.852_f32).atan2(0.524)
+    } else {
+        0.0
+    }
+}
+
+/// Compute root yaw from a world heading and the actual model-local front.
+pub(crate) fn battle_heading_yaw(world_heading: f32, local_front: f32) -> f32 {
+    world_heading - local_front
+}
+
 /// The complete visual envelope is independent of its measurement reference.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct BattleBody {
@@ -159,6 +176,8 @@ pub(crate) struct BattleBody {
     /// Neutral model-space contact datum. Ground bodies use min.y; an authored
     /// stationary water stance can put its waterline at the sampled surface.
     pub support_y: f32,
+    /// Model-local front; independent of battle identity and physical size.
+    pub authored_forward_yaw: f32,
     pub modeled: bool,
     /// An authored letter plane needs an oblique establishing pose to remain legible.
     pub glyph_plane: bool,
@@ -185,12 +204,23 @@ impl BattleBody {
             presentation_boost: 1.,
             reference_height,
             support_y: min.y,
+            authored_forward_yaw: authored_forward_yaw(species),
             modeled: true,
             glyph_plane: species.eq_ignore_ascii_case("UNOWN"),
             regional: crate::regional_species::is_regional_species(species),
             human: species == "TRAINER",
         }
     }
+    pub(crate) fn yaw_towards(self, world_heading: f32) -> f32 {
+        battle_heading_yaw(world_heading, self.authored_forward_yaw)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn authored_forward(self) -> Vec3 {
+        let (x,z) = self.authored_forward_yaw.sin_cos();
+        Vec3::new(x,0.,z)
+    }
+
     pub(crate) fn source_card(aspect: f32) -> Self {
         Self {
             min: Vec3::new(-0.95, -0.95, -0.001),
@@ -202,6 +232,7 @@ impl BattleBody {
             presentation_boost: 1.,
             reference_height: 1.9,
             support_y: -0.95,
+            authored_forward_yaw: 0.,
             modeled: false,
             glyph_plane: false,
             regional: false,
@@ -1299,7 +1330,7 @@ impl BattleSceneLayout {
             if bodies[i].is_some_and(|body| !body.modeled) {
                 return layout.camera.rotation;
             }
-            let regional = bodies[i].is_some_and(|body| body.regional);
+            let regional = bodies[i].is_some_and(|body| body.regional || body.authored_forward_yaw != 0.);
             let opponent = axis * if i == 0 { 1.0 } else { -1.0 };
             // Northstar battles are a duel, not two catalog portraits.
             // Keep the body axis directly across the real attack lane.
@@ -1309,7 +1340,8 @@ impl BattleSceneLayout {
             } else {
                 opponent.lerp(camera_yaw, 0.15).normalize()
             };
-            Quat::from_rotation_y(facing.x.atan2(facing.z))
+            let heading = facing.x.atan2(facing.z);
+            Quat::from_rotation_y(bodies[i].map_or(heading, |body| body.yaw_towards(heading)))
         });
         let radii: [f32; 2] = std::array::from_fn(|i| {
             bodies[i].map_or(0.0, |body| {
@@ -1465,7 +1497,7 @@ impl BattleSceneLayout {
         let poses: [Transform; 2] = std::array::from_fn(|i| {
             let facing = axis * if i == 0 { 1.0 } else { -1.0 };
             let rotation = if bodies[i].modeled {
-                Quat::from_rotation_y(facing.x.atan2(facing.z))
+                Quat::from_rotation_y(bodies[i].yaw_towards(facing.x.atan2(facing.z)))
             } else {
                 Quat::IDENTITY
             };
@@ -1690,7 +1722,7 @@ impl BattleSceneLayout {
         if !bodies
             .iter()
             .flatten()
-            .any(|body| body.modeled && !body.regional)
+            .any(|body| body.modeled && !body.regional && body.authored_forward_yaw == 0.)
         {
             return None;
         }
@@ -1701,7 +1733,7 @@ impl BattleSceneLayout {
         for index in 0..2 {
             let body = bodies[index]?;
             let mut pose = self.body_poses[index]?;
-            if body.modeled && !body.regional {
+            if body.modeled && !body.regional && body.authored_forward_yaw == 0. {
                 let viewer = ((self.camera.translation - self.origins[index])
                     * Vec3::new(1.0, 0.0, 1.0))
                 .try_normalize()?;
@@ -1752,7 +1784,7 @@ impl BattleSceneLayout {
         for index in 0..2 {
             let body = bodies[index]?;
             let mut pose = self.body_poses[index]?;
-            if body.modeled && body.glyph_plane {
+            if body.modeled && body.glyph_plane && body.authored_forward_yaw == 0. {
                 let viewer = ((self.camera.translation - self.origins[index])
                     * Vec3::new(1., 0., 1.))
                 .try_normalize()?;
@@ -2211,8 +2243,8 @@ mod framing_tests {
                 );
             }
             let axis = (shot.origins[1] - shot.origins[0]).normalize();
-            assert!((shot.body_poses[0].unwrap().rotation * Vec3::Z).dot(axis) > 0.9999);
-            assert!((shot.body_poses[1].unwrap().rotation * Vec3::Z).dot(-axis) > 0.9999);
+            assert!((shot.body_poses[0].unwrap().rotation * presented[0].unwrap().authored_forward()).dot(axis) > 0.9999);
+            assert!((shot.body_poses[1].unwrap().rotation * presented[1].unwrap().authored_forward()).dot(-axis) > 0.9999);
         }
         let pair = [Some(guardian); 2];
         assert_eq!(readable_native_stage_pair(pair), pair);
@@ -2590,7 +2622,7 @@ mod framing_tests {
         let mut gains = [0.; 2];
         for i in 0..2 {
             let pose = portrait.body_poses[i].unwrap();
-            assert!((pose.rotation * Vec3::Z).dot(axis * if i == 0 { 1. } else { -1. }) > 0.9999);
+            assert!((pose.rotation * guardian.authored_forward()).dot(axis * if i == 0 { 1. } else { -1. }) > 0.9999);
             assert_eq!(pose.scale, guardian.scale);
             assert!(
                 pose.transform_point(Vec3::Y * guardian.support_y)
@@ -2670,6 +2702,49 @@ mod framing_tests {
     }
 
     #[test]
+    fn kettlurk_real_eye_line_faces_opponent_in_both_single_lane_modes() {
+        let rig=crate::regional_species::tests::fixture("kettlurk");
+        let eye_center=|part:&crate::species_rig::Anatomy| {
+            part.vertices.clone().map(|i|Vec3::from_array(rig.neutral.positions[i]))
+                .sum::<Vec3>() / part.vertices.len() as f32
+        };
+        let eyes=rig.anatomy.iter().filter(|p|p.name.contains("/tiny pointed spectral gaze-"))
+            .map(eye_center).collect::<Vec<_>>();
+        assert_eq!(eyes.len(),2);
+        let across=eyes[1]-eyes[0];
+        let gaze=Vec3::new(-across.z,0.,across.x).normalize();
+        let mask=rig.anatomy.iter().find(|p|p.name.contains("/angular water mask-")).unwrap();
+        assert!(((eyes[0]+eyes[1])*0.5-eye_center(mask)).dot(gaze)>0.05);
+        let guardian=regional_layout_body("KETTLURK","kettlurk",2.1336);
+        assert!(guardian.authored_forward().dot(gaze)>0.999);
+        let pinit=regional_layout_body("PINIT","pinit",0.254);
+        assert_eq!(pinit.authored_forward(),Vec3::Z);
+        let viewport=Vec2::new(1024.,576.);
+        for bodies in [[Some(guardian),Some(pinit)],[Some(pinit),Some(guardian)]] {
+            for axis in [Vec3::X,Vec3::NEG_X,Vec3::Z,Vec3::NEG_Z] {
+                let fixed=BattleSceneLayout::for_anchored_bodies(bodies,[-axis*6.,axis*6.],viewport).unwrap();
+                let map=BattleSceneLayout::for_map_bodies(bodies,[-axis*6.,axis*6.],viewport).unwrap();
+                let free=BattleSceneLayout::for_bodies(bodies,viewport);
+                for baseline in [fixed,map,free] {
+                    for layout in [baseline.clone(),baseline.action_dolly(bodies,0.7),
+                        baseline.native_source_safety(bodies)] {
+                        let toward=((layout.origins[1]-layout.origins[0])*Vec3::new(1.,0.,1.)).normalize();
+                        for side in 0..2 {
+                            let body=bodies[side].unwrap();
+                            let pose=layout.body_poses[side].unwrap();
+                            let actual=if body.authored_forward_yaw!=0. {gaze} else {Vec3::Z};
+                            assert!((pose.rotation*actual).dot(toward*if side==0 {1.} else {-1.})>0.995);
+                            assert_eq!(pose.scale,body.scale);
+                            assert!(pose.transform_point(Vec3::Y*body.support_y).distance(layout.origins[side])<0.0001);
+                        }
+                        assert_eq!(layout.body_poses,baseline.body_poses);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn northstar_modeled_duels_face_across_their_actual_attack_lane() {
         let viewport = Vec2::new(1024., 576.);
         let safe = Vec2::new(0.23, 0.75);
@@ -2692,9 +2767,11 @@ mod framing_tests {
                         .normalize();
                     let a = layout.body_poses[0].unwrap();
                     let b = layout.body_poses[1].unwrap();
-                    assert!((a.rotation * Vec3::Z).dot(axis) > 0.9999);
-                    assert!((b.rotation * Vec3::Z).dot(-axis) > 0.9999);
-                    assert!((a.rotation * Vec3::Z).dot(b.rotation * Vec3::Z) < -0.9999);
+                    let front_a = a.rotation * bodies[0].unwrap().authored_forward();
+                    let front_b = b.rotation * bodies[1].unwrap().authored_forward();
+                    assert!(front_a.dot(axis) > 0.9999);
+                    assert!(front_b.dot(-axis) > 0.9999);
+                    assert!(front_a.dot(front_b) < -0.9999);
                     assert_eq!(a.scale, bodies[0].unwrap().scale);
                     assert_eq!(b.scale, bodies[1].unwrap().scale);
                     assert_eq!(layout.origins, base.origins);
