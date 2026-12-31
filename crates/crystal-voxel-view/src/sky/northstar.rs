@@ -51,7 +51,19 @@ pub(super) fn landscape(map: &str, point: Vec2, snow: f32) -> Vec3 {
 
 // Use the player's world foot rather than the camera. Looking across a lake
 // must not change the weather. Source rectangles are expressed in atlas cells.
-fn dome(frame: &VisualWorldFrame) -> Vec4 {
+// Blend the distant silhouettes with the same weights as the local climate.
+// No landmark or collision geometry is added to the connected maps.
+fn skyline(map: &str) -> Vec4 {
+    match map {
+        "MnMinneapolis" => Vec4::X,
+        "MnStPaul" => Vec4::Y,
+        "MnStCloud" => Vec4::Z,
+        "MnBemidji" => Vec4::W,
+        _ => Vec4::ZERO,
+    }
+}
+
+fn dome(frame: &VisualWorldFrame) -> (Vec4, Vec4) {
     let midpoint = frame.grid_origin.as_vec2() + frame.grid_size.as_vec2() * 0.5;
     let foot = frame
         .actors
@@ -68,6 +80,7 @@ fn dome(frame: &VisualWorldFrame) -> Vec4 {
     };
     let mut total = 0.;
     let mut weather = Vec4::ZERO;
+    let mut profile = Vec4::ZERO;
     for region in frame.source_regions.iter() {
         if region.size.x == 0 || region.size.y == 0 {
             continue;
@@ -77,18 +90,19 @@ fn dome(frame: &VisualWorldFrame) -> Vec4 {
         let weight = smooth(1. - nearest.distance(point) / TRANSITION_WIDTH);
         if weight > 0. {
             weather += climate(frame, &region.map_id, nearest - origin) * weight;
+            profile += skyline(&region.map_id) * weight;
             total += weight;
         }
     }
     if total > 0. {
-        weather / total
+        (weather / total, profile / total)
     } else {
-        climate(frame, &frame.map_id, point)
+        (climate(frame, &frame.map_id, point), skyline(&frame.map_id))
     }
 }
 
 pub(crate) fn weather(frame: &VisualWorldFrame) -> Vec3 {
-    dome(frame).truncate()
+    dome(frame).0.truncate()
 }
 
 pub(super) fn shore_dip(down: f32, shore: f32) -> f32 {
@@ -96,14 +110,14 @@ pub(super) fn shore_dip(down: f32, shore: f32) -> f32 {
 }
 
 pub(super) fn apply(sky: &mut SkyMaterial, frame: &VisualWorldFrame, second: u32) {
-    let view = dome(frame);
+    let (view, profile) = dome(frame);
+    sky.skyline = profile;
     apply_landscape(sky, view.truncate(), second);
     sky.center.z = view.w;
 }
 
 pub(super) fn apply_landscape(sky: &mut SkyMaterial, weather: Vec3, second: u32) {
-    // These channels are spare on the opaque dome. Keep the six vec4 layout
-    // used by both native and browser clients.
+    // These channels are spare on the opaque dome.
     sky.sun.w = 1.;
     sky.zenith.w = twilight(second);
     sky.horizon.w = weather.x;

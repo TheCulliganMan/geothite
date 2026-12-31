@@ -2,6 +2,8 @@
 
 The native 2D world is the authority: every new model must match a complete source footprint, preserve doors and movement squares, and sample the current map/connection state. No parallel 3D story, save format, encounter table, or weather simulation. View switching must not alter controller state.
 
+Follow the [first-person map authoring workflow](FIRST-PERSON.md) for approaches, reverse sightlines, paired native views and the running review log.
+
 ## Art direction
 
 - A readable stylized miniature world, not block construction. One 8px visual cell = half a 16px native movement square. Use tapered, rounded or beveled profiles, restrained faceting, substantial roofs, separate window planes, timber/stone/metal material breaks, and dimensional plants. Never use a generic cube in place of a known landmark. Keep detail scale consistent with the native human actor.
