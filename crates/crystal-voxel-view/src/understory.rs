@@ -3,6 +3,7 @@
 //! authored seasonal plant and fallen timber models below the canopy.
 mod saplings;
 mod windfall;
+mod woodland;
 
 use crate::{
     foliage::{GroveFamily, Tree},
@@ -14,7 +15,8 @@ use std::sync::OnceLock;
 pub(crate) const SPECIES: usize = 4;
 const PALETTE_VARIANTS: usize = SPECIES * 3;
 const BOTANICAL: usize = PALETTE_VARIANTS * 3;
-pub(crate) const VARIANTS: usize = BOTANICAL + windfall::COUNT;
+const WOODLAND: usize = BOTANICAL + windfall::COUNT;
+pub(crate) const VARIANTS: usize = WOODLAND + woodland::COUNT;
 pub(crate) const MAX_VERTICES: usize = 20_000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -222,7 +224,7 @@ pub(crate) fn variant_for_family(variant: usize, family: GroveFamily) -> usize {
         _ => variant % PALETTE_VARIANTS,
     }
 }
-pub(crate) fn appearance(
+fn appearance(
     plant: &Plant,
     family: GroveFamily,
     plot: Plot,
@@ -237,6 +239,29 @@ pub(crate) fn appearance(
     let winter = variant >= PALETTE_VARIANTS * 2;
     windfall::select(plant, plot, coordinates, family, winter)
         .map_or(variant, |accent| BOTANICAL + accent)
+}
+
+pub(crate) fn ground_plants(
+    plot: Plot,
+    base: f32,
+    coordinates: [i32; 2],
+    family: GroveFamily,
+    dense: bool,
+) -> Vec<Plant> {
+    let mut plants = if dense {
+        plants(plot, base, coordinates)
+    } else {
+        adaptive_plants(plot, base, coordinates)
+    };
+    for plant in &mut plants {
+        plant.variant = appearance(plant, family, plot, coordinates);
+    }
+    if let GroveFamily::Minnesota { tree, .. } = family
+        && !tree.is_winter()
+    {
+        woodland::dress(&mut plants, plot, base, coordinates);
+    }
+    plants
 }
 
 fn native_models() -> &'static [Model; SPECIES * 2] {
@@ -293,6 +318,9 @@ fn authored_flex(height: f32, species: usize, winter: bool) -> f32 {
 }
 
 pub(crate) fn prototype(variant: usize) -> SurfaceMeshData {
+    if let Some(index) = variant.checked_sub(WOODLAND) {
+        return woodland::prototype(index);
+    }
     if let Some(index) = variant.checked_sub(BOTANICAL)
         && let Some(mesh) = windfall::prototype(index)
     {
@@ -399,8 +427,8 @@ pub(crate) fn append(
 ) {
     static MESHES: OnceLock<[OnceLock<SurfaceMeshData>; VARIANTS]> = OnceLock::new();
     let prototypes = MESHES.get_or_init(|| std::array::from_fn(|_| OnceLock::new()));
-    for plant in plants(plot, base, coordinates) {
-        let variant = appearance(&plant, family, plot, coordinates);
+    for plant in ground_plants(plot, base, coordinates, family, true) {
+        let variant = plant.variant;
         let source = prototypes[variant].get_or_init(|| prototype(variant));
         append_plant(mesh, source, plant.transform, variant >= BOTANICAL);
     }

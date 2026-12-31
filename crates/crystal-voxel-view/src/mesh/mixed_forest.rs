@@ -342,7 +342,9 @@ pub(super) fn append(
                     tile_height: v*if let Some((_,scale))=lake {scale}else if map=="MnR02C00R00"{0.79}else{1.},
                     coordinates,
                     neighbors: [false; 4],
-                    understory_bounds: None,
+                    understory_bounds: crate::minnesota::outdoors(map).then(|| {
+                        crate::understory::Plot::isolated([wx, wx + 2. * u, south - 2. * v, south])
+                    }),
                     coverage_fade: true,
                 };
                 if let Some(sink) = deferred.as_deref_mut() {

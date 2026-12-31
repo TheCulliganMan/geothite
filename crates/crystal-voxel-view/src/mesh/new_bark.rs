@@ -1348,6 +1348,14 @@ pub(super) fn grove_understory_bounds(
     if !matches!(tileset, "johto" | "johto_modern" | "kanto")
         && !ancient_understory_join(map, cells, g, p)
     {
+        // Regional atlas drawings lack the legacy coverage mask. Only use
+        // the two ground rows owned by the confirmed tree, never its crown.
+        if crate::minnesota::outdoors(map) && p.width == 2 && p.height >= 2 {
+            let (w, _, n, _) = g.bounds(p.column, p.row + p.height - 2);
+            return Some(crate::understory::Plot::isolated([
+                w, w + 2. * g.tile_width, n, n + 2. * g.tile_height,
+            ]));
+        }
         return None;
     }
     if !mesh.understory_coverage.contains_key(map) {
