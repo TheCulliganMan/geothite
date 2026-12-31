@@ -546,7 +546,21 @@ destination or a different number of crossings. Process-to-trace uses two
 wall clock readings and includes Python launch overhead. The PNG creation
 probe includes readback and scheduling. Neither measures scanout. A detailed
 sample requires an active non-progressive terrain state after readback.
-It does not establish when the final tree became visible.
+It does not establish when the final tree became visible. The current
+runner additionally reports `settled_ms`, excluding active shader underlays,
+model and profile work and held scenes. Earlier traces lack these flags.
+Use `validated-warmup.png` for visual inspection. The engine now waits for
+the temporary underlay to clear before validating. The first PNG and the
+terrain state timestamp are unsuitable for detailed-launch claims.
+
+Use `--orbit` by itself to rotate around the stationary Duluth fixture for
+12 seconds after validation. The runner checks all 16 camera sectors and
+requires active 3D throughout the timed CSV. The combined moving orbit
+experiment stalled because camera-relative keys changed the route.
+
+The separate `--gpu` walk records schedule and submission spans under
+`cpu_stage_ms`. These overlapping CPU envelopes include worker waits and
+cannot be summed or treated as GPU execution time.
 
 The example counts allocations and frees on its entry thread from main
 through application return, treating successful reallocations as one of each.
@@ -596,6 +610,11 @@ continues to perform full verification and patching. Installed content is
 a snapshot. Import again after changing the source or materialization rules.
 
 The compiler runs the existing runtime patches and audio preparation.
+Use a fresh import with the GEO3D002 reader. It stores a metadata reference
+instead of another MIDI payload when the authored program matches the
+playback bytes for the same kind and ID. Independent programs remain
+intact. Import compares the restored sequence against every source asset
+before completing. Both in-memory consumers still receive their own strings.
 For Minnesota outdoor maps it applies the same connected placement and ledge
 selection as the client. Each compressed field contains corner levels,
 water barriers, walkable mineral coordinates and the inland water plane.
@@ -764,6 +783,50 @@ run had one fallback and a 34.13 ms worst crossing. An experimental probe
 at model readiness still captured a flat atlas and was rejected. The
 post-warmup image showed modeled buildings, trees, shadows and the player.
 The repeat validation readback arrived at 13,571 ms from trace start.
+
+#### Verified audio bindings and first connected coverage
+
+The compact predictor considers a cardinal neighbor within 20 source cells
+on initial outdoor entry. It checks the resolved owner at the predicted
+point and uses facing to break ties. Movement takes over after one step.
+The same build removed redundant on-disk audio programs, taking this
+installation from 135,390,800 to 120,772,504 bytes. These changes were
+measured together. The comparison cannot isolate their individual effects.
+
+| Measurement | Baseline | Previous | Repeat | Target |
+|---|---:|---:|---:|---:|
+| Process to trace (ms) | 15 | 15 | 15 | |
+| First temporary PNG (ms) | 2196 | 1707 | 1536 | excluded |
+| Trace to terrain state (ms) | 3478 | 2046 | 2165 | excluded |
+| Launch to validated warmup readback (ms) | unavailable | 13586 | 12303 | <500 to first detailed gameplay |
+| Pack + runtime (ms) | 992 | 262 | 244 | <25 |
+| Comparable median / p95 / p99 (ms) | 10.70 / 17.24 / 22.82 | 11.21 / 18.34 / 25.42 | 11.08 / 18.82 / 27.32 | <5 / 8.33 / 12 |
+| Settled median / p95 / p99 (ms) | unavailable | unavailable | 11.45 / 19.03 / 27.32 | <5 / 8.33 / 12 |
+| Worst crossing (ms) | 40.52 | 35.14 | 33.99 | <16.67 |
+| Staged GB / peak mesh MB | 3.121 / 621 | 3.312 / 604 | 3.324 / 604 | |
+| Peak working set (GB) | unavailable | 2.40 | 2.39 | |
+| Returns to temporary terrain | 1 | 2 | 0 | 0 |
+
+**Frame percentiles and staging volume regressed against baseline.**
+The repeat walk reused 117 draws and queued 3600. This still builds whole
+coverage windows. It falls short of retaining the overlapping 80 percent.
+Mesh admission peaked at 217 microseconds and 4,192,774 bytes. This is
+only part of streaming CPU time. All nine grade lookups hit the installation.
+The controller first changed tiles at 1389 ms from trace start. No timing
+here measures the first input visible on a physical display.
+
+The fresh binary spent 8540 ms before trace initialization. Pack and
+runtime took 248 ms. Settled frames measured 11.38 / 18.68 / 25.85 ms,
+the worst crossing took 38.13 ms and no temporary terrain returned.
+The validated image showed the modeled field. This deliberately late
+capture is an upper bound on reaching detail in the image target.
+
+Running still produced **eight fallbacks**, up from six in the opaque
+merge build. Its settled median / p95 / p99 were 12.22 / 22.96 / 30.36 ms
+with a worst crossing of 37.10 ms. Three out-and-back crossings returned
+to Duluth with zero fallbacks, 357 reused draws, 404 new draws, settled
+7.44 / 11.95 / 19.39 ms and a worst crossing of 28.90 ms. Neither fixture
+exceeded the terrain ledger allowance.
 
 ### Minnesota native walking benchmark on Windows
 

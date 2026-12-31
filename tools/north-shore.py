@@ -1,5 +1,6 @@
 """Measure an isolated native North Shore walk. Output must be a fresh directory."""
 import argparse
+import csv
 import json
 import math
 import os
@@ -60,14 +61,30 @@ def report(path, reverse=False):
         raise ValueError(f"unexpected walk {last}, crossings {crossings}")
     states = [e for e in walk if e["args"]["terrain_active"] and not e["args"]["progressive"]]
     detail = [e for e in states if e["ts"] >= surface]
+    settled = [e for e in detail if "warming_field" in e["args"] and not any(
+        e["args"][flag] for flag in ("warming_field", "scene_held", "models_pending", "profiles_pending"))]
     passes = {}
     for event in select("gpu.receipt"):
         for name, value in event["args"].items():
             if name.endswith("/elapsed_gpu"):
                 passes.setdefault(name, []).append(value)
+    cpu_stages = (
+        "frame.main", "frame.controller", "frame.sync_3d", "frame.publish_world",
+        "world.prepare_sources", "world.compose_preload", "render.prepare_assets",
+        "render.prepare_meshes", "render.prepare_gpu", "render.queue",
+        "render.graph_encode", "render.graph_submit", "render.graph_finish",
+    )
+    stages = {}
+    for event in events:
+        if event["name"] in cpu_stages and "dur" in event:
+            stages.setdefault(event["name"], []).append(event["dur"] / 1000)
     detailed_readbacks = select("startup.detailed_readback")
+    launch = select("startup.process")[0]["args"]["launch_to_trace_ms"]
     budget = [e["args"] for e in select("region.mesh_budget")]
     return dict(
+        launch_to_warmup_readback_ms=(launch + detailed_readbacks[-1]["ts"] / 1000
+                                      if detailed_readbacks else None),
+        over_budget_frames=sum(b["bytes"] > 4 * 1024 * 1024 for b in budget),
         detailed_readback_ms=detailed_readbacks[-1]["ts"] / 1000 if detailed_readbacks else None,
         controller_tile_change_ms=next((e["ts"] / 1000 for e in walk
                                         if e["args"]["core_tile"] != [64, 8]), None),
@@ -79,12 +96,13 @@ def report(path, reverse=False):
         camera_hzb=any(e["args"]["camera"] for e in select("gpu.hzb_enabled")),
         mesh_admission_us=distribution(b["cpu_us"] for b in budget),
         peak_admitted_bytes=max((b["bytes"] for b in budget), default=None),
-        launch_to_trace_ms=select("startup.process")[0]["args"]["launch_to_trace_ms"],
+        launch_to_trace_ms=launch,
         entry_thread=select("startup.entry_thread_total")[0]["args"],
         pack_open_ms=select("pack.verify")[0]["dur"] / 1000,
         runtime_ms=select("pack.load_runtime")[0]["dur"] / 1000,
         trace_readback_ms=surface / 1000,
         trace_detail_state_ms=states[0]["ts"] / 1000,
+        settled_ms=distribution(e["args"]["frame_ms"] for e in settled),
         detailed_ms=distribution(e["args"]["frame_ms"] for e in detail),
         all_ms=distribution(e["args"]["frame_ms"] for e in walk),
         crossings_ms=crossings,
@@ -97,6 +115,7 @@ def report(path, reverse=False):
         peak_mesh_slab_bytes=max((e["args"]["allocator_owned_bytes"]
                                   for e in select("gpu.mesh_buffers")), default=None),
         publish_call_ms=distribution(e["dur"] / 1000 for e in select("region.publish_cpu")),
+        cpu_stage_ms={k: distribution(v) for k, v in stages.items()},
         gpu_pass_ms={k: distribution(v) for k, v in passes.items()},
     )
 
@@ -110,8 +129,12 @@ def main():
     parser.add_argument("--reverse", action="store_true",
                         help="cross the Duluth boundary and return three times")
     parser.add_argument("--running", action="store_true")
+    parser.add_argument("--orbit", action="store_true",
+                        help="rotate every six seconds after warmup and verify all view sectors")
     parser.add_argument("--camera-culling", action="store_true")
     args = parser.parse_args()
+    if args.orbit and (args.running or args.reverse or args.camera_culling):
+        parser.error("orbit is a stationary fixture with default culling")
     output = args.output.resolve()
     output.mkdir(parents=True)
     trace = output / "walk.json"
@@ -122,6 +145,11 @@ def main():
                CRYSTAL_TRACE_PIPELINE_INVENTORY="1", CRYSTAL_MEASURE_PROGRESSIVE="1",
                CRYSTAL_LOADING_TRACE=str(trace),
                CRYSTAL_LOADING_TRACE_PREFIX="startup.,movement.,pack.,region.,world.preparation_latency,gpu.,presentation.frame,render.pipeline_inventory,render.frame")
+    if args.orbit:
+        for key in ("CRYSTAL_RENDER_TEST_WALK_INPUT", "CRYSTAL_RENDER_TEST_WALK_STEPS",
+                    "CRYSTAL_RENDER_TEST_ASYNC_WALK_PIPELINES", "CRYSTAL_TRACE_PIPELINE_INVENTORY"):
+            env.pop(key, None)
+        env["CRYSTAL_MEASURE_ORBIT_SECONDS"] = "6"
     if args.running:
         env["CRYSTAL_RENDER_TEST_RUN"] = "1"
     if args.camera_culling:
@@ -129,9 +157,20 @@ def main():
                    CRYSTAL_TREE_DEPTH_PREPASS="on")
     if args.gpu:
         env["CRYSTAL_WALK_DIAGNOSTICS"] = "1"
+        # Keep schedule spans separate from the low-overhead acceptance walk.
+        # Restrict terrain events to leave room in the bounded trace buffer.
+        env["CRYSTAL_LOADING_TRACE_PREFIX"] = (
+            "startup.,movement.,pack.,region.grade,region.installed_grade,region.mesh_budget,"
+            "region.chunk_residency,region.stage_gpu_meshes,region.publish_cpu,"
+            "world.preparation_latency,world.prepare_sources,world.compose_preload,"
+            "gpu.,presentation.frame,frame.main,frame.controller,frame.sync_3d,"
+            "frame.publish_world,render.prepare_,render.queue,render.graph_,render.frame,render.pipeline_inventory")
     command = [args.client.resolve(), args.pack.resolve(), "--map", "MnDuluth", "--x", "64",
                "--y", "8", "--orbit", "0", "--hour", "12", "--date", "2026-07-15",
                "--size", "2560x1600", "--measure", output, "--seconds", "6", "--walk", "north-shore"]
+    if args.orbit:
+        # Camera-relative controls would change the authored route.
+        command[-3:] = ["12"]
     if args.reverse:
         command[-1] = ("U" * 12 + "D" * 12) * 3
     png = output / "first-surface.png"
@@ -147,7 +186,20 @@ def main():
             time.sleep(.2)
         if process.returncode:
             raise SystemExit(process.returncode)
-    metrics = report(trace, args.reverse)
+    if args.orbit:
+        receipt = (output / "camera-orbit.txt").read_text().splitlines()
+        if "visited_sectors=16" not in receipt:
+            raise ValueError(f"incomplete orbit {receipt}")
+        with (output / "render-timing.csv").open(newline="") as file:
+            frames = list(csv.DictReader(file))
+        if not frames or any(f["world_3d_active"] != "true" or f["map"] != "MnDuluth"
+                             for f in frames):
+            raise ValueError("invalid stationary 3D capture")
+        times = [float(f["seconds"]) for f in frames]
+        metrics = dict(orbit_sectors=16, camera_hzb=False,
+                       orbit_ms=distribution((b - a) * 1000 for a, b in zip(times, times[1:])))
+    else:
+        metrics = report(trace, args.reverse)
     if args.camera_culling and not metrics["camera_hzb"]:
         raise ValueError("camera culling was requested but did not activate")
     summary = json.dumps(dict(launch_to_png_creation_ms=first,

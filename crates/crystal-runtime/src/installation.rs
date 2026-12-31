@@ -15,8 +15,11 @@ use sha2::{Digest, Sha256};
 
 use super::{CrystalRuntime, GameViewport, RuntimeAssetMountCache, RuntimeAudioCatalog};
 
-const FORMAT: &[u8; 8] = b"GEO3D001";
-const ENGINE: &str = concat!("geothite/", env!("CARGO_PKG_VERSION"), "/native-1");
+#[path = "installed_audio.rs"]
+mod installed_audio;
+
+const FORMAT: &[u8; 8] = b"GEO3D002";
+const ENGINE: &str = concat!("geothite/", env!("CARGO_PKG_VERSION"), "/native-2");
 const ALIGN: u64 = 256;
 const MAX_INDEX: u64 = 32 << 20;
 const ENTRY: usize = 48;
@@ -132,6 +135,14 @@ pub fn compile_native(
         writer.encode("identity", &(runtime.modpack, runtime.pack_identity))?;
         writer.encode("portraits", &runtime.trainer_portraits)?;
         writer.encode("audio", runtime.audio.as_ref())?;
+        let assets = std::mem::take(&mut data.audio);
+        let bindings = installed_audio::bind(assets.clone(), &runtime.audio);
+        writer.encode("audio-bindings", &bindings)?;
+        ensure!(
+            installed_audio::restore(bindings, &runtime.audio)? == assets,
+            "native audio bindings changed authored data"
+        );
+        drop(assets);
         for (key, map) in std::mem::take(&mut data.maps) {
             writer.encode(&format!("map/{key}"), &map)?;
         }
@@ -342,6 +353,7 @@ impl Installation {
         })?;
         drop(keys);
         let mut data = catalog;
+        data.audio = installed_audio::restore(self.decode("audio-bindings")?, &audio)?;
         data.maps = maps;
         data.map_scripts = scripts;
         let map_catalog = CrystalRuntime::base_map_catalog_snapshot(&data);

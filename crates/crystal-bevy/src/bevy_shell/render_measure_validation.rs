@@ -319,9 +319,12 @@ fn validate(
     validation.drain_frames += 1;
     // A direct 3D battle fixture has its own camera and no field frame.
     // Require the same warmup and actual GPU readback from either producer.
+    // CPU publication can precede usable pipelines. A readback of the
+    // temporary atlas can still contain a broad range of colors.
     let field_ready = status.active
         && !status.profiles_pending
         && !status.progressive
+        && !status.warming_field
         && !status.models_pending
         && !status.scene_held
         && status.active_frames >= 30;

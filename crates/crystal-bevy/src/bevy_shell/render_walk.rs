@@ -1432,6 +1432,8 @@ pub(super) fn drive(
         "walk_frame": walk.tick, "map": frame.map_id.as_ref(),
         "grid_origin": frame.grid_origin.to_array(), "core_tile": [tile.x, tile.y],
         "frame_ms": dt, "terrain_pending": status.terrain_pending, "progressive": status.progressive,
+        "warming_field": status.warming_field, "scene_held": status.scene_held,
+        "models_pending": status.models_pending, "profiles_pending": status.profiles_pending,
         "terrain_active": status.active, "terrain_builds": status.terrain_builds,
     })));
     if runtime.visible_walk_warp_phase == Some(VisibleWalkWarpPhase::FadeOut) {

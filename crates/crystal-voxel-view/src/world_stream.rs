@@ -30,9 +30,8 @@ pub struct WorldStreamStatus {
     pub promotions: u64,
     basis: Option<VisualWorldFrame>,
     origin: IVec2,
-    // The first centered native window already owns a complete halo.
-    // Preserve the initial anchor through a tiny local walk/turn; release
-    // permanently once the trainer actually travels two gameplay cells.
+    // Until movement establishes a heading, only predict an adjacent owner
+    // inside the compact coverage guard. Larger views already have a halo.
     initial_anchor: Option<Vec2>,
     // In source coordinates so a connected map change preserves direction.
     travel_anchor: Option<Vec2>,
@@ -47,6 +46,34 @@ pub(super) fn compact_field(frame: &VisualWorldFrame) -> bool {
     cfg!(not(target_arch = "wasm32"))
         && frame.grid_size == bevy::prelude::UVec2::splat(80)
         && frame.map_id.starts_with("Mn")
+}
+
+// Only consider a cardinal approach to an authored neighbor. A region
+// beyond a bend in the graph cannot claim a diagonal shortcut. Facing
+// breaks ties without allowing a turn to invalidate a moving prediction.
+fn initial_connection(frame: &VisualWorldFrame, point: Vec2, facing: Option<Vec2>) -> Option<Vec2> {
+    let heading = facing.unwrap_or_default() * Vec2::new(1., -1.);
+    frame.source_regions.iter().filter_map(|region| {
+        if region.map_id == frame.map_id || region.size.min_element() == 0 {
+            return None;
+        }
+        let min = region.origin.as_vec2();
+        let max = min + region.size.as_vec2();
+        let delta = point.clamp(min, max) - point;
+        let distance = delta.abs().max_element();
+        if distance <= 0. || distance > 20. || delta.abs().min_element() != 0. {
+            return None;
+        }
+        let direction = delta / distance;
+        let sample = (point + direction * 20.).floor().as_ivec2() - frame.grid_origin;
+        if sample.min_element() < 0
+            || !frame.source_region_at(sample.x as u32, sample.y as u32)
+                .is_some_and(|owner| owner == region)
+        {
+            return None;
+        }
+        Some((distance - heading.dot(direction), direction))
+    }).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, direction)| direction)
 }
 
 impl WorldStreamStatus {
@@ -160,17 +187,20 @@ impl WorldStreamStatus {
         {
             self.initial_anchor = Some(global);
         }
+        let mut predicted = global + self.lead * self.lookahead;
         if self.initial_anchor.is_some_and(|anchor| {
-            // Compact coverage needs the next strip after one committed
-            // step. A stationary turn cannot trigger speculative work.
-            (global - anchor).abs().max_element() < if compact { 2. } else { 4. }
+            (global - anchor).abs().max_element() < (if compact { 2. } else { 4. })
                 && offset.abs().max_element() < WINDOW_STRIDE * 0.5
         }) {
-            self.target = None;
-            return;
+            if compact && let Some(direction) = initial_connection(frame, source, player.facing) {
+                predicted = global + direction * 20.;
+            } else {
+                self.target = None;
+                return;
+            }
+        } else {
+            self.initial_anchor = None;
         }
-        self.initial_anchor = None;
-        let predicted = global + self.lead * self.lookahead;
         let center =
             (predicted / WINDOW_STRIDE).floor() * WINDOW_STRIDE + Vec2::splat(WINDOW_STRIDE * 0.5);
         self.target = Some(WorldStreamTarget {

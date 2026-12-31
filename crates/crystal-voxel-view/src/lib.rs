@@ -743,6 +743,8 @@ pub struct VoxelViewStatus {
     pub terrain_map: Option<String>,
     /// The live atlas and actor cards are visible while detailed geometry loads.
     pub progressive: bool,
+    /// Temporary atlas is still underneath geometry during pipeline specialization.
+    pub warming_field: bool,
     /// Native character preparation is still running for this field.
     pub models_pending: bool,
     /// The desired terrain revision has not reached the scene yet.
@@ -1580,6 +1582,7 @@ fn sync_voxel_view(
     let projection_unchanged=scene.camera.and_then(|entity| cameras.get_mut(entity).ok())
         .is_some_and(|(_,projection,_)| !projection.is_changed());
     if status.active
+        && !status.warming_field
         && previous_root == destination_preload::roots(&terrain_cache).next()
         && !status.terrain_pending
         && !profiles.is_changed()
@@ -1749,6 +1752,7 @@ fn sync_voxel_view(
         && (initial || exhausted || (was_progressive && status.models_pending));
     let underlay = !progressive && !exhausted && !initial && overview.is_none()
         && images.contains(&frame.map_texture) && base.warming(pipelines.as_deref());
+    status.warming_field = underlay;
     if !progressive && !underlay {
         base.clear(&mut commands);
     }
