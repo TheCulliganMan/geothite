@@ -932,6 +932,22 @@ Use separate processes for acceptance. The walk harness records fallback
 map, tile, grid origin and time on each transition back to temporary
 terrain. It also records held scenes separately. Inspect both measures.
 
+#### Compact native script loading
+
+GEO3D003 imports the gameplay compaction pass, preserving save identity
+and removing the duplicate map-script index entries that client compaction
+already removes. Native command records allocate instructions on first
+use. The importer round-trips each script bank, including definitions with
+nonstandard fields. NPC, animation, tileset, story and global script records
+are decoded separately. Re-import from the verified external pack when
+changing native schemas.
+
+The first five-run probe constructed all 807 maps in 101.81, 105.96,
+111.49, 114.73 and 100.48 ms. Median initialization was 105.96 ms
+against the previous route's 229.45 ms and the 25 ms target. On the
+first probe the remaining catalog took 92.51 ms from runtime start,
+maps took 64.27 ms and audio took 38.53 ms. These intervals overlap.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.

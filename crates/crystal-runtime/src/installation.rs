@@ -18,8 +18,8 @@ use super::{CrystalRuntime, GameViewport, RuntimeAssetMountCache, RuntimeAudioCa
 #[path = "installed_audio.rs"]
 mod installed_audio;
 
-const FORMAT: &[u8; 8] = b"GEO3D002";
-const ENGINE: &str = concat!("geothite/", env!("CARGO_PKG_VERSION"), "/native-2");
+const FORMAT: &[u8; 8] = b"GEO3D003";
+const ENGINE: &str = concat!("geothite/", env!("CARGO_PKG_VERSION"), "/native-3");
 const ALIGN: u64 = 256;
 const MAX_INDEX: u64 = 32 << 20;
 const ENTRY: usize = 48;
@@ -119,6 +119,7 @@ pub fn compile_native(
         crystal_assets::validate_compiled_runtime_files(files)?;
         Ok(())
     })?;
+    let runtime = runtime.compact_for_play();
     let mut writer = Compiler {
         file: File::create_new(output)?,
         entries: BTreeMap::new(),
@@ -143,10 +144,19 @@ pub fn compile_native(
             "native audio bindings changed authored data"
         );
         drop(assets);
-        for (key, map) in std::mem::take(&mut data.maps) {
+        for (key, mut map) in std::mem::take(&mut data.maps) {
+            writer.write(format!("code/{key}"), std::mem::take(&mut map.scripts).native_bytes()?.as_slice())?;
             writer.encode(&format!("map/{key}"), &map)?;
         }
         writer.encode("scripts", &std::mem::take(&mut data.map_scripts))?;
+        if let Some(bank) = data.global_scripts.as_mut() {
+            writer.write("global-code".into(), &std::mem::take(&mut bank.scripts).native_bytes()?)?;
+        }
+        writer.encode("global", &data.global_scripts.take())?;
+        writer.encode("animation", &std::mem::take(&mut data.battle_animations))?;
+        writer.encode("characters", &std::mem::take(&mut data.npcs))?;
+        writer.encode("tilesets", &std::mem::take(&mut data.tilesets))?;
+        writer.encode("story", &std::mem::take(&mut data.story_events))?;
         writer.encode("catalog", &data)?;
         for (key, bytes) in runtime.runtime_files.iter() {
             writer.write(format!("file/{key}"), bytes)?;
@@ -304,7 +314,19 @@ impl Installation {
         ciborium::from_reader(self.bytes(entry)?).with_context(|| format!("decode section {key}"))
     }
 
+    fn code(&self, name: &str) -> Result<crystal_assets::MapScripts> {
+        let entry = self.sections.get(name).with_context(|| format!("missing {name}"))?;
+        crystal_assets::MapScripts::from_native_bytes(self.bytes(entry)?)
+    }
+
     pub(super) fn runtime(self) -> Result<CrystalRuntime> {
+        let start = std::time::Instant::now();
+        let profile = std::env::var_os("GEOTHITE_INIT_TIMING").is_some();
+        let mark = |stage: &str| {
+            if profile {
+                eprintln!("native {stage} ready at {:.2} ms", start.elapsed().as_secs_f64() * 1000.);
+            }
+        };
         let (modpack, pack_identity) = self.decode("identity")?;
         let trainer_portraits = self.decode("portraits")?;
         let keys: Vec<_> = self
@@ -312,10 +334,35 @@ impl Installation {
             .keys()
             .filter(|k| k.starts_with("map/"))
             .collect();
-        let (catalog, scripts, audio, maps) = std::thread::scope(|scope| -> Result<_> {
-            let audio = scope.spawn(|| self.decode::<RuntimeAudioCatalog>("audio"));
-            let catalog = scope.spawn(|| self.decode::<GameDataSet>("catalog"));
-            let scripts = scope.spawn(|| self.decode("scripts"));
+        let (data, audio) = std::thread::scope(|scope| -> Result<_> {
+            let audio = scope.spawn(|| -> Result<_> {
+                let audio = self.decode::<RuntimeAudioCatalog>("audio")?;
+                let assets = installed_audio::restore(self.decode("audio-bindings")?, &audio)?;
+                mark("audio");
+                Ok((audio, assets))
+            });
+            let catalog = scope.spawn(|| -> Result<_> {
+                let data = self.decode::<GameDataSet>("catalog")?;
+                mark("catalog");
+                Ok(data)
+            });
+            let scripts = scope.spawn(|| -> Result<_> {
+                let scripts = self.decode("scripts")?;
+                mark("scripts");
+                Ok(scripts)
+            });
+            let global = scope.spawn(|| -> Result<_> {
+                let mut bank = self.decode::<Option<crystal_assets::GlobalScriptModule>>("global")?;
+                if let Some(bank) = &mut bank {
+                    bank.scripts = self.code("global-code")?;
+                }
+                mark("global");
+                Ok(bank)
+            });
+            let characters = scope.spawn(|| self.decode("characters"));
+            let animations = scope.spawn(|| self.decode("animation"));
+            let tilesets = scope.spawn(|| self.decode("tilesets"));
+            let story = scope.spawn(|| self.decode("story"));
             let workers = std::thread::available_parallelism()
                 .map_or(1, usize::from)
                 .min(8);
@@ -326,7 +373,12 @@ impl Installation {
                     scope.spawn(move || {
                         chunk
                             .iter()
-                            .map(|key| Ok((key[4..].to_owned(), store.decode(key)?)))
+                            .map(|key| {
+                                let name = &key[4..];
+                                let mut map: crystal_assets::MapModule = store.decode(key)?;
+                                map.scripts = store.code(&format!("code/{name}"))?;
+                                Ok((name.to_owned(), map))
+                            })
                             .collect::<Result<Vec<_>>>()
                     })
                 })
@@ -338,25 +390,26 @@ impl Installation {
                         .map_err(|_| anyhow::anyhow!("map worker failed"))??,
                 );
             }
-            Ok((
-                catalog
-                    .join()
-                    .map_err(|_| anyhow::anyhow!("catalog worker failed"))??,
-                scripts
-                    .join()
-                    .map_err(|_| anyhow::anyhow!("script worker failed"))??,
-                audio
-                    .join()
-                    .map_err(|_| anyhow::anyhow!("audio worker failed"))??,
-                maps,
-            ))
+            mark("maps");
+            fn finish<T>(job: std::thread::ScopedJoinHandle<'_, Result<T>>) -> Result<T> {
+                job.join().map_err(|_| anyhow::anyhow!("native catalog worker failed"))?
+            }
+            let mut data = finish(catalog)?;
+            data.maps = maps;
+            data.global_scripts = finish(global)?;
+            data.npcs = finish(characters)?;
+            data.battle_animations = finish(animations)?;
+            data.tilesets = finish(tilesets)?;
+            data.story_events = finish(story)?;
+            data.map_scripts = finish(scripts)?;
+            let (audio, assets) = finish(audio)?;
+            data.audio = assets;
+            mark("join");
+            Ok((data, audio))
         })?;
         drop(keys);
-        let mut data = catalog;
-        data.audio = installed_audio::restore(self.decode("audio-bindings")?, &audio)?;
-        data.maps = maps;
-        data.map_scripts = scripts;
         let map_catalog = CrystalRuntime::base_map_catalog_snapshot(&data);
+        mark("snapshots");
         Ok(CrystalRuntime {
             modpack,
             pack_identity,
