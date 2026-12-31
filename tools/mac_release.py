@@ -40,7 +40,7 @@ def check_source(commit):
 
 def prepare(opts, live, work):
     plan = release.release_plan(live)
-    job = release.job_inputs(plan, live, "macos")
+    job = dict(release.job_inputs(plan, live, "macos"), platform="macos")
     commit = job["source_commit"]
     check_source(commit)
     destination = release.OUTPUT / "macos"
