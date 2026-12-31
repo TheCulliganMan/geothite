@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import mac_layers
+import mac_pop
 import mac_release
 import native_release
 
@@ -45,6 +46,30 @@ class MacReleaseTests(unittest.TestCase):
             self.assertEqual(tag, split()[0])
             assets["game.wasm"] = "different"
             self.assertNotEqual(tag, split()[0])
+
+    def test_public_check_binds_range_and_feed_to_candidate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            downloads = root / "image/web/downloads"
+            (downloads / "updates").mkdir(parents=True)
+            (downloads / "updates/macos.signed").write_bytes(b"signed")
+            payload = b"x" * 65536
+            (downloads / mac_pop.PKG).write_bytes(payload)
+            link = b"downloads/Northstar-macOS.pkg?v=2026123101"
+            response = b"HTTP/2 206\r\nContent-Range: bytes 0-65535/65536\r\n\r\n" + payload
+            with patch.object(mac_pop.subprocess, "check_output", side_effect=[link, b"signed", response]):
+                mac_pop.public_check(root, "2026123101")
+            for answers in (
+                [link, b"stale"],
+                [link, b"signed", response[:-1] + b"y"],
+                [link, b"signed", response.replace(b"/65536", b"/65537")],
+            ):
+                with (
+                    patch.object(mac_pop.time, "sleep"),
+                    patch.object(mac_pop.subprocess, "check_output", side_effect=answers * 3),
+                    self.assertRaises(ValueError),
+                ):
+                    mac_pop.public_check(root, "2026123101")
 
     def test_dirty_source_or_changed_head_stops_release(self):
         for answers in (["other"], ["commit", " M crates/game.rs"]):
