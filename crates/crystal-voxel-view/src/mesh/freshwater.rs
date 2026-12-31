@@ -27,18 +27,6 @@ fn fishing_gear(name: &str) -> Option<&'static pieces::Piece> {
     }).as_ref()?.get(name)
 }
 
-/// The skiff moves with the mooring system. Keep its keel below the local
-/// water plane and its open seats clear of the pier.
-pub(crate) fn skiff() -> SurfaceMeshData {
-    let mut mesh = SurfaceMeshData::default();
-    if let Some(piece) = fishing_gear("Skiff") {
-        piece.append(&mut mesh, Vec3::ZERO, Vec3::ONE, Quat::IDENTITY, |_, _, color, _| {
-            (color, [0.; 2])
-        });
-    }
-    mesh
-}
-
 // Source square (35,15) carries the clamp. The float is in the same
 // (33,18) patch used by the classic drawing. Neither owns a movement cell.
 fn cast(

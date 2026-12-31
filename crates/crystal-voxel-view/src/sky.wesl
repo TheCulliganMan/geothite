@@ -12,6 +12,7 @@ struct SkyMaterial {
     cloud: vec4<f32>,
     sun: vec4<f32>,
     parameters: vec4<f32>,
+    skyline: vec4<f32>,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> sky: SkyMaterial;
 
@@ -343,6 +344,30 @@ fn sawtooth_ridges(dir: vec2<f32>, folds: vec3<f32>) -> vec3<f32> {
         0.059 + 0.099 * far + 0.052 * folds.x);
 }
 
+// One band of distant roofs, behind the near ridge. Integer block counts
+// and wrapped seeds keep the silhouette continuous across the azimuth seam.
+fn city_roofs(turn: f32, h: f32, edge: f32, air: vec3<f32>, base: vec3<f32>) -> vec3<f32> {
+    let weights = sky.skyline.xyz;
+    let amount = dot(weights, vec3<f32>(1.0));
+    if amount <= 0.0 || h > 0.137 { return base; }
+    let lane = turn * 132.0;
+    let lot = fract(lane);
+    let seed = floor(lane);
+    let size = hash(vec3<f32>(seed, 9.2, 1.8));
+    let side = abs(lot - 0.5);
+    let width = 0.26 + 0.23 * hash(vec3<f32>(seed, 2.4, 5.1));
+    let cluster = max(0.0, cos(turn * 18.849556 + 0.48));
+    let scale = dot(weights, vec3<f32>(0.096, 0.061, 0.038)) / amount;
+    let roof = 0.022 + scale * (0.18 + 0.82 * size) * (0.40 + 0.60 * cluster);
+    let crown = 0.010 * step(0.71, size) * (1.0 - smoothstep(0.12, 0.19, side));
+    let coverage = (1.0 - smoothstep(width - 0.05, width + 0.05, side))
+        * (1.0 - smoothstep(roof + crown - edge, roof + crown + edge, h));
+    let face = mix(vec3<f32>(0.38, 0.48, 0.57), vec3<f32>(0.59, 0.64, 0.68), size);
+    let shade = mix(0.79, 1.0, smoothstep(0.22, 0.29, lot));
+    let facade = air * face * shade;
+    return mix(base, facade, coverage * amount * 0.88);
+}
+
 fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     let highlands = sky.center.z;
     let relief = sky.center.w;
@@ -378,9 +403,12 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
         ridges *= 1.0 - open_lake;
     }
     let firs = pines * (1.0 - open_lake);
-    let nearline = ridges.x + firs * (0.33 + 0.67 * stand);
-    let midline = max(nearline + 0.001, ridges.y + firs * 0.27);
-    let farline = max(midline + 0.001, ridges.z + firs * highlands * 0.12);
+    let town = dot(sky.skyline, vec4<f32>(1.0));
+    let woods = dot(sky.skyline, vec4<f32>(0.22, 0.36, 0.64, 1.0));
+    let grove = woods * (0.010 + 0.021 * r1 + 0.008 * stand);
+    let nearline = ridges.x + grove + firs * (0.33 + 0.67 * stand + 1.6 * woods);
+    let midline = max(nearline + 0.001, ridges.y + firs * 0.27 + woods * (0.025 + 0.036 * r0));
+    let farline = max(midline + 0.001, ridges.z + firs * highlands * 0.12 + woods * (0.040 + 0.047 * r1));
 
     let facing = dot(dir, sky.sun.xz / max(length(sky.sun.xz), 0.001));
     let snow = sky.horizon.w;
@@ -419,6 +447,9 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     let spruce = mix(mist, close, smoothstep(-0.018, 0.046, valley));
     var hills_color = mix(distant, sky_color, smoothstep(farline - edge, farline + edge, height));
     hills_color = mix(middle, hills_color, smoothstep(midline - edge, midline + edge, height));
+    if town > 0.0 {
+        hills_color = city_roofs(turn, height, edge, air, hills_color);
+    }
     hills_color = mix(mix(close, spruce, inland), hills_color,
         smoothstep(nearline - edge, nearline + edge, height));
     // Across open Superior the last two bands dissolve into cool air.
