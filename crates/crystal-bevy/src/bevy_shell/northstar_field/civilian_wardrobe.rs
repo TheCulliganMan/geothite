@@ -84,6 +84,13 @@ fn explicit(id: &str, script: &str) -> Option<&'static Design> {
         "MnDuluth_MN_DULUTH_ISLAND_ARTIST" => "mn_local_painter_wardrobe_island_artist",
         "MN_DL_SKETCH" => "mn_local_painter_wardrobe_duluth_sketch",
         "MN_NEIGHBOR_MARAIS_ROCKS" => "mn_resident_lass_wardrobe_shore",
+        // The harbor master sends the player to a distinct lighthouse
+        // keeper. Both previously inherited the identical lantern carrier.
+        // Use the existing harbor-duty uniform/flag for the dock official,
+        // not the west day shift's gold or the night shift's other design.
+        "MnGrandMaraisHarborMaster" if id == "MNGRANDMARAIS_NPC1" => {
+            "mn_duty_harbor_a_wardrobe_deep"
+        }
         "MN_RC_NIGHT_NURSE" => return None,
         _ if id == "MNROCHESTERFOSSILLAB_NPC2" => "mn_local_geologist_wardrobe_deep",
         _ => return None,
@@ -154,6 +161,40 @@ mod tests {
             assert!(images.insert(design.walking_sheet(None)[0]), "{script}");
         }
         assert_eq!(select(base,"a","MnGrandMaraisPainter").unwrap().source, select(base,"b","MnGrandMaraisArtistHouseArtist").unwrap().source);
+    }
+
+    #[test]
+    fn grand_marais_harbor_master_is_not_the_lighthouse_keeper() {
+        use crystal_render_api::northstar_cast::NEIGHBOR_LOOKS;
+        // Match the actual neighbors::look bank, not the generic CAST/ICE lookup.
+        let keeper = NEIGHBOR_LOOKS.iter().find(|d| d.source == "mn_local_keeper" && !d.female).expect("authored keeper bank");
+        assert_eq!(keeper.semantic_source(), "mn_local_keeper");
+        let master = select(keeper, "MNGRANDMARAIS_NPC1", "MnGrandMaraisHarborMaster").unwrap();
+        assert_eq!(master.source, "mn_duty_harbor_a_wardrobe_deep");
+        assert_eq!(master.semantic_source(), "mn_duty_harbor_a");
+        assert_eq!(
+            select(keeper, "MNGRANDMARAIS_NPC1", "MnGrandMaraisHarborMasterFieldHM").unwrap().source,
+            master.source
+        );
+        assert!(select(keeper, "MNGRANDMARAISLIGHTHOUSE_NPC1", "MnGrandMaraisKeeper").is_none());
+        assert!(select(keeper, "other_actor", "MnGrandMaraisHarborMaster").is_none());
+        // These are wardrobe variants, resolved by the same inventory as select().
+        let west_day = all_designs().find(|d| d.source == "mn_duty_harbor_a_wardrobe_gold").expect("authored west day bank");
+        let west_night = all_designs().find(|d| d.source == "mn_duty_harbor_b_wardrobe_deep").expect("authored west night bank");
+        assert_eq!(west_day.semantic_source(), "mn_duty_harbor_a");
+        assert_eq!(west_night.semantic_source(), "mn_duty_harbor_b");
+        let frames = master.walking_sheet(None);
+        for (i, frame) in frames.iter().enumerate() {
+            let pixels = frame.as_chunks::<4>().0;
+            assert_eq!(pixels.len(), 16 * 16);
+            assert!(pixels[15 * 16..].iter().any(|p| p[3] == 255));
+            assert_ne!(*frame, keeper.walking_sheet(None)[i]);
+            assert_ne!(*frame, west_day.walking_sheet(None)[i]);
+            assert_ne!(*frame, west_night.walking_sheet(None)[i]);
+        }
+        for direction in 0..3 {
+            assert_ne!(frames[direction], frames[direction + 3]);
+        }
     }
 
     #[test]
