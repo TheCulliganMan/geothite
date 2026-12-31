@@ -4,6 +4,7 @@
 mod art;
 mod exhibition;
 mod league;
+mod mine;
 mod screen;
 mod session;
 
@@ -25,10 +26,46 @@ pub(super) fn available(state: &GameState) -> bool {
         && state.link_session.link_mode == 0
 }
 
+/// The parked field map may be anywhere in Minnesota when registering
+/// through Outings. Use the retained bout for both forms of battle scenery.
+pub(super) fn mine_scene(
+    shell: &BevyRuntimeShell,
+    snapshot: &crystal_runtime::RuntimeShellSnapshot,
+) -> Option<crystal_render_api::VisualSoudan> {
+    let crate::RuntimeBattleKind::Trainer { source_script, .. } = &snapshot.battle.as_ref()?.kind
+    else {
+        return None;
+    };
+    if source_script != crystal_core::northstar::frontier::MINE_SCRIPT {
+        return None;
+    }
+    let stop = shell.frontier.as_ref()?.opponent.as_ref()?.stop?;
+    Some(crystal_render_api::VisualSoudan {
+        level: stop.depth(),
+        station: stop.scenery,
+    })
+}
+
 pub(super) enum Entrance {
     Map,
     Medals,
     Exchange,
+    DryHouse,
+}
+
+/// The local registrar and exchange use the same desk as Outings. Before
+/// induction, let the native interaction deliver the visitor dialogue.
+pub(super) fn visit(shell: &mut BevyRuntimeShell, map: &str, script: &str) -> bool {
+    if map != crystal_assets::soudan::DRY_HOUSE || !available(shell.shell.session().state()) {
+        return false;
+    }
+    let entrance = match script {
+        crystal_assets::soudan::REGISTRAR => Entrance::DryHouse,
+        crystal_assets::soudan::EXCHANGE => Entrance::Exchange,
+        _ => return false,
+    };
+    open(shell, entrance);
+    true
 }
 
 pub(super) fn open(shell: &mut BevyRuntimeShell, entrance: Entrance) {
@@ -51,11 +88,17 @@ pub(super) fn press(shell: &mut BevyRuntimeShell, button: GameButton) -> Result<
         return Ok(());
     }
     let ui = shell.frontier.as_mut().context("Frontier closed")?;
+    let previous = ui.page;
     let action = ui.press(
         shell.runtime.data(),
         shell.shell.session_mut().state_mut(),
         button,
     );
+    let descending = ui.page == session::Page::Shaft
+        && matches!(previous, session::Page::Draft | session::Page::Result);
+    if previous != ui.page {
+        ui.cage_departure = descending.then_some(shell.lcd_animation_frame);
+    }
     ui.cache(&shell.asset_root);
     mark_runtime_snapshot_dirty(shell);
     match action {
@@ -65,6 +108,7 @@ pub(super) fn press(shell: &mut BevyRuntimeShell, button: GameButton) -> Result<
         }
         Action::Launch => exhibition::launch(shell),
         Action::Buy => sound(shell, "SFX_GET_COIN_FROM_SLOTS"),
+        Action::Move | Action::Confirm if descending => sound(shell, "SFX_ELEVATOR_END"),
         Action::Confirm => sound(shell, "SFX_POKEBALLS_PLACED_ON_TABLE"),
         Action::Move => sound(shell, "SFX_SWITCH_POCKETS"),
         Action::Blocked => sound(shell, "SFX_STOP_SLOT"),
@@ -92,8 +136,24 @@ pub(super) fn lines(shell: &BevyRuntimeShell) -> Option<(&'static str, String)> 
     }
     let ui = shell.frontier.as_ref()?;
     let record = &shell.shell.session().state().northstar.frontier;
+    let title = if ui.venue == crystal_core::northstar::frontier::Venue::Mine
+        && matches!(
+            ui.page,
+            session::Page::Guide
+                | session::Page::ShiftBook
+                | session::Page::Draft
+                | session::Page::Shaft
+                | session::Page::Lineup
+                | session::Page::Scout
+                | session::Page::Result
+        )
+    {
+        league::site(ui.venue).name
+    } else {
+        "BATTLE FRONTIER"
+    };
     Some((
-        "BATTLE FRONTIER",
+        title,
         screen::draw(ui, record, 0, false).labels.join("\n"),
     ))
 }

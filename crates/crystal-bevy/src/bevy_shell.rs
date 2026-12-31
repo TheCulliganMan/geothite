@@ -89,6 +89,8 @@ mod battle_anim_graphics;
 #[cfg(feature = "dev-tools")]
 mod dev_tools;
 mod elevator_menu;
+#[cfg(feature = "voxel-view")]
+mod field_ambience;
 mod field_fly;
 mod field_life;
 mod field_pickups;
@@ -7228,6 +7230,8 @@ pub fn run_bevy_shell(
             .after(crystal_render_api::WorldRenderSet::RenderSync)
             .after(minnesota_grass_priority::draw),
     );
+    #[cfg(all(feature = "voxel-view", not(test)))]
+    field_ambience::install(&mut app);
     #[cfg(all(
         feature = "location-tester",
         feature = "voxel-view",

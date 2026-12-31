@@ -121,14 +121,14 @@ impl Sprite {
         }
     }
 
-    fn girder(&mut self, (x, y): (i32, i32), (u, v): (i32, i32), ink: Ink) {
+    pub(super) fn girder(&mut self, (x, y): (i32, i32), (u, v): (i32, i32), ink: Ink) {
         let n = (u - x).abs().max((v - y).abs()).max(1);
         for i in 0..=n {
             self.dot((x * (n - i) + u * i + n / 2) / n, (y * (n - i) + v * i + n / 2) / n, ink);
         }
     }
 
-    fn brace(&mut self, (x, y): (i32, i32), (u, v): (i32, i32), metal: Ramp) {
+    pub(super) fn brace(&mut self, (x, y): (i32, i32), (u, v): (i32, i32), metal: Ramp) {
         let (dx, dy) = if (v - y).abs() > (u - x).abs() { (1, 0) } else { (0, 1) };
         for (i, ink) in [LINE, metal[4], metal[2], LINE].into_iter().enumerate() {
             let shift = i as i32 - 1;

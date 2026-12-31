@@ -36,6 +36,7 @@ pub(super) enum Setting {
     Hall(String),
     Porch,
     Cavern(cave_pixels::Style),
+    Soudan(crystal_render_api::VisualSoudan),
     Tunnel,
 }
 
@@ -45,6 +46,10 @@ impl Setting {
         let mut shower = false;
         match self {
             Self::Porch => baptism::paint(scene, doubles),
+            Self::Soudan(station) => {
+                super::soudan::paint(scene, *station);
+                atmosphere::underground(scene, false);
+            }
             Self::Cavern(style) => {
                 geology::draw(scene, *style, doubles);
                 atmosphere::underground(scene, geology::pool(*style));

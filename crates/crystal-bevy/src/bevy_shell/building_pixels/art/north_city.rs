@@ -22,6 +22,8 @@ impl Sprite {
             self.shorecraft(false);
         } else if self.is_site("MN_WCN_ELY_PORTAGE_WORKSHOP") {
             self.shorecraft(true);
+        } else if self.is_site("MN_SOUDAN_DRY_HOUSE") {
+            self.soudan();
         } else {
             return false;
         }
@@ -29,7 +31,7 @@ impl Sprite {
         self.glazed_portal(false);
         true
     }
-    fn north_wall(&mut self, top: i32, material: Ramp, brick: bool) {
+    pub(super) fn north_wall(&mut self, top: i32, material: Ramp, brick: bool) {
         let (w, h) = (self.w, self.h);
         self.wall = material;
         self.depth = WALL;
@@ -54,7 +56,7 @@ impl Sprite {
         self.rect(w - 6, top, 3, h - top - 5, material[1]);
         self.fixtures.eave = Some(top + 2);
     }
-    fn north_pane(&mut self, x: i32, y: i32, w: i32, h: i32, teal: bool) {
+    pub(super) fn north_pane(&mut self, x: i32, y: i32, w: i32, h: i32, teal: bool) {
         if w < 8 || h < 8 {
             return;
         }
@@ -89,7 +91,7 @@ impl Sprite {
         }
         self.courses(x - 1, y + h - 2, w + 2, &[LINE, STONE[4], STONE[2]]);
     }
-    fn north_sign(&mut self, x: i32, y: i32, txt: &str, trim: Ramp) {
+    pub(super) fn north_sign(&mut self, x: i32, y: i32, txt: &str, trim: Ramp) {
         fn glyph(c: u8) -> [u8; 5] {
             match c {
                 b'A' => [2, 5, 7, 5, 5],
@@ -118,6 +120,7 @@ impl Sprite {
                 b'X' => [5, 5, 2, 5, 5],
                 b'Y' => [5, 5, 2, 2, 2],
                 b'Z' => [7, 1, 2, 4, 7],
+                b'8' => [7, 5, 7, 5, 7],
                 b'-' => [0, 0, 7, 0, 0],
                 _ => [0; 5],
             }

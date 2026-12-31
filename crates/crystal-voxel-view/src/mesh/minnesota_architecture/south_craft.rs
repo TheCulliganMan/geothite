@@ -253,7 +253,13 @@ fn glyph(c: u8) -> [u8; 5] {
         _ => [0; 5],
     }
 }
-pub(super) fn wordmark(h: &mut Structure<'_>, [l, r]: [f32; 2], y: f32, name: &str, color: Paint) {
+pub(in crate::mesh::minnesota_architecture) fn wordmark(
+    h: &mut Structure<'_>,
+    [l, r]: [f32; 2],
+    y: f32,
+    name: &str,
+    color: Paint,
+) {
     let unit = ((r - l - 0.32) / (name.len() * 4 - 1) as f32).min(0.145);
     let width = (name.len() * 4 - 1) as f32 * unit;
     let mid = (l + r) * 0.5;

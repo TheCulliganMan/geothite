@@ -242,8 +242,14 @@ pub(super) fn notes(
                 ];
             }
             let note = record.tour.as_ref().map_or_else(
-                || "SIX COURSES IN ELY".into(),
-                |t| format!("RESUME ROUND {}/{}", t.wins + 1, t.venue.rounds()),
+                || "ELY AND SOUDAN MINE".into(),
+                |t| {
+                    if t.venue == crystal_core::northstar::frontier::Venue::Mine {
+                        format!("SOUDAN   BOUT {}/7", t.wins + 1)
+                    } else {
+                        format!("RESUME ROUND {}/{}", t.wins + 1, t.venue.rounds())
+                    }
+                },
             );
             [
                 note,

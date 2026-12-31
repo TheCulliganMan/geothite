@@ -133,40 +133,40 @@ impl Canvas<'_> {
     }
 
     fn mine(&mut self) {
-        for (x, y, w) in [(10, 19, 8), (21, 15, 12), (33, 20, 8)] {
-            for i in 0..w {
-                self.bar(x - i, y - w + i * 2, 2 * i + 1, 3, DENIM);
-                self.bar(x - i, y - w + i * 2, i + 1, 2, STEEL);
-                if i < 3 {
-                    self.bar(x - i, y - w + i * 2, i + 1, 2, ICE);
-                }
-            }
+        // The two wheels carry the ropes of the paired cages on No. 8.
+        for i in 0..19 {
+            self.bar(14 - i / 3, 7 + i, 3, 1, INK);
+            self.dot(15 - i / 3, 7 + i, BRASS);
+            self.bar(24 + i / 2, 7 + i, 3, 1, INK);
+            self.dot(25 + i / 2, 7 + i, TILE);
+            self.dot(14 + i % 9, 7 + i, WOOD);
+            self.dot(22 - i % 9, 7 + i, WOOD);
         }
-        self.bar(2, 23, 40, 6, DENIM);
-        self.oval(22, 21, 10, 9, INK);
-        self.bar(12, 19, 21, 10, INK);
-        for x in [11, 30] {
-            self.bar(x, 12, 4, 17, WOOD);
-            self.bar(x, 12, 2, 17, BRASS);
-            self.bar(x, 22, 4, 2, STEEL);
+        for x in [14, 22] {
+            self.bar(x, 5, 2, 20, TILE);
+            self.bar(x + 1, 5, 1, 20, CORAL);
+            self.oval(x + 1, 5, 5, 5, INK);
+            self.oval(x + 1, 5, 4, 4, BRASS);
+            self.oval(x + 1, 5, 3, 3, DEEP);
+            self.bar(x - 2, 5, 7, 1, STEEL);
+            self.bar(x + 1, 2, 1, 7, STEEL);
+            self.dot(x + 1, 5, LAMP);
         }
-        self.bar(9, 11, 27, 4, WOOD);
-        self.bar(9, 11, 27, 2, BRASS);
-        self.bar(21, 14, 2, 2, STEEL);
-        self.oval(22, 18, 3, 3, BRASS);
-        self.oval(22, 18, 2, 2, GOLD);
-        self.dot(22, 17, CREAM);
-        for i in 0..6 {
-            self.bar(19 - i, 23 + i, 2, 1, ICE);
-            self.bar(24 + i, 23 + i, 2, 1, STEEL);
+        self.bar(10, 9, 18, 2, WOOD);
+        self.bar(10, 9, 18, 1, CORAL);
+        self.bar(6, 19, 33, 10, INK);
+        self.bar(7, 20, 31, 8, WOOD);
+        self.bar(5, 17, 35, 3, INK);
+        self.bar(6, 17, 33, 1, ICE);
+        self.window(9, 21);
+        self.window(28, 21);
+        self.bar(15, 19, 10, 10, INK);
+        self.bar(16, 20, 8, 8, DENIM);
+        for x in [17, 19, 21, 23] {
+            self.bar(x, 20, 1, 8, STEEL);
         }
-        self.bar(4, 22, 8, 4, PINE);
-        self.bar(3, 21, 10, 1, ICE);
-        self.bar(5, 25, 2, 2, INK);
-        self.bar(9, 25, 2, 2, INK);
-        self.dot(8, 20, GOLD);
-        self.bar(35, 22, 3, 6, CORAL);
-        self.bar(35, 22, 3, 2, LAMP);
+        self.bar(18, 18, 4, 2, if self.phase % 8 == 0 { CREAM } else { GOLD });
+        self.bar(14, 28, 12, 1, ICE);
     }
 
     fn lab(&mut self) {
@@ -305,6 +305,88 @@ impl Canvas<'_> {
         for x in [6, 34] {
             self.bar(x, 18, 3, 8, CORAL);
         }
+    }
+}
+
+/// Schematic shaft section. Spacing denotes the seven scheduled stops,
+/// while the labels alongside give actual level numbers.
+pub(super) fn shaft(
+    lcd: &mut Screen,
+    stop: super::mine::Stop,
+    frame: u64,
+    departed: Option<u64>,
+) {
+    if lcd.pixels.is_empty() {
+        return;
+    }
+    let mut c = Canvas { lcd, x: 1, y: 14, phase: (frame / 8 % 120) as i32 };
+    c.bar(0, 0, 52, 94, PINE);
+    c.bar(0, 0, 52, 17, DENIM);
+    c.oval(11, 9, 6, 6, BRASS);
+    c.bar(0, 10, 52, 7, TILE);
+    for x in [2, 7, 15, 19, 41, 48] {
+        c.tree(x, 17, 7 + x % 6);
+    }
+    for i in 0..13 {
+        c.bar(26 - i / 2, 4 + i, 2, 1, INK);
+        c.bar(33 + i / 2, 4 + i, 2, 1, INK);
+        c.dot(27 + i % 6, 4 + i, CREAM);
+        c.dot(32 - i % 6, 4 + i, WOOD);
+    }
+    for x in [27, 33] {
+        c.oval(x, 4, 3, 3, INK);
+        c.oval(x, 4, 2, 2, STEEL);
+        c.dot(x, 4, LAMP);
+        c.bar(x, 7, 1, 11, INK);
+    }
+    c.bar(23, 7, 15, 1, ICE);
+    c.bar(0, 17, 52, 2, SPRUCE);
+    for x in 0i32..52 {
+        // Folded bands of iron through greenstone on the drift wall.
+        for vein in [22, 37, 57, 80] {
+            let y = vein + ((x + vein) % 24 - 12).abs() / 2;
+            c.bar(x, y, 1, 4, WOOD);
+            c.dot(x, y, BRASS);
+            c.dot(x, y + 5, SPRUCE);
+        }
+    }
+    c.bar(0, 20, 15, 74, DEEP);
+    c.bar(23, 18, 15, 76, INK);
+    for x in [24, 36] {
+        c.bar(x, 18, 1, 76, STEEL);
+    }
+    // A short ease out, with no input fence. Skipping an animation frame
+    // skips its travel too. A still or reduced-motion frame shows arrival.
+    let target = 26 + stop.index as i32 * 10;
+    let remaining = departed
+        .filter(|_| frame != 0)
+        .map_or(0, |at| 22 - frame.saturating_sub(at).min(22) as i32);
+    let cage = target - 10 * remaining * remaining / (22 * 22);
+    c.bar(30, 17, 1, cage - 17, ICE);
+    for i in 0..stop.depths.len() {
+        let y = 26 + i as i32 * 10;
+        let lamp = match i.cmp(&stop.index) {
+            std::cmp::Ordering::Less => MINT,
+            std::cmp::Ordering::Equal => GOLD,
+            std::cmp::Ordering::Greater => STEEL,
+        };
+        c.bar(15, y - 2, 8, 6, INK);
+        c.bar(37, y - 2, 15, 6, INK);
+        c.bar(38, y + 3, 14, 1, STEEL);
+        c.bar(16, y + 3, 7, 1, lamp);
+        c.oval(19, y, 1, 1, lamp);
+        if i == stop.index {
+            c.star(44, y, GOLD);
+        }
+    }
+    c.bar(25, cage - 4, 11, 9, GOLD);
+    c.bar(26, cage - 3, 9, 7, WOOD);
+    for x in [27, 30, 33] {
+        c.bar(x, cage - 3, 1, 7, LAMP);
+    }
+    let arrow = 12 + c.phase % 4;
+    for i in 0..4 {
+        c.bar(42 + i, arrow + i, 7 - 2 * i, 1, CREAM);
     }
 }
 

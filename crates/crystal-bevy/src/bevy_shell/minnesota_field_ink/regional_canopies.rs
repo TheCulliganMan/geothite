@@ -104,7 +104,7 @@ fn ely_native(name: &str, bank: &str, tiles: &[BattleTransitionTile]) -> bool {
     if bank != "mn_ely_snow" {
         return true;
     }
-    name == "MnEly"
+    matches!(name, "MnEly" | "MnSoudan")
         && [0x60, 0x61, 0x64, 0x65, 0x62, 0x63]
             .into_iter()
             .zip(BEMIDJI_SOURCE)
@@ -117,7 +117,7 @@ fn ely_native(name: &str, bank: &str, tiles: &[BattleTransitionTile]) -> bool {
 fn stand_for(name: &str, env: &str) -> Stand {
     if matches!(
         name,
-        "MnBemidji" | "MnBemidjiNorthwoods" | "MnEly" | "MnRainyRiverIcefields"
+        "MnBemidji" | "MnBemidjiNorthwoods" | "MnEly" | "MnSoudan" | "MnRainyRiverIcefields"
     ) {
         Stand::Boreal
     } else {

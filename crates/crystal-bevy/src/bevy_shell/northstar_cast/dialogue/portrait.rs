@@ -210,7 +210,7 @@ fn setting(p: &mut Panel, snapshot: &RuntimeShellSnapshot) {
     let map = snapshot.overworld.map_name.as_str();
     if map.ends_with("Gym") {
         // Look back into the same court the player sees in battle.
-        let (hall, _) = minnesota_battle_backdrop::render(snapshot);
+        let (hall, _) = minnesota_battle_backdrop::render(snapshot, None);
         for row in 0..56 {
             let start = (160 * row + 52) * 4;
             let dest = (62 * (row + 3) + 3) * 4;

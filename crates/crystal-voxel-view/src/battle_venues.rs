@@ -15,6 +15,8 @@ use crate::model_storage::{Source, geometry, include_model};
 
 #[path = "battle_venues/ice.rs"]
 pub(super) mod ice;
+#[path = "battle_venues/soudan.rs"]
+pub(super) mod soudan;
 
 pub(super) fn modeled(environment: VisualBattleEnvironment) -> bool {
     matches!(environment, VisualBattleEnvironment::Interior | VisualBattleEnvironment::Cave)

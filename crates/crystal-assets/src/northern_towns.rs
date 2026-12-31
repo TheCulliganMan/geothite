@@ -278,7 +278,10 @@ pub(crate) fn install_room(
     let script_label = format!("{name}_MapScripts");
     let event_label = format!("{name}_MapEvents");
     let block_label = format!("{name}_Blocks");
-    let mut attrs = data.maps["MnInternationalFallsPokecenter1F"]
+    let mut attrs = data
+        .maps
+        .get("MnInternationalFallsPokecenter1F")
+        .context("missing northern interior template")?
         .attributes
         .clone();
     attrs

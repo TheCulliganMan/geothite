@@ -5133,17 +5133,20 @@ fn validate_saved_battle_references(data: &GameDataSet, state: &GameState) -> Re
                 },
             )
             .map_err(|error| anyhow::anyhow!("{error}"))?;
-            data.validate_saved_trainer_battle_origin_references(
-                trainer,
-                battle_type,
-                trainer_class,
-                event_flag,
-                seen_text,
-                win_text,
-                loss_text,
-                callback,
-                source_script,
-            )?;
+            let exhibition = crystal_core::northstar::frontier::is_exhibition(source_script);
+            if !exhibition {
+                data.validate_saved_trainer_battle_origin_references(
+                    trainer,
+                    battle_type,
+                    trainer_class,
+                    event_flag,
+                    seen_text,
+                    win_text,
+                    loss_text,
+                    callback,
+                    source_script,
+                )?;
+            }
             data.validate_saved_audio_reference(
                 "battle.trainer.encounter_music",
                 encounter_music,
@@ -5154,6 +5157,33 @@ fn validate_saved_battle_references(data: &GameDataSet, state: &GameState) -> Re
                 "battle.trainer.enemy_party",
                 enemy_party,
             )?;
+            if exhibition {
+                // The desk supplies the team and the match origin. The
+                // host's field script and story party belong to another fight.
+                use crystal_core::northstar::frontier::{MINE_SCRIPT, Venue};
+                let tour = state.northstar.frontier.tour.as_ref()
+                    .context("Frontier exhibition requires a registration")?;
+                let mine = tour.venue == Venue::Mine;
+                let size = match tour.venue {
+                    Venue::Arena | Venue::Grandstand => 4,
+                    _ => 3,
+                };
+                anyhow::ensure!(
+                    battle_type == "BATTLETYPE_BATTLE_TOWER"
+                        && state.link_session.link_mode == 0
+                        && (source_script == MINE_SCRIPT) == mine
+                        && trainer_id.starts_with("MN_")
+                        && [event_flag, seen_text, win_text, loss_text, callback]
+                            .iter().all(|s| s.is_empty())
+                        && enemy_party.len() == size
+                        && enemy_party.iter().all(|mon| {
+                            !mon.is_egg && (!mine || mon.level == 50)
+                                && data.minnesota_dex_members().any(|id| id == mon.species.id)
+                        }),
+                    "invalid Frontier exhibition roster or origin"
+                );
+                return Ok(());
+            }
             data.validate_saved_trainer_enemy_party_for_player(
                 trainer,
                 enemy_party,

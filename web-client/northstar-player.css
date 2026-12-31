@@ -34,6 +34,26 @@ body::before {
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 52%, transparent), transparent) bottom / 100% 1px no-repeat;
 }
 .brand { filter: drop-shadow(0 0 16px #6cffd424); }
+/* The pinned shell handles safe areas around the entire controller. */
+html.pinned { --bar-height: 0px; }
+html.pinned body::before,
+html.pinned body > :is(.wordmark, #field-guide, #view-navigation, #quick-actions, #mute),
+html.pinned #game-loading-assets,
+html.pinned.touch-capable #player-options > summary { display: none; }
+/* Keep Settings reachable if the player has turned off the touch deck. */
+html.pinned:not(.touch-capable) #player-options { bottom: 10px; top: auto; }
+html.pinned #controls > #mute { position: static; justify-content: flex-start; }
+html.pinned #controls > #mute::after {
+  content: attr(aria-label);
+  margin: 0;
+  width: auto;
+  height: auto;
+  background: none;
+}
+html.pinned #dpad .dpad-center {
+  border-radius: 0;
+  font-size: calc(.52 * var(--key));
+}
 .wordmark {
   color: var(--ink);
   gap: 13px;

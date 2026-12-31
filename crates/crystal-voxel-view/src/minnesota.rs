@@ -108,6 +108,7 @@ pub(crate) fn outdoors(map: &str) -> bool {
                 | "MnMankato"
                 | "MnDuluth"
                 | "MnEly"
+                | "MnSoudan"
                 | "MnGrandMarais"
                 | "MnGrandRapids"
                 | "MnInternationalFalls"
@@ -148,6 +149,7 @@ pub(crate) fn snowy(map: &str) -> bool {
     matches!(
         map,
         "MnEly"
+            | "MnSoudan"
             | "MnElyShorePass"
             | "MnInternationalFalls"
             | "MnRainyRiverIcefields"

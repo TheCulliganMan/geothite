@@ -244,6 +244,7 @@ impl CrystalRuntime {
             data.materialize_detroit_shorecraft_drill()?;
             // The western trails and their existing reward flags are installed first.
             data.materialize_arrowhead_trails()?;
+            data.materialize_soudan()?;
             data.materialize_workshops()?;
             data.materialize_route_berries()?;
             data.materialize_woodland_hollows()?;
@@ -4708,12 +4709,6 @@ impl CrystalRuntime {
     }
 
     pub fn save_game(&self, path: impl AsRef<Path>, state: GameState) -> Result<()> {
-        anyhow::ensure!(
-            !matches!(&state.battle, crystal_core::state::BattleMemory::Trainer {
-                source_script, ..
-            } if source_script == crystal_core::northstar::frontier::MATCH_SCRIPT),
-            "Save between Frontier matches to keep your registered team and field party separate"
-        );
         self.validate_save_state_for_runtime_pack(&state)?;
         write_save_game_for_modpack(path, state, &self.modpack, &self.pack_identity.content_hash)
             .context("write Crystal runtime save")
@@ -5169,6 +5164,18 @@ impl CrystalRuntime {
 
     /// Validate a candidate save against this runtime before a host imports it.
     pub fn validate_save_state_for_runtime_pack(&self, state: &GameState) -> Result<()> {
+        anyhow::ensure!(
+            !matches!(&state.battle, crystal_core::state::BattleMemory::Trainer {
+                source_script, ..
+            } if crystal_core::northstar::frontier::is_exhibition(source_script)),
+            "Save between Frontier matches to keep your registered team and field party separate"
+        );
+        self.validate_session_state(state)
+    }
+
+    // Live snapshots can contain an exhibition. Its parked field party is
+    // owned by the registration desk and cannot be reconstructed from a save.
+    fn validate_session_state(&self, state: &GameState) -> Result<()> {
         self.data.validate_save_currency(state)?;
         validate_save_references_for_runtime_pack(state, &self.data)
             .context("validate Crystal runtime save references against compiled pack")

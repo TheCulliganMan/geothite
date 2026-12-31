@@ -7,6 +7,8 @@ use crystal_assets::GameDataSet;
 use super::minnesota_town_map;
 use crate::core::models::display_metadata::{PokegearLandmark, PokegearLandmarksPayload};
 
+const SOUDAN: &str = "SOUDAN BATTLE MINE";
+
 const TOWN_MAPS: [&str; minnesota_town_map::TOWNS.len()] = [
     "MnWinona",
     "MnRochester",
@@ -55,6 +57,8 @@ pub(super) fn branch_name(map: &str) -> Option<&'static str> {
         "MnDevilsKettle" => "DEVIL'S KETTLE",
         "MnStillrootGrove" => "STILLROOT GROVE",
         "MnElyShorePass" => "ELY SHORE PASS",
+        "MnSoudan" => SOUDAN,
+        "MnSoudanDryHouse" => "SOUDAN DRY HOUSE",
         "MnFieldMargin" => "PRAIRIE FIELD MARGIN",
         "MnFormerShores" => "FORMER SHORES",
         "MnLayeredFen" => "BEMIDJI LAYERED FEN",
@@ -102,6 +106,12 @@ pub(super) struct Stop {
     pub(super) fair: Option<FairGates>,
     /// Route 14 crosses the installed gatehouse at its Lake Itasca end.
     pub(super) itasca_gate: bool,
+}
+
+impl Stop {
+    pub(super) fn is_soudan(&self) -> bool {
+        self.route.is_none() && self.landmark.name == SOUDAN
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -260,6 +270,24 @@ pub(super) fn stops(catalog: &PokegearLandmarksPayload) -> Vec<Stop> {
             );
         }
         town(b, &mut stops, &mut seen);
+        // Preserve Ely's caught-location ID. This extra cursor is only a
+        // walking destination, immediately after Ely in the places filter.
+        if TOWN_MAPS[b] == "MnEly"
+            && let Some(&index) = catalog
+                .map_to_landmark
+                .get(crystal_assets::soudan::MINE)
+                .and_then(|id| catalog_indices.get(id.as_str()))
+        {
+            add(
+                &mut stops,
+                &mut seen,
+                catalog.landmarks.len() + CONNECTIONS.len() + 1,
+                &catalog.landmarks[index],
+                SOUDAN,
+                minnesota_town_map::SOUDAN,
+                None,
+            );
+        }
         // The grounds, St Paul and Route 4 share a caught location. Keep
         // that metadata intact and allocate a separate walking cursor.
         if TOWN_MAPS[b] == "MnStPaul"
@@ -309,6 +337,11 @@ pub(super) fn stops(catalog: &PokegearLandmarksPayload) -> Vec<Stop> {
 }
 
 pub(super) fn player_cursor(stops: &[Stop], map: &str, constant: &str) -> Option<usize> {
+    if matches!(map, crystal_assets::soudan::MINE | crystal_assets::soudan::DRY_HOUSE)
+        && let Some(mine) = stops.iter().find(|s| s.is_soudan())
+    {
+        return Some(mine.cursor);
+    }
     if matches!(
         map,
         "MnStateFairgrounds" | "MnFairGrandstand" | "MnFairBarn" | "MnFairDairy"

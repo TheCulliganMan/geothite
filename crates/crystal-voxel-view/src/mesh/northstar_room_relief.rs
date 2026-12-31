@@ -214,6 +214,7 @@ mod foundry_museum;
 mod civic_museum;
 #[path = "northstar_room_relief/fossil_lab.rs"]
 mod fossil_lab;
+mod soudan;
 pub(crate) use presentation::backdrop_color;
 
 #[derive(Deserialize)]
@@ -310,6 +311,7 @@ fn plans() -> &'static [Plan] {
         all.push(serde_json::from_str(include_str!("northstar_room_relief/stpaul_freight.json")).expect("exact St Paul Freight Office source"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/bookbinder.json")).expect("exact Minneapolis Bookbinder source"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/duluth_pottery.json")).expect("exact Duluth Pottery House source"));
+        all.push(soudan::plan());
         all
     })
 }
@@ -333,7 +335,7 @@ pub(crate) fn local_fixture(
             map,
             "MnGrandMaraisFieldStation" | "MnBrainerdRangerStation"
                 | "MnMinneapolisArrivalInfo" | "MnDuluthCargoOffice"
-                | "MnStPaulFreightOffice" | "MnRochesterFossilLab"
+                | "MnStPaulFreightOffice" | "MnRochesterFossilLab" | "MnSoudanDryHouse"
         )
     {
         return false;
@@ -979,7 +981,7 @@ pub(super) fn append(
     for &plot in plots {
         let p = &plans()[plot.plan];
         let mut f = finish(&p.style);
-        let northern_public = p.map.starts_with("MnWcn");
+        let northern_public = p.map.starts_with("MnWcn") || p.map == "MnSoudanDryHouse";
         if northern_public {
             f.cap = match p.map.as_str() {
                 "MnWcnMoorheadGrainExchange" => [0.35, 0.16, 0.12],
@@ -1026,7 +1028,8 @@ pub(super) fn append(
         floor_material::furnishing_base(&mut k, 1, 1);
         let first_s = k.mesh.solid.positions.len();
         let first_t = k.mesh.textured.positions.len();
-        let authenticated_wall = gate_exhibits::base(&mut k, p)
+        let authenticated_wall = soudan::fixture(&mut k, p)
+            || gate_exhibits::base(&mut k, p)
             || city_fixtures::wall(&mut k, plot.role);
         if authenticated_wall {
             // The exact W/A/D rear timber course owns its real household decor.

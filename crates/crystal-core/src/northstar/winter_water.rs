@@ -17,7 +17,8 @@ pub fn superior_descent(map: &str) -> bool {
 pub fn seasonal_water_map(map: &str) -> bool {
     matches!(map, "MnMilleLacs" | "MnLeechLake" | "MnLakeItasca" | "MnDetroitLakes"
         | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen"
-        | "MnBrainerd" | "MnGrandRapids" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly" | "MnMinneapolis"
+        | "MnBrainerd" | "MnGrandRapids" | "MnBemidji" | "MnMankato" | "MnRochester"
+        | "MnEly" | "MnSoudan" | "MnMinneapolis"
         | "MnFormerShores" | "MnTallTaleTrail" | "MnR04C00R00"
         | "MnR11C00R01" | "MnR11C00R02"
         | "MnR01C00R00" | "MnR03C00R01" | "MnR05C00R00" | "MnR05C00R01"
@@ -404,7 +405,11 @@ pub fn effective_permission(map: &str, phase: Phase, tile: TilePosition,
     if phase == Phase::Open {
         return if matches!(raw, permissions::WATER | permissions::WATER_21) { raw } else { permissions::WATER };
     }
-    if map=="MnR03C00R01" && r3_ornamental_pond(tile) { return permissions::WALL; }
+    // The Soudan view of Lake Vermilion sits behind a continuous
+    // breakwater. Ice follows Ely's calendar but never opens a shortcut.
+    if map == "MnSoudan" || (map == "MnR03C00R01" && r3_ornamental_pond(tile)) {
+        return permissions::WALL;
+    }
     if ice_shack_origin(map,tile).is_some() { return permissions::WALL; }
     // The lower sculpture pond is ornamental and enclosed. The actual
     // Rose Walk runtime overlay adds the upper pond's public piers; that

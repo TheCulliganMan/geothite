@@ -1,4 +1,4 @@
-//! Eight purpose-built public and domestic rooms in the northern towns.
+//! Purpose-built public and domestic rooms in the northern towns.
 //! One drawing is authoritative for the movement mask and 16px illustration.
 use std::sync::LazyLock;
 
@@ -78,12 +78,20 @@ pub(crate) static SOUTH_ROOMS: LazyLock<Vec<DistrictRoom>> = LazyLock::new(|| {
     ))
     .expect("southern district rooms")
 });
+pub(crate) static SOUDAN: LazyLock<DistrictRoom> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../../../planning/minnesota/towns/soudan-dry-house.json"
+    ))
+    .expect("Soudan Dry House floor plan")
+});
+
 pub(super) fn plan(name: &str) -> Option<&'static DistrictRoom> {
     ROOMS
         .iter()
         .chain(MED_ROOMS.iter())
         .chain(CITY_NORTH_ROOMS.iter())
         .chain(SOUTH_ROOMS.iter())
+        .chain(std::iter::once(&*SOUDAN))
         .find(|room| room.name == name)
 }
 

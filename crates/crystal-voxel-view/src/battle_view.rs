@@ -209,6 +209,7 @@ impl Plugin for BattleViewPlugin {
                     trainers::sync,
                     skinning::sync,
                     sync_native_crop_guard,
+                    venues::soudan::sync_plate,
                     sync_battle_source_registration,
                     aura::sync,
                     sync_grass_visibility,
@@ -484,6 +485,7 @@ enum GroundCover {
     Normal,
     Snow,
     RiverBank,
+    Soudan(crystal_render_api::VisualSoudan),
     Glacier(crate::mesh::glacier::Glacier),
 }
 
@@ -502,7 +504,9 @@ impl BattleArena {
         weather: Option<&crystal_render_api::VisualOutdoorWeather>,
     ) -> Self {
         let snow_ground = weather.and_then(|w| w.snow_ground);
-        let cover = if frame.environment == VisualBattleEnvironment::Ice
+        let cover = if let Some(station) = frame.soudan {
+            GroundCover::Soudan(station)
+        } else if frame.environment == VisualBattleEnvironment::Ice
             && let Some(chamber) = crate::mesh::glacier::chamber(&frame.map_id)
         {
             GroundCover::Glacier(chamber)
@@ -2511,6 +2515,21 @@ fn sync_battle_scene(
                 RenderLayers::layer(BATTLE_LAYER),
             ))
             .id();
+        if let GroundCover::Soudan(station) = desired.cover {
+            let (plate, mut display) = venues::soudan::plate(station);
+            if scene.vertex_lighting {
+                display.colors = vertex_lit_colors(&display, Quat::IDENTITY);
+            }
+            commands.spawn((
+                plate,
+                Mesh3d(meshes.add(display.into_mesh())),
+                MeshMaterial3d(scene.venue_material.clone()),
+                Transform::IDENTITY,
+                Visibility::Inherited,
+                RenderLayers::layer(BATTLE_LAYER),
+                ChildOf(stage),
+            ));
+        }
         let floor = if kettle_stage {
             Some(ground_material::BRULE_SHELF)
         } else {

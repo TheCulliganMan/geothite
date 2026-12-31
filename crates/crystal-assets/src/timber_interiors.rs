@@ -277,6 +277,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1227-river-archive/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/landmark-districts.json"),
             include_str!("../../../planning/minnesota/towns/world-city-north/room-art.json"),
+            include_str!("../../../planning/minnesota/towns/soudan-art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/hq.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/farmhouse.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-private.json"),

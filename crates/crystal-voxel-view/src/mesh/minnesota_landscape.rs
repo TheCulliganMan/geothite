@@ -434,7 +434,9 @@ impl Palette {
                     ([0.329, 0.475, 0.123], [0.768, 0.542, 0.258], RIVER, Gravel)
                 }
                 "MnBemidji" | "MnGrandRapids" => (PINE, [0.519, 0.339, 0.233], LAKE, Brick),
-                "MnInternationalFalls" | "MnEly" => (PINE, [0.475, 0.532, 0.583], LAKE, Granite),
+                "MnInternationalFalls" | "MnEly" | "MnSoudan" => {
+                    (PINE, [0.475, 0.532, 0.583], LAKE, Granite)
+                }
                 "MnLeechLake" => ([0.233, 0.423, 0.157], [0.736, 0.616, 0.392], LAKE, Gravel),
                 _ => return None,
             };

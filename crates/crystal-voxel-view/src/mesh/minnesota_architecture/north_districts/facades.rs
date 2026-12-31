@@ -86,7 +86,7 @@ fn frontage(kind: Kind) -> &'static [Layer] {
         ],
         Kind::Harbor => &[Layer(Suite::Cooperation, "Street", "StreetSnow")],
         Kind::Portage => &[Layer(Suite::CarryTrail, "Street", "StreetSnow")],
-        Kind::LoggingMuseum | Kind::Weather | Kind::Locks
+        Kind::LoggingMuseum | Kind::Weather | Kind::Locks | Kind::Soudan
         | Kind::MillClinic | Kind::EastAid | Kind::FieldClinic => &[],
     }
 }

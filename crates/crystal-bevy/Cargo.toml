@@ -92,7 +92,13 @@ fullscreen-scaling = ["bevy-shell"]
 # Per-user saves and window integration also work in native 2D-only builds.
 desktop-app = ["bevy-shell", "dep:objc2", "dep:objc2-foundation"]
 standalone = ["desktop-app", "dep:ring", "dep:ureq", "crystal-voxel-view?/standalone-artwork"]
-voxel-view = ["bevy-shell", "dep:crystal-voxel-view"]
+voxel-view = [
+    "bevy-shell",
+    "dep:crystal-voxel-view",
+    "rodio/vorbis",
+    "web-sys/ChannelCountMode",
+    "web-sys/StereoPannerNode",
+]
 # Automatic adapter selection keeps WebGL available when WebGPU is absent.
 browser-webgpu = ["bevy-shell", "bevy/webgpu", "dep:naga"]
 location-tester = ["crystal-runtime/location-tester", "crystal-runtime/test-fixtures", "voxel-view", "crystal-assets/test-fixtures"]

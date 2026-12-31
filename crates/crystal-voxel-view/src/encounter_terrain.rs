@@ -2198,13 +2198,13 @@ fn preparation_pending(reason: &str) -> bool {
 }
 
 pub(super) fn prepare(world: &mut World) {
-    // Field anchors describe exactly two footprints. The four-body arena
-    // supplies its own support geometry and camera for a double encounter.
-    let doubles = world.get_resource::<VisualBattleFrame>()
-        .is_some_and(|frame| frame.doubles.is_some());
+    // Doubles have four footprints. The mine takes place underground
+    // while the field anchors remain parked at the registration site.
+    let separate_arena = world.get_resource::<VisualBattleFrame>()
+        .is_some_and(|frame| frame.doubles.is_some() || frame.soudan.is_some());
     let location = world
         .get_resource::<BattleLocationFrame>()
-        .filter(|_| !doubles)
+        .filter(|_| !separate_arena)
         .and_then(|f| f.location.clone());
     let generation = location.as_ref().map(|l| l.generation);
     if world

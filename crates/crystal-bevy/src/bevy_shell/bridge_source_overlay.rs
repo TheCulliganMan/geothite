@@ -154,19 +154,6 @@ pub(super) fn object_traversal(movement: &str) -> PlayerTraversalState {
     }
 }
 
-/// A speculative two-layer frame cannot represent the bridge's separate OAM layer.
-/// Callers must clear stale speculation and let the real source renderer build it.
-#[derive(Debug)]
-pub(super) struct BridgePrewarmUnavailable;
-
-impl std::fmt::Display for BridgePrewarmUnavailable {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("explicit bridge requires the live three-layer source renderer")
-    }
-}
-
-impl std::error::Error for BridgePrewarmUnavailable {}
-
 /// Masks the existing native palette-transformed background for bridge OAM.
 /// Palette-index zero stays opaque inside the bridge, including flash frames.
 /// Unrelated terrain remains transparent and the input image is never mutated.

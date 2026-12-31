@@ -5364,7 +5364,44 @@ fn resolved_visual_render_source_at<'a>(sources: &'a [ResolvedRenderSource<'a>],
         let dy=(s.origin_y-sample_y).max(0)+(sample_y-(s.origin_y+s.height-1)).max(0);
         (dx+dy,s.map.map_name.as_str())
     }).expect("render source always has a base map");
-    (source,x-source.origin_x,y-source.origin_y)
+    let (sx, sy) = (x - source.origin_x, y - source.origin_y);
+    let (sx, sy) = offshore_water(source, sx, sy).unwrap_or((sx, sy));
+    (source, sx, sy)
+}
+
+// Only reached after all connected maps have declined this point. The
+// buoy line stops swimmers, but is not a far bank. Continue animated water
+// beyond it in the perspective view, leaving the LCD border, every native
+// buoy, and the real shore at either end of the line alone.
+fn offshore_water(source: &ResolvedRenderSource<'_>, x: i32, y: i32) -> Option<(i32, i32)> {
+    if x < source.width && y < source.height {
+        return None;
+    }
+    let map = source.map.map_name.as_str();
+    let bank = source.map.attributes.tileset_name.as_str();
+    // A confirmed open-water sample on each sheet, in 32px metatiles.
+    let (u, v) = match (map, bank) {
+        ("MnR11C01R00", "mn_north_shore") => (0, 8),
+        ("MnR11C01R01" | "MnR11C01R02" | "MnR11C01R03", "mn_north_shore") => (0, 0),
+        ("MnR11C00R03", "mn_north_shore") => (25, 0),
+        ("MnDuluth", "mn_duluth_expanded") => (62, 8),
+        ("MnR18C01R00", "mn_r18_shore") => (0, 11),
+        _ => return None,
+    };
+    let blocks = &source.map.blocks;
+    let width = i32::from(source.map.attributes.width);
+    let height = i32::from(source.map.attributes.height);
+    if width <= u || height <= v || blocks.get((v * width + u) as usize) != Some(&0x35) {
+        return None;
+    }
+    let col = x.div_euclid(4).clamp(0, width - 1);
+    let row = y.div_euclid(4).clamp(0, height - 1);
+    let edge = *blocks.get((row * width + col) as usize)?;
+    let east = x >= source.width
+        && (matches!(edge, 0x36 | 0x3a)
+            || map == "MnR11C01R00" && matches!(edge, 0x35 | 0xb5 | 0xce | 0xd0));
+    let south = y >= source.height && matches!(edge, 0x38..=0x3a);
+    (east || south).then(|| (4 * u + x.rem_euclid(4), 4 * v + y.rem_euclid(4)))
 }
 
 fn priority_collision_token(token: &str) -> bool {

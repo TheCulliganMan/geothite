@@ -1939,7 +1939,6 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnTallTaleTrail",
         details: &[
-            (MILLWHEEL, &[(18, 17)]),
             (SEAMS, &[(12, 26), (8, 34)]),
             (MAPLE, &[(12, 11), (2, 25), (31, 26), (23, 31)]),
             (VELVAWN_TRACKS, &[(25, 20)]),

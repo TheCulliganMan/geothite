@@ -53,7 +53,7 @@ impl RetainedWindows {
 
     pub(super) fn take_ready(
         &mut self,
-        resident: &VisualWorldFrame,
+        resident: Option<&VisualWorldFrame>,
         live: &VisualWorldFrame,
         profiles: &live_profiles::LiveProfiles,
     ) -> Option<TerrainRevisionCache> {
@@ -71,7 +71,8 @@ impl RetainedWindows {
                     return None;
                 }
                 let built = window.cache.built_frame.as_ref()?;
-                (world_stream::advances_coverage(resident, built, live)
+                (window.cache.uploads.ready()
+                    && resident.is_none_or(|old| world_stream::advances_coverage(old, built, live))
                     && cached_compatible(built, live, &mut window.compatibility))
                 .then_some((index, distance(built, live)?))
             })
@@ -169,7 +170,7 @@ mod tests {
             map_id: "MnRochesterPokecenter1F".into(),
             ..default()
         };
-        assert!(retained.take_ready(&resident, &frame, &profiles).is_some());
+        assert!(retained.take_ready(Some(&resident), &frame, &profiles).is_some());
         assert!(retained.windows.is_empty());
     }
 

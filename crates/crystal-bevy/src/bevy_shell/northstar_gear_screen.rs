@@ -172,6 +172,8 @@ fn atlas(lcd: &mut Screen, shell: &BevyRuntimeShell, here: &Stop, trip: &Guide) 
             if selected.itasca_gate {
                 lcd.labels.push("WEST VIA ITASCA GATE".into());
             }
+        } else if selected.is_soudan() {
+            lcd.labels.push("WEST OF ELY / DRY HOUSE".into());
         } else if selected.fair.is_some_and(|gates| gates.st_paul) {
             lcd.labels.push("ST PAUL GATE 5 / SNELLING".into());
         } else if selected.fair.is_some_and(|gates| gates.route_5) {

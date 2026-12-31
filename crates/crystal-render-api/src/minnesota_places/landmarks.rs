@@ -831,14 +831,6 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                 (SHALE, &[(9, 15), (12, 12), (17, 8), (25, 9)]),
             ],
         ),
-        "MnR19DetroitGate" => (
-            LAKE,
-            &[
-                (WAVE, &[(3, 3), (6, 3)]),
-                (STITCH, &[(4, 3), (5, 3)]),
-                (BORDER, &[(3, 4), (4, 4), (5, 4), (6, 4)]),
-            ],
-        ),
         "MnR20Cave1F" => (
             ICE,
             &[

@@ -29,6 +29,15 @@ The website's thin worker loads Rust WASM and transfers PCM. Docker builds it
 with Rust and wasm-bindgen, with TypeScript output disabled. The module and
 worker use content-addressed URLs to keep cached versions consistent.
 
+## 3D field ambience
+
+The voxel view mixes [seven CC0 loops](../crates/crystal-bevy/ambience/README.md)
+on the existing audio output. Water follows the shoreline and grows louder
+near falls. In stereo, the sound follows the camera. Daytime birds and nighttime
+crickets respond to tree cover, snow and rain. Caves have their own background.
+Master volume and mute apply to the mix. Switching to classic view stops it.
+These effects stay outside the pack's music and scripted sound queues.
+
 ## Northstar Cry & Music Explorer
 
 The `crystal-assets` example `sound_explorer` takes a local Minnesota pack and

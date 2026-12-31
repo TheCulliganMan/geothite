@@ -170,6 +170,19 @@ pub(super) fn append(
     if history.flags.as_ref() != Some(&state.flags) {
         if let Some(previous) = &history.flags {
             history.maps.retain(|(id, _)| {
+                // Mankato's entry script clears the convoy independently of
+                // the actors' own event flags. Drop pre-gym poses on victory.
+                if id.as_ref() == "MnMankato"
+                    && (previous.engine_flags.get("ENGINE_HIVEBADGE")
+                        != state.flags.engine_flags.get("ENGINE_HIVEBADGE")
+                        || ["EVENT_MN_GYM_2_DEFEATED", "EVENT_MN_N2_CONVOY_LEFT"]
+                            .iter()
+                            .any(|flag| {
+                                previous.event_flags.get(*flag) != state.flags.event_flags.get(*flag)
+                            }))
+                {
+                    return false;
+                }
                 snapshot
                     .maps
                     .iter()
@@ -295,7 +308,14 @@ pub(super) fn append(
         };
         let period = visible_effective_map_time_of_day(map, period, false);
         for (index, object) in roster.objects.iter().enumerate() {
-            if !roster.is_object_visible(object) {
+            if !roster.is_object_visible(object)
+                || super::object_presentation::hide_mankato_actor(
+                    &map.map_name,
+                    object.object_identifier.as_deref(),
+                    snapshot,
+                    None,
+                )
+            {
                 continue;
             }
             let tile = roster

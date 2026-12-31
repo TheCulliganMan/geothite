@@ -68,6 +68,11 @@ pub fn source_terrace_datum(
     edges: &[VisualJumpLedge],
     sources: &[(IVec2, VisualTileSource, bool)],
 ) -> Option<Arc<VisualTerraceDatum>> {
+    // Indoor requests have no terrain solve. Do not wait behind an
+    // unrelated outdoor worker to discover that the result is empty.
+    if !crate::cave_water::outdoor(map) {
+        return None;
+    }
     static CACHE: OnceLock<Mutex<DatumCache>> = OnceLock::new();
     CACHE
         .get_or_init(Default::default)

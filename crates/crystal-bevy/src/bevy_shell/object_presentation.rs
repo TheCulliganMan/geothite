@@ -12,6 +12,60 @@ use crystal_runtime::RuntimeShellSnapshot;
 
 use super::BevyRuntimeShell;
 
+const TORVEN: &str = "MnN2SouthTorvenStreet";
+const CAPTAIN: &str = "MnN2SouthConvoyCaptain";
+const CREW: &str = "MnN2SouthConvoyCrew";
+
+// These actors have unconditional pack slots. Mirror the entry script before
+// it runs, including on connected maps. Only a live scene can stage a departure.
+pub(super) fn hide_mankato_actor(
+    map: &str,
+    id: Option<&str>,
+    snapshot: &RuntimeShellSnapshot,
+    live: Option<&BevyRuntimeShell>,
+) -> bool {
+    if map != "MnMankato" {
+        return false;
+    }
+    match id {
+        Some("MN_MK_RIVER_WARDEN_WEST" | "MN_MK_RIVER_WARDEN_EAST") => return true,
+        Some(TORVEN | CAPTAIN | CREW) => {}
+        _ => return false,
+    }
+    let events = &snapshot.progression.active_event_flags;
+    if events.contains("EVENT_MN_N2_CONVOY_LEFT") {
+        return true;
+    }
+    let won = snapshot
+        .progression
+        .active_engine_flags
+        .contains("ENGINE_HIVEBADGE")
+        || events.contains("EVENT_MN_GYM_2_DEFEATED");
+    if !won && id != Some(TORVEN) {
+        return false;
+    }
+    let Some(runtime) = live else {
+        return true;
+    };
+    let moving = runtime
+        .visible_script_movement
+        .as_ref()
+        .is_some_and(|movement| matches!(movement.object_id.as_str(), TORVEN | CAPTAIN | CREW));
+    let scripts = &snapshot.script_events;
+    let speaking = [
+        scripts.active_text_label.as_deref(),
+        scripts.pending_text_label.as_deref(),
+    ]
+    .into_iter()
+    .any(|label| {
+        matches!(
+            label,
+            Some("MnN2SouthMankatoWarningText" | "MnN2SouthConvoyDepartureText")
+        )
+    });
+    !moving && !speaking
+}
+
 // The script VM may have already finished the entire route. Replay from
 // its real origin, including actors who have since left the active roster.
 pub(super) fn restore_script_origin(

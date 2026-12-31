@@ -6197,7 +6197,8 @@ fn render_playfield(
         };
         let scene = terminal_battle_scene.as_deref().unwrap_or(&snapshot);
         let motion = if minnesota_map_active(scene) {
-            let (panel, motion) = minnesota_battle_backdrop::render(scene);
+            let mine = northstar_frontier::mine_scene(&runtime_shell, scene);
+            let (panel, motion) = minnesota_battle_backdrop::render(scene, mine);
             canvas.image = panel.texture(&mut images, &mut tileset_art.battle_panels.canvas);
             motion
         } else {
@@ -7958,6 +7959,14 @@ fn render_playfield(
             });
             for index in visible_object_indices {
                 let object = &snapshot.visible_objects[index];
+                if object_presentation::hide_mankato_actor(
+                    &snapshot.overworld.map_name,
+                    object.object_identifier.as_deref(),
+                    &snapshot,
+                    Some(&runtime_shell),
+                ) {
+                    continue;
+                }
                 let Some(source_object_slot) = snapshot.visible_object_slots.get(index).copied() else {
                     record_visible_render_error(
                         &mut commands,

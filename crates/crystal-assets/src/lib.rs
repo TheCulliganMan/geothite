@@ -508,6 +508,7 @@ pub mod route13_boulder_walk;
 pub mod route6_pool_lure;
 pub mod route17_pine_cache;
 pub mod superior_ice_cave;
+pub mod soudan;
 mod route18_mille_seam;
 mod route9_iron_seams;
 mod route11_agatot;
@@ -644,6 +645,8 @@ mod fair_admission;
 mod fair_recovery;
 include!("game_data.rs");
 mod pack_load_trace;
+#[cfg(not(target_arch = "wasm32"))]
+mod parallel_pack;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod packed_files;
 pub use pack_load_trace::with_compiled_pack_load_observer;

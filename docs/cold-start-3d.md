@@ -619,7 +619,43 @@ presentation intervals. They do not measure monitor scanout. Count
 shader warmup and do not guarantee that all scenery is visible. Compare a
 fresh executable launch and a second launch of that same executable.
 
-#### PC measurement with the 80-tile window
+#### What belongs on the loading path
+
+The North Shore benchmark uses the native client's `StreamingPack::open`
+and `into_runtime`. For packs from 8 through 128 MiB on machines with
+at least four available cores, the loader tries to reserve a temporary
+buffer for the complete file. It computes the save digest and decodes the
+same bytes concurrently. This costs up to one pack of additional memory
+during startup. Larger packs retain bounded reads. The file index is
+prepared alongside pack verification. Indexed reads check the bytes on
+disk because a loose pack can change while the client is running.
+
+`pack.verify` measures the whole open, including reading, decoding and
+waiting for the index. `pack.identity_hash` includes serializing the decoded
+content again. The digest used for saves covers the original framed bytes.
+On native machines with at least four available cores, asset payloads
+totaling 1 through 16 MiB are encoded concurrently with the game data.
+The temporary buffer holds up to two bytes per payload byte plus asset
+names and CBOR headers. The identity writer consumes those sections in
+the original tuple order. These identities have different inputs. Replacing one with the other
+would change which saves the client recognizes.
+
+The exporter checks the complete standard script catalog. During play,
+map callbacks look up individual scripts and skip assembling numeric
+constants for unconditional branches, returns and literal boolean tests.
+
+A future installed format could move full content verification to import
+and update. It would need to bind an immutable installation to the original
+save digest, pack schema and compatible engine version, then expose
+independently readable sections. Changed external packs would go through
+import again. A timestamp or a flag beside a writable pack cannot establish
+that the game is reading the bytes that were verified.
+
+#### PC baseline before overlapping asset encoding and terrain preparation changes
+
+These measurements predate the specialized native asset reader, parallel
+identity encoding, elevation validation cache and single-pass scenery
+classification. The next section reports the revised paths on this fixture.
 
 Two instrumented runs used the Ryzen 9 9950X and Radeon RX 7900 XTX with
 Vulkan, high quality and a 2560 x 1600 offscreen target. Both reached
@@ -628,23 +664,106 @@ events. These are local observations, not timing guarantees.
 
 | Metric | Fresh executable | Repeat |
 | --- | ---: | ---: |
-| Process launch to first surface PNG | 11.885 s | 2.801 s |
-| Trace start to first GPU readback | 2.664 s | 2.664 s |
-| Trace start to first detailed terrain state | 4.351 s | 4.399 s |
-| Movement median / p95 / p99 (ms) | 6.75 / 14.21 / 22.87 | 6.65 / 16.39 / 23.89 |
-| Six crossings in order (ms) | 18.2 / 33.0 / 25.1 / 44.8 / 26.0 / 51.3 | 17.8 / 36.1 / 26.9 / 42.4 / 37.3 / 56.8 |
-| Movement samples outside progressive mode | 2653 / 5524 | 2467 / 5360 |
+| Process launch to first surface PNG | 10.980 s | 2.714 s |
+| Trace start to first GPU readback | 2.552 s | 2.589 s |
+| Trace start to first detailed terrain state | 4.304 s | 4.296 s |
+| Movement median / p95 / p99 (ms) | 5.45 / 15.05 / 24.47 | 5.95 / 16.09 / 24.05 |
+| Six crossings in order (ms) | 22.7 / 37.8 / 41.0 / 38.2 / 37.6 / 25.5 | 18.4 / 17.7 / 32.0 / 41.7 / 40.1 / 33.1 |
+| Movement samples outside progressive mode | 2450 / 5737 | 2451 / 5503 |
 
-The largest CSV sample was 697 ms during startup. The worst presentation
-interval after first readback was 57 ms. The controller accounted for
-34 ms at the Grand Marais crossing on the repeat run. Pack verification
-took 1.20 seconds. Neither launch nor crossings meet the latency targets.
+The largest CSV sample was 765 ms during startup. The worst presentation
+interval after first readback was 54 ms. The controller accounted for
+2.6 ms at the Grand Marais crossing on the repeat run, down from 29 ms
+in the preceding instrumented walk. The loader also changed between
+those walks. Neither launch nor crossings meet the latency targets.
+
+On repeat, pack open took 995 ms, including 368 ms of CBOR decoding,
+47 ms of frame checksum and 508 ms of content identity computation.
+Indexing finished before verification. Runtime construction added 171 ms.
 
 Summing the intervals between consecutive movement samples by the earlier
-sample's state gives 27.5 seconds outside progressive mode on each walk.
-The temporary surface still appears for 13.4 to 13.7 seconds and can show
+sample's state gives 26.6 and 27.1 seconds outside progressive mode.
+The temporary surface still appears for 14.8 and 14.3 seconds and can show
 its far edge. Frame counts understate time in detailed terrain because
 those frames take longer to render.
+
+#### PC results after the asset and terrain changes
+
+One fresh executable launch and three subsequent runs used the hardware
+and offscreen settings above, Vulkan driver 26.12.1 and the 66,908,374-byte
+Minnesota pack. The release build used opt-level 2, 64 codegen units and
+LTO off. All four synthetic walks reached Grand Marais (4, 9) with no
+dropped trace events, held scenes or fades. Fresh means the first run
+after compilation. The OS file cache was left intact.
+
+| Metric | Fresh | Repeat 1 | Repeat 2 | Repeat 3 |
+|---|---:|---:|---:|---:|
+| Launch to first surface PNG (s) | 10.859 | 2.399 | 2.377 | 2.420 |
+| Trace to first readback (s) | 2.271 | 2.277 | 2.259 | 2.293 |
+| Trace to first detailed state (s) | 3.938 | 3.981 | 3.960 | 3.952 |
+| Pack open (ms) | 843.5 | 847.1 | 803.3 | 814.0 |
+| CBOR decode (ms) | 401.0 | 410.1 | 362.4 | 375.5 |
+| Content identity (ms) | 321.4 | 321.2 | 321.3 | 321.2 |
+| All samples median / p95 / p99 (ms) | 5.42 / 16.44 / 22.35 | 4.79 / 13.77 / 20.65 | 5.82 / 14.46 / 22.13 | 5.79 / 14.18 / 21.51 |
+| Detailed state median / p95 / p99 after readback (ms) | 10.12 / 18.95 / 24.42 | 9.31 / 16.42 / 23.96 | 9.68 / 16.67 / 24.45 | 9.70 / 16.43 / 24.44 |
+| Worst presentation interval after readback (ms) | 40.5 | 41.9 | 44.1 | 46.0 |
+| Intervals over 16.7 / 25 / 50 ms after readback | 303 / 50 / 0 | 186 / 39 / 0 | 223 / 42 / 0 | 196 / 38 / 0 |
+| Time on progressive terrain (s) | 15.09 | 15.71 | 14.07 | 14.79 |
+| Returns to progressive terrain | 12 | 10 | 11 | 11 |
+| Longest return (s) | 2.95 | 3.29 | 2.64 | 2.71 |
+
+| Crossing into destination (ms) | Fresh | Repeat 1 | Repeat 2 | Repeat 3 |
+|---|---:|---:|---:|---:|
+| MnR11C00R03 | 15.2 | 14.7 | 18.8 | 23.0 |
+| MnR11C00R02 | 17.9 | 18.1 | 21.7 | 17.9 |
+| MnR11C00R01 | 20.1 | 22.4 | 19.9 | 22.7 |
+| MnR11C00R00 | 27.4 | 31.7 | 34.6 | 30.5 |
+| MnR11C01R00 | 27.8 | 22.9 | 22.8 | 25.7 |
+| MnGrandMarais | 29.6 | 29.6 | 28.9 | 28.4 |
+
+The longest fallback on every walk occurred in MnR11C00R03. The fourth
+crossing had the slowest median across the repeats. These are separate
+problems. A fallback can last seconds while frames continue arriving.
+The repeat median time in progressive mode increased from the prior
+single repeat of 14.26 s to 14.79 s. The runs do not establish a speedup
+in CBOR decoding or continuous availability of detailed terrain.
+
+#### PC results with continuous terrain streaming
+
+The same high-quality offscreen Duluth to Grand Marais fixture ran once
+after compilation and three more times with extra terrain admission,
+rejection and elevation trace events enabled. All four runs reached
+MnGrandMarais (4, 9) without dropped events, held scenes or fades.
+A return means a detailed movement sample followed by a progressive
+sample. The initial temporary surface is counted in progressive time.
+
+| Metric | Fresh | Repeat 1 | Repeat 2 | Repeat 3 |
+|---|---:|---:|---:|---:|
+| Launch to first surface PNG (s) | 11.239 | 2.418 | 2.309 | 2.441 |
+| Trace to first readback (s) | 2.337 | 2.288 | 2.181 | 2.308 |
+| Trace to first detailed state (s) | 3.970 | 3.944 | 3.873 | 3.979 |
+| Pack open (ms) | 812.0 | 813.6 | 821.6 | 837.4 |
+| Time on progressive terrain (s) | 2.55 | 2.56 | 2.50 | 2.58 |
+| Returns to progressive terrain | 0 | 0 | 0 | 0 |
+| Detailed state median / p95 / p99 after readback (ms) | 11.60 / 19.51 / 25.75 | 12.21 / 19.82 / 26.88 | 11.83 / 19.70 / 25.64 | 11.55 / 20.65 / 26.35 |
+| Worst presentation interval after readback (ms) | 47.7 | 51.6 | 48.3 | 46.9 |
+| Intervals over 16.7 / 25 / 50 ms after readback | 439 / 91 / 0 | 471 / 88 / 2 | 465 / 78 / 0 | 497 / 96 / 0 |
+
+| Crossing into destination (ms) | Fresh | Repeat 1 | Repeat 2 | Repeat 3 |
+|---|---:|---:|---:|---:|
+| MnR11C00R03 | 24.5 | 21.2 | 19.0 | 22.7 |
+| MnR11C00R02 | 29.0 | 34.4 | 33.1 | 29.3 |
+| MnR11C00R01 | 30.3 | 30.3 | 30.9 | 27.2 |
+| MnR11C00R00 | 39.2 | 41.9 | 45.7 | 34.8 |
+| MnR11C01R00 | 23.7 | 22.7 | 23.3 | 21.5 |
+| MnGrandMarais | 33.0 | 32.1 | 30.0 | 31.5 |
+
+The repeat median time on temporary terrain fell from 14.79 s to 2.56 s.
+The detailed frame p95 rose from 16.43 ms to 19.82 ms. Every crossing
+exceeded 16.7 ms. The route retained detail once it arrived, but startup
+and frame timing still miss the targets. These measurements include
+instrumentation and do not establish display latency or Mac performance.
+
 Unset `CRYSTAL_MEASURE_PROGRESSIVE` for ordinary post-warmup timing.
 
 Measure launch through creation of `validated-warmup.png` separately from

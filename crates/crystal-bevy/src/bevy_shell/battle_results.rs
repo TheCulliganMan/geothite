@@ -5191,6 +5191,9 @@ fn dispatch_visible_overworld_interaction(
     if safari_visible::open_ranger(runtime_shell, &interaction.script)? {
         return Ok(());
     }
+    if northstar_frontier::visit(runtime_shell, &interaction.map_name, &interaction.script) {
+        return Ok(());
+    }
     let dispatch = runtime_shell
         .shell
         .dispatch_interaction_script(&interaction)?;

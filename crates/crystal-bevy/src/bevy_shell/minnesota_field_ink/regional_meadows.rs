@@ -246,7 +246,7 @@ impl<'a> Art<'a> {
         let map = &source.map.map_name;
         let bank = &source.tileset.tileset_id;
         let env = source.map.attributes.environment.as_deref()?;
-        let ely = map == "MnEly" && bank == "mn_ely_snow";
+        let ely = matches!(map.as_str(), "MnEly" | "MnSoudan") && bank == "mn_ely_snow";
         let (meadow_glyph, path_glyph) = if ely { (0x2c, 0x39) } else { (5, 6) };
         if ground != Ground::Green
             || !map.starts_with("Mn")

@@ -6,6 +6,7 @@ use crystal_assets::AssetRoot;
 use crystal_core::battle::damage::Weather;
 use crystal_core::northstar::weather::{Region, Season, Sky, Weather as Front};
 use crystal_core::world::encounters::TimeOfDay;
+use crystal_render_api::{SoudanStation, VisualSoudan};
 use image::{RgbaImage, imageops};
 
 use super::baptism;
@@ -38,6 +39,14 @@ pub(in crate::bevy_shell) fn capture(name: &str, frame: u32) -> Vec<u8> {
     let mut s = Scene::new(stage::scenery_phase(u128::from(frame) * 1_000 / 60));
     let setting = match name {
         baptism::HOUSE | "ryan-vs" | "ryan-strike" | "ryan-result" => Setting::Porch,
+        "soudan" => Setting::Soudan(VisualSoudan {
+            level: 8,
+            station: SoudanStation::VentShaft,
+        }),
+        "soudan-stope" => Setting::Soudan(VisualSoudan {
+            level: 27,
+            station: SoudanStation::MontanaStope,
+        }),
         "mill-vs" => Setting::Hall("MnMinneapolisGym".into()),
         "crown-result" => Setting::Hall("MnLeagueChampion".into()),
         map if map.starts_with("Mn") => Setting::Hall(map.into()),

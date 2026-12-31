@@ -4,6 +4,8 @@
 pub(super) const STATE_FAIR: (i16, i16) = (100, 100);
 // Older packs put the entrance one tile east of the Route 5 bend.
 pub(super) const ROUTE_5_FAIR: (i16, i16) = (84, 100);
+// One walking spur west of Ely on the south shore of Lake Vermilion.
+pub(super) const SOUDAN: (i16, i16) = (100, 52);
 
 // Native LCD centers of each town tile. The Town Map and Fly selector project
 // their OAM coordinates onto these same positions.
@@ -196,6 +198,7 @@ pub(super) fn tilemap() -> Vec<u8> {
         tiles[y as usize / 8 * 20 + x as usize / 8] = 0x0a;
     }
     tiles[STATE_FAIR.1 as usize / 8 * 20 + STATE_FAIR.0 as usize / 8] = 0x0c;
+    tiles[SOUDAN.1 as usize / 8 * 20 + SOUDAN.0 as usize / 8] = 0x0c;
     for (col, row) in [(11, 4), (15, 7), (11, 13)] {
         tiles[row * 20 + col] = 0x0c;
     }

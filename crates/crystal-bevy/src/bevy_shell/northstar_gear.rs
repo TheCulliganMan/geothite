@@ -95,6 +95,7 @@ const TRAVEL_PIN: &str = "wMnTravelPin";
 fn pin_key(stop: &Stop) -> String {
     match stop.route {
         Some(n) => format!("R{n}"),
+        None if stop.is_soudan() => crystal_assets::soudan::MINE.into(),
         None if stop.fair.is_some() => "MnStateFairgrounds".into(),
         None => stop.landmark.constant.clone(),
     }

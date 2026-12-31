@@ -45,6 +45,8 @@ pub enum Kind {
     Canoe,
     /// Ely portage outfitter.
     Portage,
+    /// Soudan No. 8 headframe and Dry House.
+    Soudan,
     /// Grand Rapids logging museum.
     LoggingMuseum,
     /// Grand Rapids millwright hall.
@@ -172,7 +174,7 @@ impl Lot {
                 wall: Panel(0x96, 0x65666464_67686464_65666464_67686464),
                 entry: Panel(0x90, 0xf9fbf0ef_f9fbf4f3_f9fbf8f7_f9faf6f5),
             },
-            Kind::Portage => Panels {
+            Kind::Portage | Kind::Soudan => Panels {
                 roof: None,
                 wall: Panel(0x85, 0x70719c9c_72739d9d_74749c9c_74749d9d),
                 entry: Panel(0x8e, 0x9b9bbbbc_9b9bbdbe_9b9b8788_9b9b898a),
@@ -359,6 +361,15 @@ pub const LOTS: &[Lot] = &[
         depth: 4,
         offset: 1,
         kind: Kind::Portage,
+    },
+    Lot {
+        owner: "MnSoudan",
+        bank: "mn_ely_snow",
+        address: [17, 15],
+        width: 10,
+        depth: 8,
+        offset: 5,
+        kind: Kind::Soudan,
     },
     Lot {
         owner: "MnGrandRapids",

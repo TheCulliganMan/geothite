@@ -681,7 +681,11 @@ pub(super) fn landscape(
             );
         }
     } else if env == Env::Cave {
-        super::venues::append(mesh, env);
+        if let GroundCover::Soudan(station) = cover {
+            super::venues::soudan::append(mesh, station);
+        } else {
+            super::venues::append(mesh, env);
+        }
     }
 }
 

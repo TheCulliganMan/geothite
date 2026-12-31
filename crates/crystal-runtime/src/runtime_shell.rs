@@ -248,7 +248,7 @@ impl RuntimeGameShell {
 
     pub fn state_checksum_frame(&self, player_id: PlayerId) -> Result<StateChecksumFrame> {
         self.runtime
-            .validate_save_state_for_runtime_pack(self.session.state())
+            .validate_session_state(self.session.state())
             .context("validate runtime game shell state before checksum")?;
         self.session.state_checksum_frame(player_id)
     }

@@ -117,6 +117,7 @@ const SAND: Paint = [0.66, 0.47, 0.29];
 const SNOW: Paint = [0.83, 0.92, 0.95];
 #[path = "south_craft.rs"]
 mod craft;
+pub(super) use craft::wordmark;
 #[path = "mobility_authored.rs"]
 pub(in crate::mesh) mod mobility_authored;
 

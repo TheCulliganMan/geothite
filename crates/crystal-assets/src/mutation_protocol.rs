@@ -1362,6 +1362,13 @@ fn decode_compiled_game_pack(bytes: &[u8], path: &Path) -> Result<CompiledGamePa
         fnv1a32_bytes(payload)
     };
     check_pack_hash(path, actual_hash, expected_hash)?;
+    #[cfg(not(target_arch = "wasm32"))]
+    if payload.len() >= 8 * 1024 * 1024
+        && std::thread::available_parallelism().is_ok_and(|n| n.get() >= 4)
+        && let Some(pack) = parallel_pack::decode(payload)
+    {
+        return Ok(pack);
+    }
     decode_pack_payload(payload, payload.len(), path)
 }
 

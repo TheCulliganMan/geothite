@@ -414,6 +414,7 @@ pub(super) fn build(
             ("MnMilleLacs", 17, 7, "MN_WCN_MILLE_LAKE_OBSERVATORY") if !double => (3, 8, 6, Kind::Civic),
             ("MnDetroitLakes", 7, 17, "MN_WCN_DETROIT_SHORECRAFT") if !double => (5, 6, 4, Kind::Shop),
             ("MnEly", 21, 27, "MN_WCN_ELY_PORTAGE_WORKSHOP") if !double => (1, 6, 4, Kind::Lodge),
+            ("MnSoudan", 17, 15, "MN_SOUDAN_DRY_HOUSE") if !double => (5, 10, 8, Kind::Civic),
             ("MnMinneapolis", 17, 15, "MN_MINNEAPOLIS_POTTERY") if !double => {
                 (1, 4, 2, Kind::Shop)
             }

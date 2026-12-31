@@ -4765,7 +4765,7 @@ impl RuntimeGameShell {
         let _span = tracing::info_span!("crystal_snapshot", integrity).entered();
         let (state_checksum, visual_state_hash) = if integrity {
             self.runtime
-                .validate_save_state_for_runtime_pack(&self.session.state)
+                .validate_session_state(&self.session.state)
                 .context("validate runtime game shell state before snapshot")?;
             let state_checksum = game_state_checksum(&self.session.state)
                 .context("checksum runtime game shell state")?;

@@ -23,7 +23,7 @@ pub(super) fn sample(
 pub(super) fn donor_matches(map: &str, source: &VisualTileSource) -> bool {
     let (sheet, block, glyph) = match map {
         "MnInternationalFalls" => ("mn_international_falls", 0x80, None),
-        "MnEly" => ("kanto", 0x0a, Some(0x2c)),
+        "MnEly" | "MnSoudan" => ("kanto", 0x0a, Some(0x2c)),
         "MnRainyRiverIcefields" | "MnElyShorePass" => ("johto", 1, Some(5)),
         "MnR13C00R00" => ("johto", 2, Some(5)),
         _ if matches!(

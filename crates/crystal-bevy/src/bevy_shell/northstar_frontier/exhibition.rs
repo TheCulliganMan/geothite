@@ -5,9 +5,9 @@ use anyhow::{Context, Result, ensure};
 use crystal_core::battle::damage::Weather;
 use crystal_core::battle::start::{self, TrainerBattleStart, TrainerBattleStartStatus};
 use crystal_core::battle::turn;
-use crystal_core::models::{self, Party};
-use crystal_core::northstar::frontier::{MATCH_SCRIPT, Venue};
-use crystal_core::state::BattleMemory;
+use crystal_core::models::{Bag, Party};
+use crystal_core::northstar::frontier::{MATCH_SCRIPT, MINE_SCRIPT, Venue};
+use crystal_core::state::{BattleMemory, BattleStyle};
 use crystal_runtime::RuntimeOverworldSession;
 
 use super::super::{
@@ -15,8 +15,8 @@ use super::super::{
     queue_visible_current_music, reset_visible_battle_exit_state,
     reset_visible_battle_presentation, reset_visible_music_state,
 };
-use super::league;
 use super::session::{Page, ResultCard, Session};
+use super::{league, mine};
 
 pub(in crate::bevy_shell) fn in_match(shell: &BevyRuntimeShell) -> bool {
     shell
@@ -43,6 +43,22 @@ fn stage(shell: &BevyRuntimeShell, ui: &Session) -> Result<Box<RuntimeOverworldS
         "not at the Frontier desk"
     );
     let round = ui.opponent.as_ref().context("missing challenger")?;
+    if ui.venue == Venue::Mine {
+        ensure!(
+            round.stop.is_some_and(|stop| stop.index == usize::from(tour.wins))
+                && ui.team.len() == 3
+                && round.team.len() == 3
+                && mine::entry_problem(&ui.team).is_none()
+                && mine::entry_problem(&round.team).is_none()
+                && ui.team.iter().chain(&round.team).all(|m| {
+                    m.level == 50 && m.hp == m.max_hp && !m.moves.is_empty()
+                }),
+            "invalid Soudan singles lineup"
+        );
+        // No advance notice or free switch after a knockout. Only this
+        // exhibition copy changes, so the player's field preference survives.
+        state.options.battle_style = BattleStyle::Set;
+    }
     let trainer = data
         .trainers
         .trainers
@@ -60,36 +76,36 @@ fn stage(shell: &BevyRuntimeShell, ui: &Session) -> Result<Box<RuntimeOverworldS
         let mut mon = ui.team.get(slot).context("unregistered partner")?.clone();
         mon.original_trainer_id = state.player_id;
         mon.original_trainer_name.clone_from(&state.player_name);
-        if ui.venue == Venue::Mine && !ui.ore {
-            // The spring cannot revive a knocked-out partner. It refills PP
-            // even if the current lead entered the tunnel at full health.
-            if mon.hp > 0 {
-                mon.hp = mon.max_hp.min(mon.hp + (mon.max_hp * 35).div_ceil(100));
-                for m in &mut mon.moves {
-                    let cap = models::max_move_pp(data.moves[&m.name].pp, m.pp_ups);
-                    m.current_pp = cap.min(m.current_pp.saturating_add(5));
-                }
-            }
-        }
         ensure!(party.add_pokemon(mon), "invalid registration length");
     }
     state.storage.party = party;
     state.sync_party_from_storage();
-    state.bag = Default::default();
+    // An empty exhibition Pack still needs every indexed machine slot.
+    // The runtime validates that shape when it takes the opening snapshot.
+    state.bag = Bag {
+        tm_hm: vec![0; state.bag.tm_hm.len()],
+        ..Bag::default()
+    };
     let start = TrainerBattleStartStatus::Started(TrainerBattleStart {
         battle_type: "BATTLETYPE_BATTLE_TOWER".into(),
         trainer_class: trainer.trainer_class.clone(),
         trainer_id: trainer.trainer_id.clone(),
-        trainer_name: round.name.clone(),
+        trainer_name: trainer.name.clone(),
         seen_text: String::new(),
         event_flag: String::new(),
         win_text: String::new(),
         loss_text: String::new(),
         callback: String::new(),
-        source_script: MATCH_SCRIPT.into(),
+        source_script: if ui.venue == Venue::Mine {
+            MINE_SCRIPT.into()
+        } else {
+            MATCH_SCRIPT.into()
+        },
         enemy_pokemon: round.team.first().context("empty challenger team")?.clone(),
         enemy_party: round.team.clone(),
-        reward: 0,
+        // Keep the host's catalog identity. Battle Tower rules suppress
+        // ordinary money and experience, and only the desk can issue BP.
+        reward: trainer.base_reward,
         encounter_music: trainer.encounter_music.clone(),
         ai_move_flags: trainer.ai_move_flags,
         ai_item_switch_flags: trainer.ai_item_switch_flags,
@@ -152,7 +168,7 @@ pub(super) fn launch(shell: &mut BevyRuntimeShell) -> Result<()> {
 }
 
 /// Called instead of a trainer script, Battle Tower callback or blackout.
-/// Only the Mine's spent HP, PP and consumed items travel to the next round.
+/// Restoring the registered cards replenishes HP, PP and spent held items.
 pub(in crate::bevy_shell) fn finish(shell: &mut BevyRuntimeShell, won: bool) -> Result<()> {
     let ui = shell.frontier.as_mut().context("missing Frontier desk")?;
     let mut exhibition = ui.campaign.take().context("missing campaign reserve")?;
@@ -164,27 +180,7 @@ pub(in crate::bevy_shell) fn finish(shell: &mut BevyRuntimeShell, won: bool) -> 
     let first = boss && won && record.medals == 0;
     let streak = record.streak.saturating_add(u32::from(won));
     let payout = if won {
-        if venue == Venue::Mine
-            && !boss
-            && let Some(tour) = &mut board.tour
-        {
-            for (card, mon) in tour
-                .team
-                .iter_mut()
-                .zip(exhibition.state().storage.party.pokemon.iter().flatten())
-            {
-                card.hp = mon.hp.min(mon.max_hp);
-                if mon.item.is_none() {
-                    card.item = None;
-                }
-                for (m, spent) in card.moves.iter_mut().zip(&mon.moves) {
-                    if m.name == spent.name {
-                        m.current_pp = spent.current_pp;
-                    }
-                }
-            }
-        }
-        board.win(if venue == Venue::Mine && ui.ore { 4 } else { 0 })
+        board.win()
     } else {
         board.retire();
         0

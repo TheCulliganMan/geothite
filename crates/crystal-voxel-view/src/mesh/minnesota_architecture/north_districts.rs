@@ -10,6 +10,7 @@ mod facades;
 mod heritage;
 mod institutions;
 mod lift_bridge;
+mod soudan;
 
 #[derive(Clone, Copy)]
 struct Plot {
@@ -109,6 +110,7 @@ fn append_district(mesh: &mut TerrainMeshData, grid: &GridGeometry, site: Plot) 
     let (w, d) = (width as f32, height as f32);
     let c = (lot.offset * 2 + 1) as f32;
     match lot.kind {
+        Kind::Soudan => soudan::append(&mut h, snow),
         Kind::Locks | Kind::Weather => {
             institutions::append(&mut h, lot.kind == Kind::Weather, snow, w, d);
         }

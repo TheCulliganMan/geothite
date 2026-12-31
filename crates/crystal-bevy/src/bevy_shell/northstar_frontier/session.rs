@@ -1,6 +1,6 @@
 //! The registration desk, scouting and exchange counters. Navigation and
 //! purchases are independent of the cosmetic clock.
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use anyhow::{Context, Result};
 use crystal_assets::{AssetRoot, GameDataSet};
@@ -12,8 +12,8 @@ use crystal_runtime::RuntimeOverworldSession;
 use image::RgbaImage;
 
 use super::super::{pokemon_overworld_art, visible_pokemon_is_shiny};
-use super::Entrance;
 use super::league::{self, Round};
+use super::{Entrance, mine};
 
 pub(super) struct Prize {
     pub id: &'static str,
@@ -94,10 +94,12 @@ pub(super) enum Page {
     Closed,
     Map,
     Guide,
+    ShiftBook,
     Case,
     Shop,
     Confirm,
     Draft,
+    Shaft,
     Lineup,
     Scout,
     Bracket,
@@ -133,12 +135,16 @@ pub(in crate::bevy_shell) struct Session {
     pub(super) order: Vec<usize>,
     pub(super) team: Vec<Pokemon>,
     pub(super) opponent: Option<Round>,
+    /// Future opponents live only at this desk. Rebuild them from the
+    /// registration on Continue, without retaining a second save format.
+    shift: VecDeque<Round>,
     pub(super) trade: Vec<Pokemon>,
     pub(super) bracket: Vec<String>,
     pub(super) offer: usize,
-    pub(super) ore: bool,
     pub(super) notice: Option<&'static str>,
     pub(super) result: Option<ResultCard>,
+    /// Presentation only. Resumed manifests open at their saved station.
+    pub(super) cage_departure: Option<u64>,
     pub(super) campaign: Option<Box<RuntimeOverworldSession>>,
     pub(super) art: HashMap<(String, bool), RgbaImage>,
 }
@@ -158,6 +164,10 @@ impl Session {
                 Entrance::Map => Page::Map,
                 Entrance::Medals => Page::Case,
                 Entrance::Exchange => Page::Shop,
+                Entrance::DryHouse => {
+                    session.venue = Venue::Mine;
+                    Page::Guide
+                }
             };
         }
         session
@@ -172,12 +182,13 @@ impl Session {
             order: vec![],
             team: vec![],
             opponent: None,
+            shift: VecDeque::new(),
             trade: vec![],
             bracket: vec![],
             offer: 0,
-            ore: false,
             notice: None,
             result: None,
+            cage_departure: None,
             campaign: None,
             art: HashMap::new(),
         }
@@ -186,15 +197,16 @@ impl Session {
     pub(super) fn cache(&mut self, root: &AssetRoot) {
         if !matches!(
             self.page,
-            Page::Lineup | Page::Draft | Page::Swap | Page::Scout
+            Page::Shaft | Page::Lineup | Page::Draft | Page::Swap | Page::Scout
         ) {
             return;
         }
+        let scouting = self.page == Page::Scout;
         for mon in self
             .team
             .iter()
             .chain(&self.trade)
-            .chain(self.opponent.iter().flat_map(|r| &r.team))
+            .chain(self.opponent.iter().filter(|_| scouting).flat_map(|r| &r.team))
         {
             let shiny = visible_pokemon_is_shiny(mon);
             let key = (mon.species.id.clone(), shiny);
@@ -206,25 +218,34 @@ impl Session {
 
     fn load(&mut self, data: &GameDataSet, records: &FrontierRecords) -> Result<()> {
         let tour = records.tour.as_ref().context("no Frontier registration")?;
-        self.team = tour
-            .team
-            .iter()
-            .map(|card| league::partner(data, card, false))
-            .collect::<Result<_>>()?;
-        self.ore = false;
-        self.opponent = Some(league::round(data, tour, tour.wins, false)?);
+        self.team = league::registered_team(data, tour)?;
+        self.deal(data, records, tour)
+    }
+
+    fn deal(&mut self, data: &GameDataSet, records: &FrontierRecords, tour: &Tour) -> Result<()> {
+        self.shift.clear();
+        self.opponent = if tour.venue == Venue::Mine {
+            let streak = records.results[Venue::Mine as usize].streak;
+            self.shift = mine::shift(data, tour, streak)?;
+            Some(self.shift.pop_front().context("missing Soudan stop")?)
+        } else {
+            Some(league::round(data, tour, tour.wins)?)
+        };
+        self.result = None;
         self.order.clear();
         self.trade.clear();
         self.bracket.clear();
         self.cursor = self.team.iter().position(|m| m.hp > 0).unwrap_or(0);
         if tour.venue == Venue::Lab && tour.wins > 0 && !tour.swapped {
-            self.trade = league::round(data, tour, tour.wins - 1, false)?
+            self.trade = league::round(data, tour, tour.wins - 1)?
                 .team
                 .iter()
-                .map(|mon| league::partner(data, &league::register(mon), true))
+                .map(|mon| league::partner(data, &league::register(mon)))
                 .collect::<Result<_>>()?;
         }
-        self.page = if tour.venue == Venue::Grandstand {
+        self.page = if tour.venue == Venue::Mine {
+            Page::Shaft
+        } else if tour.venue == Venue::Grandstand {
             self.bracket = league::bracket(data, tour)?;
             Page::Bracket
         } else {
@@ -265,6 +286,13 @@ impl Session {
         if let Some(i) = self.order.iter().position(|&idx| idx == self.cursor) {
             self.order.remove(i);
         } else if self.order.len() < count {
+            if self.venue == Venue::Mine
+                && let Some(problem) = mine::entry_problem(
+                    self.order.iter().copied().chain([self.cursor]).map(|i| &self.team[i]),
+                )
+            {
+                return self.message(problem);
+            }
             self.order.push(self.cursor);
         } else {
             return self.message("A REMOVES A SELECTION");
@@ -317,6 +345,7 @@ impl Session {
             Page::Guide => match button {
                 B => self.page = Page::Map,
                 Select if desk.tour.is_some() => self.page = Page::Retire,
+                Start | Select if self.venue == Venue::Mine => self.page = Page::ShiftBook,
                 Start => self.page = Page::Case,
                 Left | Up => self.cycle(-1),
                 Right | Down => self.cycle(1),
@@ -326,17 +355,34 @@ impl Session {
                             self.venue = tour.venue;
                             return Ok(self.message("FINISH THIS COURSE FIRST"));
                         }
-                        self.load(data, desk)?;
-                    } else {
-                        self.team = league::draft(data, state, self.venue)?;
-                        if self.team.len() < self.venue.party_size() {
-                            return Ok(self.message("NEED MORE NON-MAIL PALS"));
+                        match league::registered_team(data, tour) {
+                            Ok(team) => {
+                                self.team = team;
+                                self.deal(data, desk, tour)?;
+                                return Ok(action);
+                            }
+                            // Old cards can contain a retired species, duplicate
+                            // item or restricted partner. Keep the seed and wins.
+                            Err(err) if self.venue == Venue::Mine => {
+                                bevy::log::info!("Refile Soudan entry: {err:#}");
+                                self.notice = Some("NEW RULES. REPICK THREE");
+                            }
+                            Err(err) => return Err(err),
                         }
-                        self.cursor = 0;
-                        self.order.clear();
-                        self.page = Page::Draft;
                     }
+                    self.team = league::draft(data, state, self.venue)?;
+                    if self.team.len() < self.venue.party_size() {
+                        self.page = Page::Guide;
+                        return Ok(self.message("NEED MORE NON-MAIL PALS"));
+                    }
+                    self.cursor = 0;
+                    self.order.clear();
+                    self.page = Page::Draft;
                 }
+                _ => action = Action::None,
+            },
+            Page::ShiftBook => match button {
+                A | B | Start | Select => self.page = Page::Guide,
                 _ => action = Action::None,
             },
             Page::Retire => match button {
@@ -346,6 +392,7 @@ impl Session {
                     self.page = Page::Map;
                     self.team.clear();
                     self.opponent = None;
+                    self.shift.clear();
                     self.trade.clear();
                     self.order.clear();
                     self.art.clear();
@@ -363,10 +410,11 @@ impl Session {
                     if self.order.len() != self.venue.party_size() {
                         return Ok(self.message("FILL ALL ENTRY SLOTS"));
                     }
+                    let prior = desk.tour.as_ref();
                     let tour = Tour {
                         venue: self.venue,
-                        seed: league::seed(state, self.venue),
-                        wins: 0,
+                        seed: prior.map_or_else(|| league::seed(state, self.venue), |t| t.seed),
+                        wins: prior.map_or(0, |t| t.wins),
                         team: self
                             .order
                             .iter()
@@ -375,13 +423,15 @@ impl Session {
                         swapped: false,
                     };
                     let desk = &mut state.northstar.frontier;
-                    desk.tour = Some(tour);
+                    let replaced = desk.tour.replace(tour);
                     if let Err(err) = self.load(data, desk) {
-                        desk.tour = None;
+                        desk.tour = replaced;
                         return Err(err);
                     }
-                    let record = &mut desk.results[self.venue as usize];
-                    record.starts = record.starts.saturating_add(1);
+                    if replaced.is_none() {
+                        let record = &mut desk.results[self.venue as usize];
+                        record.starts = record.starts.saturating_add(1);
+                    }
                     action = Action::Confirm;
                 }
             },
@@ -390,15 +440,23 @@ impl Session {
                 B => self.page = Page::Map,
                 _ => action = Action::None,
             },
-            Page::Lineup => {
-                let tour = desk.tour.as_ref().context("course registration")?;
+            Page::Lineup | Page::Shaft => {
+                desk.tour.as_ref().context("course registration")?;
                 match button {
+                    B if self.venue == Venue::Mine && self.page == Page::Lineup => {
+                        self.page = Page::Shaft;
+                    }
                     B => self.page = Page::Map,
                     Up => self.step(-1, self.team.len()),
                     Down => self.step(1, self.team.len()),
-                    Left | Right if self.venue == Venue::Mine => {
-                        self.ore = !self.ore;
-                        self.opponent = Some(league::round(data, tour, tour.wins, self.ore)?);
+                    Left if self.venue == Venue::Mine => self.step(-1, self.team.len()),
+                    Right if self.venue == Venue::Mine => self.step(1, self.team.len()),
+                    Select if self.venue == Venue::Mine => {
+                        self.page = if self.page == Page::Shaft {
+                            Page::Lineup
+                        } else {
+                            Page::Shaft
+                        };
                     }
                     Left | Right if self.venue == Venue::Grandstand => self.page = Page::Bracket,
                     Left | Right if !self.trade.is_empty() => {
@@ -429,6 +487,7 @@ impl Session {
                 }
             }
             Page::Scout => match button {
+                B | Select | A if self.venue == Venue::Mine => self.page = Page::Result,
                 B | Select | A => self.page = Page::Lineup,
                 _ => {
                     let n = self.opponent.as_ref().context("match preview")?.team.len();
@@ -503,7 +562,21 @@ impl Session {
                 _ => action = Action::None,
             },
             Page::Result => match button {
+                Select if self.venue == Venue::Mine => {
+                    // The previous round stays attached to its own ticket
+                    // until the player orders the cage down to the next one.
+                    self.offer = 0;
+                    self.page = Page::Scout;
+                }
+                A if self.venue == Venue::Mine && desk.tour.is_some() => {
+                    // Only the combat copy ever spent HP, PP or an item.
+                    self.opponent = Some(self.shift.pop_front().context("next station")?);
+                    self.cursor = 0;
+                    self.result = None;
+                    self.page = Page::Shaft;
+                }
                 A if desk.tour.is_some() => self.load(data, desk)?,
+                A if self.venue == Venue::Mine => self.page = Page::Guide,
                 A | B => self.page = Page::Map,
                 Start => self.page = Page::Case,
                 _ => action = Action::None,

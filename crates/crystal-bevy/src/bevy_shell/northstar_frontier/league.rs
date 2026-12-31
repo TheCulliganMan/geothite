@@ -8,6 +8,8 @@ use crystal_core::models::{self, Dv, LearnedMove, Move, Pokemon, PokemonSpecies,
 use crystal_core::northstar::frontier::{Entrant, Tour, Venue};
 use crystal_core::state::GameState;
 
+use super::mine;
+
 pub(super) struct Site {
     pub name: &'static str,
     pub badge: &'static str,
@@ -35,18 +37,18 @@ pub(super) fn site(venue: Venue) -> &'static Site {
             defeat: "Leave your boots by the door. We'll deal you back in.",
         },
         Venue::Mine => &Site {
-            name: "BATTLE MINE",
+            name: "SOUDAN BATTLE MINE",
             badge: "PICKAXE",
-            keeper: "MN_GYM_2",
+            keeper: "MN_LEAGUE_2",
             guide: [
-                "BRING 3 FOR FOUR TUNNELS",
-                "HP AND PP CARRY FORWARD",
-                "SPRING HEALS 35 PERCENT",
-                "ORE PATH EARNS 4 MORE BP",
+                "7 SINGLES   3 VS 3   SET",
+                "3 DIFFERENT SPECIES",
+                "NO REPEATED HELD ITEMS",
+                "FULL HEAL EACH BATTLE",
             ],
-            welcome: "Follow the blue lamp for water. Red leads into the ore.",
-            victory: "You found the daylight. That pick belonged to my crew.",
-            defeat: "Follow the lanterns home. We'll keep the headlamp lit.",
+            welcome: "Down to Level 27. Win all seven for BP. Flint waits at 21 and 49 wins.",
+            victory: "Lamp back on the hook. Pickaxe on your coat.",
+            defeat: "The cage is here. I'll put your lamp on charge.",
         },
         Venue::Lab => &Site {
             name: "BATTLE LAB",
@@ -132,23 +134,25 @@ pub(super) fn seed(state: &GameState, venue: Venue) -> u32 {
     mix(u32::from(state.player_id) ^ attempts.wrapping_mul(127) ^ ((venue as u32 + 1) << 24))
 }
 
-fn mix(mut n: u32) -> u32 {
+pub(super) fn mix(mut n: u32) -> u32 {
     n = (n ^ (n >> 16)).wrapping_mul(0x7feb_352d);
     n = (n ^ (n >> 15)).wrapping_mul(0x846c_a68b);
     n ^ (n >> 16)
 }
 
-/// The same pack-backed legal move builder serves opponents and rentals.
-/// Keep two native attacks, coverage, then an available tactical option.
-fn loadout(data: &GameDataSet, mon: &mut Pokemon) -> Result<()> {
-    let profile = &mon.species;
+/// The Mine, other opponents and rentals all learn from the active pack.
+pub(super) fn move_pool<'a>(
+    data: &'a GameDataSet,
+    profile: &PokemonSpecies,
+    level: u8,
+) -> Result<Vec<&'a Move>> {
     let lessons = data
         .learnsets
         .get(&profile.id)
         .context("missing league learnset")?;
-    let mut pool: Vec<_> = lessons
+    Ok(lessons
         .iter()
-        .filter(|lesson| lesson.0 <= mon.level)
+        .filter(|lesson| lesson.0 <= level)
         .filter_map(|lesson| data.moves.get(&lesson.1))
         .chain(
             profile
@@ -168,7 +172,13 @@ fn loadout(data: &GameDataSet, mon: &mut Pokemon) -> Result<()> {
                         | "FUTURE_SIGHT"
                 )
         })
-        .collect();
+        .collect())
+}
+
+/// Keep two native attacks, coverage, then an available tactical option.
+fn loadout(data: &GameDataSet, mon: &mut Pokemon) -> Result<()> {
+    let profile = &mon.species;
+    let mut pool = move_pool(data, profile, mon.level)?;
     let score = |m: &Move| u32::from(m.power.min(115)) * u32::from(m.accuracy.max(1));
     pool.sort_by_key(|m| std::cmp::Reverse(score(m)));
     let mut selected: Vec<&Move> = Vec::new();
@@ -256,7 +266,7 @@ fn draw(
         "not enough eligible Minnesota partners"
     );
     choices.sort_by_key(|p| mix(seed ^ u32::from(p.int_id)));
-    // A themed lead gives the forecast and fork choices tactical meaning.
+    // A themed lead gives the forecast tactical meaning.
     if let Some(i) = choices
         .iter()
         .position(|p| p.type1 == theme || p.type2 == theme)
@@ -306,7 +316,12 @@ fn draw(
         .collect()
 }
 
-fn build(data: &GameDataSet, species: &PokemonSpecies, level: u8, dvs: Dv) -> Result<Pokemon> {
+pub(super) fn build(
+    data: &GameDataSet,
+    species: &PokemonSpecies,
+    level: u8,
+    dvs: Dv,
+) -> Result<Pokemon> {
     models::create_pokemon_from_known_dvs(
         species,
         level,
@@ -330,7 +345,9 @@ pub(super) fn register(mon: &Pokemon) -> Entrant {
     }
 }
 
-pub(super) fn partner(data: &GameDataSet, card: &Entrant, heal: bool) -> Result<Pokemon> {
+/// All current venues start each bout fresh. A legacy Mine entry can
+/// contain spent PP or HP, which are not carried into an exhibition.
+pub(super) fn partner(data: &GameDataSet, card: &Entrant) -> Result<Pokemon> {
     ensure!(
         data.minnesota_dex_members()
             .any(|name| name == card.species),
@@ -347,19 +364,31 @@ pub(super) fn partner(data: &GameDataSet, card: &Entrant, heal: bool) -> Result<
             .moves
             .get(&slot.name)
             .context("missing registered move")?;
-        let max = models::max_move_pp(definition.pp, slot.pp_ups);
-        slot.current_pp = if heal { max } else { slot.current_pp.min(max) };
+        slot.current_pp = models::max_move_pp(definition.pp, slot.pp_ups);
     }
     mon.nickname.clone_from(&card.nickname);
     mon.happiness = card.happiness;
     if let Some(item) = &card.item {
         ensure!(data.items.contains_key(item), "missing registered item");
-        mon.item = Some(item.clone());
     }
-    if !heal {
-        mon.hp = card.hp.min(mon.max_hp);
-    }
+    mon.item.clone_from(&card.item);
     Ok(mon)
+}
+
+/// Separate restoration of saved cards from generating the opponents.
+/// A failed draw must never let a player change a valid registration.
+pub(super) fn registered_team(data: &GameDataSet, tour: &Tour) -> Result<Vec<Pokemon>> {
+    let team = tour
+        .team
+        .iter()
+        .map(|card| partner(data, card))
+        .collect::<Result<Vec<_>>>()?;
+    if tour.venue == Venue::Mine
+        && let Some(reason) = mine::entry_problem(&team)
+    {
+        anyhow::bail!("{reason}");
+    }
+    Ok(team)
 }
 
 pub(super) fn draft(data: &GameDataSet, state: &GameState, venue: Venue) -> Result<Vec<Pokemon>> {
@@ -380,7 +409,7 @@ pub(super) fn draft(data: &GameDataSet, state: &GameState, venue: Venue) -> Resu
                     .minnesota_dex_members()
                     .any(|name| name == m.species.id)
         })
-        .map(|m| partner(data, &register(m), true))
+        .map(|m| partner(data, &register(m)))
         .collect()
 }
 
@@ -390,6 +419,7 @@ pub(super) struct Round {
     pub team: Vec<Pokemon>,
     pub level: u8,
     pub boss: bool,
+    pub stop: Option<mine::Stop>,
 }
 
 fn hosts(data: &GameDataSet, venue: Venue, seed: u32) -> Result<Vec<&Trainer>> {
@@ -435,7 +465,7 @@ pub(super) fn bracket(data: &GameDataSet, tour: &Tour) -> Result<Vec<String>> {
     Ok(slots)
 }
 
-pub(super) fn round(data: &GameDataSet, tour: &Tour, number: u8, ore: bool) -> Result<Round> {
+pub(super) fn round(data: &GameDataSet, tour: &Tour, number: u8) -> Result<Round> {
     let venue = tour.venue;
     let boss = number + 1 == venue.rounds();
     let host = if boss {
@@ -445,9 +475,7 @@ pub(super) fn round(data: &GameDataSet, tour: &Tour, number: u8, ore: bool) -> R
             .context("missing Frontier guardian")?
     } else {
         let pool = hosts(data, venue, tour.seed)?;
-        let index = if venue == Venue::Mine {
-            2 * usize::from(number) + usize::from(ore)
-        } else if venue == Venue::Grandstand && number == 1 {
+        let index = if venue == Venue::Grandstand && number == 1 {
             semifinal(tour.seed)
         } else {
             usize::from(number)
@@ -463,10 +491,9 @@ pub(super) fn round(data: &GameDataSet, tour: &Tour, number: u8, ore: bool) -> R
     };
     let size = match venue {
         Venue::Arena | Venue::Grandstand => 4,
-        Venue::Mine if !boss => 2,
         _ => 3,
     };
-    let draw_seed = mix(tour.seed ^ (u32::from(number) + 1) * 4099 ^ u32::from(ore));
+    let draw_seed = mix(tour.seed ^ (u32::from(number) + 1) * 4099);
     let theme = match venue {
         Venue::Lodge => {
             if boss {
@@ -483,8 +510,7 @@ pub(super) fn round(data: &GameDataSet, tour: &Tour, number: u8, ore: bool) -> R
             Weather::Sun => "FIRE",
             _ => "GROUND",
         },
-        Venue::Mine if ore => "STEEL",
-        Venue::Mine => "WATER",
+        Venue::Mine => anyhow::bail!("Soudan requires a complete shift"),
     };
     let mut team = draw(data, draw_seed, level, size, theme)?;
     if boss
@@ -505,6 +531,7 @@ pub(super) fn round(data: &GameDataSet, tour: &Tour, number: u8, ore: bool) -> R
         team,
         level,
         boss,
+        stop: None,
     })
 }
 

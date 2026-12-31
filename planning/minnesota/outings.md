@@ -237,8 +237,11 @@ A live win earns a festival stamp and ¥1,000, rising to ¥10,000 for your
 After the Hall of Fame, open **Frontier** in solo play. Choose a landmark
 with the arrows and press **A** for rules, **Start** for medals or
 **Select** for the BP exchange. The six courses include a rental draft,
-doubles and a bracket. Exhibition battles leave your field team intact.
-See [Ely Battle Frontier](battle-frontier.md) for registration, prizes
+doubles and a bracket. At the [Soudan Battle Mine](soudan-battle-mine.md),
+register three and ride down through seven singles to Level 27. You can
+also walk west from Ely and enter at the Dry House. Exhibition battles
+leave your field team intact.
+See [Ely and Soudan Battle Frontier](battle-frontier.md) for registration, prizes
 and how to suspend a course between battles.
 
 ## Forecast

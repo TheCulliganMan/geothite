@@ -351,9 +351,8 @@ fn convert_spatial_batches_on_pool(
             .enumerate()
             .collect::<std::collections::VecDeque<_>>(),
     );
-    // Bevy scope() ticks this pool's executor while awaiting its children.
-    // A terrain task therefore cannot starve its own one-thread pool. Do not
-    // replace this with block_on() over ordinary spawned task handles.
+    // This pool contains only compact conversion jobs. Let the calling
+    // worker participate, including on a one-thread conversion pool.
     let output = pool.scope(|scope| {
         for _ in 0..workers {
             let pending = &pending;
@@ -391,6 +390,15 @@ pub(super) fn prepare_with_authentic_bounds(
     tile_size: Vec2,
     authentic_bounds: Option<AuthenticBounds>,
 ) -> Vec<PreparedBatch> {
+    prepare_domains(separate_authentic_domains(source, authentic_bounds), tile_size)
+}
+
+// Fade extraction only selects and reindexes existing triangles. Their
+// source domain survives unchanged, including unresolved crossings.
+pub(super) fn prepare_domains(
+    domains: impl IntoIterator<Item = (AuthenticDomain, SurfaceMeshData)>,
+    tile_size: Vec2,
+) -> Vec<PreparedBatch> {
     // A native-only control for paired measurements of this same renderer.
     // Authentic-domain separation remains necessary even when disabled.
     #[cfg(target_arch = "wasm32")]
@@ -400,7 +408,6 @@ pub(super) fn prepare_with_authentic_bounds(
         static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *ENABLED.get_or_init(|| std::env::var("CRYSTAL_TERRAIN_BATCHING").as_deref() != Ok("off"))
     };
-    let domains = separate_authentic_domains(source, authentic_bounds);
     #[cfg(not(target_arch = "wasm32"))]
     {
         static PARALLEL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -408,7 +415,7 @@ pub(super) fn prepare_with_authentic_bounds(
             std::env::var("CRYSTAL_TERRAIN_BATCH_PARALLEL").as_deref() != Ok("off")
         });
         if enabled && spatial_batching {
-            if let Some(pool) = bevy::tasks::AsyncComputeTaskPool::try_get() {
+            if let Some(background) = bevy::tasks::AsyncComputeTaskPool::try_get() {
                 // Source-domain decisions and spatial ordering stay serial.
                 // Only independent compact mesh/coverage conversion is parallel.
                 let batches = domains
@@ -423,13 +430,26 @@ pub(super) fn prepare_with_authentic_bounds(
                     .iter()
                     .map(|(_, data)| data.indices.len() / 3)
                     .sum::<usize>();
-                let parallel = batches.len() >= 4 && triangles >= 16_384;
+                // A scoped wait on AsyncComputeTaskPool can steal an entire
+                // map build or grove job before returning its finished batches.
+                // Isolate these short jobs and bound their extra worker count.
+                static CONVERSION: std::sync::OnceLock<bevy::tasks::TaskPool> =
+                    std::sync::OnceLock::new();
+                let parallel = background.thread_num() >= 4
+                    && batches.len() >= 4 && triangles >= 16_384;
+                let workers = (background.thread_num() / 2).clamp(1, 4);
                 let _trace = crate::loading_trace::span("region.convert_spatial_batches", || {
                     serde_json::json!({"batches":batches.len(),"triangles":triangles,
-                        "workers":if parallel {pool.thread_num().min(batches.len()).max(1)}else{1},
+                        "workers":if parallel {workers.min(batches.len())}else{1},
                         "parallel":parallel})
                 });
                 return if parallel {
+                    let pool = CONVERSION.get_or_init(|| {
+                        bevy::tasks::TaskPoolBuilder::new()
+                            .thread_name("Terrain conversion".to_owned())
+                            .num_threads(workers)
+                            .build()
+                    });
                     convert_spatial_batches_on_pool(batches, pool)
                 } else {
                     batches
@@ -749,24 +769,28 @@ pub(super) fn separate_authentic_domains(
     let mut indices: [Vec<u32>; 3] = std::array::from_fn(|_| Vec::new());
     let mut clipped: [SurfaceMeshData; 3] = std::array::from_fn(|_| default());
     for triangle in source.indices.chunks_exact(3) {
+        // valid_topology guarantees finite positions. Extrema give the
+        // same half-space tests without fetching four attribute streams.
+        let [a, b, c] = [triangle[0], triangle[1], triangle[2]].map(|i| {
+            let [x, _, z] = source.positions[i as usize];
+            Vec2::new(x, z)
+        });
+        let low = a.min(b).min(c);
+        let high = a.max(b).max(c);
+        if low.cmpge(bounds.min).all() && high.cmple(bounds.max).all() {
+            indices[0].extend_from_slice(triangle);
+            continue;
+        }
+        // A triangle lying entirely on a plane is not outside that plane.
+        if (high.cmple(bounds.min) & low.cmplt(bounds.min)).any()
+            || (low.cmpge(bounds.max) & high.cmpgt(bounds.max)).any()
+        {
+            indices[1].extend_from_slice(triangle);
+            continue;
+        }
         let corners = [triangle[0], triangle[1], triangle[2]]
             .map(|i| ClipCorner::from_source(&source, i as usize));
-        if planes.iter().all(|&plane| {
-            corners
-                .iter()
-                .all(|p| signed_plane_distance(p.position, plane) >= 0.0)
-        }) {
-            indices[0].extend_from_slice(triangle);
-        } else if planes.iter().any(|&plane| {
-            corners
-                .iter()
-                .all(|p| signed_plane_distance(p.position, plane) <= 0.0)
-                && corners
-                    .iter()
-                    .any(|p| signed_plane_distance(p.position, plane) < 0.0)
-        }) {
-            indices[1].extend_from_slice(triangle);
-        } else if !corners.iter().all(|c| c.finite())
+        if !corners.iter().all(|c| c.finite())
             || corners
                 .iter()
                 .any(|c| c.normal.map(f32::to_bits) != corners[0].normal.map(f32::to_bits))

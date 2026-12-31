@@ -46,6 +46,7 @@ enum Place {
     Town(usize),
     Road(usize),
     Preserve,
+    Soudan,
     StateFair(FairGates),
 }
 
@@ -62,6 +63,9 @@ impl Place {
         if let Some(gates) = stop.fair {
             return Some(Self::StateFair(gates));
         }
+        if stop.is_soudan() {
+            return Some(Self::Soudan);
+        }
         TOWNS
             .iter()
             .position(|t| t.0 == stop.landmark.name)
@@ -77,14 +81,16 @@ impl Place {
             (Self::Preserve, Self::Town(i)) | (Self::Town(i), Self::Preserve) => {
                 TOWNS[i].0 == "BOUNDARY WATERS"
             }
-            _ => fair_gate(self, other).is_some(),
+            _ => side_path(self, other).is_some(),
         }
     }
 }
 
-fn fair_gate(from: Place, to: Place) -> Option<&'static str> {
-    use Place::{Road, StateFair, Town};
+fn side_path(from: Place, to: Place) -> Option<&'static str> {
+    use Place::{Road, Soudan, StateFair, Town};
     match (from, to) {
+        (Town(i), Soudan) if town(i) == "ELY" => Some("ELY WEST > SOUDAN MINE"),
+        (Soudan, Town(i)) if town(i) == "ELY" => Some("EAST PATH > ELY"),
         (Town(i), StateFair(g)) if g.st_paul && town(i) == "ST PAUL" => {
             Some("GATE 5 N > STATE FAIR")
         }
@@ -171,7 +177,7 @@ fn exits(places: &BTreeSet<Place>, here: Place, itasca_gate: bool) -> Vec<String
         if !here.touches(next) {
             continue;
         }
-        if let Some(gate) = fair_gate(here, next) {
+        if let Some(gate) = side_path(here, next) {
             rows.push(gate.into());
             continue;
         }
@@ -196,7 +202,7 @@ fn directions(chain: &[Place], itasca_gate: bool) -> Vec<String> {
     use Place::{Preserve, Road, StateFair, Town};
     let mut rows = Vec::new();
     for (i, pair) in chain.windows(2).enumerate() {
-        if let Some(gate) = fair_gate(pair[0], pair[1]) {
+        if let Some(gate) = side_path(pair[0], pair[1]) {
             rows.push(gate.into());
             continue;
         }
@@ -377,6 +383,9 @@ pub(super) fn guide(stops: &[Stop], here: usize, selected: usize) -> Option<Guid
     if to == Place::Preserve {
         result.rows.push("CHECK IN AT BASECAMP".into());
     }
+    if to == Place::Soudan {
+        result.rows.push("ENTER THE DRY HOUSE".into());
+    }
     Some(result)
 }
 
@@ -424,6 +433,20 @@ mod tests {
         });
         stops.push(fair);
         stops
+    }
+
+    #[test]
+    fn soudan_is_a_walking_branch_from_ely_in_both_directions() {
+        let mut stops = atlas();
+        stops.push(stop(202, "SOUDAN BATTLE MINE", None));
+        let approach = guide(&stops, 113, 202).expect("Route 13 to Soudan");
+        assert_eq!(approach.path, [113, 13, 202]);
+        assert_eq!(
+            approach.rows,
+            ["R13 > ELY", "ELY WEST > SOUDAN MINE", "ENTER THE DRY HOUSE"]
+        );
+        let back = guide(&stops, 202, 13).expect("return to Ely");
+        assert_eq!(back.rows, ["EAST PATH > ELY"]);
     }
 
     #[test]

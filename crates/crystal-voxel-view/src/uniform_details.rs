@@ -6,7 +6,14 @@ use crate::{
 };
 use bevy::prelude::*;
 
-fn sample(rig: &PersonRig, at: Vec2, side: f32) -> Option<(Vec3, Vec3, [u16; 4], [f32; 4])> {
+// Signed distances above the fitted shirt. Negative values face the back.
+const SEAM: f32 = 0.011;
+const TRIM: f32 = 0.017;
+const BUTTON: f32 = 0.023;
+const BUCKLE: f32 = 0.030;
+
+fn sample(rig: &PersonRig, at: Vec2, rise: f32) -> Option<(Vec3, Vec3, [u16; 4], [f32; 4])> {
+    let side = rise.signum();
     let mut result = None;
     let mut depth = f32::NEG_INFINITY;
     for face in rig.mesh.indices.chunks_exact(3) {
@@ -47,7 +54,7 @@ fn sample(rig: &PersonRig, at: Vec2, side: f32) -> Option<(Vec3, Vec3, [u16; 4],
         blend.truncate(4);
         let total: f32 = blend.iter().map(|p| p.1).sum();
         result = Some((
-            p + Vec3::Z * (0.026 * side),
+            p + Vec3::Z * rise,
             normal.normalize(),
             std::array::from_fn(|i| blend.get(i).map_or(0, |p| p.0)),
             std::array::from_fn(|i| blend.get(i).map_or(0., |p| p.1 / total)),
@@ -55,7 +62,34 @@ fn sample(rig: &PersonRig, at: Vec2, side: f32) -> Option<(Vec3, Vec3, [u16; 4],
     }
     result
 }
-fn triangle(out: &mut CostumeMesh, rig: &PersonRig, p: [Vec2; 3], side: f32, rgb: [u8; 3]) {
+
+// Close a raised panel back to the shirt along its exposed outline. Reuse
+// the samples on the front so the edge stays joined when the torso bends.
+fn hem(out: &mut CostumeMesh, a: usize, b: usize, rise: f32) {
+    let p = |i: usize| Vec3::from_array(out.surface.positions[i]);
+    let normal = (p(b) - p(a)).cross(Vec3::Z * rise.signum()).normalize();
+    let first = out.surface.positions.len() as u32;
+    for (i, inset) in [(a, rise), (b, rise), (a, 0.), (b, 0.)] {
+        let mut point = out.surface.positions[i];
+        point[2] -= inset;
+        out.surface.positions.push(point);
+        out.surface.normals.push(normal.to_array());
+        out.surface.uvs.push([0.; 2]);
+        out.surface.colors.push(out.surface.colors[i]);
+        out.joints.push(out.joints[i]);
+        out.weights.push(out.weights[i]);
+    }
+    out.surface.indices.extend([0, 1, 2, 2, 1, 3].map(|i| first + i));
+}
+
+fn triangle(
+    out: &mut CostumeMesh,
+    rig: &PersonRig,
+    p: [Vec2; 3],
+    rim: [bool; 3],
+    rise: f32,
+    rgb: [u8; 3],
+) {
     let edges = [(0, 1, 2), (1, 2, 0), (2, 0, 1)];
     let &(a, b, c) = edges
         .iter()
@@ -66,12 +100,17 @@ fn triangle(out: &mut CostumeMesh, rig: &PersonRig, p: [Vec2; 3], side: f32, rgb
         .unwrap();
     if p[a].distance_squared(p[b]) > 0.045 * 0.045 {
         let mid = (p[a] + p[b]) * 0.5;
-        triangle(out, rig, [p[a], mid, p[c]], side, rgb);
-        triangle(out, rig, [mid, p[b], p[c]], side, rgb);
+        let on_edge = rim[a] && rim[b];
+        triangle(
+            out, rig, [p[a], mid, p[c]], [rim[a], on_edge, rim[c]], rise, rgb,
+        );
+        triangle(
+            out, rig, [mid, p[b], p[c]], [on_edge, rim[b], rim[c]], rise, rgb,
+        );
         return;
     }
     let Some(vertices) = p
-        .map(|p| sample(rig, p, side))
+        .map(|p| sample(rig, p, rise))
         .into_iter()
         .collect::<Option<Vec<_>>>()
     else {
@@ -81,7 +120,7 @@ fn triangle(out: &mut CostumeMesh, rig: &PersonRig, p: [Vec2; 3], side: f32, rgb
     if geometric.length_squared() < 1e-12 {
         return;
     }
-    let order = if geometric.z * side > 0. {
+    let order = if geometric.z * rise > 0. {
         [0, 1, 2]
     } else {
         [0, 2, 1]
@@ -98,8 +137,13 @@ fn triangle(out: &mut CostumeMesh, rig: &PersonRig, p: [Vec2; 3], side: f32, rgb
         out.weights.push(w);
     }
     out.surface.indices.extend([first, first + 1, first + 2]);
+    for (a, b, _) in edges {
+        if rim[order[a]] && rim[order[b]] {
+            hem(out, first as usize + a, first as usize + b, rise);
+        }
+    }
 }
-fn panel(out: &mut CostumeMesh, rig: &PersonRig, points: &[[f32; 2]], side: f32, rgb: [u8; 3]) {
+fn panel(out: &mut CostumeMesh, rig: &PersonRig, points: &[[f32; 2]], rise: f32, rgb: [u8; 3]) {
     let center: Vec2 =
         points.iter().map(|&p| Vec2::from_array(p)).sum::<Vec2>() / points.len() as f32;
     for i in 0..points.len() {
@@ -111,22 +155,23 @@ fn panel(out: &mut CostumeMesh, rig: &PersonRig, points: &[[f32; 2]], side: f32,
                 Vec2::from_array(points[i]),
                 Vec2::from_array(points[(i + 1) % points.len()]),
             ],
-            side,
+            [false, true, true],
+            rise,
             rgb,
         );
     }
 }
-fn rectangle(out: &mut CostumeMesh, rig: &PersonRig, b: [f32; 4], side: f32, rgb: [u8; 3]) {
+fn rectangle(out: &mut CostumeMesh, rig: &PersonRig, b: [f32; 4], rise: f32, rgb: [u8; 3]) {
     panel(
         out,
         rig,
         &[[b[0], b[2]], [b[1], b[2]], [b[1], b[3]], [b[0], b[3]]],
-        side,
+        rise,
         rgb,
     );
 }
 fn belt(out: &mut CostumeMesh, rig: &PersonRig) -> Option<()> {
-    waist_band(out, rig, 1.45, 0.185, [30, 31, 36])
+    waist_band(out, rig, 1.404, 0.212, [30, 31, 36])
 }
 fn waist_band(
     out: &mut CostumeMesh,
@@ -136,20 +181,31 @@ fn waist_band(
     color: [u8; 3],
 ) -> Option<()> {
     const SIDES: usize = 64;
-    const ROWS: usize = 6;
+    // Roll the edges into the sampled body. A straight open cylinder
+    // leaves a sliver of daylight below the belt when the hips tilt.
+    const PROFILE: [(f32, f32, f32); 7] = [
+        (0., 0.001, -0.82),
+        (0.055, 0.013, -0.48),
+        (0.14, 0.019, -0.04),
+        (0.5, 0.019, 0.),
+        (0.86, 0.019, 0.04),
+        (0.945, 0.013, 0.48),
+        (1., 0.001, 0.82),
+    ];
     let first = out.surface.positions.len() as u32;
     let rgb = Color::srgb_u8(color[0], color[1], color[2]).to_linear();
-    for row in 0..=ROWS {
+    for (fraction, rise, bevel) in PROFILE {
         for col in 0..=SIDES {
-            let y = bottom + height * row as f32 / ROWS as f32;
+            let y = bottom + height * fraction;
             let a = std::f32::consts::TAU * col as f32 / SIDES as f32;
             let direction = Vec2::new(a.sin(), a.cos());
             let sample = crate::garment_fit::section(rig, y, direction)?;
-            let radius = sample.radius + 0.018;
+            let radius = sample.radius + rise;
             out.surface
                 .positions
                 .push([direction.x * radius, y, 0.05 + direction.y * radius]);
-            out.surface.normals.push([direction.x, 0., direction.y]);
+            let normal = Vec3::new(direction.x, bevel, direction.y).normalize();
+            out.surface.normals.push(normal.to_array());
             out.surface.uvs.push([0.; 2]);
             out.surface.colors.push([rgb.red, rgb.green, rgb.blue, 1.]);
             let mut influences = sample.influences;
@@ -164,7 +220,7 @@ fn waist_band(
             }));
         }
     }
-    for row in 0..ROWS {
+    for row in 0..PROFILE.len() - 1 {
         for col in 0..SIDES {
             let a = first + (row * (SIDES + 1) + col) as u32;
             let b = a + (SIDES + 1) as u32;
@@ -256,14 +312,13 @@ fn cardigan_details(rig: &PersonRig, look: Look) -> Option<CostumeMesh> {
         &mut out,
         rig,
         &[[-0.15, 2.43], [0.15, 2.43], [0., 2.10]],
-        1.,
+        SEAM,
         [234, 233, 220],
     );
     let trim = look
         .shirt
         .map(|channel| (channel as f32 * 0.78).round() as u8);
     for sign in [-1., 1.] {
-        let first = out.surface.positions.len();
         panel(
             &mut out,
             rig,
@@ -273,14 +328,11 @@ fn cardigan_details(rig: &PersonRig, look: Look) -> Option<CostumeMesh> {
                 [0.025 * sign, 2.10],
                 [0., 2.10],
             ],
-            1.,
+            TRIM,
             trim,
         );
-        for p in &mut out.surface.positions[first..] {
-            p[2] += 0.006;
-        }
     }
-    rectangle(&mut out, rig, [-0.018, 0.018, 1.62, 2.10], 1., trim);
+    rectangle(&mut out, rig, [-0.018, 0.018, 1.62, 2.10], SEAM, trim);
     for y in [1.76, 1.94, 2.10] {
         let points: Vec<_> = (0..12)
             .map(|i| {
@@ -288,11 +340,7 @@ fn cardigan_details(rig: &PersonRig, look: Look) -> Option<CostumeMesh> {
                 [0.018 * a.cos(), y + 0.018 * a.sin()]
             })
             .collect();
-        let first = out.surface.positions.len();
-        panel(&mut out, rig, &points, 1., [222, 204, 166]);
-        for p in &mut out.surface.positions[first..] {
-            p[2] += 0.012;
-        }
+        panel(&mut out, rig, &points, BUTTON, [222, 204, 166]);
     }
     Some(out)
 }
@@ -309,7 +357,7 @@ fn rocket_details(rig: &PersonRig, look: Look) -> Option<CostumeMesh> {
     // A fitted chest emblem leaves the shared back/sleeve atlas unmarked.
     // Separate convex strokes keep the counter open without overlapping faces.
     let red = [209, 43, 57];
-    rectangle(&mut out, rig, [-0.16, -0.08, 1.90, 2.35], 1., red);
+    rectangle(&mut out, rig, [-0.16, -0.08, 1.90, 2.35], SEAM, red);
     panel(
         &mut out,
         rig,
@@ -320,14 +368,14 @@ fn rocket_details(rig: &PersonRig, look: Look) -> Option<CostumeMesh> {
             [0.07, 2.27],
             [-0.08, 2.27],
         ],
-        1.,
+        SEAM,
         red,
     );
     panel(
         &mut out,
         rig,
         &[[0.07, 2.27], [0.14, 2.29], [0.14, 2.12], [0.07, 2.14]],
-        1.,
+        SEAM,
         red,
     );
     panel(
@@ -340,14 +388,14 @@ fn rocket_details(rig: &PersonRig, look: Look) -> Option<CostumeMesh> {
             [0.07, 2.14],
             [-0.08, 2.14],
         ],
-        1.,
+        SEAM,
         red,
     );
     panel(
         &mut out,
         rig,
         &[[0.01, 2.06], [0.08, 2.06], [0.19, 1.90], [0.10, 1.90]],
-        1.,
+        SEAM,
         red,
     );
     Some(out)
@@ -419,43 +467,31 @@ pub(crate) fn build_with_uniform(
             &mut out,
             rig,
             [-0.042, 0.042, 1.545, 2.36],
-            1.,
+            SEAM,
             [81, 30, 39],
         );
-        let first = out.surface.positions.len();
         rectangle(
             &mut out,
             rig,
             [-0.009, 0.009, 1.565, 2.33],
-            1.,
+            TRIM,
             [179, 169, 148],
         );
-        for p in &mut out.surface.positions[first..] {
-            p[2] += 0.006;
-        }
         for sign in [-1., 1.] {
-            let first = out.surface.positions.len();
             let collar = [[0.015, 2.34], [0.12, 2.43], [0.25, 2.34], [0.12, 2.23]]
                 .map(|[x, y]| [x * sign, y]);
-            panel(&mut out, rig, &collar, 1., [164, 39, 47]);
-            for p in &mut out.surface.positions[first..] {
-                p[2] += 0.012;
-            }
+            panel(&mut out, rig, &collar, BUTTON, [164, 39, 47]);
             let pocket = [[0.11, 1.73], [0.24, 1.84], [0.26, 1.815], [0.13, 1.705]]
                 .map(|[x, y]| [x * sign, y]);
-            panel(&mut out, rig, &pocket, 1., [116, 34, 44]);
+            panel(&mut out, rig, &pocket, SEAM, [116, 34, 44]);
         }
-        let first = out.surface.positions.len();
         rectangle(
             &mut out,
             rig,
             [-0.02, 0.02, 2.24, 2.30],
-            1.,
+            BUCKLE,
             [193, 181, 151],
         );
-        for p in &mut out.surface.positions[first..] {
-            p[2] += 0.014;
-        }
         return Some(out);
     }
     if matches!(look.texture_key, "gentleman" | "gym_guide" | "unused_guy") {
@@ -476,39 +512,26 @@ pub(crate) fn build_with_uniform(
             &mut out,
             rig,
             &[[-0.13, 2.43], [0.13, 2.43], [0., 1.96]],
-            1.,
+            SEAM,
             [234, 233, 220],
         );
         for sign in [-1., 1.] {
-            let first = out.surface.positions.len();
             let points =
                 [[0.13, 2.43], [0.29, 2.30], [0.22, 2.21], [0., 1.96]].map(|[x, y]| [x * sign, y]);
             let lapel = look
                 .shirt
                 .map(|channel| (channel as f32 * 0.82).round() as u8);
-            panel(&mut out, rig, &points, 1., lapel);
-            for p in &mut out.surface.positions[first..] {
-                p[2] += 0.006;
-            }
+            panel(&mut out, rig, &points, TRIM, lapel);
         }
         if look.texture_key == "gentleman" {
             // The two bow wings and knot are raised above the ivory shirt.
             for sign in [-1., 1.] {
-                let first = out.surface.positions.len();
                 let points =
                     [[0.018, 2.32], [0.13, 2.38], [0.13, 2.26]].map(|[x, y]| [x * sign, y]);
-                panel(&mut out, rig, &points, 1., [28, 36, 49]);
-                for p in &mut out.surface.positions[first..] {
-                    p[2] += 0.012;
-                }
+                panel(&mut out, rig, &points, BUTTON, [28, 36, 49]);
             }
-            let first = out.surface.positions.len();
-            rectangle(&mut out, rig, [-0.025, 0.025, 2.29, 2.35], 1., [43, 51, 62]);
-            for p in &mut out.surface.positions[first..] {
-                p[2] += 0.016;
-            }
+            rectangle(&mut out, rig, [-0.025, 0.025, 2.29, 2.35], BUCKLE, [43, 51, 62]);
         } else {
-            let first = out.surface.positions.len();
             panel(
                 &mut out,
                 rig,
@@ -520,24 +543,21 @@ pub(crate) fn build_with_uniform(
                     [0.024, 2.06],
                     [0.032, 2.29],
                 ],
-                1.,
+                BUTTON,
                 if ochre_suit {
                     [45, 117, 119]
                 } else {
                     [145, 49, 63]
                 },
             );
-            for p in &mut out.surface.positions[first..] {
-                p[2] += 0.012;
-            }
         }
-        rectangle(&mut out, rig, [-0.014, 0.014, 1.50, 1.94], 1., opening);
-        rectangle(&mut out, rig, [-0.24, -0.10, 2.08, 2.105], 1., opening);
+        rectangle(&mut out, rig, [-0.014, 0.014, 1.50, 1.94], SEAM, opening);
+        rectangle(&mut out, rig, [-0.24, -0.10, 2.08, 2.105], SEAM, opening);
         if ochre_suit {
             for sign in [-1., 1.] {
                 let pocket = [[0.10, 1.72], [0.25, 1.72], [0.25, 1.695], [0.10, 1.695]]
                     .map(|[x, y]| [x * sign, y]);
-                panel(&mut out, rig, &pocket, 1., opening);
+                panel(&mut out, rig, &pocket, SEAM, opening);
             }
         }
         for y in [1.64, 1.81] {
@@ -547,11 +567,7 @@ pub(crate) fn build_with_uniform(
                     [0.015 * a.cos(), y + 0.015 * a.sin()]
                 })
                 .collect();
-            let first = out.surface.positions.len();
-            panel(&mut out, rig, &points, 1., [73, 83, 97]);
-            for p in &mut out.surface.positions[first..] {
-                p[2] += 0.006;
-            }
+            panel(&mut out, rig, &points, TRIM, [73, 83, 97]);
         }
         return Some(out);
     }
@@ -563,7 +579,6 @@ pub(crate) fn build_with_uniform(
         // Wrapped gi lapels are front-only geometry: painting them on the
         // source shirt would repeat the lapels on the sleeves and back.
         for sign in [-1., 1.] {
-            let first = out.surface.positions.len();
             // The inner collar ends at the wrap; carrying both strips to
             // the waist produced an X emblem rather than layered clothing.
             let points = if sign < 0. {
@@ -571,20 +586,11 @@ pub(crate) fn build_with_uniform(
             } else {
                 [[0.09, 2.43], [0.20, 2.38], [-0.16, 1.65], [-0.23, 1.65]]
             };
-            panel(&mut out, rig, &points, 1., [47, 63, 82]);
-            if sign > 0. {
-                // Raise the outer lapel at its crossing to avoid z fighting.
-                for p in &mut out.surface.positions[first..] {
-                    p[2] += 0.007;
-                }
-            }
+            let rise = if sign > 0. { TRIM } else { SEAM };
+            panel(&mut out, rig, &points, rise, [47, 63, 82]);
         }
         belt(&mut out, rig)?;
-        let first = out.surface.positions.len();
-        rectangle(&mut out, rig, [-0.045, 0.045, 1.49, 1.60], 1., [39, 40, 43]);
-        for p in &mut out.surface.positions[first..] {
-            p[2] += 0.006;
-        }
+        rectangle(&mut out, rig, [-0.045, 0.045, 1.49, 1.60], BUCKLE, [39, 40, 43]);
         // Two tapered cloth ends distinguish a tied martial belt from a
         // plain waist stripe. Sample the torso skin palette so the ends
         // follow the same bend as the knot instead of hanging rigidly.
@@ -597,11 +603,7 @@ pub(crate) fn build_with_uniform(
             ],
             [[0.005, 1.53], [0.045, 1.53], [0.100, 1.37], [0.055, 1.35]],
         ] {
-            let first = out.surface.positions.len();
-            panel(&mut out, rig, &points, 1., [30, 31, 36]);
-            for p in &mut out.surface.positions[first..] {
-                p[2] += 0.009;
-            }
+            panel(&mut out, rig, &points, BUCKLE + 0.003, [30, 31, 36]);
         }
         return Some(out);
     }
@@ -613,7 +615,7 @@ pub(crate) fn build_with_uniform(
             &mut out,
             rig,
             &[[-0.15, 2.34], [0.15, 2.34], [0.29, 1.50], [-0.29, 1.50]],
-            1.,
+            SEAM,
             cloth,
         );
         for sign in [-1., 1.] {
@@ -622,33 +624,25 @@ pub(crate) fn build_with_uniform(
                 &mut out,
                 rig,
                 [0.10 * sign - 0.025, 0.10 * sign + 0.025, 2.34, 2.47],
-                1.,
+                SEAM,
                 cloth,
             );
         }
         waist_band(&mut out, rig, 1.50, 0.055, [205, 192, 159])?;
-        let pocket_start = out.surface.positions.len();
         rectangle(
             &mut out,
             rig,
             [-0.115, 0.115, 1.68, 1.88],
-            1.,
+            BUTTON,
             [205, 192, 159],
         );
-        for p in &mut out.surface.positions[pocket_start..] {
-            p[2] += 0.009;
-        }
-        let badge_start = out.surface.positions.len();
         rectangle(
             &mut out,
             rig,
             [0.055, 0.125, 2.20, 2.235],
-            1.,
+            BUTTON,
             [211, 175, 80],
         );
-        for p in &mut out.surface.positions[badge_start..] {
-            p[2] += 0.009;
-        }
         return Some(out);
     }
     let sailor = look.texture_key == "sailor";
@@ -672,7 +666,7 @@ pub(crate) fn build_with_uniform(
             &mut out,
             rig,
             &collar,
-            1.,
+            SEAM,
             if sailor {
                 navy
             } else if captain {
@@ -689,31 +683,23 @@ pub(crate) fn build_with_uniform(
         );
     }
     if sailor {
-        let start = out.surface.positions.len();
         panel(
             &mut out,
             rig,
             &[[0., 2.18], [-0.047, 2.09], [0., 1.86], [0.047, 2.09]],
-            1.,
+            TRIM,
             [161, 46, 53],
         );
-        for p in &mut out.surface.positions[start..] {
-            p[2] += 0.006;
-        }
-        rectangle(&mut out, rig, [-0.29, 0.29, 2.10, 2.38], -1., navy);
-        let start = out.surface.positions.len();
+        rectangle(&mut out, rig, [-0.29, 0.29, 2.10, 2.38], -SEAM, navy);
         rectangle(
             &mut out,
             rig,
             [-0.24, 0.24, 2.135, 2.15],
-            -1.,
+            -TRIM,
             [228, 228, 211],
         );
-        for p in &mut out.surface.positions[start..] {
-            p[2] -= 0.006;
-        }
     } else {
-        rectangle(&mut out, rig, [-0.018, 0.018, 1.72, 2.19], 1., [26, 42, 65]);
+        rectangle(&mut out, rig, [-0.018, 0.018, 1.72, 2.19], SEAM, [26, 42, 65]);
         for y in [1.80, 1.97, 2.14] {
             for x in if captain { vec![-0.11, 0.11] } else { vec![0.] } {
                 let points: Vec<_> = (0..12)
@@ -722,25 +708,17 @@ pub(crate) fn build_with_uniform(
                         [x + 0.016 * a.cos(), y + 0.016 * a.sin()]
                     })
                     .collect();
-                let start = out.surface.positions.len();
-                panel(&mut out, rig, &points, 1., gold);
-                for p in &mut out.surface.positions[start..] {
-                    p[2] += 0.006;
-                }
+                panel(&mut out, rig, &points, BUTTON, gold);
             }
         }
         for sign in [-1., 1.] {
-            let start = out.surface.positions.len();
             rectangle(
                 &mut out,
                 rig,
                 [0.18 * sign - 0.040, 0.18 * sign + 0.040, 2.285, 2.32],
-                1.,
+                TRIM,
                 if captain { gold } else { navy },
             );
-            for p in &mut out.surface.positions[start..] {
-                p[2] += 0.006;
-            }
         }
         if !captain {
             panel(
@@ -754,23 +732,19 @@ pub(crate) fn build_with_uniform(
                     [0.19, 2.02],
                     [0.15, 2.05],
                 ],
-                1.,
+                SEAM,
                 gold,
             );
             rectangle(
                 &mut out,
                 rig,
                 [-0.25, -0.09, 1.985, 2.008],
-                1.,
+                SEAM,
                 [64, 83, 111],
             );
         }
         belt(&mut out, rig)?;
-        let start = out.surface.positions.len();
-        rectangle(&mut out, rig, [-0.045, 0.045, 1.485, 1.600], 1., gold);
-        for p in &mut out.surface.positions[start..] {
-            p[2] += 0.006;
-        }
+        rectangle(&mut out, rig, [-0.045, 0.045, 1.485, 1.600], BUCKLE, gold);
     }
     Some(out)
 }

@@ -157,6 +157,17 @@ impl Outdoor {
 fn color(c:[f32;3])->Color {Color::srgb(c[0],c[1],c[2])}
 
 fn venue_profile(frame: &VisualBattleFrame) -> Rig {
+    if frame.environment == VisualBattleEnvironment::Cave && frame.soudan.is_some() {
+        // The work lamps pick up the front of the cage and its brass plate.
+        // A cooler edge keeps dark coats legible against the exposed rock.
+        return Rig {
+            ambient: [0.87, 0.94, 1.0],
+            cd_m2: 2460.0,
+            key: lamp([1.0, 0.91, 0.77], 9450.0, [-6., 10., 11.]),
+            fill: lamp([0.91, 0.94, 1.0], 2950.0, [10., 4., 7.]),
+            rim: lamp([0.65, 0.90, 1.0], 3070.0, [6., 5., -11.]),
+        };
+    }
     if frame.environment == VisualBattleEnvironment::Ice
         && let Some(ice) = crate::mesh::glacier::chamber(&frame.map_id)
     {

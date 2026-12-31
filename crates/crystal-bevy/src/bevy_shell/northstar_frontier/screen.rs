@@ -1,12 +1,14 @@
 //! The LED screen and its text view share one layout and one input model.
+mod shaft;
+
 use crystal_core::models::Pokemon;
 use crystal_core::northstar::frontier::{FrontierRecords, Venue};
 
 use super::super::northstar_lcd::{CREAM, GOLD, Ink, MINT, Screen};
 use super::super::visible_pokemon_is_shiny;
 use super::art::{self, CORAL, DEEP, DENIM, ICE, INK};
-use super::league;
 use super::session::{PRIZES, Page, Session};
+use super::{league, mine};
 
 fn short(text: &str, count: usize) -> String {
     text.replace('_', " ")
@@ -14,6 +16,15 @@ fn short(text: &str, count: usize) -> String {
         .chars()
         .take(count)
         .collect()
+}
+
+fn compact_type(name: &str) -> &str {
+    match name {
+        "ELECTRIC" => "ELEC",
+        "FIGHTING" => "FIGHT",
+        "PSYCHIC" => "PSY",
+        _ => name,
+    }
 }
 
 fn label(lcd: &mut Screen, x: usize, y: usize, text: &str, ink: Ink) {
@@ -115,14 +126,20 @@ pub(super) fn draw(ui: &Session, desk: &FrontierRecords, frame: u64, paint: bool
                         label(s, x + 4, y, "!", MINT);
                     }
                 } else {
-                    medal(s, venue, x + 14, y + 2, 1, owned, frame);
-                    let badge = league::site(venue).badge;
+                    let best = desk.results[i].best;
+                    let enamel = owned.then(|| shaft::enamel(venue, best));
+                    medal(s, venue, x + 14, y + 2, 1, enamel, frame);
+                    let badge = if venue == Venue::Mine && owned {
+                        mine::grade(best)
+                    } else {
+                        league::site(venue).badge
+                    };
                     label(
                         s,
                         x + 22 - badge.len() * 3,
                         y + 28,
                         badge,
-                        if owned { art::accent(venue) } else { ICE },
+                        enamel.unwrap_or(ICE),
                     );
                 }
                 if venue == ui.venue {
@@ -133,7 +150,14 @@ pub(super) fn draw(ui: &Session, desk: &FrontierRecords, frame: u64, paint: bool
             center(s, 102, site.name, color);
             if map {
                 let status = if let Some(t) = suspended {
-                    format!("RESUME ROUND {}/{}", t.wins + 1, ui.venue.rounds())
+                    if t.venue == Venue::Mine {
+                        let level = mine::depths(t.seed)[usize::from(t.wins)];
+                        format!("RESUME DOWN TO LEVEL {level}")
+                    } else {
+                        format!("RESUME ROUND {}/{}", t.wins + 1, ui.venue.rounds())
+                    }
+                } else if ui.venue == Venue::Mine {
+                    format!("WEST OF ELY   {} BP", desk.mine_prize())
                 } else {
                     format!("{} MEDAL   {}/6", site.badge, desk.medals())
                 };
@@ -159,7 +183,12 @@ pub(super) fn draw(ui: &Session, desk: &FrontierRecords, frame: u64, paint: bool
         Page::Guide => {
             header(s, site.name, "RULES", color);
             art::building(s, ui.venue, 4, 15, frame);
-            label(s, 56, 17, &format!("{} MEDAL", site.badge), GOLD);
+            let badge = if ui.venue == Venue::Mine {
+                format!("CLEAR FOR {} BP", desk.mine_prize())
+            } else {
+                format!("{} MEDAL", site.badge)
+            };
+            label(s, 56, 17, &badge, GOLD);
             label(s, 56, 29, "LV50  NO PACK", ICE);
             label(s, 56, 41, &format!("BEST {}", record.best), CREAM);
             for (i, line) in site.guide.iter().enumerate() {
@@ -169,22 +198,34 @@ pub(super) fn draw(ui: &Session, desk: &FrontierRecords, frame: u64, paint: bool
             if let Some(tour) = &desk.tour {
                 let here = league::site(tour.venue).name;
                 center(s, 99, &format!("ACTIVE {here}"), MINT);
-                center(
-                    s,
-                    109,
-                    &format!("ROUND {}/{}", tour.wins + 1, tour.venue.rounds()),
-                    CREAM,
-                );
+                let progress = if tour.venue == Venue::Mine {
+                    let level = mine::depths(tour.seed)[usize::from(tour.wins)];
+                    format!("BOUT {}/7  DOWN TO LEVEL {level}", tour.wins + 1)
+                } else {
+                    format!("ROUND {}/{}", tour.wins + 1, tour.venue.rounds())
+                };
+                center(s, 109, &progress, CREAM);
                 center(s, 119, "SELECT RETIRE COURSE", CORAL);
-                footer(s, "A RESUME            B MAP");
+                let action = if ui.venue == Venue::Mine {
+                    "A RESUME START BOOK B MAP"
+                } else {
+                    "A RESUME            B MAP"
+                };
+                footer(s, action);
             } else {
                 prose(s, 99, 3, site.welcome);
-                footer(s, "A REGISTER          B MAP");
+                let action = if ui.venue == Venue::Mine {
+                    "A ENTER  START BOOK  B MAP"
+                } else {
+                    "A REGISTER          B MAP"
+                };
+                footer(s, action);
             }
         }
+        Page::ShiftBook => shaft::book(s, desk, frame),
         Page::Retire => {
             if let Some(tour) = &desk.tour {
-                header(s, league::site(tour.venue).name, &bp, CORAL);
+                header(s, league::site(tour.venue).name, "RETIRE", CORAL);
                 art::building(s, tour.venue, 58, 20, frame);
                 center(s, 62, "RETIRE THIS TEAM?", CORAL);
                 prose(
@@ -200,7 +241,7 @@ pub(super) fn draw(ui: &Session, desk: &FrontierRecords, frame: u64, paint: bool
             let prize = &PRIZES[ui.cursor];
             header(s, "BP EXCHANGE", &bp, GOLD);
             if ui.page == Page::Confirm {
-                medal(s, ui.venue, 63, 18, 2, true, frame);
+                medal(s, ui.venue, 63, 18, 2, Some(color), frame);
                 center(s, 70, prize.label, CREAM);
                 center(s, 82, &format!("SPEND {} BP?", prize.price), GOLD);
                 center(
@@ -236,6 +277,7 @@ pub(super) fn draw(ui: &Session, desk: &FrontierRecords, frame: u64, paint: bool
                 footer(s, "A PICK   START CASE B MAP");
             }
         }
+        Page::Shaft => shaft::draw(s, ui, desk, frame),
         Page::Draft | Page::Lineup | Page::Swap | Page::Scout => {
             roster(s, ui, desk, frame);
         }
@@ -274,7 +316,7 @@ pub(super) fn draw(ui: &Session, desk: &FrontierRecords, frame: u64, paint: bool
             }
             s.rect(121, 38, 1, 49, ICE);
             s.rect(122, 62, 11, 1, GOLD);
-            medal(s, ui.venue, 135, 50, 1, true, frame);
+            medal(s, ui.venue, 135, 50, 1, Some(color), frame);
             center(
                 s,
                 118,
@@ -283,6 +325,7 @@ pub(super) fn draw(ui: &Session, desk: &FrontierRecords, frame: u64, paint: bool
             );
             footer(s, "A CHOOSE TEAM       B MAP");
         }
+        Page::Result if ui.venue == Venue::Mine => shaft::result(s, ui, desk, frame),
         Page::Result => {
             if let Some(card) = &ui.result {
                 let cleared = card.win && card.boss;
@@ -299,7 +342,7 @@ pub(super) fn draw(ui: &Session, desk: &FrontierRecords, frame: u64, paint: bool
                 };
                 header(s, title, &bp, color);
                 if cleared {
-                    medal(s, ui.venue, 63, 15, 2, true, frame);
+                    medal(s, ui.venue, 63, 15, 2, Some(color), frame);
                 } else {
                     art::building(s, ui.venue, 58, 22, frame);
                 }
@@ -319,8 +362,6 @@ pub(super) fn draw(ui: &Session, desk: &FrontierRecords, frame: u64, paint: bool
                     site.defeat
                 } else if cleared {
                     site.victory
-                } else if ui.venue == Venue::Mine {
-                    "HP and PP carry forward. A spring can patch up your team."
                 } else if ui.venue == Venue::Lab {
                     "Swap a rental with your opponent before the next match."
                 } else {
@@ -404,7 +445,8 @@ fn roster(s: &mut Screen, ui: &Session, desk: &FrontierRecords, frame: u64) {
         }
         Page::Scout => {
             let Some(round) = round else { return };
-            header(s, "SCOUT", &format!("LV{}", round.level), CORAL);
+            let title = if venue == Venue::Mine { "MATCH LOG" } else { "SCOUT" };
+            header(s, title, &format!("LV{}", round.level), CORAL);
             center(
                 s,
                 17,
@@ -462,10 +504,14 @@ fn roster(s: &mut Screen, ui: &Session, desk: &FrontierRecords, frame: u64) {
     }
     let Some(mon) = team.get(index) else { return };
     let species = &mon.species;
-    let kind = if species.type1 == species.type2 {
-        species.type1.clone()
+    let first = species.type1.trim_end_matches("_TYPE");
+    let second = species.type2.trim_end_matches("_TYPE");
+    let kind = if first == second {
+        first.to_owned()
+    } else if first.len() + second.len() > 12 {
+        format!("{}/{}", compact_type(first), compact_type(second))
     } else {
-        format!("{}/{}", species.type1, species.type2)
+        format!("{first}/{second}")
     };
     label(s, 4, 60, &short(&mon.nickname, 11), color);
     label(s, 77, 60, &short(&kind, 13), ICE);
@@ -485,9 +531,19 @@ fn roster(s: &mut Screen, ui: &Session, desk: &FrontierRecords, frame: u64) {
     }
     match ui.page {
         Page::Draft => {
-            center(s, 108, "CHOOSE IN LEAD ORDER", ICE);
+            let rule = if venue == Venue::Mine {
+                "NO LEGENDARIES OR MAIL"
+            } else {
+                "CHOOSE IN LEAD ORDER"
+            };
+            center(s, 108, rule, ICE);
             center(s, 119, "LV50   FIELD TEAM SAFE", MINT);
             footer(s, "START REGISTER     B BACK");
+        }
+        Page::Scout if venue == Venue::Mine => {
+            center(s, 108, &format!("{} OF 3   {}", index + 1, mon.species.id), ICE);
+            center(s, 119, "L/R REVIEW THEIR TEAM", MINT);
+            footer(s, "A OR B RETURN TO RESULT");
         }
         Page::Scout => {
             center(s, 110, "L/R CHECK THEIR TEAM", CORAL);
@@ -498,10 +554,13 @@ fn roster(s: &mut Screen, ui: &Session, desk: &FrontierRecords, frame: u64) {
             center(s, 119, "LEFT/RIGHT NEW PARTNER", MINT);
             footer(s, "A TRADE          B CANCEL");
         }
+        Page::Lineup if venue == Venue::Mine => {
+            center(s, 108, &format!("LEAD {}", ui.team[0].nickname), MINT);
+            center(s, 119, "A LEAD     SELECT SHAFT", ICE);
+            footer(s, "START BATTLE      B SHAFT");
+        }
         _ => {
             let hint = match venue {
-                Venue::Mine if ui.ore => "L/R ORE +4 BP NO HEAL",
-                Venue::Mine => "L/R SPRING +35% HP +5 PP",
                 Venue::Lab if !ui.trade.is_empty() => "L/R SWAP ONE RENTAL",
                 Venue::Lighthouse => league::forecast(venue, n),
                 Venue::Grandstand => "A PICK FOUR   L/R BRACKET",
@@ -524,7 +583,15 @@ fn roster(s: &mut Screen, ui: &Session, desk: &FrontierRecords, frame: u64) {
     }
 }
 
-fn medal(s: &mut Screen, venue: Venue, x: usize, y: usize, scale: usize, owned: bool, frame: u64) {
+fn medal(
+    s: &mut Screen,
+    venue: Venue,
+    x: usize,
+    y: usize,
+    scale: usize,
+    enamel: Option<Ink>,
+    frame: u64,
+) {
     if s.pixels.is_empty() {
         return;
     }
@@ -554,7 +621,7 @@ fn medal(s: &mut Screen, venue: Venue, x: usize, y: usize, scale: usize, owned: 
             let dy = row as i32 - 14;
             let d = dx * dx + dy * dy;
             let c = match d {
-                0..=20 => art::accent(venue),
+                0..=20 => enamel.unwrap_or(DENIM),
                 21..=29 => DEEP,
                 30..=44 if dy < 0 => CREAM,
                 30..=44 => GOLD,
@@ -570,7 +637,7 @@ fn medal(s: &mut Screen, venue: Venue, x: usize, y: usize, scale: usize, owned: 
                     if col == 5 || col == 11 {
                         CREAM
                     } else {
-                        art::accent(venue)
+                        enamel.unwrap_or(DEEP)
                     }
                 }
                 _ => continue,
@@ -580,7 +647,7 @@ fn medal(s: &mut Screen, venue: Venue, x: usize, y: usize, scale: usize, owned: 
                 && motif[row - 11].as_bytes()[col - 5] == b'#';
             let ink = if stamp {
                 INK
-            } else if !owned {
+            } else if enamel.is_none() {
                 if d <= 29 { DENIM } else { DEEP }
             } else if d < 58 && (frame / 6 % 30) as usize == col + row / 3 {
                 CREAM

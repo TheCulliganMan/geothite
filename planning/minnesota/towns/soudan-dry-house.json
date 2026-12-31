@@ -1,0 +1,38 @@
+{
+  "name": "MnSoudanDryHouse",
+  "constant": "MN_SOUDAN_DRY_HOUSE",
+  "town": "MnSoudan",
+  "door": [17, 15],
+  "frontage": 10,
+  "depth": 8,
+  "offset": 5,
+  "palette": "Soudan",
+  "floor": ["WcnElyfloor00_0", "WcnElyfloor10_0"],
+  "rows": [
+    "WcnElyback0_0 WcnElyback0_0 WcnElyrearWindow0_0 WcnElyrearWindow0_0 WcnElyback0_0 WcnElyback0_0 SoudanSign0_0 SoudanSign1_0 SoudanSign2_0 SoudanSign3_0 WcnElyback0_0 WcnElyback0_0 WcnElyrearWindow0_0 WcnElyrearWindow0_0 WcnElyback0_0 WcnElyback0_0",
+    "WcnElyback0_0 WcnElyback0_0 WcnElyback0_0 WcnElyback0_0 WcnElyback0_0 WcnElyback0_0 SoudanSign0_1 SoudanSign1_1 SoudanSign2_1 SoudanSign3_1 WcnElyback0_0 WcnElyback0_0 WcnElyback0_0 WcnElyback0_0 WcnElyback0_0 WcnElyback0_0",
+    "WcnElyleft0_0 . SoudanCoats0_0 SoudanCoats1_0 . . SoudanGate0_0 SoudanGate1_0 SoudanGate2_0 SoudanGate3_0 . . SoudanLamps0_0 SoudanLamps1_0 . WcnElyright0_0",
+    "WcnElyleft0_0 . SoudanCoats0_1 SoudanCoats1_1 . . SoudanGate0_1 SoudanGate1_1 SoudanGate2_1 SoudanGate3_1 . . SoudanLamps0_1 SoudanLamps1_1 . WcnElyright0_0",
+    "WcnElyleft0_0 . . . . . .SoudanRunner0_0 .SoudanRunner1_0 .SoudanRunner2_0 .SoudanRunner3_0 . . . . . WcnElyright0_0",
+    "WcnElyleft0_0 . . . . . .SoudanRunner0_1 .SoudanRunner1_1 .SoudanRunner2_1 .SoudanRunner3_1 . . . . . WcnElyright0_0",
+    "WcnElyleft0_0 . SoudanBoard0_0 SoudanBoard1_0 . . .SoudanRunner0_0 .SoudanRunner1_0 .SoudanRunner2_0 .SoudanRunner3_0 . . SoudanTill0_0 SoudanTill1_0 . WcnElyright0_0",
+    "WcnElyleft0_0 . SoudanBoard0_1 SoudanBoard1_1 . . .SoudanRunner0_1 .SoudanRunner1_1 .SoudanRunner2_1 .SoudanRunner3_1 . . SoudanTill0_1 SoudanTill1_1 . WcnElyright0_0",
+    "WcnElyleft0_0 . . . . . .SoudanRunner0_0 .SoudanRunner1_0 .SoudanRunner2_0 .SoudanRunner3_0 . . . . . WcnElyright0_0",
+    "WcnElyleft0_0 . . . . . .SoudanRunner0_1 .SoudanRunner1_1 .SoudanRunner2_1 .SoudanRunner3_1 . . . . . WcnElyright0_0",
+    "WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 .WcnElyentry0_0 .WcnElyentry1_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0",
+    "WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 .WcnElyentry0_1 .WcnElyentry1_1 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0 WcnElyfront0_0"
+  ],
+  "residents": [
+    {"sprite":"SPRITE_MN_VAR_TUNNEL_ENGINEER","at":[8,5],"facing":"DOWN"},
+    {"sprite":"SPRITE_CLERK","at":[11,6],"facing":"LEFT"},
+    {"sprite":"SPRITE_MN_VAR_BACKCOUNTRY_GUIDE","at":[4,8],"facing":"RIGHT"}
+  ],
+  "signs": [
+    {"at":[3,3]},
+    {"at":[12,3]},
+    {"at":[7,3]},
+    {"at":[8,3]},
+    {"at":[3,7]},
+    {"at":[12,7]}
+  ]
+}

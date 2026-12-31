@@ -9,6 +9,7 @@ mod halls;
 mod lake;
 mod shore;
 mod skyline;
+mod soudan;
 mod spotlight;
 mod stage;
 
@@ -33,7 +34,10 @@ const WIDTH: i32 = 160;
 const HEIGHT: i32 = 144;
 type Ink = u32;
 
-pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Stage>) {
+pub(super) fn render(
+    snapshot: &RuntimeShellSnapshot,
+    mine: Option<crystal_render_api::VisualSoudan>,
+) -> (Panel, Option<Stage>) {
     let world = &snapshot.overworld;
     let name = &world.map_name;
     let map = snapshot.maps.iter().find(|map| map.map_name == *name);
@@ -45,7 +49,9 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Stage>) 
                 .or_else(|| map.metadata.as_ref().map(|m| m.environment.as_str()))
         })
         .unwrap_or_default();
-    let setting = if baptism::venue(snapshot) {
+    let setting = if let Some(station) = mine {
+        Setting::Soudan(station)
+    } else if baptism::venue(snapshot) {
         Setting::Porch
     } else if facility::recognizes(name) {
         // Authoritative exact room families take precedence over the
@@ -308,7 +314,8 @@ impl Landscape {
             }
             ("MnSplitRock" | "MnMaraisCedarApproach", _) | (_, Some("MnR11")) => Self::Superior,
             ("MnStillrootGrove", _)
-            | ("MnEly" | "MnPreservePineEntry" | "MnBemidjiNorthwoods" | "MnTallTaleTrail", _)
+            | ("MnEly" | "MnPreservePineEntry" | "MnBemidjiNorthwoods" | "MnTallTaleTrail"
+                | "MnCedarHollow" | "MnBlueClayHollow" | "MnRootHollow", _)
             | (_, Some("MnR06" | "MnR12" | "MnR17")) => Self::Pines,
             _ if name.contains("Woods") || name.contains("Forest") => Self::Pines,
             _ => Self::Lake,

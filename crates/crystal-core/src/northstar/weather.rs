@@ -96,7 +96,7 @@ impl Region {
             .and_then(|s| s.get(..2))
             .and_then(|n| n.parse::<u8>().ok())
             .unwrap_or(0);
-        if contains(&["Boundary", "Ely", "League", "Quetico", "InternationalFalls"])
+        if contains(&["Boundary", "Ely", "Soudan", "League", "Quetico", "InternationalFalls"])
             || matches!(route, 13 | 17 | 19 | 20)
         {
             Self::Boundary

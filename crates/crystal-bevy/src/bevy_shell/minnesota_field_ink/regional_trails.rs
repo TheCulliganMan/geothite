@@ -94,7 +94,7 @@ fn exact_alias(tile: &BattleTransitionTile) -> bool {
             .all(|(&v, &n)| v == n - b'0')
 }
 fn trail_alias(map: &str, bank: &str) -> Option<u8> {
-    if map == "MnEly" && bank == "mn_ely_snow" {
+    if matches!(map, "MnEly" | "MnSoudan") && bank == "mn_ely_snow" {
         return Some(0x39);
     }
     if map == "MnMaraisCedarApproach" && bank == "mn_mothlight_exterior" {
@@ -144,6 +144,7 @@ fn supported(map: &str, bank: &str) -> bool {
                 | "MnMaraisCedarApproach"
                 | "MnElyShorePass"
                 | "MnEly"
+                | "MnSoudan"
         ))
         && matches!(
             bank,
@@ -210,6 +211,7 @@ impl<'a> Art<'a> {
                     "MnBoundaryWaters"
                         | "MnLeechLake"
                         | "MnEly"
+                        | "MnSoudan"
                         | "MnGrandMarais"
                         | "MnDuluth"
                         | "MnBrainerd"
@@ -256,7 +258,7 @@ impl<'a> Art<'a> {
             }
             if id == 5 && !matches!(original_inks, [37, 24, 3, 0] | [30, 30, 4, 0])
                 || id == 0x2c
-                    && !(map == "MnEly"
+                    && !(matches!(map, "MnEly" | "MnSoudan")
                         && bank == "mn_ely_snow"
                         && super::regional_meadows::ely_lawn(original))
                 || !matches!(id, 5 | 0x2c) && !winter_meadow

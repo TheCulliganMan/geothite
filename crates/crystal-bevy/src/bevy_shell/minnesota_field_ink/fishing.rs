@@ -13,6 +13,7 @@ pub(super) struct Dock {
     post: Point,
     float: Point,
     boat: Option<Point>,
+    canoe: bool,
     accent: u32,
     seed: usize,
 }
@@ -62,7 +63,14 @@ pub(super) fn docks(field: &Field<'_>, window: Window, put: &mut Pen<'_>) -> Vec
                 put(post[0] + dx - width / 2, post[1] + dy, color, 255);
             }
         }
-        docks.push(Dock { post, float, boat, accent, seed: variation(x, y) });
+        docks.push(Dock {
+            post,
+            float,
+            boat,
+            canoe: field.map.map_name == "MnBoundaryWaters",
+            accent,
+            seed: variation(x, y),
+        });
     };
     match (field.map.map_name.as_str(), field.tileset.tileset_id.as_str()) {
         ("MnLeechLake", "mn_headwaters") => add([38, 21], 0x88, 4, [36, 24], Some([40, 23]), 0xe35735),
@@ -73,7 +81,8 @@ pub(super) fn docks(field: &Field<'_>, window: Window, put: &mut Pen<'_>) -> Vec
         ("MnBrainerd", "mn_outdoor_johto_stairs") => add([47, 14], 0x87, 0, [44, 15], Some([50, 14]), 0x4a80d4),
         ("MnR15C00R00", "mn_shiner_narrows") => add([35, 15], 0x8b, 7, [33, 18], Some([38, 17]), 0xd84842),
         ("MnBoundaryWaters", "mn_boundary_safari") => {
-            add([15, 17], 0x86, 8, [12, 19], Some([18, 14]), 0x3c9473)
+            add([15, 17], 0x86, 8, [12, 19], Some([18, 14]), 0xcd3c32);
+            add([90, 13], 0x85, 11, [89, 16], Some([87, 14]), 0xcd3c32);
         }
         ("MnDuluth", "mn_duluth_expanded") => {
             // Cast from the same post into the eastern gap when the
@@ -131,9 +140,16 @@ impl Dock {
         if let Some([bx, by]) = self.boat {
             let bx = bx + [0, 1, 1, 1, 0, -1, -1, -1][phase / 4 % 8];
             let by = by + [1, 1, 0, 0, -1, -1, 0, 0][phase / 2 % 8];
-            ripple([bx, by + 3], phase, 13, &mut paint);
-            cord([x, y], [bx - 15, by - 3], 4, DARK, &mut paint);
-            skiff([bx, by], self.accent, &mut paint);
+            if self.canoe {
+                let end = (x - bx).signum() * 18;
+                ripple([bx, by + 3], phase, 18, &mut paint);
+                cord([x, y], [bx + end, by - 3], 3, DARK, &mut paint);
+                canoe([bx, by], self.accent, &mut paint);
+            } else {
+                ripple([bx, by + 3], phase, 13, &mut paint);
+                cord([x, y], [bx - 15, by - 3], 4, DARK, &mut paint);
+                skiff([bx, by], self.accent, &mut paint);
+            }
         }
         let tip = [x + dir * 16, y - 12 + bite];
         cord([x, y], tip, -2, DARK, &mut paint);
@@ -151,6 +167,48 @@ impl Dock {
                     paint(fx + du, fy - 4 + i as i32, c, 255);
                 }
             }
+        }
+    }
+}
+
+// Two raised stems, ash rails, a woven seat and a beavertail paddle.
+fn canoe([x, y]: Point, accent: u32, put: &mut Pen<'_>) {
+    for dx in -19_i32..=19 {
+        let u = dx.abs();
+        let beam = 4 - (u * u + 32) / 94;
+        let rise = (u / 13) + (u / 16) + 2 * (u / 18);
+        let top = y - beam - 2 - rise;
+        let rail = y + beam - 2 - rise;
+        let keel = rail + if u < 17 { 4 } else { 3 };
+        let column = x + dx;
+        put(column, keel + 1, 0x153659, 146);
+        put(column, keel, DARK, 255);
+        for v in top..keel {
+            let ink = if v == top || u == 19 {
+                DARK
+            } else if v == top + 1 || v == rail {
+                SUN
+            } else if v == rail + 1 || u > 14 {
+                0x773036
+            } else if v > rail {
+                accent
+            } else if u < 2 || dx == 9 {
+                HONEY
+            } else if dx.rem_euclid(4) == 0 {
+                OAK
+            } else {
+                0x60332b
+            };
+            put(column, v, ink, 255);
+        }
+    }
+    for dx in -9..=9 {
+        let v = y - 6 + (dx + 9) / 3;
+        put(x + dx, v, DARK, 255);
+        put(x + dx, v - 1, SUN, 255);
+        if dx > 3 {
+            put(x + dx, v, HONEY, 255);
+            put(x + dx, v + 1, OAK, 255);
         }
     }
 }

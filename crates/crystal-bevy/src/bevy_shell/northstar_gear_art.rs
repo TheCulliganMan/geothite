@@ -417,6 +417,10 @@ pub(in crate::bevy_shell) fn map(
                 && let Some(entry) = town(12)
             {
                 stroke(lcd, point(stop), point(entry), radius, ink);
+            } else if stop.is_soudan()
+                && let Some(ely) = town(13)
+            {
+                stroke(lcd, point(stop), point(ely), radius, ink);
             } else if stop.fair.is_some_and(|gates| gates.st_paul)
                 && let Some(city) = town(4)
             {
@@ -457,6 +461,14 @@ pub(in crate::bevy_shell) fn map(
         let (x, y) = point(stop);
         if stop.fair.is_some() {
             fair_gate(lcd, (x, y));
+        } else if stop.is_soudan() {
+            // Two yellow wheels above the dark A-frame fit inside the cursor.
+            for d in [-1, 1] {
+                line(lcd, (x + d, y - 2), (x + 2 * d, y + 2), NIGHT);
+                dot(lcd, (x + d, y - 2), GOLD);
+            }
+            line(lcd, (x - 2, y + 2), (x + 2, y + 2), NIGHT);
+            dot(lcd, (x, y + 1), CREAM);
         } else if stop.route.is_none() {
             for j in -2_i16..=2 {
                 let r = 2 - j.abs() / 2;
@@ -487,7 +499,7 @@ pub(in crate::bevy_shell) fn map(
             }
         }
     }
-    if from != to && selected.is_some_and(|stop| stop.fair.is_none()) {
+    if from != to && selected.is_some_and(|stop| stop.fair.is_none() && !stop.is_soudan()) {
         for j in -1..=1 {
             line(lcd, (x - 1, y + j), (x + 1, y + j), CORAL);
         }

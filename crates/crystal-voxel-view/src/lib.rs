@@ -169,6 +169,7 @@ mod environment_fx;
 mod exterior_models;
 mod facility;
 mod facility_divider;
+mod field_surroundings;
 mod flower;
 mod flower_shop;
 mod footing;
@@ -293,6 +294,7 @@ mod guide_overview;
 pub use guide_overview::GuideOverviewCapture;
 pub use camera::{CAMERA_PITCH_DEGREES, VoxelCameraControls, VoxelCameraPose, camera_pose};
 pub use cave_water::outdoor as outdoor_water_map;
+pub use field_surroundings::{FieldSurroundings, SurroundingsCache};
 pub use footing::{
     actor_foot, footing_height, resolved_footing_height, tile_at_visual_point,
     visual_point_to_voxel,
@@ -1050,11 +1052,7 @@ fn prepare_runtime_terrain(
             }
             if !opaque.indices.is_empty() {
                 scenery.extend(
-                    terrain_batches::prepare_with_authentic_bounds(
-                        opaque,
-                        build_frame.tile_size,
-                        source_bounds,
-                    )
+                    terrain_batches::prepare_domains([(domain, opaque)], build_frame.tile_size)
                     .into_iter()
                     .map(|batch| (batch, part.texture.clone())),
                 );
@@ -2771,7 +2769,24 @@ fn sync_terrain(
         };
         #[cfg(not(target_arch = "wasm32"))]
         {
-            builds.task = Some(AsyncComputeTaskPool::get().spawn(build));
+            // Tree prototype jobs can occupy the entire shared queue for
+            // seconds. Give ground coverage bounded independent capacity.
+            static TERRAIN: std::sync::OnceLock<bevy::tasks::TaskPool> =
+                std::sync::OnceLock::new();
+            let background = AsyncComputeTaskPool::get();
+            let task = if world_stream::compact_field(frame) && background.thread_num() >= 4 {
+                let pool = TERRAIN.get_or_init(|| {
+                    bevy::tasks::TaskPoolBuilder::new()
+                        .thread_name("Outdoor terrain".to_owned())
+                        .num_threads((background.thread_num() / 2).clamp(2, 4))
+                        .stack_size(32 * 1024 * 1024)
+                        .build()
+                });
+                pool.spawn(build)
+            } else {
+                background.spawn(build)
+            };
+            builds.task = Some(task);
         }
         #[cfg(target_arch = "wasm32")]
         {

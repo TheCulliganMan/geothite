@@ -35,6 +35,31 @@ pub enum VisualBattleEnvironment {
     Ice,
 }
 
+/// The equipment visible beside a Soudan match. These are decorative
+/// landmarks only. They never change battle conditions or move effects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SoudanStation {
+    PumpRoom,
+    VentShaft,
+    Greenstone,
+    OrePass,
+    LampRoom,
+    NightShift,
+    Crosscut,
+    SurveyLine,
+    Haulage,
+    Sump,
+    MontanaStope,
+}
+
+/// One scheduled stop, shared by the pixel backdrop and the 3D gallery.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VisualSoudan {
+    /// Number on the shaft plate from 1 through 27, increasing downwards.
+    pub level: u8,
+    pub station: SoudanStation,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct VisualBattleBattler {
     pub side: VisualBattleSide,
@@ -307,6 +332,9 @@ pub struct VisualBattleFrame {
     pub use_source_scene: bool,
     pub map_id: Arc<str>,
     pub environment: VisualBattleEnvironment,
+    /// Actual underground station for Soudan exhibition matches, including
+    /// remote registrations that leave the overworld map unchanged.
+    pub soudan: Option<VisualSoudan>,
     pub battlers: [Option<VisualBattleBattler>; 2],
     pub doubles: Option<VisualDoubleBattle>,
     pub trainers: [Option<VisualBattleTrainer>; 2],

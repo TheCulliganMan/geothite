@@ -28,6 +28,7 @@ mod marais;
 mod minneapolis;
 mod medtech;
 mod north_city;
+mod soudan;
 mod neighborhood_homes;
 mod roofs;
 mod sawtooth;

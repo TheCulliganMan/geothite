@@ -62,19 +62,25 @@ fn capture_presented_battle(
             })
         })
         .unwrap_or("");
+    let soudan = northstar_frontier::mine_scene(shell, snapshot);
     let mut frame = VisualBattleFrame {
         active: true,
         preparing,
         use_source_scene: immersive_battle_requires_source_scene(shell),
         map_id: Arc::from(snapshot.overworld.map_name.as_str()),
-        environment: immersive_battle_environment_at(
-            &snapshot.overworld.map_name, environment, snapshot.seasonal_water,
-            &snapshot.progression.time,
-            matches!(snapshot.overworld.mode, MovementMode::Surf | MovementMode::SurfPika),
-            battle.battle_type == "BATTLETYPE_FISH",
-            map.map(|m| ((m.attributes.width * 2, m.attributes.height * 2),
-                snapshot.overworld.tile, snapshot.overworld.facing)),
-        ),
+        soudan,
+        environment: if soudan.is_some() {
+            VisualBattleEnvironment::Cave
+        } else {
+            immersive_battle_environment_at(
+                &snapshot.overworld.map_name, environment, snapshot.seasonal_water,
+                &snapshot.progression.time,
+                matches!(snapshot.overworld.mode, MovementMode::Surf | MovementMode::SurfPika),
+                battle.battle_type == "BATTLETYPE_FISH",
+                map.map(|m| ((m.attributes.width * 2, m.attributes.height * 2),
+                    snapshot.overworld.tile, snapshot.overworld.facing)),
+            )
+        },
         ..Default::default()
     };
     frame.trainers = immersive_battle_trainers(snapshot, battle, shell);
