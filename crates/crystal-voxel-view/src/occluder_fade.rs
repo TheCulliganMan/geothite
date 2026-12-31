@@ -1701,6 +1701,16 @@ fn render_leaves_with_limits(
 /// into the group coordinate system; the complete collision BVH stays shared.
 fn merged_opaque_leaf(leaves: &[PreparedLeaf]) -> Option<PreparedLeaf> {
     use bevy::mesh::{Indices, VertexAttributeValues};
+    // Keep the original sorted leaves as opaque draws when their combined
+    // mesh would exceed an entire native transfer frame. Merging widens the
+    // indices to u32. Both paths use the same collision surface and owners.
+    #[cfg(not(target_arch = "wasm32"))]
+    if leaves.iter().map(|leaf| {
+        leaf.mesh.get_vertex_buffer_size()
+            + leaf.mesh.indices().map_or(0, |indices| indices.len() * 4)
+    }).sum::<usize>() > crate::terrain_upload::BYTES_PER_FRAME {
+        return None;
+    }
     let mut merged: Option<Mesh> = None;
     let mut low = Vec3::splat(f32::INFINITY);
     let mut high = Vec3::splat(f32::NEG_INFINITY);

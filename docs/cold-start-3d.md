@@ -740,6 +740,31 @@ The fresh launch spent 8619 ms before tracing. Its p95 was 19.56 ms with
 one fallback. The repeat controller changed tiles at 1565 ms and the
 post-warmup GPU capture arrived at 12051 ms. Neither measures scanout.
 
+#### Native opaque scenery upload domains
+
+Opaque merges now keep the original leaves when merging would exceed the
+terrain transfer allowance. The same triangles retain their collision
+owner and materials. The fresh and repeat routes both recorded zero
+terrain admissions above 4 MiB, down from 15 each. This measures only
+the terrain ledger. Other Bevy assets and driver traffic are outside it.
+
+| Measurement | Baseline | Previous | Repeat | Target |
+|---|---:|---:|---:|---:|
+| Trace to terrain state (ms) | 3478 | 2039 | 2046 | <500 from launch |
+| Pack + runtime (ms) | 992 | 259 | 262 | <25 |
+| Median / p95 / p99 (ms) | 10.70 / 17.24 / 22.82 | 11.50 / 19.85 / 29.05 | 11.21 / 18.34 / 25.42 | <5 / 8.33 / 12 |
+| Worst crossing (ms) | 40.52 | 36.01 | 35.14 | <16.67 |
+| Staged GB / peak mesh MB | 3.121 / 621 | 3.158 / 621 | 3.312 / 604 | |
+| Peak working set (GB) | unavailable | 2.32 | 2.40 | |
+| Returns to temporary terrain | 1 | 1 | 2 | 0 |
+
+Repeat peak admission was 4,193,404 bytes. The admission CPU maximum was
+111 microseconds. Total bytes and fallbacks regressed on repeat. The fresh
+run had one fallback and a 34.13 ms worst crossing. An experimental probe
+at model readiness still captured a flat atlas and was rejected. The
+post-warmup image showed modeled buildings, trees, shadows and the player.
+The repeat validation readback arrived at 13,571 ms from trace start.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.
