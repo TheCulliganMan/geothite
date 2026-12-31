@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 
-from desktop import icon, plist, run, sha256
+from desktop import check_installation, icon, plist, run, sha256
 
 TOOLS = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location("northstar_updates", TOOLS / "northstar-updates.py")
@@ -28,7 +28,9 @@ def environment(target, version):
     env = dict(os.environ, NORTHSTAR_RELEASE=str(version), CARGO_INCREMENTAL="0",
                CARGO_PROFILE_RELEASE_OPT_LEVEL="2", CARGO_PROFILE_RELEASE_LTO="false",
                CARGO_PROFILE_RELEASE_CODEGEN_UNITS="16", CARGO_BUILD_JOBS="2")
-    if target == DARWIN:
+    if target == DARWIN and sys.platform == "darwin":
+        env["MACOSX_DEPLOYMENT_TARGET"] = "12.0"
+    elif target == DARWIN:
         name = target.replace("-", "_")
         env.update(SDKROOT=SDK, COREAUDIO_SDK_PATH=SDK, MACOSX_DEPLOYMENT_TARGET="12.0",
                    LIBCLANG_PATH="/usr/lib/llvm-15/lib")
@@ -58,7 +60,11 @@ def compile_client(target, version, work):
 
 
 def sign_app(app):
-    run("rcodesign", "sign", app)
+    if sys.platform == "darwin":
+        run("codesign", "--force", "--sign", "-", app)
+        run("codesign", "--verify", "--strict", app)
+    else:
+        run("rcodesign", "sign", app)
 
 
 def create_launcher(out, platform, version, work):
@@ -84,7 +90,7 @@ def create_launcher(out, platform, version, work):
                NORTHSTAR_FILE_HASHES="".join(f"{h}  {p}\n" for p, h in hashes.items()))
     executable = dest / names[0]
     run("rustc", "--edition=2024", "--target", target, "-C", "strip=symbols", "-O",
-        *(["-C", "linker=rust-lld"] if mac else []), TOOLS / "northstar-update.rs",
+        *(["-C", "linker=rust-lld"] if mac and sys.platform != "darwin" else []), TOOLS / "northstar-update.rs",
         "-o", executable, env=env)
     if mac:
         executable.chmod(0o755)
@@ -161,6 +167,11 @@ def create_dmg(app, out, work):
 
 def build_mac(out, pack, version, work):
     binary = compile_client(DARWIN, version, work)
+    package_mac(binary, out, pack, version, work)
+
+
+def package_mac(binary, out, pack, version, work):
+    """Assemble and verify the PKG and launcher. Only offline jobs need a DMG."""
     app = out / "Northstar.app"
     executable = app / "Contents/MacOS/Northstar"
     resources = app / "Contents/Resources"
@@ -179,11 +190,19 @@ def build_mac(out, pack, version, work):
     sign_app(app)
     updates.check_client(executable, "macos", version)
     package = out / updates.INSTALLERS["macos"]
-    run("zapp", "pkg", "--no-config", "--app", app, "--version", dotted,
-        "--identifier", "com.ryanculligan.northstar", "--out", package)
-    expanded = unpack_package(package, work)
+    if sys.platform == "darwin":
+        check_installation(executable)
+        run("pkgbuild", "--component", app, "--install-location", "/Applications",
+            "--version", dotted, "--identifier", "com.ryanculligan.northstar", package)
+        run("pkgutil", "--expand-full", package, work / "expanded")
+        expanded = work / "expanded/Payload/Northstar.app"
+    else:
+        run("zapp", "pkg", "--no-config", "--app", app, "--version", dotted,
+            "--identifier", "com.ryanculligan.northstar", "--out", package)
+        expanded = unpack_package(package, work)
     run("diff", "-qr", app, expanded)
-    create_dmg(app, out, work)
+    if sys.platform != "darwin":
+        create_dmg(app, out, work)
     create_launcher(out, "macos", version, work)
 
 

@@ -56,6 +56,17 @@ PY
 }
 
 case "$action" in
+    promote-mac|rehearse-mac)
+        exec 7>>/mnt/homelab/.geothite-build.lock
+        flock -n 7 || { echo 'Homelab build lock is busy'; exit 1; }
+        live_release
+        require_space . 12
+        work=$(mktemp -d "$root/.mac-publish.XXXXXXXX")
+        trap 'rm -r -- "$work"' EXIT
+        tar --no-same-owner -C "$work" -xf - mac_pop.py mac_layers.py
+        python3 -B "$work/mac_pop.py" "$live" "$action" "${5:-}" "${6:-}"
+        df -h .
+        exit ;;
     current)
         live_release
         tar -C "$downloads" -cf - SHA256SUMS.txt updates/{linux,macos,windows}.signed >&3
