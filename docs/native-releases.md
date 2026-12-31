@@ -10,7 +10,7 @@ This path needs no GitHub login, push, hosted runner, artifact or run ID.
 | --- | --- |
 | `just release-setup` | Install or update the toolchain and boot it once. |
 | `just release-linux` | Build `linux/Northstar-Linux-x86_64.run` for x86-64 Linux and Steam Deck. |
-| `just release-mac` | Build `macos/Northstar-macOS.dmg`, `macos/Northstar-macOS.pkg` and the universal update launcher. |
+| `just release-mac` | Build `macos/Northstar-macOS.dmg`, `macos/Northstar-macOS.pkg` and the Apple Silicon update launcher. |
 | `just release` | Build Linux and Mac in sequence from one source export and release number. |
 | `just release-dmg` | Make `dmg/Northstar-macOS.dmg` from the current authenticated Mac PKG on the server, without Cargo. |
 | `just release-stage linux` | Sign and stage only a new Linux release. Use `macos` or `both` for the other selections. |
@@ -84,8 +84,8 @@ Otherwise it chooses the greater of the current UTC date followed by
 pack, release plan, toolchain and packaging code through staging. A pack
 change requires a matched site release and a verified save migration.
 
-The Mac job cross-compiles for Apple Silicon and Intel using the macOS
-SDK and LLVM. It combines the slices and applies an ad hoc signature.
+The Mac job cross-compiles only for Apple Silicon using the macOS SDK and LLVM.
+It signs the arm64 game and update launcher ad hoc.
 The DMG is for drag installation. Existing update clients and the public
 installer checksum contract still use the PKG. These products have no
 Developer ID signature or Apple notarization. A Linux packaging check

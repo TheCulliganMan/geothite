@@ -868,8 +868,8 @@ slot or recovery backup takes priority. If an export fails validation, move
 the import file out of the folder before relaunching.
 
 * **Windows** — run the EXE installer and choose Northstar from Start.
-* **Mac** — install the PKG and open Northstar from Applications on an Intel
-  or Apple silicon Mac. The app is ad hoc signed without Apple notarization.
+* **Mac** — install the PKG and open Northstar from Applications on an
+  Apple Silicon Mac. The app is ad hoc signed without Apple notarization.
 * **Linux** — run `sh Northstar-Linux-x86_64.run` in the download folder and
   launch Northstar from Games.
 
@@ -933,7 +933,7 @@ helper again if the new game folder has a different path.
 
 Use [the native release guide](docs/native-releases.md) to configure the
 Linux Docker host. Run `just release-setup` once. Then `just release-mac`
-produces a universal DMG and PKG, `just release-linux` produces the Steam
+produces an Apple Silicon DMG and PKG, `just release-linux` produces the Steam
 Deck installer, and `just release` builds both from the same local commit.
 No push or hosted runner is involved. `just release-dmg` packages the
 current signed Mac download without compiling. Products land in

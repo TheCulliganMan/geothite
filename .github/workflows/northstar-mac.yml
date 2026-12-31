@@ -6,10 +6,6 @@ on:
         description: SHA-256 of the public Mac PKG
         required: true
         type: string
-      runner:
-        type: choice
-        options: [macos-15-intel, macos-15]
-        default: macos-15-intel
       expected_version:
         description: Expected signed release number
         type: string
@@ -17,7 +13,7 @@ permissions:
   contents: read
 jobs:
   install:
-    runs-on: ${{ inputs.runner }}
+    runs-on: macos-15
     timeout-minutes: 50
     steps:
       - name: Verify the installed native client in isolation
@@ -36,7 +32,7 @@ jobs:
           test ! -e "$app"
           sudo installer -pkg dist/Northstar-macOS.pkg -target /
           codesign --verify --strict --verbose=2 "$app"
-          lipo "$app/Contents/MacOS/Northstar" -verify_arch arm64 x86_64
+          test "$(lipo -archs "$app/Contents/MacOS/Northstar")" = arm64
           test ! -d "$app/Contents/Resources/player"
           "$app/Contents/MacOS/Northstar" --check-installation | tee installed.log
           if [[ -n "$VERSION" ]]; then

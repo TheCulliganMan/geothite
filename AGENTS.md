@@ -1,5 +1,8 @@
 # Repository rules
 
+Build and release macOS clients and update launchers for Apple Silicon only.
+Use aarch64-apple-darwin. Do not build Intel or universal Mac binaries.
+
 ## Current release only
 
 - Never archive releases, old installers, worktrees, build output or scratch
