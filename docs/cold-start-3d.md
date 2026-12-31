@@ -1009,6 +1009,23 @@ fell back at MnR11C00R01 (43, 47). In the running trace the stream
 submitted an origin of (44, -80) in the departing map at 11.22 s before
 switching to the receiving map at 11.26 s.
 
+##### Binary gameplay indices
+
+GEO3D006 stores typed text, control, flag, object and map-event indices
+and blocks in field order. The compiler checks binary round trips against
+validated source data. The loader verifies section hashes before decoding
+and builds the map snapshots alongside the gameplay records. A first
+attempt used the art namespace and failed to open. The corrected loader
+resolved the required sections directly in the same installation.
+
+The five full intervals were 29.31, 22.07, 22.91, 22.49 and 20.55 ms.
+Fresh walking, running and reversal processes took 29.65, 28.57 and
+28.87 ms. Preparing connected terrain in the receiving map's coordinate
+system removed the fallback on entry to MnR11C00R01. Walking and
+reversals saw zero returns. Running had three short returns totaling
+about 0.31 s. None of these runs held a scene or exceeded the frame
+admission limit.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.

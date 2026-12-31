@@ -465,14 +465,42 @@ impl Installation {
                 mark("global");
                 Ok(bank)
             });
-            let characters = scope.spawn(|| self.decode("characters"));
+            let characters = scope.spawn(|| {
+                let result = self.decode("characters");
+                mark("characters");
+                result
+            });
             let animations = scope.spawn(|| self.decode("animation"));
-            let tilesets = scope.spawn(|| self.decode("tilesets"));
-            let story = scope.spawn(|| self.decode("story"));
-            let trainer = scope.spawn(|| self.decode("trainer"));
-            let species = scope.spawn(|| self.decode("species"));
-            let world = scope.spawn(|| self.decode("world"));
-            let titles = scope.spawn(|| self.decode("titles"));
+            let tilesets = scope.spawn(|| {
+                let result = self.decode("tilesets");
+                mark("tilesets");
+                result
+            });
+            let story = scope.spawn(|| {
+                let result = self.decode("story");
+                mark("story");
+                result
+            });
+            let trainer = scope.spawn(|| {
+                let result = self.decode("trainer");
+                mark("trainer");
+                result
+            });
+            let species = scope.spawn(|| {
+                let result = self.decode("species");
+                mark("species");
+                result
+            });
+            let world = scope.spawn(|| {
+                let result = self.decode("world");
+                mark("world");
+                result
+            });
+            let titles = scope.spawn(|| {
+                let result = self.decode("titles");
+                mark("titles");
+                result
+            });
             let events = scope.spawn(|| self.decode("events"));
             let workers = std::thread::available_parallelism()
                 .map_or(1, usize::from)
@@ -495,12 +523,14 @@ impl Installation {
                 })
             }).collect();
             let mut maps = BTreeMap::new();
+            let mut snapshots = Vec::with_capacity(keys.len());
             for job in jobs {
-                maps.extend(
-                    job.join()
-                        .map_err(|_| anyhow::anyhow!("map worker failed"))??,
-                );
+                for (name, (map, snapshot)) in finish(job)? {
+                    maps.insert(name, map);
+                    snapshots.push(snapshot);
+                }
             }
+            snapshots.sort_unstable_by(|a, b| a.map_name.cmp(&b.map_name));
             mark("maps");
             fn finish<T>(job: std::thread::ScopedJoinHandle<'_, Result<T>>) -> Result<T> {
                 job.join().map_err(|_| anyhow::anyhow!("native catalog worker failed"))?
@@ -513,13 +543,12 @@ impl Installation {
             (data.story_event_script_constants, data.asm_text, data.phone_scripts,) = finish(events)?;
             // Join by map name in catalog order. The workers already
             // copied the object, event and block payloads.
-            let mut map_catalog = Vec::with_capacity(maps.len());
-            data.maps = maps.into_iter().map(|(name, (map, mut snapshot))| {
-                snapshot.metadata = map.attributes.map_constant.as_deref()
+            data.maps = maps;
+            let map_catalog = snapshots.into_iter().map(|mut snapshot| {
+                snapshot.metadata = snapshot.attributes.map_constant.as_deref()
                     .and_then(|key| data.runtime_map_metadata.get(key))
                     .map(super::RuntimeMapMetadataSnapshot::from_metadata);
-                map_catalog.push(Arc::new(snapshot));
-                (name, map)
+                Arc::new(snapshot)
             }).collect();
             data.global_scripts = finish(global)?;
             if let Some(bank) = &mut data.global_scripts {
@@ -533,7 +562,7 @@ impl Installation {
             data.story_events = finish(story)?;
             data.map_scripts = finish(scripts)?;
             data.map_scripts.append(&mut finish(script_tail)?);
-            mark("scripts");
+            mark("catalog merge");
             let (audio, assets) = finish(audio)?;
             data.audio = assets;
             mark("join");
