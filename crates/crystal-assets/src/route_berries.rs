@@ -58,6 +58,44 @@ fn approaches(x: u16, y: u16) -> [(u16, u16); 4] {
     [(x, y + 1), (x - 1, y), (x + 1, y), (x, y - 1)]
 }
 
+// These road blocks share FLOOR collision with grass. Some other tilesets
+// reuse a single block for both surfaces, so those need visual placement.
+fn road(room: &MapModule, x: u16, y: u16) -> bool {
+    let index = usize::from(y / 2) * usize::from(room.attributes.width) + usize::from(x / 2);
+    let block = room.blocks[index];
+    match room.attributes.tileset_name.as_str() {
+        "johto" | "mn_headwaters" | "mn_river_park" | "mn_r10_rockstairs" | "mn_north_shore" => {
+            block == 0x01
+        }
+        "mn_prairie_kanto" | "kanto" => block == 0x31,
+        "mn_winter_outdoor" => block == 0x36,
+        _ => false,
+    }
+}
+
+// Walk clockwise around the trunk. Every open side must still connect to
+// the others by walking around clear corners, even on a narrow bank.
+fn clear_approaches(room: &MapModule, bank: &TilesetDefinition, x: u16, y: u16) -> bool {
+    let ring = [
+        (x, y - 1),
+        (x + 1, y - 1),
+        (x + 1, y),
+        (x + 1, y + 1),
+        (x, y + 1),
+        (x - 1, y + 1),
+        (x - 1, y),
+        (x - 1, y - 1),
+    ]
+    .map(|(a, b)| floor(room, bank, a, b) && !room.objects.iter().any(|o| (o.x, o.y) == (a, b)));
+    let sides = [0, 2, 4, 6];
+    let open = sides.iter().filter(|&&i| ring[i]).count();
+    let corners = sides
+        .iter()
+        .filter(|&&i| ring[i] && ring[i + 1] && ring[(i + 2) % 8])
+        .count();
+    open >= 2 && corners + 1 >= open
+}
+
 // The authored sites sit beside the crossing, out of sight lines, jumps and
 // doorways. Leave a site unplanted if a different pack has reclaimed the verge.
 fn available(room: &MapModule, bank: &TilesetDefinition, x: u16, y: u16) -> bool {
@@ -65,6 +103,7 @@ fn available(room: &MapModule, bank: &TilesetDefinition, x: u16, y: u16) -> bool
     x > 0
         && y > 0
         && floor(room, bank, x, y)
+        && !road(room, x, y)
         && !room.events.warps.iter().any(|w| near(w.x, w.y))
         && !room.events.coord_events.iter().any(|e| near(e.x, e.y))
         && !room.events.bg_events.iter().any(|e| near(e.x, e.y))
@@ -73,11 +112,7 @@ fn available(room: &MapModule, bank: &TilesetDefinition, x: u16, y: u16) -> bool
             .script_block_changes
             .iter()
             .any(|b| (b.x / 2, b.y / 2) == (x / 2, y / 2))
-        && approaches(x, y)
-            .into_iter()
-            .filter(|&(a, b)| floor(room, bank, a, b))
-            .count()
-            >= 2
+        && clear_approaches(room, bank, x, y)
 }
 
 fn tree(id: String, script: String, x: u16, y: u16) -> ObjectEvent {
@@ -104,8 +139,8 @@ fn tree(id: String, script: String, x: u16, y: u16) -> ObjectEvent {
 }
 
 impl GameDataSet {
-    /// Append route trees to the native object and script catalogs. Position
-    /// keys keep each daily harvest independent of ordering and future additions.
+    /// Append route trees to the native object and script catalogs. Stable
+    /// keys keep each daily harvest independent of the tree's position.
     ///
     /// # Errors
     /// Returns an error for missing native items, conflicting identities, a
@@ -126,12 +161,11 @@ impl GameDataSet {
                 .get(&room.attributes.tileset_name)
                 .with_context(|| format!("missing terrain for {name}"))?;
             let mut added = std::collections::BTreeMap::new();
-            for &(x, y, berry) in sites {
+            for &(x, y, berry, key) in sites {
                 if !available(room, bank, x, y) {
                     continue;
                 }
-                let (key_x, key_y) = plantings::harvest_key(name, x, y);
-                let address = format!("{}_{key_x}_{key_y}", name.trim_start_matches("Mn"));
+                let address = format!("{}_{key}", name.trim_start_matches("Mn"));
                 let id = format!("FRUITTREE_MN_{address}");
                 let script = format!("MnPick_{address}");
                 ensure!(
@@ -170,12 +204,23 @@ impl GameDataSet {
         Ok(())
     }
 
-    /// Move only an older save standing on a newly planted tree, without
-    /// harvesting it or initiating any route event.
+    /// Discard daily flags for retired route trees and move a player standing
+    /// on a new tree without harvesting it or initiating any route event.
     ///
     /// # Errors
     /// Reports invalid saved overrides or a tree with no safe landing.
     pub fn restore_route_berry_landing(&self, state: &mut GameState) -> Result<()> {
+        if self.items.contains_key(Berry::Thimbleberry.item()) {
+            state.flags.event_flags.retain(|flag, _| {
+                let Some(id) = flag.strip_suffix("_COLLECTED") else {
+                    return true;
+                };
+                let route_tree = id.strip_prefix("FRUITTREE_MN_R").is_some_and(|suffix| {
+                    matches!(suffix.as_bytes(), [b'0'..=b'9', b'0'..=b'9', b'C', ..])
+                });
+                !route_tree || self.fruit_trees.0.contains_key(id)
+            });
+        }
         let Some((name, tile, _, _)) = state.overworld.snapshot_identity() else {
             return Ok(());
         };

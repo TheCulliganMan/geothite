@@ -56,10 +56,22 @@ fn every_route_has_several_independent_daily_harvests() -> Result<()> {
     state.kenji_break_timer = 2;
     let first = "MnPick_R01C00R00_53_25";
     let next = "MnPick_R01C00R00_51_28";
+    for (script, position) in [(first, (49, 19)), (next, (56, 16))] {
+        let tree = data.maps["MnR01C00R00"]
+            .objects
+            .iter()
+            .find(|tree| tree.script == script)
+            .context("missing relocated tree")?;
+        assert_eq!((tree.x, tree.y), position);
+    }
     assert!(matches!(
         pick(&mut state, first),
         FieldItemPickupOutcome::Collected { .. }
     ));
+    let retired = "FRUITTREE_MN_R01C00R00_12_13_COLLECTED";
+    state.flags.event_flags.insert(retired.into(), true);
+    data.restore_route_berry_landing(&mut state)?;
+    assert!(!state.flags.event_flags.contains_key(retired));
     assert!(matches!(
         pick(&mut state, first),
         FieldItemPickupOutcome::AlreadyCollected { .. }
