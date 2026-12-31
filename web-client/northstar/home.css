@@ -28,6 +28,11 @@ body {
 }
 body[data-section=home] { background: #09132f; }
 body[data-section=home] header { color: white; }
+.pinned body[data-section=play] {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #0b0f1b;
+}
+.pinned body[data-section=play] > header { display: none; }
 a, button {
   text-decoration: none;
   color: inherit;

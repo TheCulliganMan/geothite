@@ -124,6 +124,14 @@ function initialPlayer() {
 }
 const privateEntry = Boolean(location.search) || location.hash.startsWith('#geothite-save=');
 const playerLink = initialPlayer();
+const pinned = window.navigator?.standalone === true ||
+  (window.navigator?.maxTouchPoints > 0 && window.matchMedia?.('(display-mode: standalone)').matches);
+if (pinned) {
+  document.documentElement.classList.add('pinned');
+  if (location.pathname === '/' && !location.hash) {
+    history.replaceState(history.state, '', location.pathname + location.search + '#play');
+  }
+}
 
 function gameUrl(choice, mode) {
   const multiplayer = choice === 'multiplayer';
@@ -377,6 +385,7 @@ function openFrame(section, choice, mode, dexEffects) {
   frame.dataset.section = section;
   if (section === 'play') {
     frame.allow = 'fullscreen; gamepad';
+    frame.toggleAttribute('data-pinned', pinned);
     if (incomingSave) {
       frame.northstarSave = incomingSave;
       incomingSave = undefined;

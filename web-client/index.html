@@ -19,6 +19,9 @@
       const pixelsOnly = document.documentElement.hasAttribute('data-pixels-only');
       const publicPlayer = pixelsOnly || document.documentElement.hasAttribute('data-northstar-release');
       const requested = new URLSearchParams(location.search);
+      if (window.frameElement?.hasAttribute('data-pinned')) {
+        document.documentElement.classList.add('pinned');
+      }
       const view = !pixelsOnly && requested.get('view') === '3d' ? '3d' : '2d';
       if (window === window.top && location.pathname === '/player.html') {
         const route = requested.has('view') ? '#play/' + view : '#play';
@@ -45,7 +48,7 @@
     <link rel="stylesheet" href="./player-customization.css?v=20261212">
     <link rel="stylesheet" href="./save-management.css?v=20261215">
     <link rel="stylesheet" href="./loading-progress.css?v=20261223-lake">
-    <link rel="stylesheet" href="./northstar-player.css?v=20261229-views">
+    <link rel="stylesheet" href="./northstar-player.css?v=20261231-pinned">
     <script defer src="/northstar/lake.js?v=1"></script>
   </head>
   <body>
@@ -657,6 +660,19 @@
       window.visualViewport?.addEventListener('resize', fitMenuViewport);
       window.visualViewport?.addEventListener('scroll', fitMenuViewport);
       const options = document.querySelector('#player-options');
+      if (document.documentElement.classList.contains('pinned')) {
+        const compass = document.createElement('button');
+        compass.type = 'button';
+        compass.className = 'dpad-center';
+        compass.setAttribute('aria-label', 'Game settings');
+        compass.setAttribute('aria-controls', 'controls');
+        compass.addEventListener('pointerdown', event => event.stopPropagation());
+        compass.addEventListener('click', () => { options.open = true; });
+        document.querySelector('.dpad-center').replaceWith(compass);
+        const mute = document.querySelector('#mute');
+        mute.addEventListener('click', () => { options.open = false; });
+        document.querySelector('#save-games').before(mute);
+      }
       const closeSettings = () => {
         options.open = false;
         canvas.focus({ preventScroll: true });
@@ -675,7 +691,8 @@
           closeSettings();
         } else if (event.key === 'Tab') {
           const buttons = options.querySelectorAll('button:not([hidden]):enabled');
-          const first = options.querySelector('summary');
+          const summary = options.querySelector('summary');
+          const first = summary.getClientRects().length ? summary : buttons[0];
           const last = buttons[buttons.length - 1];
           if (!options.contains(document.activeElement) ||
               document.activeElement === (event.shiftKey ? first : last)) {
