@@ -605,9 +605,15 @@ pub struct BevyShellConfig {
     /// Explicitly paired wild opponent in a disposable regional visual fixture.
     #[cfg(feature = "location-tester")]
     pub render_test_regional_opponent: Option<String>,
+    /// Optional legal level for a fresh disposable explicit regional wild preview.
+    #[cfg(feature = "location-tester")]
+    pub render_test_regional_lead_level: Option<u8>,
     /// Play one pack-authored visual program in an isolated regional battle recording.
     #[cfg(feature = "location-tester")]
     pub render_test_study_move: Option<String>,
+    /// One exact real controller turn for the disposable Kettlurk/Mothosaic recorder.
+    #[cfg(feature = "location-tester")]
+    pub render_test_controller_move: Option<String>,
     #[cfg(feature = "location-tester")]
     pub render_test_battle_shiny: bool,
     /// One-based A..Z DVs for the disposable Unown model preview.
@@ -6407,6 +6413,8 @@ pub fn run_bevy_shell(
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     let render_test_study_move = config.render_test_study_move.clone();
     #[cfg(feature = "location-tester")]
+    let render_test_controller_move = config.render_test_controller_move.clone();
+    #[cfg(feature = "location-tester")]
     let render_test_battle_shiny = config.render_test_battle_shiny;
     #[cfg(feature = "location-tester")]
     let render_test_unown_form = config.render_test_unown_form;
@@ -6448,6 +6456,14 @@ pub fn run_bevy_shell(
     let render_test_regional_trainer = config.render_test_regional_trainer.clone();
     #[cfg(feature = "location-tester")]
     let render_test_regional_opponent = config.render_test_regional_opponent.clone();
+    #[cfg(feature = "location-tester")]
+    let render_test_regional_lead_level = config.render_test_regional_lead_level;
+    #[cfg(feature = "location-tester")]
+    anyhow::ensure!(render_test_regional_lead_level.is_none()
+        || (render_test_battle && render_test_regional_opponent.is_some()
+            && render_test_battle_starter.is_some() && render_test_regional_trainer.is_none()
+            && render_test_study_move.is_none()),
+        "regional lead level only applies to a disposable explicit regional wild battle");
     #[cfg(feature = "location-tester")]
     anyhow::ensure!(render_test_regional_opponent.is_none()
         || (render_test_battle && render_test_battle_starter.is_some()
@@ -6639,6 +6655,7 @@ pub fn run_bevy_shell(
             render_test_battle_starter.as_deref(),
             render_test_regional_trainer.as_deref(),
             render_test_regional_opponent.as_deref(),
+            render_test_regional_lead_level,
             render_test_battle_shiny,
             render_test_unown_form,
         )?
@@ -7298,6 +7315,12 @@ pub fn run_bevy_shell(
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     if let Some((directory, seconds)) = render_test_record.as_ref() {
         let explicit_move_study = render_test_study_move.is_some();
+        if render_test_controller_move.is_some() {
+            anyhow::ensure!(headless_capture && render_test_battle && !explicit_move_study
+                && !render_test_record_on_move && !render_test_record_on_capture
+                && std::env::var("CRYSTAL_RENDER_TEST_CAPTURE_TARGET").as_deref() == Ok("image"),
+                "real controller move proof requires a separate headless native image recorder");
+        }
         if let Some(move_id) = render_test_study_move {
             anyhow::ensure!(render_test_battle, "move study requires an isolated battle");
             install_move_study(&mut app, move_id)?;
@@ -7312,6 +7335,9 @@ pub fn run_bevy_shell(
             render_test_record_field,
             explicit_move_study,
         )?;
+        if let Some(move_id) = render_test_controller_move {
+            install_controller_move_proof(&mut app, move_id)?;
+        }
     }
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     if let Some((directory, seconds)) = render_test_measure.as_ref() {
