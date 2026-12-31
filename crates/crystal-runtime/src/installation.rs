@@ -427,6 +427,26 @@ impl Installation {
         let cursor = std::sync::atomic::AtomicUsize::new(0);
         let (data, audio, map_catalog) = std::thread::scope(|scope| -> Result<_> {
             let store = &self;
+            let workers = std::thread::available_parallelism()
+                .map_or(1, usize::from)
+                .min(10);
+            let jobs: Vec<_> = (0..workers).map(|_| {
+                scope.spawn(|| -> Result<_> {
+                    let mut loaded = Vec::new();
+                    loop {
+                        let i = cursor.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(&(key, _)) = keys.get(i) else { break };
+                        let name = &key[4..];
+                        let mut map: crystal_assets::MapModule = self.decode(key)?;
+                        let indices = self.required(&format!("indices/{name}"))?;
+                        restore_indices(&mut map, indices)?;
+                        map.scripts = self.code(&format!("code/{name}"))?;
+                        let snapshot = super::RuntimeMapCatalogSnapshot::from_module(name, &map, None);
+                        loaded.push((name.to_owned(), (map, snapshot)));
+                    }
+                    Ok(loaded)
+                })
+            }).collect();
             let phases = scope.spawn(|| self.decode::<Vec<Vec<crystal_assets::RuntimePresentationPhase>>>("title-phases"));
             let character_tail = scope.spawn(|| self.decode::<Definitions>("characters/tail"));
             let tile_tail = scope.spawn(|| self.decode("tilesets/tail"));
@@ -437,13 +457,14 @@ impl Installation {
                 ))
             }).collect();
             let cries = scope.spawn(|| self.decode("cries"));
+            let bindings = scope.spawn(|| self.decode("audio-bindings"));
             let audio = scope.spawn(move || -> Result<_> {
                 let mut audio = store.decode::<RuntimeAudioCatalog>("audio")?;
                 audio.cries = finish(cries)?;
                 for job in music {
                     audio.music.append(&mut finish(job)?);
                 }
-                let assets = installed_audio::restore(store.decode("audio-bindings")?, &audio)?;
+                let assets = installed_audio::restore(finish(bindings)?, &audio)?;
                 mark("audio");
                 Ok((audio, assets))
             });
@@ -513,26 +534,6 @@ impl Installation {
                 result
             });
             let events = scope.spawn(|| self.decode("events"));
-            let workers = std::thread::available_parallelism()
-                .map_or(1, usize::from)
-                .min(10);
-            let jobs: Vec<_> = (0..workers).map(|_| {
-                scope.spawn(|| -> Result<_> {
-                    let mut loaded = Vec::new();
-                    loop {
-                        let i = cursor.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        let Some(&(key, _)) = keys.get(i) else { break };
-                        let name = &key[4..];
-                        let mut map: crystal_assets::MapModule = self.decode(key)?;
-                        let indices = self.required(&format!("indices/{name}"))?;
-                        restore_indices(&mut map, indices)?;
-                        map.scripts = self.code(&format!("code/{name}"))?;
-                        let snapshot = super::RuntimeMapCatalogSnapshot::from_module(name, &map, None);
-                        loaded.push((name.to_owned(), (map, snapshot)));
-                    }
-                    Ok(loaded)
-                })
-            }).collect();
             let mut maps = BTreeMap::new();
             let mut snapshots = Vec::with_capacity(keys.len());
             for job in jobs {

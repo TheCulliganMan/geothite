@@ -13,7 +13,9 @@ pub(super) fn select(
     same_map_valid_basis: bool,
 ) -> (VisualWorldWindow, bool) {
     let compact = desired.size == bevy::prelude::UVec2::splat(80);
-    let reserve = if compact { 8 } else { SCROLL_RESERVE };
+    // Compact sources snap in fours. Rebase on each snap so the mesh
+    // can use 24 cells of the same combined 28-cell movement budget.
+    let reserve = if compact { 4 } else { SCROLL_RESERVE };
     if same_map_valid_basis
         && (desired.size.min_element() >= 152 || compact)
         && let Some(previous) = previous

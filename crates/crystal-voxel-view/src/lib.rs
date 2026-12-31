@@ -2791,7 +2791,9 @@ fn sync_terrain(
                 let pool = TERRAIN.get_or_init(|| {
                     bevy::tasks::TaskPoolBuilder::new()
                         .thread_name("Outdoor terrain".to_owned())
-                        .num_threads((background.thread_num() / 2).clamp(2, 4))
+                        // Live repair, border, two bridges and forward coverage
+                        // can all be in flight during a connected turn.
+                        .num_threads(background.thread_num().saturating_sub(1).clamp(2, 5))
                         .stack_size(32 * 1024 * 1024)
                         .build()
                 });

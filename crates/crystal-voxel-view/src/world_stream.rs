@@ -38,6 +38,7 @@ pub struct WorldStreamStatus {
     lead: Vec2,
     motion_sample: Option<(Vec2, bevy::platform::time::Instant)>,
     speed: f32,
+    running: bool,
     preparation_seconds: Option<f32>,
     lookahead: f32,
 }
@@ -143,6 +144,8 @@ impl WorldStreamStatus {
                     let speed = distance / elapsed;
                     self.speed = if self.speed == 0. { speed } else { self.speed * 0.75 + speed * 0.25 };
                 }
+                // Keep the same lattice through short corners.
+                self.running = self.speed > if self.running { 16. } else { 20. };
                 self.motion_sample = Some((global, now));
             }
             let anchor = self.travel_anchor.get_or_insert(global);
@@ -176,10 +179,10 @@ impl WorldStreamStatus {
                     // The nearest connected strip is already in flight.
                     // Use the first step to start its successor.
                     WINDOW_STRIDE * 2.
-                } else if continuing && self.speed > 19. {
+                } else if continuing && self.running {
                     // Avoid snapping a brief sideways detour two strips
                     // off course. Divide the lead across both axes.
-                    (self.speed * latency + 6.).clamp(24., 36.) / self.lead.abs().element_sum()
+                    (self.speed * latency + 8.).clamp(26., 36.) / self.lead.abs().element_sum()
                 } else {
                     (self.speed * latency + 6.).clamp(WINDOW_STRIDE, 20.)
                 };
