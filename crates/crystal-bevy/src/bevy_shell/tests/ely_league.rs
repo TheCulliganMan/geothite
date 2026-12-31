@@ -294,13 +294,84 @@ pub(super) fn until_map(c: &mut VisibleShellController, button: GameButton, map:
     panic!("native transition did not reach {map}");
 }
 
+
+// The denial fixtures own the Wind Badge but did not play Saven's handoff.
+// On entering Ely the native legacy recovery grants HM02 exactly once,
+// before the existing arrival/registration story. Read only this grant and
+// its real authored letter; any unrelated page, choice or battle must fail.
+fn acknowledge_ely_fly_recovery(c: &mut VisibleShellController, r: &crystal_runtime::CrystalRuntime) {
+    const ENTRY: &str = "MnQFlyMnElyEntry0";
+    const LETTER: &str = "MnQFlyMnElyEntry0Text";
+    let hm = &r.data().items["HM_FLY"];
+    let room = &r.data().maps["MnEly"];
+    assert!(room.scenes.scenes.iter().any(|scene| scene.script_name.as_deref() == Some(ENTRY)));
+    let program = room.scripts[ENTRY].as_array().expect("native Ely flight recovery");
+    for (command, args) in [
+        ("checkflag", serde_json::json!(["ENGINE_STORMBADGE"])),
+        ("checkitem", serde_json::json!(["HM_FLY"])),
+        ("verbosegiveitem", serde_json::json!(["HM_FLY", "1"])),
+        ("writetext", serde_json::json!([LETTER])),
+        ("sjump", serde_json::json!(["MnN2LateElyArrivalDispatch0"])),
+    ] {
+        assert!(program.iter().any(|op| op["command"] == command && op["args"] == args));
+    }
+    let expected = ["CHRIS received HM02.", "CHRIS put the HM02 in", "HM02 in the TM POCKET."];
+    let mut notice_pages = Vec::<String>::new();
+    let mut pages = Vec::<String>::new();
+    for _ in 0..128 {
+        let s = c.snapshot().expect("actual Ely mail acknowledgment");
+        assert!(s.ui.pending_yes_no.is_none() && s.battle.is_none(), "recovery may not dismiss a choice or battle");
+        assert_eq!(s.overworld.map_name, "MnEly");
+        assert_eq!((s.overworld.tile.x, s.overworld.tile.y), (24, 0));
+        if let Some(text) = s.ui.text {
+            let words = text.asm_text.as_deref().unwrap_or_default();
+            if text.label == "visible-shell:field-notice" {
+                let page = words.split_whitespace().collect::<Vec<_>>().join(" ");
+                if notice_pages.last() != Some(&page) {
+                    assert_eq!(Some(page.as_str()), expected.get(notice_pages.len()).copied(), "unexpected HM02 receipt page");
+                    notice_pages.push(page);
+                }
+                assert_eq!(c.shell.shell.session().state().bag.quantity(hm), 1);
+                press(c, GameButton::A);
+            } else if notice_pages.len() == expected.len() && text.label == LETTER {
+                if pages.last().is_none_or(|old| old != words) {
+                    pages.push(words.to_owned());
+                }
+                press(c, GameButton::A);
+            } else {
+                panic!("unexpected Ely arrival scene (not flight recovery): {text:?}");
+            }
+        } else if !c.has_pending_script_work() && c.shell.field_notice.is_none() {
+            break;
+        } else {
+            c.wait_frames(1).expect("settle actual Ely arrival");
+        }
+    }
+    assert_eq!(notice_pages, expected, "all three native item receipt pages");
+    let heard = pages.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+    for phrase in ["SAVEN left a spare HM FLY", "WIND BADGE allows FLY", "TM/HM", "town you have visited"] {
+        assert!(heard.contains(phrase), "missing actual Saven letter {phrase}: {heard}");
+    }
+    assert_eq!(c.shell.shell.session().state().bag.quantity(hm), 1, "legitimate reusable HM received exactly once");
+    let s = c.snapshot().expect("released native arrival");
+    assert_eq!(s.phase, crystal_runtime::RuntimeShellPhase::Overworld);
+    assert!(!s.ui.text_window_open && !c.has_pending_script_work() && c.shell.field_notice.is_none());
+    assert!(!event(c, "EVENT_MN_N2_ELY_ARRIVAL_SEEN"), "the independent Eino story is not waived or granted");
+    at(c, "MnEly", (24, 0));
+}
+
 #[test]
 #[ignore = "external Ely pack; prior badges/survey/partner are explicit fixtures"]
 fn ely_league_controller_seam_services_and_independent_registration() {
     for (badges, restored, denial) in [(7, true, "eight badges"), (8, false, "survey link")] {
         let (_, r, _, mut c) = fixture("MnR13C00R02", [34, 30], badges, false);
         prior(&mut c, restored);
+        assert!(c.shell.shell.session().state().badges.johto[4]);
+        assert_eq!(c.shell.shell.session().state().bag.quantity(&r.data().items["HM_FLY"]), 0,
+            "explicit legacy checkpoint without Saven's optional old handoff");
+        assert!(!event(&c, "EVENT_MN_N2_ELY_ARRIVAL_SEEN"));
         travel(&mut c, GameButton::Down, "MnEly", (24, 0));
+        acknowledge_ely_fly_recovery(&mut c, &r);
         enter_lobby(&mut c, &r);
         registrar(&mut c, &r);
         assert!(
@@ -337,7 +408,11 @@ fn ely_league_controller_seam_services_and_independent_registration() {
     }
     mark_runtime_snapshot_dirty(&mut c.shell);
     walk_to(&mut c, &r, (11, 22));
-    travel(&mut c, GameButton::Up, CLINIC, (3, 5));
+    travel(&mut c, GameButton::Up, CLINIC, (3, 7));
+    assert_eq!(c.snapshot().expect("town clinic entrance").overworld.facing,
+        crystal_core::world::map::Direction::Up);
+    press(&mut c, GameButton::Up);
+    at(&mut c, CLINIC, (3, 6));
     walk_to(&mut c, &r, (3, 3));
     press(&mut c, GameButton::Up);
     press(&mut c, GameButton::A);
@@ -352,8 +427,9 @@ fn ely_league_controller_seam_services_and_independent_registration() {
             .all(|m| m.current_pp == r.data().moves[&m.name].pp)
     );
     assert_eq!(c.shell.shell.session().state().money, 5000);
-    walk_to(&mut c, &r, (8, 1));
+    walk_to(&mut c, &r, (9, 2));
     press(&mut c, GameButton::Up);
+    at(&mut c, CLINIC, (9, 2));
     press(&mut c, GameButton::A);
     for _ in 0..64 {
         if c.shell.pc_hub_cursor.is_some() {
@@ -383,8 +459,13 @@ fn ely_league_controller_seam_services_and_independent_registration() {
     c = continued(c, &root, &r, "ely-free-care");
     walk_to(&mut c, &r, (3, 6));
     until_map(&mut c, GameButton::Down, "MnEly");
+    at(&mut c, "MnEly", (11, 22));
     walk_to(&mut c, &r, (27, 28));
-    travel(&mut c, GameButton::Up, "MnElyMart", (2, 5));
+    travel(&mut c, GameButton::Up, "MnElyMart", (2, 7));
+    assert_eq!(c.snapshot().expect("town mart entrance").overworld.facing,
+        crystal_core::world::map::Direction::Up);
+    press(&mut c, GameButton::Up);
+    at(&mut c, "MnElyMart", (2, 6));
     walk_to(&mut c, &r, (3, 3));
     press(&mut c, GameButton::Left);
     press(&mut c, GameButton::A);
@@ -403,17 +484,24 @@ fn ely_league_controller_seam_services_and_independent_registration() {
         .expect("native Ely stock")
         .pending_shop
         .expect("shop");
-    assert_eq!(
-        shop.inventory,
-        [
-            "ULTRA_BALL",
-            "HYPER_POTION",
-            "MAX_POTION",
-            "FULL_HEAL",
-            "REVIVE",
-            "MAX_REPEL"
-        ]
-    );
+    // League Journey inserts FULL_RESTORE, then the native catalog appends
+    // regional balls and local outfitter stock in that exact order.
+    let expected = [
+        "ULTRA_BALL",
+        "HYPER_POTION",
+        "MAX_POTION",
+        "FULL_RESTORE",
+        "FULL_HEAL",
+        "REVIVE",
+        "MAX_REPEL",
+        "FROST_BALL",
+        "MARSH_BALL",
+        "STORM_BALL",
+        "DUSK_BALL",
+        "TIMER_BALL",
+    ];
+    assert_eq!(r.data().marts.0["MART_MN_ELY"].as_slice(), expected);
+    assert_eq!(shop.inventory, expected);
     let item = &r.data().items["ULTRA_BALL"];
     let quantity = c.shell.shell.session().state().bag.quantity(item);
     press(&mut c, GameButton::A);
@@ -453,6 +541,11 @@ fn ely_league_controller_seam_services_and_independent_registration() {
         c.shell.shell.session().state().money,
         5000 - u32::from(item.price)
     );
+    walk_to(&mut c, &r, (2, 6));
+    until_map(&mut c, GameButton::Down, "MnEly");
+    at(&mut c, "MnEly", (27, 28));
+    assert!(!event(&c, ACTIVE) && !event(&c, RESTORED) && !event(&c, CHAMPION));
+    assert_eq!(c.shell.shell.session().state().money, 5000 - u32::from(item.price));
 }
 
 #[test]

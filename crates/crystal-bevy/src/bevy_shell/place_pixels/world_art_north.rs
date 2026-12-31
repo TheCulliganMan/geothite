@@ -3,6 +3,7 @@
 //! World coordinates are section-stable, so the border does not flicker when
 //! the camera enters a neighboring map or an atlas requests a partial render.
 mod stone;
+pub(super) mod ely;
 pub(super) fn stair_palette(map: &str, snow: bool, time: &str) -> Option<[[u8; 3]; 4]> {
     Some(stone::stair_palette(stone::material(map)?, snow, time))
 }

@@ -52,6 +52,28 @@ fn load() -> (AssetRoot, CrystalRuntime) {
             let inland_offset = match (coast.width, coast.height, inland.width, inland.height) {
                 (24, 24, 32, 19) => 19,
                 (4, 24, 20, 12) => 4,
+                (4, 24, 25, 12) => {
+                    // The publication validator reviews this specific extension,
+                    // not arbitrary larger maps with a matching connection.
+                    let cedar = &r.data().maps[INLAND];
+                    assert_eq!(inland.tileset_name, "mn_mothlight_exterior");
+                    assert_eq!(cedar.events.warps.len(), 12);
+                    assert_eq!(inland.connections.len(), 2);
+                    assert!(inland.connections.iter().any(|port| {
+                        port.direction == "west"
+                            && port.target_map == "MnR12C00R01"
+                            && port.offset == 4
+                    }));
+                    assert_eq!(cedar.blocks.len(), 25 * 12);
+                    for (y, row) in cedar.blocks.chunks_exact(25).enumerate() {
+                        assert_eq!(row[20..], match y {
+                            0 => [0x30, 0x31, 0x31, 0x31, 0x32],
+                            11 => [0x39, 0x39, 0x39, 0x39, 0x3a],
+                            _ => [0x35, 0x35, 0x35, 0x35, 0x36],
+                        }, "reviewed Cedar east strip at row {y}");
+                    }
+                    4
+                }
                 profile => panic!("unreviewed Superior geometry profile: {profile:?}"),
             };
             assert_eq!(town.attributes.tileset_name, "mn_marais_shore");

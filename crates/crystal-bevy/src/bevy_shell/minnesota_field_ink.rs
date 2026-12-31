@@ -43,6 +43,7 @@ mod snow_meadow;
 mod snow_trail;
 mod world_art_south;
 mod shore_terrace;
+mod ely_rim;
 mod rapids_quay;
 mod northern_floor;
 mod regional_trails;
@@ -778,10 +779,7 @@ fn ely_rock_rim(source:&ResolvedRenderSource<'_>,position:[i32;2],block:u16,glyp
     frame.palette=light.illuminate(if frozen {[[187,222,237],[235,244,242],[151,166,174],[77,95,111]]}
         else {[[91,162,189],[184,175,151],[125,130,119],[67,83,83]]});
     frame.palette[0]=bed;
-    for (i,p) in frame.indices.iter_mut().enumerate() {
-        let ink=rim::stone_pixel(x*8+(i%8)as i32,y*8+(i/8)as i32);
-        *p=if dimensional {0}else{ink};
-    }
+    frame.indices = if dimensional { [0;64] } else { ely_rim::indices(source,x,y) };
     true
 }
 

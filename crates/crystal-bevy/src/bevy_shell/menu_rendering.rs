@@ -7511,7 +7511,8 @@ fn render_playfield(
                     map, tileset, [start_x, start_y], effective_time_of_day, &rendered.building_pixels, active_frozen,
                 );
                 if minnesota {
-                    place_pixels::paint(&render_sources, start_x, start_y, data, &mut transition_tiles, active_frozen, snow);
+                    let ely_layout = source_art_by_map.get("MnElyShorePass").map(|(art, _)| art.metatile_layout.as_slice());
+                    place_pixels::paint(&render_sources, start_x, start_y, data, &mut transition_tiles, active_frozen, snow, ely_layout);
                     if surface.outdoors()
                         && let Some((art, _)) = source_art_by_map.get(map.map_name.as_str())
                     {

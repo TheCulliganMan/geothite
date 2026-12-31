@@ -1,5 +1,5 @@
 //! Search every installed Minnesota BGEVENT_ITEM from its adjacent public approach.
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 
 use crystal_assets::{AssetRoot, MapModule};
 use crystal_core::input::GameButton;
@@ -81,6 +81,35 @@ fn continue_at_site(
     loaded
 }
 
+// Validate the dry approach from the actual west ladder without placing a
+// character over a warp, another actor, or a water tile.
+fn assert_reachable_seep_bank(runtime: &CrystalRuntime, room: &MapModule) {
+    assert!(room.events.warps.iter().any(|w| {
+        w.index == 1 && (w.x, w.y) == (3, 17)
+            && w.target_map == "MnR20C00R00" && w.target_warp_id == 2
+    }));
+    assert_eq!(collision(runtime, room, (3, 17)), Some("LADDER"));
+    let start = (4_i16, 17_i16);
+    let goal = (22_i16, 10_i16);
+    let dry_free = |p: (i16, i16)| {
+        collision(runtime, room, p) == Some("FLOOR")
+            && !room.objects.iter().any(|o| (o.x as i16, o.y as i16) == p)
+            && !room.events.warps.iter().any(|w| (w.x as i16, w.y as i16) == p)
+            && !room.events.coord_events.iter().any(|e| (e.x as i16, e.y as i16) == p)
+    };
+    assert!(dry_free(start) && dry_free(goal));
+    let mut seen = BTreeSet::from([start]);
+    let mut pending = VecDeque::from([start]);
+    while let Some((x, y)) = pending.pop_front() {
+        for p in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+            if dry_free(p) && seen.insert(p) {
+                pending.push_back(p);
+            }
+        }
+    }
+    assert!(seen.contains(&goal), "actual ladder has a dry path to the seep bank");
+}
+
 fn fixture(
     root: &AssetRoot,
     runtime: &CrystalRuntime,
@@ -132,7 +161,23 @@ fn fixture(
         // surveyed dry bank before installing the fixture's checked Surf position.
         let bank = match event.script.as_str() {
             "MN_R12_GROTTO_REVIVE" => TilePosition::new(28, 11),
-            "MN_CAVE_R20_SEEP_CACHE" => TilePosition::new(11, 19),
+            "MN_CAVE_R20_SEEP_CACHE" => {
+                assert_eq!(room.id, "MnR20Cave1F");
+                assert_eq!((room.attributes.width, room.attributes.height), (25, 11));
+                assert_eq!((target, at, facing), (
+                    TilePosition::new(24, 10), TilePosition::new(23, 10), Right,
+                ));
+                assert_eq!(collision(runtime, room, (24, 10)), Some("WALL"));
+                for blocked in [(24, 9), (24, 11), (25, 10)] {
+                    assert_eq!(collision(runtime, room, blocked), Some("WALL"));
+                }
+                assert_eq!(collision(runtime, room, (23, 10)), Some("WATER"));
+                assert_reachable_seep_bank(runtime, room);
+                assert!(runtime.data().overworld_session_for_traversal(
+                    &room.id, at, 0, PlayerTraversalState::Walk,
+                ).is_err(), "seep cache approach is Surf-only");
+                TilePosition::new(22, 10)
+            },
             other => panic!("unsurveyed Surf position for {other}"),
         };
         assert_eq!(collision(runtime, room, (bank.x, bank.y)), Some("FLOOR"));
@@ -167,6 +212,17 @@ fn fixture(
             .data()
             .overworld_session_for_traversal(&room.id, at, 0, PlayerTraversalState::Surf)
             .expect("native occupancy accepts the surveyed Surf approach");
+        if event.script == "MN_CAVE_R20_SEEP_CACHE" {
+            // Compare the assembled room with the actual checked Surf world,
+            // using the same three metatiles that govern the approach.
+            for p in [(22_i16, 10_i16), (23, 10), (24, 10)] {
+                let index = afloat.map.metatile_index(p.0 / 2, p.1 / 2)
+                    .expect("effective seep metatile");
+                let authored = usize::try_from(p.1 / 2).unwrap()
+                    * usize::from(room.attributes.width) + usize::try_from(p.0 / 2).unwrap();
+                assert_eq!(afloat.map.metatile_ids[index], room.blocks[authored]);
+            }
+        }
         session.overworld_mut().player.tile = afloat.player.tile;
     }
     session.overworld_mut().set_player_facing(facing);
@@ -412,7 +468,7 @@ fn ely_shore_granite_tm_native_search_capacity_continue_and_duplicate_guard() ->
     let (root, runtime) = load();
     let data = runtime.data();
     let room = &data.maps[ELY_SHORE];
-    assert_eq!((room.attributes.width, room.attributes.height), (15, 34));
+    assert_eq!((room.attributes.width, room.attributes.height), (39, 38));
     let events = room.events.bg_events.iter().filter(|e| {
         e.event_type == "BGEVENT_ITEM" && e.script == ELY_GRANITE_SCRIPT
     }).collect::<Vec<_>>();

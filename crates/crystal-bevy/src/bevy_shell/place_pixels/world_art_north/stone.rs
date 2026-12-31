@@ -247,60 +247,210 @@ const LICHEN: [&str; 7] = [
     "............",
 ];
 
-// A continuous Canadian Shield outcrop. Two crossing cleavage sets divide the
-// rock into uneven oblique plates. Small pockets of bare stone and oxidized
-// mica interrupt the drift, rather than printing a repeating slab grid.
+// Keep the exposed minerals in chart space: uneven, angular cleavage,
+// interrupted hairline fractures, and small crystalline chips instead of
+// a regular tiled slab grid. All silhouette/face permissions stay native.
+fn shield_hash(x: i32, y: i32, seed: u32) -> u32 {
+    let mut n = (x as u32).wrapping_mul(0x9e3779b9) ^ (y as u32).wrapping_mul(0x85ebca6b) ^ seed;
+    n ^= n >> 16;
+    n = n.wrapping_mul(0x7feb352d);
+    n ^= n >> 15;
+    n = n.wrapping_mul(0x846ca68b);
+    n ^ (n >> 16)
+}
+
+#[derive(Clone, Copy)]
+struct ShieldSeed {
+    x: i32,
+    y: i32,
+    hash: u32,
+    column: i32,
+    row: i32,
+}
+
+fn shield_seed(column: i32, row: i32) -> ShieldSeed {
+    let hash = shield_hash(column, row, 0x6d8cb43d);
+    ShieldSeed {
+        x: column * 39 + 8 + ((hash & 31) * 23 / 31) as i32,
+        y: row * 29 + 5 + (((hash >> 8) & 31) * 20 / 31) as i32,
+        hash,
+        column,
+        row,
+    }
+}
+
+struct ShieldSeedCell {
+    column: i32,
+    row: i32,
+    seeds: [ShieldSeed; 9],
+}
+
+// Raster glyphs repeatedly query the same small neighborhood. Cache only
+// its nine deterministic seeds per thread, not arbitrary world pixels or
+// a map-sized texture. Cache contents cannot change the result or seam.
+std::thread_local! {
+    static SHIELD_SEEDS: std::cell::RefCell<Option<ShieldSeedCell>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+type ShieldFacet = (i32, u32, i32, i32);
+fn shield_facets(x: i32, y: i32) -> (ShieldFacet, ShieldFacet) {
+    let u = x - y.div_euclid(5);
+    let v = y + x.div_euclid(6);
+    let (column, row) = (u.div_euclid(39), v.div_euclid(29));
+    SHIELD_SEEDS.with(|stored| {
+        let mut cached = stored.borrow_mut();
+        if cached
+            .as_ref()
+            .is_none_or(|cell| cell.column != column || cell.row != row)
+        {
+            *cached = Some(ShieldSeedCell {
+                column,
+                row,
+                seeds: std::array::from_fn(|i| {
+                    shield_seed(column + i as i32 % 3 - 1, row + i as i32 / 3 - 1)
+                }),
+            });
+        }
+        let mut best = (i32::MAX, u32::MAX, i32::MAX, i32::MAX);
+        let mut other = best;
+        for seed in &cached.as_ref().expect("Shield seed cell").seeds {
+            let (dx, dy) = (u - seed.x, v - seed.y);
+            let candidate = (dx * dx + dy * dy, seed.hash, seed.column, seed.row);
+            if candidate < best {
+                other = best;
+                best = candidate;
+            } else if candidate < other {
+                other = candidate;
+            }
+        }
+        (best, other)
+    })
+}
+
+fn shield_value(x: i32, y: i32, width: i32, height: i32, seed: u32) -> u32 {
+    let (qx, qy) = (x.div_euclid(width), y.div_euclid(height));
+    let fade = |t: u32| t * t * (768 - 2 * t) / 65536;
+    let u = fade((x.rem_euclid(width) * 256 / width) as u32);
+    let v = fade((y.rem_euclid(height) * 256 / height) as u32);
+    let lerp = |a: u32, b: u32, t: u32| (a * (256 - t) + b * t + 128) / 256;
+    let q = |i, j| shield_hash(i, j, seed) >> 24;
+    lerp(
+        lerp(q(qx, qy), q(qx + 1, qy), u),
+        lerp(q(qx, qy + 1), q(qx + 1, qy + 1), u),
+        v,
+    )
+}
+
+// Small, asymmetric angular mineral clusters. They are deliberately only
+// color on the existing flat cap, not an interactive boulder or tree.
+fn shield_chip(x: i32, y: i32) -> Option<(u32, i8)> {
+    let (qx, rx) = (x.div_euclid(13), x.rem_euclid(13));
+    let (qy, ry) = (y.div_euclid(12), y.rem_euclid(12));
+    let h = shield_hash(qx, qy, 0xf9d25c81);
+    if h % 100 >= 61 {
+        return None;
+    }
+    let cx = 3 + (((h >> 8) & 7) % 7) as i32;
+    let cy = 3 + (((h >> 11) & 7) % 6) as i32;
+    let (dx, dy) = (rx - cx, ry - cy);
+    let size = 2 + (((h >> 17) & 3) % 3) as i32;
+    let inside = match (h >> 14) & 3 {
+        0 => dx.abs() * 2 + dy.abs() * 3 <= size * 3 + 1,
+        1 => (dx + dy.div_euclid(2)).abs() + 2 * dy.abs() <= size + 2,
+        2 => dx.abs() * 3 + dy.abs() * 2 <= size * 3 && dx - dy <= size,
+        _ => dx.abs() + dy.abs() <= size && dx + dy <= size - 1,
+    };
+    if !inside {
+        return None;
+    }
+    let edge = dx.abs() + dy.abs() >= size;
+    let grain = shield_hash(x, y, h) & 7;
+    let relief = if (dy < 0 || dx < 0) && edge && grain > 2 {
+        -1
+    } else if edge && grain > 3 {
+        1
+    } else {
+        0
+    };
+    Some(((h >> 20) & 7, relief))
+}
+
+/// Canadian Shield granite: sharp, uneven mineral planes are visible at
+/// native pixel scale. Winter chips expose cool shale/crystalline frost,
+/// retaining the same fracture coordinates and avoiding warm pink blotches.
 fn shield(snow: bool, x: i32, y: i32) -> Color {
     let f = finish(Stone::Shield, snow);
-    let bend = [0, 1, 3, 5, 5, 3, 2, 0][x.div_euclid(13).rem_euclid(8) as usize];
-    let u = y + x.div_euclid(5) + bend;
-    let bed = u.div_euclid(39);
-    let v = u.rem_euclid(39);
-    let fault = x - y.div_euclid(3) + bed.rem_euclid(5) * 17;
-    let span = 37 + bed.rem_euclid(4) * 11;
-    let joint = fault.rem_euclid(span);
-    let facet = (fault.div_euclid(span) + bed * 3).rem_euclid(7);
-    let mut c = match facet {
-        0 => mix(f.base, f.layer, 8),
-        1 | 4 => mix(f.base, f.pale, 5),
-        3 => mix(f.base, f.seam, 4),
-        6 if !snow => mix(f.base, f.ore, 6),
-        _ => f.base,
+    let cool = [158, 180, 193];
+    let ((da, ha, ia, ja), (db, hb, ib, jb)) = shield_facets(x, y);
+    let mut color = match (ha >> 16) & 7 {
+        0 => f.base,
+        1 => mix(f.base, f.pale, 4),
+        2 => mix(f.base, f.layer, 5),
+        3 => mix(f.base, f.seam, 3),
+        4 => mix(f.base, f.pale, 2),
+        5 => mix(f.base, f.layer, 3),
+        6 => mix(f.base, f.pale, 5),
+        _ => mix(f.base, if snow { cool } else { f.ore }, 2),
     };
-    if v == 0 || (joint == 0 && (4..35).contains(&v)) {
-        c = mix(c, f.seam, 13);
-    } else if v == 1 || (joint == 1 && (5..34).contains(&v)) {
-        c = mix(c, f.pale, 12);
-    } else if v == 2 || (joint == 2 && (5..34).contains(&v)) {
-        c = mix(c, f.layer, 9);
-    } else if (22..=25).contains(&v) && (facet == 0 || facet == 3) {
-        c = mix(c, f.layer, 11);
-    }
-    let px = fault.rem_euclid(83);
-    if (10..26).contains(&px) && (10..18).contains(&v) && (facet + bed).rem_euclid(3) == 0 {
-        c = match FLAKE[(v - 10) as usize].as_bytes()[(px - 10) as usize] {
-            b'h' => mix(c, f.pale, 12),
-            b'+' => mix(c, f.pale, 8),
-            b'~' => mix(c, f.ore, 7),
-            b'=' => mix(c, f.layer, 9),
-            b's' => mix(c, f.seam, 11),
-            _ => c,
-        };
-    }
-    if (28..35).contains(&v)
-        && (50..62).contains(&px)
-        && (facet + bed).rem_euclid(3) == 1
-        && LICHEN[(v - 28) as usize].as_bytes()[(px - 50) as usize] == b'l'
-    {
-        c = mix(c, if snow { f.ore } else { f.lichen }, 10);
-    }
-    let grain = (x.wrapping_mul(37) ^ y.wrapping_mul(101)).rem_euclid(43);
-    if grain < 2 {
-        mix(c, f.pale, 8)
-    } else if grain > 40 {
-        mix(c, f.seam, 7)
+    let dist = db - da;
+    let along = if (ia - ib).abs() >= (ja - jb).abs() {
+        x + y.div_euclid(4)
     } else {
-        c
+        y + x.div_euclid(3)
+    };
+    let seam_mask = (shield_hash(
+        along.div_euclid(13),
+        ia.min(ib) * 17 + ja.min(jb),
+        0x8aac14b3,
+    ) >> 24)
+        > 62;
+    if (ha ^ hb) & 7 < 5 && seam_mask {
+        if dist < 20 {
+            color = mix(color, f.seam, if snow { 9 } else { 12 });
+        } else if dist < 37 {
+            color = mix(color, f.pale, 10);
+        } else if dist < 52 {
+            color = mix(color, f.layer, 3);
+        }
+    }
+    let c = shield_value(x, y + x.div_euclid(7), 67, 22, 0x47d30ac9);
+    if (123..=126).contains(&c) && dist > 90 && (ha >> 6) & 3 == 0 {
+        color = mix(color, f.seam, 6);
+    }
+    if let Some((kind, relief)) = shield_chip(x, y) {
+        let target = match kind {
+            0 | 1 | 4 => f.pale,
+            2 | 3 => f.seam,
+            5 | 6 => {
+                if snow {
+                    cool
+                } else {
+                    f.ore
+                }
+            }
+            _ => {
+                if snow {
+                    f.layer
+                } else {
+                    f.lichen
+                }
+            }
+        };
+        color = mix(color, target, if kind >= 5 { 5 } else { 7 });
+        if relief < 0 {
+            color = mix(color, f.pale, 5);
+        } else if relief > 0 {
+            color = mix(color, f.seam, 4);
+        }
+    }
+    let grain = shield_hash(x, y, 0xa7b51c93) & 255;
+    if grain < 10 {
+        mix(color, f.pale, 8)
+    } else if grain > 245 {
+        mix(color, f.seam, 6)
+    } else {
+        color
     }
 }
 
@@ -692,6 +842,63 @@ mod shield_tests {
                 pixel(Stone::Shield, Shape::Flat, false, old, "day", 25, 10),
                 old
             );
+        }
+    }
+    // Independent reviewed V2 source study: exact chart pixels in the
+    // Wind Tor / Cedar sample, seam crossing, negative origin and Long
+    // Lake. Also exercises the bounded seed cache after a nonlocal query.
+    #[test]
+    fn route13_angular_shield_matches_reviewed_source_study() {
+        let cases = [
+            (
+                (1096, 208, 96, 80),
+                [0x2c36e03ec30e221du64, 0x2ace9f2585ec5f73],
+            ),
+            ((31, 736, 64, 64), [0x7a3d45f33c7cb608, 0xc44b835ac52c6606]),
+            ((-53, -39, 37, 33), [0x4a83f3a195290f1f, 0xbe30ddf404838a1c]),
+            (
+                (1440, 1216, 56, 56),
+                [0x99b3f6aabac344d7, 0xe957940adb9523b1],
+            ),
+        ];
+        for ((x, y, w, h), expected) in cases {
+            for (index, snow) in [false, true].into_iter().enumerate() {
+                let mut hash = 0xcbf29ce484222325u64;
+                for py in y..y + h {
+                    for px in x..x + w {
+                        for channel in shield(snow, px, py) {
+                            hash = (hash ^ u64::from(channel)).wrapping_mul(0x100000001b3);
+                        }
+                    }
+                }
+                assert_eq!(hash, expected[index]);
+                let before = shield(snow, x, y);
+                let _ = shield(snow, x + 2048, y + 1536);
+                assert_eq!(shield(snow, x, y), before);
+            }
+        }
+        let samples = [
+            ((1120, 256), [[167, 154, 147], [200, 217, 225]]),
+            ((1664, 208), [[141, 130, 129], [163, 184, 195]]),
+            ((1632, 992), [[187, 174, 161], [220, 231, 235]]),
+            ((-35, -15), [[182, 169, 157], [215, 228, 233]]),
+        ];
+        for ((x, y), expected) in samples {
+            for (index, snow) in [false, true].into_iter().enumerate() {
+                assert_eq!(shield(snow, x, y), expected[index]);
+                assert_eq!(
+                    pixel(
+                        Stone::Shield,
+                        Shape::Flat,
+                        snow,
+                        [180, 147, 115],
+                        "day",
+                        x,
+                        y
+                    ),
+                    expected[index]
+                );
+            }
         }
     }
     #[test]
