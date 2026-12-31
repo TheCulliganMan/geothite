@@ -12,10 +12,17 @@
 <meta name="referrer" content="no-referrer">
 <link rel="alternate" type="application/json" href="/guide/v1/index.json" title="Northstar agent guide">
 <link rel="alternate" type="text/plain" href="/llms.txt" title="Northstar agent instructions">
-<link rel="stylesheet" href="/northstar/home.css?v=20261231-pinned">
+<script>
+  // Decide before the first paint, while the deferred router is still loading.
+  if (navigator.standalone === true ||
+      (navigator.maxTouchPoints > 0 && matchMedia('(display-mode: standalone)').matches)) {
+    document.documentElement.classList.add('pinned');
+  }
+</script>
+<link rel="stylesheet" href="/northstar/home.css?v=20261231-pinned-start">
 <link rel="icon" href="/northstar/icon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<script src="/northstar/home.js?v=20261231-pinned" defer></script>
+<script src="/northstar/home.js?v=20261231-pinned-start" defer></script>
 <script defer src="/northstar/lake.js?v=1"></script>
 </head>
 <body>

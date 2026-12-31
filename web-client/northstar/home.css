@@ -32,6 +32,8 @@ body[data-section=home] header { color: white; }
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: #0b0f1b;
 }
+.pinned body:not([data-section]) #home,
+.pinned body:not([data-section]) > header,
 .pinned body[data-section=play] > header { display: none; }
 a, button {
   text-decoration: none;

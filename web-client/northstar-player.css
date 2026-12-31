@@ -37,11 +37,12 @@ body::before {
 /* The pinned shell handles safe areas around the entire controller. */
 html.pinned { --bar-height: 0px; }
 html.pinned body::before,
-html.pinned body > :is(.wordmark, #field-guide, #view-navigation, #quick-actions, #mute),
+html.pinned :is(.wordmark, #field-guide, #view-navigation, #quick-actions),
+html.pinned body > #mute,
 html.pinned #game-loading-assets,
-html.pinned.touch-capable #player-options > summary { display: none; }
+html.pinned:not(:has(#touch-controls[hidden])) #player-options > summary { display: none; }
 /* Keep Settings reachable if the player has turned off the touch deck. */
-html.pinned:not(.touch-capable) #player-options { bottom: 10px; top: auto; }
+html.pinned:has(#touch-controls[hidden]) #player-options { bottom: 10px; top: auto; }
 html.pinned #controls > #mute { position: static; justify-content: flex-start; }
 html.pinned #controls > #mute::after {
   content: attr(aria-label);
