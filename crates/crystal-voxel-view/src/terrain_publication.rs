@@ -24,7 +24,7 @@ impl Pending {
             painted_bedrock: live.painted_bedrock.clone(),
             ..Default::default()
         };
-        cache.uploads.require_gpu(live.uploads.gpu_required());
+        cache.uploads = live.uploads.fork();
         Self {
             cache,
             compatibility: None,

@@ -696,7 +696,7 @@ pub(super) fn prepare(
             cache.painted_bedrock = active.painted_bedrock.clone();
         }
         let previous_started = builds.started;
-        cache.uploads.require_gpu(active.uploads.gpu_required());
+        cache.uploads.share(&active.uploads);
         builds.speculative = true;
         builds.defer_to_world_preload = false;
         let terrain_state = sync_terrain(

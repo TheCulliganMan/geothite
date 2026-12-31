@@ -34,11 +34,40 @@ impl Receipt {
 #[derive(Default)]
 pub(super) struct Pending {
     require_gpu: bool,
+    pool: crate::terrain_chunks::Pool,
+    keys: std::collections::HashMap<AssetId<Mesh>, crate::terrain_chunks::Key>,
+    reused: Vec<AssetId<Mesh>>,
     meshes: VecDeque<(Handle<Mesh>, Mesh)>,
     receipt: Option<Receipt>,
 }
 
 impl Pending {
+    pub(super) fn share(&mut self, source: &Self) {
+        self.require_gpu = source.require_gpu;
+        self.pool = source.pool.clone();
+    }
+
+    pub(super) fn fork(&self) -> Self {
+        let mut next = Self::default();
+        next.share(self);
+        next
+    }
+
+    pub(super) fn chunk(
+        &mut self,
+        assets: &Assets<Mesh>,
+        mesh: Mesh,
+        key: crate::terrain_chunks::Key,
+    ) -> Handle<Mesh> {
+        if let Some(handle) = self.pool.find(&key) {
+            self.reused.push(handle.id());
+            return handle;
+        }
+        let handle = self.enqueue(assets, mesh);
+        self.keys.insert(handle.id(), key);
+        handle
+    }
+
     pub(super) fn require_gpu(&mut self, required: bool) {
         self.require_gpu = required;
     }
@@ -76,8 +105,12 @@ impl Pending {
     }
 
     pub(super) fn seal(&mut self) -> Receipt {
+        drop(crate::loading_trace::span("region.chunk_residency", || {
+            serde_json::json!({"reused":self.reused.len(),"new":self.keys.len()})
+        }));
         let receipt = Receipt {
-            meshes: self.meshes.iter().map(|(handle, _)| handle.id()).collect(),
+            meshes: self.meshes.iter().map(|(handle, _)| handle.id())
+                .chain(self.reused.drain(..)).collect(),
             resident: Arc::new(AtomicBool::new(false)),
         };
         self.receipt = Some(receipt.clone());
@@ -104,6 +137,9 @@ impl Pending {
             assets
                 .insert(handle.id(), mesh)
                 .expect("reserved upload handle remains live");
+            if let Some(key) = self.keys.remove(&handle.id()) {
+                self.pool.insert(key, handle, size);
+            }
             bytes += size;
             largest_batch_bytes = largest_batch_bytes.max(size);
         }

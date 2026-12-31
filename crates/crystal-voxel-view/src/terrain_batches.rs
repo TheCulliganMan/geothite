@@ -31,6 +31,7 @@ pub(super) enum AuthenticDomain {
 }
 
 pub(super) struct PreparedBatch {
+    pub placement: Option<crate::terrain_chunks::Placement>,
     pub mesh: Mesh,
     pub rooted_grass: bool,
     pub bounds: Option<Aabb>,
@@ -310,6 +311,7 @@ impl From<Mesh> for PreparedBatch {
         let rooted_grass = has_rooted_grass(&mesh);
         let [coverage, sight_coverage, grass_coverage] = triangle_coverages(&mesh);
         Self {
+            placement: None,
             mesh,
             rooted_grass,
             bounds,
@@ -340,6 +342,27 @@ fn convert_spatial_batches_on_pool(
     batches: Vec<(AuthenticDomain, SurfaceMeshData)>,
     pool: &bevy::tasks::TaskPool,
 ) -> Vec<PreparedBatch> {
+    convert_on_pool(batches, pool, convert_spatial_batch)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn conversion_pool(workers: usize) -> &'static bevy::tasks::TaskPool {
+    static CONVERSION: std::sync::OnceLock<bevy::tasks::TaskPool> = std::sync::OnceLock::new();
+    CONVERSION.get_or_init(|| {
+        bevy::tasks::TaskPoolBuilder::new()
+            .thread_name("Terrain conversion".to_owned())
+            .num_threads(workers)
+            .build()
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn convert_on_pool(
+    batches: Vec<(AuthenticDomain, SurfaceMeshData)>,
+    pool: &bevy::tasks::TaskPool,
+    convert: impl Fn(AuthenticDomain, SurfaceMeshData) -> PreparedBatch + Sync,
+) -> Vec<PreparedBatch> {
+    let convert = &convert;
     let workers = pool.thread_num().max(1).min(batches.len());
     if workers == 0 {
         return Vec::new();
@@ -363,7 +386,7 @@ fn convert_spatial_batches_on_pool(
                     let Some((index, (domain, data))) = work else {
                         break;
                     };
-                    completed.push((index, convert_spatial_batch(domain, data)));
+                    completed.push((index, convert(domain, data)));
                 }
                 completed
             });
@@ -433,8 +456,6 @@ pub(super) fn prepare_domains(
                 // A scoped wait on AsyncComputeTaskPool can steal an entire
                 // map build or grove job before returning its finished batches.
                 // Isolate these short jobs and bound their extra worker count.
-                static CONVERSION: std::sync::OnceLock<bevy::tasks::TaskPool> =
-                    std::sync::OnceLock::new();
                 let parallel = background.thread_num() >= 4
                     && batches.len() >= 4 && triangles >= 16_384;
                 let workers = (background.thread_num() / 2).clamp(1, 4);
@@ -444,12 +465,7 @@ pub(super) fn prepare_domains(
                         "parallel":parallel})
                 });
                 return if parallel {
-                    let pool = CONVERSION.get_or_init(|| {
-                        bevy::tasks::TaskPoolBuilder::new()
-                            .thread_name("Terrain conversion".to_owned())
-                            .num_threads(workers)
-                            .build()
-                    });
+                    let pool = conversion_pool(workers);
                     convert_spatial_batches_on_pool(batches, pool)
                 } else {
                     batches
@@ -893,11 +909,27 @@ fn partition_with_bucket_cache(
     tile_size: Vec2,
     cache_buckets: bool,
 ) -> Vec<SurfaceMeshData> {
+    partition_grid(source, tile_size, cache_buckets, false)
+}
+
+pub(super) fn partition_chunks(source: SurfaceMeshData, tile_size: Vec2) -> Vec<SurfaceMeshData> {
+    partition_grid(source, tile_size, true, true)
+        .into_iter()
+        .flat_map(index_domains::split)
+        .collect()
+}
+
+fn partition_grid(
+    source: SurfaceMeshData,
+    tile_size: Vec2,
+    cache_buckets: bool,
+    chunks: bool,
+) -> Vec<SurfaceMeshData> {
     if source.indices.is_empty() {
         return Vec::new();
     }
     let vertex_count = source.positions.len();
-    if source.indices.len() / 3 < MIN_TRIANGLES
+    if (!chunks && source.indices.len() / 3 < MIN_TRIANGLES)
         || source.indices.len() % 3 != 0
         || source.normals.len() != vertex_count
         || source.uvs.len() != vertex_count
@@ -927,7 +959,13 @@ fn partition_with_bucket_cache(
     if !extent.is_finite() {
         return vec![source];
     }
-    let width = (tile_size * CELLS_PER_BATCH).max(extent / MAX_BATCHES_PER_AXIS as f32);
+    let width = if chunks {
+        min = -tile_size * 40.;
+        tile_size * 16.
+    } else {
+        (tile_size * CELLS_PER_BATCH).max(extent / MAX_BATCHES_PER_AXIS as f32)
+    };
+    let extent = if chunks { tile_size * 80. } else { extent };
     if !width.is_finite() || width.cmple(Vec2::ZERO).any() {
         return vec![source];
     }
@@ -947,7 +985,7 @@ fn partition_with_bucket_cache(
     });
     let bucket_for = |triangle: &[u32]| {
         // f64 protects bucket selection for valid extreme f32 coordinates.
-        // Stored geometry is copied bit-for-bit; it is never rebased or rounded.
+        // Partitioning preserves every original triangle and its attributes.
         let center = |axis: usize| {
             triangle
                 .iter()

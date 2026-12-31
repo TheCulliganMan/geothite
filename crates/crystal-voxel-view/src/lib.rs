@@ -228,6 +228,7 @@ mod sign;
 mod source_color;
 mod terrain_animation;
 mod terrain_batches;
+mod terrain_chunks;
 mod terrain_disposal;
 mod terrain_publication;
 mod terrain_tracking;
@@ -1068,7 +1069,11 @@ fn prepare_runtime_terrain(
                 "map":build_frame.map_id.as_ref(),"triangles":textured.indices.len()/3,
             })
         });
-        prepare_surfaces(textured, build_frame.tile_size, source_bounds)
+        if world_stream::compact_field(build_frame) && sky::outdoors(build_frame) && cave_enclosure.is_none() {
+            terrain_chunks::prepare(textured, build_frame, source_bounds)
+        } else {
+            prepare_surfaces(textured, build_frame.tile_size, source_bounds)
+        }
     };
     let mut solid_meshes = {
         let _trace = loading_trace::span("region.prepare_solid_surfaces", || {
@@ -1076,7 +1081,11 @@ fn prepare_runtime_terrain(
                 "map":build_frame.map_id.as_ref(),"triangles":solid.indices.len()/3,
             })
         });
-        prepare_surfaces(solid, build_frame.tile_size, source_bounds)
+        if world_stream::compact_field(build_frame) && sky::outdoors(build_frame) && cave_enclosure.is_none() {
+            terrain_chunks::prepare(solid, build_frame, source_bounds)
+        } else {
+            prepare_surfaces(solid, build_frame.tile_size, source_bounds)
+        }
     };
     {
         let _trace = loading_trace::span("region.prepare_grove_opaque", || {
@@ -2644,7 +2653,7 @@ fn sync_terrain(
             })
         });
         let mut retired = std::mem::take(cache);
-        cache.uploads.require_gpu(retired.uploads.gpu_required());
+        cache.uploads = retired.uploads.fork();
         cache.painted_stone = retired.painted_stone.take();
         cache.painted_bedrock = retired.painted_bedrock.take();
         for entity in [
@@ -3078,9 +3087,7 @@ fn apply_built_terrain(
     );
     let existing_meshes = staged.then(|| meshes.ids().collect::<std::collections::HashSet<_>>());
     let publish_setup = loading_trace::span("region.publish_setup", || serde_json::json!({}));
-    let gpu_required = cache.uploads.gpu_required();
-    cache.uploads = terrain_upload::Pending::default();
-    cache.uploads.require_gpu(gpu_required);
+    cache.uploads = cache.uploads.fork();
     cache.city_emitters = terrain.city_emitters;
     cache.flues = terrain.flues;
     cache.footing_origin = None;
@@ -3551,6 +3558,7 @@ fn replace_static_terrain_batches(
         ))
         .id();
     for terrain_batches::PreparedBatch {
+        placement,
         mesh,
         rooted_grass,
         bounds,
@@ -3565,8 +3573,13 @@ fn replace_static_terrain_batches(
             .filter(|_| rooted_grass)
             .unwrap_or(&material)
             .clone();
+        let translation = placement.as_ref().map_or(Vec3::ZERO, |p| p.translation);
         let mesh = if let Some(uploads) = uploads.as_deref_mut() {
-            uploads.enqueue(meshes, mesh)
+            if let Some(placement) = placement {
+                uploads.chunk(meshes, mesh, placement.key)
+            } else {
+                uploads.enqueue(meshes, mesh)
+            }
         } else {
             meshes.add(mesh)
         };
@@ -3574,6 +3587,7 @@ fn replace_static_terrain_batches(
             (
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(batch_material),
+                Transform::from_translation(translation),
                 Visibility::Inherited,
             ),
             RenderLayers::layer(VOXEL_RENDER_LAYER),

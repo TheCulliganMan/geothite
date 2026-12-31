@@ -623,6 +623,31 @@ p99 and the worst crossing regressed**. Both installed walks had one fallback.
 | Peak mesh slabs (MB) | 621 | 621 | 604 |
 | Returns to temporary terrain | 1 | 1 | 1 |
 
+#### Native 16-cell terrain draws
+
+The 80-cell native outdoor crop partitions solid and textured surfaces into
+16-cell groups. Each draw uses its source placement and complete geometry
+digest. Adjacent jobs can retain an identical mesh handle after insertion.
+The pool holds at most 192 MiB or 1,024 handles in addition to active scene
+references. Whole-crop meshing still runs and changes in baked attributes
+prevent most reuse. This does **not** achieve 80% overlap retention.
+
+**Repeat frame times and crossing latency regressed** despite lower staging
+volume. Both walks ended at the requested position without held scenes.
+The later validation images showed the modeled player, buildings and forest.
+
+| Measurement | Installed repeat | Chunk fresh | Chunk repeat |
+|---|---:|---:|---:|
+| Launch to PNG creation (ms) | 1433 | 10062 | 1781 |
+| Trace to detailed state (ms) | 2742 | 3238 | 3409 |
+| Pack open + runtime (ms) | 3 + 252 | 4 + 252 | 3 + 278 |
+| Detailed median / p95 / p99 (ms) | 10.38 / 17.04 / 23.23 | 11.33 / 18.56 / 26.53 | 11.05 / 19.21 / 27.43 |
+| Worst crossing (ms) | 42.42 | 42.79 | 47.61 |
+| Staged mesh bytes (GB) | 3.121 | 2.895 | 2.762 |
+| Peak mesh slabs (MB) | 604 | 638 | 612 |
+| Reused / new chunk draws | | 108 / 3257 | 53 / 3111 |
+| Returns to temporary terrain | 1 | 0 | 1 |
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.

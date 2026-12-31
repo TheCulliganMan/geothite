@@ -52,6 +52,8 @@ def report(path):
         returns=sum(not a["args"]["progressive"] and b["args"]["progressive"]
                     for a, b in zip(walk, walk[1:])),
         held=sum(e["args"]["scene_held"] for e in frames),
+        reused_draws=sum(e["args"]["reused"] for e in select("region.chunk_residency")),
+        new_draws=sum(e["args"]["new"] for e in select("region.chunk_residency")),
         staged_bytes=sum(e["args"]["bytes"] for e in select("region.stage_gpu_meshes")),
         peak_mesh_slab_bytes=max((e["args"]["allocator_owned_bytes"]
                                   for e in select("gpu.mesh_buffers")), default=None),
