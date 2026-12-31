@@ -12,6 +12,29 @@ pub(super) struct TerraceCache {
 }
 
 #[cfg(feature = "voxel-view")]
+pub(super) fn placement_key(sources: &[ResolvedRenderSource<'_>], edges: &[VisualJumpLedge]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    // Ownership depends on ordered placements. Include saved block edits,
+    // but leave animation phase and camera coordinates out of the key.
+    for source in sources {
+        source.map.map_name.hash(&mut hash);
+        source.tileset.tileset_id.hash(&mut hash);
+        source.map.attributes.border_block.hash(&mut hash);
+        (
+            source.origin_x,
+            source.origin_y,
+            source.width,
+            source.height,
+        )
+            .hash(&mut hash);
+        source.map.blocks.hash(&mut hash);
+    }
+    edges.hash(&mut hash);
+    hash.finish()
+}
+
+#[cfg(feature = "voxel-view")]
 impl TerraceCache {
     pub(super) fn resolve<'a>(
         &mut self,
@@ -20,26 +43,7 @@ impl TerraceCache {
         edges: &[VisualJumpLedge],
         projection: &mut authored_visual_sources::Projection<'a>,
     ) -> anyhow::Result<crystal_render_api::TerraceJob> {
-        use std::hash::{Hash, Hasher};
-
-        let mut hash = std::collections::hash_map::DefaultHasher::new();
-        // Ownership depends on ordered placements. Include saved block edits,
-        // but leave animation phase and camera coordinates out of the key.
-        for source in sources {
-            source.map.map_name.hash(&mut hash);
-            source.tileset.tileset_id.hash(&mut hash);
-            source.map.attributes.border_block.hash(&mut hash);
-            (
-                source.origin_x,
-                source.origin_y,
-                source.width,
-                source.height,
-            )
-                .hash(&mut hash);
-            source.map.blocks.hash(&mut hash);
-        }
-        edges.hash(&mut hash);
-        let key = hash.finish();
+        let key = placement_key(sources, edges);
         if let Some((_, value)) = self.recent.iter().find(|(id, _)| *id == key) {
             return Ok(value.clone());
         }
@@ -77,6 +81,23 @@ impl TerraceCache {
                     "region.grade",
                     || serde_json::json!({ "map": &name }),
                 );
+                #[cfg(not(target_arch = "wasm32"))]
+                match runtime.terrain_record(&format!("grade/{key:016x}")) {
+                    Ok(Some(bytes)) => {
+                        let _read = crystal_voxel_view::loading_trace::span(
+                            "region.installed_grade", || serde_json::json!({"map": &name,"bytes":bytes.len()}),
+                        );
+                        match super::installed_grade::decode(bytes) {
+                            Ok(field) => {
+                                let _ = output.set(field);
+                                return;
+                            }
+                            Err(error) => bevy::log::warn!("Invalid installed grade for {name}: {error:#}"),
+                        }
+                    }
+                    Err(error) => bevy::log::warn!("Cannot read installed grade for {name}: {error:#}"),
+                    Ok(None) => {}
+                }
                 let sources: Vec<_> = owned
                     .iter()
                     .map(

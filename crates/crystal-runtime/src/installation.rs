@@ -100,20 +100,35 @@ impl Compiler {
 /// Verify an external pack and compile its patched native runtime sections.
 /// Returns the root digest for trusted installation configuration.
 /// Fails on invalid source content, an existing output, or I/O errors.
-pub fn compile_native(source: &Path, output: &Path) -> Result<String> {
+pub fn compile_native(
+    source: &Path,
+    output: &Path,
+    bake: impl FnOnce(
+        &CrystalRuntime,
+        &[Arc<super::RuntimeMapCatalogSnapshot>],
+        &[super::RuntimeTilesetCatalogSnapshot],
+        &mut dyn FnMut(String, &[u8]) -> Result<()>,
+    ) -> Result<()>,
+) -> Result<String> {
     let (pack, identity, _) = packed_files::open(source, false)?;
     let root = AssetRoot::new(source.parent().context("pack directory")?.to_owned());
     let runtime = CrystalRuntime::prepare_verified_pack(&root, pack, identity, |files| {
         crystal_assets::validate_compiled_runtime_files(files)?;
         Ok(())
     })?;
-    let mut data =
-        Arc::try_unwrap(runtime.data).map_err(|_| anyhow::anyhow!("shared import data"))?;
     let mut writer = Compiler {
         file: File::create_new(output)?,
         entries: BTreeMap::new(),
     };
     let result = (|| {
+        bake(
+            &runtime,
+            &runtime.map_catalog,
+            &runtime.tileset_catalog_snapshot(),
+            &mut |key, bytes| writer.write(format!("terrain/{key}"), bytes),
+        )?;
+        let mut data =
+            Arc::try_unwrap(runtime.data).map_err(|_| anyhow::anyhow!("shared import data"))?;
         writer.encode("identity", &(runtime.modpack, runtime.pack_identity))?;
         writer.encode("portraits", &runtime.trainer_portraits)?;
         writer.encode("audio", runtime.audio.as_ref())?;
@@ -135,6 +150,21 @@ pub fn compile_native(source: &Path, output: &Path) -> Result<String> {
 
 fn number(bytes: &[u8]) -> Result<u64> {
     Ok(u64::from_le_bytes(bytes.try_into()?))
+}
+
+impl CrystalRuntime {
+    /// Borrow a verified native terrain record. External packs and changed
+    /// placements can have no matching record. Integrity failures return errors.
+    pub fn terrain_record(&self, key: &str) -> io::Result<Option<&[u8]>> {
+        let Some(store) = &self.runtime_asset_mount.installation else {
+            return Ok(None);
+        };
+        store
+            .sections
+            .get(&format!("terrain/{key}"))
+            .map(|s| store.bytes(s))
+            .transpose()
+    }
 }
 
 impl Installation {

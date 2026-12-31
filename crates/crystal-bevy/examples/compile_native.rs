@@ -11,6 +11,9 @@ fn main() -> Result<()> {
         args.next().is_none() && output.extension().is_some_and(|s| s == "geo3d"),
         "usage: compile_native INPUT.crystalpack OUTPUT.geo3d"
     );
-    println!("{}", crystal_runtime::compile_native(&input, &output)?);
+    println!(
+        "{}",
+        crystal_runtime::compile_native(&input, &output, crystal_bevy::bevy_shell::compile_grades)?
+    );
     Ok(())
 }

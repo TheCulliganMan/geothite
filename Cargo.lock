@@ -3017,6 +3017,7 @@ dependencies = [
  "getrandom 0.3.4",
  "image",
  "js-sys",
+ "lz4_flex",
  "naga",
  "objc2 0.5.3",
  "objc2-foundation 0.2.2",

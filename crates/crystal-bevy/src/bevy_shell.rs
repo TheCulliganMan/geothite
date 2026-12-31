@@ -10490,6 +10490,10 @@ mod destination_preload;
 mod summit_backdrop;
 #[path = "bevy_shell/terrain_ledges.rs"]
 mod terrain_ledges;
+#[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+mod installed_grade;
+#[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+pub use installed_grade::compile_grades;
 mod route_geology;
 /// Read-only authored ledge metadata shared by native rendering and pack
 /// verification. Collision remains authoritative in the production controller.

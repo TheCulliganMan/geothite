@@ -191,10 +191,19 @@ fn render_sources<'a>(
     window: VisualWorldWindow,
     period: &str,
 ) -> Result<Vec<ResolvedRenderSource<'a>>> {
+    catalog_sources(&snapshot.maps, &snapshot.tilesets, map, window, period)
+}
+
+pub(super) fn catalog_sources<'a>(
+    maps: &'a [Arc<crate::RuntimeMapCatalogSnapshot>],
+    tilesets: &'a [crate::RuntimeTilesetCatalogSnapshot],
+    map: &crate::RuntimeMapCatalogSnapshot,
+    window: VisualWorldWindow,
+    period: &str,
+) -> Result<Vec<ResolvedRenderSource<'a>>> {
     let mut sources = Vec::new();
-    for (map, x, y) in connected_world_sources::placements(&map.map_name, &snapshot.maps, window)? {
-        let tileset = snapshot
-            .tilesets
+    for (map, x, y) in connected_world_sources::placements(&map.map_name, maps, window)? {
+        let tileset = tilesets
             .iter()
             .find(|t| t.tileset_id == map.attributes.tileset_name)
             .context("destination tileset")?;

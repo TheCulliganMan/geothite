@@ -51,6 +51,7 @@ wgpu = { version = "30.0.1", default-features = false, optional = true }
 uuid = { workspace = true, features = ["js"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+lz4_flex = { version = "0.13.1", optional = true }
 bevy = { workspace = true, optional = true, features = ["multi_threaded", "x11", "bevy_gilrs"] }
 rodio = { version = "0.18.1", default-features = false }
 ring = { version = "0.17.14", optional = true }
@@ -92,7 +93,7 @@ fullscreen-scaling = ["bevy-shell"]
 # Per-user saves and window integration also work in native 2D-only builds.
 desktop-app = ["bevy-shell", "dep:objc2", "dep:objc2-foundation"]
 standalone = ["desktop-app", "dep:ring", "dep:ureq", "crystal-voxel-view?/standalone-artwork"]
-voxel-view = ["bevy-shell", "dep:crystal-voxel-view"]
+voxel-view = ["dep:lz4_flex", "bevy-shell", "dep:crystal-voxel-view"]
 # Automatic adapter selection keeps WebGL available when WebGPU is absent.
 browser-webgpu = ["bevy-shell", "bevy/webgpu", "dep:naga"]
 location-tester = ["crystal-runtime/location-tester", "crystal-runtime/test-fixtures", "voxel-view", "crystal-assets/test-fixtures"]
@@ -113,6 +114,10 @@ operation-trace = ["crystal-runtime/operation-trace", "bevy-shell", "bevy/trace_
 dev-tools = ["dev-diagrams", "bevy-shell", "bevy/debug", "bevy/bevy_dev_tools", "bevy/render_dev_tools", "bevy/bevy_pbr", "bevy/bevy_ui_debug", "bevy/default_font"]
 dev-diagrams = ["bevy-shell", "bevy/bevy_dev_tools", "bevy/schedule_data"]
 meshtastic = ["crystal-net/meshtastic"]
+
+[[example]]
+name = "compile_native"
+required-features = ["voxel-view"]
 
 [[example]]
 name = "render_at_location"
