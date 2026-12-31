@@ -406,6 +406,10 @@ pub struct VisualJumpLedge {
     pub descent: bevy::prelude::IVec2,
 }
 
+/// A pending native elevation solve shared by lookahead and the visible field.
+/// A completed empty result means the source uses no calibrated elevations.
+pub type TerraceJob = Arc<std::sync::OnceLock<Option<Arc<VisualTerraceDatum>>>>;
+
 /// Immutable-by-convention snapshot consumed by optional world renderers.
 #[derive(Clone, Debug, PartialEq)]
 pub struct VisualTerraceDatum {
@@ -523,6 +527,8 @@ pub struct VisualWorldFrame {
     pub jump_ledges: Arc<[VisualJumpLedge]>,
     /// Source-complete coastal land-domain calibration. Legacy frames omit it.
     pub terrace_datum: Option<Arc<VisualTerraceDatum>>,
+    /// While set, only the live atlas can be shown. Detailed meshes require the result.
+    pub pending_terrace: Option<TerraceJob>,
     /// Changes whenever the visible tile sources or their live art change.
     pub terrain_revision: u64,
     /// Map tile coordinate of the grid northwest corner; independent of camera interpolation.
@@ -1065,6 +1071,7 @@ mod tests {
             snow_ground: None,
             canopy_stage: CanopyStage::default(),
             jump_ledges: Default::default(),
+            pending_terrace: None,
             terrace_datum: None,
             boundary_warps: Default::default(),
             active: true,

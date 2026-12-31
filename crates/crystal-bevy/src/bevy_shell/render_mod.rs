@@ -186,6 +186,10 @@ fn publish_visual_world_frame(
     ),
     #[cfg(feature = "voxel-view")] connected_assets: ConnectedActorParams<'_, '_>,
 ) {
+    if let Some(result) = rendered.pending_terrace.as_ref().and_then(|job| job.get()).cloned() {
+        rendered.visual_terrace_datum = result;
+        rendered.pending_terrace = None;
+    }
     let (lighting, tick_timer, mut traversal, appearance) = presentation;
     let design = runtime_shell.shell.session().state().player_appearance;
     if let Some(mut appearance) = appearance {
@@ -753,6 +757,7 @@ fn publish_visual_world_frame(
         && published.tile_size == Vec2::splat(TILE_SIZE)
         && published.grid_size == published_grid_size
         && published.grid_origin == grid_origin
+        && published.pending_terrace.is_some() == rendered.pending_terrace.is_some()
         && same_visual_terrace(
             published.terrace_datum.as_ref(),
             rendered.visual_terrace_datum.as_ref(),
@@ -876,6 +881,7 @@ fn publish_visual_world_frame(
         },
         jump_ledges: rendered.visual_jump_ledges.clone(),
         terrace_datum: rendered.visual_terrace_datum.clone(),
+        pending_terrace: rendered.pending_terrace.clone(),
         terrain_revision,
         grid_origin,
         map_texture: published_map_texture,

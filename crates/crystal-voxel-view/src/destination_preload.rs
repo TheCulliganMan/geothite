@@ -228,19 +228,26 @@ pub(super) fn activate_world(
     builds: &mut TerrainBuildQueue,
     commands: &mut Commands,
 ) {
-    let Some(resident) = live.built_frame.as_ref() else {
-        return;
-    };
-    if !crate::sky::outdoors(frame) || !world_stream::needs_refresh(resident, frame) {
+    let resident = live.built_frame.as_ref();
+    // During a progressive start there is no older mesh to advance from.
+    // A compatible uploaded window can supply the first detailed surface.
+    let compact = world_stream::compact_field(frame);
+    if !crate::sky::outdoors(frame)
+        || frame.pending_terrace.is_some()
+        || resident.map_or(!compact, |old| !world_stream::needs_refresh(old, frame))
+    {
         return;
     }
-    let retained = destination.retained.take_ready(resident, frame, profiles);
+    let retained = resident.and_then(|old| destination.retained.take_ready(old, frame, profiles));
     let from_retained = retained.is_some();
     let mut next = if let Some(cache) = retained {
         cache
     } else {
         let prepared = &mut destination.next;
-        let ready = prepared.ready_frames >= 3
+        // The active grove streamer can finish foliage after structural
+        // upload. Never adopt a partially published terrain build.
+        let ready = (prepared.ready_frames >= 3
+            || (compact && prepared.builds.key.is_none() && prepared.cache.key.is_some()))
             && prepared.cache.uploads.ready()
             && prepared
                 .cache
@@ -248,7 +255,8 @@ pub(super) fn activate_world(
                 .as_ref()
                 .is_some_and(|key| key.profiles_revision == profiles.revision)
             && prepared.cache.built_frame.as_ref().is_some_and(|built| {
-                world_stream::advances_coverage(resident, built, frame) && compatible(built, frame)
+                resident.is_none_or(|old| world_stream::advances_coverage(old, built, frame))
+                    && compatible(built, frame)
             });
         if !ready {
             return;
@@ -275,9 +283,11 @@ pub(super) fn activate_world(
     hide(live, commands);
     std::mem::swap(live, &mut next);
     bind_preloaded_compositor(frame, live);
-    destination
-        .retained
-        .remember(next, "previously_visible", commands);
+    if next.built_frame.is_some() {
+        destination.retained.remember(next, "previously_visible", commands);
+    } else {
+        crate::terrain_disposal::retire(next);
+    }
     let started = builds.started;
     crate::terrain_publication::discard(&mut builds.publication, commands);
     *builds = TerrainBuildQueue {
@@ -292,6 +302,31 @@ pub(super) fn activate_world(
             .remove::<pipeline_preload::HiddenDestination>();
     }
     status.promotions += 1;
+}
+
+#[derive(Default)]
+pub(super) struct PreloadCoverage {
+    resident: CoveragePair,
+    border: CoveragePair,
+}
+
+#[derive(Default)]
+struct CoveragePair {
+    pair: Option<(AssetId<Image>, AssetId<Image>)>,
+    covered: bool,
+}
+
+impl CoveragePair {
+    fn covers(&mut self, source: &VisualWorldFrame, target: &VisualWorldFrame) -> bool {
+        // Only compare owned terrain and speculative atlases, which receive
+        // fresh handles on composition. Never cache the mutable live viewport.
+        let pair = (source.map_texture.id(), target.map_texture.id());
+        if self.pair != Some(pair) {
+            self.covered = compatible(source, target);
+            self.pair = Some(pair);
+        }
+        self.covered
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -313,6 +348,7 @@ pub(super) fn prepare(
     active: Res<TerrainRevisionCache>,
     #[cfg(not(target_arch = "wasm32"))] active_builds: Res<TerrainBuildQueue>,
     prepared: (ResMut<PreparedDestination>, Option<ResMut<PreparedWorld>>),
+    mut coverage: Local<PreloadCoverage>,
     mut commands: Commands,
     mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -381,18 +417,45 @@ pub(super) fn prepare(
                 && world.retained.has_ready_for(requested, &profiles)
         })
     });
+    // After a promotion, the host may keep requesting the same snapped
+    // window. Rebuilding it cannot advance coverage in any direction.
+    let already_resident = request.stream_frame.as_ref().is_some_and(|requested| {
+        active.key.as_ref().is_some_and(|key| key.profiles_revision == profiles.revision)
+            && active.built_frame.as_ref().is_some_and(|built| {
+                world_stream::same_window(built, requested)
+                    && coverage.resident.covers(built, requested)
+            })
+    });
+    // A queued window can lag behind the requested center. Keep the border
+    // fallback until the two agree. Actor warmup is independent of terrain.
+    let streamed_border = world.as_ref().is_some_and(|world| {
+        let next = &world.next;
+        let Some((requested, target)) = request.stream_frame.as_ref().zip(request.frame.as_ref()) else {
+            return false;
+        };
+        let submitted = next.source_frame.as_deref().is_none_or(|source| {
+            source.map_texture == requested.map_texture
+                && next.builds.key.as_ref().or(next.cache.key.as_ref())
+                    .is_some_and(|key| key.profiles_revision == profiles.revision)
+        });
+        (already_resident || (submitted && next.missing_ground.is_none()))
+            && requested.map_id != target.map_id
+            && crate::sky::outdoors(&current)
+            && crate::sky::outdoors(target)
+            && coverage.border.covers(requested, target)
+    });
     let lanes = [
         world.as_mut().map(|world| {
             let world = &mut **world;
             (
-                request.stream_frame.as_ref(),
+                request.stream_frame.as_ref().filter(|_| !already_resident),
                 &mut world.next,
                 Some(&mut world.retained),
                 true,
             )
         }),
         Some((
-            if remembered_exit {
+            if remembered_exit || streamed_border {
                 None
             } else {
                 request.frame.as_ref()
@@ -403,7 +466,7 @@ pub(super) fn prepare(
         )),
     ];
     for (requested, destination, mut retained_windows, streaming) in lanes.into_iter().flatten() {
-        let Some(requested) = requested else {
+        let Some(requested) = requested.filter(|frame| frame.pending_terrace.is_none()) else {
             continue;
         };
         #[cfg(all(target_arch = "wasm32", feature = "terrain-worker-browser"))]
@@ -438,10 +501,10 @@ pub(super) fn prepare(
                 // Finish useful late work even after the lookahead has moved
                 // farther ahead. Requiring it to cover the newest future
                 // viewport cancels a moving player's work before publication.
-                let useful_now = active.built_frame.as_ref().is_some_and(|resident| {
-                    world_stream::advances_coverage(resident, old, &current)
-                        && cached_compatible(old, &current, &mut destination.live_compatibility)
-                });
+                let useful_now = active.built_frame.as_ref().map_or_else(
+                    || world_stream::compact_field(&current),
+                    |resident| world_stream::advances_coverage(resident, old, &current),
+                ) && cached_compatible(old, &current, &mut destination.live_compatibility);
                 let publishing =
                     destination.cache.built_frame.is_some() && destination.ready_frames < 3;
                 let publication_covers_live = publishing
@@ -527,7 +590,11 @@ pub(super) fn prepare(
             continue;
         }
 
-        if cache.built_frame.as_ref().is_some_and(|old| {
+        // A hidden scene can take many frames to finish grove uploads. Its
+        // original source already proves compatibility throughout that wait.
+        let original_source = cache.built_source_texture.as_ref() == Some(&frame.map_texture)
+            && cache.key.as_ref() == Some(&next.0);
+        if !original_source && cache.built_frame.as_ref().is_some_and(|old| {
             if streaming {
                 !world_stream::same_window(old, frame) || !compatible(old, frame)
             } else {

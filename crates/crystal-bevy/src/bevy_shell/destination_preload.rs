@@ -15,6 +15,7 @@ pub(super) struct PublishedDestination {
     snow_ground: Option<bool>,
     last_error: Option<String>,
     stream_key: Option<u64>,
+    stream_content: Option<u64>,
     stream_target: Option<crystal_voxel_view::WorldStreamTarget>,
 }
 
@@ -212,6 +213,8 @@ fn destination(
 
 pub(super) fn publish(
     current: Res<crystal_render_api::VisualWorldFrame>,
+    status: Option<Res<crystal_voxel_view::VoxelViewStatus>>,
+    mut yielded_map: Local<Option<Arc<str>>>,
     stream: Res<crystal_voxel_view::WorldStreamStatus>,
     runtime: Res<BevyRuntimeShell>,
     mut previous: ResMut<PublishedDestination>,
@@ -219,10 +222,40 @@ pub(super) fn publish(
     mut images: ResMut<Assets<Image>>,
     mut request: ResMut<crystal_voxel_view::DestinationPreload>,
 ) {
+    let _trace = crystal_voxel_view::loading_trace::span("world.prepare_sources", || {
+        serde_json::json!({"map": current.map_id.as_ref()})
+    });
+    let mut resolved = false;
+    let preload = request.bypass_change_detection();
+    for frame in [&mut preload.frame, &mut preload.stream_frame].into_iter().flatten() {
+        if let Some(result) = frame.pending_terrace.as_ref().and_then(|job| job.get()).cloned() {
+            frame.terrace_datum = result;
+            frame.pending_terrace = None;
+            resolved = true;
+        }
+    }
+    if resolved {
+        request.set_changed();
+    }
     // Native workers can prepare the known destination while the initial room
     // settles. This reads the source catalog without advancing controller input.
     if !current.active || !crystal_voxel_view::destination_preload_supported() {
+        *yielded_map = None;
         return;
+    }
+    // This system runs before render sync. Give the destination its first
+    // frame before composing another atlas on the same thread. Leave the
+    // previous request intact so an arriving preload can still be promoted.
+    // Never gate recovery on a successful draw or wait for full detail.
+    if cfg!(not(target_arch = "wasm32"))
+        && yielded_map.as_ref() != Some(&current.map_id)
+    {
+        *yielded_map = Some(Arc::clone(&current.map_id));
+        if status.as_ref().is_some_and(|view| {
+            (view.progressive || !view.terrain_pending) && view.terrain_map.as_deref() != Some(current.map_id.as_ref())
+        }) {
+            return;
+        }
     }
     // Source publication must continue before the first scene and while a
     // late resident window lacks player support. Workers need the latest
@@ -244,6 +277,7 @@ pub(super) fn publish(
     previous.snapshot = Some(Arc::clone(snapshot));
     previous.snow_ground=current.snow_ground;
     previous.stream_target.clone_from(&stream.target);
+    let old_stream_key = previous.stream_key;
     streaming::publish(
         snapshot,
         &runtime,
@@ -253,6 +287,15 @@ pub(super) fn publish(
         &mut cache,
         &mut images,
     );
+    // Compose only one speculative atlas per update. Revisit the door
+    // even if the player stands still on the next frame.
+    if cfg!(not(target_arch = "wasm32")) && current.grid_size == UVec2::splat(80)
+        && current.map_id.starts_with("Mn") && previous.stream_key.is_some()
+        && old_stream_key != previous.stream_key
+    {
+        previous.snapshot = None;
+        return;
+    }
     let Some((map, mut arrival)) = destination(snapshot) else {
         previous.clear_destination(&mut request);
         return;
@@ -311,14 +354,11 @@ pub(super) fn publish(
         }
         Err(error) => {
             previous.clear_destination(&mut request);
-            if !error.is::<bridge_source_overlay::BridgePrewarmUnavailable>() {
-                previous.last_error = Some(format!("{error:#}"));
-                bevy::log::warn!("outdoor preload source unavailable: {error:#}");
-            }
+            previous.last_error = Some(format!("{error:#}"));
+            bevy::log::warn!("outdoor preload source unavailable: {error:#}");
         }
     }
-    // A bridge requires the live three-layer renderer. Avoid speculative
-    // retries of that same unavailable drawing on every snapshot.
+    // Avoid retrying an unavailable source on every unchanged snapshot.
     previous.key = Some(key);
 }
 
@@ -419,6 +459,22 @@ pub(super) fn source_frame(
     cache: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
 ) -> Result<crystal_render_api::VisualWorldFrame> {
+    compose_source_frame(snapshot, runtime, map, arrival, period, cache, images, None)
+}
+
+fn compose_source_frame(
+    snapshot: &RuntimeShellSnapshot,
+    runtime: &BevyRuntimeShell,
+    map: &crate::RuntimeMapCatalogSnapshot,
+    arrival: TilePosition,
+    period: &str,
+    cache: &mut RenderedTilesetArt,
+    images: &mut Assets<Image>,
+    overlap: Option<&crystal_render_api::VisualWorldFrame>,
+) -> Result<crystal_render_api::VisualWorldFrame> {
+    let _trace = crystal_voxel_view::loading_trace::span("world.compose_preload", || {
+        serde_json::json!({"map": map.map_name.as_str()})
+    });
     let (width, height) =
         render_tile_bounds_i16(&map.map_name, map.attributes.width, map.attributes.height)?;
     let (x, y) = connection_composite_viewport_origin(
@@ -464,10 +520,13 @@ pub(super) fn source_frame(
         });
     }
     timber_rooms::prepare(&sources, cache, images)?;
-    if bridge_source_overlay::scene_has_bridge(&sources)? {
-        return Err(bridge_source_overlay::BridgePrewarmUnavailable.into());
-    }
+    // Match the live visual atlas. Bridge OAM is composited separately on
+    // the classic LCD and must not veto a whole connected 3D terrain window.
     let (w, h) = (window.size.x as i16, window.size.y as i16);
+    let source_regions = visual_source_regions(&sources);
+    // Border filler depends on the complete ordered placement set. Never
+    // reuse a cell across a change in ownership, even at identical coordinates.
+    let overlap = overlap.filter(|old| old.source_regions == source_regions);
     let mut tiles = Vec::with_capacity(w as usize * h as usize);
     let mut visual_sources =
         authored_visual_sources::Projection::prepare(runtime.shell.runtime(), &sources);
@@ -475,20 +534,43 @@ pub(super) fn source_frame(
     let ground=outdoor_weather_policy::Ground::at(&map.map_name,&runtime.shell.session().state().time);
     let snow=ground==outdoor_weather_policy::Ground::Snow;
     let mut seasonal=std::mem::take(&mut cache.visual_seasonal);
-    let climate_sheets= sources.iter().map(|source| {let art=&cache.cache[&source.art_key];
-        (source.map.map_name.as_str(),minnesota_field_ink::sheet(source,&art.transition_tiles,&art.metatile_layout,ground))}).collect::<std::collections::HashMap<_,_>>();
+    // A destination may overlap almost entirely with resident tiles. Resolve
+    // palette keys once and paint only maps sampled by the uncovered strip.
+    let source_art: std::collections::HashMap<_, _> = sources.iter().map(|source| {
+        let art = &cache.cache[&source.art_key];
+        let classic = std::cell::LazyCell::new(move || {
+            minnesota_field_ink::sheet(source, &art.transition_tiles, &art.metatile_layout, ground)
+        });
+        (source.map.map_name.as_str(), (art, classic))
+    }).collect();
     let restless = snapshot
         .progression
         .active_engine_flags
         .contains("ENGINE_FOREST_IS_RESTLESS");
     for row in 0..h {
         for column in 0..w {
+            if let Some(old) = overlap {
+                let p = window.origin - old.grid_origin + IVec2::new(column.into(), row.into());
+                if p.min_element() >= 0 && p.as_uvec2().cmplt(old.grid_size).all() {
+                    let tile = &old.tiles[p.y as usize * old.grid_size.x as usize + p.x as usize];
+                    // Resolve animated families against the current LCD clock.
+                    if tile.animation_frames.is_none() {
+                        handles.push(tile.texture.clone());
+                        tiles.push(crystal_render_api::VisualTile {
+                            column: column as u32,
+                            row: row as u32,
+                            ..tile.clone()
+                        });
+                        continue;
+                    }
+                }
+            }
             let (source, sx, sy) = resolved_visual_render_source_at(
                 &sources,
                 window.origin.x + i32::from(column),
                 window.origin.y + i32::from(row),
             );
-            let art = &cache.cache[&source.art_key];
+            let &(art, ref classic) = &source_art[source.map.map_name.as_str()];
             let (block, sub_x, sub_y, index, texture, priority, _) =
                 source_tile_art(source, art, sx, sy, runtime.lcd_animation_frame, restless)?;
             let mut shape = visual_sources.source(
@@ -513,7 +595,6 @@ pub(super) fn source_frame(
                 runtime.lcd_animation_frame,
             )
             .unwrap_or((index, texture));
-            let classic=&climate_sheets[source.map.map_name.as_str()];
             let phase=if source.map.map_name==snapshot.overworld.map_name && snapshot.seasonal_water!=crystal_core::northstar::winter_water::Phase::Native{snapshot.seasonal_water}else if snow{crystal_core::northstar::winter_water::Phase::Frozen}else{crystal_core::northstar::winter_water::Phase::Open};
             let painted=art.transition_tiles.get(index as usize).and_then(|tile| seasonal.project(source,classic,tile.clone(),block,sub_x,sub_y,index,[sx,sy],phase,&mut shape,images));
             let seasonal_visual=painted.is_some();
@@ -536,15 +617,16 @@ pub(super) fn source_frame(
             });
         }
     }
-    drop(climate_sheets);
+    drop(source_art);
     cache.visual_seasonal=seasonal;
     let ledges = terrain_ledges::collect(&sources, runtime.shell.runtime().data())?;
-    let datum = terrain_ledges::datum(
+    let datum = cache.terrace_cache.resolve(
         &sources,
         runtime.shell.runtime(),
         &ledges,
         &mut visual_sources,
     )?;
+    let ready = datum.get().cloned();
     let mut identity = std::collections::hash_map::DefaultHasher::new();
     period.hash(&mut identity);
     for tile in &tiles {
@@ -561,7 +643,7 @@ pub(super) fn source_frame(
         snow_ground: map.map_name.starts_with("Mn").then(|| outdoor_weather_policy::snow_cover(&runtime.shell.session().state().time)),
         active: true,
         map_id: map.map_name.as_str().into(),
-        source_regions: visual_source_regions(&sources),
+        source_regions,
         source_map_size_core_tiles: Some(UVec2::new(width as u32 / 2, height as u32 / 2)),
         boundary_warps: map
             .events
@@ -571,7 +653,8 @@ pub(super) fn source_frame(
             .map(|tile| IVec2::new(i32::from(tile.x), i32::from(tile.y)))
             .collect(),
         jump_ledges: ledges,
-        terrace_datum: datum,
+        pending_terrace: ready.is_none().then_some(datum),
+        terrace_datum: ready.flatten(),
         terrain_revision: revision,
         grid_origin: window.origin,
         map_texture: marais_atlas::compose(&handles, &sources, window, snow, None, images),

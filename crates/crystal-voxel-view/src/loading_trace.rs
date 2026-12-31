@@ -560,6 +560,7 @@ pub(crate) fn register(app: &mut App) {
             "world_center": world.as_ref().map(|f| f.center.to_array()),
             "terrain_revision": world.as_ref().map(|f| f.terrain_revision),
             "scene_held": voxel.as_ref().is_some_and(|s| s.scene_held),
+            "progressive": voxel.as_ref().is_some_and(|s| s.progressive),
             "world_frame_active": world.as_ref().is_some_and(|f| f.active),
             "world_3d_active": voxel.as_ref().is_some_and(|s| s.active),
             "terrain_pending": voxel.as_ref().is_some_and(|s| s.terrain_pending),

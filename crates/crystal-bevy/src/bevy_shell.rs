@@ -5210,6 +5210,8 @@ struct RenderedViewport {
     visual_jump_ledges: std::sync::Arc<[crystal_render_api::VisualJumpLedge]>,
     #[cfg(any(test, feature = "voxel-view"))]
     visual_terrace_datum: Option<std::sync::Arc<crystal_render_api::VisualTerraceDatum>>,
+    #[cfg(any(test, feature = "voxel-view"))]
+    pending_terrace: Option<crystal_render_api::TerraceJob>,
     /// Validated terrain identity, rebuilt with the tile grid rather than
     /// rehashing every source tile during camera/actor interpolation.
     visual_tiles_revision: Option<u64>,
@@ -5322,6 +5324,8 @@ struct MagnetTrainPlayerFrames {
 
 #[derive(Resource, Default)]
 struct RenderedTilesetArt {
+    #[cfg(feature = "voxel-view")]
+    terrace_cache: terrain_ledges::TerraceCache,
     #[cfg(feature = "voxel-view")]
     visual_seasonal: minnesota_field_ink::VisualSeasonCache,
     angler: fishing_art::Cache,
@@ -6386,6 +6390,18 @@ pub fn run_bevy_shell(
     let render_test_screenshot = config.render_test_screenshot.clone();
     #[cfg(feature = "location-tester")]
     let render_test_walk = config.render_test_walk.clone();
+    #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
+    if render_test_walk.as_deref() == Some("north-shore") {
+        anyhow::ensure!(
+            matches!(&start, BevyShellStart::NewGameAtRuntimeTile { map_name, tile_x: 64, tile_y: 8, .. } if map_name == "MnDuluth")
+                && config.quick_save_path.is_none() && config.multiplayer.is_none()
+                && config.render_test_measure.is_some()
+                && render_measure_validation::progressive_measurement()
+                && std::env::var("CRYSTAL_RENDER_TEST_WALK_STEPS").as_deref() == Ok("1")
+                && std::env::var("CRYSTAL_RENDER_TEST_WALK_INPUT").as_deref() == Ok("synthetic"),
+            "north-shore requires a fresh --measure session at --map MnDuluth --x 64 --y 8"
+        );
+    }
     #[cfg(feature = "location-tester")]
     let partner_walk = config.render_test_party && render_test_walk.as_deref().is_some_and(|route| {
         !route.is_empty() && route.chars().all(|key| matches!(key, 'U' | 'D' | 'L' | 'R'))
@@ -6487,7 +6503,7 @@ pub fn run_bevy_shell(
         std::env::var("CRYSTAL_RENDER_TEST_ASYNC_WALK_PIPELINES").ok().as_deref(),
         matches!(&start, BevyShellStart::NewGameAtRuntimeTile { .. })
             && config.quick_save_path.is_none() && config.multiplayer.is_none()
-            && render_test_walk.as_deref().is_some_and(|route| !route.is_empty() && route.chars().all(|c| matches!(c, 'R' | 'D' | 'L' | 'U')))
+            && render_test_walk.as_deref().is_some_and(|route| route == "north-shore" || (!route.is_empty() && route.chars().all(|c| matches!(c, 'R' | 'D' | 'L' | 'U'))))
             && render_pipeline_diagnostic::disposable_walk_output(
                 render_test_screenshot.is_some(), render_test_record.is_some(), render_test_measure.is_some(),
                 std::env::var("CRYSTAL_RENDER_TEST_WALK_INPUT").as_deref() == Ok("synthetic"),
@@ -6531,6 +6547,8 @@ pub fn run_bevy_shell(
     let runtime_shell = {
         #[cfg(feature = "operation-trace")]
         let _span = bevy::log::info_span!("crystal_shell_initialize").entered();
+        #[cfg(feature = "voxel-view")]
+        let _startup_initialize = crystal_voxel_view::loading_trace::span("startup.initialize", || serde_json::json!({}));
         initialize_bevy_runtime_shell(asset_root, runtime, start, config)?
     };
     #[cfg(feature = "location-tester")]
@@ -6663,6 +6681,8 @@ pub fn run_bevy_shell(
         None => None,
     };
 
+    #[cfg(feature = "voxel-view")]
+    let _startup_plugins = crystal_voxel_view::loading_trace::span("startup.plugins", || serde_json::json!({}));
     let mut app = App::new();
     app.insert_resource(renderer_policy);
     keyboard_bindings::install(&mut app);
@@ -7348,6 +7368,8 @@ pub fn run_bevy_shell(
     source_view_schedule::install(&mut app);
     #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
     native_profile::install(&mut app);
+    #[cfg(feature = "voxel-view")]
+    drop(_startup_plugins);
     let app_exit = app.run();
     #[cfg(target_os = "macos")]
     // The runner has now returned/dropped its render world. Release the final
@@ -9535,7 +9557,12 @@ fn initialize_bevy_runtime_shell(
     #[cfg(not(target_arch = "wasm32"))]
     let asset_root = if !runtime.has_runtime_files() {
         asset_root
-    } else if cfg!(feature = "standalone") || runtime.has_indexed_assets() {
+    } else if cfg!(feature = "standalone")
+        || runtime.has_indexed_assets()
+        || (cfg!(feature = "voxel-view") && startup_policy::is_minnesota(&runtime))
+    {
+        // The native presentation readers can also mount non-indexed Minnesota
+        // packs. Avoid writing every asset to disk before opening the window.
         runtime.mount_presentation_assets()?
     } else {
         runtime.materialize_runtime_files()?
@@ -9709,6 +9736,12 @@ fn initialize_bevy_runtime_shell(
                 Dv::from_non_hp(9, 9, 9, 9),
             )?;
         }
+    }
+    #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
+    if runtime_tile_start && config.quick_save_path.is_none() && config.render_test_measure.is_some()
+        && config.render_test_walk.as_deref() == Some("north-shore")
+    {
+        render_walk::north_shore::seed(&mut shell, &runtime)?;
     }
     #[cfg(feature = "location-tester")]
     if config.render_test_league {

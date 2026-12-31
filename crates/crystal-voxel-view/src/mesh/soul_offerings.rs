@@ -234,6 +234,7 @@ mod tests {
             canopy_stage: Default::default(),
             source_regions: Default::default(),
             view_center: Vec2::ZERO,
+            pending_terrace: None,
             terrace_datum: None,
             active: true,
             map_id: "SoulHouse".into(),

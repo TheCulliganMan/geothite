@@ -49,7 +49,8 @@ pub(crate) struct RailHeights {
 impl RailHeights {
     pub(crate) fn new(frame: &VisualWorldFrame, start: IVec2) -> Self {
         let fallback =
-            (!frame.jump_ledges.is_empty() && frame.terrace_datum.is_none()).then(|| {
+            (frame.pending_terrace.is_none() && !frame.jump_ledges.is_empty()
+                && frame.terrace_datum.is_none()).then(|| {
                 super::terrace_levels::get_for_family(
                     &frame.jump_ledges,
                     kanto_family(frame.tiles.iter()),
@@ -124,7 +125,9 @@ pub(super) fn support_correction(
     cell: bevy::prelude::UVec2,
     foot: Vec2,
 ) -> f32 {
-    if (frame.jump_ledges.is_empty() && frame.terrace_datum.is_none())
+    // The progressive surface is flat until the shared grade arrives.
+    if frame.pending_terrace.is_some()
+        || (frame.jump_ledges.is_empty() && frame.terrace_datum.is_none())
         || !super::jump_changes_floor_level(&frame.map_id)
     {
         return 0.;

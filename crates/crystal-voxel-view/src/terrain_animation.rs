@@ -207,7 +207,7 @@ pub(super) fn sync(
     mut atlas_updates: Local<AtlasUpdates>,
     mut edits: Option<ResMut<Messages<TileEdits>>>,
 ) {
-    if !status.active || !frame.active {
+    if !status.active || !frame.active || status.progressive {
         *applied = None;
         return;
     }

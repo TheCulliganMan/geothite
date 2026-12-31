@@ -3,6 +3,113 @@
 use super::*;
 use crystal_render_api::VisualJumpLedge;
 
+// A live frame and its lookahead often share the entire elevation domain.
+// Keep only the most recent domains within this pack's art cache.
+#[cfg(feature = "voxel-view")]
+#[derive(Default)]
+pub(super) struct TerraceCache {
+    recent: std::collections::VecDeque<(u64, crystal_render_api::TerraceJob)>,
+}
+
+#[cfg(feature = "voxel-view")]
+impl TerraceCache {
+    pub(super) fn resolve<'a>(
+        &mut self,
+        sources: &[ResolvedRenderSource<'a>],
+        runtime: &CrystalRuntime,
+        edges: &[VisualJumpLedge],
+        projection: &mut authored_visual_sources::Projection<'a>,
+    ) -> anyhow::Result<crystal_render_api::TerraceJob> {
+        use std::hash::{Hash, Hasher};
+
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        // Ownership depends on ordered placements. Include saved block edits,
+        // but leave animation phase and camera coordinates out of the key.
+        for source in sources {
+            source.map.map_name.hash(&mut hash);
+            source.tileset.tileset_id.hash(&mut hash);
+            source.map.attributes.border_block.hash(&mut hash);
+            (
+                source.origin_x,
+                source.origin_y,
+                source.width,
+                source.height,
+            )
+                .hash(&mut hash);
+            source.map.blocks.hash(&mut hash);
+        }
+        edges.hash(&mut hash);
+        let key = hash.finish();
+        if let Some((_, value)) = self.recent.iter().find(|(id, _)| *id == key) {
+            return Ok(value.clone());
+        }
+        let value = crystal_render_api::TerraceJob::default();
+        let name = sources
+            .first()
+            .map(|source| source.map.map_name.clone())
+            .unwrap_or_default();
+        // Only owned, immutable source evidence crosses the thread boundary.
+        // Superseded jobs can populate their own cell, never the current map.
+        if cfg!(not(any(test, target_arch = "wasm32")))
+            && name.starts_with("Mn")
+            && sources.iter().map(|s| s.width * s.height).sum::<i32>() >= 4096
+            && let Some(pool) = bevy::tasks::AsyncComputeTaskPool::try_get()
+        {
+            let output = Arc::clone(&value);
+            let edges = edges.to_vec();
+            let runtime = runtime.clone();
+            let owned: Vec<_> = sources
+                .iter()
+                .map(|s| {
+                    (
+                        s.map.clone(),
+                        s.tileset.clone(),
+                        s.art_key.clone(),
+                        s.origin_x,
+                        s.origin_y,
+                        s.width,
+                        s.height,
+                    )
+                })
+                .collect();
+            pool.spawn(async move {
+                let _trace = crystal_voxel_view::loading_trace::span(
+                    "region.grade",
+                    || serde_json::json!({ "map": &name }),
+                );
+                let sources: Vec<_> = owned
+                    .iter()
+                    .map(
+                        |(map, tileset, key, x, y, width, height)| ResolvedRenderSource {
+                            map,
+                            tileset,
+                            art_key: key.clone(),
+                            origin_x: *x,
+                            origin_y: *y,
+                            width: *width,
+                            height: *height,
+                        },
+                    )
+                    .collect();
+                let mut projection =
+                    authored_visual_sources::Projection::prepare(&runtime, &sources);
+                let result =
+                    datum(&sources, &runtime, &edges, &mut projection).unwrap_or_else(|error| {
+                        bevy::log::warn!("Failed to grade {name}, using local ledges: {error:#}");
+                        None
+                    });
+                let _ = output.set(result);
+            })
+            .detach();
+        } else {
+            let _ = value.set(datum(sources, runtime, edges, projection)?);
+        }
+        self.recent.push_front((key, value.clone()));
+        self.recent.truncate(3);
+        Ok(value)
+    }
+}
+
 #[cfg(feature = "voxel-view")]
 pub(super) fn datum<'a>(
     sources: &[ResolvedRenderSource<'a>],
@@ -13,11 +120,28 @@ pub(super) fn datum<'a>(
     let Some(primary) = sources.first() else {
         return Ok(None);
     };
+    let regions = source_regions(sources, runtime, projection)?;
+    Ok(crystal_voxel_view::connected_source_terrace_datum(
+        &primary.map.map_name,
+        &regions,
+        edges,
+    ))
+}
+
+#[cfg(feature = "voxel-view")]
+fn source_regions<'a>(
+    sources: &[ResolvedRenderSource<'a>],
+    runtime: &CrystalRuntime,
+    projection: &mut authored_visual_sources::Projection<'a>,
+) -> anyhow::Result<Vec<crystal_voxel_view::TerraceSourceRegion>> {
+    let Some(primary) = sources.first() else {
+        return Ok(Vec::new());
+    };
     let mut regions = Vec::new();
     // The active map wins; connected rectangles use the renderer's reverse
     // lookup order (nearest connections precede second-ring continuations).
     for source in sources.iter().take(1).chain(sources.iter().skip(1).rev()) {
-        let mut cells = Vec::new();
+        let mut cells = Vec::with_capacity((source.width * source.height) as usize);
         let atlas = &source.tileset.tileset_id;
         let collision = runtime.data().tileset_collision(atlas)?;
         let layout = runtime
@@ -44,9 +168,18 @@ pub(super) fn datum<'a>(
                     .any(|d| crystal_core::world::collision::allows_ledge_direction(permission, d));
                 let mut shape = projection.tile(atlas, block, x as usize % 4, y as usize % 4, tile);
                 authored_visual_sources::shore_support(
-                    &source.map.map_name, atlas, [x, y], block, tile, &mut shape,
+                    &source.map.map_name,
+                    atlas,
+                    [x, y],
+                    block,
+                    tile,
+                    &mut shape,
                 );
-                cells.push((IVec2::new(source.origin_x + x, source.origin_y + y), shape, land));
+                cells.push((
+                    IVec2::new(source.origin_x + x, source.origin_y + y),
+                    shape,
+                    land,
+                ));
             }
         }
         // The padding belongs to this map's live border drawing. A route
@@ -59,7 +192,10 @@ pub(super) fn datum<'a>(
                 drawing.iter().enumerate().all(|(k, &glyph)| {
                     let cell = projection.tile(atlas, border, k % 4, k / 4, glyph);
                     cell.metatile_id == 5
-                        && matches!(cell.tileset_id.as_ref(), "johto" | "johto_modern" | "forest")
+                        && matches!(
+                            cell.tileset_id.as_ref(),
+                            "johto" | "johto_modern" | "forest"
+                        )
                 })
             });
         regions.push(crystal_voxel_view::TerraceSourceRegion {
@@ -147,11 +283,7 @@ pub(super) fn datum<'a>(
             });
         }
     }
-    Ok(crystal_voxel_view::connected_source_terrace_datum(
-        &primary.map.map_name,
-        &regions,
-        edges,
-    ))
+    Ok(regions)
 }
 
 pub(super) fn collect(

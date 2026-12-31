@@ -45,7 +45,7 @@ impl Pending {
     }
 }
 
-/// Finish the replacement window's scenery while its roots are hidden.
+/// Start scenery uploads while the structural meshes are still hidden.
 pub(super) fn prepare_scenery(
     pending: &mut Option<Pending>,
     commands: &mut Commands,
@@ -59,7 +59,7 @@ pub(super) fn prepare_scenery(
     replacement.scenery_pending =
         crate::grove_stream::warm_window(cache, commands, meshes, materials);
     replacement.scenery_prepared = true;
-    if replacement.scenery_pending {
+    if cfg!(target_arch = "wasm32") && replacement.scenery_pending {
         replacement.settled_frames = 0;
     }
     destination_preload::hide(cache, commands);
@@ -74,8 +74,8 @@ pub(super) fn discard(pending: &mut Option<Pending>, commands: &mut Commands) {
     }
 }
 
-/// Publish a whole resident scene atomically, preserving live roots and support
-/// throughout CPU insertion, GPU preparation and three presentation settle frames.
+/// Swap the ground, structures and support together once their GPU uploads
+/// settle. Native grove streaming continues on the same cache in camera order.
 pub(super) fn advance(
     pending: &mut Option<Pending>,
     live: &mut TerrainRevisionCache,
@@ -87,9 +87,10 @@ pub(super) fn advance(
     };
     replacement.cache.uploads.advance(meshes);
     destination_preload::hide(&replacement.cache, commands);
-    if !replacement.cache.uploads.ready() || replacement.scenery_pending
-        // A newly inserted scene has not had a scenery preparation pass yet.
-        || (replacement.cache.groves.is_some() && !replacement.scenery_prepared)
+    if !replacement.cache.uploads.ready()
+        || (cfg!(target_arch = "wasm32")
+            && (replacement.scenery_pending
+                || (replacement.cache.groves.is_some() && !replacement.scenery_prepared)))
     {
         replacement.settled_frames = 0;
         return false;
@@ -133,7 +134,7 @@ mod tests {
 
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
-    fn replacement_keeps_the_previous_scene_until_cold_trees_are_complete() {
+    fn native_ground_publishes_before_cold_trees_and_keeps_the_stream() {
         let (frame, source) = crate::world_stream::test_frames::grove_window();
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
@@ -171,27 +172,13 @@ mod tests {
                 |mut publication: ResMut<Publication>,
                  mut live: ResMut<TerrainRevisionCache>,
                  mut meshes: ResMut<Assets<Mesh>>,
-                 mut materials: ResMut<Assets<crate::VoxelMaterial>>,
                  mut commands: Commands| {
-                    prepare_scenery(
-                        &mut publication.0,
-                        &mut commands,
-                        &mut meshes,
-                        &mut materials,
-                    );
+                    // No grove worker can finish during this fixture.
                     advance(&mut publication.0, &mut live, &mut meshes, &mut commands);
                 },
             );
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        loop {
+        for _ in 0..2 {
             app.update();
-            if app.world().resource::<Publication>().0.is_none() {
-                break;
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "cold grove publication did not finish"
-            );
             assert_eq!(
                 app.world().get::<Visibility>(old_root),
                 Some(&Visibility::Visible)
@@ -200,8 +187,9 @@ mod tests {
                 app.world().get::<Visibility>(new_root),
                 Some(&Visibility::Hidden)
             );
-            std::thread::yield_now();
         }
+        app.update();
+        assert!(app.world().resource::<Publication>().0.is_none());
         assert!(app.world().get_entity(old_root).is_err());
         assert_eq!(
             app.world().get::<Visibility>(new_root),
@@ -212,10 +200,10 @@ mod tests {
             cache
                 .groves
                 .as_ref()
-                .expect("resident groves")
+                .expect("the live stream owns unfinished groves")
                 .missing_bounds()
                 .next()
-                .is_none()
+                .is_some()
         );
     }
 
