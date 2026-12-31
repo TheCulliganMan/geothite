@@ -462,9 +462,12 @@ pub(super) fn prepare(
                     .is_some_and(|key| key.profiles_revision == profiles.revision)
         });
         (already_resident || (submitted && next.missing_ground.is_none()))
-            && requested.map_id != target.map_id
+            // Native lookahead is already expressed in the receiving
+            // map's coordinates. Avoid building the same border twice.
+            && (requested.map_id != target.map_id || world_stream::compact_field(requested))
             && crate::sky::outdoors(&current)
             && crate::sky::outdoors(target)
+            && requested.pending_terrace.is_none()
             && coverage.border.covers(requested, target)
     });
     let bridge_sources;
