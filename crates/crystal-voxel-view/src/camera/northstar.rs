@@ -6,6 +6,46 @@ use crystal_render_api::VisualWorldFrame;
 
 use super::{VoxelCameraControls, VoxelCameraPose};
 
+/// Keep the ground footprint inside the published mesh for a complete turn.
+/// Use the nearest edge in any direction so yaw alone never changes the lens.
+pub(crate) fn fit_orbit(pose: &mut VoxelCameraPose, center: Vec2, half: Vec2, aspect: f32, floor: f32) {
+    let pivot = Vec2::new(pose.target.x, pose.target.z);
+    let radius = (half - (pivot - center).abs()).min_element();
+    let offset = pose.eye - pose.target;
+    let distance = offset.length();
+    if radius <= 0. || distance <= 0. || aspect <= 0. || !aspect.is_finite() {
+        return;
+    }
+    let down = offset.y / distance;
+    let along = offset.x.hypot(offset.z) / distance;
+    let height = pose.eye.y - floor;
+    // The two upper corners reach furthest. Intersect a corner ray with
+    // the lowest ground plane, measuring its radius from the orbit pivot.
+    let fits = |tan: f32| {
+        let descent = down - tan * along;
+        if descent <= 0. {
+            return false;
+        }
+        let depth = height / descent;
+        let forward = depth * (along + tan * down) - distance * along;
+        forward * forward + (depth * tan * aspect).powi(2) <= radius * radius
+    };
+    let mut high = (0.5 * pose.vertical_fov_radians).tan();
+    if fits(high) || !fits(0.) {
+        return;
+    }
+    let mut low = 0.;
+    for _ in 0..14 {
+        let mid = (low + high) * 0.5;
+        if fits(mid) {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+    pose.vertical_fov_radians = 2. * low.max(0.01).atan();
+}
+
 fn smooth(x: f32) -> f32 {
     let t = x.clamp(0., 1.);
     t * t * (3. - 2. * t)
@@ -115,6 +155,32 @@ mod tests {
     use crystal_render_api::VisualWorldFrame;
 
     use super::{VoxelCameraControls, waterfront};
+
+    #[test]
+    fn full_turn_keeps_ground_corners_inside_the_retained_window() {
+        let center = Vec2::new(12., -4.);
+        let half = Vec2::splat(39.);
+        for aspect in [1.6, 2.4] {
+            let mut initial = None;
+            for step in 0..32 {
+                let controls = VoxelCameraControls::with_pose(1.6, step as f32 / 4., 47.);
+                let mut pose = controls.pose(Vec2::new(20., 18.));
+                super::fit_orbit(&mut pose, center, half, aspect, -0.25);
+                let fov = *initial.get_or_insert(pose.vertical_fov_radians);
+                assert!((pose.vertical_fov_radians - fov).abs() < 0.0001);
+                let forward = (pose.target - pose.eye).normalize();
+                let right = forward.cross(pose.up).normalize();
+                let up = right.cross(forward);
+                for x in [-aspect, aspect] {
+                    for y in [-1., 1.] {
+                        let ray = forward + (x * right + y * up) * (0.5 * fov).tan();
+                        let point = pose.eye + ray * ((-0.25 - pose.eye.y) / ray.y);
+                        assert!((Vec2::new(point.x, point.z) - center).abs().cmple(half).all());
+                    }
+                }
+            }
+        }
+    }
 
     fn scene(map: &str) -> VisualWorldFrame {
         VisualWorldFrame {

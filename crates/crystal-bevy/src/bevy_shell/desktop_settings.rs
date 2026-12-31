@@ -101,6 +101,10 @@ pub(super) fn install(app: &mut App, requested_view: Option<bool>) {
             None
         })
         .unwrap_or(defaults);
+    if policy.default_3d {
+        prefs.camera.zoom = defaults.camera.zoom;
+        prefs.camera.pitch = defaults.camera.pitch;
+    }
     prefs.view_3d = policy.voxel_allowed && requested_view.unwrap_or(prefs.view_3d);
     #[cfg(feature = "voxel-view")]
     if let Some(mut view) = app
@@ -370,6 +374,9 @@ fn apply_actions(
         {
             continue;
         }
+        if policy.default_3d && matches!(action, Action::Camera(_)) {
+            continue;
+        }
         prefs.state.apply(action, host.defaults);
         #[cfg(feature = "standalone")]
         if matches!(action, Action::AutomaticUpdates | Action::Reset) && prefs.state.auto_updates {
@@ -444,6 +451,7 @@ fn sync_actual_settings(
         native.sync(
             prefs.state,
             host.defaults.camera,
+            policy.default_3d,
             cfg!(feature = "voxel-view") && policy.voxel_allowed,
         );
     }

@@ -498,7 +498,8 @@ fn controller_camera(
         && (keyboard.just_pressed(KeyCode::ShiftRight)
             || input.controller_keys.just_pressed(KeyCode::ShiftRight));
     // Select owns the camera only while the 3D overworld is visible.
-    if select {
+    let orbit_only = frame.map_id.starts_with("Mn");
+    if select && !orbit_only {
         camera.cycle_view();
     }
     if !input.unfocused && !input.wait_for_neutral {
@@ -512,7 +513,7 @@ fn controller_camera(
             if magnitude.is_finite() && magnitude > 0.2 {
                 let look = stick / magnitude * ((magnitude.min(1.0) - 0.2) / 0.8);
                 let dt = time.as_ref().map_or(0.0, |t| t.delta_secs().min(0.1));
-                camera.steer(-look.x * dt * 2.5, -look.y * dt * 2.0);
+                camera.steer(-look.x * dt * 2.5, if orbit_only { 0. } else { -look.y * dt * 2.0 });
             }
         }
         if buttons.as_ref().is_some_and(|b| {
@@ -524,7 +525,7 @@ fn controller_camera(
                         .any(|interaction| *interaction != bevy::ui::Interaction::None))
         }) {
             if let Some(mouse) = mouse {
-                camera.steer(-mouse.delta.x * 0.003, mouse.delta.y * 0.003);
+                camera.steer(-mouse.delta.x * 0.003, if orbit_only { 0. } else { mouse.delta.y * 0.003 });
             }
         }
     }
@@ -535,10 +536,10 @@ fn controller_camera(
         let dt = time.as_ref().map_or(0.0, |time| time.delta_secs().min(0.1));
         camera.steer(orbit as f32 * dt * 2.5, 0.0);
     }
-    if pressed(KeyCode::PageUp) {
+    if !orbit_only && pressed(KeyCode::PageUp) {
         camera.zoom_step += 1.0;
     }
-    if pressed(KeyCode::PageDown) {
+    if !orbit_only && pressed(KeyCode::PageDown) {
         camera.zoom_step -= 1.0;
     }
     let bounded =
@@ -635,13 +636,23 @@ mod tests {
             .camera;
         assert_ne!(after.rotation_step, before.rotation_step);
         assert_ne!(after.pitch_degrees, before.pitch_degrees);
+        // Northstar keeps horizontal rotation while discarding vertical
+        // drag and preset changes, even on the same frame.
+        app.world_mut().resource_mut::<crystal_render_api::VisualWorldFrame>().map_id =
+            "MnR03C00R01".into();
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(KeyCode::ShiftRight);
+        app.update();
+        let rotated = app.world().resource::<crystal_voxel_view::VoxelViewSettings>().camera;
+        assert_ne!(rotated.rotation_step, after.rotation_step);
+        assert_eq!(rotated.pitch_degrees, after.pitch_degrees);
+        assert_eq!(rotated.zoom_step, after.zoom_step);
         app.world_mut().spawn(bevy::ui::Interaction::Hovered);
         app.update();
         assert_eq!(
             app.world()
                 .resource::<crystal_voxel_view::VoxelViewSettings>()
                 .camera,
-            after
+            rotated
         );
     }
 

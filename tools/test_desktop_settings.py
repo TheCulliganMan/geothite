@@ -67,18 +67,18 @@ pub fn smoke() {
             assert_eq!(take_actions(), vec![action], "native target/action must dispatch exactly once");
             prefs.apply(action, Preferences::default());
             for menu in &menus {
-                menu.sync(prefs, Camera::default(), true);
+                menu.sync(prefs, Camera::default(), false, true);
                 let mute = &menu.items.iter().find(|(action, _)| *action == Action::Mute).unwrap().1;
                 let checked: isize = msg_send![mute, state];
                 assert_eq!(checked == 1, prefs.muted, "both menu copies mirror the effective preference");
             }
         }
-        menus[0].sync(prefs, Camera::default(), false);
+        menus[0].sync(prefs, Camera::default(), false, false);
         let view = &menus[0].items.iter().find(|(action, _)| *action == Action::Toggle3d).unwrap().1;
         let enabled: bool = msg_send![view, isEnabled];
         assert!(!enabled, "a client without the renderer must not offer an ineffective view toggle");
         for menu in &menus {
-            menu.sync(prefs, Camera::default(), false);
+            menu.sync(prefs, Camera::default(), false, false);
             for (action, item) in &menu.items {
                 let hidden: bool = msg_send![item, isHidden];
                 let camera_action = matches!(action, Action::Toggle3d
@@ -109,7 +109,7 @@ pub fn smoke() {
         let _: () = msg_send![layer, addSublayer: &*drawable];
         let native = NativeMenus::new("Settings offscreen test")
             .expect("settings attach before a window becomes main or visible");
-        native.sync(prefs, Camera::default(), true);
+        native.sync(prefs, Camera::default(), false, true);
         let button: *mut AnyObject = msg_send![&native.accessory, view];
         let refuses_focus: bool = msg_send![button, refusesFirstResponder];
         assert!(refuses_focus, "a native popup must not take game keyboard ownership");

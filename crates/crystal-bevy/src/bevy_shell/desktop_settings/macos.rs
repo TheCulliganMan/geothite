@@ -228,7 +228,7 @@ impl Menu {
         }
     }
 
-    fn sync(&self, prefs: Preferences, default: Camera, supports_3d: bool) {
+    fn sync(&self, prefs: Preferences, default: Camera, orbit_only: bool, supports_3d: bool) {
         for (action, item) in &self.items {
             let checked = match *action {
                 Action::Volume(volume) => volume == prefs.volume,
@@ -240,13 +240,11 @@ impl Menu {
                 Action::Fullscreen => prefs.fullscreen,
                 _ => false,
             };
-            let enabled = supports_3d
-                || !matches!(
-                    action,
-                    Action::Toggle3d
-                        | Action::Camera(_)
-                        | Action::ResetCamera
-                );
+            let enabled = match action {
+                Action::Camera(_) => supports_3d && !orbit_only,
+                Action::Toggle3d | Action::ResetCamera => supports_3d,
+                _ => true,
+            };
             // Both menus mirror actual renderer state, including F3/gamepad changes.
             unsafe {
                 let _: () = msg_send![item, setState: isize::from(checked)];
@@ -330,9 +328,9 @@ impl NativeMenus {
         }
     }
 
-    pub fn sync(&self, prefs: Preferences, default: Camera, supports_3d: bool) {
+    pub fn sync(&self, prefs: Preferences, default: Camera, orbit_only: bool, supports_3d: bool) {
         for menu in &self.menus {
-            menu.sync(prefs, default, supports_3d);
+            menu.sync(prefs, default, orbit_only, supports_3d);
         }
     }
 }

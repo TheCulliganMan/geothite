@@ -1,6 +1,6 @@
 //! Pure camera-rig calculation shared by the Bevy system and tests.
 
-mod northstar;
+pub(super) mod northstar;
 mod room;
 
 use bevy::prelude::{Quat, Transform, Vec2, Vec3};

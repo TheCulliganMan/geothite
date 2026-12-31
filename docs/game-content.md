@@ -3372,9 +3372,11 @@ including release builds of preview tools; `CRYSTAL_PREVIEW_SOUND` no longer
 enables them. `CRYSTAL_PREVIEW_MUTE=1` can explicitly silence a packaged client.
 Opt-in `CRYSTAL_AUDIO_TRACE=1` records the native sink volume and playback timing.
 The Mac window's title-bar Settings button and native Settings menu expose
-volume (0–100% in 10% steps), mute, the 2D/3D toggle, default/close/wide
-orbit, camera reset, fullscreen and Reset Settings. Minnesota starts at
-115% zoom with a 47-degree downward pitch.
+volume (0–100% in 10% steps), mute, the 2D/3D toggle, camera reset,
+fullscreen and Reset Settings. Native Minnesota uses a 47-degree downward
+pitch and 115% base zoom. The player can rotate freely. The lens accounts
+for all directions when fitting the view inside the loaded ground.
+Other regions also offer default, close and wide orbits.
 Orbit uses the interpolated trainer footing as its pivot, so clamped indoor
 viewports no longer rotate around the room center. These controls edit
 presentation resources, while the production controller retains gameplay input.

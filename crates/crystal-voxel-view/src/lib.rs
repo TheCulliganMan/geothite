@@ -1795,7 +1795,29 @@ fn sync_voxel_view(
             base_heights.unwrap_or(&terrain_cache.footing_heights),
             traversal.as_deref(),
         );
-        if let Some((overview_pose,_)) = guide_fit { pose = overview_pose; }
+        if let Some((overview_pose,_)) = guide_fit {
+            pose = overview_pose;
+        } else if world_stream::compact_field(&frame)
+            && !progressive
+            && let Some(root) = retained_terrain_transform(&frame, &terrain_cache)
+            && let Some(entity) = scene.camera
+            && let Ok((camera, projection, _)) = cameras.get_mut(entity)
+            && let Projection::Perspective(lens) = &*projection
+        {
+            // The live source can be ahead of the retained terrain. Keep a
+            // cell clear of clipped edges on the mesh actually being drawn.
+            let half = (frame.grid_size.as_vec2() * 0.5 - Vec2::ONE) * frame.tile_size;
+            let aspect = camera.logical_viewport_size()
+                .filter(|size| size.y > 0.)
+                .map_or(lens.aspect_ratio, |size| size.x / size.y);
+            camera::northstar::fit_orbit(
+                &mut pose,
+                Vec2::new(root.translation.x, root.translation.z),
+                half,
+                aspect,
+                -0.25 * frame.tile_size.y,
+            );
+        }
         if !progressive && (was_progressive
             || previous_root != destination_preload::roots(&terrain_cache).next()
             || (previous_build_pending && terrain_builds.key.is_none()))
@@ -1966,7 +1988,12 @@ fn set_output_active(
                     });
                 }
             } else if voxel_projection_needs_update(&projection, pose) {
+                let aspect_ratio = match &*projection {
+                    Projection::Perspective(current) => current.aspect_ratio,
+                    _ => 1.,
+                };
                 *projection = Projection::Perspective(PerspectiveProjection {
+                    aspect_ratio,
                     fov: pose.vertical_fov_radians,
                     near: pose.near,
                     far: pose.far,
@@ -7755,10 +7782,10 @@ fn native_model_camera(
         i32::from(keyboard.pressed(KeyCode::KeyE)) - i32::from(keyboard.pressed(KeyCode::KeyQ));
     let dt = time.as_ref().map_or(0.0, |time| time.delta_secs().min(0.1));
     camera.steer(orbit as f32 * dt * 2.5, 0.0);
-    if keyboard.just_pressed(KeyCode::PageUp) {
+    if !frame.map_id.starts_with("Mn") && keyboard.just_pressed(KeyCode::PageUp) {
         camera.zoom_step += 1.0;
     }
-    if keyboard.just_pressed(KeyCode::PageDown) {
+    if !frame.map_id.starts_with("Mn") && keyboard.just_pressed(KeyCode::PageDown) {
         camera.zoom_step -= 1.0;
     }
     let bounded = VoxelCameraControls::new(camera.zoom_step, camera.rotation_step);

@@ -975,9 +975,10 @@ full detail. See the [rendering performance notes](docs/johto-3d-performance.md#
 for measurements and the full-detail comparison control.
 
 On Mac, **Settings** appears in the window title bar and the Mac menu bar.
-It controls master volume, mute, 2D/3D view,
-camera presets and fullscreen. Orbit rotation follows the character, including
-inside rooms where the classic viewport stops scrolling.
+It controls master volume, mute, 2D/3D view, camera reset and fullscreen.
+In native Northstar, drag horizontally, move the right stick sideways, or
+hold Q/E to rotate around the trainer. The camera keeps its downward angle
+and tightens the view when needed to stay inside the loaded terrain.
 Settings follow keyboard/controller changes and persist in
 `~/Library/Application Support/Geothite/settings.json`. Camera reset and
 Reset Settings are available in the same menu.
@@ -1265,12 +1266,12 @@ Steam Input's gamepad output; keyboard mappings remain available alongside it.
 | Game menu / Select | Start / Back |
 | Toggle borderless fullscreen | X (west), or keyboard `F11` |
 | Toggle optional 2.5D view | Y (north) |
-| Steer 3D camera | Right stick (yaw and pitch), or hold either mouse button and drag |
-| Cycle close orbit / wide orbit | Select / Back, or keyboard Backspace or Right Shift |
+| Steer 3D camera | Right stick or drag with either mouse button |
+| Cycle close orbit / wide orbit outside native Northstar | Select / Back, or keyboard Backspace or Right Shift |
 | Rotate 3D camera continuously | Hold LB / RB, or keyboard `Q` / `E` |
-| Zoom optional 2.5D camera out / in | LT / RT |
+| Zoom outside native Northstar | LT / RT |
 
-Drag the game to rotate and tilt: use either mouse button on desktop, or the
+Native Northstar uses horizontal rotation only. In other views, drag to rotate and tilt with either mouse button on desktop or the
 left button in the browser. Two-finger trackpad scrolling rotates horizontally
 and zooms vertically. Gamepad Select / Back alternates between close orbit
 (150%) and wide orbit (75%). Touch dragging rotates horizontally and zooms
