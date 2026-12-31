@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, ensure};
 use bevy::prelude::{IVec2, UVec2};
-use crystal_render_api::{VisualOpenWaterDatum, VisualTerraceDatum};
+use crystal_render_api::{VisualJumpLedge, VisualOpenWaterDatum, VisualTerraceDatum};
 use crystal_runtime::{CrystalRuntime, RuntimeMapCatalogSnapshot, RuntimeTilesetCatalogSnapshot};
 
 use super::{
@@ -50,20 +50,43 @@ pub fn compile_grades(
                             "grade roundtrip failed for {}",
                             map.map_name
                         );
-                        Ok((format!("grade/{key:016x}"), bytes))
+                        let placement = terrain_ledges::placement_key(&sources, &[]);
+                        let mut ledges = Vec::with_capacity(edges.len() * 24);
+                        for edge in edges.iter() {
+                            for point in [edge.start, edge.end, edge.descent] {
+                                ledges.extend_from_slice(&point.x.to_le_bytes());
+                                ledges.extend_from_slice(&point.y.to_le_bytes());
+                            }
+                        }
+                        ensure!(decode_ledges(&ledges)? == edges, "ledge roundtrip failed");
+                        Ok((format!("grade/{key:016x}"), bytes, placement, ledges))
                     })
                 })
                 .collect();
             for job in jobs {
-                let (name, bytes) = job
+                let (name, bytes, placement, ledges) = job
                     .join()
                     .map_err(|_| anyhow::anyhow!("grade worker failed"))??;
                 write(name, &bytes)?;
+                write(format!("ledges/{placement:016x}"), &ledges)?;
             }
             Ok(())
         })?;
     }
     Ok(())
+}
+
+pub(super) fn decode_ledges(bytes: &[u8]) -> Result<Arc<[VisualJumpLedge]>> {
+    let (records, tail) = bytes.as_chunks::<24>();
+    ensure!(tail.is_empty(), "truncated ledge record");
+    Ok(records.iter().map(|record| {
+        let (words, _) = record.as_chunks::<4>();
+        let point = |i: usize| IVec2::new(
+            i32::from_le_bytes(words[i]),
+            i32::from_le_bytes(words[i + 1]),
+        );
+        VisualJumpLedge { start: point(0), end: point(2), descent: point(4) }
+    }).collect())
 }
 
 fn encode(field: Option<&VisualTerraceDatum>) -> Vec<u8> {

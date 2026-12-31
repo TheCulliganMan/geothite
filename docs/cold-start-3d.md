@@ -828,6 +828,90 @@ to Duluth with zero fallbacks, 357 reused draws, 404 new draws, settled
 7.44 / 11.95 / 19.39 ms and a worst crossing of 28.90 ms. Neither fixture
 exceeded the terrain ledger allowance.
 
+#### CPU and GPU diagnostic controls
+
+On the GEO3D002 build before adding installed ledges, the separate
+`--gpu` walk reported the following medians and p95 values in ms.
+Rows may overlap. None measures compositor or display latency.
+
+| Interval | Median | p95 |
+|---|---:|---:|
+| CPU main schedule | 4.098 | 12.667 |
+| CPU controller | 0.286 | 0.685 |
+| CPU world publication | 0.043 | 0.102 |
+| CPU compose preload | 10.007 | 19.629 |
+| CPU render preparation | 4.175 | 7.013 |
+| CPU render queue | 0.723 | 1.203 |
+| GPU opaque pass | 4.792 | 6.714 |
+| GPU SSAO | 0.445 | 0.861 |
+| GPU prepass | 0.226 | 0.483 |
+| GPU bloom | 0.110 | 0.236 |
+| GPU SMAA | 0.105 | 0.147 |
+
+The standalone Duluth camera visited 16 of 16 sectors. Frame intervals
+were 6.64 / 11.89 / 14.09 ms with a 56.91 ms maximum. The process
+peaked at 3.93 GB working set. This stationary control uses the normal
+measurement pipeline policy without the asynchronous walk override.
+The headless renderer logged a missing window shadow LOD origin and
+empty mesh warnings. Physical display and shadow parity remain unverified.
+
+#### Installed collision ledges
+
+The compiler now writes the ordered jump edges for each connected outdoor
+domain beside the grade. Each record holds start, end and descent as six
+little-endian i32 coordinates. Import decodes and compares them against
+authored collision. Live and speculative coverage share the eight most
+recent edge sets. A changed placement or block revision misses the
+installed record and falls back to collecting live collision. These
+visual edges never grant movement permission.
+
+| Measurement | Baseline | Previous | Repeat | Target |
+|---|---:|---:|---:|---:|
+| Launch to validated warmup readback (ms) | unavailable | 12303 | 12621 | <500 to first detailed gameplay |
+| Trace to terrain state (ms) | 3478 | 2165 | 2728 | excluded |
+| Pack + runtime (ms) | 992 | 244 | 229 | <25 |
+| Comparable median / p95 / p99 (ms) | 10.70 / 17.24 / 22.82 | 11.08 / 18.82 / 27.32 | 11.42 / 18.69 / 24.59 | <5 / 8.33 / 12 |
+| Settled median / p95 / p99 (ms) | unavailable | 11.45 / 19.03 / 27.32 | 11.74 / 18.88 / 24.01 | <5 / 8.33 / 12 |
+| Worst crossing (ms) | 40.52 | 33.99 | 31.86 | <16.67 |
+| Staged GB / peak mesh MB | 3.121 / 621 | 3.324 / 604 | 3.209 / 587 | |
+| Peak working set (GB) | unavailable | 2.39 | 2.35 | |
+| Returns to temporary terrain | 1 | 0 | 0 | 0 |
+
+**The latest fresh run regressed to one fallback** on MnR11C00R02
+from 10.51 to 11.70 seconds after trace start. Its pre-trace delay was
+8776 ms and its worst crossing took 35.52 ms. Both walks used nine
+installed ledge domains and nine installed grades. The new file measured
+120,811,024 bytes. The repeat opened the index in 3.50 ms and built
+the runtime in 225.95 ms. The controller first changed tiles at 1583 ms.
+The temporary PNG at 1742 ms is excluded. Inspection of the validated
+readback confirmed detailed terrain, models and shadows.
+
+The repeat walk reused 175 draws and queued 3490. Admission peaked at
+112 microseconds and 4,193,404 bytes with no over-budget terrain frames.
+The median and staging volume are still worse than the instrumented
+baseline. Each entry represents a single route, not a confidence interval.
+
+With installed ledges the diagnostic preload median / p95 changed from
+10.007 / 19.629 to 9.271 / 16.609 ms. P99 rose from 25.049 to 27.363 ms.
+The main schedule measured 4.218 / 12.328 ms and CPU render preparation
+4.266 / 7.932 ms. GPU opaque pass time rose to 4.912 / 6.984 ms.
+The running fixture still had eight fallbacks. Its first GPU surface
+receipt arrived unusually late at 10.695 seconds, shortening the measured
+sample. Settled frames in that sample took 11.87 / 20.35 / 28.97 ms.
+The full run's worst crossing was 37.45 ms.
+
+#### Remaining acceptance gaps
+
+The installed path is opt-in. It still materializes the gameplay graph.
+The outdoor worker generates whole crops before identifying reusable draws.
+A persistent static GPU scene, offline meshes and scenery, visibility-only
+movement and a transfer budget across all renderer resources remain open.
+No measurements establish zero synchronous walking reads, total GPU
+memory, full GPU frame time, display presentation or the first visibly
+reflected input. These runs do not cover save resume, cycling, doorways,
+separate dense-town and forest controls, or a long memory soak. Apple
+Silicon requires a separate device run and Metal profiling.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.

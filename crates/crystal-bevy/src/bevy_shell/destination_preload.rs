@@ -252,7 +252,7 @@ fn warm_forward_grade(
     // Smaller jobs run synchronously and can wait for the actual preload.
     if sources.iter().map(|s| s.width * s.height).sum::<i32>() >= 4096 {
         let runtime = runtime.shell.runtime();
-        let ledges = terrain_ledges::collect(&sources, runtime.data())?;
+        let ledges = cache.terrace_cache.edges(&sources, runtime)?;
         let mut projection = authored_visual_sources::Projection::prepare(runtime, &sources);
         cache.terrace_cache.resolve(&sources, runtime, &ledges, &mut projection)?;
     }
@@ -765,7 +765,7 @@ fn compose_source_frame(
     }
     drop(source_art);
     cache.visual_seasonal=seasonal;
-    let ledges = terrain_ledges::collect(&sources, runtime.shell.runtime().data())?;
+    let ledges = cache.terrace_cache.edges(&sources, runtime.shell.runtime())?;
     let datum = cache.terrace_cache.resolve(
         &sources,
         runtime.shell.runtime(),

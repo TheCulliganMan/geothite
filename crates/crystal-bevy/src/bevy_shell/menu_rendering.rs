@@ -7695,10 +7695,14 @@ fn render_playfield(
             if collect_visual_tiles && !retain_visual_world {
                 // The retained map key covers the blocks and placement of every
                 // contributing region. A texture phase cannot change collision.
-                rendered.visual_jump_ledges = match terrain_ledges::collect(
+                #[cfg(feature = "voxel-view")]
+                let ledges = tileset_art.terrace_cache.edges(
                     &render_sources,
-                    runtime_shell.shell.runtime().data(),
-                ) {
+                    runtime_shell.shell.runtime(),
+                );
+                #[cfg(not(feature = "voxel-view"))]
+                let ledges = terrain_ledges::collect(&render_sources, runtime_shell.shell.runtime().data());
+                rendered.visual_jump_ledges = match ledges {
                     Ok(ledges) => ledges,
                     Err(error) => {
                         record_visible_render_error(&mut commands, &mut runtime_shell, error);

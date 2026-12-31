@@ -91,6 +91,7 @@ def report(path, reverse=False):
         preparation_ms=distribution(e["args"]["seconds"] * 1000
                                     for e in select("world.preparation_latency")),
         grade_worker_ms=sum(e["dur"] for e in select("region.grade")) / 1000,
+        installed_ledge_domains=len(select("region.installed_ledges")),
         installed_grades=len(select("region.installed_grade")),
         grade_jobs=len(select("region.grade")),
         camera_hzb=any(e["args"]["camera"] for e in select("gpu.hzb_enabled")),
@@ -160,7 +161,7 @@ def main():
         # Keep schedule spans separate from the low-overhead acceptance walk.
         # Restrict terrain events to leave room in the bounded trace buffer.
         env["CRYSTAL_LOADING_TRACE_PREFIX"] = (
-            "startup.,movement.,pack.,region.grade,region.installed_grade,region.mesh_budget,"
+            "startup.,movement.,pack.,region.grade,region.installed_grade,region.installed_ledges,region.mesh_budget,"
             "region.chunk_residency,region.stage_gpu_meshes,region.publish_cpu,"
             "world.preparation_latency,world.prepare_sources,world.compose_preload,"
             "gpu.,presentation.frame,frame.main,frame.controller,frame.sync_3d,"

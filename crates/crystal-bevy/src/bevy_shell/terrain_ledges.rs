@@ -8,6 +8,7 @@ use crystal_render_api::VisualJumpLedge;
 #[cfg(feature = "voxel-view")]
 #[derive(Default)]
 pub(super) struct TerraceCache {
+    edges: std::collections::VecDeque<(u64, Arc<[VisualJumpLedge]>)>,
     recent: std::collections::VecDeque<(u64, crystal_render_api::TerraceJob)>,
 }
 
@@ -36,6 +37,37 @@ pub(super) fn placement_key(sources: &[ResolvedRenderSource<'_>], edges: &[Visua
 
 #[cfg(feature = "voxel-view")]
 impl TerraceCache {
+    // The source order and block revisions determine the complete ledge
+    // domain. Camera movement and water animation cannot change it.
+    pub(super) fn edges(
+        &mut self,
+        sources: &[ResolvedRenderSource<'_>],
+        runtime: &CrystalRuntime,
+    ) -> anyhow::Result<Arc<[VisualJumpLedge]>> {
+        let key = placement_key(sources, &[]);
+        if let Some((_, edges)) = self.edges.iter().find(|(id, _)| *id == key) {
+            return Ok(Arc::clone(edges));
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let installed = runtime.terrain_record(&format!("ledges/{key:016x}"))?
+            .map(super::installed_grade::decode_ledges)
+            .transpose()?;
+        #[cfg(target_arch = "wasm32")]
+        let installed: Option<Arc<[VisualJumpLedge]>> = None;
+        let edges = match installed {
+            Some(edges) => {
+                drop(crystal_voxel_view::loading_trace::span(
+                    "region.installed_ledges", || serde_json::json!({"edges": edges.len()}),
+                ));
+                edges
+            }
+            None => collect(sources, runtime.data())?,
+        };
+        self.edges.push_front((key, Arc::clone(&edges)));
+        self.edges.truncate(8);
+        Ok(edges)
+    }
+
     pub(super) fn resolve<'a>(
         &mut self,
         sources: &[ResolvedRenderSource<'a>],
