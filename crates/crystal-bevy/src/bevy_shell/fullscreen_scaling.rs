@@ -949,7 +949,7 @@ fn sync_fullscreen_world_layout(
         dialog_transform.translation = fullscreen_field_layout(view).dialog_translation.extend(0.0);
     }
     #[cfg(feature = "voxel-view")]
-    let active = active && !voxel.is_some_and(|settings| settings.enabled);
+    let active = active && (rendered.classic_field_visible || !voxel.is_some_and(|settings| settings.enabled));
     if active {
         if let Some((width, height)) = rendered
             .map_name

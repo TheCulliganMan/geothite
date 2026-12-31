@@ -205,7 +205,7 @@ pub(super) fn animate(
             .unwrap_or_default()
     });
     #[cfg(feature = "voxel-view")]
-    let native = view.settings.as_deref().is_none_or(|s| !s.enabled)
+    let native = view.rendered.classic_field_visible || view.settings.as_deref().is_none_or(|s| !s.enabled)
         || !view.world_view.as_deref().is_some_and(|s| s.active);
     #[cfg(not(feature = "voxel-view"))]
     let native = true;

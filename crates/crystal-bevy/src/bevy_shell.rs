@@ -5240,6 +5240,9 @@ struct RenderedViewport {
     /// Whether the retained scene contains the optional 3D terrain grid.
     #[cfg(feature = "voxel-view")]
     visual_world_enabled: bool,
+    // The 3D renderer can prepare its first frame behind a live classic field.
+    #[cfg(feature = "voxel-view")]
+    classic_field_visible: bool,
     #[cfg(feature = "voxel-view")]
     transition_modeled: bool,
     viewport_origin: Option<(i16, i16)>,
@@ -7613,8 +7616,30 @@ fn configure_voxel_composite_camera(
 }
 
 #[cfg(feature = "voxel-view")]
+impl RenderedViewport {
+    fn select_field_output(
+        &mut self,
+        enabled: bool,
+        status: Option<&crystal_voxel_view::VoxelViewStatus>,
+    ) {
+        // Only a manual transition out of classic starts a handoff. Once
+        // presented, the modeled view owns subsequent movement and streaming.
+        if !enabled {
+            self.classic_field_visible = true;
+        } else if self.classic_field_visible && status.is_some_and(|view| {
+            view.active && view.active_frames >= 2
+                && !view.progressive && !view.warming_field && !view.scene_held
+                && !view.models_pending && !view.profiles_pending && !view.terrain_pending
+        }) {
+            self.classic_field_visible = false;
+        }
+    }
+}
+
+#[cfg(feature = "voxel-view")]
 fn sync_manual_world_view_layers(
     settings: Res<crystal_voxel_view::VoxelViewSettings>,
+    rendered: Option<Res<RenderedViewport>>,
     mut last_enabled: Local<Option<bool>>,
     mut commands: Commands,
     classic_world: Query<
@@ -7646,18 +7671,16 @@ fn sync_manual_world_view_layers(
         )>,
     >,
 ) {
-    let mode_changed = last_enabled.replace(settings.enabled) != Some(settings.enabled);
+    let modeled = settings.enabled && !rendered.is_some_and(|view| view.classic_field_visible);
+    let mode_changed = last_enabled.replace(modeled) != Some(modeled);
     let entities = if mode_changed {
         classic_world.iter().collect::<Vec<_>>()
     } else {
         added_classic_world.iter().collect::<Vec<_>>()
     };
     for entity in entities {
-        if settings.enabled {
-            // Manual 2.5D selection parks the classic overworld on a layer
-            // that no camera renders. Renderer readiness must never expose it;
-            // only the presentation setting can return these entities to the
-            // main layer. UI, dialogue, battle, and fades remain on layer 0.
+        if modeled {
+            // Park only the world. UI, dialogue, battle and fades stay on layer 0.
             commands
                 .entity(entity)
                 .insert(bevy::camera::visibility::RenderLayers::layer(

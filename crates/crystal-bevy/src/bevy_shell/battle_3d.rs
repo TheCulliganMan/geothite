@@ -978,7 +978,10 @@ fn sync_immersive_battle_layers(
 ) {
     // Only the modeled world renders directly to the window. Battle is an
     // offscreen LCD quad, so clear its uncovered margins on every frame.
-    let clear = immersive_composite_clear_color(world_status.active, status.active);
+    // Clear the underlying 3D pass while the player still sees the classic
+    // field. The world camera must keep drawing to specialize its pipelines.
+    let world_visible = world_status.active && !rendered.classic_field_visible;
+    let clear = immersive_composite_clear_color(world_visible, status.active);
     for mut camera in &mut cameras {
         use bevy::camera::ClearColorConfig::{Default, None};
         if !matches!(
@@ -999,11 +1002,11 @@ fn sync_immersive_battle_layers(
     // in the native HUD pass throughout the move, including zero-scroll frames,
     // so global-only shake cannot shift it or switch its renderer mid-sequence.
     let retain_source_objects = active && frame.source.is_some();
-    let world_entry = settings.enabled && world_status.active && shell.visible_battle_transition.is_some();
+    let world_entry = settings.enabled && world_visible && shell.visible_battle_transition.is_some();
     // Keep the entry wipe clear. During the 3D shot, a color portrait
     // supplies the Minnesota opponent when no matching rig is present.
     let hide_portraits = settings.enabled && !rendered.title_active
-        && (status.active || world_status.active);
+        && (status.active || world_visible);
     let show_cast = active && northstar_cast::show_portrait(&frame, &status);
     for (entity, layers, source_object, portrait, cast_opponent, transition) in &replaced {
         let replaced = (hide_portraits && portrait.is_some())

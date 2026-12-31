@@ -4688,8 +4688,18 @@ fn render_playfield(
         record_visible_render_error(&mut commands, &mut runtime_shell, error);
         return;
     }
+    #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+    if let Some(settings) = voxel_settings.as_deref()
+        && settings.enabled == rendered.classic_field_visible
+    {
+        rendered.select_field_output(settings.enabled, world_status.as_deref());
+    }
     #[cfg(feature = "voxel-view")]
-    let modeled_entry = voxel_settings.as_ref().is_some_and(|settings| settings.enabled)
+    let classic_visible = rendered.classic_field_visible;
+    #[cfg(not(feature = "voxel-view"))]
+    let classic_visible = true;
+    #[cfg(feature = "voxel-view")]
+    let modeled_entry = !classic_visible && voxel_settings.as_ref().is_some_and(|settings| settings.enabled)
         && world_status.as_ref().is_some_and(|status| status.active);
     #[cfg(feature = "voxel-view")]
     {
@@ -6829,7 +6839,7 @@ fn render_playfield(
         // Keep the invisible LCD pair between source refreshes. The visible
         // atlas still advances sparse animation below. Returning to classic
         // forces a complete composite, even at the same camera position.
-        let keep_hidden_lcd = native_field
+        let keep_hidden_lcd = native_field && !classic_visible
             && visual_world_mode_unchanged && rendered.map_texture.is_some()
             && rendered.map_priority_texture.is_some()
             && snapshot.battle.is_none() && runtime_shell.visible_battle_transition.is_none()
@@ -6999,7 +7009,7 @@ fn render_playfield(
                 // The native field has its own complete atlas. Preserve every
                 // LCD slot but skip hidden expanded-view overlays beyond the
                 // jump margin. A switch to classic invalidates this composite.
-                let hidden = native_field && inside_scroll_surface
+                let hidden = native_field && !classic_visible && inside_scroll_surface
                     && (!(-8..VIEWPORT_TILES_X + 8).contains(&x)
                         || !(-8..VIEWPORT_TILES_Y + 8).contains(&y));
                 #[cfg(feature = "voxel-view")]
@@ -7857,7 +7867,7 @@ fn render_playfield(
         for entity in classic_seam_actors.iter() {
             commands.entity(entity).try_despawn();
         }
-        if !visual_world_enabled && let Some(parent) = map_base_surfaces.iter().next() {
+        if (!visual_world_enabled || classic_visible) && let Some(parent) = map_base_surfaces.iter().next() {
             classic_seam_actors::spawn(
                 &mut commands, parent, &runtime_shell, &snapshot, &render_sources,
                 (start_x, start_y), &mut tileset_art, &mut images,
@@ -7908,7 +7918,7 @@ fn render_playfield(
     Transform::from_xyz(0.0, 0.0, 0.0),),
                 PlayfieldTile,
             )).id();
-            if !visual_world_enabled {
+            if !visual_world_enabled || classic_visible {
                 classic_seam_actors::spawn(
                     &mut commands, base, &runtime_shell, &snapshot, &render_sources,
                     (start_x, start_y), &mut tileset_art, &mut images,

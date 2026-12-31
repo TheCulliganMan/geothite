@@ -287,7 +287,7 @@ fn publish_social_heads(
     let mut heads = Vec::new();
     if !rendered.title_active && rendered.map_name.is_some() && menus.is_empty() {
         #[cfg(feature = "voxel-view")]
-        let voxel_active = voxel_status.as_ref().is_some_and(|status| status.active);
+        let voxel_active = !rendered.classic_field_visible && voxel_status.as_ref().is_some_and(|status| status.active);
         #[cfg(not(feature = "voxel-view"))]
         let voxel_active = false;
         let project = |sprite: &Sprite, transform: &GlobalTransform, id: &str| -> Option<Vec2> {

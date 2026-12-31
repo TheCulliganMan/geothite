@@ -2406,9 +2406,44 @@ fn inactive_voxel_view_uses_only_the_classic_scroll_grid() {
     );
 }
 
+#[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+#[test]
+fn switching_from_classic_waits_for_the_first_detailed_field_only() {
+    use crystal_voxel_view::VoxelViewStatus;
+
+    let mut rendered = RenderedViewport::default();
+    let mut view = VoxelViewStatus {
+        active: true,
+        active_frames: 2,
+        progressive: true,
+        ..default()
+    };
+    rendered.select_field_output(true, Some(&view));
+    assert!(!rendered.classic_field_visible, "direct 3D startup");
+    rendered.select_field_output(false, None);
+    rendered.select_field_output(true, Some(&view));
+    assert!(rendered.classic_field_visible);
+    view.progressive = false;
+    view.warming_field = true;
+    rendered.select_field_output(true, Some(&view));
+    assert!(rendered.classic_field_visible);
+    view.warming_field = false;
+    view.models_pending = true;
+    rendered.select_field_output(true, Some(&view));
+    assert!(rendered.classic_field_visible);
+    view.models_pending = false;
+    rendered.select_field_output(true, Some(&view));
+    assert!(!rendered.classic_field_visible);
+    view.progressive = true;
+    rendered.select_field_output(true, Some(&view));
+    assert!(!rendered.classic_field_visible, "subsequent streaming");
+    rendered.select_field_output(false, None);
+    assert!(rendered.classic_field_visible);
+}
+
 #[cfg(feature = "voxel-view")]
 #[test]
-fn renderer_readiness_cannot_switch_the_manually_selected_world_view_to_2d() {
+fn direct_modeled_selection_parks_existing_and_new_classic_entities() {
     let mut app = App::new();
     app.insert_resource(crystal_voxel_view::VoxelViewSettings {
         enabled: true,
@@ -2464,9 +2499,7 @@ fn renderer_readiness_cannot_switch_the_manually_selected_world_view_to_2d() {
         "an unchanged view selection must not rewrite every retained entity each frame"
     );
 
-    // No VoxelViewStatus resource exists in this app. That is deliberate:
-    // readiness, errors, and build state are structurally unable to affect
-    // classic-world visibility. Only the manual setting can restore 2D.
+    // An explicit switch back to classic always restores these layers.
     app.world_mut()
         .resource_mut::<crystal_voxel_view::VoxelViewSettings>()
         .enabled = false;
