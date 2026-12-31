@@ -974,8 +974,21 @@ impl NativeAssetWarmup {
         staged: Option<crate::open_people_skin::PreparedAppearances>,
     ) -> bool {
         use bevy::tasks::{AsyncComputeTaskPool, futures_lite::future};
-        let Some(pool) = AsyncComputeTaskPool::try_get() else {
+        let Some(background) = AsyncComputeTaskPool::try_get() else {
             return false;
+        };
+        // Visible character jobs are short, but queued grove prototypes
+        // can occupy the entire shared pool across multiple map crossings.
+        // Give both live and destination appearances the same bounded lane.
+        static PEOPLE: std::sync::OnceLock<bevy::tasks::TaskPool> = std::sync::OnceLock::new();
+        let pool: &bevy::tasks::TaskPool = if background.thread_num() >= 4 {
+            PEOPLE.get_or_init(|| bevy::tasks::TaskPoolBuilder::new()
+                .thread_name("Field appearances".to_owned())
+                .num_threads(2)
+                .stack_size(32 * 1024 * 1024)
+                .build())
+        } else {
+            background
         };
         kinds.sort_unstable();
         kinds.dedup();

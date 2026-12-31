@@ -986,6 +986,17 @@ This is more returns than the preceding run, though less time in
 temporary terrain. MnR11C00R02 became current at 6.43 seconds but the
 grade worker only started at 7.95 seconds. Its actual work took 10.91 ms.
 
+##### Windows allocation and scenery scheduling
+
+The Windows 3D executable and allocation-counting fixture now use
+mimalloc. Five full opens of GEO3D004 in one process took 41.41, 34.56,
+36.16, 37.40 and 37.10 ms. Separate route processes took 43.55, 44.76
+and 45.06 ms for open plus runtime. With cached terrace classifications
+and a separate actor queue, walking returned to progressive terrain once,
+running three times and reversing zero times. The first two running gaps
+began on the entry row of a new map. All three runs had zero held scenes
+and stayed under the 4 MiB frame admission cap.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.

@@ -12,6 +12,10 @@ use crystal_bevy::{BevyShellConfig, BevyShellStart};
 use crystal_runtime::StreamingPack;
 use std::path::PathBuf;
 
+#[cfg(all(target_os = "windows", not(feature = "performance-audit")))]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[cfg(feature = "performance-audit")]
 #[path = "location/main_allocations.rs"]
 mod main_allocations;

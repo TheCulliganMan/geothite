@@ -6,6 +6,10 @@ use anyhow::{Context, Result};
 use crystal_assets::AssetRoot;
 use crystal_runtime::StreamingPack;
 
+#[cfg(target_os = "windows")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn main() -> Result<()> {
     let path = PathBuf::from(std::env::args_os().nth(1).context("expected a pack")?)
         .canonicalize()?;

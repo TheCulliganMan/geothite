@@ -1167,6 +1167,13 @@ fn shape_surface_excluding_with_lips_on_map(
     let h = crate::profile::JUMP_LEDGE_HEIGHT * field.g.tile_height / SOURCE_TILE_HEIGHT;
     let mut changed = vec![false; old.len()];
     let mut obsolete = vec![false; surface.indices.len() / 3];
+    // Adjacent facets reuse indexed vertices. Mineral placement depends
+    // only on the original position, UV and this immutable source domain.
+    // Keep the cache local to the shaping pass to avoid stale crop data.
+    let mut mineral_sources = Vec::<Vec2>::new();
+    let mut cell_water = vec![None; cells.len()];
+    let mut cell_jump = vec![None; cells.len()];
+    let mut cell_pier = vec![None; cells.len()];
     let mut contact_tops = HashMap::<(IVec2, IVec2), Option<f32>>::new();
     // A source-authenticated bank of a resolved mineral pond has one floor
     // offset. Its sculpted faces can protrude over the adjacent plateau;
@@ -1268,8 +1275,10 @@ fn shape_surface_excluding_with_lips_on_map(
             .filter(|&i| i < cells.len());
         let inside = center - normal * 0.001;
         let owner = marked.or_else(|| cell_at(field.g, inside.x, inside.z));
-        if owner.is_some_and(|i| field.water_owned(i, cells))
-            && !ids.iter().all(|&i| surface.uvs[i][0] < -9000.)
+        let mineral = ids.iter().all(|&i| surface.uvs[i][0] < -9000.);
+        if !mineral && owner.is_some_and(|i| {
+            *cell_water[i].get_or_insert_with(|| field.water_owned(i, cells))
+        })
         {
             if owner.is_some_and(|i| field.follows_current(i, cells)) {
                 // The same continuous grade carries the water sheet, its
@@ -1300,8 +1309,10 @@ fn shape_surface_excluding_with_lips_on_map(
         // Piers, planted islands and their low water form a level structure.
         // Hills elsewhere on a route must not bend its decks or flower roots.
         let pier = owner.is_some_and(|i| {
-            super::elevated_piers::walkway(map, &cells[i].source)
-                || super::elevated_piers::structural_edge(map, &cells[i].source)
+            *cell_pier[i].get_or_insert_with(|| {
+                super::elevated_piers::walkway(map, &cells[i].source)
+                    || super::elevated_piers::structural_edge(map, &cells[i].source)
+            })
         });
         let water = crate::profile::WATER_HEIGHT * field.g.tile_height / SOURCE_TILE_HEIGHT;
         let flat_water = normal.y > 0.99
@@ -1337,8 +1348,9 @@ fn shape_surface_excluding_with_lips_on_map(
         // Mineral faces carry their shader's world-coordinate tag. Their
         // fractured relief can protrude into a neighboring shallow-bank cell;
         // that cannot turn the tall cliff into the bank's six-pixel cap.
-        let mineral = ids.iter().all(|&i| surface.uvs[i][0] < -9000.);
-        let jump = !mineral && owner.is_some_and(|i| field.jump_cell(i, cells));
+        let jump = !mineral && owner.is_some_and(|i| {
+            *cell_jump[i].get_or_insert_with(|| field.jump_cell(i, cells))
+        });
         let kanto_ground = owner.is_some_and(|i| cells[i].source.tileset_id.as_ref() == "kanto");
         // Mineral relief can protrude past its original cell. Its calibrated
         // offset belongs to the source footprint, not the water or bank under
@@ -1348,7 +1360,17 @@ fn shape_surface_excluding_with_lips_on_map(
             .normalize_or_zero();
         // Recover each mineral corner once. Choosing the terrace, finding
         // contact walls and lifting vertices all use these same source UVs.
-        let mineral_points = mineral.then(|| ids.map(|i| source_point(i, surface.uvs[i])));
+        let mineral_points = mineral.then(|| {
+            if mineral_sources.is_empty() {
+                mineral_sources.resize(old.len(), Vec2::NAN);
+            }
+            ids.map(|i| {
+                if mineral_sources[i].x.is_nan() {
+                    mineral_sources[i] = source_point(i, surface.uvs[i]);
+                }
+                mineral_sources[i]
+            })
+        });
         let mineral_cell = mineral_points.filter(|_| field.datum.is_some()).map(|source| {
             let mut center = source.into_iter().sum::<Vec2>() / 3.;
             let lo = source

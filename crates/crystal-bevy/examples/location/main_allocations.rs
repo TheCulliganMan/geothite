@@ -1,5 +1,9 @@
 //! Count successful allocations on the example's entry thread only.
-use std::alloc::{GlobalAlloc, Layout, System};
+use std::alloc::{GlobalAlloc, Layout};
+#[cfg(not(target_os = "windows"))]
+use std::alloc::System as Backend;
+#[cfg(target_os = "windows")]
+use mimalloc::MiMalloc as Backend;
 use std::cell::Cell;
 
 #[derive(Clone, Copy, Default)]
@@ -35,12 +39,12 @@ struct Counter;
 #[global_allocator]
 static ALLOCATOR: Counter = Counter;
 
-// SAFETY: Forward the original layouts and pointers to System. The counters
+// SAFETY: Forward the original layouts and pointers to the native allocator. The counters
 // use only constant-initialized, destructor-free TLS and never allocate.
 unsafe impl GlobalAlloc for Counter {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         // SAFETY: The caller supplies a valid nonzero layout.
-        let ptr = unsafe { System.alloc(layout) };
+        let ptr = unsafe { Backend.alloc(layout) };
         if !ptr.is_null() {
             if let Some(mut c) = MAIN.get() {
                 c.allocations += 1;
@@ -52,8 +56,8 @@ unsafe impl GlobalAlloc for Counter {
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {
-        // SAFETY: Forward the original System allocation and caller's valid new size.
-        let result = unsafe { System.realloc(ptr, layout, size) };
+        // SAFETY: Forward the original backend allocation and caller's valid new size.
+        let result = unsafe { Backend.realloc(ptr, layout, size) };
         if !result.is_null() {
             if let Some(mut c) = MAIN.get() {
                 c.allocations += 1;
@@ -67,8 +71,8 @@ unsafe impl GlobalAlloc for Counter {
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        // SAFETY: All allocations originate from System with this layout.
-        unsafe { System.dealloc(ptr, layout) };
+        // SAFETY: All allocations originate from this backend with this layout.
+        unsafe { Backend.dealloc(ptr, layout) };
         if let Some(mut c) = MAIN.get() {
             c.frees += 1;
             c.freed += layout.size() as u64;
