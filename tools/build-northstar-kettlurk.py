@@ -569,6 +569,8 @@ from kettlurk_crest_whitewater import enrich_kettlurk
 enrich_kettlurk(parts)
 from kettlurk_horizontal_wave import apply_horizontal_wave
 apply_horizontal_wave(parts)
+from kettlurk_wave_refinement import apply_wave_refinement
+apply_wave_refinement(parts)
 # Exact source mesh and the editable preview use the same real
 # continuous sloping breaker surfaces and protected horned gaze.
 for i,(ob,p) in enumerate(zip(objects[name].objects,parts)):

@@ -51,6 +51,19 @@ def body(which,t,a):
     else:
         w=(12.+25*sin(pi*t*.82))*r
         d=(5.4+4.2*sin(pi*t)+6.6*exp(-((t-.16)/.19)**2))*r
+    # An authored root-to-root depth reduction, not uniform shrinkage:
+    # preserve the broad travelling sheet width and exact attachment /
+    # wash end rings; the shared foam sampler follows this very surface.
+    thinning=sin(pi*clamp((t-.19)/.63))**2
+    if which==1:
+        # The inner positive-normal face at the real left side-current
+        # attachment must remain a broad seated water join. Relieve the
+        # thinning locally across its actual bearing patch, not just one
+        # test sample or the whole cross-section. The exposed face is still
+        # thin; the seam shares the same parametric surface and UV course.
+        bearing=exp(-((t-.42)/.11)**2)*clamp((f-.55)/.42)**2
+        thinning*=1.-.70*bearing
+    d*=1.-.30*thinning
     x=c[0]+w*soft(u,.70)
     y=(108.-107.4*t if which==0 else 91.-90.4*t)+r*(2.8*u+1.4*f)*sin(pi*t)
     z=c[2]+d*soft(f,.74)+(.22 if which==0 else -.30)*w*u
