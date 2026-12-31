@@ -9,7 +9,7 @@ west,Saint Paul,West arrival,MnStPaul,6,48,6,2,"The broad canal walk has strong 
 exchange,Saint Paul,Exchange corner,MnStPaul,32,40,2,3,"The lamps, pavement and windows give the corner structure. Place a notice on the board that someone stops to read, then have them join the foot traffic by the water."
 depot,Saint Paul,Depot district,MnStPaul,66,48,7.4,3,"Crates, pulleys and an empty brick forecourt suggest a loading area. Use a short porter route between the stacked crates and the station. Keep the crossing clear."
 fair,Saint Paul,Fair district,MnStPaul,17,15,1,4,The flower emblem and striped awnings tie the shops together. Have the florist bring a tray outside and replace a pot beneath the hanging basket.
-approach,Saint Paul,Capitol steps,MnStPaul,40,17,0,-13,"The dome, flags, library and airship all read together here. Keep this axis clear. Let visitors climb the steps in pairs and pause at the landing."
+approach,Saint Paul,Capitol steps,MnStPaul,40,17,0,-13,"Keep the view of the dome and library open from the steps. Let visitors climb the steps in pairs and pause at the landing."
 capitol,Saint Paul,Capitol threshold,MnStPaul,40,12,0,1,"At the door the sign fills almost the whole view. Put any directional information for other destinations before the steps, where players can still see the surrounding buildings."
 duluthcity,Duluth,Harbor street,MnDuluth,57,44,6,4,The bridge towers and roofs give this street a useful silhouette. Thin a few lower branches facing the pavement to reveal the bridge operator and waterfront.
 bridge,Duluth,Canal bridge,MnDuluth,68,51,6,7,The steel frame and life ring read immediately. The deck runs straight into grass. Continue a worn footpath through the flowers to show where people walk.

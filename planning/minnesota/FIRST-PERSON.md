@@ -2,6 +2,14 @@
 
 Native 2D owns geography, movement, doors, encounters and scripts. Check the [3D visual contract](NORTHSTAR-3D-VISUAL-CONTRACT-20261227.md) when designing outdoor maps. Include an eye-level approach and reverse sightline in map review. Keep an append-only [review log](FIRST-PERSON-LOG.md) with changes, visible results and unresolved requests.
 
+## Everyday street detail
+
+Use the existing places and people to make the world feel occupied. Show what
+a shop sells, where a worker takes deliveries or how residents use a river walk.
+Keep normal skies clear of aircraft and blimps. Leave out miniature boats,
+tethered toys, novelty spinners and generic festival strings. Keep the original
+2D artwork, playable transport and functional landmarks intact.
+
 ## Author a viewpoint
 
 Choose a real walkable tile from the compiled map. Include the approach where the player chooses a direction, the entrance or turn itself and the view back. Use the exact chunk ID and runtime movement tiles. Source metatiles cover two movement tiles per axis. Add the relevant rows to [first-person.csv](first-person.csv). The recommendation column records review ideas, not canonical map content.

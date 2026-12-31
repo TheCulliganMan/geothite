@@ -17,8 +17,6 @@ mod regional_atmosphere;
 mod scene_setup;
 mod sidewalk_art;
 mod sky;
-mod sky_parade;
-mod street_art;
 mod summit_vista;
 pub use summit_vista::{
     SummitBackdrop, SummitBackdropMap, SummitBackdropStatus, summit_preload_foreground_ready,
@@ -597,8 +595,6 @@ impl Plugin for VoxelViewPlugin {
         outdoor_wind::register(app);
         hatchery_swimmers::register(app);
         sidewalk_art::register(app);
-        sky_parade::register(app);
-        street_art::register(app);
         app.add_systems(
             Update,
             flower::animate

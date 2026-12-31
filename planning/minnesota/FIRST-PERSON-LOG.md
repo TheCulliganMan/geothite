@@ -42,3 +42,7 @@ The St. Cloud recording uses CRYSTAL_CAPTURE_CLOCK=game with --record and --seco
 The 14:00 comparison against pass 1 flagged 3,825 native pixels at west, 12,925 at civic, 18,200 at downtown and 3,075 at bemidji. Difference images show isolated sprite poses/positions, water and small animated features. No visible street layout shift. No exact 2D pixel pass claimed. No game logic, map data or native artwork edits.
 
 **Open.** Foreground detail improved. These are quiet streets. Check activity along the café frontage and loading areas, with special attention to arrivals, stops and departures. The flat far strip is still visible. Keep canal edges open and avoid repeating the same lamp and pennant arrangement in additional cities.
+
+## 2026-12-31 · Ordinary streets and clear skies
+
+Removed the decorative flyovers, their shadows, wind-powered novelty sculptures and strings of pennants and bulbs. Kept street lamps, hanging baskets, planted banks and functional landmarks. The waterfront review above predates this cleanup. No new visual acceptance claimed. Future liveliness work should come from everyday activity around existing destinations.

@@ -14,8 +14,6 @@ const BRASS: Paint = [0.89, 0.43, 0.071];
 const CREAM: Paint = [1., 0.81, 0.44];
 const MASONRY: Paint = [0.42, 0.31, 0.24];
 const GERANIUM: Paint = [0.94, 0.035, 0.086];
-const BLUE: Paint = [0.038, 0.32, 0.64];
-const MINT: Paint = [0.02, 0.51, 0.35];
 
 struct Work<'a> {
     surface: &'a mut SurfaceMeshData,
@@ -181,49 +179,6 @@ impl Work<'_> {
         self.spindle(arm - y * 0.48, arm + Vec3::X * 0.58, 0.026, 0.026, BRASS);
         self.basket(arm + Vec3::X * 0.82 - y * 0.89, winter);
     }
-
-    fn garland(&mut self, span: f32, height: f32) {
-        let point = |t: f32| Vec3::new(span * t, height - 0.72 * 4. * t * (1. - t), 0.);
-        let count = (span / 0.87).round() as usize;
-        for i in 0..count {
-            let sample = |u: f32| point((i as f32 + u) / count as f32);
-            self.spindle(sample(0.), sample(1.), 0.021, 0.021, ENAMEL);
-            let mid = sample(0.5);
-            if i % 2 == 0 {
-                let tip = mid - Vec3::Y * 0.18;
-                self.spindle(mid, tip, 0.033, 0.053, ENAMEL);
-                let first = self.surface.positions.len();
-                self.spindle(tip, tip - Vec3::Y * 0.105, 0.055, 0.12, CREAM);
-                self.spindle(
-                    tip - Vec3::Y * 0.105,
-                    tip - Vec3::Y * 0.235,
-                    0.12,
-                    0.01,
-                    CREAM,
-                );
-                let end = self.surface.positions.len();
-                city_lights::mark_window(self.surface, first..end, first, false);
-            } else {
-                let flag = [sample(0.10), sample(0.90), mid - Vec3::Y * 0.81];
-                let tint = [BLUE, GERANIUM, BRASS, MINT][(i / 2) % 4];
-                for side in [-1., 1.] {
-                    let start = self.surface.positions.len();
-                    kanto_craft::face(
-                        self.surface,
-                        flag.map(|v| self.origin + v * self.unit).to_vec(),
-                        self.origin + (mid + Vec3::Z * side) * self.unit,
-                        tint,
-                        -1.,
-                        self.unit,
-                    );
-                    for k in start..self.surface.positions.len() {
-                        let y = (self.surface.positions[k][1] - self.origin.y) / self.unit;
-                        self.surface.uvs[k] = [86754., if y < mid.y - 0.52 { 1. } else { 0. }];
-                    }
-                }
-            }
-        }
-    }
 }
 
 pub(super) fn append(
@@ -242,8 +197,7 @@ pub(super) fn append(
     if !relevant(&frame.map_id) && !frame.source_regions.iter().any(|r| relevant(&r.map_id)) {
         return;
     }
-    // Work on the first wet row only. The gap under each garland remains open.
-    let mut last: Option<(&str, IVec2, Vec3)> = None;
+    // Work on the first wet row only.
     for (i, t) in cells.iter().enumerate() {
         if shapes[i] != CellShape::Water || t.priority || mesh.authored_cells[i].is_some() {
             continue;
@@ -305,15 +259,5 @@ pub(super) fn append(
         );
         let h = if map == "MnStPaul" { 4.85 } else { 4.25 };
         kit.lamp(h, winter);
-        if let Some((owner, prev, base)) = last {
-            if owner == map
-                && p - prev == IVec2::new(spacing, 0)
-                && (foot.y - base.y).abs() < 0.08 * unit
-            {
-                kit.origin = base;
-                kit.garland((foot.x - base.x) / unit, h - 0.23);
-            }
-        }
-        last = Some((map, p, foot));
     }
 }
