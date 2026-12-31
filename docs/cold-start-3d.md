@@ -997,6 +997,18 @@ running three times and reversing zero times. The first two running gaps
 began on the entry row of a new map. All three runs had zero held scenes
 and stayed under the 4 MiB frame admission cap.
 
+##### Map and grade deadlines
+
+GEO3D005 split music and global definitions, assigned the largest maps
+first and avoided repeating client compaction. Five opens took 35.84,
+26.81, 26.41, 24.41 and 26.52 ms. The three fresh route launches still
+needed 38.66, 37.35 and 36.62 ms. The independent elevation worker kept
+all ten running-route queue waits below 3.3 ms. Walking had one fallback,
+running three and reversal zero. No scenes were held. Both through routes
+fell back at MnR11C00R01 (43, 47). In the running trace the stream
+submitted an origin of (44, -80) in the departing map at 11.22 s before
+switching to the receiving map at 11.26 s.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.

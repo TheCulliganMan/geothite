@@ -401,9 +401,17 @@ pub(super) fn publish(
     };
     // Preserve in-flight work across small movements parallel to a boundary.
     if let Some((name, old)) = &previous.anchor {
+        let tolerance = if cfg!(not(target_arch = "wasm32"))
+            && current.grid_size == UVec2::splat(80)
+            && map.map_name.starts_with("Mn") && is_outdoors(map)
+        {
+            8
+        } else {
+            4
+        };
         if name == &map.map_name
-            && (i32::from(old.x) - i32::from(arrival.x)).abs() <= 4
-            && (i32::from(old.y) - i32::from(arrival.y)).abs() <= 4
+            && (i32::from(old.x) - i32::from(arrival.x)).abs() <= tolerance
+            && (i32::from(old.y) - i32::from(arrival.y)).abs() <= tolerance
         {
             arrival = *old;
         }
