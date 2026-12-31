@@ -2027,18 +2027,16 @@ mod framing_tests {
             model_scale(species, Some(meters), min, max).unwrap(),
         )
     }
-    // Regional meshes are lazy, unlike the legacy Kanto/Johto catalog.
-    // A cold global lookup can return None even when an exact authored
-    // sculpt exists. Build the same regional geometry locally when running
-    // pure layout tests without a pack; never seed the global cache with
-    // synthetic portrait art. With the native pack supplied, verify the
-    // actual mounted bank, dimensions, prepared runtime rig and bounds too.
-    fn regional_layout_body(id: &str, token: &'static str, meters: f32) -> BattleBody {
+    // Without a verified pack these remain the original independent compact
+    // sculpt tests. With a pack, use the actual current renderer rig and
+    // independently decode its authenticated authored source (studio GLB
+    // normally, compact water sculpt for Kettlurk). Never equate different
+    // artists' native and portable geometry or feed a compact hull to studio
+    // camera constraints.
+    fn regional_layout_rig(id: &str, token: &'static str, meters: f32) -> crate::species_rig::SpeciesRig {
         static PACK: std::sync::OnceLock<Option<crystal_assets::CompiledGamePack>> =
             std::sync::OnceLock::new();
-        let local = crate::regional_species::tests::fixture(token);
-        assert_eq!(local.species.name(), token);
-        let rig = if let Some(pack) = PACK.get_or_init(|| {
+        if let Some(pack) = PACK.get_or_init(|| {
             std::env::var_os("CRYSTAL_RENDER_TEST_PACK").map(|path| {
                 crystal_assets::read_verified_compiled_game_pack(path)
                     .expect("verified Northstar source pack")
@@ -2051,6 +2049,7 @@ mod framing_tests {
                 (native_meters - meters).abs() < 0.0001,
                 "{id}: native Pokédex size"
             );
+            let reference = crate::regional_species::tests::pack_authored_fixture(id, token, pack);
             assert!(
                 crate::regional_species::prepare_regional_species(id, |key| pack
                     .runtime_files()
@@ -2061,19 +2060,35 @@ mod framing_tests {
             let actual =
                 crate::battle_species_models::rig(id).expect("prepared native authored species");
             assert_eq!(actual.species.name(), token);
+            assert_eq!(reference.species.name(), token);
+            assert_eq!(actual.studio.is_some(), reference.studio.is_some(), "{id}: authored selector");
+            assert_eq!(actual.neutral, reference.neutral, "{id}: exact source mesh");
+            assert_eq!(actual.joint_indices, reference.joint_indices, "{id}: authored skin joints");
+            assert_eq!(actual.joint_weights, reference.joint_weights, "{id}: authored skin weights");
             assert_eq!(
-                actual.neutral_bounds, local.neutral_bounds,
+                actual.neutral_bounds, reference.neutral_bounds,
                 "{id}: native model bounds"
             );
             assert_eq!(
                 crate::species_rig::motion::battle_bounds(actual),
-                crate::species_rig::motion::battle_bounds(&local),
+                crate::species_rig::motion::battle_bounds(&reference),
                 "{id}: native motion envelope"
             );
-            actual
+            assert_eq!(
+                crate::species_rig::motion::battle_idle_view_boxes(actual),
+                crate::species_rig::motion::battle_idle_view_boxes(&reference),
+                "{id}: exact current idle hull and individual regions"
+            );
+            actual.clone()
         } else {
-            &local
-        };
+            let local = crate::regional_species::tests::fixture(token);
+            assert_eq!(local.species.name(), token);
+            local
+        }
+    }
+
+    fn regional_layout_body(id: &str, token: &'static str, meters: f32) -> BattleBody {
+        let rig = regional_layout_rig(id, token, meters);
         let (min, max) = rig.neutral_bounds;
         let mut body = BattleBody::modeled(
             id,
@@ -2081,7 +2096,7 @@ mod framing_tests {
             max,
             model_scale(id, Some(meters), min, max).unwrap(),
         );
-        body.visual_bounds = Some(crate::species_rig::motion::battle_bounds(rig));
+        body.visual_bounds = Some(crate::species_rig::motion::battle_bounds(&rig));
         body.with_source_card_envelope(1.0)
     }
 
@@ -2179,8 +2194,8 @@ mod framing_tests {
         let safe = Vec2::new(0.267, 0.72);
         let pinit = regional_layout_body("PINIT", "pinit", 0.254);
         let guardian = regional_layout_body("KETTLURK", "kettlurk", 2.1336);
-        let pinit_rig = crate::regional_species::tests::fixture("pinit");
-        let guardian_rig = crate::regional_species::tests::fixture("kettlurk");
+        let pinit_rig = regional_layout_rig("PINIT", "pinit", 0.254);
+        let guardian_rig = regional_layout_rig("KETTLURK", "kettlurk", 2.1336);
         let (p_idle, p_boxes) = crate::species_rig::motion::battle_idle_view_boxes(&pinit_rig);
         let (g_idle, g_boxes) = crate::species_rig::motion::battle_idle_view_boxes(&guardian_rig);
         assert!((4..=27).contains(&g_boxes.len()));
@@ -2307,11 +2322,11 @@ mod framing_tests {
         let viewport = Vec2::new(1024., 576.);
         let safe = Vec2::new(0.267, 0.72);
         let guardian = regional_layout_body("KETTLURK", "kettlurk", 2.1336);
-        let g_rig = crate::regional_species::tests::fixture("kettlurk");
+        let g_rig = regional_layout_rig("KETTLURK", "kettlurk", 2.1336);
         let (g_idle, g_boxes) = crate::species_rig::motion::battle_idle_view_boxes(&g_rig);
         for (id, token, meters) in [("MIDGEBIT", "midgebit", 0.1016), ("LOOBIT", "loobit", 0.3048)] {
             let small_body = regional_layout_body(id, token, meters);
-            let rig = crate::regional_species::tests::fixture(token);
+            let rig = regional_layout_rig(id, token, meters);
             let (s_idle, s_boxes) = crate::species_rig::motion::battle_idle_view_boxes(&rig);
             for small in [0, 1] {
                 let large = 1 - small;
@@ -2374,8 +2389,8 @@ mod framing_tests {
             let pair = readable_native_stage_pair(canonical);
             let stage = BattleSceneLayout::for_free_stage_with_ui(pair, viewport, safe);
             let rigs = [
-                crate::regional_species::tests::fixture(token),
-                crate::regional_species::tests::fixture("kettlurk"),
+                regional_layout_rig(id, token, meters),
+                regional_layout_rig("KETTLURK", "kettlurk", 2.1336),
             ];
             let volumes = rigs
                 .each_ref()
@@ -2703,7 +2718,7 @@ mod framing_tests {
 
     #[test]
     fn kettlurk_real_eye_line_faces_opponent_in_both_single_lane_modes() {
-        let rig=crate::regional_species::tests::fixture("kettlurk");
+        let rig=regional_layout_rig("KETTLURK", "kettlurk", 2.1336);
         let eye_center=|part:&crate::species_rig::Anatomy| {
             part.vertices.clone().map(|i|Vec3::from_array(rig.neutral.positions[i]))
                 .sum::<Vec3>() / part.vertices.len() as f32
