@@ -1300,10 +1300,11 @@ mod tests {
 
     #[test]
     fn kettlurk_has_rooted_breaker_sheets_and_thin_articulated_curtains() {
-        // The previous narrow-sheet ratio passed source tests but actual
-        // native 2fc battle rendered a lanky humanoid. The main breaker
-        // must now be a deep, grounded curling volume; only the arm
-        // curtains remain intentionally thin and articulated.
+        // Keep the broad, rooted breaker established after the lanky
+        // native 2fc failure. The a1f84ff7 actual reciprocal capture then
+        // exposed excess midspan mass; a separate baseline-bound contract
+        // below measures the deliberate thinner normal, not arbitrary
+        // retuning of the old thick cross-section ratio.
         let streams:Vec<_>=KETTLURK.parts.iter().filter(|p|p.name=="interwoven current").collect();
         assert_eq!(streams.len(),2);
         let ratio=|p:&Part, ring:usize| {
@@ -1319,16 +1320,9 @@ mod tests {
         assert!(span(streams[0],2)>1.5*span(streams[1],2), "one dominant breaker and a thinner overlapping front sheet");
         assert!(streams.iter().all(|p|p.positions.iter().any(|v|v[1]<1.)));
         for r in [11,17,23,29] {
-            // A continuous broad primary face and a thinner inner
-            // falling sheet, rather than equal depth cylindrical rims.
-            let primary=ratio(streams[0],r);
-            assert!((0.38..0.49).contains(&primary),"broad shallow falling breaker, not a physical tube");
-            let inner=ratio(streams[1],r);
-            // The inner current is compressed along the actual travel axis.
-            // Ratio increases in the narrowed leading sections, so measure
-            // their actual absolute minor diameters as well as their shape.
-            let expected=match r {11=>0.49..0.54,17=>0.33..0.38,23=>0.20..0.24,29=>0.20..0.25,_=>unreachable!()};
-            assert!(expected.contains(&inner));
+            // The absolute thin inner and articulated-arm constraints
+            // still apply; the baseline-bound contract separately proves
+            // that both current faces retained their broad authored axes.
             let thickness=|p:&Part|(0..10).map(|j| {
                 let i=1+20*r+j;
                 Vec3::from_array(p.positions[i]).distance(Vec3::from_array(p.positions[i+10]))
@@ -1338,6 +1332,113 @@ mod tests {
             for arm in KETTLURK.parts.iter().filter(|p|p.name=="upper current arm") {
                 assert!(ratio(arm,r)<0.17);
             }
+        }
+    }
+
+    #[test]
+    fn kettlurk_refined_water_normal_is_thinner_against_immutable_authored_baseline() {
+        // Frozen independent opposing-ring measurements of a1f84ff7
+        // compact runtime JSON, SHA256
+        // 561d773e6e456e613097a9c587900212437eaa580becb1960d1e919f6b012cc9.
+        // Design target: 25–35% less normal depth at exposed midspan,
+        // rooted ends and vertical flow/crest exact. Allow 5 percentage
+        // points around target for the curved physical cross-section;
+        // inner bearing r17 retains extra depth for the actual left arm.
+        let parts=&KETTLURK.parts;
+        assert_eq!(parts.len(),47);
+        let diam=|p:&Part,r:usize|{
+            let d=(0..10).map(|j|{
+                let i=1+20*r+j;
+                Vec3::from_array(p.positions[i]).distance(Vec3::from_array(p.positions[i+10]))
+            });
+            (d.clone().fold(f32::INFINITY,f32::min),d.fold(0.,f32::max))
+        };
+        let primary=[(5,25.875154,51.080505),(9,29.793565,62.517421),
+            (11,30.778426,66.093015),(14,30.866774,63.474312),
+            (17,29.301148,60.892655),(20,28.236305,63.067690),
+            (23,29.711651,72.863450),(26,33.207221,85.963833),
+            (29,34.755995,87.851110),(35,14.409718,35.777668)];
+        let inner=[(5,27.611358,48.657676),(9,27.692558,53.197871),
+            (11,25.098814,49.085210),(14,20.027080,43.164614),
+            (17,16.398900,46.829430),(20,15.302984,59.352335),
+            (23,16.236160,75.145743),(26,18.198145,86.130749),
+            (29,18.667888,83.136280),(35,6.994720,33.943548)];
+        for (i,baseline) in [(0,primary),(3,inner)] {
+            assert_eq!(parts[i].name,"interwoven current");
+            for (r,old_minor,old_major) in baseline {
+                let (minor,major)=diam(&parts[i],r);
+                let ratio=minor/old_minor;
+                assert!((0.95..=1.02).contains(&(major/old_major)),
+                    "sheet breadth lost: part {i} ring {r}");
+                let target=match (i,r) {
+                    (_,5|35)=>0.9999..=1.0001,
+                    (0,17|20)|(3,20)=>0.65..=0.80,
+                    (3,17)=>0.72..=0.90, // measured physical arm bearing
+                    (_,14|23)=>0.70..=0.92,
+                    (_,9|11|26|29)=>0.85..=1.001,
+                    _=>unreachable!(),
+                };
+                assert!(target.contains(&ratio),"normal thickness ratio part {i} ring {r}: {ratio}");
+            }
+        }
+        // The lip compresses in its horizontal normal component; the
+        // major opposing diameter here is horizontal, the minor vertical.
+        assert_eq!(parts[6].name,"raised blade of spiral foam");
+        let (lip_y,lip_x)=diam(&parts[6],17);
+        assert!((lip_y-10.248361).abs()<0.001);
+        assert!((0.65..=0.85).contains(&(lip_x/16.837784)));
+        // Compact FNV-1a float-bit fingerprints of immutable baseline
+        // geometry. These compare exact geometry rather than only extents.
+        let hash=|values:&[f32]|values.iter().flat_map(|v|v.to_bits().to_le_bytes())
+            .fold(14695981039346656037u64,|h,b|(h^u64::from(b)).wrapping_mul(1099511628211));
+        let vertical:Vec<_>=[0,3,6].iter().flat_map(|&i|parts[i].positions.iter().map(|v|v[1])).collect();
+        assert_eq!(hash(&vertical),0x277a8052d2c9d57c,"all rolling sheet/crest Y coordinates unchanged");
+        let mut roots=Vec::new();
+        for i in [0,3] {
+            let p=&parts[i].positions;
+            for r in [0usize,101,701,p.len()-1] {
+                let n=if r==0||r==p.len()-1 {1}else{20};
+                for v in &p[r..r+n] {roots.extend_from_slice(v);}
+            }
+        }
+        assert_eq!(hash(&roots),0x2707083a8a4cb55c,"exact rooted ends and bearing rings");
+        let support:Vec<_>=parts.iter().flat_map(|p|p.positions.iter()).filter(|v|v[1]<1.)
+            .flat_map(|v|v.iter().copied()).collect();
+        assert_eq!(hash(&support),0x928bf3128b702482,"no ground-support vertex moves");
+        let mut crown_roots=Vec::new();
+        for (i,n) in [(16,18),(17,16),(28,18),(29,16)] {
+            for v in &parts[i].positions[..1+5*n] {crown_roots.extend_from_slice(v);}
+        }
+        assert_eq!(hash(&crown_roots),0xf9033acf1f4ffc9a,"horn/fork attachment geometry exact");
+        let lateral=Vec3::new(0.524,0.,0.852).normalize();
+        for (i,old,sign,dist) in [
+            (16,Vec3::new(6.47671,129.29375,-41.74855),-1.,5.),
+            (17,Vec3::new(-25.26456,121.16666,-37.25264),-1.,4.),
+            (28,Vec3::new(42.95379,130.99576,14.96590),1.,5.),
+            (29,Vec3::new(23.15883,119.48889,44.26196),1.,4.)] {
+            let tip=Vec3::from_array(*parts[i].positions.last().unwrap());
+            let delta=tip-old;
+            assert!(delta.y.abs()<0.001);
+            assert!((delta.dot(lateral)*sign-dist).abs()<0.01);
+            assert!((delta-lateral*delta.dot(lateral)).length()<0.01,
+                "spread the distal crown, not its height or forward rake");
+        }
+        // Optical anchors stay put; more blade-like luminous geometry,
+        // existing dark socket and independent visibility gates remain.
+        let f=Vec3::new(-0.852108,0.,0.52336595);
+        for (i,expect) in [(11,Vec3::new(-24.768461,91.874699,-1.803768)),
+                           (14,Vec3::new(-7.042006,91.872142,27.057213))] {
+            let p=&parts[i]; assert_eq!(p.name,"tiny pointed spectral gaze");
+            let center=p.positions.iter().map(|&v|Vec3::from_array(v)).sum::<Vec3>()/p.positions.len() as f32;
+            assert!(center.abs_diff_eq(expect,0.001));
+            let span=|axis:Vec3|{
+                let (lo,hi)=p.positions.iter().map(|&v|Vec3::from_array(v).dot(axis))
+                    .fold((f32::INFINITY,f32::NEG_INFINITY),|(lo,hi),v|(lo.min(v),hi.max(v)));
+                hi-lo
+            };
+            assert!((1.15..=1.35).contains(&(span(f)/11.34)));
+            assert!((0.75..=0.95).contains(&(span(Vec3::Y)/6.23)));
+            assert!(span(f)/span(Vec3::Y)>2.3);
         }
     }
 
@@ -1477,9 +1578,14 @@ mod tests {
             let a=1+20*ring+j;
             Vec3::from_array(primary.positions[a]).distance(Vec3::from_array(primary.positions[a+10]))
         }).sum::<f32>()/10.;
-        assert!((44. ..50.).contains(&diameter(17)) && diameter(29)>1.4*diameter(17),
+        // Immutable a1f84ff7 midspan mean 46.748260; the broad major
+        // axis remains fixed while the normal is intentionally slimmer.
+        assert!((0.90..=0.97).contains(&(diameter(17)/46.748260)) && diameter(29)>1.4*diameter(17),
             "an open travelling trough narrows markedly above its flared wash, not a swollen body");
-        assert!(diameter(35)<29. && diameter(35)<0.63*diameter(17),
+        // Keep the actual untouched low wash, not its former ratio to
+        // a deliberately reduced middle. Old r35 was 27.837923.
+        assert!(diameter(35)<29. && (diameter(35)-27.837923).abs()<0.001
+            && diameter(35)<0.63*46.748260,
             "the original low sheet tapers to the same grounded wash envelope");
         // Real source ring centers descend monotonically. Its high
         // wave lip leans forward by at least 40 units relative to the
