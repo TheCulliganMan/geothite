@@ -18,8 +18,8 @@ use super::{CrystalRuntime, GameViewport, RuntimeAssetMountCache, RuntimeAudioCa
 #[path = "installed_audio.rs"]
 mod installed_audio;
 
-const FORMAT: &[u8; 8] = b"GEO3D006";
-const ENGINE: &str = concat!("geothite/", env!("CARGO_PKG_VERSION"), "/native-6");
+const FORMAT: &[u8; 8] = b"GEO3D007";
+const ENGINE: &str = concat!("geothite/", env!("CARGO_PKG_VERSION"), "/native-7");
 const ALIGN: u64 = 256;
 const MAX_INDEX: u64 = 32 << 20;
 const ENTRY: usize = 48;
@@ -111,7 +111,7 @@ impl Compiler {
         self.write(name.into(), &bytes)
     }
 
-    fn definitions(&mut self, name: &str, mut entries: Definitions) -> Result<()> {
+    fn split_map<T: Serialize>(&mut self, name: &str, mut entries: BTreeMap<String, T>) -> Result<()> {
         let tail = entries.keys().nth(entries.len() / 2).cloned()
             .map(|key| entries.split_off(&key))
             .unwrap_or_default();
@@ -213,7 +213,7 @@ pub fn compile_native(
             writer.write(format!("indices/{key}"), &take_indices(&mut map)?)?;
             writer.encode(&format!("map/{key}"), &map)?;
         }
-        writer.definitions("scripts", std::mem::take(&mut data.map_scripts))?;
+        writer.split_map("scripts", std::mem::take(&mut data.map_scripts))?;
         if let Some(bank) = data.global_scripts.as_mut() {
             let indices = encode_indices((
                 std::mem::take(&mut bank.script_text_bodies),
@@ -223,14 +223,21 @@ pub fn compile_native(
                 std::mem::take(&mut bank.script_object_commands),
             ))?;
             writer.write("global-indices".into(), &indices)?;
-            writer.definitions("definitions", std::mem::take(&mut bank.definitions))?;
+            writer.split_map("definitions", std::mem::take(&mut bank.definitions))?;
             writer.write("global-code".into(), &std::mem::take(&mut bank.scripts).native_bytes()?)?;
         }
         writer.encode("global", &data.global_scripts.take())?;
         writer.encode("animation", &std::mem::take(&mut data.battle_animations))?;
-        writer.encode("characters", &std::mem::take(&mut data.npcs))?;
-        writer.encode("tilesets", &std::mem::take(&mut data.tilesets))?;
-        writer.encode("story", &std::mem::take(&mut data.story_events))?;
+        writer.split_map("characters", std::mem::take(&mut data.npcs))?;
+        writer.split_map("tilesets", std::mem::take(&mut data.tilesets))?;
+        let mut story = std::mem::take(&mut data.story_events);
+        let rest = story.split_off(story.len() / 2);
+        writer.encode("story", &story)?;
+        writer.encode("story/tail", &rest)?;
+        let phases: Vec<_> = data.runtime_title_screen.program.subprograms.iter_mut()
+            .map(|program| std::mem::take(&mut program.phases))
+            .collect();
+        writer.encode("title-phases", &phases)?;
         writer.encode("trainer", &(std::mem::take(&mut data.trainers),))?;
         writer.encode("species", &(std::mem::take(&mut data.pokemon), std::mem::take(&mut data.pokemon_frontpic_anim), std::mem::take(&mut data.pokedex_entries), std::mem::take(&mut data.learnsets), std::mem::take(&mut data.level_up_moves),))?;
         writer.encode("world", &(std::mem::take(&mut data.map_attributes), std::mem::take(&mut data.map_blocks), std::mem::take(&mut data.runtime_map_metadata), std::mem::take(&mut data.wild_encounters), std::mem::take(&mut data.field_encounters),))?;
@@ -420,6 +427,10 @@ impl Installation {
         let cursor = std::sync::atomic::AtomicUsize::new(0);
         let (data, audio, map_catalog) = std::thread::scope(|scope| -> Result<_> {
             let store = &self;
+            let phases = scope.spawn(|| self.decode::<Vec<Vec<crystal_assets::RuntimePresentationPhase>>>("title-phases"));
+            let character_tail = scope.spawn(|| self.decode::<Definitions>("characters/tail"));
+            let tile_tail = scope.spawn(|| self.decode("tilesets/tail"));
+            let story_tail = scope.spawn(|| self.decode("story/tail"));
             let music: Vec<_> = (0..MUSIC_SECTIONS).map(|index| {
                 scope.spawn(move || store.decode::<BTreeMap<String, crystal_audio::AudioProgram>>(
                     &format!("music/{index}"),
@@ -504,7 +515,7 @@ impl Installation {
             let events = scope.spawn(|| self.decode("events"));
             let workers = std::thread::available_parallelism()
                 .map_or(1, usize::from)
-                .min(12);
+                .min(10);
             let jobs: Vec<_> = (0..workers).map(|_| {
                 scope.spawn(|| -> Result<_> {
                     let mut loaded = Vec::new();
@@ -556,10 +567,19 @@ impl Installation {
                 bank.definitions = finish(head)?;
                 bank.definitions.append(&mut finish(tail)?);
             }
+            let programs = &mut data.runtime_title_screen.program.subprograms;
+            let phases = finish(phases)?;
+            ensure!(programs.len() == phases.len(), "invalid title phase count");
+            for (program, phases) in programs.iter_mut().zip(phases) {
+                program.phases = phases;
+            }
             data.npcs = finish(characters)?;
+            data.npcs.append(&mut finish(character_tail)?);
             data.battle_animations = finish(animations)?;
             data.tilesets = finish(tilesets)?;
+            data.tilesets.append(&mut finish(tile_tail)?);
             data.story_events = finish(story)?;
+            data.story_events.append(&mut finish(story_tail)?);
             data.map_scripts = finish(scripts)?;
             data.map_scripts.append(&mut finish(script_tail)?);
             mark("catalog merge");

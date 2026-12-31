@@ -58,7 +58,7 @@ ring = { version = "0.17.14", optional = true }
 ureq = { version = "2.12", optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-mimalloc = { version = "0.1", default-features = false }
+mimalloc = { version = "0.1", default-features = false, features = ["win_direct_tls"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.5.2", optional = true }
