@@ -384,17 +384,20 @@ impl Installation {
         self.sections.keys().filter_map(|k| k.strip_prefix("file/"))
     }
 
-    fn decode<T: DeserializeOwned>(&self, key: &str) -> Result<T> {
+    fn required(&self, key: &str) -> Result<&[u8]> {
         let entry = self
             .sections
             .get(key)
             .with_context(|| format!("missing section {key}"))?;
-        serde_json::from_slice(self.bytes(entry)?).with_context(|| format!("decode section {key}"))
+        Ok(self.bytes(entry)?)
+    }
+
+    fn decode<T: DeserializeOwned>(&self, key: &str) -> Result<T> {
+        serde_json::from_slice(self.required(key)?).with_context(|| format!("decode section {key}"))
     }
 
     fn code(&self, name: &str) -> Result<crystal_assets::MapScripts> {
-        let entry = self.sections.get(name).with_context(|| format!("missing {name}"))?;
-        crystal_assets::MapScripts::from_native_bytes(self.bytes(entry)?)
+        crystal_assets::MapScripts::from_native_bytes(self.required(name)?)
     }
 
     pub(super) fn runtime(self) -> Result<CrystalRuntime> {
@@ -415,7 +418,7 @@ impl Installation {
         // from extending the tail of an otherwise completed worker.
         keys.sort_unstable_by_key(|(_, size)| std::cmp::Reverse(*size));
         let cursor = std::sync::atomic::AtomicUsize::new(0);
-        let (data, audio) = std::thread::scope(|scope| -> Result<_> {
+        let (data, audio, map_catalog) = std::thread::scope(|scope| -> Result<_> {
             let store = &self;
             let music: Vec<_> = (0..MUSIC_SECTIONS).map(|index| {
                 scope.spawn(move || store.decode::<BTreeMap<String, crystal_audio::AudioProgram>>(
@@ -447,7 +450,7 @@ impl Installation {
             let global = scope.spawn(|| -> Result<_> {
                 let mut bank = self.decode::<Option<crystal_assets::GlobalScriptModule>>("global")?;
                 if let Some(bank) = &mut bank {
-                    let bytes = self.get("global-indices")?.context("missing global indices")?;
+                    let bytes = self.required("global-indices")?;
                     let (indices, used) = bincode::decode_from_slice(bytes, bincode::config::standard())?;
                     ensure!(used == bytes.len(), "trailing global index data");
                     (
@@ -482,16 +485,16 @@ impl Installation {
                         let Some(&(key, _)) = keys.get(i) else { break };
                         let name = &key[4..];
                         let mut map: crystal_assets::MapModule = self.decode(key)?;
-                        let indices = self.get(&format!("indices/{name}"))?
-                            .context("missing map indices")?;
+                        let indices = self.required(&format!("indices/{name}"))?;
                         restore_indices(&mut map, indices)?;
                         map.scripts = self.code(&format!("code/{name}"))?;
-                        loaded.push((name.to_owned(), map));
+                        let snapshot = super::RuntimeMapCatalogSnapshot::from_module(name, &map, None);
+                        loaded.push((name.to_owned(), (map, snapshot)));
                     }
                     Ok(loaded)
                 })
             }).collect();
-            let mut maps = BTreeMap::<String, crystal_assets::MapModule>::new();
+            let mut maps = BTreeMap::new();
             for job in jobs {
                 maps.extend(
                     job.join()
@@ -508,7 +511,16 @@ impl Installation {
             (data.map_attributes, data.map_blocks, data.runtime_map_metadata, data.wild_encounters, data.field_encounters,) = finish(world)?;
             (data.runtime_title_screen, data.battle_anim_bundle, data.sprite_anim_bundle,) = finish(titles)?;
             (data.story_event_script_constants, data.asm_text, data.phone_scripts,) = finish(events)?;
-            data.maps = maps;
+            // Join by map name in catalog order. The workers already
+            // copied the object, event and block payloads.
+            let mut map_catalog = Vec::with_capacity(maps.len());
+            data.maps = maps.into_iter().map(|(name, (map, mut snapshot))| {
+                snapshot.metadata = map.attributes.map_constant.as_deref()
+                    .and_then(|key| data.runtime_map_metadata.get(key))
+                    .map(super::RuntimeMapMetadataSnapshot::from_metadata);
+                map_catalog.push(Arc::new(snapshot));
+                (name, map)
+            }).collect();
             data.global_scripts = finish(global)?;
             if let Some(bank) = &mut data.global_scripts {
                 let (head, tail) = definitions.context("missing global definitions")?;
@@ -525,10 +537,9 @@ impl Installation {
             let (audio, assets) = finish(audio)?;
             data.audio = assets;
             mark("join");
-            Ok((data, audio))
+            Ok((data, audio, map_catalog))
         })?;
         drop(keys);
-        let map_catalog = CrystalRuntime::base_map_catalog_snapshot(&data);
         mark("snapshots");
         Ok(CrystalRuntime {
             modpack,
