@@ -556,7 +556,7 @@ per queue visit. GPU transfer time and display latency need separate probes.
 
 #### Instrumented Windows baseline at d9acc2ac4
 
-One fresh and one repeat run on the RX 7900 XTX, High, Vulkan, 2560×1600.
+One fresh and one repeat run on the RX 7900 XTX, High, Vulkan, 2560x1600.
 Both completed six crossings without held scenes. The fresh readback was
 unusually late and showed detail. The repeat readback showed the temporary
 surface. The repeat had **one fallback**, a regression from the prior series.
@@ -719,6 +719,27 @@ a worst crossing of 32.07 ms and eight fallbacks. The reversal fixture
 returned to Duluth (64, 8) with 7.06 / 12.76 / 22.59 ms, a worst crossing
 of 32.09 ms and zero fallbacks. It reused 369 draws and queued 301 new ones.
 
+#### Earlier direction acquisition and parallel relief
+
+The compact predictor now responds after one committed step and reacquires
+a turn after two. Independent mountain corner rows share the conversion
+pool, with ordered assembly before smoothing. On the repeat route the
+fallback count fell from three to one, but p95 and staged bytes regressed.
+
+| Measurement | Baseline | Previous | Repeat | Target |
+|---|---:|---:|---:|---:|
+| Trace to terrain state (ms) | 3478 | 2071 | 2039 | <500 from launch |
+| Pack + runtime (ms) | 992 | 259 | 259 | <25 |
+| Median / p95 / p99 (ms) | 10.70 / 17.24 / 22.82 | 10.59 / 18.04 / 26.36 | 11.50 / 19.85 / 29.05 | <5 / 8.33 / 12 |
+| Worst crossing (ms) | 40.52 | 38.14 | 36.01 | <16.67 |
+| Staged GB / peak mesh MB | 3.121 / 621 | 2.987 / 621 | 3.158 / 621 | |
+| Peak working set (GB) | unavailable | 2.42 | 2.32 | |
+| Returns to temporary terrain | 1 | 3 | 1 | 0 |
+
+The fresh launch spent 8619 ms before tracing. Its p95 was 19.56 ms with
+one fallback. The repeat controller changed tiles at 1565 ms and the
+post-warmup GPU capture arrived at 12051 ms. Neither measures scanout.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.
@@ -741,8 +762,8 @@ reuses its snapped origin until the camera moves 8 source tiles. The
 renderer may retain another 20 tiles of compatible geometry. During travel
 the stream worker starts with a 16-cell lead. It samples travel over 200 ms
 intervals and smooths observed preparation latency. At each new direction
-sample the product of speed and latency plus a four-cell reserve sets the
-lead, clamped to 12 through 20 cells within the coverage margin. The stream tracks movement over six steps to avoid
+sample the product of speed and latency plus a six-cell reserve sets the
+lead, clamped to 16 through 20 cells within the coverage margin. The stream tracks movement over four steps to avoid
 retargeting for a single sidestep. Prepared destination tiles can supply
 static art when the ordered map placements, blocks, art keys, time and
 seasonal overrides still match. Only the 3D atlas is

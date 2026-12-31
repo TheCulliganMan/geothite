@@ -121,9 +121,15 @@ impl WorldStreamStatus {
             let anchor = self.travel_anchor.get_or_insert(global);
             let travel = global - *anchor;
             // Establish initial direction quickly, then follow displacement
-            // over six steps. A short detour around an actor should not send
+            // over four steps. A short detour around an actor should not send
             // the worker a whole window sideways.
-            let threshold = if self.lead == Vec2::ZERO { 4. } else { 12. };
+            let threshold = if self.lead == Vec2::ZERO {
+                2.
+            } else if travel.dot(self.lead) <= 0. {
+                4.
+            } else {
+                8.
+            };
             if travel.abs().max_element() > 64. {
                 self.lead = Vec2::ZERO;
                 *anchor = global;
@@ -135,7 +141,7 @@ impl WorldStreamStatus {
                 // jitter must not keep cancelling an in-flight preparation.
                 self.lookahead = self.preparation_seconds.filter(|_| self.speed > 0.)
                     .map_or(WINDOW_STRIDE, |latency| {
-                        (self.speed * latency + 4.).clamp(12., 20.)
+                        (self.speed * latency + 6.).clamp(16., 20.)
                     });
                 *anchor = global;
             }
@@ -155,12 +161,9 @@ impl WorldStreamStatus {
             self.initial_anchor = Some(global);
         }
         if self.initial_anchor.is_some_and(|anchor| {
-            // Four 8px source cells are two game steps, well inside the
-            // host 16-cell scroll reserve and the terrain overlap guard.
-            // Do not synchronously assemble a speculative outdoor atlas
-            // on the very first subpixel of a one-step movement. Release
-            // immediately if the player begins near the guard instead.
-            (global - anchor).abs().max_element() < 4.
+            // Compact coverage needs the next strip after one committed
+            // step. A stationary turn cannot trigger speculative work.
+            (global - anchor).abs().max_element() < if compact { 2. } else { 4. }
                 && offset.abs().max_element() < WINDOW_STRIDE * 0.5
         }) {
             self.target = None;

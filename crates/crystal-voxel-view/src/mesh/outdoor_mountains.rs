@@ -808,7 +808,7 @@ struct MineralColumn {
 }
 
 fn column_key(
-    columns: &std::collections::HashMap<[i64; 2], MineralColumn>,
+    columns: &bevy::platform::collections::HashMap<[i64; 2], MineralColumn>,
     point: Vec2,
 ) -> [i64; 2] {
     let key = point.to_array().map(|v| (v * 600.).round() as i64);
@@ -845,8 +845,8 @@ fn mineral_columns(
     origin: [i32; 2],
     datum: Option<&crystal_render_api::VisualTerraceDatum>,
     regions: &[crystal_render_api::VisualSourceRegion],
-) -> std::collections::HashMap<[i64; 2], MineralColumn> {
-    let mut columns = std::collections::HashMap::<[i64; 2], MineralColumn>::new();
+) -> bevy::platform::collections::HashMap<[i64; 2], MineralColumn> {
+    let mut columns = bevy::platform::collections::HashMap::<[i64; 2], MineralColumn>::default();
     let ranges = mesh.mineral_cap_ranges.as_deref().unwrap_or(&[]);
     let portal = |i: usize| {
         mesh.mountain_portals
@@ -1015,7 +1015,7 @@ fn face_fit_tops(
     g: &GridGeometry,
     origin: [i32; 2],
     regions: &[crystal_render_api::VisualSourceRegion],
-    columns: &std::collections::HashMap<[i64; 2], MineralColumn>,
+    columns: &bevy::platform::collections::HashMap<[i64; 2], MineralColumn>,
 ) -> Vec<f32> {
     let mut owners = vec![u32::MAX; mesh.solid.positions.len()];
     for tri in mesh.solid.indices.chunks_exact(3) {
@@ -1057,7 +1057,7 @@ fn face_fit_tops(
             }
         }
     }
-    let mut maxima = std::collections::HashMap::<([i64; 2], u32), f32>::new();
+    let mut maxima = bevy::platform::collections::HashMap::<([i64; 2], u32), f32>::default();
     for (i, &owner) in owners.iter().enumerate().filter(|(_, o)| **o != u32::MAX) {
         let point = source_point(
             mesh.solid.positions[i],
@@ -1128,8 +1128,10 @@ impl Relief {
         let mut distances = vec![0.; peaks.len()];
         let source = |i: usize| (&cells[i].source, shapes[i]);
         let footing = |i: usize| heights.and_then(|h| h.get(i).copied());
-        for z in 0..=g.height {
-            for x in 0..=g.width {
+        // Every corner reads the same complete source neighborhood. Keep
+        // row order when joining so cap smoothing sees identical inputs.
+        let row = |z: usize| {
+            (0..=g.width).map(|x| {
                 let section = cross_section(x as i32, z as i32, g, |i| rock[i]);
                 let distance = section.distance;
                 // Intersecting mineral beds give the original broad slopes
@@ -1140,28 +1142,21 @@ impl Relief {
                 let wz = z as f32 + origin[1] as f32;
                 let bed = super::cave_cliff::slab(wx * 0.105 + 17., wz * 0.105 - 31.);
                 let ridge = 2.5 + bed.abs() * 3.;
-                #[cfg(test)]
-                {
-                    distances[z * (g.width + 1) + x] = distance;
-                }
                 let hill = distance.min(ridge) * RELIEF_SLOPE * g.tile_height;
                 let roof = portal_roofs
                     .iter()
                     .map(|p| p.roof_rise(Vec2::new(x as f32, z as f32), g.tile_height))
                     .fold(0., f32::max);
-                peaks[z * (g.width + 1) + x] = hill + roof;
+                let peak = hill + roof;
                 let point = Vec2::new(x as f32, z as f32);
                 // Only blocked interior samples have neighbors on both axes.
                 // Keep portal seats, walkable lips and water boundaries fixed.
-                if distance > 0.
+                let round = distance > 0.
                     && x > 0 && x < g.width && z > 0 && z < g.height
                     && roof == 0.
                     && super::mountain_flanks::regional_ridge(point, origin, regions)
-                    && !touches_footing(point, origin, datum)
-                {
-                    rounded.push(z * (g.width + 1) + x);
-                }
-                geometry_peaks[z * (g.width + 1) + x] = geometry_corner(
+                    && !touches_footing(point, origin, datum);
+                let geometry = geometry_corner(
                     Vec2::new(x as f32, z as f32),
                     section,
                     g,
@@ -1172,6 +1167,48 @@ impl Relief {
                     &source,
                     &footing,
                 );
+                (peak, geometry, round, distance)
+            }).collect::<Vec<_>>()
+        };
+        let mut store = |z: usize, values: Vec<(f32, f32, bool, f32)>| {
+            for (x, (peak, geometry, round, _distance)) in values.into_iter().enumerate() {
+                let index = z * (g.width + 1) + x;
+                peaks[index] = peak;
+                geometry_peaks[index] = geometry;
+                if round {
+                    rounded.push(index);
+                }
+                #[cfg(test)]
+                {
+                    distances[index] = _distance;
+                }
+            }
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let parallel = if g.width >= 64 && g.height >= 64
+            && let Some(background) = bevy::tasks::AsyncComputeTaskPool::try_get()
+            && background.thread_num() >= 4
+        {
+            let pool = crate::terrain_batches::conversion_pool((background.thread_num() / 2).clamp(1, 4));
+            let row = &row;
+            let mut rows = pool.scope(|scope| {
+                for z in 0..=g.height {
+                    scope.spawn(async move { (z, row(z)) });
+                }
+            });
+            rows.sort_unstable_by_key(|(z, _)| *z);
+            for (z, values) in rows {
+                store(z, values);
+            }
+            true
+        } else {
+            false
+        };
+        #[cfg(target_arch = "wasm32")]
+        let parallel = false;
+        if !parallel {
+            for z in 0..=g.height {
+                store(z, row(z));
             }
         }
         Self {
