@@ -544,12 +544,18 @@ movement on the destination from a retained view of the previous map.
 Keep the time to full detail separate from time to the first playable view.
 
 The native Minnesota outdoor window spans 80 x 80 source tiles. The host
-reuses its snapped origin until the camera moves 12 source tiles. The
-renderer may retain another 15 tiles of compatible geometry. During travel
-the stream worker targets 24 source tiles ahead. Only the 3D atlas is
+reuses its snapped origin until the camera moves 8 source tiles. The
+renderer may retain another 20 tiles of compatible geometry. During travel
+the stream worker targets 16 source tiles ahead. The stream tracks movement over six steps to avoid
+retargeting for a single sidestep. Prepared destination tiles can supply
+static art when the ordered map placements, blocks, art keys, time and
+seasonal overrides still match. Only the 3D atlas is
 rebuilt on ordinary outdoor movement. Returning to classic forces the LCD
 to refresh. At shallow angles the distant terrain ends sooner than with
-the previous 152 x 152 window.
+the previous 152 x 152 window. Adaptive mode reduces distant ground
+samples and decorative turf. Encounter grass keeps the same roots, tips
+and height, with fewer faces on distant leaves. Set
+`CRYSTAL_SCENERY_FULL_DETAIL=1` to disable these mesh reductions.
 
 The following two isolated cases exercise initial load and a connected crossing
 using the production asynchronous pipeline policy. Run from the checkout in
@@ -590,7 +596,7 @@ and suppresses wild battles. It accepts no player save.
 
 ```powershell
 $env:CRYSTAL_MEASURE_PROGRESSIVE = '1'
-$env:CRYSTAL_LOADING_TRACE_PREFIX = 'startup.,movement.,pack.,region.,world.,frame.main,frame.visual_source_scan,frame.sync_3d,presentation.frame,render.frame,render.pipeline_inventory'
+$env:CRYSTAL_LOADING_TRACE_PREFIX = 'startup.,movement.,pack.,region.,world.,frame.main,frame.controller,frame.field_setup,frame.project_field,frame.visual_source_scan,frame.compose_field,frame.sync_3d,presentation.frame,render.frame,render.pipeline_inventory'
 $env:CRYSTAL_LOADING_TRACE = "$PWD/target/north-shore.json"
 & $client $pack --map MnDuluth --x 64 --y 8 --orbit 0 --hour 12 --date 2026-07-15 --size 2560x1600 --measure target/north-shore --seconds 6 --walk north-shore
 ```
@@ -622,17 +628,23 @@ events. These are local observations, not timing guarantees.
 
 | Metric | Fresh executable | Repeat |
 | --- | ---: | ---: |
-| Process launch to first surface PNG | 11.705 s | 2.779 s |
-| Trace start to first GPU readback | 2.677 s | 2.654 s |
-| Trace start to first detailed terrain state | 5.716 s | 5.677 s |
-| Movement median / p95 / p99 (ms) | 4.45 / 12.75 / 22.56 | 4.50 / 12.78 / 22.94 |
-| Six crossings in order (ms) | 28.0 / 34.9 / 34.0 / 36.0 / 57.8 / 60.8 | 36.7 / 36.7 / 36.8 / 40.5 / 54.1 / 56.0 |
-| Movement samples outside progressive mode | 744 / 7050 | 727 / 6997 |
+| Process launch to first surface PNG | 11.885 s | 2.801 s |
+| Trace start to first GPU readback | 2.664 s | 2.664 s |
+| Trace start to first detailed terrain state | 4.351 s | 4.399 s |
+| Movement median / p95 / p99 (ms) | 6.75 / 14.21 / 22.87 | 6.65 / 16.39 / 23.89 |
+| Six crossings in order (ms) | 18.2 / 33.0 / 25.1 / 44.8 / 26.0 / 51.3 | 17.8 / 36.1 / 26.9 / 42.4 / 37.3 / 56.8 |
+| Movement samples outside progressive mode | 2653 / 5524 | 2467 / 5360 |
 
-The initial GPU draw is still expensive. The largest CSV sample was 707 ms
-during startup. The worst presentation interval after first readback was
-61 ms. The progressive field can show its distant edge and remains visible
-for most of the route. The median alone overstates how smooth the game feels.
+The largest CSV sample was 697 ms during startup. The worst presentation
+interval after first readback was 57 ms. The controller accounted for
+34 ms at the Grand Marais crossing on the repeat run. Pack verification
+took 1.20 seconds. Neither launch nor crossings meet the latency targets.
+
+Summing the intervals between consecutive movement samples by the earlier
+sample's state gives 27.5 seconds outside progressive mode on each walk.
+The temporary surface still appears for 13.4 to 13.7 seconds and can show
+its far edge. Frame counts understate time in detailed terrain because
+those frames take longer to render.
 Unset `CRYSTAL_MEASURE_PROGRESSIVE` for ordinary post-warmup timing.
 
 Measure launch through creation of `validated-warmup.png` separately from

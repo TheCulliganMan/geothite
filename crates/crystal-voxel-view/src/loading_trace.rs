@@ -212,7 +212,8 @@ impl Drop for Span {
         }
     }
 }
-pub(crate) fn phase(current: &mut Option<Span>, name: &'static str) {
+/// Close the previous timing span and start a named phase on this thread.
+pub fn phase(current: &mut Option<Span>, name: &'static str) {
     current.take();
     *current = span(name, || json!({}));
 }

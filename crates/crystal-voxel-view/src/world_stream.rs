@@ -103,17 +103,17 @@ impl WorldStreamStatus {
         if compact {
             let anchor = self.travel_anchor.get_or_insert(global);
             let travel = global - *anchor;
-            // Avoid changing speculative targets for every fractional step.
-            // Lead the camera by roughly a second and a half at walking speed.
+            // Establish initial direction quickly, then follow displacement
+            // over six steps. A short detour around an actor should not send
+            // the worker a whole window sideways.
+            let threshold = if self.lead == Vec2::ZERO { 4. } else { 12. };
             if travel.abs().max_element() > 64. {
                 self.lead = Vec2::ZERO;
                 *anchor = global;
-            } else if travel.abs().max_element() >= 4. {
-                self.lead = if travel.x.abs() > travel.y.abs() {
-                    Vec2::X * travel.x.signum()
-                } else {
-                    Vec2::Y * travel.y.signum()
-                };
+            } else if travel.abs().max_element() >= threshold
+                || travel.dot(self.lead) < -4.
+            {
+                self.lead = (travel / travel.abs().max_element()).round();
                 *anchor = global;
             }
         } else {
@@ -146,7 +146,7 @@ impl WorldStreamStatus {
         self.initial_anchor = None;
         let center =
             (global / WINDOW_STRIDE).floor() * WINDOW_STRIDE + Vec2::splat(WINDOW_STRIDE * 0.5);
-        let center = center + self.lead * (WINDOW_STRIDE * 1.5);
+        let center = center + self.lead * WINDOW_STRIDE;
         self.target = Some(WorldStreamTarget {
             map_id: Arc::clone(&frame.map_id),
             tile: ((center - self.origin.as_vec2()) * 0.5).round().as_ivec2(),

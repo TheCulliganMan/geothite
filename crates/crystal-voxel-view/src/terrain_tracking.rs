@@ -10,6 +10,13 @@ use crystal_render_api::VisualWorldFrame;
 pub(super) fn retention_allowance(frame: &VisualWorldFrame) -> IVec2 {
     let visible = (frame.viewport_size / frame.tile_size).ceil().as_ivec2();
     let allowance = ((frame.grid_size.as_ivec2() - visible) / 4).max(IVec2::ZERO);
+    if crate::world_stream::compact_field(frame) {
+        // The host rebases every eight cells and snaps in fours. Transfer
+        // four cells of that reserve here so a ready 16-cell window still
+        // covers the player after an off-axis step.
+        let margin = (frame.grid_size.as_ivec2() - visible) / 2 - IVec2::splat(8);
+        return IVec2::splat(20).min(margin.max(IVec2::ZERO));
+    }
     if frame.grid_size.min_element() >= 152 {
         // The host retains its source atlas through another 16 cells of LCD
         // scrolling. Together these reserves leave the distant view resident.

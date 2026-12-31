@@ -252,7 +252,9 @@ pub(super) fn publish(
     {
         *yielded_map = Some(Arc::clone(&current.map_id));
         if status.as_ref().is_some_and(|view| {
-            (view.progressive || !view.terrain_pending) && view.terrain_map.as_deref() != Some(current.map_id.as_ref())
+            (view.progressive || !view.terrain_pending
+                || (view.active && current.grid_size == UVec2::splat(80)
+                    && current.map_id.starts_with("Mn"))) && view.terrain_map.as_deref() != Some(current.map_id.as_ref())
         }) {
             return;
         }
@@ -462,6 +464,39 @@ pub(super) fn source_frame(
     compose_source_frame(snapshot, runtime, map, arrival, period, cache, images, None)
 }
 
+// Key the actual drawing inputs, including the effective water phase for
+// each owner. Crossing a seam can change which owner has a seasonal override.
+pub(super) fn drawing_key(
+    sources: &[ResolvedRenderSource<'_>],
+    snapshot: &RuntimeShellSnapshot,
+    ground: outdoor_weather_policy::Ground,
+) -> u64 {
+    use crystal_core::northstar::winter_water::Phase;
+
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    ground.hash(&mut hash);
+    snapshot.progression.active_engine_flags.contains("ENGINE_FOREST_IS_RESTLESS")
+        .hash(&mut hash);
+    for source in sources {
+        source.map.map_name.hash(&mut hash);
+        source.art_key.hash(&mut hash);
+        source.map.blocks.hash(&mut hash);
+        source.map.attributes.border_block.hash(&mut hash);
+        (source.origin_x, source.origin_y, source.width, source.height).hash(&mut hash);
+        let phase = if source.map.map_name == snapshot.overworld.map_name
+            && snapshot.seasonal_water != Phase::Native
+        {
+            snapshot.seasonal_water
+        } else if ground == outdoor_weather_policy::Ground::Snow {
+            Phase::Frozen
+        } else {
+            Phase::Open
+        };
+        phase.hash(&mut hash);
+    }
+    hash.finish()
+}
+
 fn compose_source_frame(
     snapshot: &RuntimeShellSnapshot,
     runtime: &BevyRuntimeShell,
@@ -667,6 +702,11 @@ fn compose_source_frame(
         actors: Vec::new(),
     };
     frame.anchor_to_map();
+    if cfg!(not(target_arch = "wasm32")) && map.map_name != snapshot.overworld.map_name
+        && frame.grid_size == UVec2::splat(80)
+    {
+        cache.arrival_art = Some((frame.map_texture.id(), drawing_key(&sources, snapshot, ground)));
+    }
     Ok(frame)
 }
 
