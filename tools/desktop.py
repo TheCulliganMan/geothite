@@ -495,6 +495,8 @@ def main(argv=None):
         parser.error(f"Missing local content pack {pack}. Run just desktop-content first.")
     identity = os.environ.get("GEOTHITE_SIGN_IDENTITY", "-")
     notary_profile = os.environ.get("GEOTHITE_NOTARY_PROFILE") if args.notarize else None
+    if host == "macos" and platform.machine() != "arm64":
+        parser.error("Mac builds require Apple Silicon and native arm64 Python.")
     if args.notarize and (host != "macos" or not notary_profile or identity == "-"):
         parser.error("Set GEOTHITE_SIGN_IDENTITY and GEOTHITE_NOTARY_PROFILE on macOS before notarizing.")
     target = args.target_dir.resolve()

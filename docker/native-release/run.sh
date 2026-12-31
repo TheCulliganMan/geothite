@@ -15,7 +15,7 @@ case "$1" in
     linux|macos)
         targets=(--target x86_64-unknown-linux-gnu)
         if [[ $1 == macos ]]; then
-            targets=(--target aarch64-apple-darwin --target x86_64-apple-darwin)
+            targets=(--target aarch64-apple-darwin)
         fi
         # Only the locked registry fetch is online. The VM has no network device.
         (cd source && cargo fetch --locked "${targets[@]}")

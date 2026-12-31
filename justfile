@@ -34,7 +34,7 @@ web-repack artifact component="renderer":
 release-setup:
     {{python}} -B tools/native_release.py setup
 
-# Build the Linux installer and universal Mac DMG, PKG and update launcher.
+# Build the Linux installer and Apple Silicon Mac DMG, PKG and update launcher.
 release:
     {{python}} -B tools/native_release.py both
 
@@ -42,7 +42,7 @@ release:
 release-linux:
     {{python}} -B tools/native_release.py linux
 
-# Cross-compile the universal app, DMG, PKG and updater on the Linux builder.
+# Cross-compile the Apple Silicon app, DMG, PKG and updater on the Linux builder.
 release-mac:
     {{python}} -B tools/native_release.py macos
 

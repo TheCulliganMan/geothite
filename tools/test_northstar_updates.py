@@ -27,14 +27,8 @@ def linux(machine=62):
     return header + struct.pack("<IIQQQQQQ", 1, 5, 0, 0, 0, size, size, 4096) + MARKER
 
 
-def mac(intel=MARKER, arm=MARKER):
-    header = struct.pack(">II", 0xCAFEBABE, 2)
-    slices = b""
-    for cpu, marker in ((0x01000007, intel), (0x0100000C, arm)):
-        thin = struct.pack("<IIIIIIII", 0xFEEDFACF, cpu, 0, 2, 0, 0, 0, 0) + marker
-        header += struct.pack(">IIIII", cpu, 0, 48 + len(slices), len(thin), 0)
-        slices += thin
-    return header + slices
+def mac(arm=MARKER, cpu=0x0100000C):
+    return struct.pack("<IIIIIIII", 0xFEEDFACF, cpu, 0, 2, 0, 0, 0, 0) + arm
 
 
 class SigningTests(unittest.TestCase):
@@ -131,7 +125,7 @@ class SigningTests(unittest.TestCase):
             ("linux", linux().replace(MARKER, MARKER.rstrip() + b"\0")),
             ("linux", linux() + OLD),
             ("windows", (self.source / "Northstar.exe").read_bytes().replace(MARKER, OLD)),
-            ("macos", mac(intel=OLD)),
+            ("macos", mac(arm=OLD)),
             ("macos", mac(arm=b"")),
         ):
             with self.subTest(platform=platform), patch.object(updates, "openssl", wraps=updates.openssl) as openssl:
@@ -142,7 +136,14 @@ class SigningTests(unittest.TestCase):
                 self.assertEqual([call.args[0] for call in openssl.call_args_list], ["pkey"])
                 path.write_bytes(original)
 
-    def test_2d_only_slice_cannot_be_signed_as_a_dual_view_download(self):
+    def test_mac_requires_thin_apple_silicon_executable(self):
+        path = self.source / updates.FILES["macos"][0]
+        for client in (mac(cpu=0x01000007), struct.pack(">II", 0xCAFEBABE, 2) + mac()):
+            with self.subTest(header=client[:8]):
+                path.write_bytes(client)
+                self.assert_rejected("Apple Silicon")
+
+    def test_2d_only_game_cannot_be_signed_as_a_dual_view_download(self):
         path = self.source / updates.FILES["macos"][0]
         path.write_bytes(mac(arm=MARKER.removeprefix(VIEWS)))
         self.assert_rejected("both views")

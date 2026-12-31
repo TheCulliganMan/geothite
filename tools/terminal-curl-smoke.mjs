@@ -10,7 +10,6 @@ import { checkHome } from './tui-home-checks.mjs';
 import { checkCodeMode } from './tui-codemode-checks.mjs';
 const root = await mkdtemp(join(tmpdir(), 'geothite-curl-smoke-'));
 const base = process.env.GEOTHITE_DOWNLOAD_URL ?? 'https://geothite.ryanculligan.com';
-const shell = process.env.GEOTHITE_TEST_INTEL === '1' ? ['arch', '-x86_64', 'sh'] : ['sh'];
 const child = spawn('python3', ['-u', '-c', `
 import os, pty, fcntl, termios, struct, subprocess, select, sys, signal
 master, slave = pty.openpty()
@@ -35,7 +34,7 @@ finally:
     except subprocess.TimeoutExpired:
         os.killpg(game.pid, signal.SIGKILL)
         game.wait(timeout=2)
-`, ...shell, '-c', 'curl -fsSL "$GEOTHITE_DOWNLOAD_URL/install.sh" | sh'], {
+`, 'sh', '-c', 'curl -fsSL "$GEOTHITE_DOWNLOAD_URL/install.sh" | sh'], {
   cwd: root, env: { ...process.env, GEOTHITE_HOME: join(root, 'installed'), GEOTHITE_DOWNLOAD_URL: base },
   stdio: ['pipe', 'pipe', 'pipe'],
 });
@@ -103,7 +102,7 @@ try {
   if (savedFiles.length) {
     const savePath = join(root, 'installed/saves', savedFiles[0]);
     const savedBytes = await readFile(savePath);
-    const reinstall = spawn(shell[0], [...shell.slice(1), '-c', 'curl -fsSL "$GEOTHITE_DOWNLOAD_URL/install.sh" | sh -s -- --no-play'], {
+    const reinstall = spawn('sh', ['-c', 'curl -fsSL "$GEOTHITE_DOWNLOAD_URL/install.sh" | sh -s -- --no-play'], {
       cwd: root, env: { ...process.env, GEOTHITE_HOME: join(root, 'installed'), GEOTHITE_DOWNLOAD_URL: base },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

@@ -20,13 +20,11 @@ if [[ $action == ready ]]; then
     {
         rustc --version
         rcodesign --version
-        command -v zapp llvm-lipo clang
+        command -v zapp clang
         test -s /opt/MacOSX15.5.sdk/usr/lib/libSystem.tbd
-        for arch in x86_64 aarch64; do
-            target=$arch-apple-darwin
-            test -d "$(rustc --print target-libdir --target "$target")"
-            echo "$target installed"
-        done
+        target=aarch64-apple-darwin
+        test -d "$(rustc --print target-libdir --target "$target")"
+        echo "$target installed"
     } > toolchain
     tar -cf /dev/vdc toolchain
     exit
