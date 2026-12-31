@@ -107,6 +107,10 @@ def report(path, reverse=False):
         detailed_ms=distribution(e["args"]["frame_ms"] for e in detail),
         all_ms=distribution(e["args"]["frame_ms"] for e in walk),
         crossings_ms=crossings,
+        fallback_locations=[dict(at_ms=round(b["ts"] / 1000, 2), map=b["args"]["map"],
+                                 tile=b["args"]["core_tile"], origin=b["args"]["grid_origin"])
+                            for a, b in zip(walk, walk[1:])
+                            if not a["args"]["progressive"] and b["args"]["progressive"]],
         returns=sum(not a["args"]["progressive"] and b["args"]["progressive"]
                     for a, b in zip(walk, walk[1:])),
         held=sum(e["args"]["scene_held"] for e in frames),
@@ -145,7 +149,9 @@ def main():
                CRYSTAL_RENDER_TEST_WALK_STEPS="1", CRYSTAL_RENDER_TEST_ASYNC_WALK_PIPELINES="1",
                CRYSTAL_TRACE_PIPELINE_INVENTORY="1", CRYSTAL_MEASURE_PROGRESSIVE="1",
                CRYSTAL_LOADING_TRACE=str(trace),
-               CRYSTAL_LOADING_TRACE_PREFIX="startup.,movement.,pack.,region.,world.preparation_latency,gpu.,presentation.frame,render.pipeline_inventory,render.frame")
+               CRYSTAL_LOADING_TRACE_PREFIX="startup.,movement.,pack.,region.,world.preparation_latency,"
+               "world.preload_submit,world.preload_ready,world.window_promote,world.window_retain,"
+               "world.coverage_basis,gpu.,presentation.frame,render.pipeline_inventory,render.frame")
     if args.orbit:
         for key in ("CRYSTAL_RENDER_TEST_WALK_INPUT", "CRYSTAL_RENDER_TEST_WALK_STEPS",
                     "CRYSTAL_RENDER_TEST_ASYNC_WALK_PIPELINES", "CRYSTAL_TRACE_PIPELINE_INVENTORY"):

@@ -912,6 +912,26 @@ reflected input. These runs do not cover save resume, cycling, doorways,
 separate dense-town and forest controls, or a long memory soak. Apple
 Silicon requires a separate device run and Metal profiling.
 
+#### Native initialization and fallback controls
+
+To isolate pack work, add `--example native_init` to the build command
+above. Set `GEOTHITE_NATIVE_ROOT` from the compiler before either client.
+Use the following to print worker completion times and five independent
+runtime constructions in one process.
+
+```powershell
+$env:GEOTHITE_INIT_TIMING = '1'
+target/release/examples/native_init.exe target/fixture.geo3d
+Remove-Item Env:GEOTHITE_INIT_TIMING
+```
+
+Each full interval starts before `StreamingPack::open` and ends after
+`into_runtime`. The index interval is included in the full interval.
+These probes exclude graphics and destruction of the previous runtime.
+Use separate processes for acceptance. The walk harness records fallback
+map, tile, grid origin and time on each transition back to temporary
+terrain. It also records held scenes separately. Inspect both measures.
+
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.
