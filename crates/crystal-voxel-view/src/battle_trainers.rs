@@ -83,7 +83,7 @@ pub(super) fn reserve(mut body: BattleBody, source: &str) -> BattleBody {
     // trainer's support and the shared opponent contact point unchanged.
     let thrower = source == "chris" || source == "kris" || source.starts_with("mn_player");
     let radius = if thrower {
-        release::reach(look.width.max(1.) * look.height)
+        release::arm_reach(look.width.max(1.) * look.height)
     } else if BattlePortrait::for_kind(kind).is_some() {
         (0.46 * look.width.max(1.) * look.height).max(0.45)
     } else {
@@ -274,7 +274,11 @@ pub(super) fn sync(
                 instance.person.still_face = reduced;
                 instance.person.update(0., 0., seconds, &mut transforms);
                 if let Some((p, paint)) = release.zip(ball.as_ref())
-                    && let Some(transform) = instance.flight.sample(&instance.person, p)
+                    && let Some(transform) = instance.flight.sample(
+                        &instance.person,
+                        p,
+                        Some(direction.x.hypot(direction.z) / WORLD_UNITS_PER_METER),
+                    )
                 {
                     let entity = *instance.release_ball.get_or_insert_with(|| {
                         paint.spawn(&mut commands, instance.root, super::BATTLE_LAYER)

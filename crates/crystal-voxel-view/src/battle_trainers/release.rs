@@ -12,8 +12,9 @@ use crate::open_people_skin::Person;
 
 const RADIUS: f32 = 0.045;
 
-/// The camera reserves the whole path before the trainer becomes visible.
-pub(super) fn reach(height: f32) -> f32 {
+/// Camera margin for the outstretched arm. Free flight uses the space
+/// between the two battle marks already framed by the camera.
+pub(super) fn arm_reach(height: f32) -> f32 {
     (0.55 * height).max(0.45)
 }
 
@@ -57,7 +58,12 @@ impl Flight {
     /// Position in trainer space. If two displayed frames straddle the
     /// release, interpolate the launch point once, then ignore the returning
     /// wrist. Reset on a new exit or an interrupted throw.
-    pub(crate) fn sample(&mut self, person: &Person, progress: f32) -> Option<Transform> {
+    pub(crate) fn sample(
+        &mut self,
+        person: &Person,
+        progress: f32,
+        opponent_distance: Option<f32>,
+    ) -> Option<Transform> {
         if progress >= 1. {
             return None;
         }
@@ -80,11 +86,11 @@ impl Flight {
                 start
             };
             let age = (progress - THROW_RELEASE) / (1. - THROW_RELEASE);
-            let spin = Quat::from_rotation_x(age * std::f32::consts::TAU * 0.85);
+            let spin = Quat::from_rotation_x(age * std::f32::consts::TAU * 1.2);
             let height = person.rig.height * person.model_scale.y;
             let remaining = ((1. - age) * (10. / 3.)).clamp(0., 1.);
             let size = remaining * remaining * (3. - 2. * remaining);
-            Transform::from_translation(arc(start.translation, height, age))
+            Transform::from_translation(arc(start.translation, height, opponent_distance, age))
                 .with_rotation(spin * start.rotation)
                 .with_scale(Vec3::splat(size))
         };
@@ -99,33 +105,41 @@ impl Flight {
     }
 }
 
-/// Both actors occupy the same contact. Aim over its forward edge, or the
-/// shell would fly backwards through the returning arm to reach the feet.
-/// Keep horizontal speed constant and let only the vertical path bend.
-fn arc(start: Vec3, height: f32, t: f32) -> Vec3 {
-    let front = (reach(height) - RADIUS).max(start.z);
-    let end = Vec3::new(0., 0.32, front);
-    let lift = (start.y - end.y).max(0.) + 0.09;
+/// Measure the throw from the palm, independent of how far the trainer
+/// stepped. Leave room for the opponent on a compact stage. The sample
+/// sheet has no opposing mark and shows the full travel.
+fn arc(start: Vec3, height: f32, opponent_distance: Option<f32>, t: f32) -> Vec3 {
+    let range = 0.62 * height;
+    let carry = opponent_distance.map_or(range, |distance| {
+        range.min(0.56 * (distance - start.z).max(0.))
+    });
+    let end = Vec3::new(0., 0.32, start.z + carry);
+    // Keep forward speed through the whole throw. The upward component
+    // at release follows the hand even on the last ten short source ticks.
+    let lift = (start.y - end.y).max(0.) + 0.58 * height;
     start.lerp(end, t) + Vec3::Y * (lift * t * (1. - t))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{RADIUS, arc, reach};
+    use super::arc;
     use bevy::math::Vec3;
 
     #[test]
     fn shell_carries_forward_until_the_sendout() {
-        let start = Vec3::new(-0.21, 0.96, 0.48);
+        let start = Vec3::new(-0.21, 0.96, 0.78);
         for height in [1.14, 1.38] {
-            let mut previous = arc(start, height, 0.);
+            let mark = Some(1.9);
+            let mut previous = arc(start, height, mark, 0.);
             assert_eq!(previous, start);
+            assert!(arc(start, height, mark, 0.2).y > start.y);
             for tick in 1..=10 {
-                let point = arc(start, height, tick as f32 / 10.);
+                let point = arc(start, height, mark, tick as f32 / 10.);
                 assert!(point.z > previous.z && point.x > previous.x);
-                assert!(point.z + RADIUS <= reach(height) + 1e-6);
                 previous = point;
             }
+            assert!(previous.z > start.z + 0.5 && previous.z < 1.9);
+            assert!(arc(start, height, None, 1.).z > previous.z);
             assert!(previous.x.abs() < 1e-6 && (previous.y - 0.32).abs() < 1e-6);
         }
     }

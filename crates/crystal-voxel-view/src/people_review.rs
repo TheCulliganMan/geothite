@@ -57,10 +57,10 @@ struct Review {
 }
 
 impl Review {
-    /// Keep both tires of a tall city rider inside one cell.
+    /// Keep both tires and the airborne ball inside their respective cells.
     /// A batch shares one lens so rider heights stay comparable.
     fn spacing(&self) -> f32 {
-        if self.canoe {
+        if self.canoe || matches!(self.motion_view, Some((_, Sequence::Throw))) {
             2.88
         } else if self.bicycle && self.kinds.iter().any(|&k| crate::bicycle::frame_scale(k) > 1.) {
             1.76
@@ -941,7 +941,7 @@ fn capture(
             );
             if let Some(ball) = &ball
                 && let Some(progress) = trainer.and_then(TrainerPose::release_progress)
-                && let Some(pose) = flight.sample(&person, progress)
+                && let Some(pose) = flight.sample(&person, progress, None)
             {
                 let entity = ball.spawn(&mut commands, root, VOXEL_RENDER_LAYER);
                 commands.entity(entity).insert((pose, Visibility::Inherited));

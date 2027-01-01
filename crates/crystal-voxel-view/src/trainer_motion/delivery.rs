@@ -1,6 +1,6 @@
 //! One overhand throw on the existing 27-tick trainer exit. The rear
-//! foot pushes through the toe while the lead shoe stays planted. Hips
-//! lead the shoulder and the wrist carries through the release.
+//! foot pushes through the toe as the lead shoe steps into the throw.
+//! Hips lead the shoulder and the wrist carries through the release.
 
 use bevy::math::{Quat, Vec2, Vec3, vec3};
 
@@ -13,6 +13,7 @@ pub(crate) const THROW_RELEASE: f32 = 16. / 26.;
 #[derive(Clone, Copy)]
 pub(crate) struct Delivery {
     pub(crate) entry: f32,
+    pub(crate) step: Vec3,
     pub(crate) hip_turn: f32,
     pub(crate) heel: f32,
     pub(crate) forward: f32,
@@ -43,20 +44,25 @@ impl TrainerPose {
 
     pub(crate) fn delivery(self) -> Option<Delivery> {
         let p = self.throw_progress?;
-        let load = pulse(p, 0., 0.235, 0.495);
-        let stride = pulse(p, 0.234, 0.56, 1.09);
-        let follow = pulse(p, 0.402, 0.754, 1.15);
-        let snap = pulse(p, 0.538, 0.694, 0.955);
+        let load = pulse(p, 0., 0.264, 0.505);
+        let stride = pulse(p, 0.255, 0.55, 1.12);
+        let follow = pulse(p, 0.43, 0.754, 1.19);
+        let snap = pulse(p, 0.55, 0.682, 0.92);
+        // Lift before moving the shoe. Plant on frame 12, four ticks
+        // before release, and stay over that mark through recovery.
+        let lift = pulse(p, 4. / 26., 8. / 26., 12. / 26.);
+        let plant = ease((26. * p - 7.) / 5.);
         let grip = 1. - ease((p - 0.559) / 0.096);
         let arm = swing(p);
-        let roll = 0.32 * pulse(p, 0.155, 0.427, 0.609) - 0.46 * snap;
-        let flex = 0.38 * snap - 0.23 * pulse(p, 0.20, 0.488, 0.63);
+        let roll = 0.36 * pulse(p, 0.155, 0.445, 0.62) - 0.65 * snap;
+        let flex = 0.55 * snap - 0.32 * pulse(p, 0.20, 0.511, 0.64);
         Some(Delivery {
             entry: entry(p),
-            hip_turn: -0.193 * load + 0.268 * stride,
-            heel: 0.428 * pulse(p, 0.341, 0.69, 0.995),
-            forward: -0.041 * load + 0.083 * stride + 0.037 * follow,
-            lean: -0.061 * load + 0.042 * stride + 0.204 * follow,
+            step: vec3(0.016 * plant, 0.086 * lift, 0.095 * plant - 0.048 * lift),
+            hip_turn: -0.29 * load + 0.40 * stride,
+            heel: 0.59 * pulse(p, 0.371, 0.67, 0.995),
+            forward: -0.066 * load + 0.129 * stride + 0.059 * follow,
+            lean: -0.09 * load + 0.073 * stride + 0.295 * follow,
             arm,
             wrist: Quat::from_rotation_x(flex) * Quat::from_axis_angle(arm[1], roll),
             grip,
@@ -97,21 +103,21 @@ pub(super) fn from_command(p: f32, ready: impl FnOnce() -> Gesture) -> Gesture {
 
 fn throw_gesture(p: f32) -> Gesture {
     let gather = pulse(p, 0., 0.255, 0.54);
-    let wind = pulse(p, 0.033, 0.322, 0.572);
-    let drive = pulse(p, 0.311, 0.654, 0.99);
+    let wind = pulse(p, 0.033, 0.35, 0.56);
+    let drive = pulse(p, 0.38, 0.654, 1.);
     let follow = pulse(p, THROW_RELEASE, 0.776, 1.);
-    let guard = pulse(p, 0.023, 0.35, 0.75);
+    let guard = pulse(p, 0.023, 0.38, 0.635);
     // In model space the throwing shoulder is on -X. Positive yaw
     // brings it forward along +Z. Keep the eyes on the intended target.
-    let shoulder = -0.346 * wind + 0.388 * drive + 0.082 * follow;
+    let shoulder = -0.55 * wind + 0.56 * drive + 0.136 * follow;
     Gesture {
-        shift: -0.065 * gather + 0.068 * drive + 0.030 * follow,
-        dip: 0.066 * gather + 0.037 * follow,
+        shift: -0.085 * gather + 0.081 * drive + 0.034 * follow,
+        dip: 0.078 * gather + 0.061 * follow,
         look: -shoulder * 0.94,
-        nod: 0.042 * gather - 0.166 * drive - 0.079 * follow,
+        nod: 0.065 * gather - 0.212 * drive - 0.122 * follow,
         shoulder,
-        reach: [0.20 + 0.54 * guard, 0.20 + 0.64 * wind + 0.49 * follow],
-        signal: [0.54 * guard, 0.32 * wind + 0.96 * drive],
+        reach: [0.20 + 0.73 * guard, 0.20 + 0.64 * wind + 0.49 * follow],
+        signal: [0.82 * guard, 0.32 * wind + 0.96 * drive],
         ..Gesture::default()
     }
 }
@@ -130,11 +136,11 @@ static ARC: [Key; 10] = [
     Key { frame: 4., upper: vec3(-0.44, -0.84, -0.32), forearm: vec3(-0.57, -0.29, 0.77) },
     Key { frame: 7., upper: vec3(-0.64, -0.34, -0.69), forearm: vec3(-0.56, 0.79, 0.27) },
     Key { frame: 9., upper: vec3(-0.66, 0.04, -0.75), forearm: vec3(-0.20, 0.94, -0.26) },
-    Key { frame: 12., upper: vec3(-0.95, 0.27, 0.14), forearm: vec3(-0.15, 0.79, -0.59) },
-    Key { frame: 14., upper: vec3(-0.55, 0.36, 0.75), forearm: vec3(-0.22, 0.95, 0.20) },
-    Key { frame: 16., upper: vec3(-0.27, 0.29, 0.92), forearm: vec3(0.06, 0.14, 0.99) },
-    Key { frame: 18., upper: vec3(-0.04, -0.07, 1.), forearm: vec3(0.25, -0.49, 0.84) },
-    Key { frame: 21., upper: vec3(0.18, -0.53, 0.83), forearm: vec3(0.51, -0.75, 0.42) },
+    Key { frame: 12., upper: vec3(-0.96, 0.24, -0.12), forearm: vec3(-0.11, 0.65, -0.75) },
+    Key { frame: 14., upper: vec3(-0.54, 0.33, 0.78), forearm: vec3(-0.29, 0.94, -0.16) },
+    Key { frame: 16., upper: vec3(-0.20, 0.19, 0.96), forearm: vec3(0.07, 0.38, 0.93) },
+    Key { frame: 18., upper: vec3(0.10, -0.13, 0.99), forearm: vec3(0.42, -0.58, 0.71) },
+    Key { frame: 21., upper: vec3(0.36, -0.60, 0.72), forearm: vec3(0.74, -0.65, 0.20) },
     Key { frame: 26., upper: vec3(-0.055, -0.89, 0.46), forearm: vec3(0.14, -0.964, 0.23) },
 ];
 

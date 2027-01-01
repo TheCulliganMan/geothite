@@ -79,12 +79,13 @@ NPCs and remote players without a published gait use measured motion.
 
 `new_bark_actors::on_foot` eases from one gait to the other while retaining
 the incoming velocity. The distance clock keeps turning through the change.
-At high walking speeds `human_locomotion::footwork` extends the stride and
-the time on the ground together. If travel still exceeds the leg's reach,
-the support interval shortens around its midpoint. Start the heel roll
-before contact and let the toe finish after it. The walk stays low through
-the transfer of weight while the run has a distinct flight phase. Both
-gaits have time for a full arm swing even at four ticks per tile.
+At a brisk walk the feet take up the first step ahead of the upper body.
+Cadence rises to 1.94 cycles per second and the shoes reach farther.
+If travel still exceeds the leg's reach, the support interval shortens
+around its midpoint. Watch the trailing toe against a floorboard. The
+sole lifts as soon as its support ends, clears the floor on the way
+forward and comes down heel first. The full run keeps its own cadence
+and flight phase.
 On a stop, the leading foot can land before it returns to its resting
 position. The pelvis lowers over that foot as the trailing shoe steps in.
 The arms finish their arc without advancing the actor.
@@ -660,15 +661,16 @@ The hips start the throw and the elbow leads the wrist through the
 release. [Hirashima and colleagues](https://www.sciencedirect.com/science/article/pii/S0021929008003102)
 describe how rotation transfers down the arm. Apply that sequence
 to the stylized rig, with the shoulder turned back during the windup
-and the front foot planted before the hand comes forward. The weight
-crosses to that leg as the rear heel rises over the beveled toe.
+and the lead knee lifted on frame 8. The front shoe plants on frame 12.
+The weight crosses to that leg as the rear heel rises over the beveled toe.
 The torso carries on past release before the heel settles. Follow
 [Animation Mentor’s hand contact breakdown](https://www.animationmentor.com/blog/tutorial-how-to-animate-tossing-or-throwing/)
 to judge the grip and the instant the ball starts moving independently.
 At frame 22 the ball should still be traveling forward while the hand
-crosses the chest. The trainer and creature stand on the same mark, so
-the ball travels over the front of that mark and shrinks away in the
-last three ticks. The [UC Irvine animation notes](https://ics.uci.edu/~fowlkes/class/ics162/exercises/animation_principles.html)
+crosses the chest. The ball rises from the palm and travels toward the
+opponent, then shrinks away in the last three ticks. In a compact arena
+the throw uses just over half the remaining distance to the opposite
+mark. The pose sheet shows the full reach. The [UC Irvine animation notes](https://ics.uci.edu/~fowlkes/class/ics162/exercises/animation_principles.html)
 illustrate the two actions to track independently, the ball's parabolic
 path and the thrower's follow-through.
 

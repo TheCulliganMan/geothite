@@ -252,8 +252,8 @@ impl HumanIdle {
         });
         let mut feet = battle_feet;
         if battle_manner.player {
-            // The lead foot is already forward when the ball appears.
-            // The hips can now turn over it without sliding either sole.
+            // Start staggered. The front shoe steps farther out once
+            // the rear leg takes the weight of the throw.
             battle_feet[0].0.z += 0.142 * units;
             battle_feet[1].0.z -= 0.089 * units;
         }
@@ -375,6 +375,7 @@ impl HumanIdle {
         let support = m.stance.support * freedom;
         let delivery = trainer.and_then(TrainerPose::delivery);
         if let Some(action) = delivery {
+            feet[0].0 += action.step * units;
             gait.lift_heel(&mut feet, 1, action.heel);
         }
         let carry = support.abs();
