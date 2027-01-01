@@ -311,6 +311,25 @@ fn destination(
         .map(|(_, map, arrival)| (map, arrival))
 }
 
+// For the last two steps at a doorway, a short sideways approach is a
+// poor predictor of onward outdoor travel. Keep the existing stream window.
+fn approaching_room(snapshot: &RuntimeShellSnapshot, target: &crate::RuntimeMapCatalogSnapshot) -> bool {
+    if is_outdoors(target) {
+        return false;
+    }
+    let player = snapshot.overworld.tile;
+    snapshot.maps.iter()
+        .find(|map| map.map_name == snapshot.overworld.map_name)
+        .is_some_and(|map| is_outdoors(map) && map.events.warps.iter().any(|warp| {
+            warp.target_warp_id > 0
+                && (warp.target_map == target.map_name
+                    || target.metadata.as_ref().is_some_and(|m| m.constant == warp.target_map_constant))
+                && warp_tile_position_checked(warp).is_some_and(|door| {
+                    i32::from(door.x.abs_diff(player.x)) + i32::from(door.y.abs_diff(player.y)) <= 2
+                })
+        }))
+}
+
 pub(super) fn publish(
     current: Res<crystal_render_api::VisualWorldFrame>,
     status: Option<Res<crystal_voxel_view::VoxelViewStatus>>,
@@ -367,6 +386,18 @@ pub(super) fn publish(
     let Some((_, snapshot)) = runtime.cached_snapshot.as_ref() else {
         return;
     };
+    // The controller crosses the door before the presentation finishes the
+    // outgoing step. Keep the exact arrival atlas through that gap. Looking
+    // for the exit now would replace the room before its first visible scan.
+    if cfg!(not(target_arch = "wasm32"))
+        && current.map_id.starts_with("Mn")
+        && current.map_id.as_ref() != snapshot.overworld.map_name
+        && request.frame.as_ref().is_some_and(|room| {
+            room.map_id.as_ref() == snapshot.overworld.map_name
+        })
+    {
+        return;
+    }
     // Animation/camera updates retain this immutable snapshot. Do not traverse
     // the map graph and hash every connected block again on display refreshes.
     let snapshot_changed = previous
@@ -391,15 +422,30 @@ pub(super) fn publish(
     previous.snow_ground=current.snow_ground;
     previous.stream_target.clone_from(&stream.target);
     let old_stream_key = previous.stream_key;
-    streaming::publish(
-        snapshot,
-        &runtime,
-        stream.target.as_ref(),
-        &mut previous,
-        &mut request,
-        &mut cache,
-        &mut images,
-    );
+    let next = destination(snapshot);
+    if cfg!(not(target_arch = "wasm32"))
+        && current.grid_size == UVec2::splat(80)
+        && current.map_id.starts_with("Mn")
+        && stream.target.as_ref().is_some_and(|target| target.map_id == current.map_id)
+        && status.as_ref().is_some_and(|view| {
+            view.active && !view.progressive && !view.terrain_pending && !view.scene_held
+                && view.terrain_map.as_deref() == Some(current.map_id.as_ref())
+        })
+        && next.is_some_and(|(room, _)| approaching_room(snapshot, room))
+    {
+        #[cfg(not(target_arch = "wasm32"))]
+        cache.arrival_art.stream_job.clear();
+    } else {
+        streaming::publish(
+            snapshot,
+            &runtime,
+            stream.target.as_ref(),
+            &mut previous,
+            &mut request,
+            &mut cache,
+            &mut images,
+        );
+    }
     // Compose only one speculative atlas per update. Revisit the door
     // even if the player stands still on the next frame.
     if cfg!(not(target_arch = "wasm32")) && current.grid_size == UVec2::splat(80)
@@ -409,7 +455,7 @@ pub(super) fn publish(
         previous.snapshot = None;
         return;
     }
-    let Some((map, mut arrival)) = destination(snapshot) else {
+    let Some((map, mut arrival)) = next else {
         #[cfg(not(target_arch = "wasm32"))]
         cache.arrival_art.door_job.clear();
         previous.clear_destination(&mut request);

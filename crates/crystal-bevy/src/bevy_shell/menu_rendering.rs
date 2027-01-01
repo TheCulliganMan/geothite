@@ -6879,7 +6879,13 @@ fn render_playfield(
             && rendered.map_priority_texture.is_some()
             && (modeled_field_transition
                 || (snapshot.battle.is_none() && runtime_shell.visible_battle_transition.is_none()))
-            && runtime_shell.visible_walk_warp_phase.is_none();
+            // Normal doorway fades cover the modeled camera directly. The
+            // classic surfaces stay hidden and their frame key is invalidated
+            // below, so switching views still paints the new room in full.
+            && matches!(
+                runtime_shell.visible_walk_warp_phase,
+                None | Some(VisibleWalkWarpPhase::FadeOut | VisibleWalkWarpPhase::FadeIn)
+            );
         let building_window = !keep_hidden_lcd && rendered.building_pixels.begin(
             map_visual_key, &render_sources, start_x, start_y, snow,
         );
