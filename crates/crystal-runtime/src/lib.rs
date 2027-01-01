@@ -158,7 +158,6 @@ use crystal_core::save::{
     SaveGameSummary, SaveModpackIdentity, SaveSlotSummary, list_save_game_summaries_for_modpack,
     read_save_game_for_modpack, read_save_game_summary_for_modpack, write_save_game_for_modpack,
 };
-#[cfg(any(test, feature = "test-fixtures"))]
 use crystal_core::shared_vec::SharedVec;
 use crystal_core::state::ScriptRuntimeElevatorFloor;
 use crystal_core::state::{
