@@ -6,15 +6,15 @@
   "content": "43246225b99a6666435f6ed0a974a85b042e2f0a1747be0ee279864f89f4ad72",
   "previousVersion": 2026123002,
   "desktop": {
-    "version": 2026123103,
+    "version": 2027010101,
     "raw": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
-    "previousVersion": 2026123102,
+    "previousVersion": 2026123103,
     "previousPack": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
     "views": [
       "2d",
       "3d"
     ],
-    "checksums": "3cbb496fee29711b758ae55b56e581c3ab15afdb83efe9d063c6a3f523f70370",
+    "checksums": "e172b7bb11c63d041caf60b892d5b0c126732862969146baa0626427e81d533e",
     "retained": {
       "linux": {
         "version": 2026123003,
