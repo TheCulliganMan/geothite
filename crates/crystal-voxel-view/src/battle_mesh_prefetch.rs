@@ -26,6 +26,19 @@ impl BattleMeshPrefetch {
     /// Maximum number of likely participants to plan for and hold in memory.
     pub const MAX_MODELS: usize = 4;
 
+    /// Prefer the current lead and local opponents over earlier predictions
+    /// when a new area fills the queue. Skip the hint if a worker owns it.
+    pub fn prioritize<'a>(&self, models: impl Iterator<Item = &'a str> + Clone) {
+        let Ok(mut queue) = self.0.try_lock() else { return };
+        // Workers evict from the front. Reorder handles without resolving a
+        // rig or constructing geometry on the presentation thread.
+        queue.make_contiguous().sort_by_key(|entry| {
+            let name = entry.rig.species.name();
+            let rank = models.clone().position(|id| id.eq_ignore_ascii_case(name));
+            std::cmp::Reverse(rank.unwrap_or(usize::MAX))
+        });
+    }
+
     /// Bake an already prepared model on a background worker. Unavailable
     /// models and oversized buffers stay on the ordinary demand path.
     pub fn prepare(&self, model: &str) {
@@ -81,7 +94,7 @@ mod tests {
     fn only_the_matching_rig_can_consume_a_prepared_mesh_once() {
         let mut available = supported_species().filter_map(|name| Some((name, rig(name)?)));
         let (name, first) = available.next().expect("a modeled species");
-        let (_, other) = available
+        let (other_name, other) = available
             .find(|(_, candidate)| !std::ptr::eq(*candidate, first))
             .expect("a second distinct rig");
         let renderer = BattleMeshPrefetch::default();
@@ -89,6 +102,12 @@ mod tests {
         worker.prepare(name);
         worker.prepare(name);
         assert!(renderer.take(other).is_none());
+        worker.prepare(other_name);
+        renderer.prioritize([first.species.name()].into_iter());
+        let queue = renderer.0.lock().expect("prefetch queue");
+        assert_eq!(queue.len(), 2);
+        assert!(std::ptr::eq(queue.back().expect("preferred rig").rig, first));
+        drop(queue);
         assert!(renderer.take(first).is_some());
         assert!(renderer.take(first).is_none());
     }

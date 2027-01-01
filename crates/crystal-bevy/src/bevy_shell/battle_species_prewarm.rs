@@ -3,6 +3,7 @@
 //! same immutable regional slot earlier; it never advances the game.
 use super::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task, futures_lite::future};
+use crystal_core::world::encounters::{EncounterSlotChance, EncounterSurface, WildEncounter};
 use crystal_voxel_view::{BattleMeshPrefetch, BattleWorkers};
 use std::collections::{HashSet, VecDeque};
 
@@ -298,6 +299,32 @@ impl Lookahead {
     }
 }
 
+// Adjacent slots can be different levels of one species. Combine their
+// actual share of the table before spending a mesh slot. No encounter roll
+// or gameplay RNG is needed to read the cumulative thresholds.
+fn likely_opponents<'a>(
+    slots: &'a [WildEncounter],
+    chances: &[EncounterSlotChance],
+) -> Vec<(&'a str, u8)> {
+    let mut weights: Vec<(&str, u8)> = Vec::with_capacity(slots.len());
+    let mut previous = 0;
+    for chance in chances {
+        let Some(slot) = slots.get(chance.slot) else { continue };
+        let weight = chance.threshold.saturating_sub(previous);
+        if weight == 0 {
+            continue;
+        }
+        previous = chance.threshold;
+        if let Some((_, total)) = weights.iter_mut().find(|(id, _)| *id == slot.species.as_str()) {
+            *total += weight;
+        } else {
+            weights.push((slot.species.as_str(), weight));
+        }
+    }
+    weights.sort_by_key(|&(_, weight)| std::cmp::Reverse(weight));
+    weights
+}
+
 fn candidates(
     snapshot: &RuntimeShellSnapshot,
     runtime: &BevyRuntimeShell,
@@ -329,6 +356,7 @@ fn candidates(
         return out;
     }
     let data = runtime.shell.runtime().data();
+    let mut wild_budget = BattleMeshPrefetch::MAX_MODELS - 1;
     // Prefer the actual lead of the nearest, unbeaten ordinary trainer on
     // this map. Do not scan trainer lists or warm all the roster's opponents.
     if let Some(map) = snapshot
@@ -363,6 +391,7 @@ fn candidates(
             })
             .min_by_key(|(distance, _, _)| *distance);
         if let Some((_, request, authored)) = closest {
+            wild_budget -= 1;
             if request.trainer_id.starts_with("MN_") {
                 // Minnesota may replace the authored lead with a local catch.
                 // Resolve only the closest team, off-thread, before allocating
@@ -408,18 +437,18 @@ fn candidates(
             }
         }
     }
-    // Only the two common current-time slots of the local, actual encounter
-    // method are speculative. Never make an encounter roll or predict RNG.
+    // Fill the remaining slots with current-time local wild candidates.
     if let Some(wild) = data.wild_encounters.get(&snapshot.overworld.map_name) {
-        let table = if matches!(
+        let (surface, table) = if matches!(
             snapshot.overworld.mode,
             MovementMode::Surf | MovementMode::SurfPika
         ) {
-            wild.water.as_ref()
+            (EncounterSurface::Water, wild.water.as_ref())
         } else {
-            wild.zone_at(snapshot.overworld.tile.x, snapshot.overworld.tile.y)
+            let grass = wild.zone_at(snapshot.overworld.tile.x, snapshot.overworld.tile.y)
                 .map(|z| &z.grass)
-                .or(wild.grass.as_ref())
+                .or(wild.grass.as_ref());
+            (EncounterSurface::Grass, grass)
         };
         if let Some(table) = table {
             use crystal_core::world::encounters::TimeOfDay;
@@ -428,8 +457,16 @@ fn candidates(
                 TimeOfDay::Day => &table.day,
                 TimeOfDay::Night => &table.night,
             };
-            for slot in slots.iter().take(2) {
-                add(&slot.species, Front);
+            if snapshot.overworld.map_name.starts_with("Mn")
+                && let Ok(chances) = data.encounter_slot_tables.table_for_surface(surface)
+            {
+                for (species, _) in likely_opponents(slots, chances).into_iter().take(wild_budget) {
+                    add(species, Front);
+                }
+            } else {
+                for slot in slots.iter().take(2) {
+                    add(&slot.species, Front);
+                }
             }
         }
     }
@@ -495,6 +532,11 @@ pub(super) fn run(
             0
         };
         warm.mesh_attempts.retain(|id| plan.iter().take(count).any(|(name, _)| name == id));
+        if count != 0 && snapshot.overworld.map_name.starts_with("Mn")
+            && let Some(cache) = prefetch.as_deref()
+        {
+            cache.prioritize(plan.iter().take(count).map(|(id, _)| id.as_str()));
+        }
         warm.mesh_candidates = count;
         warm.plan = plan;
         warm.revision = Some(*revision);
@@ -506,6 +548,21 @@ pub(super) fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wild_priority_combines_levels_and_preserves_ties() {
+        let slots = ["OATLET", "NIBBIN", "NIBBIN", "TESSLARV"].map(|species| WildEncounter {
+            species: species.into(),
+            level: 5,
+        });
+        let chances = [25, 50, 75, 100].into_iter().enumerate()
+            .map(|(slot, threshold)| EncounterSlotChance { threshold, slot })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            likely_opponents(&slots, &chances),
+            [("NIBBIN", 50), ("OATLET", 25), ("TESSLARV", 25)]
+        );
+    }
 
     fn sheet(name: &str, side: PokemonSpriteSide) -> Arc<PokemonSheet> {
         Arc::new(PokemonSheet {
