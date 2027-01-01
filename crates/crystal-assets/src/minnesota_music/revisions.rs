@@ -248,20 +248,29 @@ static REVISIONS: [Revision; 21] = [
     },
     Revision {
         tune: MinnesotaTune::SPARK_PLUG,
-        shipped: &[Recording::new("bf81eb65", 118_137, 1_535_775)],
-        current: Recording::new("17f94c79", 118_137, 2_008_321),
+        shipped: &[
+            Recording::new("bf81eb65", 118_137, 1_535_775),
+            Recording::new("17f94c79", 118_137, 2_008_321),
+        ],
+        current: Recording::new("b36dba31", 118_137, 1_772_048),
         midi: OnceLock::new(),
     },
     Revision {
         tune: MinnesotaTune::TALL_GRASS,
-        shipped: &[Recording::new("e5554ac1", 59_068, 1_240_434)],
-        current: Recording::new("dbd01101", 59_068, 1_712_980),
+        shipped: &[
+            Recording::new("e5554ac1", 59_068, 1_240_434),
+            Recording::new("dbd01101", 59_068, 1_712_980),
+        ],
+        current: Recording::new("5ef11295", 59_068, 1_476_707),
         midi: OnceLock::new(),
     },
     Revision {
         tune: MinnesotaTune::OWL_HOUR,
-        shipped: &[Recording::new("18e18499", 59_068, 1_240_434)],
-        current: Recording::new("610920c9", 59_068, 1_712_980),
+        shipped: &[
+            Recording::new("18e18499", 59_068, 1_240_434),
+            Recording::new("610920c9", 59_068, 1_712_980),
+        ],
+        current: Recording::new("5db12659", 59_068, 1_476_707),
         midi: OnceLock::new(),
     },
     Revision {
@@ -427,11 +436,14 @@ mod tests {
 
     use super::{REVISIONS, music_source, smooth_headwaters};
 
-    const EXTENDED_BATTLES: [&str; 7] = [
+    const EXTENDED_BATTLES: [&str; 4] = [
         MinnesotaTune::NORTH_STAR.id,
         MinnesotaTune::FOUR_FRONTS.id,
         MinnesotaTune::DARE_YOU_TWICE.id,
         MinnesotaTune::BLACK_ICE.id,
+    ];
+
+    const REARRANGED_BATTLES: [&str; 3] = [
         MinnesotaTune::SPARK_PLUG.id,
         MinnesotaTune::TALL_GRASS.id,
         MinnesotaTune::OWL_HOUR.id,
@@ -493,15 +505,22 @@ mod tests {
                         );
                         assert!(!smooth_headwaters(id, &mut song));
                     }
-                    let extended_battle = EXTENDED_BATTLES.contains(&id);
-                    if extended_battle {
+                    let rearranged = REARRANGED_BATTLES.contains(&id);
+                    let battle = rearranged || EXTENDED_BATTLES.contains(&id);
+                    if battle {
                         assert_eq!(old.loop_start, Some(start), "intro length changed in {id}");
                     }
-                    if extended_battle
+                    if battle
                         || id == MinnesotaTune::FRIEND.id
                         || id == MinnesotaTune::FRIEND_BATTLE.id
                     {
-                        assert!(expected.frames >= old.frames + 16 * 22_050, "short loop in {id}");
+                        if rearranged {
+                            // Eight bars longer than the original and eight shorter
+                            // than the version with a second ending.
+                            assert_eq!(expected.frames.abs_diff(old.frames), 236_273, "{id}");
+                        } else {
+                            assert!(expected.frames >= old.frames + 16 * 22_050, "short loop in {id}");
+                        }
                         // The splice sits just ahead of the attack. Check both channels
                         // at the exclusive playback end, including the pickup adjustment.
                         for side in 0..2 {
