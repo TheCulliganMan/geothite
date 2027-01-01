@@ -61,12 +61,23 @@ struct Job {
 #[derive(Default)]
 pub(in crate::bevy_shell) struct Queue {
     jobs: Vec<Job>,
+    rooms: Option<Task<()>>,
     claimed: bool,
 }
 
 impl Queue {
+    pub(in crate::bevy_shell) fn startup(minnesota_3d: bool) -> Self {
+        let rooms = (minnesota_3d && !cfg!(test)).then(|| {
+            AsyncComputeTaskPool::get().spawn(async {
+                let _trace = loading_trace::span("world.room_catalog", || serde_json::json!({}));
+                crystal_assets::timber_interiors::preload_drawings();
+            })
+        });
+        Self { rooms, ..Self::default() }
+    }
+
     pub(in crate::bevy_shell) fn active(&self) -> bool {
-        self.claimed || !self.jobs.is_empty()
+        self.claimed || self.rooms.is_some() || !self.jobs.is_empty()
     }
 
     /// A visible request takes priority. Consume a completed batch immediately
@@ -94,6 +105,12 @@ pub(in crate::bevy_shell) fn poll(
 ) -> bool {
     let queue = &mut cache.tileset_jobs;
     let claimed = std::mem::take(&mut queue.claimed);
+    let rooms_ready = queue.rooms.as_mut().is_some_and(|task| {
+        future::block_on(future::poll_once(task)).is_some()
+    });
+    if rooms_ready {
+        queue.rooms = None;
+    }
     for (index, job) in queue.jobs.iter_mut().enumerate() {
         let Some(result) = future::block_on(future::poll_once(&mut job.task)) else {
             continue;
@@ -112,7 +129,7 @@ pub(in crate::bevy_shell) fn poll(
         }
         return true;
     }
-    claimed
+    claimed || rooms_ready
 }
 
 /// Return true while a missing sheet or a busy queue defers this prediction.
@@ -165,7 +182,13 @@ pub(in crate::bevy_shell) fn pending(
         });
         queue.jobs.push(Job { key: key.clone(), root: root.clone(), task });
     }
-    Ok(missing)
+    // A speculative room must never wait on the shared drawing catalog's
+    // initialization lock. Outdoor coverage and sheet decoding can proceed.
+    let waiting_for_room = queue.rooms.is_some() && sources.iter().any(|source| {
+        matches!(source.map.attributes.environment.as_deref(), Some("INDOOR" | "GATE" | "DUNGEON"))
+            || source.map.map_name == "MnLeagueLobby"
+    });
+    Ok(missing || waiting_for_room)
 }
 
 #[cfg(test)]

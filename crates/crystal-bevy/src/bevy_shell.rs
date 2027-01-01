@@ -6587,6 +6587,14 @@ pub fn run_bevy_shell(
         ),
         native_rtc_source,
     )?;
+    // Start the native pools before opening the audio device and preparing
+    // the renderer. The immutable Minnesota room catalog can load in parallel.
+    #[cfg(not(target_arch = "wasm32"))]
+    let native_pools = native_tasks::plugin();
+    #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+    let tileset_jobs = tileset_images::preload::Queue::startup(
+        voxel_view_enabled && startup_policy::is_minnesota(&runtime),
+    );
     let runtime_shell = {
         #[cfg(feature = "operation-trace")]
         let _span = bevy::log::info_span!("crystal_shell_initialize").entered();
@@ -6835,7 +6843,7 @@ pub fn run_bevy_shell(
         plugins
     };
     #[cfg(not(target_arch = "wasm32"))]
-    let plugins = plugins.set(native_tasks::plugin());
+    let plugins = plugins.set(native_pools);
     #[cfg(any(
         all(target_os = "windows", feature = "desktop-app"),
         all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))
@@ -6924,7 +6932,11 @@ pub fn run_bevy_shell(
         .insert_resource(BattlePresentationOriginFrame::default())
         .init_resource::<crystal_render_api::BattleLocationFrame>()
         .insert_resource(RenderedViewport::default())
-        .insert_resource(RenderedTilesetArt::default())
+        .insert_resource(RenderedTilesetArt {
+            #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+            tileset_jobs,
+            ..default()
+        })
         .insert_resource(HudMode::Status)
         .add_plugins(plugins.set(WindowPlugin {
             primary_window: Some(primary_window),

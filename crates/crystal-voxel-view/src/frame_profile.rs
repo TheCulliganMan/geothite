@@ -154,6 +154,7 @@ const OPERATIONS: &[&str] = &[
     "world.publish_tiles",
     "world.tileset_decode",
     "world.tileset_publish",
+    "world.room_catalog",
     "world.present_source_atlas",
     "region.worker_wait",
     "region.worker",

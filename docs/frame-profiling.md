@@ -202,7 +202,11 @@ warmup. The real lineup, arena and final resolution still need their own
 preparation. The synchronous preview above skips early camera warmup.
 
 Native Minnesota room changes can reuse the preloaded source tiles and
-atlas when the map, crop, drawing inputs and texture handles agree. Moving
+atlas when the map, crop, drawing inputs and texture handles agree.
+Native 3D startup begins parsing the shared room catalog on a worker.
+The loading trace records this as `world.room_catalog` when tracing is
+already active. A predicted doorway can prepare sheets concurrently and
+resume room assembly when the catalog is ready. Moving
 the camera within the same grid only refreshes animated tiles. During a
 modeled entry the field remains live under the transition, while the
 hidden classic map stays cached. Once the arena covers the field, the
