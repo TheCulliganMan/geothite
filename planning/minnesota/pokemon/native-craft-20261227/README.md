@@ -53,55 +53,25 @@ both palettes) in one content-addressed release. No field-sprite, ID, type,
 moves, ecology or story changes. The staged predecessor regression exercises
 all 225 entries and confirms unrelated art/archived content unchanged.
 
-## Northern pike and muskellunge line
+## Badgers, moose, pike and barred owls
 
-Pikeling/Pikeman/Musketunge (MN_263/264/265) receive six full original native
-pose drawings. The old small shark-like profiles were weak and their
-silhouettes did not convincingly communicate a northern pike evolution.
-The new line shifts from a green alert spotted fry, to a longer gold/teal
-lance-jawed pike with a shaped gill plate, to a broad silver/charcoal muskie
-whose asymmetric diving pose has a biological pressure-chamber cheek
-and muscular lateral bars. Each has a flattened snout, real fork tail,
-separately placed rear dorsal/anal fins, near-side pectoral and meaningful
-fin rays; no manufactured weapon or armor. The actual rear three-quarter
-poses show the dorsal flank, posterior fins and natural cheek backs rather
-than an eye pasted onto the rear. Original normal palette is restored to the exact selected vibrant authoring registry (see below); shiny colors, types, levels, moves, field sprites and IDs are unchanged.
+Each stage has its own 56×56 front and 48×48 rear drawing. The mask uses
+separate marks for opaque white and empty space. The same ink indices drive
+the normal and shiny PNGs. The four families use their stable roster IDs.
 
-All six original CRCs and independent source SHA256s are authenticated.
-Explicit transparent masks and four visible inks are verified by the
-complete native renderer portrait path; each silhouette is 8-connected.
-Actual direct Rust verification (shared dependency rlib read-only, output
-isolated) passed all seven portrait-mask tests, including the wool,
-hibernation and pike families. The staged website assets now total 36
-normal/shiny PNGs across exactly nine native species.
+- Settkit, Braclaw and Riftmaul (MN_348–350) progress from a compact crouch
+  through a long digging lunge to a broad stance braced on two heavy paws.
+- Wadebud, Rakehorn and Marshrack (MN_295–297) grow from a springing calf
+  into a head-down yearling and a mature moose with broad antlers.
+- Pikeling, Pikeman and Musketunge (MN_263–265) turn a curled fry into a
+  streamlined swimmer and then a deep-bodied adult with flared gill plates.
+- Owletch, Hollowl and Gloamowl (MN_325–327) progress from tucked wings
+  through a one-legged balancing pose to a dive with both wings in frame.
 
-## Approved pike palette parity
-
-Both verified 2603 raw (SHA256 e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5)
-and hosted (SHA256 dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04)
-packs retain the older muted normal palette for these three species; all
-their native portrait PNGs and 2bpp SHA256s agree exactly across both packs.
-The selected source registry explicitly identifies the authored
-vibrant-20261104-v2 family manifest. Its RGB555 agrees exactly with
-palettes.json and the live 2603 Pokédex, but not either installed pack.
-This correction restores the selected approved colors, not a new palette:
-
-- Pikeling: [32767,8112,9634,0]
-- Pikeman: [32767,3839,15713,0]
-- Musketunge: [32767,32457,20713,0]
-
-The effective RuntimeCatalog mount projects those words and regenerated
-original-index PNGs together after authenticating all six 2bpp and PNG
-SHA256 source preimages. Both the 2D source palette/PNG and the 3D regional
-model pigment anchor now read that one mounted palette. It does not touch
-the original signed pack, save hash, shiny pigment, dedicated field banks,
-side-specific palettes or any other species. A modified source drawing or
-side palette leaves that entire species untouched, and repeating the
-projection changes nothing. The guide's six normal images use the same
-approved words; all six shiny images are byte-identical to the previous art.
-The actual read-only rlib direct Rust projection test passed independent of
-the native integration build; the actual 225-entry predecessor-guide stage
-and idempotence regression passed with the corrected 36-image art release.
+The native palette projection checks the source images and banks before
+applying the normal colors for pike, moose and owls. Shiny colors, field
+sprites and save identifiers stay unchanged. The Pokédex uses the manifest
+for both fresh exports and updates to older pages.
 
 ## Prairie ice guardians, original morphology retained
 

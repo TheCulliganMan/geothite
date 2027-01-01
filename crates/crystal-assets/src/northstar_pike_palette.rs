@@ -1,20 +1,19 @@
-//! Project the selected, previously authored pike family RGB555 colors onto
-//! the older authenticated 2603 portrait banks. Both native renderers use
-//! this mount; PNG and normal.gbcpal must agree before applying newer ink art.
-//! This does not retint other species, shiny palettes or field sprite banks.
+//! Apply the authored pike, moose and owl colors to matching native banks.
+//! Both renderers use this mount. Each change requires both original artwork
+//! pairs and the original normal palette. Shiny and field inks remain intact.
 use anyhow::{Result, ensure};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
-struct PikePalette {
+struct PortraitPalette {
     token: &'static str,
     old: [u16; 4],
     approved: [u16; 4],
     front: [&'static str; 2],
     back: [&'static str; 2],
 }
-const PIKE: [PikePalette; 3] = [
-    PikePalette {
+const PIKE: [PortraitPalette; 3] = [
+    PortraitPalette {
         token: "pikeling",
         old: [32767, 16180, 9607, 0],
         approved: [32767, 8112, 9634, 0],
@@ -27,7 +26,7 @@ const PIKE: [PikePalette; 3] = [
             "fc7b9e1e98b11505f97486bd3f040ee95addbe532162c0ff565b20ae4c1b3b25",
         ],
     },
-    PikePalette {
+    PortraitPalette {
         token: "pikeman",
         old: [32767, 12983, 12645, 0],
         approved: [32767, 3839, 15713, 0],
@@ -40,7 +39,7 @@ const PIKE: [PikePalette; 3] = [
             "406fe91c7b852604e9d75d2fe95d7fd8fe4cc36f98bbaa2ece556a51371d7f20",
         ],
     },
-    PikePalette {
+    PortraitPalette {
         token: "musketunge",
         old: [32767, 26356, 8521, 0],
         approved: [32767, 32457, 20713, 0],
@@ -54,6 +53,88 @@ const PIKE: [PikePalette; 3] = [
         ],
     },
 ];
+
+const MOOSE_AND_OWLS: [PortraitPalette; 6] = [
+    PortraitPalette {
+        token: "wadebud",
+        old: [32767, 17146, 9770, 0],
+        approved: [32767, 6911, 5703, 0],
+        front: [
+            "d8db2d2a5e55652fc49d30008c6777cfa66a7e4ed993f410efd59b6f3ffa3313",
+            "f0bdc6c82df443833f68eb822c693ba75663cc6834fcb1bf2fce35255588e6ee",
+        ],
+        back: [
+            "a2dd464252a1761014d34204a8e5fc48af32fd262e07c0e3c5a16b9b11351dda",
+            "adbaebf55d61376f1b71f8eeabeaed65bacd21125feb5736140787d37b445164",
+        ],
+    },
+    PortraitPalette {
+        token: "rakehorn",
+        old: [32767, 13106, 16837, 0],
+        approved: [32767, 5047, 15841, 0],
+        front: [
+            "270ab13f8fe2961a62eac26dddb0784084683125e977051d902d8cc5ea38242e",
+            "1e988f45ee65a5423fe83109bb197efaaa412d436c842ba3228ffe5c0736076d",
+        ],
+        back: [
+            "af392b002867fe0d7b1f6113679060dbc4ca75aedd884608f6c98c5f16366a00",
+            "7ed6ae0882d2406c285074e279ccaf0618f9c07a0107facac4bbb0dc96e282b7",
+        ],
+    },
+    PortraitPalette {
+        token: "marshrack",
+        old: [32767, 14133, 15716, 0],
+        approved: [32767, 20428, 15682, 0],
+        front: [
+            "3585215429205f90b387f9f46b8b5335e7a8ec47ef700b114bac4c3944934caf",
+            "2024c110ebbec928c905bf8806aeea79247ea2cb1409b154f42a62b72a73d248",
+        ],
+        back: [
+            "b8885b2e4da14c12077e1af680db23024692c633e5362895aaf414c1b341e04e",
+            "77331082be5e1815c89143da631b48fc78d8ba96bf0f2c9faa21499c993d44c5",
+        ],
+    },
+    PortraitPalette {
+        token: "owletch",
+        old: [32767, 32217, 18662, 0],
+        approved: [32767, 25087, 24939, 0],
+        front: [
+            "197d2735d11adca84b12e47d69e5ff010b793ab219ac517186e34388980890ab",
+            "d734357cab34f21de6969b284d87af2db34a17649dc5a434a1be413c62cdff01",
+        ],
+        back: [
+            "95c50e87d35eca4b0b8cdd849f72a62121aa2852794ab20fbd2613deb70840d4",
+            "5815798d25faae3289d914d1d13dc92ec68fc0f73e821c0f87f90b078bae2417",
+        ],
+    },
+    PortraitPalette {
+        token: "hollowl",
+        old: [32767, 31094, 20740, 0],
+        approved: [32767, 32151, 22789, 0],
+        front: [
+            "d418fb98c68b72cbd4540ae7ae5ec55e02139d16a40ab88cbccfbbfd824ec97c",
+            "13e017e2d358da6dfc38975d921d0ed68c86f8b5921bbc94941741417117ddb6",
+        ],
+        back: [
+            "bf7267eb9ac6d05622e15caa7a15761cdaba1de382a015b00927868ef1d01c84",
+            "11cea4fa6b4c7fbfcb869b23089a66df8b874b29954138de08d13f92bb3b92cf",
+        ],
+    },
+    PortraitPalette {
+        token: "gloamowl",
+        old: [32767, 30003, 19746, 0],
+        approved: [32767, 27995, 14626, 0],
+        front: [
+            "d0ec8b064b861c86c3ae62cfe0864d81fc55608225387ae8ddfacfc63c539ba0",
+            "7eecf6f462efd597f81aff00be42db582b067d892787cc8aa1be32e46b6b8d54",
+        ],
+        back: [
+            "0c7fe7751c9c90ce083d72be44348369132b0e6186d0919a2b9c4eae68d9891a",
+            "b593379d1d9da937a02cbff4b21ec75dcfa9ac6414cc898c7ef608e5d6125ca9",
+        ],
+    },
+];
+
 fn palette_bytes(words: [u16; 4]) -> Vec<u8> {
     words.into_iter().flat_map(u16::to_le_bytes).collect()
 }
@@ -61,7 +142,7 @@ fn hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 fn pixels(tiles: &[u8], size: usize, back: bool) -> Result<Vec<u8>> {
-    ensure!(tiles.len() == size * size / 4, "pike native dimensions");
+    ensure!(tiles.len() == size * size / 4, "native portrait dimensions");
     Ok((0..size * size)
         .map(|i| {
             let (x, y) = (i % size, i / size);
@@ -82,7 +163,7 @@ fn pixels(tiles: &[u8], size: usize, back: bool) -> Result<Vec<u8>> {
 /// specific palettes and missing art are never overwritten. Both source PNGs
 /// and the common normal palette update atomically, preserving original indices.
 pub fn apply(files: &mut BTreeMap<String, Vec<u8>>) -> Result<()> {
-    for spec in &PIKE {
+    for spec in PIKE.iter().chain(&MOOSE_AND_OWLS) {
         let root = format!("gfx/pokemon/{}", spec.token);
         let pal = format!("{root}/normal.gbcpal");
         if files.get(&pal) != Some(&palette_bytes(spec.old))

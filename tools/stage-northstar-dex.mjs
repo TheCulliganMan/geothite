@@ -1,9 +1,11 @@
 // Update a local copy of a Rust-exported Pokédex. Its catalog and media may
 // belong to a versioned release, so only redirect the presentation files.
 import { copyFileSync, cpSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { dirname, join, resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
 import { refreshDexShell } from './refresh-northstar-dex-shell.mjs';
+import { applySpriteCraft, loadSpriteCraft } from './northstar-sprite-craft.mjs';
 
 const [input, output] = process.argv.slice(2);
 if (!output || process.argv.length !== 4) {
@@ -21,6 +23,24 @@ cpSync(input, output, { recursive: true, filter: file => {
   if (info.isDirectory()) return true;
   return info.isFile() && (resolve(file) === resolve(input, catalog) || /\.(?:png|webp|gif|jpg|mp4)$/i.test(file));
 } });
+// Art also ships when the site reuses an export without a new game record set.
+const craft = loadSpriteCraft();
+mkdirSync(join(output, craft.prefix), { recursive: true });
+for (const [name, png] of craft.assets) writeFileSync(join(output, craft.prefix, name), png);
+const data = JSON.parse(readFileSync(join(input, catalog), 'utf8'));
+let download = catalog;
+if (Array.isArray(data.species)) {
+  for (const row of data.species) {
+    const words = craft.normal.get(row.identity.id);
+    if (words) row.normal_rgb555 = words;
+  }
+  data.sprite_craft_release = craft.prefix;
+  const body = JSON.stringify(data);
+  const hash = createHash('sha256').update(body).digest('hex').slice(0, 20);
+  download = 'releases/northstar-' + hash + '/pokedex.json';
+  mkdirSync(join(output, dirname(download)), { recursive: true });
+  writeFileSync(join(output, download), body);
+}
 const source = name => new URL(`../web-client/pokedex/${name}`, import.meta.url);
 const read = name => readFileSync(source(name), 'utf8');
 const entryTemplate = JSDOM.fragment(read('entry.html'));
@@ -175,6 +195,8 @@ function stage(file, page) {
     dom = updated;
   }
   const { document } = dom.window;
+  if (page === 'index') required(document, '.data-download').setAttribute('href', '/pokedex/' + download);
+  applySpriteCraft(craft, document.body);
   if (page === 'entry') updateEntry(document);
   if (page === 'moves') updateMoves(document);
   updateRegion(document);
