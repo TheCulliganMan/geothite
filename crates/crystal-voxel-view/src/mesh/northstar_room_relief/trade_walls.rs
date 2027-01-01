@@ -35,6 +35,21 @@ fn shop(map: &str) -> Option<Shop> {
             wood: "Lake",
             windows: &[(3, 4, "cityView4x1")],
         },
+        "MnMinneapolisPatternStudio" => Shop {
+            bounds: [0, 0, 18, 8],
+            wood: "Craft",
+            windows: &[(3, 3, "cityView3x0"), (12, 4, "riverView4x0")],
+        },
+        "MnMinneapolisFieldClub" => Shop {
+            bounds: [0, 0, 18, 10],
+            wood: "Pine",
+            windows: &[(3, 4, "woodView4x1"), (7, 3, "riverView3x0")],
+        },
+        "MnMinneapolisMusicRoom" => Shop {
+            bounds: [0, 0, 18, 14],
+            wood: "Lake",
+            windows: &[(0, 3, "cityView3x1"), (9, 3, "cityView3x0")],
+        },
         "MnMinneapolisArtsStudio" => Shop {
             bounds: [0, 0, 18, 8],
             wood: "Craft",
@@ -83,6 +98,8 @@ pub(super) fn floor(map: &str, x: usize) -> u8 {
         "MnMankatoCampusHall" if x < 14 => 2,
         "MnStPaulEastWorkshop" if x < 15 => 1,
         "MnMankatoCampusHall" | "MnStPaulEastWorkshop" => 5,
+        "MnMinneapolisMusicRoom" => 1,
+        "MnMinneapolisPatternStudio" if x >= 12 => 2,
         "MnMankatoPress" if x >= 14 => 2,
         "MnMankatoPress" | "MnMinneapolisPrintShop" => 1,
         "MnMinneapolisToolWorkshop" if x >= 16 => 5,
@@ -254,7 +271,13 @@ fn rug(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots: &[Plot], map: &st
     const QUILL: [u16; 9] = [0x00f, 0x01b, 0x037, 0x06e, 0x05c, 0x038, 0x040, 0x080, 0x3f8];
     const GEAR: [u16; 9] = [0x030, 0x1fe, 0x186, 0x0a4, 0x1ce, 0x0a4, 0x186, 0x1fe, 0x030];
     const BRUSH: [u16; 9] = [0x006, 0x00c, 0x018, 0x030, 0x060, 0x0f0, 0x0b0, 0x130, 0x1e0];
+    const LEAF: [u16; 9] = [0x03f, 0x07f, 0x0f7, 0x1ef, 0x1df, 0x1be, 0x17c, 0x0c0, 0x100];
+    const NOTE: [u16; 9] = [0x00f, 0x0ff, 0x088, 0x088, 0x088, 0x0f8, 0x1f8, 0x380, 0x380];
+    const STAR: [u16; 9] = [0x030, 0x132, 0x0fc, 0x078, 0x3ff, 0x078, 0x0fc, 0x132, 0x030];
     let (left, row, ground, icon) = match map {
+        "MnMinneapolisPatternStudio" => (7, 2, [0.44, 0.028, 0.11], STAR),
+        "MnMinneapolisFieldClub" => (5, 6, [0.038, 0.20, 0.15], LEAF),
+        "MnMinneapolisMusicRoom" => (4, 1, [0.31, 0.014, 0.052], NOTE),
         "MnMankatoBakery" => (5, 4, [0.49, 0.019, 0.046], MUG),
         "MnMankatoPress" => (2, 2, [0.028, 0.093, 0.227], QUILL),
         "MnMinneapolisToolWorkshop" => (1, 2, [0.39, 0.047, 0.017], GEAR),

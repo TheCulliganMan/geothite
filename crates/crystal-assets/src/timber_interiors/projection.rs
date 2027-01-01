@@ -469,7 +469,9 @@ pub fn resolve(
             (map, width, blocks.len()),
             ("MnMankatoBakery" | "MnMankatoCampusHall" | "MnStPaulEastWorkshop", 12, 72)
                 | ("MnMankatoPress", 11, 44)
-                | ("MnMinneapolisArtsStudio" | "MnMinneapolisCommunityKitchen", 10, 40)
+                | ("MnMinneapolisArtsStudio" | "MnMinneapolisCommunityKitchen" | "MnMinneapolisPatternStudio", 10, 40)
+                | ("MnMinneapolisFieldClub", 10, 50)
+                | ("MnMinneapolisMusicRoom", 10, 70)
                 | ("MnMinneapolisToolWorkshop", 12, 48)
                 | ("MnMinneapolisPrintShop", 8, 32)
         ) {
