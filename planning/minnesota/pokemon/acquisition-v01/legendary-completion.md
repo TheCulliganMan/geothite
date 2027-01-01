@@ -11,7 +11,7 @@ existing encounter flags. Reading a rumor or opening the Journal is optional.
 | Vergloom | 40 | The Route 8 warden counts an extra birch on the walk home. | South of Bemidji, talk to the birch walker or inspect any one of the fallen trunk, footprint and moss. Look by the pools northeast of the walker. |
 | Babehemoth | 60 | In Bemidji, ask about a hoofprint big enough to fish in. | Follow the [Tall Tale Trail](../../revisions/trail-discoveries-v01/tall-tale.md) investigation below. Look for the blue ox at the pool. |
 | Bunjant | 60 | The logger in Bemidji Heritage House knows why the crew leaves three cuts on a tree. | Watch the loose log as it rolls toward the sapling. After reporting the marks, return to the old camp. |
-| Verdigrim | 60 | The Boundary Waters dockhand heard something through the hull of a canoe. | At the intake, stop the drill, close the sump outlet and open the clean bypass. Once the crew is clear, approach the northeast cut. |
+| Verdigrim | 60 | The Boundary Waters dockhand recognizes the howl that guided a lost miner home. | Help Verdigrim protect the lake. Stop the drill, close the sump outlet and open the clean bypass. Once the crew is clear, you can meet him in the northeast cut. |
 | Kettlurk | 60 | Ask about the sisters who race leaves on the cedar approach north of Grand Marais. | After Kettlurk is free and the survey is restored, take the stairs to Devil's Kettle. Talk to the ranger and visit the pool at the twin falls. |
 
 ## Two builders on Tall Tale Trail

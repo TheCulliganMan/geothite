@@ -6,6 +6,8 @@ use crate::models::{
     ITEM_POCKET_TM_HM, Item, LearnedMove, Move, Party, Pokemon, PokemonSpecies, Stat,
     calculate_stats, max_move_pp,
 };
+use crate::northstar::berries::Berry;
+use crate::northstar::pies::{Flavor, Pie};
 use crate::state::{BattleMemory, GameState};
 use crate::systems::battle_rewards::{
     BattleLevelUpHappinessContext, BattleRewardError, BattleRewardRules, apply_direct_level_gain,
@@ -417,6 +419,8 @@ pub fn item_payload_issues_with_known_field_rules(
             None => issues.push(ItemPayloadIssue::MissingPpRestoreScope),
         }
         if let Some(points) = item.pp_restore_points
+            && !(item.script_name == Berry::Partridgeberry.item()
+                && item.pp_restore_scope.as_deref() == Some("POKEMON") && points == 2)
             && (!matches!(points, 5 | 10)
                 || (item.pp_restore_scope.as_deref() == Some("POKEMON") && points == 5))
         {
@@ -785,6 +789,66 @@ fn require_no_active_battle_for_party_item(state: &GameState) -> Result<(), Batt
     }
 }
 
+/// Feed a party member with the move catalog available for Rich fillings.
+///
+/// # Errors
+/// Returns the normal item errors for an invalid target or a wasted serving.
+pub fn feed_with_moves(
+    pokemon: &mut Pokemon,
+    item: &Item,
+    moves: &BTreeMap<String, Move>,
+    consumed: bool,
+) -> Result<BattleItemOutcome, BattleItemError> {
+    if let Some(pie) = Pie::from_item(&item.script_name) {
+        return feed_pie(pokemon, item, pie, moves, consumed);
+    }
+    apply_active_battle_item_effect(pokemon, item, consumed)
+}
+
+fn feed_pie(
+    pokemon: &mut Pokemon,
+    item: &Item,
+    pie: Pie,
+    moves: &BTreeMap<String, Move>,
+    consumed: bool,
+) -> Result<BattleItemOutcome, BattleItemError> {
+    if pokemon.is_egg {
+        return Err(BattleItemError::TargetEgg { item_id: item.script_name.clone() });
+    }
+    if pokemon.hp == 0 {
+        return Err(BattleItemError::TargetFainted { item_id: item.script_name.clone() });
+    }
+    let mut outcome = unchanged_battle_item_outcome(pokemon, item, consumed);
+    if pie.has(Flavor::Rich) {
+        let slot = pokemon.moves.iter().enumerate().filter_map(|(i, m)| {
+            let cap = max_move_pp(moves.get(&m.name)?.pp, m.pp_ups);
+            (m.current_pp < cap).then_some((m.current_pp, i, cap))
+        }).min();
+        if let Some((pp_before, move_slot, cap)) = slot {
+            let m = &mut pokemon.moves[move_slot];
+            m.current_pp = pp_before.saturating_add(5).min(cap);
+            outcome.pp_changes.push(BattleItemPpChange {
+                move_slot, move_id: m.name.clone(), pp_before, pp_after: m.current_pp,
+            });
+        }
+    }
+    if pie.has(Flavor::Fresh) {
+        pokemon.status = None;
+        pokemon.sleep_turns = 0;
+        pokemon.confusion_turns = 0;
+    }
+    pokemon.hp = pokemon.hp.saturating_add(pie.recovery(pokemon.max_hp)).min(pokemon.max_hp);
+    outcome.hp_after = pokemon.hp;
+    outcome.status_after = pokemon.status.clone();
+    outcome.confusion_turns_after = pokemon.confusion_turns;
+    if outcome.hp_before == outcome.hp_after && outcome.status_before == outcome.status_after
+        && outcome.confusion_turns_before == outcome.confusion_turns_after && outcome.pp_changes.is_empty()
+    {
+        return Err(BattleItemError::NoTargetChange { item_id: item.script_name.clone() });
+    }
+    Ok(outcome)
+}
+
 pub fn apply_active_battle_item_effect(
     pokemon: &mut Pokemon,
     item: &Item,
@@ -794,6 +858,31 @@ pub fn apply_active_battle_item_effect(
         return Err(BattleItemError::TargetEgg {
             item_id: item.script_name.clone(),
         });
+    }
+    if let Some(pie) = Pie::from_item(&item.script_name) {
+        return feed_pie(pokemon, item, pie, &BTreeMap::new(), consumed);
+    }
+    if let Some(berry) = Berry::from_item(&item.script_name) {
+        if let Some(amount) = berry.healing(pokemon.max_hp) {
+            if pokemon.hp == 0 {
+                return Err(BattleItemError::TargetFainted { item_id: item.script_name.clone() });
+            }
+            let mut result = unchanged_battle_item_outcome(pokemon, item, consumed);
+            pokemon.hp = pokemon.hp.saturating_add(amount).min(pokemon.max_hp);
+            if berry == Berry::Haskap { pokemon.confusion_turns = 0; }
+            result.hp_after = pokemon.hp;
+            result.confusion_turns_after = pokemon.confusion_turns;
+            if result.hp_before == result.hp_after && result.confusion_turns_before == result.confusion_turns_after {
+                return Err(BattleItemError::NoTargetChange { item_id: item.script_name.clone() });
+            }
+            return Ok(result);
+        }
+        if berry.targeted_cure() {
+            let mut result = apply_status_heal(pokemon, item, consumed)?;
+            pokemon.hp = pokemon.hp.saturating_add((pokemon.max_hp / 8).max(1)).min(pokemon.max_hp);
+            result.hp_after = pokemon.hp;
+            return Ok(result);
+        }
     }
     // X Accuracy sets the battle-side SUBSTATUS_X_ACCURACY bit in Crystal; it
     // never changes the Pokemon's accuracy stage.  The owning battle runtime
@@ -1670,6 +1759,7 @@ fn apply_restore_pp(
         "POKEMON" => {
             if let Some(points) = item.pp_restore_points
                 && points != 10
+                && !(points == 2 && item.script_name == Berry::Partridgeberry.item())
             {
                 return Err(BattleItemError::InvalidPpRestorePoints {
                     item_id: item.script_name.clone(),

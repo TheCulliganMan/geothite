@@ -1,0 +1,20 @@
+// Purple Ribbon Reel · two-step for the Minnesota State Fair show ring
+@drive
+@master 3
+@pulse 1 2
+@mix 12 8 1 2
+D4:2. -:2 F#4:2. -:2 -:4 A4:2. E5:2. | A3:2. -:2 D4:2. -:2 -:4 F#4:2. C#5:2. | D3:2 A2:2 D3:2 F#3:2 A2:2 -:2 E3:2 A2:2 | d..ns...d..ns.ng
+@loop
+@mix 12 9 1 2
+F#5:3! E5 D5:2 A4:2 B4 D5 F#5:2 E5:3 D5 | -:2 A4:2. - F#4 A4:2. G4:2 -:2 G4:2. C#4:2 | D3:3 A2 D3:2 A2:2 G2:2 D3:2 A2:3 C#3 | d..us.g.d.g.s..n
+C#5:2 A4:2 B4 D5 E5:2! D5:3 - A4:2. F#4:2. | - E4:2. F#4 G4:2 A4:2 F#4:2 A4:2 -:2 D4:2. | A2:2 E3:2 G3:2 E3:2 D3:3 A2 D3:2 F#3:2 | d.n.s.ngd..gs.n.
+G4:2! B4 D5 - B4:2 G4 A4 C#5 E5 A5 G5:2 E5:2 | D4:2 -:2 F#4:2 G4:2 -:2 G4:2 E4:3 C#4 | G2:3 D3 G3:2 D3:2 A2:3 C#3 E3:2 A3:2 | d..us..gd.g.s.ng
+F#5:2. D5:2. C#5 D5 B4:2 A4:3 - E5:2. G5:2. | D4:2 F#4:2 - D4 E4:2 C#4:2 E4:2 G4 - C#5:2 | B2:2 F#3:2 G2:2 B2:2 A2:2 E3:2 A3:2 E3:2 | d..ns.u.d.g.snng
+@pulse 2 1
+@mix 10 11 1 2
+F#5:2 - B4 D5:3 - G5:2. - D5 B4:2 G4:2 | D4:2 F#4 A4 B4:2 A4:2 B4:3 G4 D4:2 F#4:2 | B2:3 F#3 B2:2 F#3:2 G2:2 D3:2 G3:2 D3:2 | d..ns.g.d.g.s.u.
+E5:2. A4:2. - C#5 D5 E5 F#5:4 -:2 A4:2 | G4:2 A4 B4 C#5:2 E4:2 A4:2 F#4 D4 - F#4 A4:2 | A2:3 E3 C#3:2 E3:2 D3:3 A2 D3:2 F#3:2 | d..ns.ngd...s.g.
+@pulse 1 2
+@mix 13 8 1 2
+B4:2 D5:2 G5:2 F#5 E5 F#5 A5 F#5 D5 A4:3 - | D4 G4 B4:2 -:2 D5:2 D5:2 A4:2 F#4:2. -:2 | G2:2 D3:2 B2:2 G2:2 F#2:3 A2 D3:2 F#3:2 | d..us..gd.g.sn..
+B4:2! C#5 D5 E5:2! C#5:2 D5:3! - F#4 A4 D5 E5 | G4:2 - B4 A4:2. E4:2 F#4:2. D4:2. -:2 A4:2 | E3:2 B2:2 A2:2 C#3:2 D3:2 A2:2 D3:2 A2:2 | d.n.s.ngd..gsngg

@@ -1888,6 +1888,24 @@ impl GameDataSet {
             Ok(())
         })?;
         edit(self, "MnBoundaryIntake", |_, room| {
+            // Older packs show the joint breaking just after the wolf moves.
+            // Keep the pack's tile ID and all dialogue and event offsets.
+            if let Some(reveal) = room
+                .scripts
+                .get_mut("MnVerdigrimExposure")
+                .and_then(Value::as_array_mut)
+                && let Some(start) = reveal.windows(5).position(|ops| {
+                    ops[0] == c("appear", &["MN_VERDIGRIM_INTAKE"])
+                        && ops[1] == c("cry", &["VERDIGRIM"])
+                        && ops[2] == c("applymovement", &["MN_VERDIGRIM_INTAKE", "MnVerdigrimPaw"])
+                        && ops[3]["command"] == "changeblock"
+                        && ops[3]["args"][0] == "22"
+                        && ops[3]["args"][1] == "10"
+                        && ops[4] == c("refreshmap", &[])
+                })
+            {
+                reveal[start..start + 5].rotate_right(2);
+            }
             // Target the bypass's existing completed branch, not the shared
             // repeat handler for the other two controls. This preserves the
             // entire rescue program and every saved instruction offset.

@@ -80,8 +80,8 @@ fn every_route_has_several_independent_daily_harvests() -> Result<()> {
         pick(&mut state, next),
         FieldItemPickupOutcome::Collected { .. }
     ));
-    assert_eq!(state.bag.items["MN_THIMBLEBERRY"], 1);
-    assert_eq!(state.bag.items["MN_HASKAP"], 1);
+    assert_eq!(state.bag.items["MN_THIMBLEBERRY"], 2);
+    assert_eq!(state.bag.items["MN_HASKAP"], 2);
     state
         .apply_daily_reset(&mut ReplayDivider::new([]))
         .expect("daily reset");
@@ -89,6 +89,21 @@ fn every_route_has_several_independent_daily_harvests() -> Result<()> {
         pick(&mut state, first),
         FieldItemPickupOutcome::Collected { .. }
     ));
-    assert_eq!(state.bag.items["MN_THIMBLEBERRY"], 2);
+    assert_eq!(state.bag.items["MN_THIMBLEBERRY"], 4);
+
+    let haskap = &data.items["MN_HASKAP"];
+    state.bag.items.insert("MN_HASKAP".into(), 98);
+    assert!(matches!(
+        pick(&mut state, next),
+        FieldItemPickupOutcome::Collected { quantity: 1, .. }
+    ));
+    assert!(matches!(pick(&mut state, next), FieldItemPickupOutcome::BagFull { .. }));
+    assert!(state.bag.remove_item(haskap, 2).expect("make space"));
+    assert!(matches!(
+        pick(&mut state, next),
+        FieldItemPickupOutcome::Collected { quantity: 1, .. }
+    ));
+    assert_eq!(state.bag.quantity(haskap), 98);
+    assert!(matches!(pick(&mut state, next), FieldItemPickupOutcome::AlreadyCollected { .. }));
     Ok(())
 }

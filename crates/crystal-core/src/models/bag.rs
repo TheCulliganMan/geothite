@@ -175,6 +175,15 @@ pub enum BagSaveError {
 }
 
 impl Bag {
+    // The Pail is a view of the same stacks. Older saves can contain several
+    // full stacks of one berry. Keep those and reserve one slot per distinct ID.
+    fn item_capacity(&self) -> usize {
+        let reserved = self.items.keys()
+            .filter(|id| crate::northstar::pies::pail_item(id))
+            .collect::<std::collections::BTreeSet<_>>();
+        ITEM_POCKET_CAPACITY + reserved.len()
+    }
+
     pub fn switch_pc_item_stacks(
         &mut self,
         source_index: usize,
@@ -214,13 +223,17 @@ impl Bag {
             return Err("quantity must be positive".to_string());
         }
         match definition.pocket.as_str() {
-            ITEM_POCKET_ITEM => add_to_inventory(
-                &mut self.items,
-                &definition.script_name,
-                quantity,
-                MAX_ITEM_STACK,
-                Some(ITEM_POCKET_CAPACITY),
-            ),
+            ITEM_POCKET_ITEM => {
+                let pail = crate::northstar::pies::pail_item(&definition.script_name);
+                let owned = self.quantity(definition);
+                if pail && owned.saturating_add(quantity) > MAX_ITEM_STACK {
+                    return Ok(false);
+                }
+                let capacity = self.item_capacity() + usize::from(pail && owned == 0);
+                add_to_inventory(
+                    &mut self.items, &definition.script_name, quantity, MAX_ITEM_STACK, Some(capacity),
+                )
+            }
             ITEM_POCKET_BALL => add_to_inventory(
                 &mut self.balls,
                 &definition.script_name,
@@ -421,7 +434,7 @@ impl Bag {
     }
 
     pub fn validate(&self) -> Result<(), String> {
-        validate_inventory(&self.items, MAX_ITEM_STACK, ITEM_POCKET_CAPACITY, "items")?;
+        validate_inventory(&self.items, MAX_ITEM_STACK, self.item_capacity(), "items")?;
         validate_inventory(&self.pc_items, MAX_ITEM_STACK, PC_ITEM_CAPACITY, "pc_items")?;
         validate_inventory(&self.balls, MAX_ITEM_STACK, BALL_POCKET_CAPACITY, "balls")?;
         let capacity = key_item_capacity(self.key_items.keys().map(String::as_str));

@@ -4920,16 +4920,16 @@ Catch rate 45; base EXP 223; GROWTH_MEDIUM_SLOW; egg groups EGG_GROUND/EGG_GROUN
 ## MN_F145: Verdigrim
 
 Minnesota timber wolves, glacial float copper and Ojibwe wolf-as-companion
-teachings inspire an original massive copper wolf. Team Lode exposes it while
-removing glacial overburden.
+teachings inspire an original copper wolf. Team Lode hauls him from his dry cave
+and drops him into the intake. The wash jet scours his coat.
 
 ### MN_319 Verdigrim — STEEL/POISON
 
 Copper Howl Pokémon. 9′4″; 794 lb. Legendary; no evolution.
 Stats: 110 / 120 / 130 / 60 / 80 / 100 (total 600).
 
-Its copper coat leaks poison that turns water green. It seals currents with
-its broad tail before it sleeps.
+Poison lies under the green crust of its copper coat. Its howl guides lost
+miners back to daylight.
 
 Level moves: 1: TACKLE; 1: HARDEN; 1: POISON_GAS; 8: BITE; 15: METAL_CLAW;
 22: GLARE; 29: SLUDGE; 36: PROTECT; 40: CRUNCH; 44: POISON_JAB;
@@ -4941,5 +4941,5 @@ ROCK_SMASH, STRENGTH. Egg moves: none.
 
 Catch rate 3; base EXP 255; genderless; GROWTH_SLOW; EGG_NONE/EGG_NONE.
 Native art and provenance: [MN_F145](sprites/mn-f145/DESIGN.md).
-The green-water reveal and optional encounter are authored in
-[verdigrim-story.json](verdigrim-story.json); playable integration is pending.
+The [Boundary Intake rescue](verdigrim-story.json) ends with a voluntary
+encounter in the northeast cut.

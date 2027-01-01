@@ -100,7 +100,7 @@ The [approved replacement plan](expansion/20261027-eleven-generation.json) adds 
 
 | 043, 044, 318 | Jiglet — Steel/Water → Trollure — Steel/Water → Crappeller — Steel/Water | Living fishing lure: a painted jig with a hook tail becomes a fin-spinning lure, then a broad crappie-patterned adult with a large crown spinner blade. |
 
-| 319 | Verdigrim — Steel/Poison | Legendary wolf formed from Minnesota-inspired glacial float copper, with green patina and smooth copper high points. Ojibwe wolf-as-companion teachings inform its character. Team Lode exposes it during excavation; its green poisonous discharge and heavy channel-sealing tail counter Kettlurk's returning current. [Design and native art](sprites/mn-f145/DESIGN.md); playable story integration pending. |
+| 319 | Verdigrim — Steel/Poison | A timber wolf of glacial float copper who guides miners home. His coat holds poison. When Lode drops him into the intake, he blocks the drain until the player can close the outlet. [Design and native art](sprites/mn-f145/DESIGN.md) · [Intake rescue](verdigrim-story.json) |
 
 ## Two-stage families
 

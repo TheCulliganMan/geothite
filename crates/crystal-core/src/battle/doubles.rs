@@ -109,6 +109,10 @@ impl DoubleBattle {
 }
 
 impl BattleCombatState {
+    pub(super) fn targeting_teammate(&self) -> bool {
+        self.doubles.as_deref().is_some_and(|pair| pair.context.ally_source.is_some())
+    }
+
     /// Open the partner positions with the first other conscious non-eggs.
     /// Returns false without changing combat if either team cannot send two.
     pub fn enable_doubles(&mut self) -> bool {

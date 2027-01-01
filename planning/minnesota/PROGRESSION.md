@@ -104,6 +104,14 @@ trip for this session. Completed trips show DONE.
 Visiting the second room first gives a lead. B returns to the local conversation.
 Each prize waits if the Pack is full. Talk to the same person after making room.
 
+### North Shore Pie Shop
+
+Visit the baker on Route 11 for a free Sweet Pie. Bring two berries of
+one flavor to bake another. The Lake Badge opens mixed fillings and the
+Harbor Badge opens the eight house recipes. After the Hall of Fame, the
+baker trades surplus berries for varieties you have already found.
+See the [berry guide and pie recipes](north-shore-pies.md) for effects and fees.
+
 ### State Fair
 
 On the fairgrounds and in the three halls, the Journal opens to your Fair

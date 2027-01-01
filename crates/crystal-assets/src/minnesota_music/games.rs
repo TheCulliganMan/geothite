@@ -113,6 +113,7 @@ pub static ALL: &[&Game] = &[
     &BARN_BRUSH,
     &DAIRY_TRAY,
     &GRANDSTAND,
+    &SHOW_RING,
     &PAVILION,
     &CAMP_KITCHEN,
     &FETCH,
@@ -402,6 +403,20 @@ pub static GRANDSTAND: Game = Game::new(
         "One More Breath",
         "The Last Note · Grandstand",
         "Two taps on an open D start the reel. The choir echoes the fiddle, then the girl holds her last note a whole beat longer.",
+    ],
+);
+
+/// Purple Ribbon Reel • Best in Show · State Fair.
+pub static SHOW_RING: Game = Game::new(
+    "MUSIC_MN_SHOW_RING",
+    include_str!("show_ring.score"),
+    8,
+    [1, 2, 2],
+    Recording::new("9858be49", 47_255, 425_292),
+    [
+        "Purple Ribbon Reel",
+        "Best in Show · State Fair",
+        "A two-step for the ring. Listen for the lower horn taking the lead on the far turn.",
     ],
 );
 

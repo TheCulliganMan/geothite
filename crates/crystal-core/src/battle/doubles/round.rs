@@ -353,6 +353,7 @@ fn end_of_round(
         for side in SIDES {
             if state.pokemon(side).hp > 0 {
                 turn::apply_held_stat_boost(state, side, rules.items, rules.multipliers, events)?;
+                turn::regional_food::end_turn(state, side, rules.moves, rules.multipliers, events)?;
                 turn::apply_held_hp_healing(state, side, rules.items, events)?;
                 turn::apply_held_status_healing(
                     state,

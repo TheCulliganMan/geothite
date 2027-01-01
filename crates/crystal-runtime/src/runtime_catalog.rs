@@ -4995,7 +4995,11 @@ impl CrystalRuntime {
                     map_name: map_name.clone(),
                 },
                 asm_text: None,
-                body: Some(self.resolve_text_body_constants(state, body)?),
+                body: Some(if let Some(order) = self.data.pie_counter_text(state, label) {
+                    order
+                } else {
+                    self.resolve_text_body_constants(state, body)?
+                }),
                 queued_text_events: state.script_runtime.text_events.len(),
             });
         }

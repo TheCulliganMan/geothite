@@ -198,9 +198,9 @@ fn discovery_note(species: &str, map: &str) -> String {
              leaves. Look in the pool by the twin falls."
         }
         ("VERDIGRIM", "MnBoundaryIntake") => {
-            "Ask the Boundary Waters dockhand about the howl. At the intake, stop the drill, \
-             close the sump outlet and open the clean bypass. Once the crew is clear, look for \
-             Verdigrim in the northeast cut."
+            "Ask the Boundary Waters dockhand about the howl. Help Verdigrim protect the lake \
+             at the intake. Stop the drill, close the sump outlet and open the clean bypass. \
+             Once the crew is clear, you can meet him in the northeast cut."
         }
         _ => return "Requires the local discovery conditions.".into(),
     };

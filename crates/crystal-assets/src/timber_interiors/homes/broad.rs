@@ -13,9 +13,10 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
             bed(p, 1, 2, "bedSpread3");
             p.open(7, 2, "oakShadeJoin");
             p.paint(9, 1, "pitcher");
-            p.paint(1, 4, "travelChest");
+            p.paint(1, 5, "travelChest");
             p.paint(9, 6, "potleaf");
             return_lane(p, 6, 3, 8);
+            finish_bungalow(p, 1, 9);
         }
         ("MnBemidjiShelfHouse", 8) => {
             // The shelf wraps into a small writing desk by the window.
@@ -26,6 +27,7 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
             pair(p, 0, 4, ["leftBenchletters", "rightBenchbook"]);
             pair(p, 0, 5, ["leftApronquill", "rightApronmug"]);
             return_lane(p, 6, 4, 9);
+            finish_bungalow(p, 0, 10);
         }
         ("MnDuluthFisherCottage", 12) => {
             // Two berths with a shared lamp and a drying rack. Keep the
@@ -163,6 +165,26 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
 // The expanded garden flat repeats the former south wall and part of a
 // carpet in the middle of the room. Lay the boards by walking square, with
 // a single hemmed rug between the two residents and the entrance.
+// Carry the boards all the way to the threshold, including the returns
+// beside the bed and writing table. Leave the exit and every existing
+// furnishing in the interior drawing alone.
+fn finish_bungalow(p: &mut Plan<'_>, left: usize, right: usize) {
+    for y in 1..p.height {
+        for x in left..=right {
+            if p.tile(x, y) == "shadow" {
+                let name = if x == left {
+                    "oakWest"
+                } else if x == right {
+                    "oakEast"
+                } else {
+                    board(x, y)
+                };
+                p.open(x, y, name);
+            }
+        }
+    }
+}
+
 fn garden_house(p: &mut Plan<'_>) {
     for y in 1..8 {
         for x in 0..12 {

@@ -23581,6 +23581,55 @@ fn transformed_mystery_berry_restores_original_party_move_only() {
 }
 
 #[test]
+fn breakaway_pie_waits_below_half_and_only_activates_once_per_slot() {
+    let mut player = pokemon("BANKWING", 50, pokemon_type("NORMAL"), "TACKLE");
+    player.max_hp = 240;
+    player.hp = 120;
+    player.item = Some("MN_PIE_BREAKAWAY".into());
+    let mut state = battle_state(player, pokemon("AGATOT", 40, pokemon_type("ROCK"), "TACKLE"), 1);
+    let mut events = Vec::new();
+    let resolve = |s: &mut BattleCombatState, log: &mut Vec<BattleEvent>| {
+        regional_food::end_turn(s, BattleSide::Player, &BTreeMap::new(), &stat_multipliers(), log)
+            .expect("held filling");
+    };
+    resolve(&mut state, &mut events);
+    assert!(events.is_empty());
+    state.player.hp = 108;
+    resolve(&mut state, &mut events);
+    assert_eq!(state.player.hp, 168);
+    assert_eq!(state.player.stat_boosts[&Stat::Attack], 1);
+    assert_eq!(state.player.stat_boosts[&Stat::Speed], 1);
+    assert!(state.player.item.is_none());
+    state.player.hp = 60;
+    state.player.item = Some("MN_PIE_SPLIT_ROCK".into());
+    resolve(&mut state, &mut events);
+    assert_eq!(state.player.hp, 60);
+    assert_eq!(state.player.item.as_deref(), Some("MN_PIE_SPLIT_ROCK"));
+}
+
+#[test]
+fn split_rock_includes_a_quarter_and_preserves_positive_stages() {
+    let mut player = pokemon("BANKWING", 50, pokemon_type("NORMAL"), "TACKLE");
+    player.max_hp = 240;
+    player.hp = 61;
+    player.item = Some("MN_PIE_SPLIT_ROCK".into());
+    let mut state = battle_state(player, pokemon("AGATOT", 40, pokemon_type("ROCK"), "TACKLE"), 1);
+    state.player.stat_boosts.insert(Stat::Attack, -2);
+    state.player.stat_boosts.insert(Stat::Defense, 1);
+    let mut events = Vec::new();
+    for (hp, result) in [(61, 61), (60, 180)] {
+        state.player.hp = hp;
+        regional_food::end_turn(
+            &mut state, BattleSide::Player, &BTreeMap::new(), &stat_multipliers(), &mut events,
+        ).expect("Split Rock");
+        assert_eq!(state.player.hp, result);
+    }
+    assert_eq!(state.player.stat_boosts[&Stat::Attack], 0);
+    assert_eq!(state.player.stat_boosts[&Stat::Defense], 1);
+    assert!(state.player.item.is_none());
+}
+
+#[test]
 fn held_hp_berry_requires_strictly_less_than_half_hp() {
     let mut player = pokemon("HOOTHOOT", 50, pokemon_type("NORMAL"), "TACKLE");
     player.hp = player.max_hp / 2;

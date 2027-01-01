@@ -69,12 +69,10 @@ pub(super) fn home(map: &str, x: usize, y: usize, cols: usize, _: u16) -> Option
         ("MnR12RangerHut", 3 | 4, 4) => "rangerCounter",
         ("MnR12RangerHut", 8 | 9, 6) => "rangerWall",
         ("MnR12RangerHut", 5..=8, 0) => PINE[x - 5],
-        ("MnR17RangerHut", 9, 2 | 3) | ("MnRainyRiverWarmingHut", 9, 4 | 5) => {
-            ["rangerStoveA", "rangerStoveB"][y % 2]
-        }
         ("MnR17RangerHut" | "MnRainyRiverWarmingHut", 2, 2 | 3) => "rangerReturn",
-        ("MnR17RangerHut" | "MnRainyRiverWarmingHut", 4..=7, 0) => PINE[x - 4],
-        ("MnR17RangerHut" | "MnRainyRiverWarmingHut", 0 | 1 | 8 | 9, 0) => "rangerWall",
+        // The huts have complete kitchen and hearth drawings. A generic
+        // wall or panorama here would erase their top halves in Classic.
+        ("MnR17RangerHut" | "MnRainyRiverWarmingHut", _, 0) => return None,
         ("MnBoundaryRootBeerCabin", 4, 3 | 4) => "rangerReturn",
         ("MnBoundaryRootBeerCabin", 1 | 2, 3) => "rangerCounter",
         ("MnDetroitLakesCanoeCabin", 2..=5, 0) => CANOE[x - 2],

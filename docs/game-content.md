@@ -4345,19 +4345,19 @@ runbook for exact evidence and limits.
 
 ## Minnesota route berries and specialty balls
 
-Look along the paths and side trails on Routes 1–20. Face a fruiting tree
-and press **A** to pick one berry. You can pick each tree once per in-game
-day. If your Pack is full, the fruit stays on the branch. A picked tree
-shows buds until the next daily reset, even if you save or switch views.
+Look along paths and side trails on Routes 1–20. Face a fruiting tree and
+press **A**. Most trees yield two berries per game day. Silver Buffaloberry,
+Lingonberry, Arctic Raspberry and Cloudberry yield one. Any fruit that
+won't fit stays on the tree. A picked tree shows buds until the next daily
+reset, even if you save or switch views.
 
-| Fruit | Effect when used or held |
-| --- | --- |
-| Blueberry, haskap, thimbleberry | Restore 10, 20 or 30 HP respectively |
-| Juneberry | Cure paralysis |
-| Cranberry | Cure poison |
-| Gooseberry | Wake a sleeping partner |
-| Raspberry | Heal a burn |
-| Cloudberry | Cure a status condition |
+The [North Shore Pie Shop guide](../planning/minnesota/north-shore-pies.md)
+lists all 24 berries, 36 two-berry pies and eight house recipes. On Route 11,
+choose **Bake** at the counter. The shop supplies the Pie Iron and accepts
+any team. A pie costs ¥100 for matching flavors, ¥150 for a mixed pair
+after the Lake Badge, or ¥250 for a house recipe after the Harbor Badge.
+Select **Give** to let a partner eat a pie automatically in battle, once
+per holder per battle. **Use** feeds it immediately for the manual effect.
 
 The current Minnesota runtime installs the [authored route sites](../crates/crystal-assets/src/route_berries/plantings.rs)
 after the routes and their events are in place. The native fruit-tree script

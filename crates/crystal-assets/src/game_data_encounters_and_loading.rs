@@ -2012,6 +2012,11 @@ impl GameDataSet {
                 .0
                 .keys()
                 .any(|tree_id| fruit_tree_collected_flag(tree_id) == flag)
+            || flag.strip_suffix("_PARTIAL_COLLECTED").is_some_and(|tree_id| {
+                tree_id.starts_with("FRUITTREE_MN_") && self.fruit_trees.0.get(tree_id)
+                    .and_then(|id| crystal_core::northstar::berries::Berry::from_item(id))
+                    .is_some_and(|fruit| fruit.yield_count() == 2)
+            })
             || self.saved_story_event_constant_declares_flag(flag)
             || self.bug_contest_config.as_ref().is_some_and(|config| {
                 config

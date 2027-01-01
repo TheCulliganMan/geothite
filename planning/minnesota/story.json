@@ -456,7 +456,7 @@
       "MN_LODE_ARC_INTAKE_EASTReturnText": [["LODE: That's good", "copper down there."], ["If HALE wants it,"], ["he can come", "get it."], ["I need both hands", "for this rail."]],
       "MN_ICE_ARC_INTAKE_RECORDSWonText": [["ICE: Cross it out.", "Write it smaller."], ["VOSS can fit two", "names on one line."]],
       "MN_ICE_ARC_INTAKE_RECORDSReturnText": [["ICE: HALE gets", "a head count."], ["VOSS gets", "an empty town."], ["Look who signed", "my check."]],
-      "MnVerdigrimCounterText": [["FINN: See the tail", "on VERDIGRIM?"], ["It's plugging", "the drain!"], ["One slip", "and that green"], ["water goes", "in the lake."], ["Beat REED at the", "DRILL DRIVE."], ["Then we can", "shut it off!"]],
+      "MnVerdigrimCounterText": [["FINN: VERDIGRIM!", "Look at his tail!"], ["He's plugged", "the drain!"], ["If it gets out,", "we could lose"], ["those spawning", "beds for years."], ["He's holding it", "back for us!"], ["Beat REED at the", "DRILL DRIVE."], ["Then we can", "shut it off!"]],
       "MnLifeHoldText": [["You whistle twice."], ["One thin note cuts", "through the spray."], ["IVY: Wait!"], ["He'll whistle", "twice"], ["when he's ready."]],
       "MnLifeBeatAskText": [["IVY: One whistle", "means wait."], ["Two from IVER", "means pull."], ["What will you do?"]],
       "MnLifeHaulText": [["You haul", "in the rope."], ["A sleeve comes up."], ["FINN grabs it."], ["They both land"], ["in a heap", "on the steps."]],
@@ -470,19 +470,21 @@
       "MnIntakeOutletHintText": [["FINN: It's headed", "for the lake!"], ["SUMP OUTLET,", "southeast of"], ["the DRILL DRIVE."], ["Face north", "and shut it!"]],
       "MnIntakeLandingHintText": [["FINN: See that", "pipe jump?"], ["Step north from", "the hatch."], ["You need to see", "the joint."]],
       "MnIntakeDrillHintText": [["FINN: The drill's", "still running!"], ["DRILL DRIVE,", "beside REED!"], ["Stand just south,", "face north"], ["and shut it off!"]],
-      "MnVerdigrimOrderText": [["FOREMAN: Easy!", "Back the bit out!"], ["HALE wants that", "drill intact!"], ["FINN! Watch", "the joint!"]],
-      "MnVerdigrimEncounterText": [["A low note hums", "under the stone."], ["You lay a hand", "on the stone."], ["A copper paw", "settles beside it."], ["The note stops."], ["Battle VERDIGRIM?"]],
+      "MnVerdigrimOrderText": [["FOREMAN: HALE", "wants that copper"], ["washed by noon!"], ["Drop it in the", "intake!"], ["Keep drilling!"]],
+      "MnVerdigrimEncounterText": [["You tap twice", "on the dry rock."], ["A copper paw", "taps twice back."], ["VERDIGRIM bows,", "tail swinging."], ["Battle VERDIGRIM?"]],
+      "MnVerdigrimRetreatText": [["Clean water runs", "past the steps."], ["VERDIGRIM shakes", "the spray from"], ["his ears."], ["One low howl."], ["He trots up", "the northeast cut."]],
+      "MnVerdigrimCaughtText": [["You caught", "VERDIGRIM!"], ["Two soft taps", "inside the BALL."]],
       "MnVerdigrimRetryText": [["A howl fades", "into the rock."], ["Leave the intake", "and come back"], ["to try again."]],
       "MnEchoesAnswerText": [["You tap twice."], ["A pale fin curls", "around the bar"], ["just under", "your hand."], ["You feel a pulse."]],
       "MnEchoesWaitText": [["You rest your palm", "against the rail."], ["KETTLURK goes", "still too."], ["You can hear", "it breathe."]],
-      "MnVerdigrimWarningText": [["FINN: Back up!"], ["Hear that howl", "in the pipe?"], ["Watch the joint."], ["Every time the", "drill hits,"], ["that gap gets", "a bit wider."], ["If it splits,", "the drain runs"], ["right into", "the lake!"]],
-      "MnVerdigrimExposedText": [["Two white eyes", "open in the seam."], ["The copper howls."], ["VERDIGRIM digs", "a paw into"], ["the shaking pipe."], ["The joint tears."]],
-      "MnVerdigrimGreenText": [["Green water", "hits the steps."], ["A helmet spins", "in the spray."], ["IVY: Up! Everyone", "up the stairs!"], ["FINN, count them!"]],
+      "MnVerdigrimWarningText": [["FINN: Back up!"], ["LODE hauled that", "copper out of"], ["a dry cave."], ["It howled all the", "way up the shaft!"], ["Hey! Keep it out", "of the wash!"], ["Every drill blow", "opens that joint"], ["a little wider!"]],
+      "MnVerdigrimExposedText": [["The drill hits.", "The joint splits."], ["Two white eyes", "open as the copper"], ["drops into", "the torrent."], ["VERDIGRIM!"], ["He plants a paw", "on each side"], ["of the break."]],
+      "MnVerdigrimGreenText": [["Green crust flakes", "off his back."], ["FINN: That jet's", "washing poison"], ["off his coat!"], ["Green water", "hits the steps."], ["A helmet spins", "in the spray."], ["IVY: Up! Everyone", "up the stairs!"], ["FINN, count them!"]],
       "MnVerdigrimDrillAskText": [["DRILL DRIVE"], ["The pipe jumps", "with every blow."], ["Shut off", "the drill?"]],
       "MnVerdigrimDrillDoneText": [["One last blow."], ["The drill stops."], ["FINN: It's still", "leaking!"], ["SUMP OUTLET,", "southeast of here!"], ["Face up and", "shut it!"]],
       "MnVerdigrimAlreadyText": [["The lever holds", "where you set it."]],
       "MnVerdigrimOutletAskText": [["SUMP OUTLET"], ["Green water eddies", "at the mouth."], ["Shut the outlet", "to protect"], ["the lake?"]],
-      "MnVerdigrimOutletDoneText": [["The green water", "stays in the sump."], ["IVY: The gate's", "still pinned!"], ["West of the", "DRILL DRIVE!"], ["Open the", "CLEAN BYPASS!"], ["Give KETTLURK", "some room!"]],
+      "MnVerdigrimOutletDoneText": [["The green water", "stays in the sump."], ["VERDIGRIM lifts", "his tail an inch."], ["The valve holds."], ["IVY: The gate's", "still pinned!"], ["West of the", "DRILL DRIVE!"], ["Open the", "CLEAN BYPASS!"], ["Give KETTLURK", "some room!"]],
       "MnVerdigrimBypassAskText": [["CLEAN BYPASS"], ["The current pins", "the gate shut."], ["Open the bypass", "to ease the flow?"]],
       "MnVerdigrimBypassDoneText": [["Water rushes into", "the bypass."], ["The bars stop", "rattling."], ["A fin uncurls."]],
       "MnIvyCrossingText": [["IVY: It's clear", "to the steps!"], ["FINN, with me!"], ["Check under", "the landing!"]],
@@ -1439,6 +1441,8 @@
       "MN_BEMIDJI_NORTH_WALKERText": [["Zip up before", "the last pine."], ["Hear that whistle?"], ["Used to be a", "button there."]]
     },
     "MnBoundaryWaters": {
+      "MN_BOUNDARY_DOCKHANDText": [["My kid heard", "a howl"], ["through the hull", "of our canoe."], ["Dad knew it", "right away."], ["VERDIGRIM."], ["Dad lost his lamp", "down in the mine."], ["He followed that", "howl all the way"], ["out to daylight."]],
+      "MN_BOUNDARY_DOCKHANDJourneyAftermathText": [["See those bottles", "in the canoe?"], ["One for the inlet.", "One for the bay."], ["We test the water", "every spring."], ["My kid wrote", "the labels."], ["That's a loon", "next to BAY."]],
       "MnShiftBoundaryGunflintDayTalkText": [["I drew a map", "of the GUNFLINT"], ["for my nephew."], ["He drew me beside", "this rock."], ["About actual size."]],
       "MnShiftBoundaryGunflintNightTalkText": [["I tip my hat", "to that boulder."], ["First night", "on the job"], ["I thought", "it was the boss."]],
       "MnShiftBoundaryLeagueDayTalkText": [["A trainer", "headed south"], ["to ELY left me", "her flowers."], ["She needed both", "hands to wave."]],
@@ -2946,7 +2950,7 @@
     "MnDuluthGymStarText": [["FINAL COURT"], ["Dry battle floor."], ["NOREK waits."]],
     "MnN2LateAlarmJosieText": [["LENA: MINA", "gave me a lift"], ["last spring."], ["She sneezed all", "the way home."], ["My photo shows", "the dam's intact."], ["I'll get you", "a ride to ST PAUL."], ["Meet me by the", "POKEMON CENTER."], ["Find MINA at", "UNION DEPOT!"]],
     "MnN2LateGaleHandoffText": [["GALE: Your message", "got through."], ["With that false", "alarm off the air,"], ["the rangers", "are returning."], ["One station", "hasn't answered."], ["BOUNDARY WATERS."], ["I saw pipes below", "CEDAR TACKLE."], ["ICE wanted those", "shores empty."], ["No one left to see"], ["the intake", "at work."], ["Take the NORTH", "road out"], ["of GRAND MARAIS."], ["Go WEST", "through the shore"], ["gate to ROUTE 12,"], ["not up", "the Kettle steps."], ["Take", "the north fork"], ["by the ranger hut."], ["Follow the CANOE", "LANDING sign west."], ["Find HALE", "at CEDAR TACKLE"], ["on the EAST shore."], ["I'll keep trying."]],
-    "MnArcIntakeDoneText": [["IVY: That's", "all of us."], ["IVER: Count", "us again."], ["IVY takes his hand", "and starts at one."], ["FINN: Listen."], ["Water under", "the steps."], ["Just water."], ["Come see me at", "the mill bell."], ["GRAND RAPIDS,", "past the CENTER."], ["IVY: Look for", "TAMARACK"], ["inside the", "FIELD STATION"], ["whenever you visit", "WINONA."], ["She saved you", "a MASTER BALL."], ["No need to turn", "back now."], ["A radio crackles."], ["NOREK: Boats are", "afloat again!"], ["DULUTH GYM", "is open!"], ["IVY: Read", "CLEAN BYPASS again"], ["for the lift up", "to CEDAR TACKLE."], ["Ask the clerk for", "a ride to DULUTH."], ["Win your eighth", "badge there."], ["Then head north", "to ELY."]],
+    "MnArcIntakeDoneText": [["IVY: That's", "all of us."], ["IVER: Count", "us again."], ["IVY takes his hand", "and starts at one."], ["FINN: Feel that", "cable?"], ["Nickel steel.", "It hauled us up"], ["every night."], ["Copper wire kept", "our lamps lit."], ["My kids fish here.", "I want their kids"], ["to fish here too."], ["We'll clean out", "the sump."], ["And test the lake", "every spring."], ["Come see me at", "the mill bell."], ["GRAND RAPIDS,", "past the CENTER."], ["IVY: Look for", "TAMARACK"], ["inside the", "FIELD STATION"], ["whenever you visit", "WINONA."], ["She saved you", "a MASTER BALL."], ["No need to turn", "back now."], ["A radio crackles."], ["NOREK: Boats are", "afloat again!"], ["DULUTH GYM", "is open!"], ["IVY: Read", "CLEAN BYPASS again"], ["for the lift up", "to CEDAR TACKLE."], ["Ask the clerk for", "a ride to DULUTH."], ["Win your eighth", "badge there."], ["Then head north", "to ELY."]],
     "MnN2LateHomeText": [["TAMARACK: I took", "a reading at dawn."], ["The river's back", "at the old mark."], ["I had to paddle", "to that nest."], ["I haven't enjoyed", "a wet sock"], ["so much in years."], ["Welcome home,", "CHAMPION."], ["If you haven't", "picked it up yet,"], ["your reward's at", "the FIELD STATION."]],
     "MnN2LateHomeJosieText": [["LENA: Stand here."], ["See the shell in", "photo 01?"], ["Right about where", "your shadow is."], ["I can't see"], ["it under all", "that water."], ["Put the photo", "away."], ["Let's stay a bit."]],
     "MnN2LateDepotText": [["MINA: My father's", "at the bus stop."], ["He said I told", "him to run."], ["That's my voice", "on that warning!"], ["REED opened the", "WEST mail stairs."], ["ICE took the", "studio below."], ["Put the real", "warning on air"], ["so the rangers", "can go back."], ["Find the sorting", "clerk downstairs."], ["I'll stay with", "the passengers."]],
@@ -3566,6 +3570,9 @@
     "MN_MOORHEAD_GARDENERText": [["I put a tomato", "in the press once."], ["We had soup."], ["Try an APRICORN."]],
     "MN_MOORHEAD_GARDENERVisit0Text": [["A BLUE one makes", "a LURE BALL."], ["My sister fishes", "the DETROIT LAKES"], ["pier with hers."], ["She brings back", "tales of JIGLET."]],
     "MN_MOORHEAD_COMMUNITY_STARTSText": [["SEVENCAP CO-OP", "APRICORN PRESS"]],
+    "MnBakeHelloText": [["Hot from the", "pie iron!"]],
+    "MnBakeLessonText": [["OATLET counts out", "the oats twice."], ["MILLIMP grinds", "them for me."], ["FLOURGEIST seals", "the crust."], ["See that grin?", "That's its mark."], ["Two sweet berries", "make a SWEET PIE."], ["Try the first one", "on us."]],
+    "MnBakeTeachText": [["Same flavor?", "Eat it sooner."], ["Mix two flavors", "for both effects."], ["Give a pie to a", "partner to hold."], ["By hand, it heals", "without boosts."]],
     "MnPressSampleText": [["First one's free!", "Pick a color."]],
     "MnPressTradeText": [["One APRICORN in.", "One BALL out."]],
     "MnPressMoreText": [["More colors.", "B to quit."]],
@@ -4176,7 +4183,7 @@
     "MnRadioROOKWonText": [["ROOK: My ears!"]],
     "MnRadioROOKLostText": [["ROOK: Nice", "and quiet again."]],
     "MnRadioROOKAfterText": [["ROOK: BELL told me", "to leave it off."], ["A card under", "his boot reads..."], ["Stand here", "and face north."], ["Turn the", "BREAKER on."], ["B3 stair at north", "center of Exchange"], ["leads to VAULT."], ["B4 to LINE ROOM."]],
-    "MnBoundarySurveyChiefSeenText": [["HALE: I changed", "those station IDs."], ["The red marks", "are homes"], ["and boat docks."], ["Yes, I saw", "the risks."], ["I paid ICE to", "clear the shores."], ["Copper", "and nickel lie"], ["under this lake."], ["KETTLURK pulls", "the current back."], ["The cage makes it", "pull for me."], ["I know what goes", "dry first."], ["The pumps stay on."]],
+    "MnBoundarySurveyChiefSeenText": [["HALE: I changed", "those station IDs."], ["The red marks", "are homes"], ["and boat docks."], ["Yes, I saw", "the risks."], ["I paid ICE to", "clear the shores."], ["Copper", "and nickel lie"], ["under this lake."], ["My crew asked for", "a lined wash pond."], ["Six weeks to dig."], ["I told them to use", "the lake intake."], ["KETTLURK pulls", "the current back."], ["The cage makes it", "pull for me."], ["I know what goes", "dry first."], ["The pumps stay on."]],
     "MnCedarHintText": [["CLERK: See that", "short paddle?"], ["The handle's worn", "down to the metal."], ["Try the catch."]],
     "MnCedarPullText": [["The short paddle", "has a metal grip."], ["Pull it?"]],
     "MnBasinFreightPlanText": [["B1 FREIGHT LANDING"], ["Beat GRIT."], ["Ask the worker", "to open"], ["the west lock."], ["Turn the brass", "valve west."], ["Free BARBELISK", "below the falls."], ["Take NW DAM", "stairs."], ["Read the boards", "again for updates."]],
@@ -27309,8 +27316,8 @@
       "sets": [
         "EVENT_MN_SURVEY_RESTORED"
       ],
-      "completion": "After defeating Hale, read both pump times to the skipper on the shelter radio. At the intake landing, see the counter-current, defeat Reed, stop the drill, close the sump outlet and open the clean bypass. Kettlurk escapes and the crew contains the discharge before the survey is restored.",
-      "story_beat": "The receiver reaches Ivy. After the sluice, pontoon and lake gates, the player takes the drive from Reed and operates the bypass. The crew counts twice. Kettlurk chooses open water.",
+      "completion": "After defeating Hale, read both pump times to the skipper on the shelter radio. At the intake landing, see the counter-current, defeat Reed, stop the drill, close the sump outlet and open the clean bypass. Verdigrim holds back his own poison until the outlet closes. Kettlurk escapes through the clean current before the survey is restored.",
+      "story_beat": "The receiver reaches Ivy. After the sluice, pontoon and lake gates, the player helps Verdigrim protect the lake by taking the drive from Reed, closing the sump outlet and opening the bypass. The crew counts twice. Kettlurk chooses open water.",
       "narrative_status": "The intake controls and rescue belong to the current finale. The six receiver pages below are retained for the earlier shelter edition documented in playable/northstar-relay.md.",
       "native_scene_source": "pokemon/verdigrim-scene-site.json",
       "native_texts_location": "MnBoundaryWatersSurveyShelter",
@@ -27704,14 +27711,14 @@
     "logline": "Yesterday the professor paddled out to a nest. Today she walks. A trainer and an old friend follow the missing water from Winona to the Boundary Waters, where a captive Pokemon is pulling an entire lake through a cage.",
     "player_stake": "Lena photographs a shell the two friends once swam over. In Rochester a Loobit keeps trying to dive into a pool that has dried up. By the time the player knows whose pumps did it, two workers share a number on a rescue list. How do you count everybody when the first answer can hide the second?",
     "public_cover": "A crew arrives to repair farm pumps. A worker helps load the first one. The trucks leave with the entire lot. A copied signature puts a different destination on the same rail car. Hale offers steady work on a copper and nickel seam and a promotion to anyone who keeps the drill turning.",
-    "true_plan": "Director Hale runs DEEP BORE for Team Lode. He relabels a survey, pays Team ICE to empty the shore and keeps a drill running over a stranded crew. Copper and nickel lie under the lakebeds. The pulse pumps draw on Kettlurk's returning current. Its cage forces the water into the pipes whenever it tries to bring the current home. Voss wants the families gone and the shore under ICE control. His counterfeit officers seize valid papers, abduct people and cut an evacuation drill into a false alarm. Hale knows what the red marks on his map stand for. He authorizes every stage.",
+    "true_plan": "Director Hale runs DEEP BORE for Team Lode. He relabels a survey, pays Team ICE to empty the shore and keeps a drill running over a stranded crew. Copper and nickel lie under the lakebeds. To save six weeks, Hale orders Lode to wash ore in the lake intake. The crew hauls Verdigrim out of a dry cave and drops him into the jet. The drill splits the joint. The wash strips his copper crust and carries his natural poison into the sump. He plugs the drain with his tail to protect the spawning beds. The pulse pumps draw on Kettlurk's returning current. Its cage forces the water into the pipes whenever it tries to bring the current home. Voss wants the families gone and the shore under ICE control. His counterfeit officers seize valid papers, abduct people and cut an evacuation drill into a false alarm. Hale knows what the red marks on his map stand for. He authorizes every stage.",
     "legendary": {
       "species_id": "MN_096",
       "name": "Kettlurk",
       "existing_family": "MN_F045",
       "role": "At first the returning current is a puzzle. At the intake a fin taps on the bars. Kettlurk is trying to pull the water back, and the cage feeds that effort into the pumps. Once the bypass opens, let it feel the clean current, lift its horns and choose its own way out.",
       "main_story_requirement": "Stop Lode without catching, defeating, owning or registering Kettlurk. A later voluntary encounter stays on the existing optional Devil's Kettle branch near Grand Marais.",
-      "implementation_status": "The intake release and Verdigrim containment use separate actions. The bypass frees Kettlurk before the last crew member reaches the landing. The optional encounter belongs to the Devil's Kettle branch."
+      "implementation_status": "Verdigrim holds back the spill while the player closes the outlet. A separate bypass restores the clean current. The bypass frees Kettlurk before the last crew member reaches the landing. The optional encounter belongs to the Devil's Kettle branch."
     },
     "cast_arcs": [
       {
@@ -27742,7 +27749,7 @@
         "role": "Voss commands Team ICE. He pockets a valid permit and hands Reed a counterfeit badge. His officers target residents by accent, conduct sham immigration raids and split up families. He uses the forged manifest and the evacuation order to get the shore emptied. Give him short orders that leave somebody else to live with the consequences."
       }
     ],
-    "ending": "The radio brings the shore crews back. The player beats Hale and reaches Ivy on the shelter receiver, then frees the sluice, raises the pontoon and returns both creeks to the lake. Reed loses his grip on the switch. The player still has to stop the drive, close the dirty outlet and open the clean bypass. Kettlurk swims free. Iver asks Ivy to count again. A hull knocks against the Duluth pier for the first time in days. After the League, Lena looks for the shell in photo 01. There is too much water to see it.",
+    "ending": "The radio brings the shore crews back. The player beats Hale and reaches Ivy on the shelter receiver, then frees the sluice, raises the pontoon and returns both creeks to the lake. Reed loses his grip on the switch. The player still has to stop the drive, close the dirty outlet and open the clean bypass. Verdigrim returns to the dry cut. Kettlurk swims free. Iver asks Ivy to count again. Finn remembers the copper wire and nickel steel cable that kept the miners safe. He commits to cleaning out the sump and testing the water every spring. A hull knocks against the Duluth pier for the first time in days. After the League, Lena looks for the shell in photo 01. There is too much water to see it.",
     "geography_rule": "Itasca supplies a separately dated observation. The common ink blot exposes a reused instrument log. The clocks agree in Winona and Rochester even though the rivers run through different watersheds. The returning current and pulse machinery are fiction.",
     "sources": [
       {

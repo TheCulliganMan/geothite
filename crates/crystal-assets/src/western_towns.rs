@@ -63,7 +63,7 @@ impl GameDataSet {
         Ok(())
     }
 
-    fn install_town_scripts(&mut self, map: &str, edits: Scripts) -> Result<()> {
+    pub(crate) fn install_town_scripts(&mut self, map: &str, edits: Scripts) -> Result<()> {
         let room = self.maps.get_mut(map).context("missing western town")?;
         // The signs and speakers keep their labels. Replace their old text
         // and control rows too, or a stale jump can bypass the service.

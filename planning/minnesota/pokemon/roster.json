@@ -6587,10 +6587,10 @@
           "evolves_to": null
         }
       ],
-      "theme": "Minnesota timber wolves and glacial float copper become an imposing native-copper wolf. Ojibwe wolf-as-companion teachings inform its guardian character. Team Lode exposes the buried mass while stripping overburden; green poisonous discharge and a crushing tail choke Kettlurk's returning current.",
+      "theme": "Minnesota timber wolves and glacial float copper inspire a guardian whose howl leads miners to daylight. Poison occurs naturally beneath his copper crust. When Team Lode drops him into an ore wash, he plugs the drain with his tail to keep his own poison out of the lake.",
       "region": "iron_range",
       "rarity": "legendary",
-      "location": "Buried glacial copper mass exposed during Team Lode overburden removal at a northeastern Minnesota worksite; exact playable placement pending.",
+      "location": "Dry copper workings at the Boundary Intake. After the crew is safe, meet him in the northeast cut.",
       "story_contract": "verdigrim-story.json",
       "sprite_design": "Highly stylized wolf formed from one irregular glacial float-copper mass: rounded merged shoulder and chest lobes, short strong wolf legs, huge nugget paws, a broad heavy tail, a powerful canine muzzle and two tall ears. Deep green weathering crust covers broad surfaces; smooth exposed reddish copper follows the high points. Few large pits and white glints. Native 2D only.",
       "sources": [
@@ -6602,7 +6602,7 @@
         {
           "title": "1854 Treaty Authority: Climate Adaptation Plan (2016), section 4.11.3",
           "url": "https://www.1854treatyauthority.org/images/ClimateAdaptationPlan_Final-July_2016-optimized%281%29.pdf",
-          "supports": "Minnesota Ojibwe context for the wolf as a companion whose fate is linked with people. The copper coat, poison and Kettlurk conflict are original game fiction."
+          "supports": "Minnesota Ojibwe context for the wolf as a companion whose fate is linked with people. Verdigrim and the intake rescue are original game fiction."
         },
         {
           "title": "University of Minnesota mineral guide: Native Copper, page35",
@@ -6610,7 +6610,7 @@
           "supports": "Rare native copper in Minnesota glacial drift; exposed metal weathers from rose/copper-red to brown or green. The giant living wolf is fiction."
         }
       ],
-      "inspiration_boundary": "Original fictional wolf species. The Ojibwe wolf tradition informs its companion/guardian character; copper anatomy, poison powers, Team Lode excavation and the Kettlurk rivalry are game inventions, not an attributed traditional story. Use its original species name without fabricated Indigenous translations or copied ceremonial imagery."
+      "inspiration_boundary": "Ojibwe wolf-as-companion teachings inform Verdigrim's guardian character. The copper wolf, his powers, the industrial spill and the two guardians' rescue are original game fiction. Keep his original name and avoid invented Indigenous translations or ceremonial imagery."
     },
     {
       "id": "MN_F146",

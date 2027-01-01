@@ -19,6 +19,14 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
         }
         "MnR17RangerHut" | "MnRainyRiverWarmingHut" => hut(p, name),
         "MnDuluthHarborHouse" => harbor(p),
+        "MnNorthShoreSmokehouse" => {
+            // Follow the classic stove and fish counter. The two kitchen
+            // sections stack down the west wall, facing the aisle at x=1.
+            p.paint(0, 2, "kitchenNW");
+            p.paint(0, 3, "kitchenSW");
+            pair(p, 2, 2, ["leftBenchrillbow", "rightBenchbread"]);
+            pair(p, 2, 3, ["leftApronjar", "rightApronmug"]);
+        }
         "MnRochesterClerkHouse" => study(p),
         "MnRochesterPatientHouse" => {
             // A bedside tea tray, with room to visit from either side.
@@ -121,19 +129,35 @@ fn wings(p: &mut Plan<'_>, fixtures: &[(usize, usize)]) {
         };
         p.open(x, 7, rail);
     }
-    pair(p, 0, 0, ["hearthNW", "hearthNE"]);
-    pair(p, 0, 1, ["hearthSW", "hearthSE"]);
-    pair(p, 8, 0, ["kitchenNW", "kitchenNE"]);
-    pair(p, 8, 1, ["kitchenSW", "kitchenSE"]);
+}
+
+fn hearth(p: &mut Plan<'_>, x: usize) {
+    pair(p, x, 0, ["hearthNW", "hearthNE"]);
+    pair(p, x, 1, ["hearthSW", "hearthSE"]);
+}
+
+fn kitchen(p: &mut Plan<'_>, x: usize) {
+    pair(p, x, 0, ["kitchenNW", "kitchenNE"]);
+    pair(p, x, 1, ["kitchenSW", "kitchenSE"]);
+}
+
+// The old northeast corner is solid. Use it for the headboard and lamp
+// and leave the tile next to the quilt walkable for getting into bed.
+fn berth(p: &mut Plan<'_>, quilt: &'static str) {
+    pair(p, 8, 0, ["chandelierNW", "chandelierNE"]);
+    p.paint(8, 1, "lanternShelf");
+    bed(p, 9, 1, quilt);
 }
 
 fn hillside(p: &mut Plan<'_>, name: &str) {
     let fixtures: &[(usize, usize)] = match name {
-        "MnDuluthHillHouse" => &[(9, 2), (9, 3), (8, 2)],
+        "MnDuluthHillHouse" => &[],
         "MnDetroitLakesCanoeCabin" => &[(0, 3), (0, 4), (9, 5)],
         _ => &[(9, 3), (9, 4), (0, 5)],
     };
     wings(p, fixtures);
+    hearth(p, 0);
+    kitchen(p, 8);
     // The bed leaves the centre. The woven rug still lines up with the
     // original two-cell door at x=3,4. Both side aisles reach the back.
     for y in 2..4 {
@@ -156,8 +180,11 @@ fn hillside(p: &mut Plan<'_>, name: &str) {
             pair(p, 2, 0, ["displayhouse", "liftView3x0A"]);
             pair(p, 4, 0, ["liftView3x0B", "liftView3x0C"]);
             pair(p, 2, 1, ["orchidShelf", "displayteapot"]);
-            bed(p, 9, 2, "bedSpread4");
-            p.paint(8, 2, "lanternShelf");
+            // Use the old desk bay for the bed and lamp. Keep both
+            // appliance doors clear all the way to the entrance aisle.
+            bed(p, 6, 0, "bedSpread4");
+            p.paint(7, 0, "displayclock");
+            p.paint(7, 1, "lanternShelf");
         }
         "MnDetroitLakesCanoeCabin" => {
             pair(p, 2, 0, ["canoeRackLeft", "canoeRackRight"]);
@@ -181,9 +208,9 @@ fn hillside(p: &mut Plan<'_>, name: &str) {
 
 fn hut(p: &mut Plan<'_>, name: &str) {
     let fixtures: &[(usize, usize)] = if name == "MnRainyRiverWarmingHut" {
-        &[(0, 2), (1, 2), (9, 4), (9, 5)]
+        &[(9, 4), (9, 5)]
     } else {
-        &[(0, 4), (9, 2), (9, 3)]
+        &[(0, 4), (9, 2)]
     };
     wings(p, fixtures);
     // Retain the ranger's narrow service counter at (2,2)..(2,3).
@@ -191,26 +218,28 @@ fn hut(p: &mut Plan<'_>, name: &str) {
         p.paint(7, y, plank(7, y));
     }
     p.paint(2, 6, "oakBoard");
-    pair(p, 6, 1, ["oakShade", "oakShadeJoin"]);
     if name == "MnRainyRiverWarmingHut" {
+        hearth(p, 0);
+        kitchen(p, 8);
+        pair(p, 6, 1, ["oakShade", "oakShadeJoin"]);
         pair(p, 6, 0, ["displaymitten", "displaythread"]);
-        pair(p, 0, 2, ["spools", "displaycloth"]);
+        pair(p, 2, 1, ["spools", "displaycloth"]);
         bed(p, 9, 4, "bedSpread3");
     } else {
-        pair(p, 4, 0, ["woodView3x0A", "woodView3x0B"]);
-        pair(p, 6, 0, ["woodView3x0C", "displaymap"]);
+        // Keep the original hearth on block 2d and face the kitchen into
+        // the free west aisle. The service counter remains beside the range.
+        kitchen(p, 0);
+        hearth(p, 6);
         p.paint(0, 4, "travelChest");
-        bed(p, 9, 2, "bedSpread2");
+        berth(p, "bedSpread2");
     }
 }
 
 fn harbor(p: &mut Plan<'_>) {
-    // Extend the house east of the radio. Keep the lift bridge visible above
-    // the chart table and hang the fog lantern at the foot of the berth.
-    pair(p, 8, 0, ["hearthNW", "hearthNE"]);
-    pair(p, 8, 1, ["hearthSW", "hearthSE"]);
-    bed(p, 9, 2, "bedSpread4");
-    p.paint(9, 4, "lanternShelf");
+    // Leave a full row of boards between the headboard and the fireplace.
+    hearth(p, 8);
+    p.open(9, 2, "oakEast");
+    bed(p, 9, 3, "bedSpread4");
     for y in 2..7 {
         p.open(8, y, plank(8, y));
         if y >= 5 {

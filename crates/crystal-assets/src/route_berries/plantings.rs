@@ -9,6 +9,38 @@ use crystal_core::northstar::berries::Berry::{
 type Site = (u16, u16, Berry, &'static str);
 type Section = (&'static str, &'static [Site]);
 
+// Additional crops recur on neighboring stretches of their native habitat.
+pub(super) fn regional(section: &str) -> &'static [Berry] {
+    use Berry::{
+        ArcticRaspberry, Bearberry, BlackCurrant, BlackRaspberry, Blackberry, Buffaloberry,
+        Bunchberry, Chokeberry, Dewberry, Hackberry, Lingonberry, Nannyberry, Partridgeberry,
+        RedCurrant, WildStrawberry, Wintergreen,
+    };
+    match section.get(3..5) {
+        Some("01") => &[WildStrawberry, BlackRaspberry, Dewberry],
+        Some("02") => &[Blackberry, WildStrawberry, BlackRaspberry],
+        Some("03") => &[Hackberry, Nannyberry, BlackCurrant],
+        Some("04") => &[Chokeberry, Hackberry, Nannyberry],
+        Some("05") => &[Dewberry, BlackRaspberry, BlackCurrant],
+        Some("06") => &[Wintergreen, Bunchberry, Partridgeberry],
+        Some("07") => &[RedCurrant, Nannyberry],
+        Some("08") => &[Bearberry, Chokeberry],
+        Some("09") => &[Bearberry, Wintergreen],
+        Some("10") => &[Bunchberry, Bearberry],
+        Some("11") => &[Lingonberry, Bunchberry],
+        Some("12") => &[Lingonberry, RedCurrant, Wintergreen, Bunchberry, Partridgeberry],
+        Some("13") => &[ArcticRaspberry, RedCurrant],
+        Some("14") => &[BlackCurrant, RedCurrant],
+        Some("15") => &[Dewberry, Buffaloberry],
+        Some("16") => &[Buffaloberry, Chokeberry],
+        Some("17") => &[Bearberry, Wintergreen, Bunchberry],
+        Some("18") => &[Nannyberry, Partridgeberry],
+        Some("19") => &[Blackberry, WildStrawberry],
+        Some("20") => &[ArcticRaspberry, Partridgeberry],
+        _ => &[],
+    }
+}
+
 pub(super) const PLANTINGS: &[Section] = &[
     // Route 1 — Driftless Trail
     (

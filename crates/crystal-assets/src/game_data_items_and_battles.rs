@@ -1549,7 +1549,7 @@ impl GameDataSet {
         if item.revive_hp_percent.is_some() {
             crate::nuzlocke::ensure_can_restore_hp(self.nuzlocke_rules, pokemon)?;
         }
-        let outcome = core_apply_active_battle_item_effect(pokemon, item, consumed)
+        let outcome = core_feed_with_moves(pokemon, item, &self.moves, consumed)
             .map_err(anyhow::Error::new)
             .with_context(|| format!("use item {item_id}"))?;
         if let Some(code) = item_happiness_change_code(item) {
@@ -1565,6 +1565,10 @@ impl GameDataSet {
         consumed: bool,
     ) -> Result<BattleItemOutcome> {
         let item = self.item(item_id)?;
+        if crystal_core::northstar::pies::Pie::from_item(item_id).is_some() {
+            return core_feed_with_moves(&mut combat.player, item, &self.moves, consumed)
+                .map_err(anyhow::Error::new);
+        }
         let outcome = apply_active_battle_item_effect_to_combat(
             combat,
             BattleSide::Player,
@@ -1667,7 +1671,10 @@ impl GameDataSet {
             format!("active combat party is missing battle item target index {party_index}")
         })?;
         *combat_party_slot = stored;
-        if active && !item.status_heals.is_empty() {
+        if active && item_id == crystal_core::northstar::berries::Berry::Wintergreen.item() {
+            combat.player_attracted_by = None;
+        }
+        if active && (!item.status_heals.is_empty() || battle_item.status_after != battle_item.status_before) {
             combat.player_toxic_turns = 0;
             combat.player_nightmare_source = None;
             combat.player_badge_before_status = true;
@@ -1778,7 +1785,7 @@ impl GameDataSet {
                 consumed,
             )
         } else {
-            core_apply_active_battle_item_effect(pokemon, item, consumed)
+            core_feed_with_moves(pokemon, item, &self.moves, consumed)
         }
         .map_err(anyhow::Error::new)
         .with_context(|| format!("use party item {item_id}"))?;

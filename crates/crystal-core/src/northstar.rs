@@ -3,6 +3,7 @@
 pub mod agatot;
 pub mod arcade;
 pub mod berries;
+pub mod pies;
 pub mod boundary_tents;
 mod cabin;
 pub use cabin::{Cabin, Furniture};
@@ -12,6 +13,7 @@ pub mod quest_items;
 pub mod frontier;
 pub mod harbor_props;
 pub mod shiner;
+pub mod show;
 pub mod tree_seasons;
 pub mod lake_groves;
 pub mod trail_clues;
@@ -174,6 +176,13 @@ pub struct Northstar {
     pub last_stage: [u32; 19],
     pub mail_route: Option<(u8, u8)>,
     pub deliveries: u16,
+    /// Regional Fair records, introduced alongside the Blue Bell.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::save::omit_before_v32",
+        deserialize_with = "crate::save::deserialize_since_v32"
+    )]
+    pub show: show::Ledger,
 }
 
 impl Northstar {
@@ -208,6 +217,7 @@ impl Northstar {
     /// Reject invalid indices and oversized collection data before presentation.
     pub(crate) fn validate(&self) -> Result<(), String> {
         self.arcade.validate()?;
+        self.show.validate()?;
         if self.festival_stamps >> 19 != 0
             || self
                 .mail_route

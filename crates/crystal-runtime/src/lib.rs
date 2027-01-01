@@ -791,6 +791,7 @@ pub struct RuntimeTrainerSnapshot {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeProgressionSnapshot {
+    pub fair_print: Option<crystal_core::northstar::show::Winner>,
     pub backup_warp_map_name: Option<String>,
     pub badges: Badges,
     pub pokedex_seen: usize,
@@ -2730,6 +2731,7 @@ impl RuntimeProgressionSnapshot {
     fn from_state(state: &GameState) -> Self {
         Self {
             backup_warp_map_name: state.backup_warp_map_name.clone(),
+            fair_print: state.northstar.show.last.clone(),
             badges: state.badges.clone(),
             pokedex_seen: state.pokedex.seen_count(),
             pokedex_owned: state.pokedex.caught_count(),

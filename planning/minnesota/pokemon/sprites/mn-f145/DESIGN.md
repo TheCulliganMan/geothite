@@ -21,13 +21,14 @@ character. The [1854 Treaty Authority](https://www.1854treatyauthority.org/manag
 documents Ma’iingan and northeastern Minnesota wolves; its
 [2016 climate plan, section 4.11.3](https://www.1854treatyauthority.org/images/ClimateAdaptationPlan_Final-July_2016-optimized%281%29.pdf)
 describes the companion relationship. Verdigrim has its own fictional name.
-The copper coat, poison, Team Lode excavation and Kettlurk rivalry are invented
-for the game, rather than attributed to an Ojibwe story.
+The copper coat, natural poison and intake rescue are original game fiction.
 
-Team Lode strips glacial overburden from its worksite. The buried copper mass
-opens its eyes and howls; a huge forepaw crushes the test line. Poison leaks
-from its coat and turns the local water green. Verdigrim braces its paws and
-tail across the channel that Kettlurk uses to return diverted water.
+Miners know his howl as a guide back to daylight. Poison lies beneath the
+green crust of his coat. When Lode drops him into the ore wash, the jet strips
+that crust and carries the poison toward the lake. The drill splits the joint
+before Verdigrim appears. He braces the break, then uses his broad tail to
+plug the drain. The green on his coat remains part of his design after the
+rescue.
 
 Stats are **110 / 120 / 130 / 60 / 80 / 100**, total **600**, in
 HP/Attack/Defense/Speed/Special Attack/Special Defense order. It is genderless,
@@ -35,17 +36,11 @@ cannot breed and has no evolution. Slow growth and catch rate 3 support its
 legendary role. Normal native inks are white, copper, deep green and black;
 the shiny uses pale oxidized metal and violet seams.
 
-Crunch at level 40 threatens Kettlurk through its Ghost weakness. Poison Jab at 44
-provides reliable physical STAB; Iron Tail at 50 and Sludge Bomb at 57 complete the
-proposed level 60 encounter. Steel/Poison does not confer Water or Ghost immunity.
-Ground and Fire retain ordinary counterplay.
-
-[verdigrim-story.json](../../verdigrim-story.json) authors the reveal and
-containment sequence: the excavation exposes Verdigrim, green water spreads,
-Kettlurk's return stalls, and the player stops the drill, closes the contaminated
-outlet and opens a clean bypass. Crew clearance finishes the scene; capture is
-optional. These map scripts and water-state transitions are not installed in the
-playable story yet. Exact placement requires the selected world geometry.
+Verdigrim retains his Steel/Poison typing and offensive moves. The player
+helps him close off the spill, freeing Kettlurk through a separate clean
+bypass. His optional level 60 encounter takes place on dry rock after the
+crew is safe. See the [scene notes](STORY-HANDOFF.md) and
+[story contract](../../verdigrim-story.json).
 
 The selected source is [front-back.imagegen-v4.png](front-back.imagegen-v4.png),
 created with built-in ImageGen using [the exact prompt](prompt-v4.txt).

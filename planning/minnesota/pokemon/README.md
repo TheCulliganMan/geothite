@@ -17,15 +17,15 @@ All225 public cries are original Rust-synthesized performances decoded from the 
 
 Verified: roster/archive/evolution audit; installed local species, typing, native art and moves;225 public non-silent cry decodes; real mobile front/back/shiny controls and cry playback; existing182 voice programs and420 unaffected audio assets unchanged. Audio taste/listening approval is separate from those mechanical checks.
 
-[Verdigrim](sprites/mn-f145/DESIGN.md) is the new copper **Steel/Poison
-legendary**, inspired by Minnesota timber wolves, native float copper and the
-Ojibwe wolf-as-companion tradition. Its massive wolf form has rounded copper
-masses, green weathering crust and exposed copper high points. The current source
-catalog contains **345 species including archives /225 active species /99 active families**. Stats, learnsets, palettes, battle art,
-[six-pose overworld art and the original runtime cry](sprites/mn-f145/STORY-HANDOFF.md)
-and the [Team Lode excavation and green-water story contract](verdigrim-story.json)
-are authored. The playable reveal and water-state scripts remain to be installed;
-the older224-species release below is retained as historical publication evidence.
+[Verdigrim](sprites/mn-f145/DESIGN.md) is a **Steel/Poison legendary**
+inspired by Minnesota timber wolves, native float copper and the Ojibwe
+wolf-as-companion tradition. Poison lies beneath his green copper crust.
+Miners follow his howl to daylight. At the [Boundary Intake](verdigrim-story.json)
+he protects the lake when Lode's wash jet strips his coat. The
+[scene notes](sprites/mn-f145/STORY-HANDOFF.md) cover the rescue, field art
+and optional encounter.
+
+The current source catalog contains **345 species including archives / 225 active species / 99 active families**.
 
 Historical publication: **224 active species /101 families /90 cut proposals**.
 Release `20261027-overworld-224-18` was published in the

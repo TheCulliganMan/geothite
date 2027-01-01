@@ -715,6 +715,12 @@ impl GameDataSet {
         let Some(mut dispatch) = self.resolve_overworld_interaction(state, interaction)? else {
             return Ok(None);
         };
+        if dispatch.map_name == crate::pie_counter::ROOM && dispatch.script == "MN_SHORE_BAKER"
+            && self.map_scripts.contains_key("MnBakeCounter")
+        {
+            dispatch.script = "MnBakeCounter".into();
+            return Ok(Some(dispatch));
+        }
         if minneapolis_gym_access::locked(state, &dispatch.map_name, &dispatch.script)? {
             dispatch.script = minneapolis_gym_access::REQUIREMENTS.into();
             return Ok(Some(dispatch));
@@ -6597,6 +6603,9 @@ impl GameDataSet {
                 expected_option,
                 command.option
             );
+        }
+        if command.source_script.starts_with("MnBake") {
+            crate::pie_counter::choose(self, state, &command.source_script, command.option_index)?;
         }
         let script_value = (command.option_index + 1).to_string();
         state.script_runtime.script_value = Some(script_value.clone());

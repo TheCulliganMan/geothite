@@ -699,6 +699,26 @@ pub fn pickup_field_item(
         .ok_or_else(|| FieldItemError::UnknownItem {
             item_id: pickup.item_id.clone(),
         })?;
+    let mut pickup = pickup;
+    let berry = pickup.event_flag.starts_with("FRUITTREE_MN_")
+        .then(|| crate::northstar::berries::Berry::from_item(&pickup.item_id))
+        .flatten();
+    let mut partial = None;
+    if let Some(fruit) = berry {
+        let key = format!("{}_PARTIAL_COLLECTED", pickup.event_flag.trim_end_matches("_COLLECTED"));
+        let remaining = if state.flags.event_flags.get(&key) == Some(&true) {
+            1
+        } else {
+            fruit.yield_count()
+        };
+        let space = crate::models::MAX_ITEM_STACK.saturating_sub(state.bag.quantity(item));
+        if space == 1 && remaining == 2 {
+            partial = Some(key);
+            pickup.quantity = 1;
+        } else {
+            pickup.quantity = remaining;
+        }
+    }
     let added = state
         .bag
         .add_item(item, pickup.quantity)
@@ -712,6 +732,12 @@ pub fn pickup_field_item(
         });
     }
 
+    if let Some(fruit) = berry {
+        state.script_runtime.memory.insert(format!("wPicked_{}", fruit.item()), "1".into());
+    }
+    if let Some(flag) = partial {
+        pickup.event_flag = flag;
+    }
     state
         .flags
         .set_event_flag(&pickup.event_flag, true)

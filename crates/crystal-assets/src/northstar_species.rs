@@ -69,6 +69,24 @@ impl GameDataSet {
                 }
             }
         }
+        // Earlier Minnesota packs describe the intake spill as a constant leak.
+        if self
+            .pokemon
+            .get("VERDIGRIM")
+            .is_some_and(|p| p.type1 == "STEEL" && p.type2 == "POISON")
+            && let Some(entry) = self.pokedex_entries.get_mut("VERDIGRIM")
+            && entry.classification == "Copper Howl"
+            && entry.pages
+                == [
+                    "Its copper coat @ leaks poison that @ turns water green.",
+                    "It seals currents @ with its wide tail @ before it sleeps.",
+                ]
+        {
+            entry.pages = vec![
+                "Poison lies under @ the green crust of @ its copper coat.".into(),
+                "Its howl guides @ lost miners back @ to daylight.".into(),
+            ];
+        }
         if self
             .pokemon
             .get("PIKEMAN")

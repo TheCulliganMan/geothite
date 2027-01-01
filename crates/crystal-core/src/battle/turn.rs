@@ -6,6 +6,9 @@ mod damage_preview_cache;
 #[path = "damage_preparation.rs"]
 mod damage_preparation;
 
+#[path = "regional_food.rs"]
+mod regional_food;
+
 #[path = "doubles.rs"]
 pub mod doubles;
 
@@ -370,6 +373,9 @@ pub struct BattleCombatState {
         deserialize_with = "crate::save::deserialize_doubles"
     )]
     pub doubles: Option<Box<doubles::DoubleBattle>>,
+    /// Party slots that have already eaten a held pie in this battle.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pie_servings: Vec<(BattleSide, usize)>,
 }
 
 impl BattleCombatState {
@@ -497,6 +503,7 @@ impl BattleCombatState {
             kanto_badges: [false; 8],
             badge_boosts_enabled: false,
             doubles: None,
+            pie_servings: Vec::new(),
         }
     }
 
@@ -4555,10 +4562,15 @@ fn execute_party_item(
         .ok_or(BattleTurnError::ActivePartyIndexOutOfRange { side, party_index })?;
     let pp_item = item.pp_restore_points.is_some() || item.pp_up_stages.is_some();
     let mut updated = target;
-    let outcome = if pp_item {
+    let clears_attraction = item_id == crate::northstar::berries::Berry::Wintergreen.item()
+        && party_index == state.player_party_index && state.player_attracted_by.is_some()
+        && updated.hp > 0 && !updated.is_egg && updated.confusion_turns == 0;
+    let outcome = if clears_attraction {
+        Ok(unchanged_battle_item_outcome(&updated, item, false))
+    } else if pp_item {
         apply_battle_pp_item_effect(&mut updated, item, moves, move_slot, false)
     } else {
-        apply_active_battle_item_effect(&mut updated, item, false)
+        crate::systems::battle_items::feed_with_moves(&mut updated, item, moves, false)
     }
     .map_err(|error| BattleTurnError::BattleItem {
         side,
@@ -4591,7 +4603,10 @@ fn execute_party_item(
             }
         } else {
             state.player = updated;
-            if !item.status_heals.is_empty() {
+            if item_id == crate::northstar::berries::Berry::Wintergreen.item() {
+                set_attracted_by_state(state, side, None);
+            }
+            if !item.status_heals.is_empty() || outcome.status_before != outcome.status_after {
                 // Every accepted player status-healing item reaches
                 // HealStatus, even a confusion-only Full Heal or an HP-only
                 // Full Restore. HealStatus clears Toxic/Nightmare and calls
@@ -5116,6 +5131,7 @@ fn execute_move_slot(
         return Ok(());
     }
 
+    let mut exhausted = None;
     if !automatic_struggle {
         let pp_cost = 1;
         let learned_move = battle_moves_mut(state, side)
@@ -5130,6 +5146,7 @@ fn execute_move_slot(
         }
         if !forced_move {
             learned_move.current_pp = learned_move.current_pp.saturating_sub(pp_cost);
+            if learned_move.current_pp == 0 { exhausted = Some(slot); }
         }
         sync_consumed_move_pp_into_party(state, side, slot);
     }
@@ -5176,6 +5193,8 @@ fn execute_move_slot(
         BattleSide::Enemy => state.enemy_turns_taken = state.enemy_turns_taken.wrapping_add(1),
     }
 
+    let actor = regional_food::slot(state, side);
+    let move_start = events.len();
     execute_move_effect(
         state,
         side,
@@ -5196,6 +5215,9 @@ fn execute_move_slot(
         force_switch_ends_battle,
         events,
     )?;
+    if actor == regional_food::slot(state, side) {
+        regional_food::after_move(state, side, moves, exhausted, move_start, stat_multipliers, events)?;
+    }
     if move_data.effect == "SELFDESTRUCT"
         && state.pokemon(side).hp == 0
         && !events.iter().any(
@@ -5236,12 +5258,18 @@ fn execute_move_effect(
     events: &mut Vec<BattleEvent>,
 ) -> Result<(), BattleTurnError> {
     doubles::for_targets(state, side, move_data, acted_before, events, |state, prior, events| {
+        let start = events.len();
+        let defender = regional_food::slot(state, side.other());
         execute_move_on_target(
             state, side, executing_slot, move_name, move_data, prepared_bide_release,
             move_switch_target, target_switching, moves, items, stat_multipliers,
             type_categories, type_effectiveness, weather_modifiers, rng, prior,
             force_switch_ends_battle, events,
-        )
+        )?;
+        if regional_food::slot(state, side.other()) == defender {
+            regional_food::after_target(state, side, start, stat_multipliers, events)?;
+        }
+        Ok(())
     })
 }
 
@@ -6413,6 +6441,9 @@ fn apply_damage_hit_with_prepared(
     } else {
         result.damage
     };
+    let raw_damage = regional_food::resist(
+        state, side.other(), &prepared_move_data, raw_damage, &result, events,
+    );
     // ApplyDamage checks Endure first, otherwise samples a held Focus Band,
     // and only then calls DoEnemyDamage/DoPlayerDamage. Those routines route
     // the already-clamped wCurDamage into Substitute. Focus Band samples on
@@ -8119,6 +8150,7 @@ fn apply_held_status_healing(
     if heals_confusion {
         state.pokemon_mut(side).confusion_turns = 0;
     }
+    regional_food::cure_bonus(state, side, &item_id, events);
     state.pokemon_mut(side).item = None;
     events.push(BattleEvent::HeldItemStatusHealed {
         side,
@@ -8149,7 +8181,7 @@ fn apply_held_hp_healing(
             side,
             item_id: item_id.clone(),
         })?;
-    if item.held_effect != "HELD_BERRY" {
+    if item.held_effect != "HELD_BERRY" || crate::northstar::pies::pail_item(&item_id) {
         return Ok(());
     }
     if item.parameter <= 0 {
@@ -8672,6 +8704,7 @@ fn apply_end_turn_effects(
         apply_held_stat_boost(state, side, items, stat_multipliers, events)?;
     }
     for side in between_turn_side_order(state.serial_connection_status) {
+        regional_food::end_turn(state, side, moves, stat_multipliers, events)?;
         apply_held_hp_healing(state, side, items, events)?;
         apply_held_status_healing(state, side, items, stat_multipliers, events)?;
     }

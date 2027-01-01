@@ -1,87 +1,48 @@
-# Verdigrim integration handoff
+# Verdigrim at the Boundary Intake
 
-The user requests full story wiring after the overworld sprite and unique cry
-are ready. Both asset components now pass their technical checks.
+Verdigrim is a Steel/Poison guardian. His howl guides miners home. His
+copper coat naturally holds poison. He keeps both traits after the rescue.
+His defining choice is to hold back his own poison while the player works
+the controls.
 
-Identity is **VERDIGRIM / MN_319 / MN_F145**, Steel/Poison, a massive Minnesota
-float-copper wolf with green patina and exposed copper high points. Keep its
-wolf anatomy and native 2D-only presentation. Kettlurk is MN_096, Water/Ghost.
-Verdigrim contaminates and pins its returning current; its battle answer is
-Crunch, without inventing Water/Ghost immunity.
+## Story audit
 
-Use these canonical sources:
+The [published guide](https://geothite.ryanculligan.com/guide/v1/index.json)
+at source `984cb6f16872f6893f1f9bb51d2d7789818882d7`, pack
+`dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04`,
+showed the pipe breaking just after the paw movement. Finn credited the
+wolf for blocking the drain, but the Pokédex described a continuous leak.
+The combination made him look responsible for a spill he was trying to stop.
 
-- `planning/minnesota/pokemon/roster.json`, `species-profiles.json`,
-  `movesets.json`, `palettes.json`, `pokedex-order.json` and `roster-curation.json`.
-- Battle art: `sprites/mn-f145/manifest.json`, selected float-copper v4 source.
-- Field art: `overworld/20261027-v1/sources/mn_f145/verdigrim.manifest-v3-eye-registration.json`.
-  The accepted registry is complete 225/225; actor token is `SPRITE_VERDIGRIM`.
-- Original score: `cry-designs.json` family MN_F145, species MN_319.
-  The installed runtime cry is **CRY_MN_319**, pitch 0, length 256. Native script
-  `cry VERDIGRIM` must resolve that binding.
-- Reveal and containment: `planning/minnesota/pokemon/verdigrim-story.json`.
+These are static script steps from the published rooms. The final column
+describes the revised [story source](../../../story.json). No controller
+session or walking route was used.
 
-Compose sources onto your latest verified current-world descendant. Do not
-select the local asset review pack as the regional parent or regress newer
-terrain, scripts or story work. The existing Rust pipeline order is:
+| Room and actor | Script and step | What the player learns |
+| --- | --- | --- |
+| [MnBoundaryWaters](https://geothite.ryanculligan.com/guide/v1/rooms/MnBoundaryWaters.json) · dockhand | `MN_BOUNDARY_DOCKHAND` @2 | The family recognizes a howl through a canoe hull. It once led a miner out after he lost his lamp. |
+| [MnBoundaryWatersSurveyShelter](https://geothite.ryanculligan.com/guide/v1/rooms/MnBoundaryWatersSurveyShelter.json) · Hale | `MN_SURVEY_CHIEFOnAir` @6 | A lined wash pond takes six weeks. Hale knows the risk and orders the crew to use the lake intake. |
+| [MnBoundaryIntake](https://geothite.ryanculligan.com/guide/v1/rooms/MnBoundaryIntake.json) · Finn and foreman | `MnVerdigrimExposure` @1, @6 | Lode hauled the wolf out of a dry cave. The foreman hears Finn's warning and orders the drop anyway. |
+| Intake · Verdigrim, Ivy, Kettlurk and Finn | `MnVerdigrimExposure` @24, @35, @40 | The drill splits the pipe before the wolf appears. The wash strips his coat. He plugs the drain with his tail to protect spawning beds. |
+| Intake · Reed and player | `MnArcIntakeStop` @15, `MnVerdigrimOutlet`, `MnVerdigrimBypass` @23 | Beat Reed, stop the drive, close the sump outlet, then open the clean bypass. |
+| Intake · Verdigrim, Kettlurk and crew | `MnVerdigrimBypass` @30, @47, @75 | Verdigrim heads for dry rock. Kettlurk swims free. Finn remembers copper lighting the mine and nickel steel bringing the crew home. He commits to cleanup and annual sampling. |
+| Boundary Waters · dockhand | `MN_BOUNDARY_DOCKHANDJourneyAftermath` @0 | The family takes samples from the inlet and bay each spring. This conversation works whether Verdigrim remains wild or travels with the player. |
+| Intake · Verdigrim | `MN_VERDIGRIM_INTAKE` @4, @16 and `MnVerdigrimCaught` @2 | On dry rock he answers the player's taps and bows. A battle is optional. The same two taps come from inside the Ball after capture. |
 
-1. `pack_minnesota_pokemon` with the current source/native roots and
-   `--family MN_F145` installs this species and reviewed front/back pictures.
-2. `pack_minnesota_cries` installs the current authored book, including
-   CRY_MN_319. Its source profile's donor cry is only a compiler compatibility
-   reference; inspect the resulting `pokemon_cries["VERDIGRIM"]` binding.
-3. `pack_reviewed_minnesota_overworld` installs the complete accepted banks,
-   or use `pack_minnesota_overworld` with just the selected Verdigrim manifest.
-4. Implement the chapter and encounter on that composed current parent.
+## Implementation
 
-Required story behavior: Team Lode removes glacial overburden and exposes a
-sleeping native-copper mass. Wolf eyes open and the original howl plays. Its
-forepaw crushes the test line. Green poison enters the local outflow; Verdigrim
-pins the channel and Kettlurk's returning wave stalls. The player must separately
-stop the drill, close the contaminated outlet and open the clean bypass before
-the crew clears the area. Exact scene placement and timing belong to the story
-owner; candidate maps in the contract are proposals, not published events.
+Use `character_dialogue` for the dockhand and intake, `ice_broadcast` for
+Hale and `scene_dialogue` for the crew count. The [scene contract](../../verdigrim-story.json)
+maps those pages to existing events. The [scene builder](../../../../../crates/crystal-assets/src/verdigrim_scene.rs)
+and [runtime update for earlier packs](../../../../../crates/crystal-assets/src/cinematic_late.rs)
+put the broken joint before the wolf's entrance.
 
-Green water must be an actual visible, persisted map-scoped transition with
-water animation and collision intact. Do not mutate a globally shared palette
-or tint unrelated lakes. Actor removal/movement, controls, story flags and water
-state must survive map reentry and Save/Continue.
+Keep the green water local to the intake. The containment flag refers to the
+spill. Preserve the controls, water and actor positions through Continue.
+The optional level 60 encounter in the northeast cut stays available until
+capture, including after a retreat and return. Kettlurk has its own later
+encounter at Devil's Kettle.
 
-Optional capture is level 60, with Crunch, Poison Jab, Iron Tail and Sludge Bomb.
-Story completion must not require capture, a Safari permit or a paid gate.
-Refusal, escape, defeat or blackout must retain another attempt while uncaught;
-actual capture is once-only and persists. Use production party/PC delivery.
-
-Keep all keyboard/MCP inputs on VisibleShellController. Add regressions for
-dialogue ownership, each control action, green-water persistence, cry binding,
-the retry/capture states and input parity. Inspect actual native 2D scene captures.
-Do not claim earned campaign completion from setup flags or an art fixture.
-
-Verified asset evidence:
-
-- Six normal/shiny 16×16 frames; distinct idle/step pairs; transparent borders;
-  384-byte bank and exact source-backed pupils. Eight production terrain views
-  pass and were inspected beside the trainer.
-- The original howl is 1.524 seconds / 33,596 stereo PCM frames at 22,050Hz.
-  Rust gallery renders 225 distinct PCM voices. Current cry-structure/performance
-  tests pass; scoped runtime decoding, slow variant, corruption rejection,
-  gallery/runtime byte equality, idempotence and unrelated-content preservation
-  pass. All 377 prior audio assets remain unchanged; final pack verifies 378 audio
-  programs with matching PCM hashes, frame counts and loop ranges.
-- Reference asset pack: `content-packs/verdigrim-assets-review-v02.crystalpack`,
-  471 maps / 472 species / 270 moves. This is an unselected asset review base.
-- Listening: `~/Music/Geothite/minnesota-cries/verdigrim-wolf-v1/index.html`
-  and `verdigrim-runtime-v1/VERDIGRIM.wav`. Auditory/aesthetic acceptance has
-  **not** been claimed; the original score and technical runtime checks are ready.
-
-No shared world pointer, game service or website was changed by this asset work.
-
-## Current-world composition boundary
-
-The story task has composed the canonical assets, all225 authored voices and
-updated research membership/rewards on the selected Marais/Mille world parent.
-See [the composition status](../../acquisition-v01/verdigrim-composition.md) for
-the exact unselected pack, hashes and acceptance limits. It has602 audio
-programs, not the older one-voice reference count378. The excavation scene and
-optional encounter remain unfinished; no full story/capture acceptance is
-implied. Check the current runbook before treating this as a release input.
+Verdigrim uses species MN_319, family MN_F145, [battle art](manifest.json),
+[walking art](../../overworld/20261027-v1/sources/mn_f145/verdigrim.manifest-v3-eye-registration.json),
+field sprite `SPRITE_VERDIGRIM` and cry `CRY_MN_319`.

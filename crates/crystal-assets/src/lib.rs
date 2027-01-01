@@ -154,7 +154,7 @@ use crystal_core::systems::battle_escape::{
 };
 use crystal_core::systems::battle_items::{
     BattleItemOutcome, ItemPayloadIssue, ItemReferenceIssue, PartyItemOutcome,
-    apply_active_battle_item_effect as core_apply_active_battle_item_effect,
+    feed_with_moves as core_feed_with_moves,
     apply_battle_escape_item_use, apply_battle_pp_item_effect as core_apply_battle_pp_item_effect,
     apply_party_special_item_effect as core_apply_party_special_item_effect,
     apply_party_wide_item_effect as core_apply_party_wide_item_effect,
@@ -478,6 +478,7 @@ mod local_habitat_variety;
 mod northstar_trades;
 mod exploration_quality;
 mod route_berries;
+mod pie_counter;
 mod woodland_hollows;
 mod route_hidden_items_south;
 pub mod world_quests_south;
