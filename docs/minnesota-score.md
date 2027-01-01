@@ -38,7 +38,7 @@ they appear and carry it across the lake. Search for **Reed** to hear
 | Gym Leaders and rematches | No Ground Given |
 | Elite Four | Four Fronts |
 | Champion | Polaris Unbound |
-| Ryan’s post-League challenge and rematches | Louder Than the Falls |
+| Ryan’s post-League challenge and rematches | The Last Word |
 | Wild encounters on foot outdoors, morning and day | Something in the Grass! |
 | Wild encounters on foot outdoors at night | At the Owl Hour |
 | Wild encounters on foot in caves at any hour | Something Answers! |
@@ -58,27 +58,19 @@ guitar picks up that fall under a sustained high line. When the bass gets
 the tune, the guitars leave space for it. On the way back up, the four
 notes run in reverse. The legendary theme stays in **MN · Battles**.
 
-### Louder Than the Falls
+### The Last Word
 
-Ryan lifts two fingers on the porch above the Baptism River. Two low
-strikes bring six notes tumbling down. The lead answers with a two-bar
-call. Listen for the brief pause after C, the step back to B and the leap
-up to E. The next bar brings the melody home to A as the bass falls to F.
+Ryan’s final battle opens with a leap from F sharp to D. At 0:16 the
+lower guitar takes that leap while the lead holds a high F sharp. In
+**MN · Battles**, open **Score** and solo the second pulse in bars 13–16
+to hear the exchange.
 
-Each partner gets sixteen bars. The two strikes keep turning up in different
-voices as the battle moves away from A minor and back. The music plays
-continuously through switches.
+The tempo stays steady. At 0:38 the lead stretches the refrain over a
+moving bass. A shift to F sharp minor brings the opening leap back a
+fifth higher at 1:15. Both guitars return to B minor in octaves at 1:26,
+then split into harmony as the lead climbs to high B.
 
-| First pass | Partner | Listen for |
-| --- | --- | --- |
-| 0:05 | Paddarray | Two low strikes launch the riff. Eight bars later the opening call comes back over it. |
-| 0:27 | Gloamowl | A low echo trails the lead by two steps. At 0:38 it starts answering in the gaps. |
-| 0:48 | Mosquitan | The two strikes turn into triplets and the six falling notes run uphill. |
-| 1:08 | Waywolf | Halfway through the call, the bass descends from A to E by half steps. |
-| 1:29 | Borealynx | The call stretches across four bars in E minor, then fits into two in A minor. |
-| 1:46 | Crappeller | The bass takes the riff. Both pulses sing the call in octaves before the riff returns. |
-
-At 2:05 the riff returns without replaying the four-bar introduction.
+At 2:09 the music loops to the main riff, skipping the four-bar opening.
 
 ### Six Frames Left
 

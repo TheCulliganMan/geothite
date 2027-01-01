@@ -132,10 +132,10 @@ const SCENES: &[catalog::Track] = &[
     },
     catalog::Track {
         cue: MinnesotaTune::RYAN_BATTLE,
-        title: "Louder Than the Falls",
-        place: "Ryan · Baptism River",
+        title: "The Last Word",
+        place: "Ryan · Final Champion",
         section: "MN · Battles",
-        note: "Ryan lifts two fingers. Six heads turn. Listen for the little hitch before the melody leaps up to E. At 1:29 the same call stretches across four bars.",
+        note: "Listen for the leap from F sharp to D. The second guitar takes it under a sustained high note, then the lead brings it back a fifth higher at 1:15.",
     },
     catalog::Track {
         cue: northstar_score::LONG_WAY_HOME,

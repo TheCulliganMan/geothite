@@ -369,7 +369,7 @@ impl Tune {
         wave: 3,
     };
 
-    /// Louder Than the Falls • Ryan's post-League challenge on the Baptism River.
+    /// The Last Word • Ryan's post-League championship battle.
     pub const RYAN_BATTLE: Self = Self {
         map: "",
         id: "MUSIC_MN_RYAN_BATTLE",
