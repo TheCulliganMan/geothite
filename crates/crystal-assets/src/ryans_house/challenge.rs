@@ -12,7 +12,11 @@ use crate::trainer_rematches::{command, win_key};
 
 #[path = "team.rs"]
 mod team;
-pub(crate) use team::apply_training;
+pub(crate) use team::{apply_training, prior_opponent};
+
+#[path = "tactics.rs"]
+mod tactics;
+pub(crate) use tactics::{anticipate_reply, position_value};
 
 pub(crate) const TRAINER: &str = "MN_RYAN_FINAL";
 const HOUSE: &str = "MnRyansHouse";

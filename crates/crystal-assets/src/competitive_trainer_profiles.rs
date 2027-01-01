@@ -1,5 +1,4 @@
-/// Battle styles, not difficulty levels. Every class receives the same search
-/// budget and tactical safeguards; style only values close strategic choices.
+/// Battle styles share the same public information and turn simulation.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum TrainerBattleProfile {
     #[default]
@@ -9,17 +8,28 @@ pub enum TrainerBattleProfile {
     Disruption,
     Endurance,
     Switching,
+    /// Ryan's post-League singles team, selected by the persistent trainer ID.
+    Ryan,
 }
 
 impl TrainerBattleProfile {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Balanced,
         Self::Offensive,
         Self::Setup,
         Self::Disruption,
         Self::Endurance,
         Self::Switching,
+        Self::Ryan,
     ];
+
+    pub(crate) fn for_trainer(id: &str, class: &str) -> Self {
+        if id == crate::ryans_challenge::TRAINER {
+            Self::Ryan
+        } else {
+            Self::for_class(class)
+        }
+    }
 
     pub fn for_class(class: &str) -> Self {
         match class {

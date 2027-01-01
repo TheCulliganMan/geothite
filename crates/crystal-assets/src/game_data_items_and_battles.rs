@@ -2784,7 +2784,7 @@ impl GameDataSet {
         let combat = active_battle_combat_state(state)?;
         self.competitive_enemy_replacement(
             &combat,
-            crate::TrainerBattleProfile::for_class(trainer_class),
+            crate::TrainerBattleProfile::for_trainer(trainer_id, trainer_class),
         )
     }
 
@@ -4245,7 +4245,7 @@ impl GameDataSet {
             }
             let profile = self.trainers.trainers.get(trainer_id)
                 .map_or(crate::TrainerBattleProfile::Balanced, |trainer| {
-                    crate::TrainerBattleProfile::for_class(&trainer.trainer_class)
+                    crate::TrainerBattleProfile::for_trainer(trainer_id, &trainer.trainer_class)
                 });
             return self.select_competitive_trainer_action(combat, trainer_id, battle_type,
                 trainer_items_used, selected_move_slot, profile);
