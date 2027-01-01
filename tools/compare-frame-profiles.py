@@ -60,7 +60,7 @@ def summarize(path, options):
             if options.map and detail.get("map") != options.map:
                 continue
             name = row["name"]
-            if name in ("world.source_atlas", "world.prepare_window"):
+            if name in ("world.source_atlas", "world.prepare_window", "world.tileset_decode"):
                 name += " / " + detail.get("kind", "unknown")
             elif name in ("world.source_pixels", "world.publish_tiles"):
                 cells = detail.get("cells", 0)
@@ -69,7 +69,7 @@ def summarize(path, options):
                     name += " / slide" if updated < cells else " / full"
                     terrain_cells[name][0] += updated
                     terrain_cells[name][1] += cells
-            elif name not in ("world.present_source_atlas", "battle.prepare_stage",
+            elif name not in ("world.present_source_atlas", "world.tileset_publish", "battle.prepare_stage",
                               "battle.prefetch_mesh", "battle.prepare_mesh", "battle.establish_camera"):
                 continue
             preparation[name].append(row["duration_ms"])

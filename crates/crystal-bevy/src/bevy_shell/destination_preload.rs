@@ -370,9 +370,14 @@ pub(super) fn publish(
         .snapshot
         .as_ref()
         .is_none_or(|old| !Arc::ptr_eq(old, snapshot));
+    #[cfg(not(target_arch = "wasm32"))]
+    let sheets_changed = cache.tileset_jobs.active()
+        && tileset_images::preload::poll(&runtime.asset_root, &mut cache, &mut images);
+    #[cfg(target_arch = "wasm32")]
+    let sheets_changed = false;
     let stream_changed = previous.stream_target != stream.target;
     let climate_changed=previous.snow_ground!=current.snow_ground;
-    if !snapshot_changed && !stream_changed && !climate_changed {
+    if !snapshot_changed && !stream_changed && !climate_changed && !sheets_changed {
         return;
     }
     previous.snapshot = Some(Arc::clone(snapshot));
@@ -472,7 +477,7 @@ pub(super) fn publish(
             _ => {}
         }
     }
-    match source_frame(
+    match compose_source_frame(
         snapshot,
         &runtime,
         map,
@@ -480,8 +485,10 @@ pub(super) fn publish(
         period,
         &mut cache,
         &mut images,
+        Request::Door,
     ) {
-        Ok(frame) => {
+        Ok(None) => return,
+        Ok(Some(frame)) => {
             if cfg!(not(any(test, target_arch = "wasm32")))
                 && frame.grid_size == UVec2::splat(80)
                 && map.map_name.starts_with("Mn")
@@ -596,6 +603,7 @@ fn actor_sources(
     sources
 }
 
+#[cfg(test)]
 pub(super) fn source_frame(
     snapshot: &RuntimeShellSnapshot,
     runtime: &BevyRuntimeShell,
@@ -606,11 +614,15 @@ pub(super) fn source_frame(
     images: &mut Assets<Image>,
 ) -> Result<crystal_render_api::VisualWorldFrame> {
     compose_source_frame(snapshot, runtime, map, arrival, period, cache, images, Request::Door)
+        .and_then(|frame| frame.context("test destination should be synchronous"))
 }
 
-enum Request {
+enum Request<'a> {
     Door,
-    Stream(Option<Arc<crystal_render_api::VisualWorldFrame>>),
+    Stream {
+        previous: &'a mut Option<Arc<crystal_render_api::VisualWorldFrame>>,
+        same_content: bool,
+    },
 }
 
 type Drawing = (bevy::asset::AssetId<Image>, u64);
@@ -720,11 +732,8 @@ fn compose_source_frame(
     period: &str,
     cache: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
-    request: Request,
-) -> Result<crystal_render_api::VisualWorldFrame> {
-    let _trace = crystal_voxel_view::loading_trace::span("world.compose_preload", || {
-        serde_json::json!({"map": map.map_name.as_str()})
-    });
+    request: Request<'_>,
+) -> Result<Option<crystal_render_api::VisualWorldFrame>> {
     let (width, height) =
         render_tile_bounds_i16(&map.map_name, map.attributes.width, map.attributes.height)?;
     let (x, y) = connection_composite_viewport_origin(
@@ -738,6 +747,17 @@ fn compose_source_frame(
     .context("destination viewport")?;
     let window = visual_world_map_window(true, IVec2::new(i32::from(x), i32::from(y)), map);
     let sources = render_sources(snapshot, map, window, period)?;
+    #[cfg(not(target_arch = "wasm32"))]
+    if tileset_images::preload::pending(
+        &runtime.asset_root, &map.map_name, &sources, cache, images,
+    )? {
+        // Leave the previous frame and its receipt together until a replacement
+        // can be composed. A job completion wakes prediction without new input.
+        return Ok(None);
+    }
+    let _trace = crystal_voxel_view::loading_trace::span("world.compose_preload", || {
+        serde_json::json!({"map": map.map_name.as_str()})
+    });
     for source in &sources {
         let key = &source.art_key;
         if !cache.cache.contains_key(key) {
@@ -761,11 +781,11 @@ fn compose_source_frame(
         .then(|| drawing_key(&sources, snapshot, ground));
     // Border filler depends on the complete ordered placement set. Never
     // reuse a cell across a change in ownership, even at identical coordinates.
-    let streaming = matches!(&request, Request::Stream(_));
+    let streaming = matches!(&request, Request::Stream { .. });
     let mut overlap = match request {
         Request::Door => None,
-        Request::Stream(old) => old.filter(|old| {
-            old.source_regions == source_regions
+        Request::Stream { previous, same_content } => previous.take().filter(|old| {
+            same_content && old.source_regions == source_regions
                 && drawing.is_none_or(|key| {
                     cache.arrival_art.stream == Some((old.map_texture.id(), key))
                 })
@@ -948,7 +968,7 @@ fn compose_source_frame(
     } else {
         cache.arrival_art.door = receipt;
     }
-    Ok(frame)
+    Ok(Some(frame))
 }
 
 #[cfg(test)]

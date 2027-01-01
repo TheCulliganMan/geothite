@@ -586,6 +586,20 @@ fn load_tileset_art(
     palette_map: &[u8],
     images: &mut Assets<Image>,
 ) -> Result<TilesetArt> {
+    #[cfg(feature = "voxel-view")]
+    let _trace = crystal_voxel_view::loading_trace::span("world.tileset_decode", || {
+        serde_json::json!({"asset": tileset_id, "kind": "immediate"})
+    });
+    build_tileset_art(asset_root, tileset_id, time_of_day, palette_map, images)
+}
+
+fn build_tileset_art(
+    asset_root: &AssetRoot,
+    tileset_id: &str,
+    time_of_day: &str,
+    palette_map: &[u8],
+    images: &mut impl tileset_images::Store,
+) -> Result<TilesetArt> {
     let runtime_assets = asset_root.runtime_assets();
     let metatile_path = runtime_assets
         .join("data/tilesets")
@@ -791,7 +805,7 @@ fn load_common_tileset_animations(
     palette_bank: Option<&Vec<Palette>>,
     overrides: tile_foreground::Overrides<'_>,
     tile_handles: &[Handle<Image>],
-    images: &mut Assets<Image>,
+    images: &mut impl tileset_images::Store,
 ) -> Result<HashMap<usize, TilesetAnimatedTile>> {
     const FLOWER_TILE: usize = 0x03;
     const WATER_TILE: usize = 0x14;
@@ -1124,7 +1138,7 @@ fn scrolled_tileset_animation(
     pixels_per_step: usize,
     frame_ticks: u64,
     phase_offset: u64,
-    images: &mut Assets<Image>,
+    images: &mut impl tileset_images::Store,
 ) -> Result<TilesetAnimatedTile> {
     let mut frames = Vec::with_capacity(8);
     for stage in 0..8 {
@@ -1151,15 +1165,14 @@ fn shifted_tileset_tile_handle(
     source: &Handle<Image>,
     left_pixels: usize,
     down_pixels: usize,
-    images: &mut Assets<Image>,
+    images: &mut impl tileset_images::Store,
 ) -> Result<Handle<Image>> {
     let source_data = images
         .get(source)
         .context("tileset scroll animation source image is unavailable")?
         .data
         .as_ref()
-        .expect("CPU image pixels")
-        .clone();
+        .expect("CPU image pixels");
     if source_data.len() != SOURCE_TILE_SIZE * SOURCE_TILE_SIZE * 4 {
         anyhow::bail!(
             "tileset scroll animation source must be one 8x8 RGBA tile, found {} bytes",
@@ -1197,7 +1210,7 @@ fn load_numbered_2bpp_animation_frames(
     directory: &std::path::Path,
     frame_count: usize,
     palette: Option<&Palette>,
-    images: &mut Assets<Image>,
+    images: &mut impl tileset_images::Store,
 ) -> Result<Vec<Handle<Image>>> {
     let mut frames = Vec::with_capacity(frame_count);
     for index in 1..=frame_count {
@@ -1224,7 +1237,7 @@ fn load_2bpp_animation_frames(
     path: &std::path::Path,
     frame_count: usize,
     palette: Option<&Palette>,
-    images: &mut Assets<Image>,
+    images: &mut impl tileset_images::Store,
 ) -> Result<Vec<Handle<Image>>> {
     let bytes = crate::read_runtime_asset(path)
         .with_context(|| format!("read tileset animation {}", path.display()))?;
@@ -1235,7 +1248,7 @@ fn decode_2bpp_animation_frames(
     bytes: &[u8],
     frame_count: usize,
     palette: Option<&Palette>,
-    images: &mut Assets<Image>,
+    images: &mut impl tileset_images::Store,
 ) -> Result<Vec<Handle<Image>>> {
     let expected = frame_count * SOURCE_TILE_SIZE * 2;
     if bytes.len() != expected {

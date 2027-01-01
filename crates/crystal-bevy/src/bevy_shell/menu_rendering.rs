@@ -6715,23 +6715,9 @@ fn render_playfield(
             }
         }
         if !tileset_art.cache.contains_key(&tileset_art_key) {
-            match load_tileset_art(
-                &runtime_shell.asset_root,
-                &tileset_art_key.tileset_id,
-                &tileset_art_key.time_of_day,
-                &tileset.palette_map,
-                &mut images,
-            ) {
-                Ok(art) => {
-                    tileset_art.errors.remove(&tileset_art_key);
-                    tileset_art.cache.insert(tileset_art_key.clone(), art);
-                }
-                Err(error) => {
-                    tileset_art
-                        .errors
-                        .insert(tileset_art_key.clone(), error.to_string());
-                }
-            }
+            tileset_images::load_visible(
+                &mut tileset_art, &runtime_shell.asset_root, &tileset_art_key, &mut images,
+            );
         }
         if !tileset_art.cache.contains_key(&tileset_art_key) {
             let error = tileset_art
@@ -6789,23 +6775,9 @@ fn render_playfield(
                 palette_map: target_tileset.palette_map.clone(),
             };
             if !tileset_art.cache.contains_key(&target_art_key) {
-                match load_tileset_art(
-                    &runtime_shell.asset_root,
-                    &target_art_key.tileset_id,
-                    &target_art_key.time_of_day,
-                    &target_tileset.palette_map,
-                    &mut images,
-                ) {
-                    Ok(art) => {
-                        tileset_art.errors.remove(&target_art_key);
-                        tileset_art.cache.insert(target_art_key.clone(), art);
-                    }
-                    Err(error) => {
-                        tileset_art
-                            .errors
-                            .insert(target_art_key.clone(), error.to_string());
-                    }
-                }
+                tileset_images::load_visible(
+                    &mut tileset_art, &runtime_shell.asset_root, &target_art_key, &mut images,
+                );
             }
             if !tileset_art.cache.contains_key(&target_art_key) {
                 let error = tileset_art

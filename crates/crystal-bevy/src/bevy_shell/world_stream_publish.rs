@@ -105,15 +105,18 @@ pub(super) fn publish(
     }
     // Only the new request may be paired with this key. The renderer keeps
     // compatible resident and in-flight coverage independently.
-    let overlap = request.stream_frame.take().filter(|_| previous.stream_content == Some(content));
-    request.stream_frame =
-        match compose_source_frame(snapshot, runtime, map, arrival, period, cache, images, Request::Stream(overlap)) {
-            Ok(frame) => Some(Arc::new(frame)),
-            Err(error) => {
-                bevy::log::warn!("world coverage source unavailable: {error:#}");
-                None
-            }
-        };
+    let stream = Request::Stream {
+        previous: &mut request.stream_frame,
+        same_content: previous.stream_content == Some(content),
+    };
+    match compose_source_frame(snapshot, runtime, map, arrival, period, cache, images, stream) {
+        Ok(None) => return,
+        Ok(Some(frame)) => request.stream_frame = Some(Arc::new(frame)),
+        Err(error) => {
+            bevy::log::warn!("world coverage source unavailable: {error:#}");
+            request.stream_frame = None;
+        }
+    }
     previous.stream_key = Some(key);
     previous.stream_content = Some(content);
 }

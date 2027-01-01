@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use anyhow::{Context, Result, ensure};
-use bevy::asset::{Assets, Handle};
+use bevy::asset::Handle;
 use bevy::image::Image;
 use crystal_assets::AssetRoot;
 
@@ -55,7 +55,7 @@ pub(super) fn register(
     metatiles: &[u8],
     palette_map: &[u8],
     handles: &[Handle<Image>],
-    images: &mut Assets<Image>,
+    images: &mut impl super::tileset_images::Store,
     animated: &mut HashMap<usize, TilesetAnimatedTile>,
 ) -> Result<()> {
     let Some(imported) = glyph(tileset, metatiles)? else {

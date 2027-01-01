@@ -5356,6 +5356,8 @@ struct RenderedTilesetArt {
     terrace_cache: terrain_ledges::TerraceCache,
     #[cfg(feature = "voxel-view")]
     arrival_art: destination_preload::ArrivalArt,
+    #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+    tileset_jobs: tileset_images::preload::Queue,
     #[cfg(feature = "voxel-view")]
     visual_seasonal: minnesota_field_ink::VisualSeasonCache,
     angler: fishing_art::Cache,
@@ -10594,6 +10596,7 @@ mod place_pixels;
 mod scenery_bindings;
 mod seasonal_palette;
 mod tile_foreground;
+mod tileset_images;
 mod timber_rooms;
 mod room_surfaces;
 mod winona_riverbank;
