@@ -364,7 +364,10 @@ pub(crate) fn local_fixture(
     [x, z]: [i32; 2],
     block: u16,
 ) -> bool {
-    if map == "MnDuluthHillsideHostel1F" && x >= 0 && z >= 0 {
+    // A repainted split metatile can already point at a donor block when
+    // the timber room is projected. Recover the installed source before
+    // collecting four glyphs into a fitted floor panel or workstation.
+    if (map == "MnDuluthHillsideHostel1F" || trade_walls::fitted(map)) && x >= 0 && z >= 0 {
         return plans().iter().any(|p| {
             p.map == map && p.bank == bank && p.width == 2 * width && p.height == 2 * height
                 && p.cell(x as usize / 2, z as usize / 2).is_some_and(|(id, _)| id == block)
@@ -425,7 +428,9 @@ impl Plan {
             b'a'..=b'f' => Some(u16::from(a - b'a' + 10)),
             _ => None,
         };
-        let role = if self.style == "clinic-modern" {
+        let role = if self.style == "trade" && b[2] == b'.' {
+            trade_walls::edge(&self.map, x, z)
+        } else if self.style == "clinic-modern" {
             clinic::role(x, z, b[2])
         } else if self.map == "MnMinneapolisCommunityLibrary" && b[2] == b'.' && &b[..2] == b"09" {
             community_library::additional_role(x, z)
@@ -1059,6 +1064,15 @@ pub(super) fn append(
             .iter()
             .any(|&k| claimed[k] || mesh.authored_cells[k].is_some())
         {
+            continue;
+        }
+        if p.style == "trade" && plot.role == b'v' {
+            // Only matching, otherwise unoccupied source quadrants reach
+            // here. Leave the room background visible outside the walls.
+            for i in idx {
+                claimed[i] = true;
+                mesh.authored_cells[i] = Some("northstar/room-edge");
+            }
             continue;
         }
         let (w, _, n, _) = grid.bounds(plot.column, plot.row);

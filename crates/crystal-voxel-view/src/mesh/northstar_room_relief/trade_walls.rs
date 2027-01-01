@@ -316,3 +316,17 @@ fn rug(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots: &[Plot], map: &st
         }
     }));
 }
+pub(super) fn fitted(map: &str) -> bool {
+    map != "MnRochesterTeaHouse" && shop(map).is_some()
+}
+
+// Most expanded sheets include a dark strip beyond their built edge.
+// Keep the door arrows and the short recessed entry in both Mankato rooms.
+pub(super) fn edge(map: &str, x: usize, z: usize) -> u8 {
+    let Some(Shop { bounds: [l, n, r, s], .. }) = shop(map) else { return b'.' };
+    if matches!(map, "MnMankatoCampusHall" | "MnMankatoBakery") && matches!(x, 8 | 9) && z >= s {
+        return if z == s { b'f' } else { b'.' };
+    }
+    if (l..r).contains(&x) && (n..s).contains(&z) { b'.' } else { b'v' }
+}
+
