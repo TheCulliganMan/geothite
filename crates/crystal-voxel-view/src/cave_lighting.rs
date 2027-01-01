@@ -3,7 +3,66 @@
 use bevy::prelude::*;
 use crystal_render_api::VisualWorldFrame;
 
-pub(super) fn exits(frame: &VisualWorldFrame) -> [Vec4; 4] {
+use crate::TerrainCacheKey;
+
+/// Walking republishes actors and the camera far more often than the source grid.
+/// Retain positions only. A palette can change under the same image handle.
+#[derive(Default)]
+pub(super) struct Sources {
+    key: Option<(TerrainCacheKey, usize)>,
+    center: Vec2,
+    exits: [Vec4; 4],
+    minerals: [Vec<usize>; 2],
+}
+
+impl Sources {
+    pub(super) fn sample(
+        &mut self,
+        frame: &VisualWorldFrame,
+        images: &Assets<Image>,
+    ) -> ([Vec4; 4], Vec4) {
+        if !frame.active {
+            self.key = None;
+            return ([Vec4::ZERO; 4], Vec4::ZERO);
+        }
+        let key = (TerrainCacheKey::from_frame(frame), frame.tiles.len());
+        if self.key.as_ref() != Some(&key) {
+            self.key = Some(key);
+            self.center = frame.center;
+            for slots in &mut self.minerals {
+                slots.clear();
+            }
+            for (slot, tile) in frame.tiles.iter().enumerate() {
+                if matches!(tile.source.tileset_id.as_ref(), "cave" | "dark_cave") {
+                    match tile.source.tile_index {
+                        0x01 => self.minerals[0].push(slot),
+                        0x16 => self.minerals[1].push(slot),
+                        _ => {}
+                    }
+                }
+            }
+            self.exits = if self.minerals[0].is_empty() {
+                [Vec4::ZERO; 4]
+            } else {
+                exits(frame)
+            };
+        }
+        let candidates = self.minerals.iter().flatten().filter_map(|&slot| {
+            images.get(&frame.tiles.get(slot)?.texture)
+        });
+        // Scrolling the same terrain shifts the coordinate origin. Rebase
+        // from the original sample so fractional steps never accumulate.
+        let mut exits = self.exits;
+        let delta = frame.center - self.center;
+        for exit in exits.iter_mut().take_while(|exit| exit.w != 0.) {
+            exit.x += delta.x;
+            exit.z -= delta.y;
+        }
+        (exits, sky_tint(candidates))
+    }
+}
+
+fn exits(frame: &VisualWorldFrame) -> [Vec4; 4] {
     let mut result = [Vec4::ZERO; 4];
     if !frame.active || frame.tile_size.min_element() <= 0. {
         return result;
@@ -97,7 +156,8 @@ mod tests {
             }],
             ..Default::default()
         };
-        let tint = sky_tint(&frame, &images);
+        let mut sources = Sources::default();
+        let tint = sources.sample(&frame, &images).1;
         assert_eq!(tint.w, 1.);
         assert_eq!(tint.z, 1.);
         assert!(
@@ -105,9 +165,9 @@ mod tests {
             "preserve the classic violet temperature"
         );
         images.get_mut(&texture).unwrap().data.as_mut().unwrap()[3] = 0;
-        assert_eq!(sky_tint(&frame, &images), Vec4::ZERO);
+        assert_eq!(sources.sample(&frame, &images).1, Vec4::ZERO);
         images.remove(texture.id());
-        assert_eq!(sky_tint(&frame, &images), Vec4::ZERO);
+        assert_eq!(sources.sample(&frame, &images).1, Vec4::ZERO);
     }
 
     #[test]
@@ -138,13 +198,19 @@ mod tests {
             }
         }
         assert_eq!(exits(&frame)[0], Vec4::new(38., 6., -50., 40.));
+        let mut sources = Sources::default();
+        let images = Assets::<Image>::default();
+        assert_eq!(sources.sample(&frame, &images).0, exits(&frame));
         frame.center += Vec2::new(8., -8.);
+        assert_eq!(sources.sample(&frame, &images).0, exits(&frame));
         for tile in &mut frame.tiles {
             tile.column -= 1;
             tile.row -= 1;
         }
         assert_eq!(exits(&frame)[0], Vec4::new(38., 6., -50., 40.));
         frame.tiles[0].source.tile_index = 0xff;
+        frame.terrain_revision += 1;
+        assert_eq!(sources.sample(&frame, &images).0, [Vec4::ZERO; 4]);
         assert_eq!(exits(&frame), [Vec4::ZERO; 4]);
         for tile in &mut frame.tiles {
             tile.source.metatile_id = 0x0b;
@@ -156,49 +222,36 @@ mod tests {
 
 /// Normalize the actual light mineral swatch from the same live tile image
 /// used by 2D. Missing, transparent or non-source artwork supplies no fill.
-pub(super) fn sky_tint(frame: &VisualWorldFrame, images: &Assets<Image>) -> Vec4 {
+fn sky_tint<'a>(candidates: impl Iterator<Item = &'a Image>) -> Vec4 {
     use bevy::render::render_resource::TextureFormat;
-    if !frame.active {
-        return Vec4::ZERO;
-    }
-    for index in [0x01, 0x16] {
-        for tile in &frame.tiles {
-            if !matches!(tile.source.tileset_id.as_ref(), "cave" | "dark_cave")
-                || tile.source.tile_index != index
-            {
-                continue;
+    for image in candidates {
+        if image.texture_descriptor.size.width != 8
+            || image.texture_descriptor.size.height != 8
+            || !matches!(
+                image.texture_descriptor.format,
+                TextureFormat::Rgba8Unorm | TextureFormat::Rgba8UnormSrgb
+            )
+        {
+            continue;
+        }
+        let Some(data) = image.data.as_ref() else {
+            continue;
+        };
+        if data.len() != 256 || data.chunks_exact(4).any(|p| p[3] != 255) {
+            continue;
+        }
+        let mut brightest = Vec3::ZERO;
+        let weights = Vec3::new(0.2126, 0.7152, 0.0722);
+        for pixel in data.chunks_exact(4) {
+            let color = Vec3::from_array(
+                [pixel[0], pixel[1], pixel[2]].map(crate::source_color::linear),
+            );
+            if color.dot(weights) > brightest.dot(weights) {
+                brightest = color;
             }
-            let Some(image) = images.get(&tile.texture) else {
-                continue;
-            };
-            if image.texture_descriptor.size.width != 8
-                || image.texture_descriptor.size.height != 8
-                || !matches!(
-                    image.texture_descriptor.format,
-                    TextureFormat::Rgba8Unorm | TextureFormat::Rgba8UnormSrgb
-                )
-            {
-                continue;
-            }
-            let Some(data) = image.data.as_ref() else {
-                continue;
-            };
-            if data.len() != 256 || data.chunks_exact(4).any(|p| p[3] != 255) {
-                continue;
-            }
-            let mut brightest = Vec3::ZERO;
-            let weights = Vec3::new(0.2126, 0.7152, 0.0722);
-            for pixel in data.chunks_exact(4) {
-                let color = Vec3::from_array(
-                    [pixel[0], pixel[1], pixel[2]].map(crate::source_color::linear),
-                );
-                if color.dot(weights) > brightest.dot(weights) {
-                    brightest = color;
-                }
-            }
-            if brightest.dot(weights) > 0.006 {
-                return (brightest / brightest.max_element()).extend(1.);
-            }
+        }
+        if brightest.dot(weights) > 0.006 {
+            return (brightest / brightest.max_element()).extend(1.);
         }
     }
     Vec4::ZERO

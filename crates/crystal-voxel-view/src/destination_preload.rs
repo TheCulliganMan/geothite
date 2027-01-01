@@ -6,6 +6,38 @@ use std::sync::Arc;
 #[path = "world_stream_retention.rs"]
 mod retention;
 
+const SOURCE_ATLAS: &str = "crystal-preload-source";
+
+/// Keep a dedicated terrain source CPU-only until a presentation needs it.
+/// The admitted mesh owns a separate, animated texture. Never stage an image
+/// used directly by a classic sprite or by another material.
+pub fn stage_source_atlas(image: &mut Image) {
+    if crystal_render_api::is_streamed_image(image) {
+        image.texture_descriptor.label = Some(SOURCE_ATLAS);
+    }
+}
+
+/// The quick ground pass can display the actual source before the terrain is
+/// ready. Promote it once, before extraction, without dirtying it every tick.
+pub(super) fn present_source_atlas(images: &mut Assets<Image>, handle: &Handle<Image>) {
+    if images.get(handle).is_some_and(|image| image.texture_descriptor.label == Some(SOURCE_ATLAS))
+        && let Some(mut image) = images.get_mut(handle)
+    {
+        let _trace = loading_trace::span("world.present_source_atlas", || {
+            serde_json::json!({"width": image.width(), "height": image.height()})
+        });
+        crystal_render_api::stream_composed_image(&mut image);
+    }
+}
+
+pub(super) fn build_atlas(source: &Image) -> Image {
+    let mut atlas = source.clone();
+    if atlas.texture_descriptor.label == Some(SOURCE_ATLAS) {
+        crystal_render_api::stream_composed_image(&mut atlas);
+    }
+    atlas
+}
+
 /// Speculative work must have a real CPU worker, never a frame-thread fallback.
 pub fn supported() -> bool {
     #[cfg(not(target_arch = "wasm32"))]
@@ -24,9 +56,10 @@ pub fn supported() -> bool {
 
 #[derive(Resource, Default)]
 pub struct DestinationPreload {
-    pub frame: Option<VisualWorldFrame>,
+    /// Immutable source grid shared with the in-flight destination build.
+    pub frame: Option<Arc<VisualWorldFrame>>,
     /// Sliding outdoor coverage prepared independently of doors and map edges.
-    pub stream_frame: Option<VisualWorldFrame>,
+    pub stream_frame: Option<Arc<VisualWorldFrame>>,
     /// Resolved presentation identities only; never live game objects.
     pub actor_sources: Vec<std::sync::Arc<str>>,
     /// Completed hidden scenes promoted to the active renderer.
@@ -204,6 +237,7 @@ pub(super) fn activate(
         builds.started = started;
         destination.builds = TerrainBuildQueue::default();
         destination.source_frame = None;
+        destination.requested_at = None;
         destination.settled_key = None;
         request.hits += 1;
         return;
@@ -229,6 +263,7 @@ pub(super) fn activate(
     }
     destination.builds = TerrainBuildQueue::default();
     destination.source_frame = None;
+    destination.requested_at = None;
     destination.ready_frames = 3;
     destination.settled_key = None;
     for root in roots(live) {
@@ -287,6 +322,7 @@ pub(super) fn activate_world(
         crate::terrain_publication::discard(&mut prepared.builds.publication, commands);
         prepared.builds = TerrainBuildQueue::default();
         prepared.source_frame = None;
+        prepared.requested_at = None;
         prepared.source_compatibility = None;
         prepared.live_compatibility = None;
         prepared.ready_frames = 0;
@@ -428,6 +464,7 @@ pub(super) fn prepare(
             .remember(previous, "interior_stair_preserves_exterior", &mut commands);
         destination.ready_frames = 0;
         destination.source_frame = None;
+        destination.requested_at = None;
         destination.source_compatibility = None;
         destination.live_compatibility = None;
         destination.settled_key = None;
@@ -505,7 +542,7 @@ pub(super) fn prepare(
         // solve. Neither a missing new target nor a door cancels the bridge.
         bridge_sources = bridges.each_ref().map(|lane| lane.source_frame.clone());
         for ((slot, lane), source) in bridge_lanes.iter_mut().zip(bridges).zip(&bridge_sources) {
-            if let Some(frame) = source.as_deref() {
+            if let Some(frame) = source.as_ref() {
                 *slot = Some((Some(frame), lane, None, true));
             }
         }
@@ -596,7 +633,7 @@ pub(super) fn prepare(
                     "live_compatible": cached_compatible(old, &current, &mut destination.live_compatibility)})
             });
         }
-        let frame = retained.as_deref().unwrap_or(requested);
+        let frame = retained.as_ref().unwrap_or(requested);
         let mut key = TerrainCacheKey::from_frame(frame);
         key.profiles_revision = profiles.revision;
         // A missing floor sample is deterministic for this source window.
@@ -687,6 +724,7 @@ pub(super) fn prepare(
             crate::terrain_publication::discard(&mut builds.publication, &mut commands);
             crate::terrain_disposal::retire(std::mem::take(builds));
             *ready_frames = 0;
+            *requested_at = None;
             *source_compatibility = None;
             *live_compatibility = None;
         }
@@ -710,6 +748,7 @@ pub(super) fn prepare(
         cache.uploads.share(&active.uploads);
         builds.speculative = true;
         builds.defer_to_world_preload = false;
+        let admission = bevy::platform::time::Instant::now();
         let terrain_state = sync_terrain(
             frame,
             &profiles,
@@ -722,9 +761,10 @@ pub(super) fn prepare(
             &mut entities,
         );
         if builds.started != previous_started {
-            *requested_at = (streaming && world_stream::compact_field(frame))
-                .then(bevy::platform::time::Instant::now);
-            *source_frame = Some(Arc::new(frame.clone()));
+            *requested_at = Some(admission);
+            // The worker owns a mutable atlas copy. The coverage proof only
+            // needs the host's original immutable cells, even after retargeting.
+            *source_frame = Some(Arc::clone(frame));
             *source_compatibility = None;
             *live_compatibility = None;
             let _submit = loading_trace::span("world.preload_submit", || {
@@ -736,8 +776,19 @@ pub(super) fn prepare(
         match terrain_state {
             Ok(TerrainSyncState::Ready) => {
                 if let Some(start) = requested_at.take() {
-                    let seconds = start.elapsed().as_secs_f32();
-                    cache.uploads.pool.record_preparation(seconds);
+                    let end = bevy::platform::time::Instant::now();
+                    let seconds = end.duration_since(start).as_secs_f32();
+                    if streaming && world_stream::compact_field(frame) {
+                        cache.uploads.pool.record_preparation(seconds);
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if let Some(mut elapsed) = crate::frame_profile::timing("world.prepare_window") {
+                        elapsed.details(&serde_json::json!({
+                            "kind": if streaming { "stream" } else { "destination" },
+                            "map": frame.map_id.as_ref(),
+                        }));
+                        elapsed.finish(start, end);
+                    }
                     drop(loading_trace::span("world.preparation_latency", || {
                         serde_json::json!({"seconds":seconds, "map":frame.map_id.as_ref()})
                     }));
@@ -758,6 +809,7 @@ pub(super) fn prepare(
             Ok(TerrainSyncState::Pending) => *ready_frames = 0,
             Err(error) => {
                 *ready_frames = 0;
+                *requested_at = None;
                 if matches!(
                     error,
                     TerrainSyncError::Mesh(TerrainMeshError::MissingGroundSample { .. })
@@ -822,6 +874,23 @@ pub(super) fn pending_destination_covers(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_admitted_terrain_atlas_streams_to_the_gpu() {
+        let mut source = Image::default();
+        crystal_render_api::stream_composed_image(&mut source);
+        stage_source_atlas(&mut source);
+        let admitted = build_atlas(&source);
+        assert!(!crystal_render_api::is_streamed_image(&source));
+        assert!(crystal_render_api::is_streamed_image(&admitted));
+        assert_eq!(admitted.data, source.data);
+        let mut images = Assets::default();
+        let handle = images.add(source);
+        present_source_atlas(&mut images, &handle);
+        let displayed = images.get(&handle).expect("source atlas");
+        assert!(crystal_render_api::is_streamed_image(displayed));
+        assert_eq!(displayed.data, admitted.data);
+    }
 
     #[test]
     fn missing_ground_is_scoped_to_one_preload_revision() {
@@ -917,7 +986,7 @@ mod tests {
         app.insert_resource(frame.clone())
             .insert_resource(live_profiles::LiveProfiles::default())
             .insert_resource(DestinationPreload {
-                frame: Some(frame.clone()),
+                frame: Some(Arc::new(frame.clone())),
                 ..default()
             })
             .insert_resource(TerrainRevisionCache {
@@ -1055,7 +1124,7 @@ mod tests {
         }
         // The compositor already points speculation at the return doorway.
         let mut request = DestinationPreload {
-            frame: Some(next),
+            frame: Some(Arc::new(next)),
             ..default()
         };
         let profiles = live_profiles::LiveProfiles::default();
@@ -1275,7 +1344,7 @@ mod tests {
                 ..default()
             })
             .insert_resource(DestinationPreload {
-                frame: Some(frame),
+                frame: Some(Arc::new(frame)),
                 ..default()
             })
             .init_resource::<TerrainRevisionCache>()
@@ -1289,6 +1358,9 @@ mod tests {
             .init_resource::<Assets<VoxelMaterial>>()
             .add_systems(Update, prepare);
         app.update();
+        let original = app.world().resource::<DestinationPreload>().frame.as_ref().unwrap();
+        let submitted = app.world().resource::<PreparedDestination>().source_frame.as_ref().unwrap();
+        assert!(Arc::ptr_eq(original, submitted));
         assert_eq!(
             app.world().resource::<PreparedDestination>().builds.started,
             1
@@ -1422,7 +1494,7 @@ mod tests {
         };
         let key = TerrainCacheKey::from_frame(&frame);
         app.insert_resource(DestinationPreload {
-            frame: Some(frame.clone()),
+            frame: Some(Arc::new(frame.clone())),
             ..default()
         })
         .insert_resource(VisualWorldFrame {

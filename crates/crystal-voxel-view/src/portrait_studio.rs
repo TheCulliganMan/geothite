@@ -3,6 +3,7 @@
 //! world, interacting with combat or allocating a camera per species.
 
 mod human;
+pub mod ring;
 
 pub use human::TrainerPortrait;
 
@@ -14,10 +15,10 @@ use bevy::ecs::system::SystemParam;
 use bevy::image::ImageSampler;
 use bevy::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes};
 use bevy::prelude::{
-    AmbientLight, Assets, Camera, Camera3d, Color, Commands, DetectChangesMut,
-    Entity, Handle, Image, Local, Mesh, Mesh3d, MeshMaterial3d, Msaa, PerspectiveProjection,
-    PointLight, Projection, Quat, Query, Res, ResMut, StandardMaterial, Time, Transform, Vec3,
-    Visibility, With,
+    AmbientLight, Assets, Camera, Camera3d, Color, Commands, DetectChangesMut, Entity, Handle,
+    Image, Local, Mesh, Mesh3d, MeshMaterial3d, Msaa, PerspectiveProjection, PointLight,
+    Projection, Quat, Query, Res, ResMut, StandardMaterial, Time, Transform, Vec3, Visibility,
+    With,
 };
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
 use bevy::render::view::Tonemapping;
@@ -106,9 +107,8 @@ fn target() -> Image {
         TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::all(),
     );
-    image.texture_descriptor.usage = TextureUsages::TEXTURE_BINDING
-        | TextureUsages::COPY_DST
-        | TextureUsages::RENDER_ATTACHMENT;
+    image.texture_descriptor.usage =
+        TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::RENDER_ATTACHMENT;
     image.sampler = ImageSampler::linear();
     image
 }
@@ -124,28 +124,36 @@ struct Stage {
 impl Stage {
     fn open(commands: &mut Commands, images: &mut Assets<Image>) -> Self {
         let target = images.add(target());
-        let root = commands.spawn((Transform::IDENTITY, Visibility::default())).id();
-        let camera = commands.spawn((
-            Camera3d::default(),
-            Camera {
-                order: -5,
-                clear_color: ClearColorConfig::Custom(Color::NONE),
-                ..Default::default()
-            },
-            RenderTarget::Image(target.clone().into()),
-            Projection::Perspective(PerspectiveProjection {
-                fov: 2. * (HALF_FRAME / EYE).atan(),
-                near: 0.1,
-                far: 20.,
-                ..Default::default()
-            }),
-            Transform::from_xyz(0., 0., EYE),
-            AmbientLight { color: Color::srgb(0.93, 0.96, 1.), brightness: 2550., ..Default::default() },
-            bevy::camera::Exposure { ev100: 12. },
-            Msaa::Sample4,
-            Tonemapping::AcesFitted,
-            RenderLayers::layer(LAYER),
-        )).id();
+        let root = commands
+            .spawn((Transform::IDENTITY, Visibility::default()))
+            .id();
+        let camera = commands
+            .spawn((
+                Camera3d::default(),
+                Camera {
+                    order: -5,
+                    clear_color: ClearColorConfig::Custom(Color::NONE),
+                    ..Default::default()
+                },
+                RenderTarget::Image(target.clone().into()),
+                Projection::Perspective(PerspectiveProjection {
+                    fov: 2. * (HALF_FRAME / EYE).atan(),
+                    near: 0.1,
+                    far: 20.,
+                    ..Default::default()
+                }),
+                Transform::from_xyz(0., 0., EYE),
+                AmbientLight {
+                    color: Color::srgb(0.93, 0.96, 1.),
+                    brightness: 2550.,
+                    ..Default::default()
+                },
+                bevy::camera::Exposure { ev100: 12. },
+                Msaa::Sample4,
+                Tonemapping::AcesFitted,
+                RenderLayers::layer(LAYER),
+            ))
+            .id();
         commands.entity(root).add_child(camera);
         // Broad studio lamps with a cool back edge. Local, shadowless points
         // do not consume a world or battle directional-light cascade.
@@ -154,26 +162,35 @@ impl Stage {
             ([3.1, 0.8, 2.2], [0.81, 0.92, 1.], 620_000.),
             ([1.4, 2.1, -2.9], [0.75, 0.93, 1.], 1_450_000.),
         ] {
-            let light = commands.spawn((
-                PointLight {
-                    color: Color::srgb(color[0], color[1], color[2]),
-                    intensity,
-                    range: 13.,
-                    radius: 0.86,
-                    shadow_maps_enabled: false,
-                    ..Default::default()
-                },
-                Transform::from_translation(Vec3::from_array(from)),
-                RenderLayers::layer(LAYER),
-            )).id();
+            let light = commands
+                .spawn((
+                    PointLight {
+                        color: Color::srgb(color[0], color[1], color[2]),
+                        intensity,
+                        range: 13.,
+                        radius: 0.86,
+                        shadow_maps_enabled: false,
+                        ..Default::default()
+                    },
+                    Transform::from_translation(Vec3::from_array(from)),
+                    RenderLayers::layer(LAYER),
+                ))
+                .id();
             commands.entity(root).add_child(light);
         }
-        Self { root, target, subject: None, alternate: None, trainer: None }
+        Self {
+            root,
+            target,
+            subject: None,
+            alternate: None,
+            trainer: None,
+        }
     }
 }
 
 #[derive(Default)]
 struct Studio {
+    ring: Option<ring::Arena>,
     stage: Option<Stage>,
     chart: Option<Handle<Image>>,
     currents: Option<kettlurk_flow::Surface>,
@@ -203,6 +220,9 @@ impl PortraitStudio<'_, '_> {
 
     /// Release the camera, lights, model, skin and target when the page closes.
     pub fn close(&mut self) {
+        if let Some(arena) = self.state.ring.take() {
+            self.commands.entity(arena.root).despawn();
+        }
         if let Some(stage) = self.state.stage.take() {
             self.commands.entity(stage.root).despawn();
         }
@@ -218,14 +238,15 @@ impl PortraitStudio<'_, '_> {
     ) -> Option<Handle<Image>> {
         let rig = regional_species::rig(species)?;
         let state = &mut *self.state;
-        let stage = state.stage.get_or_insert_with(|| Stage::open(&mut self.commands, &mut self.images));
+        let stage = state
+            .stage
+            .get_or_insert_with(|| Stage::open(&mut self.commands, &mut self.images));
         if let Some(trainer) = stage.trainer.take() {
             self.commands.entity(trainer.root).despawn();
         }
         let still = self.reduced.as_deref().is_some_and(|motion| motion.0);
-        let matches = |s: &Subject| {
-            s.rig.species == rig.species && s.palette == palette && s.back == back
-        };
+        let matches =
+            |s: &Subject| s.rig.species == rig.species && s.palette == palette && s.back == back;
         // Evolution swaps two silhouettes every four frames. Retain the pair
         // for this page so that the flash never reuploads a mesh or skeleton.
         if !stage.subject.as_ref().is_some_and(matches) {
@@ -233,7 +254,9 @@ impl PortraitStudio<'_, '_> {
                 self.commands.entity(old.root).insert(Visibility::Hidden);
                 if let Some(alternate) = stage.alternate.replace(old) {
                     if matches(&alternate) {
-                        self.commands.entity(alternate.root).insert(Visibility::Inherited);
+                        self.commands
+                            .entity(alternate.root)
+                            .insert(Visibility::Inherited);
                         stage.subject = Some(alternate);
                     } else {
                         self.commands.entity(alternate.root).despawn();
@@ -250,48 +273,40 @@ impl PortraitStudio<'_, '_> {
                 scale: Vec3::splat(scale),
             };
             let material = if finish::uses_chart(rig) {
-                let chart = state.chart.get_or_insert_with(|| self.images.add(finish::chart()));
+                let chart = state
+                    .chart
+                    .get_or_insert_with(|| self.images.add(finish::chart()));
                 finish::material(chart.clone())
             } else {
-                let flow = state.currents.get_or_insert_with(|| kettlurk_flow::Surface::new(&mut self.images));
+                let flow = state
+                    .currents
+                    .get_or_insert_with(|| kettlurk_flow::Surface::new(&mut self.images));
                 let mut material = StandardMaterial::default();
                 flow.apply(&mut material, true, true, kettlurk_flow::phase(0., still));
                 material.emissive = flow.glow(true, true, 0., palette);
                 material
             };
             let material = self.materials.add(material);
-            let data = palette.map_or_else(
-                || rig.neutral.clone(),
-                |palette| pokemon_appearance::mesh(&rig.neutral, palette, Some(rig)),
-            );
-            let mut mesh = data.into_mesh();
-            rig.upload_skin(&mut mesh);
-            let root = self.commands.spawn((
-                Mesh3d(self.meshes.add(mesh)),
-                MeshMaterial3d(material.clone()),
+            stage.subject = Some(spawn_subject(
+                &mut self.commands,
+                &mut self.meshes,
+                &mut self.binds,
+                stage.root,
+                LAYER,
+                rig,
+                palette,
+                material,
                 pose,
-                ModeledActor,
-                RenderLayers::layer(LAYER),
-            )).id();
-            self.commands.entity(stage.root).add_child(root);
-            let mut joints = Vec::with_capacity(rig.joints.len());
-            for joint in &rig.joints {
-                let child = self.commands.spawn((joint.bind, Visibility::default(), ModeledActor)).id();
-                let parent = joint.parent.map_or(root, |i| joints[i]);
-                self.commands.entity(parent).add_child(child);
-                joints.push(child);
-            }
-            let inverses: Vec<_> = rig.joints.iter().map(|j| j.inverse_bind).collect();
-            self.commands.entity(root).insert(SkinnedMesh {
-                inverse_bindposes: self.binds.add(SkinnedMeshInverseBindposes::from(inverses)),
-                joints: joints.clone(),
-            });
-            stage.subject = Some(Subject {
-                root, rig, palette, material, joints, back, pivot, scale, seconds: 0.,
-                pose: rig.joints.iter().map(|joint| joint.bind).collect(),
-            });
+                back,
+                pivot,
+                scale,
+            ));
         } else if let Some(s) = &mut stage.subject {
-            let t = if still { 0. } else { s.seconds + self.time.delta_secs().min(0.1) };
+            let t = if still {
+                0.
+            } else {
+                s.seconds + self.time.delta_secs().min(0.1)
+            };
             if t != s.seconds {
                 s.seconds = t;
                 let turn = (TAU * t / 8.).sin() * ARC;
@@ -300,7 +315,10 @@ impl PortraitStudio<'_, '_> {
                     root.rotation = rotation;
                     root.translation = -(rotation * s.pivot) * s.scale;
                 }
-                if rig.sample_into(Clip::Idle, t, Playback::Loop, &mut s.pose).is_ok() {
+                if rig
+                    .sample_into(Clip::Idle, t, Playback::Loop, &mut s.pose)
+                    .is_ok()
+                {
                     for (&entity, &pose) in s.joints.iter().zip(&s.pose) {
                         if let Ok(mut joint) = self.transforms.get_mut(entity) {
                             joint.set_if_neq(pose);
@@ -316,5 +334,64 @@ impl PortraitStudio<'_, '_> {
             }
         }
         Some(stage.target.clone())
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn spawn_subject(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    binds: &mut Assets<SkinnedMeshInverseBindposes>,
+    parent_root: Entity,
+    layer: usize,
+    rig: &'static SpeciesRig,
+    palette: Option<VisualPokemonModelPalette>,
+    material: Handle<StandardMaterial>,
+    pose: Transform,
+    back: bool,
+    pivot: Vec3,
+    scale: f32,
+) -> Subject {
+    let data = palette.map_or_else(
+        || rig.neutral.clone(),
+        |palette| pokemon_appearance::mesh(&rig.neutral, palette, Some(rig)),
+    );
+    let mut mesh = data.into_mesh();
+    rig.upload_skin(&mut mesh);
+    let root = commands
+        .spawn((
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(material.clone()),
+            pose,
+            ModeledActor,
+            RenderLayers::layer(layer),
+        ))
+        .id();
+    commands.entity(parent_root).add_child(root);
+    let mut joints = Vec::with_capacity(rig.joints.len());
+    for joint in &rig.joints {
+        let child = commands
+            .spawn((joint.bind, Visibility::default(), ModeledActor))
+            .id();
+        let parent = joint.parent.map_or(root, |i| joints[i]);
+        commands.entity(parent).add_child(child);
+        joints.push(child);
+    }
+    let inverses: Vec<_> = rig.joints.iter().map(|j| j.inverse_bind).collect();
+    commands.entity(root).insert(SkinnedMesh {
+        inverse_bindposes: binds.add(SkinnedMeshInverseBindposes::from(inverses)),
+        joints: joints.clone(),
+    });
+    Subject {
+        root,
+        rig,
+        palette,
+        material,
+        joints,
+        back,
+        pivot,
+        scale,
+        seconds: 0.,
+        pose: rig.joints.iter().map(|joint| joint.bind).collect(),
     }
 }

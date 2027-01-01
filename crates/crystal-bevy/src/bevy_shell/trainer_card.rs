@@ -401,7 +401,10 @@ fn shift_visible_field_pack_pocket(
     delta: isize,
 ) -> Result<()> {
     let snapshot = runtime_shell.shell.snapshot()?;
-    let pockets = carried_field_pack_pockets(&snapshot);
+    let mut pockets = carried_field_pack_pockets(&snapshot);
+    if runtime_shell.pc_item_action == Some(VisiblePlayerPcAction::DepositItem) {
+        pockets.retain(|p| !matches!(p, FieldPackPocket::Custom(_)));
+    }
     if pockets.is_empty() {
         close_visible_field_pack_without_log(runtime_shell);
         record_visible_runtime_action(runtime_shell, "pack:pocket:shift:empty")?;
@@ -472,7 +475,12 @@ fn open_visible_field_pack_pocket(
                 option_index: runtime_shell.field_pack_cursor_positions[3],
             })
         }
-        FieldPackPocket::Custom(_) => {}
+        FieldPackPocket::Custom(id) => {
+            runtime_shell.custom_item_cursor = Some(MenuCursor {
+                surface_id: custom_pack_surface_id(id),
+                option_index: 0,
+            });
+        }
     }
     match pocket {
         FieldPackPocket::Items => move_visible_bag_cursor(runtime_shell, 0),
@@ -517,8 +525,28 @@ fn active_custom_pack_cursor_pocket_id(runtime_shell: &BevyRuntimeShell) -> Opti
         .filter(|pocket_id| !pocket_id.is_empty())
 }
 
+// Pail tabs project the original stacks. PC, battle and saved stack indices
+// stay stable, including older saves with multiple stacks of one fruit.
+const PAIL_TABS: [&str; 2] = ["FRUIT", "PIES"];
+
+fn field_group(snapshot: &RuntimeShellSnapshot, id: &str) -> Option<Vec<RuntimeBagItemSnapshot>> {
+    if !minnesota_map_active(snapshot) || !PAIL_TABS.contains(&id) {
+        return snapshot.bag.custom_pockets.get(id).cloned();
+    }
+    Some(snapshot.bag.items.iter().filter(|item| {
+        if id == "FRUIT" {
+            crystal_core::northstar::berries::Berry::from_item(&item.item_id).is_some()
+        } else {
+            crystal_core::northstar::pies::Pie::from_item(&item.item_id).is_some()
+        }
+    }).cloned().collect())
+}
+
 fn carried_field_pack_pockets(snapshot: &RuntimeShellSnapshot) -> Vec<FieldPackPocket> {
     let mut pockets = FIELD_PACK_POCKETS.to_vec();
+    if minnesota_map_active(snapshot) {
+        pockets.extend(PAIL_TABS.map(|id| FieldPackPocket::Custom(id.to_owned())));
+    }
     pockets.extend(
         snapshot
             .bag
@@ -536,11 +564,8 @@ fn field_pack_pocket_count(snapshot: &RuntimeShellSnapshot, pocket: &FieldPackPo
         FieldPackPocket::Balls => carried_item_count(&snapshot.bag.balls),
         FieldPackPocket::KeyItems => carried_item_count(&snapshot.bag.key_items),
         FieldPackPocket::TmHm => snapshot.bag.tm_hm.len(),
-        FieldPackPocket::Custom(pocket_id) => snapshot
-            .bag
-            .custom_pockets
-            .get(pocket_id)
-            .map(|items| carried_item_count(items))
+        FieldPackPocket::Custom(pocket_id) => field_group(snapshot, pocket_id)
+            .map(|items| carried_item_count(&items))
             .unwrap_or(0),
     }
 }

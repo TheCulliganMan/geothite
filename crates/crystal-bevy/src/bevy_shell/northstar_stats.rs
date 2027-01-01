@@ -159,6 +159,14 @@ fn profile(lcd: &mut Screen, shell: &BevyRuntimeShell, mon: &Pokemon) -> Result<
         usize::from(super::stats_exp_pixels(shell, mon)?)
     };
     art::meter(lcd, 104, progress, 64, art::stat_color(2));
+    if let Some(record) = shell.shell.session().state().northstar.show.partners
+        .get(&crystal_core::northstar::partner_id(mon)) {
+        for (i, rank) in record.ribbons.into_iter().enumerate().filter(|(_, rank)| *rank > 0) {
+            let ink = [[63, 128, 234], [91, 167, 253], [156, 100, 210], [190, 115, 240], [134, 60, 226]][usize::from(rank - 1)];
+            let x = if mon.level == 100 { 66 } else { 56 };
+            art::icon(lcd, x + 8 * i, 118, [28, 62, 119, 62, 28, 54, 34], ink);
+        }
+    }
     Ok(())
 }
 

@@ -867,7 +867,8 @@ fn fullscreen_field_panel_active(runtime: &BevyRuntimeShell) -> bool {
     // A stale field panel must not reveal the world around that presentation.
     runtime.pending_name_input.is_none()
         && !fullscreen_battle_active(runtime)
-        && (runtime.pc_hub_session_open
+        && (northstar_shop::bakery_active(runtime)
+        || runtime.pc_hub_session_open
         || runtime.bill_pc_session_open
         || runtime.player_pc_action_cursor.is_some()
         || ((runtime.mailbox_cursor.is_some() || runtime.decoration_menu.is_some())

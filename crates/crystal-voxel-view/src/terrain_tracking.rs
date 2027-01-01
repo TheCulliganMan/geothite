@@ -300,64 +300,6 @@ pub(super) fn can_reuse(built: &VisualWorldFrame, live: &VisualWorldFrame) -> bo
     true
 }
 
-/// Refresh animated flat tiles at their BUILT atlas slots, never at the
-/// scrolling viewport slots. Geometry-derived silhouettes still rebuild.
-pub(super) fn refresh_animation(
-    built: &mut VisualWorldFrame,
-    live: &VisualWorldFrame,
-    images: &mut Assets<Image>,
-) -> Result<bool, ()> {
-    let delta = live.grid_origin
-        - built.grid_origin
-        - built.connected_source_shift(live).unwrap_or(IVec2::ZERO);
-    let width = built.grid_size.x as i32;
-    let height = built.grid_size.y as i32;
-    let mut updates = Vec::new();
-    let mut flowers_changed = false;
-    for tile in &live.tiles {
-        let old = IVec2::new(tile.column as i32, tile.row as i32) + delta;
-        if old.x < 0 || old.y < 0 || old.x >= width || old.y >= height {
-            continue;
-        }
-        let index = (old.y * width + old.x) as usize;
-        if built.tiles[index].texture != tile.texture {
-            let image = images.get(&tile.texture).ok_or(())?;
-            if image.width() != 8 || image.height() != 8 {
-                return Err(());
-            }
-            // Stage the pixels inline. A lake can reference the same animated
-            // swatch thousands of times. Never allocate a Vec per occurrence.
-            let pixels: [u8; 256] = image
-                .data
-                .as_deref()
-                .ok_or(())?
-                .try_into()
-                .map_err(|_| ())?;
-            flowers_changed |= crate::flower::flower_shape(&tile.source).is_some()
-                || crate::mesh::animated_pillar_source(live.map_id.as_ref(), &tile.source);
-            updates.push((index, &tile.texture, pixels));
-        }
-    }
-    if !updates.is_empty() {
-        let mut atlas = images.get_mut(&built.map_texture).ok_or(())?;
-        if atlas.width() != width as u32 * 8 || atlas.height() != height as u32 * 8 {
-            return Err(());
-        }
-        for (index, handle, pixels) in updates {
-            let x = index % width as usize * 8;
-            let y = index / width as usize * 8;
-            for row in 0..8 {
-                let start = ((y + row) * width as usize * 8 + x) * 4;
-                atlas.data.as_mut().expect("CPU image pixels")[start..start + 32]
-                    .copy_from_slice(&pixels[row * 32..row * 32 + 32]);
-            }
-            built.tiles[index].texture.clone_from(handle);
-        }
-    }
-    built.terrain_revision = live.terrain_revision;
-    Ok(flowers_changed)
-}
-
 pub(super) fn align_footings(
     built: &VisualWorldFrame,
     live: &VisualWorldFrame,
@@ -675,7 +617,9 @@ mod tests {
             &[10, 20, 30, 255]
         );
         assert!(can_reuse(&built, &live));
-        refresh_animation(&mut built, &live, &mut images).unwrap();
+        crate::terrain_animation::AtlasUpdates::default()
+            .rebase(&mut built, &live, &mut images)
+            .expect("complete shifted window");
         let image = images.get(&owned).unwrap();
         let old_slot = ((14 * 8) * 224 + 14 * 8) * 4;
         let scrolling_slot = ((14 * 8) * 224 + 12 * 8) * 4;

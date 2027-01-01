@@ -292,6 +292,10 @@ pub(super) struct Cel {
 
 impl Cel {
     fn image(self, intros: &TrainerIntros) -> Image {
+        #[cfg(feature = "voxel-view")]
+        let _trace = crystal_voxel_view::loading_trace::span("battle.overlay", || {
+            serde_json::json!({"frame": self.frame, "width": self.size.x, "height": self.size.y})
+        });
         let progress = f32::from(self.frame) / f32::from(self.duration);
         let reveal = f32::from(self.reveal) / f32::from(REVEAL_FRAMES);
         let pixels = if let (Some(card), Some((_, Some(matchup)))) = (self.card, &intros.matchup) {

@@ -1127,6 +1127,7 @@ fn capture(
         Option<Res<EntryFrameHold>>,
         Option<Res<crystal_voxel_view::GuideOverviewCapture>>,
         Query<&crystal_render_api::VisualCompanion>,
+        Query<&Sprite, With<outings::show::stage::Window>>,
     ),
     mut settings: ResMut<crystal_voxel_view::VoxelViewSettings>,
     primary_window: Query<Entity, With<PrimaryWindow>>,
@@ -1134,7 +1135,7 @@ fn capture(
     mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
 ) {
-    let (send_out_hold, verified_pc_lcd, entry_hold, overview, companions) = review_proofs;
+    let (send_out_hold, verified_pc_lcd, entry_hold, overview, companions, ring) = review_proofs;
     if let Some(request) = entry_hold.as_ref().filter(|r| r.throw_frame) {
         if capture.started.elapsed().as_secs() > capture.timeout_seconds {
             eprintln!("trainer release frame {} capture timed out", request.after);
@@ -1395,7 +1396,20 @@ fn capture(
             .is_some_and(|id| render_walk::pc_lcd_review_ready(&runtime, &id))
         && retained_field_fullscreen_active(&runtime)
         && walk.as_ref().is_some_and(|walk| walk.settled());
-    let settled = if let Some(overview)=overview.as_ref() {
+    // A bakery order ends in the normal retained Pack. Like other full
+    // LCD menus it parks the field camera, in either presentation mode.
+    let bakery_pack = std::env::var("CRYSTAL_RENDER_TEST_BAKERY")
+        .is_ok_and(|frame| matches!(frame.as_str(), "fruit" | "pies" | "give"))
+        && runtime.shell.current_map_name() == "MnNorthShorePieShop"
+        && visible_field_pack_is_open(&runtime) && retained_field_fullscreen_active(&runtime);
+    let settled = if settings.enabled && bakery_pack {
+        capture.frame >= 30
+    } else if settings.enabled && runtime.show.is_some() {
+        // The show owns a separate 3D camera while the field camera is asleep.
+        // Every 3D page must have its live target, including the standings.
+        capture.frame >= 60 && retained_field_fullscreen_active(&runtime)
+            && ring.single().is_ok_and(|s| s.image != Handle::<Image>::default())
+    } else if let Some(overview)=overview.as_ref() {
         settings.enabled && status.active && !status.terrain_pending && !status.profiles_pending && status.active_frames>=30 && overview.fit(&frame).is_some() && capture.image_size==overview.pixels
     } else if settings.enabled {
         (status.active && !status.profiles_pending && status.active_frames >= 30)

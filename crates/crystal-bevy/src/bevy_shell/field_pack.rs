@@ -54,7 +54,8 @@ fn selected_field_pack_item_id_from_snapshot(
         .and_then(|index| snapshot.bag.tm_hm.get(index))
         .map(|tmhm| tmhm.item_id.clone()),
         FieldPackPocket::Custom(pocket_id) => {
-            let items = snapshot.bag.custom_pockets.get(pocket_id)?;
+            let group = field_group(snapshot, pocket_id)?;
+            let items = &group;
             strict_readonly_cursor_index(
                 &runtime_shell.custom_item_cursor,
                 &custom_pack_surface_id(pocket_id),
@@ -181,12 +182,12 @@ fn append_field_pack_item_rows(
                 .collect()
         }
         FieldPackPocket::Custom(pocket_id) => {
-            let Some(items) = snapshot.bag.custom_pockets.get(pocket_id) else {
+            let Some(items) = field_group(snapshot, pocket_id) else {
                 return lines.push(format!("INVALID POCKET {pocket_id}"));
             };
             selected_pack_entries(
                 snapshot,
-                items,
+                &items,
                 &runtime_shell.custom_item_cursor,
                 &custom_pack_surface_id(pocket_id),
             )

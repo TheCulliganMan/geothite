@@ -4139,30 +4139,57 @@ fn has_visible_shell_direction_action(runtime_shell: &mut BevyRuntimeShell) -> b
     }
     // Modal input routing must observe completed script work immediately,
     // even while the renderer retains the preceding dialogue snapshot.
+    if runtime_shell.start_menu_cursor.is_some()
+        || runtime_shell.pending_phone_prompt.is_some()
+        || runtime_shell.pending_remember_password.is_some()
+        || runtime_shell.party_menu_open
+        || runtime_shell.pokedex_menu_open
+        || runtime_shell.pokegear_menu_open
+        || runtime_shell.trainer_card_open
+        || runtime_shell.options_menu_open
+        || runtime_shell.save_menu_open
+        || runtime_shell.special_boundary.is_some()
+        || runtime_shell.storage_cursor.is_some()
+        || runtime_shell.pc_item_cursor.is_some()
+        || visible_field_pack_is_open(runtime_shell)
+        || runtime_shell.elevator_cursor.is_some()
+    {
+        return true;
+    }
+    // Arrow repeat, gamepad and mouse routing can all ask during one tick.
+    // Read the live fields directly. Only menu layouts and staged tower
+    // opponents need the richer interpretation in the presentation snapshot.
+    let state = runtime_shell.shell.session().state();
+    let script = &state.script_runtime;
+    if state.pending_move_learn.is_some()
+        || script.pending_yes_no.is_some()
+        || script.pending_text_wait.is_some()
+        || script.text_window_open
+        || script.active_pokemon_picture.is_some()
+        || script.pending_shop.is_some()
+    {
+        return true;
+    }
+    if script.active_menu.is_none()
+        && matches!(state.battle, crystal_core::state::BattleMemory::Inactive)
+        && !runtime_shell.shell.has_pending_script_work()
+    {
+        return runtime_shell.active_script_cursor.is_some()
+            || runtime_shell.pokegear_phone_call.is_some()
+            || runtime_shell.incoming_phone_sequence.is_some()
+            || script.map_music_requested
+            || script.item_notify_queued
+            || script.warp_sound_queued
+            || script.teleport_from_queued
+            || script.hall_of_fame_requested
+            || script.credits_requested
+            || script.reset_requested
+            || script.menu_2d_requested;
+    }
     let ownership = runtime_shell.shell.presentation_snapshot().map(|snapshot| {
-        runtime_shell.start_menu_cursor.is_some()
-            || snapshot.ui.pending_yes_no.is_some()
-            || runtime_shell.pending_phone_prompt.is_some()
-            || runtime_shell.pending_remember_password.is_some()
-            || snapshot.ui.pending_text_wait.is_some()
-            || snapshot.pending_move_learn.is_some()
-            || snapshot.ui.text_window_open
-            || snapshot.ui.active_pokemon_picture.is_some()
-            || runtime_shell.party_menu_open
-            || runtime_shell.pokedex_menu_open
-            || runtime_shell.pokegear_menu_open
-            || runtime_shell.trainer_card_open
-            || runtime_shell.options_menu_open
-            || runtime_shell.save_menu_open
-            || runtime_shell.special_boundary.is_some()
-            || runtime_shell.storage_cursor.is_some()
-            || runtime_shell.pc_item_cursor.is_some()
-            || visible_field_pack_is_open(runtime_shell)
-            || snapshot.pending_shop.is_some()
-            || has_visible_direction_blocking_script_work(runtime_shell, &snapshot)
+        has_visible_direction_blocking_script_work(runtime_shell, &snapshot)
             || visible_menu_has_selectable_options(&snapshot)
             || snapshot.battle.is_some()
-            || runtime_shell.elevator_cursor.is_some()
     });
     fail_closed_visible_input_ownership(runtime_shell, ownership)
 }

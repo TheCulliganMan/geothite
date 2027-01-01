@@ -327,6 +327,9 @@ pub struct VisualBattleFrame {
     pub active: bool,
     /// Render the upcoming encounter offscreen while the authored field entry owns presentation.
     pub preparing: bool,
+    /// The retained field still owns the screen while the native worker prepares
+    /// the exact lineup. Terrain and trainers may warm in parallel.
+    pub models_pending: bool,
     /// Preserve exact original clipping/row sampling/transition sequences until
     /// the 3D renderer can reproduce them. Source data remains available to QA.
     pub use_source_scene: bool,

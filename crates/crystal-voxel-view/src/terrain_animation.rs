@@ -15,8 +15,11 @@ enum Change {
 /// pass can also run on its own and accepts each available swatch independently.
 #[derive(Clone, Copy)]
 enum Scope<'a> {
-    Terrain(&'a [[usize; 2]]),
-    Water,
+    Terrain(&'a VisualTileAnimationFrame, &'a [[usize; 2]]),
+    Water(&'a VisualTileAnimationFrame),
+    // The terrain overlap proof already admitted this complete grid. Its
+    // coordinates can be in the connected map's basis, unlike sparse edits.
+    Window(&'a VisualWorldFrame),
 }
 
 struct Swatch {
@@ -32,6 +35,20 @@ pub(super) struct AtlasUpdates {
 }
 
 impl AtlasUpdates {
+    /// Rebase an authenticated source window onto the retained atlas. Commit
+    /// the revision only after every changed image and the atlas are valid.
+    pub(super) fn rebase(
+        &mut self,
+        built: &mut VisualWorldFrame,
+        live: &VisualWorldFrame,
+        images: &mut Assets<Image>,
+    ) -> Result<bool, ()> {
+        let _trace = crate::loading_trace::span("region.rebase_atlas", || serde_json::json!({}));
+        let change = self.refresh(built, Scope::Window(live), images, None)?;
+        built.terrain_revision = live.terrain_revision;
+        Ok(change == Change::Geometry)
+    }
+
     pub(super) fn refresh_water(
         &mut self,
         built: &mut VisualWorldFrame,
@@ -40,34 +57,41 @@ impl AtlasUpdates {
         edits: Option<&mut Messages<TileEdits>>,
     ) {
         // An absent/invalid atlas cannot be repaired by the optical pass.
-        let _ = self.refresh(built, live, Scope::Water, images, edits);
+        let _ = self.refresh(built, Scope::Water(live), images, edits);
     }
 
     fn refresh(
         &mut self,
         built: &mut VisualWorldFrame,
-        live: &VisualTileAnimationFrame,
         scope: Scope<'_>,
         images: &mut Assets<Image>,
         edits: Option<&mut Messages<TileEdits>>,
     ) -> Result<Change, ()> {
-        if built.map_id != live.map_id {
-            return Ok(Change::None);
-        }
+        let (tiles, delta) = match scope {
+            Scope::Window(live) => {
+                let shift = built.connected_source_shift(live).unwrap_or(IVec2::ZERO);
+                (&live.tiles, live.grid_origin - built.grid_origin - shift)
+            }
+            Scope::Terrain(live, _) | Scope::Water(live) => {
+                if built.map_id != live.map_id {
+                    return Ok(Change::None);
+                }
+                (&live.tiles, live.grid_origin - built.grid_origin)
+            }
+        };
         let width = built.grid_size.x as usize;
         let height = built.grid_size.y as usize;
-        if matches!(scope, Scope::Terrain(_))
+        if !matches!(scope, Scope::Water(_))
             && width.checked_mul(height) != Some(built.tiles.len())
         {
             return Err(());
         }
-        let delta = live.grid_origin - built.grid_origin;
         self.slots.clear();
         self.swatches.clear();
         self.by_texture.clear();
         let mut geometry_changed = false;
         let mut previous = None;
-        for (tile_index, tile) in live.tiles.iter().enumerate() {
+        for (tile_index, tile) in tiles.iter().enumerate() {
             let slot = IVec2::new(tile.column as i32, tile.row as i32) + delta;
             let [x, y] = [slot.x as usize, slot.y as usize];
             if x >= width || y >= height {
@@ -79,14 +103,20 @@ impl AtlasUpdates {
             };
             // The water pass normally follows terrain animation. Confirm
             // matching handles before any source, family or shape lookup.
-            if old.texture == tile.texture
-                || old.source != tile.source
-                || old.animation_frames != tile.animation_frames
+            if old.texture == tile.texture {
+                continue;
+            }
+            if !matches!(scope, Scope::Window(_))
+                && (old.source != tile.source || old.animation_frames != tile.animation_frames)
             {
                 continue;
             }
             match scope {
-                Scope::Terrain(selected) => {
+                Scope::Window(live) => {
+                    geometry_changed |= crate::flower::flower_shape(&tile.source).is_some()
+                        || mesh::animated_pillar_source(&live.map_id, &tile.source);
+                }
+                Scope::Terrain(_, selected) => {
                     if !old
                         .animation_frames
                         .as_ref()
@@ -100,8 +130,8 @@ impl AtlasUpdates {
                             .iter()
                             .any(|&[a, b]| x >= a && x - a < 4 && y >= b && y - b < 6);
                 }
-                Scope::Water if cave_water::role_for_map(tile, &live.map_id) == [0, 0] => continue,
-                Scope::Water => {}
+                Scope::Water(live) if cave_water::role_for_map(tile, &live.map_id) == [0, 0] => continue,
+                Scope::Water(_) => {}
             }
 
             // Most adjacent water slots share a single handle. Snapshot once
@@ -129,7 +159,7 @@ impl AtlasUpdates {
             };
             if let Some(sample) = sample {
                 self.slots.push((index, sample));
-            } else if matches!(scope, Scope::Terrain(_)) {
+            } else if !matches!(scope, Scope::Water(_)) {
                 return Err(());
             }
         }
@@ -147,10 +177,12 @@ impl AtlasUpdates {
             return Err(());
         }
         let pixels = atlas.data.as_mut().expect("validated atlas pixels");
-        let mut patch = TileEdits::new(built.map_texture.id(), built.grid_size);
+        let mut patch = edits.as_ref().map(|_| TileEdits::new(built.map_texture.id(), built.grid_size));
         for &(index, sample) in &self.slots {
             let swatch = &self.swatches[sample];
-            patch.include((index % width) as u32, (index / width) as u32);
+            if let Some(patch) = &mut patch {
+                patch.include((index % width) as u32, (index / width) as u32);
+            }
             let x = index % width * 8;
             let y = index / width * 8;
             for row in 0..8 {
@@ -159,9 +191,9 @@ impl AtlasUpdates {
             }
             built.tiles[index]
                 .texture
-                .clone_from(&live.tiles[swatch.tile].texture);
+                .clone_from(&tiles[swatch.tile].texture);
         }
-        if let Some(edits) = edits {
+        if let (Some(edits), Some(patch)) = (edits, patch) {
             edits.write(patch);
         }
         Ok(if geometry_changed {
@@ -179,7 +211,7 @@ fn refresh(
     selected: &[[usize; 2]],
     images: &mut Assets<Image>,
 ) -> Result<Change, ()> {
-    AtlasUpdates::default().refresh(built, live, Scope::Terrain(selected), images, None)
+    AtlasUpdates::default().refresh(built, Scope::Terrain(live, selected), images, None)
 }
 fn update_domain(meshes: &mut Assets<Mesh>, cached: &mut Option<Handle<Mesh>>, next: Mesh) {
     // Keep an empty domain empty without repeatedly uploading it. A domain
@@ -228,7 +260,9 @@ pub(super) fn sync(
     if !refresh_needed && !train_changed {
         return;
     }
-    let selected = cache.built_animated_pillars.clone();
+    let _trace = crate::loading_trace::span("region.animate_atlas", || serde_json::json!({}));
+    let cache = &mut *cache;
+    let selected = &cache.built_animated_pillars;
     let Some(built) = cache.built_frame.as_mut() else {
         return;
     };
@@ -242,8 +276,7 @@ pub(super) fn sync(
     {
         match atlas_updates.refresh(
             built,
-            phases,
-            Scope::Terrain(&selected),
+            Scope::Terrain(phases, selected),
             &mut images,
             edits.as_deref_mut(),
         ) {
@@ -263,7 +296,7 @@ pub(super) fn sync(
     }
     if change == Change::Geometry || train_changed {
         let (textured, solid) =
-            match mesh::build_animated_scene(built, &images, &selected, train_open) {
+            match mesh::build_animated_scene(built, &images, selected, train_open) {
                 Ok(meshes) => meshes,
                 Err(error) => {
                     status.active = false;
@@ -406,6 +439,31 @@ mod tests {
         };
         p.clone()
     }
+    #[test]
+    fn window_rebase_samples_a_shared_texture_once_and_commits_atomically() {
+        let (mut built, mut images) = fixture();
+        let mut live = built.clone();
+        live.terrain_revision += 1;
+        let shared = images.add(image(8, 8, [7, 8, 9, 255]));
+        for tile in &mut live.tiles {
+            tile.texture = shared.clone();
+        }
+        let mut updates = AtlasUpdates::default();
+        let old = images.get(&built.map_texture).unwrap().data.clone();
+        live.tiles.last_mut().unwrap().texture = images.add(image(4, 8, [0; 4]));
+        assert!(updates.rebase(&mut built, &live, &mut images).is_err());
+        assert_ne!(built.terrain_revision, live.terrain_revision);
+        assert_eq!(images.get(&built.map_texture).unwrap().data, old);
+        assert!(built.tiles.iter().all(|tile| tile.texture != shared));
+
+        live.tiles.last_mut().unwrap().texture = shared.clone();
+        updates.rebase(&mut built, &live, &mut images).expect("complete window");
+        assert_eq!(updates.swatches.len(), 1);
+        assert_eq!(updates.slots.len(), live.tiles.len());
+        assert_eq!(built.terrain_revision, live.terrain_revision);
+        assert!(built.tiles.iter().all(|tile| tile.texture == shared));
+    }
+
     #[test]
     fn flower_texture_phases_do_not_remove_blooms_or_rebuild_geometry() {
         let (mut frame, mut images) = fixture();

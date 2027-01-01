@@ -169,8 +169,13 @@ fn compose(line: Line, s: &RuntimeShellSnapshot, paint: bool) -> Result<Screen> 
                 &format!("{:02}/{:02}", i + 1, memories.len()),
                 MINT,
             )?;
-            lcd.text(7, 110, top, NIGHT)?;
-            lcd.text(7, 120, bottom, NIGHT)?;
+            if memory.scene == 22 && let Some(print) = &s.progression.fair_print {
+                lcd.text(7, 110, &format!("{}  {}/100",print.species,print.score), NIGHT)?;
+                lcd.text(7, 120, super::super::outings::show::prize(print.rank), NIGHT)?;
+            } else {
+                lcd.text(7, 110, top, NIGHT)?;
+                lcd.text(7, 120, bottom, NIGHT)?;
+            }
             lcd.footer("<> PHOTOS", "B BACK")?;
         }
         View::Offline => {

@@ -1529,7 +1529,7 @@ fn integrate_visible_script_mutation_outcome(
                 ) {
                     show_visible_fruit_tree_notice(
                         runtime_shell,
-                        VisibleFruitTreeOutcome::Collected(item_id),
+                        VisibleFruitTreeOutcome::Collected(item_id, *quantity),
                     )?;
                 }
             }
@@ -1942,7 +1942,7 @@ fn advance_visible_field_item_fanfare_pause(runtime_shell: &mut BevyRuntimeShell
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum VisibleFruitTreeOutcome<'a> {
-    Collected(&'a str),
+    Collected(&'a str, u16),
     AlreadyCollected,
     BagFull(&'a str),
 }
@@ -1952,7 +1952,7 @@ fn show_visible_fruit_tree_notice(
     outcome: VisibleFruitTreeOutcome<'_>,
 ) -> Result<()> {
     let item_id = match outcome {
-        VisibleFruitTreeOutcome::Collected(item_id) | VisibleFruitTreeOutcome::BagFull(item_id) => {
+        VisibleFruitTreeOutcome::Collected(item_id, _) | VisibleFruitTreeOutcome::BagFull(item_id) => {
             Some(item_id)
         }
         VisibleFruitTreeOutcome::AlreadyCollected => None,
@@ -1963,7 +1963,7 @@ fn show_visible_fruit_tree_notice(
         // Frequent roadside harvests need only the name, a chime and the effect.
         runtime_shell.visible_field_item_notice = None;
         if matches!(outcome, VisibleFruitTreeOutcome::BagFull(_)) {
-            runtime_shell.field_notice = Some("The PACK is full.\nFruit left here.".into());
+            runtime_shell.field_notice = Some("Berry Pail full.\nFruit left here.".into());
         } else {
             let snapshot = runtime_shell.shell.snapshot()?;
             let item = snapshot
@@ -1971,7 +1971,11 @@ fn show_visible_fruit_tree_notice(
                 .iter()
                 .find(|item| item.item_id == id)
                 .with_context(|| format!("missing fruit-tree item {id}"))?;
-            let text = format!("{} picked\n{}!", snapshot.trainer.player_name, item.name);
+            let quantity = match outcome {
+                VisibleFruitTreeOutcome::Collected(_, count) => count,
+                _ => 0,
+            };
+            let text = format!("{} picked\n{} x{quantity}!", snapshot.trainer.player_name, item.name);
             runtime_shell.field_notice = Some(text.clone());
             runtime_shell.visible_field_item_notice = Some(VisibleFieldItemNotice {
                 sound_trigger_text: text,
@@ -2013,7 +2017,7 @@ fn show_visible_fruit_tree_notice(
     let mut pages = VecDeque::new();
     runtime_shell.visible_field_item_notice = None;
     match outcome {
-        VisibleFruitTreeOutcome::Collected(item_id) => {
+        VisibleFruitTreeOutcome::Collected(item_id, _) => {
             pages.push_back(resolve_text("_HeyItsFruitText")?);
             let obtained_text = resolve_text("_ObtainedFruitText")?;
             pages.push_back(obtained_text.clone());
@@ -5194,6 +5198,9 @@ fn dispatch_visible_overworld_interaction(
     if safari_visible::open_ranger(runtime_shell, &interaction.script)? {
         return Ok(());
     }
+    if outings::show::visit(runtime_shell, &interaction)? {
+        return Ok(());
+    }
     if northstar_frontier::visit(runtime_shell, &interaction.map_name, &interaction.script) {
         return Ok(());
     }
@@ -6112,6 +6119,7 @@ fn load_visible_runtime_save(
     runtime_shell.ring_toss = None;
     runtime_shell.casino = None;
     runtime_shell.outings = None;
+    runtime_shell.show = None;
     runtime_shell.frontier = None;
     runtime_shell.visible_slot_machine = None;
     runtime_shell.visible_card_flip = None;

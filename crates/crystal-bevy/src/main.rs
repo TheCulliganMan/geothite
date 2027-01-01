@@ -3,9 +3,8 @@
     windows_subsystem = "windows"
 )]
 
-#[cfg(all(target_os = "windows", feature = "voxel-view"))]
-#[global_allocator]
-static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+#[cfg(all(not(target_arch = "wasm32"), feature = "voxel-view"))]
+mod profile_allocator;
 
 use std::env;
 use std::path::{Path, PathBuf};

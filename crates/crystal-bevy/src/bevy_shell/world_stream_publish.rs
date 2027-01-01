@@ -1,10 +1,11 @@
 //! Compose future world coverage without advancing the production controller.
 use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use bevy::prelude::{Assets, Image};
 
 use super::{
-    BevyRuntimeShell, PublishedDestination, RenderedTilesetArt, RuntimeShellSnapshot, TilePosition,
+    BevyRuntimeShell, PublishedDestination, RenderedTilesetArt, Request, RuntimeShellSnapshot, TilePosition,
     compose_source_frame,
 };
 
@@ -82,6 +83,9 @@ pub(super) fn publish(
     period.hash(&mut hash);
     super::super::outdoor_weather_policy::Ground::at(&map.map_name,&runtime.shell.session().state().time).hash(&mut hash);
     snapshot.seasonal_water.hash(&mut hash);
+    if snapshot.seasonal_water != crystal_core::northstar::winter_water::Phase::Native {
+        snapshot.overworld.map_name.hash(&mut hash);
+    }
     snapshot
         .progression
         .active_engine_flags
@@ -101,10 +105,10 @@ pub(super) fn publish(
     }
     // Only the new request may be paired with this key. The renderer keeps
     // compatible resident and in-flight coverage independently.
-    let overlap = request.stream_frame.as_ref().filter(|_| previous.stream_content == Some(content));
+    let overlap = request.stream_frame.as_deref().filter(|_| previous.stream_content == Some(content));
     request.stream_frame =
-        match compose_source_frame(snapshot, runtime, map, arrival, period, cache, images, overlap) {
-            Ok(frame) => Some(frame),
+        match compose_source_frame(snapshot, runtime, map, arrival, period, cache, images, Request::Stream(overlap)) {
+            Ok(frame) => Some(Arc::new(frame)),
             Err(error) => {
                 bevy::log::warn!("world coverage source unavailable: {error:#}");
                 None

@@ -12,16 +12,12 @@ use crystal_bevy::{BevyShellConfig, BevyShellStart};
 use crystal_runtime::StreamingPack;
 use std::path::PathBuf;
 
-#[cfg(all(target_os = "windows", not(feature = "performance-audit")))]
-#[global_allocator]
-static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
-
-#[cfg(feature = "performance-audit")]
-#[path = "location/main_allocations.rs"]
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "../src/profile_allocator.rs"]
 mod main_allocations;
 
 fn main() -> Result<()> {
-    #[cfg(feature = "performance-audit")]
+    #[cfg(all(feature = "performance-audit", not(target_arch = "wasm32")))]
     main_allocations::begin();
     if std::env::var("CRYSTAL_TREE_DEPTH_PREPASS").as_deref() == Ok("on") {
         crystal_voxel_view::configure_tree_depth_prepass_diagnostics(true)
@@ -289,7 +285,7 @@ fn main() -> Result<()> {
             ..Default::default()
         },
     );
-    #[cfg(feature = "performance-audit")]
+    #[cfg(all(feature = "performance-audit", not(target_arch = "wasm32")))]
     main_allocations::finish();
     crystal_voxel_view::loading_trace::flush_native();
     result

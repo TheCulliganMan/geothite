@@ -920,7 +920,8 @@ mod tests {
         images.insert(family[31].id(), image(UVec2::splat(8), [17, 31, 47, 255]));
         assert!(crate::terrain_tracking::can_reuse(&built, &live));
         assert!(
-            !crate::terrain_tracking::refresh_animation(&mut built, &live, &mut images).unwrap()
+            !crate::terrain_animation::AtlasUpdates::default()
+                .rebase(&mut built, &live, &mut images).unwrap()
         );
         assert_eq!(built.tiles[2].texture, family[31]);
         assert!(Arc::ptr_eq(
@@ -1037,7 +1038,8 @@ mod tests {
         // No image lookup is required: all overlapping textures are unchanged.
         let mut images = bevy::prelude::Assets::<Image>::default();
         assert!(
-            !crate::terrain_tracking::refresh_animation(&mut built, &live, &mut images).unwrap()
+            !crate::terrain_animation::AtlasUpdates::default()
+                .rebase(&mut built, &live, &mut images).unwrap()
         );
         assert_eq!(built.grid_origin, original_origin);
         assert_eq!(built.tiles, original_tiles);

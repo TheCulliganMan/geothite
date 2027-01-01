@@ -126,6 +126,22 @@ fn only_direct_faceplayer_text_binds_to_a_dialogue_object() {
     assert!(!direct_speech_label(&commands, "NPC", ""));
 }
 
+// Stage the result across all extraction exits. An incomplete scene clears
+// traversal, while publishing an identical gait keeps Bevy's change tick
+// intact so the idle field can skip terrain, camera and actor synchronization.
+struct TraversalPublication<'w> {
+    live: ResMut<'w, crystal_render_api::VisualPlayerTraversal>,
+    next: crystal_render_api::VisualPlayerTraversal,
+}
+
+impl Drop for TraversalPublication<'_> {
+    fn drop(&mut self) {
+        if *self.live != self.next {
+            *self.live = self.next.clone();
+        }
+    }
+}
+
 /// Publish the rendered overworld and controller-owned continuous pose as a
 /// read-only frame for optional presentation plugins. Extraction runs after
 /// `render_playfield`; gameplay movement, collisions, scripts and input ownership
@@ -194,7 +210,7 @@ fn publish_visual_world_frame(
         rendered.visual_terrace_datum = result;
         rendered.pending_terrace = None;
     }
-    let (lighting, tick_timer, mut traversal, appearance) = presentation;
+    let (lighting, tick_timer, traversal, appearance) = presentation;
     let design = runtime_shell.shell.session().state().player_appearance;
     if let Some(mut appearance) = appearance {
         let style = design.map(player_field::style);
@@ -297,12 +313,14 @@ fn publish_visual_world_frame(
             *clock = next_clock;
         }
     }
-    if let Some(traversal) = traversal.as_mut()
-        && (traversal.step.is_some() || traversal.gait.is_some())
-    {
-        traversal.step = None;
-        traversal.gait = None;
-    }
+    let mut traversal = traversal.map(|live| TraversalPublication {
+        next: crystal_render_api::VisualPlayerTraversal {
+            map_id: Arc::clone(&live.map_id),
+            gait: None,
+            step: None,
+        },
+        live,
+    });
 
     // When a player chooses classic 2D mode, do not
     // enumerate, sort, and clone every visible actor for an optional renderer
@@ -387,6 +405,9 @@ fn publish_visual_world_frame(
         // entity to exist leaves one frame in which an optional world renderer
         // can draw the overworld over the naming LCD.
         || naming_screen_blocks_world_presentation(runtime_shell.pending_name_input.as_ref())
+        // The show owns the full playfield in either view. Never prepare the
+        // fairgrounds behind the handheld panel or the arena camera.
+        || runtime_shell.show.is_some()
         || runtime_shell.pending_mail_input.is_some()
         || runtime_shell.pending_mail_read.is_some()
         || (runtime_shell.battle_lcd_animation_active && !step_field_visible && !entry_field)
@@ -451,6 +472,9 @@ fn publish_visual_world_frame(
     let anchored_center = grid_origin.as_vec2() * Vec2::new(TILE_SIZE, -TILE_SIZE);
     let view_center = anchored_center - center;
     let subframe = tick_timer.as_ref().map_or(0., |timer| timer.presentation_subframe());
+    let free_motion = rendered.tile.map_or(Vec2::ZERO, |tile| {
+        runtime_shell.natural_movement.presented_displacement(map_id, tile, tick_timer.as_deref())
+    });
     let jump = runtime_shell.visible_ledge_jump;
     // The LCD jump uses integer ticks. Only undo its camera scroll here.
     // The atlas can be padded asymmetrically to align metatiles, and
@@ -528,7 +552,8 @@ fn publish_visual_world_frame(
         // into 3D. Height is rendered independently from map displacement.
         actor.center.y -= visible_ledge_jump_y_offset(runtime_shell.visible_ledge_jump);
         actor.center += jump_scroll + jump.map_or(Vec2::ZERO, |step| step.ground_offset(subframe));
-        if let Some(traversal) = traversal.as_mut() {
+        if let Some(publication) = traversal.as_mut() {
+            let traversal = &mut publication.next;
             if traversal.map_id.as_ref() != map_id {
                 traversal.map_id = Arc::from(map_id);
             }
@@ -574,7 +599,7 @@ fn publish_visual_world_frame(
             }
         }
         if let Some(tile) = rendered.tile {
-            actor.center += runtime_shell.natural_movement.displacement(map_id, tile);
+            actor.center += free_motion;
             if let Some(facing) = runtime_shell.natural_movement.facing(map_id, tile) { actor.facing = Some(facing); }
         }
         actors.push(actor);
@@ -771,15 +796,35 @@ fn publish_visual_world_frame(
             || phases.is_changed()
             || *last_animation != Some(rendered.visual_animation_revision))
     {
+        #[cfg(feature = "voxel-view")]
+        let _trace = crystal_voxel_view::loading_trace::span("frame.publish_phases", || serde_json::json!({}));
         let animated = || {
             rendered
                 .visual_animation_indices
                 .iter()
                 .map(|&index| &rendered.visual_tiles[index])
         };
-        // Reuse the sparse list across changes. A retained water phase
-        // can contain thousands of cells, even when the camera is still.
-        if phases.map_id.as_ref() != map_id
+        // Only an uninterrupted publication on the same grid can update
+        // texture handles in place. Keep external writers on the full path.
+        #[cfg(feature = "voxel-view")]
+        let patched = terrain_unchanged
+            && !phases.is_changed()
+            && phases.map_id.as_ref() == map_id
+            && phases.grid_origin == grid_origin
+            && last_animation.is_some_and(|old| old.wrapping_add(1) == rendered.visual_animation_revision)
+            && rendered.visual_animation_groups.as_ref().is_some_and(|groups| {
+                groups.patch(
+                    *last_animation,
+                    &rendered.visual_tiles,
+                    &rendered.visual_animation_indices,
+                    &mut phases.bypass_change_detection().tiles,
+                )
+            });
+        #[cfg(not(feature = "voxel-view"))]
+        let patched = false;
+        if patched {
+            phases.set_changed();
+        } else if phases.map_id.as_ref() != map_id
             || phases.grid_origin != grid_origin
             || !phases.tiles.iter().eq(animated())
         {
@@ -799,9 +844,7 @@ fn publish_visual_world_frame(
         // The ordinary scroll already includes the fractional tick.
         step.departure * (1. - step.progress(subframe))
     } else {
-        rendered.tile.map_or(Vec2::ZERO, |tile| {
-            runtime_shell.natural_movement.displacement(map_id, tile)
-        })
+        free_motion
     };
     let center = anchored_center;
     for actor in &mut actors { actor.center += view_center; }

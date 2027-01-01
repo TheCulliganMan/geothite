@@ -1240,7 +1240,7 @@ mod tests {
         let replacement = app
             .world_mut()
             .resource_mut::<Assets<Image>>()
-            .add(battle_row_target_image(size));
+            .add(battle_target_image(size));
         app.update(); // Publish the new image event before switching identities.
         submit(&mut app);
         app.update();

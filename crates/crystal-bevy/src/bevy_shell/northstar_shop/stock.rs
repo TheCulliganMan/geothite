@@ -1,6 +1,7 @@
 //! Transparent inventory miniatures. The same silhouettes must read on both
 //! the shop's dark shelves and the Pack's bright selected row.
 use crystal_core::northstar::berries::Berry;
+use crystal_core::northstar::pies::{Filling, Pie};
 use crystal_runtime::RuntimeItemCatalogSnapshot;
 
 use super::{CORAL, EDGE, GOLD, Ink, LAKE, MINT, PAPER, Panel, SKY};
@@ -49,17 +50,32 @@ const CLUSTER: Stamp = [
     ".....##...",
 ];
 
+// Curl the steam above a broad crust so the tin stays shallow at ten pixels.
+const PIE: Stamp = [
+    "...w..w...",
+    "..w..w....",
+    "...w..w...",
+    "..######..",
+    ".#wgagag#.",
+    "#gaagdaag#",
+    "#wggwggwg#",
+    "#ogogogoo#",
+    ".#ststst#.",
+    "..######..",
+];
+
+// The original single blueberry serving has a cut face and a raised heel.
 const SLICE: Stamp = [
-    "......##..",
-    "....##gg#.",
-    "..##ggwg#.",
-    "##ggwggo#.",
-    "#ggogooa#.",
-    "#ooaawaa#.",
-    "#awaaa##..",
-    "#aaa##....",
-    "#g##......",
-    "##........",
+    "..........",
+    ".......##.",
+    "....###wg#",
+    "..##wgggo#",
+    ".#wgogoao#",
+    "#ggoahaao#",
+    "#ahaadaoo#",
+    "#googoo##.",
+    ".#####....",
+    "..........",
 ];
 
 const BUN: Stamp = [
@@ -337,7 +353,6 @@ const CAN: Stamp = [
 
 fn miniature(item: &RuntimeItemCatalogSnapshot) -> Option<(&'static Stamp, Ink)> {
     Some(match item.item_id.as_str() {
-        "MN_BLUEBERRY_SLICE" => (&SLICE, BERRY),
         "MN_BUTTER_ROLL" => (&BUN, GOLD),
         "MN_CARDAMOM_BUN" => (&BUN, CRUST),
         "MN_WILD_RICE_SOUP" => (&SOUP, MINT),
@@ -389,6 +404,16 @@ fn miniature(item: &RuntimeItemCatalogSnapshot) -> Option<(&'static Stamp, Ink)>
     })
 }
 
+/// Match the Pack's full-size filling to the small shelf and inventory icons.
+pub(in crate::bevy_shell) fn pie_inks(pie: Pie) -> [Ink; 3] {
+    match pie.filling {
+        Filling::Pair(_, flavor) => flavor.fruit()[0],
+        _ => Pie::HOUSE.iter()
+            .find(|(house, _)| house.id == pie.id)
+            .map_or(Berry::Blueberry, |(_, row)| row[0]),
+    }.colors()
+}
+
 pub(super) fn draw(
     panel: &mut Panel,
     item: &RuntimeItemCatalogSnapshot,
@@ -399,16 +424,24 @@ pub(super) fn draw(
         Some(berry) => {
             let stamp = match berry {
                 Berry::Haskap => &HONEYBERRIES,
-                Berry::Thimbleberry | Berry::Cloudberry | Berry::Raspberry => &BRAMBLE,
+                Berry::Thimbleberry | Berry::Cloudberry | Berry::Raspberry | Berry::Blackberry
+                | Berry::ArcticRaspberry | Berry::BlackRaspberry | Berry::Dewberry
+                | Berry::WildStrawberry => &BRAMBLE,
                 _ => &CLUSTER,
             };
             (stamp, berry.colors())
         }
         None => {
-            let Some((stamp, tint)) = miniature(item) else {
-                return false;
-            };
-            (stamp, [PAPER, tint, EDGE])
+            if let Some(pie) = Pie::from_item(&item.item_id) {
+                (&PIE, pie_inks(pie))
+            } else if item.item_id == "MN_BLUEBERRY_SLICE" {
+                (&SLICE, Berry::Blueberry.colors())
+            } else {
+                let Some((stamp, tint)) = miniature(item) else {
+                    return false;
+                };
+                (stamp, [PAPER, tint, EDGE])
+            }
         }
     };
     for (dy, row) in stamp.iter().enumerate() {
@@ -424,6 +457,8 @@ pub(super) fn draw(
                 b'm' => MINT,
                 b'l' => LAKE,
                 b'r' => CORAL,
+                b's' => SKY,
+                b't' => [66, 97, 145],
                 _ => continue,
             };
             panel.rect(x + dx, y + dy, 1, 1, ink);

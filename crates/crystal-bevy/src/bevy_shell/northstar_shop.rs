@@ -1,6 +1,10 @@
 //! The clerk, the shop shelves and the player's Pack share one LCD.
 //! Cursor order, quantities, prices and the printer all belong to the shell.
+mod bakery;
 mod stock;
+
+pub(super) use bakery::{active as bakery_active, render as bakery};
+pub(super) use stock::pie_inks;
 
 use anyhow::{Context, Result, ensure};
 use crystal_core::state::ScriptShopRequest;
@@ -28,8 +32,6 @@ pub(super) fn render(
     shell: &BevyRuntimeShell,
     shop: &ScriptShopRequest,
 ) -> Result<Panel> {
-    let mut panel = Panel::new(160, 144);
-    panel.rect(0, 0, 160, 144, NIGHT);
     let notice = if shell.shop_welcome_seen {
         shell.shop_notice.as_deref()
     } else {
@@ -43,6 +45,33 @@ pub(super) fn render(
     } else {
         ("BUY", MINT)
     };
+    let mut panel = header(snapshot, heading, accent);
+
+    // A sale can remove the last stack and retire the cursor before the
+    // clerk has finished talking. Never look up an item to draw that message.
+    if let Some(message) = notice {
+        counter(&mut panel, snapshot, &shop.inventory, &shop.source_script, 96);
+        dialogue(&mut panel, shell, message);
+    } else if shell.shop_top_cursor.is_some() {
+        let selected = strict_readonly_cursor_index(&shell.shop_top_cursor, "shop:top", 3)
+            .context("shop top-menu cursor is invalid")?;
+        counter(&mut panel, snapshot, &shop.inventory, &shop.source_script, 78);
+        actions(&mut panel, selected, &[
+            ("BUY", "BROWSE STOCK"),
+            ("SELL", "FROM YOUR PACK"),
+            ("QUIT", "LEAVE THE SHOP"),
+        ], "B QUIT");
+    } else if let Some(quantity) = &shell.shop_quantity {
+        receipt(&mut panel, snapshot, shell, quantity, accent)?;
+    } else {
+        inventory(&mut panel, snapshot, shell, shop, accent)?;
+    }
+    Ok(panel)
+}
+
+fn header(snapshot: &RuntimeShellSnapshot, heading: &str, accent: Ink) -> Panel {
+    let mut panel = Panel::new(160, 144);
+    panel.rect(0, 0, 160, 144, NIGHT);
     panel.rect(0, 0, 160, 16, EDGE);
     northstar_window::star(&mut panel, 7, 7, GOLD);
     panel.title(15, 4, heading, accent);
@@ -55,36 +84,19 @@ pub(super) fn render(
         PAPER,
     );
     panel.rect(0, 15, 160, 1, accent);
+    panel
+}
 
-    // A sale can remove the last stack and retire the cursor before the
-    // clerk has finished talking. Never look up an item to draw that message.
-    if let Some(message) = notice {
-        counter(&mut panel, snapshot, shop, 96);
-        dialogue(&mut panel, shell, message);
-    } else if shell.shop_top_cursor.is_some() {
-        let selected = strict_readonly_cursor_index(&shell.shop_top_cursor, "shop:top", 3)
-            .context("shop top-menu cursor is invalid")?;
-        counter(&mut panel, snapshot, shop, 78);
-        for (index, (action, hint)) in [
-            ("BUY", "BROWSE STOCK"),
-            ("SELL", "FROM YOUR PACK"),
-            ("QUIT", "LEAVE THE SHOP"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let y = 81 + index * 16;
-            let ink = row(&mut panel, y, 15, index == selected, MINT);
-            panel.title(16, y + 4, action, ink);
-            panel.label(62, y + 4, hint, if index == selected { NIGHT } else { SKY });
-        }
-        footer(&mut panel, "A SELECT", "B QUIT");
-    } else if let Some(quantity) = &shell.shop_quantity {
-        receipt(&mut panel, snapshot, shell, quantity, accent)?;
-    } else {
-        inventory(&mut panel, snapshot, shell, shop, accent)?;
+fn actions(panel: &mut Panel, selected: usize, entries: &[(&str, &str)], back: &str) {
+    let (start, stride) = if entries.len() == 4 { (78, 13) } else { (81, 16) };
+    for (i, &(action, hint)) in entries.iter().enumerate() {
+        let y = start + i * stride;
+        let ink = row(panel, y, stride - 1, i == selected, MINT);
+        let text_y = y + (stride - 8) / 2;
+        panel.title(16, text_y, action, ink);
+        panel.label(62, text_y, hint, if i == selected { NIGHT } else { SKY });
     }
-    Ok(panel)
+    footer(panel, "A SELECT", back);
 }
 
 fn right(panel: &mut Panel, edge: usize, y: usize, text: &str, ink: Ink) {
@@ -310,6 +322,37 @@ fn draw_machine_party(panel: &mut Panel, party: &[(&str, MachineFit)]) {
     }
 }
 
+fn stock_row(
+    panel: &mut Panel, top: usize, selected: bool, accent: Ink,
+    item: Option<&RuntimeItemCatalogSnapshot>, name: &str, quantity: Option<u16>,
+    value: &str, price_ink: Ink,
+) {
+    let ink = row(panel, top, 12, selected, accent);
+    if let Some(item) = item { item_icon(panel, item, 10, top + 1); }
+    let x = if item.is_some() { 22 } else { 14 };
+    panel.label(x, top + 3, &clipped(name, if quantity.is_some() { 13 } else { 16 }), ink);
+    if let Some(qty) = quantity {
+        right(panel, 116, top + 3, &qty.to_string(), if selected { NIGHT } else { SKY });
+    }
+    right(panel, 153, top + 3, value, if selected { NIGHT } else { price_ink });
+}
+
+fn stock_details(panel: &mut Panel, bottom: usize, stride: usize, accent: Ink, title: &str, description: &str) {
+    panel.rect(0, bottom, 160, 1, LAKE);
+    panel.label(5, bottom + stride - 7, &clipped(title, 25), accent);
+    let lines = wrap_scene_dialog_line(description, 25);
+    for (index, line) in lines.iter().take(3).enumerate() {
+        let y = bottom + stride - 7 + (index + 1) * stride;
+        if index == 2 && lines.len() > 3 {
+            let mut last: String = line.chars().take(24).collect();
+            last.push('…');
+            panel.label(5, y, &last, PAPER);
+        } else {
+            panel.label(5, y, line, PAPER);
+        }
+    }
+}
+
 fn inventory(
     panel: &mut Panel,
     snapshot: &RuntimeShellSnapshot,
@@ -353,37 +396,18 @@ fn inventory(
     for i in first..(first + rows).min(count) {
         let top = 29 + (i - first) * height;
         let selected_row = i == selected;
-        let ink = row(panel, top, 12, selected_row, accent);
         let Some(id) = items.get(i) else {
+            let ink = row(panel, top, 12, selected_row, accent);
             panel.label(22, top + 3, "CANCEL", ink);
             continue;
         };
         let item = catalog(snapshot, id)?;
-        item_icon(panel, item, 10, top + 1);
         let name = item_name(snapshot, item);
-        panel.label(22, top + 3, &clipped(&name, 13), ink);
         let quantity = in_pack(shell, id)?;
-        right(
-            panel,
-            116,
-            top + 3,
-            &quantity.to_string(),
-            if selected_row { NIGHT } else { SKY },
-        );
         let price = if selling { item.price / 2 } else { item.price };
-        let value = if selling && price == 0 {
-            "-".into()
-        } else {
-            format!("¥{price}")
-        };
-        let color = if selected_row {
-            NIGHT
-        } else if !selling && u32::from(price) > snapshot.trainer.money {
-            CORAL
-        } else {
-            GOLD
-        };
-        right(panel, 153, top + 3, &value, color);
+        let value = if selling && price == 0 { "-".into() } else { format!("¥{price}") };
+        let color = if !selling && u32::from(price) > snapshot.trainer.money { CORAL } else { GOLD };
+        stock_row(panel, top, selected_row, accent, Some(item), &name, Some(quantity), &value, color);
         if selected_row {
             title = name;
             description = if selling && price == 0 {
@@ -412,19 +436,7 @@ fn inventory(
     } else {
         9
     };
-    panel.rect(0, bottom, 160, 1, LAKE);
-    panel.label(5, bottom + stride - 7, &clipped(&title, 25), accent);
-    let lines = wrap_scene_dialog_line(&description, 25);
-    for (index, line) in lines.iter().take(3).enumerate() {
-        let y = bottom + stride - 7 + (index + 1) * stride;
-        if index == 2 && lines.len() > 3 {
-            let mut last: String = line.chars().take(24).collect();
-            last.push('…');
-            panel.label(5, y, &last, PAPER);
-        } else {
-            panel.label(5, y, line, PAPER);
-        }
-    }
+    stock_details(panel, bottom, stride, accent, &title, &description);
     if selected == items.len() {
         footer(panel, "A RETURN", "B BACK");
     } else {
@@ -437,13 +449,8 @@ fn inventory(
     Ok(())
 }
 
-fn receipt(
-    panel: &mut Panel,
-    snapshot: &RuntimeShellSnapshot,
-    shell: &BevyRuntimeShell,
-    q: &VisibleShopQuantity,
-    accent: Ink,
-) -> Result<()> {
+fn bill(panel: &mut Panel, snapshot: &RuntimeShellSnapshot, shell: &BevyRuntimeShell,
+    q: &VisibleShopQuantity) -> Result<()> {
     ensure!(
         (1..=q.max_quantity).contains(&q.quantity),
         "invalid shop quantity"
@@ -487,6 +494,17 @@ fn receipt(
     panel.rect(4, 64, 152, 13, LAKE);
     panel.label(9, 67, balance, ink);
     right(panel, 152, 67, &format!("¥{after}"), ink);
+    Ok(())
+}
+
+fn receipt(
+    panel: &mut Panel,
+    snapshot: &RuntimeShellSnapshot,
+    shell: &BevyRuntimeShell,
+    q: &VisibleShopQuantity,
+    accent: Ink,
+) -> Result<()> {
+    bill(panel, snapshot, shell, q)?;
 
     if let Some(yes) = q.confirmation {
         panel.title(
@@ -595,7 +613,7 @@ fn bottle(panel: &mut Panel, x: usize, y: usize, color: Ink) {
 fn vendor(
     panel: &mut Panel,
     snapshot: &RuntimeShellSnapshot,
-    shop: &ScriptShopRequest,
+    source: &str,
     shelf: usize,
 ) {
     let Some(role) = snapshot
@@ -605,7 +623,7 @@ fn vendor(
         .and_then(|map| {
             map.objects
                 .iter()
-                .find(|actor| actor.script == shop.source_script)
+                .find(|actor| actor.script == source)
         })
         .and_then(|actor| actor.sprite.strip_prefix("SPRITE_"))
     else {
@@ -626,7 +644,8 @@ fn vendor(
 fn counter(
     panel: &mut Panel,
     snapshot: &RuntimeShellSnapshot,
-    shop: &ScriptShopRequest,
+    inventory: &[String],
+    source: &str,
     bottom: usize,
 ) {
     const OAK: Ink = [137, 74, 58];
@@ -643,8 +662,7 @@ fn counter(
         panel.rect(x, 16, 1, shelf - 16, OAK);
     }
     // Draw from the merchant's own stock, independent of the sale cursor.
-    let mut products = shop
-        .inventory
+    let mut products = inventory
         .iter()
         .filter_map(|id| snapshot.items.iter().find(|item| &item.item_id == id))
         .cycle();
@@ -668,7 +686,7 @@ fn counter(
     }
     let stripe = if snapshot.overworld.map_name.contains("Fair") {
         (CORAL, [148, 53, 67])
-    } else if shop.inventory.iter().any(|id| id.starts_with("MN_")) {
+    } else if inventory.iter().any(|id| id.starts_with("MN_")) {
         (GOLD, OAK)
     } else {
         (MINT, PINE)
@@ -685,7 +703,7 @@ fn counter(
         panel.rect(x + 2, 27, 6, 1, EDGE);
         panel.rect(x, 22, 10, 1, hem);
     }
-    vendor(panel, snapshot, shop, shelf);
+    vendor(panel, snapshot, source, shelf);
     panel.rect(0, shelf, 160, 10, OAK);
     panel.rect(0, shelf, 160, 5, MAPLE);
     panel.rect(0, shelf + 5, 160, 1, GOLD);

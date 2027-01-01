@@ -162,7 +162,7 @@ pub(super) fn guide_stop(
             3 => return ("CORN ROAST", (59, 12), "ROAST NINE EARS HERE"),
             5 => return ("BARN", (7, 51), "HAY SLIDE AND A STAMP"),
             8 => return ("CROP ART", (41, 12), "JUDGE BY THE NORTH STALL"),
-            9 => return ("SHOW RING", (32, 54), "BATTLE ELI AND JAMIE"),
+            9 => return ("SHOW RING", (28, 49), "BEST IN SHOW / BATTLES"),
             _ => {}
         }
     }

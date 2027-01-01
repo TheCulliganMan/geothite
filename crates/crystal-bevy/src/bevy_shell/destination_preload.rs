@@ -326,6 +326,8 @@ pub(super) fn publish(
     let preload = request.bypass_change_detection();
     for frame in [&mut preload.frame, &mut preload.stream_frame].into_iter().flatten() {
         if let Some(result) = frame.pending_terrace.as_ref().and_then(|job| job.get()).cloned() {
+            // Pending sources aren't submitted until this solve completes.
+            let frame = Arc::make_mut(frame);
             frame.terrace_datum = result;
             frame.pending_terrace = None;
             resolved = true;
@@ -428,6 +430,11 @@ pub(super) fn publish(
     period.hash(&mut hash);
     current.snow_ground.hash(&mut hash);
     snapshot.seasonal_water.hash(&mut hash);
+    if snapshot.seasonal_water != crystal_core::northstar::winter_water::Phase::Native {
+        snapshot.overworld.map_name.hash(&mut hash);
+    }
+    snapshot.progression.active_engine_flags.contains("ENGINE_FOREST_IS_RESTLESS")
+        .hash(&mut hash);
     snapshot.trainer.player_gender.hash(&mut hash);
     snapshot.script_events.variable_sprites.hash(&mut hash);
     // Include all contributing map writes, including a connected neighbor.
@@ -488,7 +495,7 @@ pub(super) fn publish(
             previous.last_error = None;
             request.actor_sources = lookahead_actor_sources(snapshot, &runtime, map);
             previous.actor_map = snapshot.overworld.map_name.clone();
-            request.frame = Some(frame);
+            request.frame = Some(Arc::new(frame));
             previous.anchor = Some((map.map_name.clone(), arrival));
         }
         Err(error) => {
@@ -598,7 +605,78 @@ pub(super) fn source_frame(
     cache: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
 ) -> Result<crystal_render_api::VisualWorldFrame> {
-    compose_source_frame(snapshot, runtime, map, arrival, period, cache, images, None)
+    compose_source_frame(snapshot, runtime, map, arrival, period, cache, images, Request::Door)
+}
+
+#[derive(Clone, Copy)]
+enum Request<'a> {
+    Door,
+    Stream(Option<&'a crystal_render_api::VisualWorldFrame>),
+}
+
+type Drawing = (bevy::asset::AssetId<Image>, u64);
+
+/// Only identify the two active requests. Never keep an old atlas alive.
+#[derive(Default)]
+pub(super) struct ArrivalArt {
+    door: Option<Drawing>,
+    stream: Option<Drawing>,
+}
+
+impl ArrivalArt {
+    pub(super) fn best<'a>(
+        &self,
+        preload: &'a crystal_voxel_view::DestinationPreload,
+        map: &str,
+        window: VisualWorldWindow,
+        drawing: impl FnOnce() -> u64,
+    ) -> Option<&'a crystal_render_api::VisualWorldFrame> {
+        // At a connection both jobs may have the right map and different
+        // crops. Authenticate against live inputs once, then prefer the
+        // window with the most usable cells.
+        let drawing = std::cell::LazyCell::new(drawing);
+        [
+            (preload.frame.as_deref(), self.door),
+            (preload.stream_frame.as_deref(), self.stream),
+        ]
+        .into_iter()
+        .filter_map(|(frame, receipt)| {
+            let frame = frame?;
+            let (atlas, key) = receipt?;
+            if frame.map_id.as_ref() != map || frame.grid_size != window.size
+                || frame.map_texture.id() != atlas
+                || frame.tiles.len() != window.size.element_product() as usize
+            {
+                return None;
+            }
+            let overlap = window.size.as_ivec2() - (window.origin - frame.grid_origin).abs();
+            (overlap.min_element() > 0 && key == *drawing)
+                .then_some((overlap.element_product(), frame))
+        })
+        .max_by_key(|(area, _)| *area)
+        .map(|(_, frame)| frame)
+    }
+}
+
+/// Only share the whole image after matching the crop and the final live
+/// textures. The caller has already checked region ownership and palette.
+pub(super) fn exact_atlas(
+    arrival: Option<&crystal_render_api::VisualWorldFrame>,
+    window: VisualWorldWindow,
+    tiles: &[crystal_render_api::VisualTile],
+    images: &Assets<Image>,
+) -> Option<Handle<Image>> {
+    let frame = arrival?;
+    if frame.grid_origin != window.origin || frame.grid_size != window.size
+        || frame.tiles.len() != tiles.len()
+        || !frame.tiles.iter().zip(tiles).all(|(prior, live)| prior.texture == live.texture)
+    {
+        return None;
+    }
+    let image = images.get(&frame.map_texture)?;
+    (image.size() == window.size * 8
+        && image.data.as_ref()?.len() == tiles.len() * 256)
+        .then(|| frame.map_texture.clone())
 }
 
 // Key the actual drawing inputs, including the effective water phase for
@@ -642,7 +720,7 @@ fn compose_source_frame(
     period: &str,
     cache: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
-    overlap: Option<&crystal_render_api::VisualWorldFrame>,
+    request: Request<'_>,
 ) -> Result<crystal_render_api::VisualWorldFrame> {
     let _trace = crystal_voxel_view::loading_trace::span("world.compose_preload", || {
         serde_json::json!({"map": map.map_name.as_str()})
@@ -680,11 +758,13 @@ fn compose_source_frame(
     let source_regions = visual_source_regions(&sources);
     // Border filler depends on the complete ordered placement set. Never
     // reuse a cell across a change in ownership, even at identical coordinates.
-    let overlap = overlap.filter(|old| old.source_regions == source_regions);
+    let overlap = match request {
+        Request::Door => None,
+        Request::Stream(old) => old.filter(|old| old.source_regions == source_regions),
+    };
     let mut tiles = Vec::with_capacity(w as usize * h as usize);
     let mut visual_sources =
         authored_visual_sources::Projection::prepare(runtime.shell.runtime(), &sources);
-    let mut handles = Vec::with_capacity(tiles.capacity());
     let ground=outdoor_weather_policy::Ground::at(&map.map_name,&runtime.shell.session().state().time);
     let snow=ground==outdoor_weather_policy::Ground::Snow;
     let mut seasonal=std::mem::take(&mut cache.visual_seasonal);
@@ -709,7 +789,6 @@ fn compose_source_frame(
                     let tile = &old.tiles[p.y as usize * old.grid_size.x as usize + p.x as usize];
                     // Resolve animated families against the current LCD clock.
                     if tile.animation_frames.is_none() {
-                        handles.push(tile.texture.clone());
                         tiles.push(crystal_render_api::VisualTile {
                             column: column as u32,
                             row: row as u32,
@@ -756,7 +835,6 @@ fn compose_source_frame(
                 let (handle,family)=seasonal.thaw_animation(&source.art_key.time_of_day,runtime.lcd_animation_frame,&runtime.asset_root,images)?;
                 (handle,Some(family))
             }else{(painted.unwrap_or(texture),None)};
-            handles.push(texture.clone());
             tiles.push(crystal_render_api::VisualTile {
                 column: column as u32,
                 row: row as u32,
@@ -811,7 +889,7 @@ fn compose_source_frame(
         terrace_datum: ready.flatten(),
         terrain_revision: revision,
         grid_origin: window.origin,
-        map_texture: marais_atlas::compose(&handles, &sources, window, snow, None, images),
+        map_texture: marais_atlas::compose(&tiles, &sources, window, snow, None, images),
         center: Vec2::ZERO,
         view_center: Vec2::ZERO,
         viewport_size: Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT),
@@ -820,11 +898,17 @@ fn compose_source_frame(
         tiles,
         actors: Vec::new(),
     };
+    if let Some(mut image) = images.get_mut(&frame.map_texture) {
+        crystal_voxel_view::stage_source_atlas(&mut image);
+    }
     frame.anchor_to_map();
-    if cfg!(not(target_arch = "wasm32")) && map.map_name != snapshot.overworld.map_name
-        && frame.grid_size == UVec2::splat(80)
-    {
-        cache.arrival_art = Some((frame.map_texture.id(), drawing_key(&sources, snapshot, ground)));
+    let receipt = (cfg!(not(target_arch = "wasm32"))
+        && map.map_name.starts_with("Mn")
+        && frame.grid_size == UVec2::splat(80))
+        .then(|| (frame.map_texture.id(), drawing_key(&sources, snapshot, ground)));
+    match request {
+        Request::Door => cache.arrival_art.door = receipt,
+        Request::Stream(_) => cache.arrival_art.stream = receipt,
     }
     Ok(frame)
 }
@@ -876,6 +960,66 @@ mod tests {
     }
 
     #[test]
+    fn arriving_window_prefers_more_overlap_and_rejects_stale_art() {
+        use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
+
+        let mut images = Assets::<Image>::default();
+        let mut make = |x| Arc::new(VisualWorldFrame {
+            map_id: "MnWinona".into(),
+            grid_origin: IVec2::new(x, 0),
+            grid_size: UVec2::new(4, 1),
+            map_texture: images.add(Image::new(
+                Extent3d { width: 32, height: 8, depth_or_array_layers: 1 },
+                TextureDimension::D2,
+                vec![0; 32 * 8 * 4],
+                TextureFormat::Rgba8UnormSrgb,
+                bevy::asset::RenderAssetUsages::MAIN_WORLD,
+            )),
+            tiles: (0..4).map(|column| VisualTile {
+                column,
+                row: 0,
+                texture: Handle::default(),
+                priority: false,
+                animation_frames: None,
+                source: VisualTileSource {
+                    tileset_id: "fixture".into(),
+                    metatile_id: 1,
+                    subtile_column: column as u8,
+                    subtile_row: 0,
+                    tile_index: 1,
+                },
+            }).collect(),
+            ..default()
+        });
+        let door = make(2);
+        let stream = make(0);
+        let request = crystal_voxel_view::DestinationPreload {
+            frame: Some(door.clone()),
+            stream_frame: Some(stream.clone()),
+            ..default()
+        };
+        let mut art = ArrivalArt {
+            door: Some((door.map_texture.id(), 7)),
+            stream: Some((stream.map_texture.id(), 7)),
+        };
+        let window = VisualWorldWindow { origin: IVec2::ZERO, size: stream.grid_size };
+        let picked = art.best(&request, "MnWinona", window, || 7).expect("stream overlap");
+        assert_eq!(picked.grid_origin, stream.grid_origin);
+        assert_eq!(
+            exact_atlas(Some(picked), window, &stream.tiles, &images),
+            Some(stream.map_texture.clone()),
+        );
+        let mut live = stream.tiles.clone();
+        live[1].texture = images.add(Image::default());
+        assert!(exact_atlas(Some(picked), window, &live, &images).is_none());
+        art.stream = Some((stream.map_texture.id(), 8));
+        let picked = art.best(&request, "MnWinona", window, || 7).expect("remaining door overlap");
+        assert_eq!(picked.grid_origin, door.grid_origin);
+        assert!(exact_atlas(Some(picked), window, &stream.tiles, &images).is_none());
+        assert!(art.best(&request, "MnWinona", window, || 9).is_none());
+    }
+
+    #[test]
     fn clearing_a_stale_doorway_keeps_streamed_coverage() {
         let mut previous = PublishedDestination {
             key: Some(4),
@@ -887,10 +1031,10 @@ mod tests {
         let mut request = crystal_voxel_view::DestinationPreload {
             frame: Some(default()),
             actor_sources: vec!["mom".into()],
-            stream_frame: Some(crystal_render_api::VisualWorldFrame {
+            stream_frame: Some(Arc::new(crystal_render_api::VisualWorldFrame {
                 map_id: "MnWinona".into(),
                 ..default()
-            }),
+            })),
             ..default()
         };
         previous.clear_destination(&mut request);

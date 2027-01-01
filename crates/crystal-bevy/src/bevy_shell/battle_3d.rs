@@ -21,6 +21,25 @@ fn prepare_regional_species(root: &AssetRoot, species: &str) -> bool {
     })
 }
 
+fn battle_model_palette(
+    art: &mut RenderedTilesetArt,
+    root: &AssetRoot,
+    species: &str,
+    side: PokemonSpriteSide,
+) -> Result<crystal_render_api::VisualPokemonModelPalette> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let (normal, appearance) = {
+        let sheet = art.battle_models.sheet(root, species, side)?;
+        (sheet.normal, sheet.shiny_palette(root)?)
+    };
+    #[cfg(target_arch = "wasm32")]
+    let (normal, appearance) = {
+        let _ = art;
+        (load_pokemon_palette(root, species, side, false)?, load_pokemon_palette(root, species, side, true)?)
+    };
+    Ok(crystal_render_api::VisualPokemonModelPalette { normal, appearance })
+}
+
 #[derive(Component, Clone, Copy)]
 struct ImmersiveBattleReplaced;
 #[derive(Component)]
@@ -50,6 +69,7 @@ fn capture_presented_battle(
     let Some(battle) = snapshot.battle.as_ref().filter(|_| canvas_active || preparing) else {
         return Ok(());
     };
+    let _extract = crystal_voxel_view::loading_trace::span("battle.extract", || serde_json::json!({}));
     // Trainer portraits remain controller-timed overlays over the retained
     // encounter, including result narration. Ending the Pokémon's turn does
     // not authorize a switch of the entire scene to the classic LCD.
@@ -84,8 +104,19 @@ fn capture_presented_battle(
         ..Default::default()
     };
     frame.trainers = immersive_battle_trainers(snapshot, battle, shell);
+    #[cfg(not(target_arch = "wasm32"))]
+    if preparing && !frame.use_source_scene && art.battle_models.pictures_pending(shell) {
+        // Terrain and trainers can start immediately. Never publish incomplete
+        // battlers or invoke a synchronous PNG decode while their job runs.
+        frame.models_pending = true;
+        frame.doubles = battle.is_double.then(Default::default);
+        commands.insert_resource(frame);
+        return Ok(());
+    }
     if battle.is_double {
         capture_double_battle(&mut frame, snapshot, battle, shell, art, images)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        art.battle_models.prepare(shell, &mut frame);
         commands.insert_resource(frame);
         return Ok(());
     }
@@ -169,6 +200,7 @@ fn capture_presented_battle(
             })
             .or_else(|| if transform_pending { None } else { transformed })
             .unwrap_or(&pokemon.species.id);
+        #[cfg(target_arch = "wasm32")]
         prepare_regional_species(&shell.asset_root, species);
         let substitute = match art_override {
             VisibleBattlerArtOverride::Substitute => true,
@@ -375,10 +407,7 @@ fn capture_presented_battle(
             model_palette: if shiny && !substitute && !minimize {
                 let asset_id = pokemon_asset_id_for_dvs(species, dvs);
                 let side = if is_player { PokemonSpriteSide::Back } else { PokemonSpriteSide::Front };
-                Some(crystal_render_api::VisualPokemonModelPalette {
-                    normal: load_pokemon_palette(&shell.asset_root, &asset_id, side, false)?,
-                    appearance: load_pokemon_palette(&shell.asset_root, &asset_id, side, true)?,
-                })
+                Some(battle_model_palette(art, &shell.asset_root, &asset_id, side)?)
             } else { None },
         });
     }
@@ -569,6 +598,8 @@ fn capture_presented_battle(
         frame.cues.clear();
         frame.source = None;
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    art.battle_models.prepare(shell, &mut frame);
     commands.insert_resource(frame);
     Ok(())
 }

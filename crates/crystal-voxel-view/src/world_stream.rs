@@ -7,6 +7,9 @@ use crystal_render_api::{VisualActorId, VisualWorldFrame};
 use crate::{TerrainRevisionCache, VoxelViewSettings, footing, loading_trace, sky};
 
 const WINDOW_STRIDE: f32 = 16.0;
+// One gameplay tile of slack on a lateral drift or a small reversal.
+// Never postpone a request in the direction of travel.
+const TURN_MARGIN: f32 = 2.0;
 
 #[cfg(test)]
 #[path = "world_stream_fixture.rs"]
@@ -39,8 +42,33 @@ pub struct WorldStreamStatus {
     motion_sample: Option<(Vec2, bevy::platform::time::Instant)>,
     speed: f32,
     running: bool,
-    preparation_seconds: Option<f32>,
-    lookahead: f32,
+    pub(super) preparation_seconds: Option<f32>,
+    pub(super) lookahead: f32,
+}
+
+fn snapped_center(predicted: Vec2, previous: Option<Vec2>, lead: Vec2) -> Vec2 {
+    let mut center =
+        (predicted / WINDOW_STRIDE).floor() * WINDOW_STRIDE + Vec2::splat(WINDOW_STRIDE * 0.5);
+    if let Some(old) = previous && lead != Vec2::ZERO {
+        for axis in 0..2 {
+            if (center[axis] - old[axis]) * lead[axis] <= 0.
+                && (predicted[axis] - old[axis]).abs() < WINDOW_STRIDE * 0.5 + TURN_MARGIN
+            {
+                center[axis] = old[axis];
+            }
+        }
+    }
+    center
+}
+
+// The first step can skip ahead only if the existing request actually
+// covers that heading. A nearby connection behind the player doesn't help.
+fn ahead(previous: Option<Vec2>, global: Vec2, lead: Vec2) -> bool {
+    previous.is_some_and(|center| {
+        let offset = center - global;
+        offset.dot(lead) >= WINDOW_STRIDE * 0.5
+            && offset.perp_dot(lead).abs() <= WINDOW_STRIDE * 0.5 * lead.abs().element_sum()
+    })
 }
 
 pub(super) fn compact_field(frame: &VisualWorldFrame) -> bool {
@@ -78,27 +106,37 @@ fn initial_connection(frame: &VisualWorldFrame, point: Vec2, facing: Option<Vec2
 }
 
 impl WorldStreamStatus {
+    fn reset_motion(&mut self) {
+        self.target = None;
+        self.initial_anchor = None;
+        self.travel_anchor = None;
+        self.lead = Vec2::ZERO;
+        self.motion_sample = None;
+        self.speed = 0.;
+        self.running = false;
+        self.lookahead = 0.;
+    }
+
     fn update(&mut self, frame: &VisualWorldFrame) {
         if !frame.active
             || !sky::outdoors(frame)
             || !frame.tile_size.is_finite()
             || frame.tile_size.cmple(Vec2::ZERO).any()
         {
-            self.target = None;
-            self.travel_anchor = None;
-            self.lead = Vec2::ZERO;
-            self.motion_sample = None;
-            self.speed = 0.;
+            self.reset_motion();
             return;
         }
-        let first_window = self.basis.is_none();
+        // Translate the old target before changing basis at a real seam.
+        let mut previous = self.target.as_ref()
+            .map(|target| target.tile.as_vec2() * 2. + self.origin.as_vec2());
+        let mut first_window = self.basis.is_none();
         if self
             .basis
             .as_ref()
             .is_none_or(|old| old.map_id != frame.map_id)
         {
             self.initial_anchor = None;
-            self.origin = self
+            let connected = self
                 .basis
                 .as_ref()
                 .and_then(|old| old.connected_source_shift(frame))
@@ -107,8 +145,13 @@ impl WorldStreamStatus {
                         self.origin.x.checked_sub(shift.x)?,
                         self.origin.y.checked_sub(shift.y)?,
                     ))
-                })
-                .unwrap_or(IVec2::ZERO);
+                });
+            if connected.is_none() {
+                self.reset_motion();
+                first_window = true;
+                previous = None;
+            }
+            self.origin = connected.unwrap_or(IVec2::ZERO);
             // Only placement metadata participates in the coordinate proof.
             self.basis = Some(VisualWorldFrame {
                 map_id: Arc::clone(&frame.map_id),
@@ -143,6 +186,10 @@ impl WorldStreamStatus {
                 if elapsed < 1. && distance > 0. && distance < 32. {
                     let speed = distance / elapsed;
                     self.speed = if self.speed == 0. { speed } else { self.speed * 0.75 + speed * 0.25 };
+                } else {
+                    // Preserve the current request at rest. The next sampled
+                    // move must earn a running lead again after a pause.
+                    self.speed = 0.;
                 }
                 // Keep the same lattice through short corners.
                 self.running = self.speed > if self.running { 16. } else { 20. };
@@ -162,6 +209,10 @@ impl WorldStreamStatus {
             };
             if travel.abs().max_element() > 64. {
                 self.lead = Vec2::ZERO;
+                self.lookahead = 0.;
+                self.motion_sample = Some((global, now));
+                self.speed = 0.;
+                self.running = false;
                 *anchor = global;
             } else if travel.abs().max_element() >= threshold
                 || travel.dot(self.lead) < -4.
@@ -175,7 +226,7 @@ impl WorldStreamStatus {
                 // sustained running, request the next two strides early.
                 // Keep the perpendicular axis centered on the same grid.
                 let latency = self.preparation_seconds.unwrap_or(1.25);
-                self.lookahead = if first && self.target.is_some() {
+                self.lookahead = if first && ahead(previous, global, self.lead) {
                     // The nearest connected strip is already in flight.
                     // Use the first step to start its successor.
                     WINDOW_STRIDE * 2.
@@ -191,6 +242,7 @@ impl WorldStreamStatus {
         } else {
             self.travel_anchor = None;
             self.lead = Vec2::ZERO;
+            self.lookahead = 0.;
         }
         // On a fresh outdoor load the snapped window can differ by just a
         // few cells. Building both competes with the first visible frame.
@@ -217,12 +269,11 @@ impl WorldStreamStatus {
         } else {
             self.initial_anchor = None;
         }
-        let center =
-            (predicted / WINDOW_STRIDE).floor() * WINDOW_STRIDE + Vec2::splat(WINDOW_STRIDE * 0.5);
-        self.target = Some(WorldStreamTarget {
-            map_id: Arc::clone(&frame.map_id),
-            tile: ((center - self.origin.as_vec2()) * 0.5).round().as_ivec2(),
-        });
+        let center = snapped_center(predicted, previous, self.lead);
+        let tile = ((center - self.origin.as_vec2()) * 0.5).round().as_ivec2();
+        if self.target.as_ref().is_none_or(|old| old.map_id != frame.map_id || old.tile != tile) {
+            self.target = Some(WorldStreamTarget { map_id: Arc::clone(&frame.map_id), tile });
+        }
     }
 }
 
@@ -257,7 +308,7 @@ pub(super) fn update_interest(
         }
         stream.update(&frame);
     } else {
-        stream.target = None;
+        stream.reset_motion();
     }
 }
 
@@ -398,6 +449,17 @@ mod tests {
         let mut late = WorldStreamStatus::default();
         late.update(&frame);
         assert!(late.target.is_some());
+    }
+
+    #[test]
+    fn lateral_wobble_keeps_the_window_and_forward_motion_is_never_deferred() {
+        let previous = Some(Vec2::splat(24.));
+        assert_eq!(snapped_center(Vec2::new(32., 32.5), previous, Vec2::X), Vec2::new(40., 24.));
+        assert_eq!(snapped_center(Vec2::new(24., 34.), previous, Vec2::X), Vec2::new(24., 40.));
+        assert_eq!(snapped_center(Vec2::new(15., 24.), previous, Vec2::NEG_X), Vec2::new(8., 24.));
+        assert!(ahead(previous, Vec2::new(8., 24.), Vec2::X));
+        assert!(!ahead(previous, Vec2::new(8., 24.), Vec2::NEG_X));
+        assert!(!ahead(previous, Vec2::new(8., 24.), Vec2::Y));
     }
 
     #[test]

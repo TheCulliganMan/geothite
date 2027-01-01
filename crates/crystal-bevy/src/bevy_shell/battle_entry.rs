@@ -13,6 +13,8 @@ fn prepare_visible_battle_entry_with_music_reset(
     reset_music: bool,
 ) -> Result<()> {
     // Validate first. A failed entry must not erase a retained terminal scene.
+    #[cfg(feature = "voxel-view")]
+    let _trace = crystal_voxel_view::loading_trace::span("battle.entry", || serde_json::json!({}));
     let snapshot = runtime_shell.shell.snapshot()?;
     let battle = snapshot
         .battle
@@ -118,12 +120,12 @@ fn prepare_visible_battle_entry_with_music_reset(
     // Keep the exact battle-start snapshot behind those messages so
     // the renderer never falls back to an absent scene (a blank/error
     // frame) before the first text page is acknowledged.
-    runtime_shell.battle_message_scene = Some(Arc::new(snapshot.clone()));
     if battle.battle_type == "BATTLETYPE_TUTORIAL" {
         runtime_shell.visible_catch_tutorial = Some(VisibleCatchTutorial::default());
         runtime_shell.pending_ui_button_presses.clear();
         runtime_shell.pending_overworld_a_press = false;
     }
+    runtime_shell.battle_message_scene = Some(Arc::new(snapshot));
     runtime_shell.battle_entry_messages_remaining = runtime_shell.battle_messages.len();
     Ok(())
 }
@@ -2396,11 +2398,22 @@ fn commit_visible_pc_item_quantity(runtime_shell: &mut BevyRuntimeShell) -> Resu
                 .find(|item| item.item_id == pending.item_id)
                 .context("PC withdrawal item has no pocket definition")?;
             match item.pocket.as_str() {
-                "ITEM" => visible_item_pocket_free_capacity(
-                    &snapshot.bag.items,
-                    &pending.item_id,
-                    crate::core::models::ITEM_POCKET_CAPACITY,
-                ),
+                "ITEM" if crystal_core::northstar::pies::pail_item(&pending.item_id) => {
+                    let owned = snapshot.bag.items.iter()
+                        .filter(|stack| stack.item_id == pending.item_id)
+                        .map(|stack| stack.quantity).sum::<u16>();
+                    crystal_core::models::MAX_ITEM_STACK.saturating_sub(owned)
+                }
+                "ITEM" => {
+                    let pail = snapshot.bag.items.iter()
+                        .filter(|stack| crystal_core::northstar::pies::pail_item(&stack.item_id))
+                        .map(|stack| &stack.item_id).collect::<std::collections::BTreeSet<_>>();
+                    visible_item_pocket_free_capacity(
+                        &snapshot.bag.items,
+                        &pending.item_id,
+                        crate::core::models::ITEM_POCKET_CAPACITY + pail.len(),
+                    )
+                }
                 "BALL" => visible_item_pocket_free_capacity(
                     &snapshot.bag.balls,
                     &pending.item_id,

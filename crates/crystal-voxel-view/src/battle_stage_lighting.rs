@@ -239,6 +239,7 @@ pub(super) fn sync(
     mut lights:Query<(&StageLight,&mut DirectionalLight,&mut Transform,&mut Visibility,
         &mut bevy::light::CascadeShadowConfig),Without<BattleLight>>,
 ) {
+    let _trace = crate::loading_trace::span("battle.lighting", || serde_json::json!({}));
     let active = native_scene(&frame, &status, &scene);
     let base = venue_profile(&frame);
     let profile = scene.outdoor.map_or(base, |outdoor| outdoor.illuminate(base));
@@ -254,7 +255,8 @@ pub(super) fn sync(
         if view.color!=ambient {view.color=ambient;}
         if view.brightness!=brightness {view.brightness=brightness;}
     }
-    let shadows=std::env::var("CRYSTAL_BATTLE_SHADOWS").as_deref()!=Ok("off");
+    static SHADOWS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let shadows = *SHADOWS.get_or_init(|| std::env::var("CRYSTAL_BATTLE_SHADOWS").as_deref() != Ok("off"));
     for (role,mut source,mut pose,mut visible,mut config) in &mut lights {
         visible.set_if_neq(if active {Visibility::Visible}else{Visibility::Hidden});
         let cast=active && *role==StageLight::Key && shadows;

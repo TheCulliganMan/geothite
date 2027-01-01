@@ -14,6 +14,12 @@ pub fn start() -> Option<App> {
         return None;
     }
     let mut owner = App::new();
-    owner.add_plugins(LogPlugin::default());
+    let plugin = LogPlugin::default();
+    #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+    let plugin = LogPlugin {
+        custom_layer: crystal_voxel_view::frame_system_layer,
+        ..plugin
+    };
+    owner.add_plugins(plugin);
     Some(owner)
 }

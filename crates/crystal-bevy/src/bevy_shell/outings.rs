@@ -14,6 +14,7 @@ mod nursery;
 #[cfg(test)]
 pub(super) mod previews;
 mod scenery;
+pub(super) mod show;
 mod trailhead;
 
 pub(super) use city::street_shift;
@@ -210,7 +211,7 @@ pub(super) struct Session {
 }
 
 pub(super) fn active(shell: &BevyRuntimeShell) -> bool {
-    shell.outings.is_some() || northstar_frontier::active(shell)
+    shell.show.is_some() || shell.outings.is_some() || northstar_frontier::active(shell)
 }
 
 pub(super) fn text_turn(shell: &mut BevyRuntimeShell) {
@@ -368,6 +369,9 @@ impl Session {
 }
 
 pub(super) fn press(shell: &mut BevyRuntimeShell, button: GameButton) -> Result<()> {
+    if shell.show.is_some() {
+        return show::press(shell, button);
+    }
     let Some(mut s) = shell.outings.take() else {
         return northstar_frontier::press(shell, button);
     };
@@ -395,6 +399,12 @@ pub(super) fn held(shell: &mut BevyRuntimeShell, action: bool, left: bool, right
 }
 
 pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: usize) -> Result<()> {
+    if let Some(show) = shell.show.as_mut() {
+        if show.tick(ticks) {
+            mark_runtime_presentation_dirty(shell);
+        }
+        return Ok(());
+    }
     if ticks == 0 {
         return Ok(());
     }
@@ -435,6 +445,9 @@ pub(super) fn render(shell: &BevyRuntimeShell) -> Option<Vec<u8>> {
 }
 
 pub(super) fn lines(shell: &BevyRuntimeShell) -> Option<(&'static str, String)> {
+    if let Some(show) = &shell.show {
+        return Some(("best_in_show", show.view(shell.shell.session().state(), false).0.labels.join("\n")));
+    }
     if let Some(s) = &shell.outings {
         Some(("outings", s.show(shell, false).0.labels.join("\n")))
     } else {

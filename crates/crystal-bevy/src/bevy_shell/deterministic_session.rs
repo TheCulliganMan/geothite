@@ -134,6 +134,7 @@ fn apply_keyboard_input(
     keys: Res<ButtonInput<KeyCode>>,
     #[cfg(not(target_arch = "wasm32"))] handheld: Option<Res<handheld_input::HandheldInput>>,
     rtc_source: Res<NativeRtcSource>,
+    mut tick_objects: Local<field_tick::Objects>,
     mut runtime_shell: ResMut<BevyRuntimeShell>,
     mut timer: ResMut<RuntimeTickTimer>,
 ) {
@@ -276,6 +277,11 @@ fn apply_keyboard_input(
     timer.stage_activity_time(wall, field_rate);
     let elapsed_vblanks = timer.take_vblanks();
     let elapsed_input_ticks = timer.take_ticks();
+    // Keep the last segment for display-only refreshes. A modal or scripted
+    // tick that consumes input without walking must finish that segment once.
+    if elapsed_input_ticks > 0 {
+        runtime_shell.natural_movement.settle_pose();
+    }
     timer.stage_presentation_ticks(elapsed_input_ticks);
     if runtime_shell.natural_movement.enabled && elapsed_input_ticks == 0
         && ![KeyCode::ShiftLeft, KeyCode::ShiftRight, KeyCode::AltLeft,
@@ -1737,8 +1743,13 @@ fn apply_keyboard_input(
             ]
             .into_iter()
             .any(|key| keys.pressed(key)));
-    let shell_consumes_direction =
-        direction_requested && has_visible_shell_direction_action(&mut runtime_shell);
+    let shell_consumes_direction = direction_requested && {
+        #[cfg(feature = "voxel-view")]
+        let _trace = crystal_voxel_view::loading_trace::span(
+            "frame.direction_routing", || serde_json::json!({}),
+        );
+        has_visible_shell_direction_action(&mut runtime_shell)
+    };
     let visible_shell_pressed = (plain_input
         && ((keys.just_pressed(KeyCode::KeyZ) && shell_consumes_a)
             || (keys.just_pressed(KeyCode::KeyX) && shell_consumes_b)
@@ -1904,6 +1915,7 @@ fn apply_keyboard_input(
     let mut execute_contextual_field_move = false;
     let mut final_frame = None;
     let mut movement_scene_before_final_tick = None;
+    let mut shore_before_final_tick = None;
     let mut tick_error = None;
     let mut player_facing_changed = false;
     let mut remaining_catch_up_ticks = 0;
@@ -1918,6 +1930,10 @@ fn apply_keyboard_input(
             advance_visible_object_walk_timers(&mut runtime_shell, 1, false);
         }
         if plain_input && !shell_consumes_direction {
+            #[cfg(feature = "voxel-view")]
+            let _trace = crystal_voxel_view::loading_trace::span(
+                "frame.free_movement", || serde_json::json!({}),
+            );
             // Crossing a cell can clear the continuous offset inside
             // finish(). Remember the last foot before this source tick.
             let world = runtime_shell.shell.session().overworld();
@@ -1929,14 +1945,24 @@ fn apply_keyboard_input(
         }
 
         hold_at_waterfall(&runtime_shell, &mut buttons);
-        let movement_scene_before_tick = if buttons.iter().copied().any(is_direction_button)
+        let departing = buttons.iter().copied().any(is_direction_button)
             || runtime_shell
                 .shell
                 .session()
                 .overworld()
                 .forced_movement_direction()
-                .is_some()
-        {
+                .is_some();
+        let session = runtime_shell.shell.session();
+        let shore_before_tick = (departing && session.overworld().map.name.starts_with("Mn"))
+            .then(|| {
+                use crystal_core::systems::field_moves::CANOE_ACTIVE_MEMORY;
+                (session.snapshot(), session.state().script_runtime.memory.contains_key(CANOE_ACTIVE_MEMORY))
+            });
+        let movement_scene_before_tick = if departing && field_tick::needs_source_scene(session.overworld()) {
+            #[cfg(feature = "voxel-view")]
+            let _trace = crystal_voxel_view::loading_trace::span(
+                "frame.departure_scene", || serde_json::json!({}),
+            );
             match runtime_shell.shell.presentation_snapshot() {
                 Ok(snapshot) => Some(snapshot),
                 Err(error) => {
@@ -1947,52 +1973,32 @@ fn apply_keyboard_input(
         } else {
             None
         };
-        let object_tiles_before_tick = {
-            let overworld = &runtime_shell.shell.session().overworld();
-            let mut tiles = BTreeMap::new();
-            for (index, object) in overworld
-                .objects
-                .iter()
-                .enumerate()
-                .filter(|(index, object)| {
-                    overworld.object_has_loaded_struct(*index)
-                        && overworld.is_object_visible(object)
-                })
-            {
-                let Some(object_id) = object.object_identifier.as_ref() else {
-                    continue;
-                };
-                match overworld.object_runtime_tile_checked(index, object) {
-                    Ok(tile) => {
-                        tiles.insert(object_id.clone(), tile);
-                    }
-                    Err(error) => {
-                        tick_error = Some(error.into());
-                        break;
-                    }
-                }
+        {
+            #[cfg(feature = "voxel-view")]
+            let _trace = crystal_voxel_view::loading_trace::span(
+                "frame.object_capture", || serde_json::json!({}),
+            );
+            if let Err(error) = tick_objects.capture(session.overworld()) {
+                tick_error = Some(error);
+                break;
             }
-            tiles
-        };
-        if tick_error.is_some() {
-            break;
         }
-        let object_facings_before_tick = runtime_shell
-            .shell
-            .session()
-            .overworld()
-            .object_facings
-            .clone();
         let player_facing_before_tick = runtime_shell.shell.session().overworld().player.facing;
         let continuous_step = natural_step && runtime_shell.natural_movement.crossing();
+        #[cfg(feature = "voxel-view")]
+        let world_tick = crystal_voxel_view::loading_trace::span(
+            "frame.world_tick", || serde_json::json!({}),
+        );
         let tick = if rtc_changed {
             rtc_changed = false;
             runtime_shell
                 .shell
-                .tick_with_rtc_and_movement_after_vblank(buttons.clone(), rtc_sample, continuous_step)
+                .tick_with_rtc_and_movement_after_vblank(buttons.iter().copied(), rtc_sample, continuous_step)
         } else {
-            runtime_shell.shell.tick_with_movement_after_vblank(buttons.clone(), continuous_step)
+            runtime_shell.shell.tick_with_movement_after_vblank(buttons.iter().copied(), continuous_step)
         };
+        #[cfg(feature = "voxel-view")]
+        drop(world_tick);
         match tick.map(Clone::clone) {
             Ok(frame) => {
                 player_facing_changed |= runtime_shell.shell.session().overworld().player.facing
@@ -2000,26 +2006,11 @@ fn apply_keyboard_input(
                 let reached_boundary = overworld_frame_reaches_presentation_boundary(&frame);
                 if natural_step { natural_movement::finish(&mut runtime_shell, &frame); }
 
-                let object_tiles_after_tick = runtime_shell
-                    .shell
-                    .session()
-                    .overworld()
-                    .object_runtime_tiles
-                    .clone();
-                let object_step_durations_after_tick = runtime_shell
-                    .shell
-                    .session()
-                    .overworld()
-                    .object_step_durations
-                    .clone();
-                let mut newly_walking = object_tiles_before_tick
-                    .into_iter()
-                    .filter(|(object_id, from)| {
-                        object_tiles_after_tick
-                            .get(object_id)
-                            .is_some_and(|to| to != from)
-                    })
-                    .collect::<BTreeMap<_, _>>();
+                #[cfg(feature = "voxel-view")]
+                let _trace = crystal_voxel_view::loading_trace::span(
+                    "frame.object_changes", || serde_json::json!({}),
+                );
+                let mut newly_walking = tick_objects.moved(runtime_shell.shell.session().overworld());
                 if matches!(frame.movement, Some(StepOutcome::Moved { .. }))
                     && let Some((leader_id, follower_id)) = runtime_shell
                         .shell
@@ -2033,7 +2024,7 @@ fn apply_keyboard_input(
                     // TypeScript queues this command at the leader's landing
                     // edge. Keep the authoritative destination, but retain
                     // the follower at its origin until that same LCD edge.
-                    let to = object_tiles_after_tick[&follower_id];
+                    let to = runtime_shell.shell.session().overworld().object_runtime_tiles[&follower_id];
                     let direction = if to.y > from.y {
                         Direction::Down
                     } else if to.y < from.y {
@@ -2056,37 +2047,12 @@ fn apply_keyboard_input(
                         .entry(follower_id)
                         .or_insert(from);
                 }
-                let newly_walking_ids = newly_walking.keys().cloned().collect::<BTreeSet<_>>();
-                let pushed_boulder = runtime_shell
-                    .shell
-                    .session()
-                    .overworld()
-                    .objects
-                    .iter()
-                    .find_map(|object| {
-                        let object_id = object.object_identifier.as_ref()?;
-                        (newly_walking_ids.contains(object_id)
-                            && object_movement_spawns_strength_dust(&object.spritemovedata))
-                            .then(|| {
-                                let from = newly_walking.get(object_id).copied();
-                                let to = object_tiles_after_tick.get(object_id).copied();
-                                let direction = match (from, to) {
-                                    (Some(from), Some(to)) if to.y > from.y => Direction::Down,
-                                    (Some(from), Some(to)) if to.y < from.y => Direction::Up,
-                                    (Some(from), Some(to)) if to.x < from.x => Direction::Left,
-                                    (Some(_), Some(_)) => Direction::Right,
-                                    _ => frame.snapshot.facing,
-                                };
-                                (
-                                    object_id.clone(),
-                                    direction,
-                                    object_step_durations_after_tick.get(object_id).copied(),
-                                )
-                            })
-                    });
+                let world = runtime_shell.shell.session().overworld();
+                let facing_changes = tick_objects.facing_changes(world, &newly_walking);
+                let pushed_boulder = pushed_boulder_step(world, &newly_walking);
                 for (object_id, from) in newly_walking {
                     let step_ticks = visible_object_step_duration(
-                        &object_step_durations_after_tick,
+                        &runtime_shell.shell.session().overworld().object_step_durations,
                         &object_id,
                     );
                     runtime_shell
@@ -2113,16 +2079,10 @@ fn apply_keyboard_input(
                     ));
                     break;
                 }
-                let object_facings_after_tick = runtime_shell
-                    .shell
-                    .session()
-                    .overworld()
-                    .object_facings
-                    .clone();
-                for (object_id, direction) in object_facings_after_tick {
-                    if newly_walking_ids.contains(&object_id) {
+                for (object_id, direction, moved) in facing_changes {
+                    if moved {
                         advance_object_walk_phase(&mut runtime_shell, &object_id, direction);
-                    } else if object_facings_before_tick.get(&object_id) != Some(&direction) {
+                    } else {
                         runtime_shell
                             .object_walk_phases
                             .insert(object_id.clone(), 0);
@@ -2132,6 +2092,7 @@ fn apply_keyboard_input(
                     }
                 }
                 movement_scene_before_final_tick = movement_scene_before_tick;
+                shore_before_final_tick = shore_before_tick;
                 final_frame = Some(frame);
                 remaining_catch_up_ticks = elapsed_ticks.saturating_sub(tick_index + 1);
                 if reached_boundary
@@ -2217,7 +2178,10 @@ fn apply_keyboard_input(
             // invalidate their own mutations through `run_bevy_action`.
             if frame.movement.is_some()
                 || player_facing_changed
-                || direction_held
+                // Within a continuous stride, the body and camera consume
+                // the live offset directly. The field snapshot still owns
+                // turns, tile changes, autonomous actors and events below.
+                || (direction_held && !natural_step)
                 || frame.autonomous_objects_changed
                 || frame.step_events.is_some()
                 || frame.phone_call.is_some()
@@ -2276,13 +2240,13 @@ fn apply_keyboard_input(
                     // away from the landing. Later steps use only this map.
                     runtime_shell.party_crossing = None;
                 }
-                runtime_shell.player_canoe_shore_step = movement_scene_before_final_tick
+                runtime_shell.player_canoe_shore_step = shore_before_final_tick
                     .as_ref()
-                    .and_then(|before| {
+                    .and_then(|(before, afloat)| {
                         use crate::core::systems::field_moves::CANOE_ACTIVE_MEMORY;
                         canoe_shore::CanoeShoreStep::between(
-                            &before.overworld,
-                            before.script_events.memory.contains_key(CANOE_ACTIVE_MEMORY),
+                            before,
+                            *afloat,
                             &frame.snapshot,
                             runtime_shell.shell.session().state().script_runtime.memory
                                 .contains_key(CANOE_ACTIVE_MEMORY),
@@ -3686,6 +3650,34 @@ fn visible_object_step_duration(
 
 fn object_movement_spawns_strength_dust(movement: &str) -> bool {
     crate::core::world::session::object_event_uses_strength_movement(movement)
+}
+
+fn pushed_boulder_step(
+    world: &crate::core::world::session::OverworldSession,
+    walking: &BTreeMap<String, TilePosition>,
+) -> Option<(String, Direction, Option<u8>)> {
+    if walking.is_empty() {
+        return None;
+    }
+    // Preserve authored order when multiple objects start moving together.
+    world.objects.iter().find_map(|object| {
+        let id = object.object_identifier.as_ref()?;
+        let from = walking.get(id)?;
+        if !object_movement_spawns_strength_dust(&object.spritemovedata) {
+            return None;
+        }
+        let to = world.object_runtime_tiles.get(id)?;
+        let direction = if to.y > from.y {
+            Direction::Down
+        } else if to.y < from.y {
+            Direction::Up
+        } else if to.x < from.x {
+            Direction::Left
+        } else {
+            Direction::Right
+        };
+        Some((id.clone(), direction, world.object_step_durations.get(id).copied()))
+    })
 }
 
 fn visible_strength_dust_duration(object_step_duration: u8) -> u8 {
@@ -5188,6 +5180,8 @@ fn cached_runtime_snapshot(
             return Ok(Arc::clone(snapshot));
         }
     }
+    #[cfg(feature = "voxel-view")]
+    let _trace = crystal_voxel_view::loading_trace::span("frame.snapshot", || serde_json::json!({}));
     let snapshot = Arc::new(runtime_shell.shell.presentation_snapshot()?);
     runtime_shell.cached_snapshot = Some((runtime_shell.snapshot_revision, Arc::clone(&snapshot)));
     Ok(snapshot)

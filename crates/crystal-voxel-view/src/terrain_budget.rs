@@ -11,11 +11,27 @@ use super::terrain_upload::BYTES_PER_FRAME;
 
 const CPU_TIME: Duration = Duration::from_micros(450);
 const MAX_IN_FLIGHT: usize = 3;
+const MAX_BATCHES: usize = 48;
+
+#[derive(Default, serde::Serialize)]
+pub(super) struct Snapshot {
+    pub bytes: usize,
+    largest_bytes: usize,
+    batches: usize,
+    reused: usize,
+    deferred: usize,
+    in_flight: usize,
+    cpu_us: u128,
+}
 
 #[derive(Default)]
 struct Ledger {
     bytes: usize,
     cpu: Duration,
+    largest: usize,
+    batches: usize,
+    reused: usize,
+    deferred: usize,
 }
 
 #[derive(Clone, Default, Resource)]
@@ -44,15 +60,21 @@ impl Budget {
     }
 
     pub(super) fn admit(&self, size: usize) -> bool {
-        if self.in_flight.load(Ordering::Acquire) >= MAX_IN_FLIGHT {
-            return false;
-        }
+        let pending = self.in_flight.load(Ordering::Acquire);
+        // Back off before the hard gate. Keep a path for one oversized
+        // spatial draw, and bound tiny batches that cost little to insert
+        // but incur individual extraction, allocation and command overhead.
+        let limit = if pending >= 2 { BYTES_PER_FRAME / 2 } else { BYTES_PER_FRAME };
         let mut ledger = self.ledger.lock().expect("terrain budget lock");
-        if ledger.bytes != 0
-            && (ledger.bytes.saturating_add(size) > BYTES_PER_FRAME || ledger.cpu >= CPU_TIME)
+        if pending >= MAX_IN_FLIGHT || ledger.batches >= MAX_BATCHES
+            || (ledger.batches != 0
+                && (ledger.bytes.saturating_add(size) > limit || ledger.cpu >= CPU_TIME))
         {
+            ledger.deferred += 1;
             return false;
         }
+        ledger.batches += 1;
+        ledger.largest = ledger.largest.max(size);
         ledger.bytes += size;
         self.staged.store(true, Ordering::Release);
         true
@@ -60,6 +82,23 @@ impl Budget {
 
     pub(super) fn charge(&self, start: Instant) {
         self.ledger.lock().expect("terrain budget lock").cpu += start.elapsed();
+    }
+
+    pub(super) fn reused(&self) {
+        self.ledger.lock().expect("terrain budget lock").reused += 1;
+    }
+
+    pub(super) fn snapshot(&self) -> Snapshot {
+        let ledger = self.ledger.lock().expect("terrain budget lock");
+        Snapshot {
+            bytes: ledger.bytes,
+            largest_bytes: ledger.largest,
+            batches: ledger.batches,
+            reused: ledger.reused,
+            deferred: ledger.deferred,
+            in_flight: self.in_flight.load(Ordering::Acquire),
+            cpu_us: ledger.cpu.as_micros(),
+        }
     }
 }
 
@@ -89,5 +128,26 @@ fn submitted(budget: Res<Budget>, mut batch: ResMut<Batch>, queue: Res<RenderQue
         queue.on_submitted_work_done(move || {
             in_flight.fetch_sub(1, Ordering::AcqRel);
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shared_budget_limits_small_draws_and_keeps_oversized_progress() {
+        let budget = Budget::default();
+        for _ in 0..MAX_BATCHES {
+            assert!(budget.admit(2));
+        }
+        assert!(!budget.clone().admit(2));
+        let budget = Budget::default();
+        budget.in_flight.store(2, Ordering::Relaxed);
+        assert!(budget.admit(BYTES_PER_FRAME / 2));
+        assert!(!budget.admit(1));
+        let budget = Budget::default();
+        assert!(budget.admit(BYTES_PER_FRAME + 1));
+        assert!(!budget.admit(1));
     }
 }

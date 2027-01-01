@@ -1,0 +1,225 @@
+# Finding stalls in native 3D
+
+Set `GEOTHITE_FRAME_PROFILE` to a **new file** before starting a native
+voxel-view client built with the profiler. The parent directory must exist.
+The profiler is off by default. If the file exists or cannot be opened, the
+client logs a warning and continues without recording.
+
+For a prepared desktop client, run these commands in PowerShell from the
+checkout. The same environment variables work when starting the native game
+executable directly from this shell.
+
+```powershell
+$profilePath = Join-Path $env:TEMP ("geothite-{0}.jsonl" -f [guid]::NewGuid())
+$env:GEOTHITE_FRAME_PROFILE = $profilePath
+$env:GEOTHITE_STALL_MS = '25'
+$env:GEOTHITE_FRAME_HUD = '1'
+just play-3d
+Remove-Item Env:GEOTHITE_FRAME_PROFILE, Env:GEOTHITE_STALL_MS, Env:GEOTHITE_FRAME_HUD
+py -3 -B tools/compare-frame-profiles.py $profilePath --worst 5
+```
+
+Use a short capture around the hitch. Close the client normally to flush the
+last partial window. The threshold defaults to 25 ms and accepts positive
+fractional milliseconds. At 60 Hz a 25 ms interval exceeds one refresh period.
+For comparisons keep the same scene, camera, display settings and hardware.
+Separate first entry from a repeat entry with warm assets.
+
+## Live view and capture options
+
+During a recording, **Ctrl + backtick** toggles the in-game overlay. It
+shows the last 60 render intervals, average render rate, peak gap, latest
+main and render times, the most expensive measured GPU pass, terrain bytes
+staged, pending pipelines and active jobs. It updates five times a second.
+Green bars are within 16.67 ms, amber bars exceed that budget and red bars
+exceed 50 ms. The graph caps bar height at 50 ms. The numeric peak retains
+the full duration. GPU readings arrive later than CPU readings and measure
+pass time, not device utilization. F8 and F9 keep their usual developer
+overlay behavior in builds with those tools.
+
+| Environment variable | Behavior |
+| --- | --- |
+| `GEOTHITE_FRAME_HUD=1` | Show the panel on startup. Omit it to start hidden. |
+| `GEOTHITE_FRAME_GPU=0` | Disable pass timestamp collection for the frame file. By default the profiler uses the existing device capability checks. |
+| `GEOTHITE_FRAME_ALLOCATIONS=1` | Count heap requests and releases in the native game and prepared 3D preview. This adds overhead on allocator calls. |
+| `GEOTHITE_SYSTEM_MS=0.25` | In an `operation-trace` build, keep Bevy system and command spans at or above this duration. Zero includes all observed systems and can saturate the event channel. |
+
+The standard native client records named field and battle systems and
+schedule boundaries. The optional `operation-trace` build also uses Bevy's
+system names through the existing tracing subscriber. The full Chrome
+trace has its own overhead. For baseline comparisons, match these options
+and leave the panel hidden.
+
+## Compare two builds
+
+The report tool uses Python's standard library. Use two fresh captures of the
+same short action. Pass the newer capture first.
+
+```powershell
+py -3 -B tools/compare-frame-profiles.py $profilePath --baseline $baselinePath --worst 3
+py -3 -B tools/compare-frame-profiles.py $profilePath --scene battle_entry --worst 8
+```
+
+The tool groups intervals by map, presentation state and pixel dimensions.
+A positive Δp99 means a slower tail. A dash means there is no matching
+baseline group. Use `--map` for a particular map ID and `--worst 0` for
+summaries only. Check sample sizes before interpreting a small change.
+Entry durations are grouped by map and outcome and include the animation.
+Each group lists the worst frame and ranks overlapping preparation times
+by p95. The largest dependency is a starting point for investigation.
+Use an unfiltered report to compare worker dispatch delays by job type.
+A worker can start before the first entry frame, so these delays are
+summarized across the capture. A missing baseline measurement has no delta.
+The detailed report joins delayed GPU results by ID and clips operation and
+system durations to the overlapping portion of each slow interval.
+
+The working goals for ordinary play are a median below 12 ms when uncapped,
+p99 below 20 ms and no gaps over 50 ms. A 60 Hz display with synchronization
+enabled can pace the median near 16.67 ms. A transition should keep animating
+through preparation. These are performance targets. Only a capture from the
+relevant build and hardware establishes the actual result.
+
+## What the client prefetches
+
+The native client prioritizes the party lead, nearby trainer and local
+encounter slots. During battle it can warm actual bench members. One
+speculative job runs at a time and new speculation yields during terrain
+handoffs and battle entry. The decoded sheet cache holds at most 24 sheets
+or 8 MiB of pixels. The separate speculative regional model limit is 12.
+Confirmed encounters bypass that limit. Their actual pictures and models
+can start loading during the last walking step. Missing art retains the
+normal demand loader and error reporting.
+
+On native clients with at least four Bevy background workers, two dedicated
+workers handle confirmed pictures, models, camera fitting and mesh builds.
+This keeps speculative scenery out of the encounter queue. Smaller pools
+share Bevy's existing workers. A `battle.worker_wait` operation measures
+submission to first execution. Its `detail.kind` identifies the job. Tasks
+canceled before they start emit no wait sample.
+
+While walking, the native PBR renderer can prebuild neutral meshes for
+the first four candidates. The worker makes each picture available as
+soon as it decodes. The cache holds at most four meshes or 32 MiB of
+accounted vertex, index and color buffers. A matching rig takes its
+buffers once, so actors can change colors independently. Custom palettes
+and vertex-lit geometry still use the final appearance or pose.
+
+On a miss, the native PBR path prepares participant meshes alongside
+the camera fit. It publishes at most one new participant per hidden
+update across both paths. Terrain reuses identical chunks
+and their triangle coverage. The shared upload budget limits incoming
+draws and bytes, with one oversized draw allowed to guarantee progress.
+
+When a separate battle arena is needed, a native worker builds its meshes,
+lighting and tangent data during entry. Finished geometry can upload under
+a hidden root while other participants are still loading. The scene keeps
+one matching arena and drops an obsolete request when its inputs change.
+
+On compact outdoor maps, the renderer estimates how far ahead to prepare
+terrain from recent movement and completed windows. It allows one gameplay
+tile of sideways drift before switching a prediction near a grid boundary.
+Forward crossings still request the next window immediately. Doorway and
+outdoor requests each keep their own drawing identity. A map crossing can
+reuse the larger verified overlap while animated cells follow the live clock.
+While walking, the old field can supply the trailing cells and the predicted
+window can supply the leading edge. Matching crops with identical tile
+textures share the immutable source image. The moving terrain has its own
+animated texture. On compact native fields the separate source image only
+needs a GPU upload when the temporary ground view uses it.
+
+## Find the slow frames
+
+```powershell
+$rows = Get-Content -LiteralPath $profilePath | ForEach-Object { $_ | ConvertFrom-Json }
+$rows | Where-Object type -eq summary | Format-Table
+$rows | Where-Object type -eq battle_entry | Format-Table -AutoSize
+$stalls = $rows | Where-Object { $_.type -eq 'frame' -and $_.stall } |
+    Sort-Object interval_ms -Descending
+$stalls | Select-Object -First 10 id,map,scene,interval_ms,main_ms,render_ms,outside_render_ms,longest_main,longest_render |
+    Format-Table -AutoSize
+$stalls | Select-Object -First 1 | ConvertTo-Json -Depth 4
+```
+
+Each line is one JSON record. All times are in milliseconds.
+
+* **adapter** gives the GPU name, backend and stall threshold when the
+  adapter is available. Frame rows include the physical window dimensions
+  and the prepared battle target dimensions in pixels.
+* **frame** pairs the main update with the render that extracted it. `id`
+  is Bevy's main frame number. `interval_ms` measures the gap between
+  successive render cleanup markers. The first frame has no preceding gap.
+  `elapsed_ms` places the marker on the recording timeline. `main_interval_ms`
+  comes from Bevy's real clock. These measure CPU pacing, not displayed FPS.
+* **summary** reports p50, p95, p99, the maximum, its frame ID and the number
+  of intervals at or above the threshold for each 300 recorded intervals and
+  the last partial window. Compare p99 and stall count across similar windows.
+  The 60 Hz budget is independent of the hitch threshold. The summary also
+  counts missed deadlines, the longest consecutive run in the window,
+  cumulative time over budget and gaps above 50 ms.
+* **hitch** captures six preceding and six following frames around slow
+  intervals. Nearby hitches share a capture, capped at 60 rows. A partial tail
+  indicates the limit or shutdown. Use `worst_frame` to find the complete
+  phase timings. Frame IDs, elapsed times and cumulative drop counts identify
+  any missing context.
+* **battle_entry** covers the first observed preparation interval through
+  the first frame that leaves preparation. Check `outcome` for the resulting
+  scene. `duration_ms` includes the authored transition. `pending_ms` and
+  `models_pending_ms` count intervals whose frame still required scene work
+  or lineup preparation. `trainers_ms`, `terrain_ms`, `camera_ms`,
+  `meshes_ms` and `stage_ms` break out the other dependencies.
+  They can overlap each other and the animation.
+  The worst frame and stall count include the reveal itself.
+* **operation** places model preparation, camera searches and selected region
+  builds on the same timeline using `start_ms` and `duration_ms`. They can
+  run across frames or on workers. Overlap alone cannot establish a stall.
+  `detail` includes available asset, species or map identities. A
+  `battle.cold_sheet` marks a synchronous sheet miss. The nested
+  `battle.decode_sheet` also appears for prefetch jobs.
+* **system** gives a timed Bevy system or deferred command in a detailed
+  capture. Each interval uses the same origin as the frame file.
+* **passes** gives CPU and GPU pass timings for the frame ID carried through
+  the GPU readback. `gpu_support` reports whether the required timestamp
+  features are enabled. Missing samples cannot be treated as zero-duration
+  passes. The standalone `CRYSTAL_RENDER_GPU_TRACE` still supports its
+  separate 30-frame report.
+* **queue** identifies a submitted frame by `id`. `callback_ms` includes
+  outstanding GPU work, driver polling and callback scheduling. Only one
+  probe can be outstanding.
+
+## Interpret a hitch
+
+Read the slow frame and the frames immediately before it. The main and render
+threads can overlap. Each phase map contains inclusive timings and sums
+repeated spans of the same name. Avoid adding nested phases together.
+
+| Signal | Where to look |
+| --- | --- |
+| High `main_ms` | Expand `main_phases_ms` for controller, snapshot, field publication, terrain, lighting, visibility and battle work. |
+| Hitch during movement | Inside `frame.controller`, compare `frame.direction_routing` and `frame.free_movement` with `frame.world_tick`. The `frame.object_capture` and `frame.object_changes` spans cover actor bookkeeping. `frame.departure_scene` covers preserving a potential transition source. |
+| High `render_ms` | Expand `render_phases_ms` for asset preparation, queueing, pipeline work and submission. Metal reports the time spent at its in-flight submission limit. |
+| High `outside_render_ms` | This is the remaining interval outside the render envelope. Inspect `extract_to_end_ms`, `render.pipeline_extract`, main pacing and frame limiting. Cleanup, extraction, synchronization and idle time can all contribute. |
+| Long field handoff | Look for `held`, `terrain_pending` or a change in the cumulative `terrain_builds`. |
+| Late outdoor coverage | Compare `prefetch.lead_cells` and `preparation_estimate_ms` with completed `world.prepare_window` operations. These time admission through base terrain readiness, including queueing and uploads. They exclude source composition and subsequent grove warmup. `detail.kind` separates stream and destination work. |
+| Spikes on animated terrain | `frame.resolve_phases` samples source families, `frame.publish_phases` sends updated handles and `region.animate_atlas` applies sparse changes. `region.rebase_atlas` updates a shifted grid. `region.water_phases` includes the optical water pass. |
+| Cold destination | Inspect `prefetch` for requested map, stream origin and cumulative promotions. `terrain_uploads` gives CPU staging time, bytes, largest batch, reused chunks, admission deferrals and batches in flight. `mesh_buffer_bytes` covers allocator slabs only. |
+| Memory churn | `allocations` records requested bytes and operation counts across game threads between render markers. Reallocation counts both sides. The writer thread is excluded. Concurrent updates near a boundary can land on adjacent samples. These are traffic counters, not resident memory. |
+| Delayed battle reveal | Follow `battle_entry`, `battle_ready` and `battle` for the same encounter. Compare `models_pending` and `battle_pending` with the model and camera operations. An encounter ID is available only for a witnessed location. |
+| Long `battle.freeze_terrain` | `battle.retain_meshes` prepares accepted geometry that still needs mesh handles. `battle.publish_terrain` creates the frozen scene entities. Both are included in the freeze time. |
+| Queued battle work | Compare `battle.worker_wait` with `battle.prepare_models`, `battle.prepare_pictures`, `battle.establish_camera` and `battle.prepare_mesh`. Long waits with short jobs point to worker contention. These intervals can overlap rendering. |
+| Battle mesh reuse | `battle.prefetch_mesh` measures speculative CPU work. `battle.publish_prefetched` confirms reuse at entry and includes `battle.actor_upload`. A demand build appears as `battle.prepare_mesh`. |
+| Slow arena preparation | Compare `stage_ms` with dispatch delay for `stage` and the CPU operation `battle.prepare_stage`. The main-thread phase `battle.build_stage` covers publication and any synchronous fallback. |
+| Field texture churn | `frame.source_atlas` includes matching and assembly. `world.source_atlas` distinguishes `prefetched`, `lcd` and `composed` images. `world.present_source_atlas` marks temporary ground texture activation, not GPU completion. |
+
+The comparison tool lists operation counts, p95 and maximum durations.
+Use unfiltered captures to include worker jobs without a map identity.
+Filtering by scene omits the operation summary because jobs can span scenes.
+
+The cumulative `prefetch.hits` counts adopted destinations, including
+in-flight work. `prefetch.stream_promotions` counts outdoor windows switched
+into use. A preparation interrupted before readiness has no completion row.
+
+The writer uses a bounded channel. If storage falls behind, samples can be
+lost. An increase in `dropped_frames` marks missing frame rows. Queue and
+operation rows are best effort. `dropped_events` counts lost auxiliary events.
+The file grows while recording and includes GPU, map, species and encounter
+identifiers. Delete temporary captures after analysis.

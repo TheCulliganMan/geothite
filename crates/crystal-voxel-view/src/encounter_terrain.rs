@@ -4,12 +4,13 @@ use crate::{
     TerrainRevisionCache, VoxelMaterial,
     battle_layout::{BattleBody, BattleSceneLayout, CAMERA_FOV},
     battle_view::BattleViewStatus,
+    occluder_fade::RetainedMesh,
 };
 use bevy::camera::primitives::MeshAabb;
 use bevy::{
     asset::AssetId,
     asset::RenderAssetUsages,
-    camera::{primitives::Aabb, visibility::RenderLayers},
+    camera::{primitives::Aabb, visibility::{NoAutoAabb, RenderLayers}},
     prelude::*,
 };
 use crystal_render_api::{
@@ -111,21 +112,14 @@ fn backdrop_cells(
     viewport: Vec2,
     pair_depth: f32,
 ) -> u32 {
-    backdrop_cells_projected(
-        bounds,
-        layout,
-        viewport,
-        pair_depth,
-        layout.camera.to_matrix().inverse(),
-    )
+    backdrop_cells_projected(bounds, layout, pair_depth, &layout.projector(viewport))
 }
 
 fn backdrop_cells_projected(
     bounds: Bounds,
     layout: &BattleSceneLayout,
-    viewport: Vec2,
     pair_depth: f32,
-    view: Mat4,
+    project: &impl Fn(Vec3) -> Vec2,
 ) -> u32 {
     let forward = *layout.camera.forward();
     let center = (bounds.min + bounds.max) * 0.5;
@@ -155,12 +149,7 @@ fn backdrop_cells_projected(
         if (point - layout.camera.translation).dot(forward) <= 0.01 {
             return 0;
         }
-        let local = view.transform_point3(point);
-        let tangent = (CAMERA_FOV * 0.5).tan();
-        let point = Vec2::new(
-            0.5 + local.x / (-local.z * 2.0 * tangent * (viewport.x / viewport.y)),
-            0.5 - local.y / (-local.z * 2.0 * tangent),
-        );
+        let point = project(point);
         if !point.is_finite() {
             return 0;
         }
@@ -189,8 +178,8 @@ fn backdrop_cells_projected(
 /// boulder dominates the gap. Rank already admitted shots by visible solid
 /// scenery in that gap. No rock or anchor moves; the ordinary sight, contact
 /// and support proofs run unchanged before and after ranking.
-fn rod_gap_bounds(layout: &BattleSceneLayout, viewport: Vec2) -> Option<(Vec2, Vec2)> {
-    let [a,b] = layout.hit_anchors.map(|anchor| layout.project_point(anchor,viewport));
+fn rod_gap_bounds(layout: &BattleSceneLayout, project: &impl Fn(Vec3) -> Vec2) -> Option<(Vec2, Vec2)> {
+    let [a,b] = layout.hit_anchors.map(project);
     if !a.is_finite() || !b.is_finite() { return None; }
     let xlo=a.x.min(b.x); let xhi=a.x.max(b.x); let dx=xhi-xlo;
     if dx<0.08 { return None; }
@@ -199,7 +188,7 @@ fn rod_gap_bounds(layout: &BattleSceneLayout, viewport: Vec2) -> Option<(Vec2, V
     let bottom=(a.y.max(b.y)+0.12).min(band.y);
     (bottom>top).then_some((Vec2::new(xlo+dx*0.17,top),Vec2::new(xhi-dx*0.17,bottom)))
 }
-fn rod_foreground_cells(bounds: Bounds, layout: &BattleSceneLayout, viewport: Vec2,
+fn rod_foreground_cells(bounds: Bounds, layout: &BattleSceneLayout, project: &impl Fn(Vec3) -> Vec2,
     pair_depth: f32, gap: (Vec2, Vec2)) -> u32 {
     let forward=*layout.camera.forward();
     let center=(bounds.min+bounds.max)*0.5;
@@ -211,7 +200,7 @@ fn rod_foreground_cells(bounds: Bounds, layout: &BattleSceneLayout, viewport: Ve
         let point=Vec3::new(if i&1==0{bounds.min.x}else{bounds.max.x},
             if i&2==0{bounds.min.y}else{bounds.max.y},if i&4==0{bounds.min.z}else{bounds.max.z});
         if (point-layout.camera.translation).dot(forward)<=0.1 { continue; }
-        let p=layout.project_point(point,viewport);
+        let p = project(point);
         if !p.is_finite() { continue; }
         lo=lo.min(p); hi=hi.max(p); projected+=1;
     }
@@ -244,8 +233,11 @@ fn camera_trial_enabled() -> bool {
 
 fn trace(message: std::fmt::Arguments<'_>) {
     #[cfg(not(target_arch = "wasm32"))]
-    if std::env::var_os("CRYSTAL_ENCOUNTER_TRACE").is_some() {
-        eprintln!("encounter terrain: {message}");
+    {
+        static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if *ENABLED.get_or_init(|| std::env::var_os("CRYSTAL_ENCOUNTER_TRACE").is_some()) {
+            eprintln!("encounter terrain: {message}");
+        }
     }
     #[cfg(target_arch = "wasm32")]
     let _ = message;
@@ -267,12 +259,24 @@ struct Bounds {
 /// Branch bounds only reject impossible hits; leaves retain the exact sight
 /// predicate used by the original flat scan.
 #[derive(Clone, Default)]
-struct StaticBlockers {
+struct StaticBlockers(std::sync::Arc<BlockerTree>);
+
+// Camera fitting takes a scene snapshot while the field is still live. Only
+// the mutable shot and fades need private state, not the spatial indices.
+impl std::ops::Deref for StaticBlockers {
+    type Target = BlockerTree;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+#[derive(Default)]
+struct BlockerTree {
     bounds: Vec<Bounds>,
     indices: Vec<usize>,
     nodes: Vec<BlockerNode>,
 }
-impl std::ops::Deref for StaticBlockers {
+impl std::ops::Deref for BlockerTree {
     type Target = [Bounds];
     fn deref(&self) -> &Self::Target {
         &self.bounds
@@ -324,7 +328,7 @@ impl StaticBlockers {
 
     fn new(bounds: Vec<Bounds>) -> Self {
         let indices = (0..bounds.len()).collect();
-        let mut out = Self {
+        let mut out = BlockerTree {
             bounds,
             indices,
             nodes: Vec::new(),
@@ -332,9 +336,11 @@ impl StaticBlockers {
         if !out.bounds.is_empty() {
             out.build(0..out.bounds.len());
         }
-        out
+        Self(std::sync::Arc::new(out))
     }
+}
 
+impl BlockerTree {
     fn build(&mut self, range: std::ops::Range<usize>) -> usize {
         let bounds = self.indices[range.clone()]
             .iter()
@@ -358,11 +364,13 @@ impl StaticBlockers {
                 2
             };
             let boxes = &self.bounds;
-            self.indices[range.clone()].sort_unstable_by(|&a, &b| {
+            // Only the partition matters. The original index breaks ties, so
+            // selection gives the same child sets without sorting each level.
+            let middle = range.start + range.len() / 2;
+            self.indices[range.clone()].select_nth_unstable_by(middle - range.start, |&a, &b| {
                 let center = |index: usize| (boxes[index].min[axis] + boxes[index].max[axis]) * 0.5;
                 center(a).total_cmp(&center(b)).then(a.cmp(&b))
             });
-            let middle = range.start + range.len() / 2;
             let left = self.build(range.start..middle);
             let right = self.build(middle..range.end);
             self.nodes[node].children = Some([left, right]);
@@ -419,14 +427,16 @@ impl StaticBlockers {
             .find(|bounds| bounds.max.y > min_height && bounds.segment(start, end))
     }
 
-    #[cfg(test)]
+}
+
+#[cfg(test)]
+impl StaticBlockers {
     fn push(&mut self, bounds: Bounds) {
-        let mut all = std::mem::take(&mut self.bounds);
+        let mut all = self.bounds.clone();
         all.push(bounds);
         *self = Self::new(all);
     }
 
-    #[cfg(test)]
     fn clear(&mut self) {
         *self = Self::default();
     }
@@ -513,17 +523,26 @@ impl AuthenticBounds {
         let max = Vec2::new(bounds.max.x, bounds.max.z);
         min.cmpge(self.min).all() && max.cmple(self.max).all()
     }
+    fn interior(self, bounds: Bounds) -> Option<Bounds> {
+        let lo = Vec2::new(bounds.min.x, bounds.min.z).max(self.min);
+        let hi = Vec2::new(bounds.max.x, bounds.max.z).min(self.max);
+        (!hi.cmplt(lo).any()).then_some(Bounds {
+            min: Vec3::new(lo.x, bounds.min.y, lo.y),
+            max: Vec3::new(hi.x, bounds.max.y, hi.y),
+        })
+    }
+
     /// Partition coverage, never geometry. The complete GPU mesh stays intact;
     /// every potentially observable exterior piece must still fail the view
     /// or shadow proof. A crossing bound must not label its known interior as
     /// missing terrain too.
     fn partition_coverage(self, bounds: Bounds) -> (Option<Bounds>, Vec<Bounds>) {
-        let lo = Vec2::new(bounds.min.x, bounds.min.z).max(self.min);
-        let hi = Vec2::new(bounds.max.x, bounds.max.z).min(self.max);
-        if hi.cmplt(lo).any() {
+        let Some(inside) = self.interior(bounds) else {
             return (None, vec![bounds]);
-        }
-        let mut outside = Vec::with_capacity(4);
+        };
+        let lo = Vec2::new(inside.min.x, inside.min.z);
+        let hi = Vec2::new(inside.max.x, inside.max.z);
+        let mut outside = Vec::new();
         for (low, high, present) in [
             (
                 Vec2::new(bounds.min.x, bounds.min.z),
@@ -555,13 +574,7 @@ impl AuthenticBounds {
                 });
             }
         }
-        (
-            Some(Bounds {
-                min: Vec3::new(lo.x, bounds.min.y, lo.y),
-                max: Vec3::new(hi.x, bounds.max.y, hi.y),
-            }),
-            outside,
-        )
+        (Some(inside), outside)
     }
     fn point(self, p: Vec3) -> bool {
         let p = Vec2::new(p.x, p.z);
@@ -598,7 +611,7 @@ impl AuthenticBounds {
 }
 
 struct FrozenLeaf {
-    mesh: Handle<Mesh>,
+    mesh: RetainedMesh,
     material: Handle<VoxelMaterial>,
     transform: Transform,
     aabb: Aabb,
@@ -618,7 +631,7 @@ struct FrozenMaterial {
 struct FrozenObject {
     bounds: Bounds,
     backdrop: Vec<Bounds>,
-    surface: Option<(crate::occluder_fade::RetainedSurface, Transform)>,
+    surface: Option<crate::occluder_fade::RetainedSurface>,
     faded: bool,
     opacity: f32,
 }
@@ -665,23 +678,33 @@ impl ObjectSightIndex {
         self.bounds.indices[node.range.clone()]
             .iter()
             .any(|&index| {
-                let object = &objects[&self.entities[index]];
-                object.bounds.max.y > height && object.blocks(start, end)
+                // Bounds are already contiguous in the immutable index. A
+                // rejected leaf never needs a hash lookup or surface access.
+                let bounds = self.bounds.bounds[index];
+                bounds.max.y > height && bounds.segment(start, end)
+                    && objects[&self.entities[index]].surface_blocks(start, end)
             })
     }
 }
 impl FrozenObject {
     fn blocks(&self, start: Vec3, end: Vec3) -> bool {
-        self.bounds.segment(start, end)
-            && self
-                .surface
-                .as_ref()
-                .map_or(true, |(surface, pose)| surface.blocks(*pose, start, end))
+        self.bounds.segment(start, end) && self.surface_blocks(start, end)
+    }
+
+    fn surface_blocks(&self, start: Vec3, end: Vec3) -> bool {
+        self.surface.as_ref().is_none_or(|surface| surface.blocks(start, end))
     }
 }
 
+fn target_opacity(faded: bool) -> f32 {
+    if faded { RESIDUAL_OPACITY } else { 1.0 }
+}
+
 fn advance_opacity(opacity: f32, faded: bool, seconds: f32) -> f32 {
-    let target = if faded { RESIDUAL_OPACITY } else { 1.0 };
+    let target = target_opacity(faded);
+    if opacity == target {
+        return target;
+    }
     let next = target + (opacity - target) * (-12.0 * seconds.max(0.0)).exp();
     if (next - target).abs() < 0.001 {
         target
@@ -720,6 +743,9 @@ struct FrozenScene {
     object_sight: Option<ObjectSightIndex>,
     backdrop_bounds: Vec<Bounds>,
     materials: Vec<FrozenMaterial>,
+    // Valid only after every object reached its exact target for this camera.
+    // This scene exclusively owns its material copies.
+    settled_palette: Option<(f32, f32)>,
     images: Vec<Handle<Image>>,
     // Only encounter-owned copies of the two mutable flower domains.
     meshes: Vec<Handle<Mesh>>,
@@ -738,6 +764,16 @@ struct FrozenScene {
     contact_shape: [Vec4; 2],
 }
 impl FrozenScene {
+    fn update_fades(&mut self, layout: &BattleSceneLayout) {
+        self.settled_palette = None;
+        for object in self.objects.values_mut() {
+            object.faded = layout.hit_anchors.iter().any(|&point| {
+                object.blocks(layout.camera.translation, point)
+                    || object.blocks(layout.camera.translation, point + Vec3::Y * 0.5)
+            });
+        }
+    }
+
     fn fishing_support(&self) -> Option<[f32; 3]> {
         self.fishing_ground.as_ref()
             .and_then(|ground| ground.stages.iter().find(|stage| stage.anchors == self.anchors))
@@ -764,20 +800,25 @@ impl FrozenScene {
         }
     }
 
-    fn candidate_supported(&self, bodies: [Option<BattleBody>; 2], poses: [Option<Transform>; 2], anchors: [Vec3; 2]) -> bool {
+    fn candidate_supported(
+        &self,
+        bodies: [Option<BattleBody>; 2],
+        anchors: [Vec3; 2],
+        footprint: impl Fn(usize) -> Option<[Vec3; 8]>,
+    ) -> bool {
         if let Some(fishing) = &self.fishing_ground {
             if anchors == self.source_anchors {
                 return true;
             }
             return fishing.stages.iter().any(|s| s.anchors == anchors)
                 && bodies.iter().all(|body| body.is_some_and(|body| body.modeled && !body.human))
-                && bodies[1].zip(poses[1]).is_some_and(|(body, pose)| {
-                    fishing.water.contains(body, pose, anchors[1].y)
+                && footprint(1).is_some_and(|corners| {
+                    fishing.water.contains_corners(&corners, anchors[1].y)
                 });
         }
         self.walking.as_ref().is_some_and(|ground| {
-            bodies.into_iter().zip(poses).zip(anchors).all(|((body, pose), anchor)| {
-                body.zip(pose).is_none_or(|(body, pose)| ground.contains(body, pose, anchor.y))
+            anchors.into_iter().enumerate().all(|(slot, anchor)| {
+                footprint(slot).is_none_or(|corners| ground.contains_corners(&corners, anchor.y))
             })
         })
     }
@@ -903,15 +944,15 @@ impl CameraFitSearch {
             }) {
                 return None;
             }
-            let Some(candidate) =
-                BattleSceneLayout::for_map_bodies(self.bodies, anchors, self.viewport)
-            else {
+            let Some(mut candidate) = BattleSceneLayout::for_supported_map_bodies(
+                self.bodies,
+                anchors,
+                self.viewport,
+                self.layout.visible_y_range(),
+                |corners| scene.candidate_supported(self.bodies, anchors, |i| Some(corners[i])),
+            ) else {
                 return None;
             };
-            let mut candidate = candidate.reserve_ui(self.bodies, self.layout.visible_y_range());
-            if !scene.candidate_supported(self.bodies, candidate.body_poses, anchors) {
-                return None;
-            }
             state.frozen.as_mut().unwrap().anchors = anchors;
             if state.establish_camera_at(
                 &mut candidate,
@@ -996,15 +1037,26 @@ impl EncounterTerrain {
             let (clearance, shape) = body.map_or((Vec4::ZERO, Vec4::ZERO), |(body, pose)| {
                 grass_body_aperture(body, pose, camera)
             });
-            scene.clearance[index] = clearance;
-            scene.clearance_shape[index] = shape;
-            scene.grass_contact[index] = contacts[index].map_or(Vec4::ZERO, |(body, pose)| {
+            let contact = contacts[index].map_or(Vec4::ZERO, |(body, pose)| {
                 let mut contact = grass_foot_contact(body, pose);
                 contact.y = scene.anchors[index].y;
                 contact
             });
-            scene.contact_shape[index] =
+            let contact_shape =
                 contacts[index].map_or(Vec4::ZERO, |(body, pose)| battle_contact_shape(body, pose));
+            // A pose or visibility change can move the aperture independently
+            // of the camera and palette, including on the last frame of a cue.
+            if scene.clearance[index] != clearance
+                || scene.clearance_shape[index] != shape
+                || scene.grass_contact[index] != contact
+                || scene.contact_shape[index] != contact_shape
+            {
+                scene.settled_palette = None;
+                scene.clearance[index] = clearance;
+                scene.clearance_shape[index] = shape;
+                scene.grass_contact[index] = contact;
+                scene.contact_shape[index] = contact_shape;
+            }
         }
     }
     pub(super) fn generation(&self) -> Option<u64> {
@@ -1215,24 +1267,23 @@ impl EncounterTerrain {
             }) {
                 continue;
             }
-            let Some(candidate) = BattleSceneLayout::for_map_bodies(bodies, anchors, viewport)
-            else {
+            let scene = self.frozen.as_mut().unwrap();
+            let Some(mut candidate) = BattleSceneLayout::for_supported_map_bodies(
+                bodies,
+                anchors,
+                viewport,
+                layout.visible_y_range(),
+                |corners| {
+                    let valid = scene.candidate_supported(bodies, anchors, |i| Some(corners[i]));
+                    unsupported_stages += usize::from(!valid);
+                    valid
+                },
+            ) else {
                 continue;
             };
-            let mut candidate = candidate.reserve_ui(bodies, layout.visible_y_range());
-            let scene = self.frozen.as_mut().unwrap();
-            if !scene.candidate_supported(bodies, candidate.body_poses, anchors) {
-                unsupported_stages += 1;
-                continue;
-            }
             checked_stages += 1;
             scene.anchors = anchors;
             if self.establish_camera_at(&mut candidate, bodies, viewport, elevations, yaws) {
-                let scene = self.frozen.as_ref().unwrap();
-                let grass = scene
-                    .walking
-                    .as_ref()
-                    .map_or(0, |ground| ground.grass_contacts(anchors));
                 let score = self.shot_score.unwrap() - distance * 2.0 + grass as f32 * 40.0;
                 if best
                     .as_ref()
@@ -1292,7 +1343,7 @@ impl EncounterTerrain {
             for (mut candidate, facing_bonus) in std::iter::once((original, 0.0))
                 .chain(readable.into_iter().map(|layout| (layout, 4.0)))
             {
-                if !self.constrain_camera(&mut candidate, bodies, viewport) {
+                if !self.check_camera(&mut candidate, bodies, viewport, false) {
                     trace(format_args!(
                         "shot rejection: yaw={yaw} elevation={elevation} reason={:?}",
                         self.reason
@@ -1300,6 +1351,7 @@ impl EncounterTerrain {
                     continue;
                 }
                 let neutral_extents = |shot: &BattleSceneLayout| {
+                    let project = shot.projector(viewport);
                     std::array::from_fn::<_, 2, _>(|slot| {
                         let Some((mut body, pose)) = bodies[slot].zip(shot.body_poses[slot]) else {
                             return Vec2::ZERO;
@@ -1308,7 +1360,7 @@ impl EncounterTerrain {
                         let mut lo = Vec2::splat(f32::INFINITY);
                         let mut hi = Vec2::splat(f32::NEG_INFINITY);
                         for point in body.corners(pose) {
-                            let uv = shot.project_point(point, viewport);
+                            let uv = project(point);
                             lo = lo.min(uv);
                             hi = hi.max(uv);
                         }
@@ -1328,12 +1380,10 @@ impl EncounterTerrain {
                     let extents = neutral_extents(&native);
                     let gain = actor_readability_score(&extents) - actor_readability_score(&actor_extents);
                     if (needs_fit || gain >= 5.) && extents.iter().any(|bounds| bounds.y >= 0.15) {
-                        if self.constrain_camera(&mut native, bodies, viewport) {
+                        if self.check_camera(&mut native, bodies, viewport, false) {
                             actor_extents = extents;
                             candidate = native;
-                        } else if needs_fit || !self.constrain_camera(&mut candidate, bodies, viewport) {
-                            // A rejected closer view can change the retained
-                            // fades. Restore the source view before scoring.
+                        } else if needs_fit {
                             continue;
                         }
                     }
@@ -1364,19 +1414,51 @@ impl EncounterTerrain {
                     // fading/scenery state. The separate closer lens must pass
                     // every original support, opaque sight and motion guard.
                     if alternate {
-                        if !self.constrain_camera(&mut candidate, bodies, viewport) {
+                        if !self.check_camera(&mut candidate, bodies, viewport, false) {
                             continue;
                         }
                         trace(format_args!("fishing optional motion portrait admitted: neutral_extents={actor_extents:?} distance={}", candidate.distance));
                     }
-                    let scene = self.frozen.as_ref().unwrap();
+                    let rear_view = yaw.to_radians().cos().abs();
+                    let readability = actor_readability_score(&actor_extents);
+                    let distance = candidate.distance;
+                    let score = |cells: u32, foreground: usize, rod: u32| {
+                        (cells.count_ones() as f32).ln_1p() * 20.0
+                            - foreground as f32 * 1000.0
+                            - rod.count_ones() as f32 * 5.0
+                            - rear_view * 50.0
+                            - distance * 0.5
+                            - elevation * 0.5
+                            + facing_bonus
+                            + readability
+                    };
+                    // All 32 backdrop cells lit and an empty foreground give
+                    // the exact upper bound. Preserve the original tie rule
+                    // and run every support, motion and visibility check.
+                    let cannot_win = |foreground| best.as_ref().is_some_and(|(previous, _)| {
+                        score(u32::MAX, foreground, 0) <= *previous + 0.01
+                    });
+                    if cannot_win(0) {
+                        continue;
+                    }
+                    // Compute opacity only for shots that can still win. Each
+                    // score uses its own fades, including the alternate lens.
+                    let scene = self.frozen.as_mut().expect("checked camera has terrain");
+                    scene.update_fades(&candidate);
+                    let foreground = scene.objects.values().filter(|object| {
+                        object.faded
+                            && visible_bounds(object.bounds, candidate.camera, viewport, candidate.far)
+                    }).count();
+                    if foreground > 0 && cannot_win(foreground) {
+                        continue;
+                    }
                     let forward = *candidate.camera.forward();
                     let pair = (candidate.hit_anchors[0] + candidate.hit_anchors[1]) * 0.5;
                     let pair_depth = (pair - candidate.camera.translation).dot(forward);
                     // Projection is invariant across every source piece in this shot.
                     // Once all 32 cells are covered, further pieces cannot change its
                     // score. Keep the exhaustive shot/ground search and admission proof.
-                    let view = candidate.camera.to_matrix().inverse();
+                    let project = candidate.projector(viewport);
                     let mut scenery_cells = 0_u32;
                     for bounds in scene.backdrop_bounds.iter().copied().chain(
                         scene
@@ -1389,29 +1471,13 @@ impl EncounterTerrain {
                     ) {
                         if visible_bounds(bounds, candidate.camera, viewport, candidate.far) {
                             scenery_cells |= backdrop_cells_projected(
-                                bounds, &candidate, viewport, pair_depth, view,
+                                bounds, &candidate, pair_depth, &project,
                             );
                             if scenery_cells == u32::MAX {
                                 break;
                             }
                         }
                     }
-                    let scenery_score = scenery_cells.count_ones() as f32;
-                    // Never reward an architectural background at the cost of looking
-                    // through a faded building or shrinking the pair into the distance.
-                    let foreground = scene
-                        .objects
-                        .values()
-                        .filter(|object| {
-                            object.faded
-                                && visible_bounds(
-                                    object.bounds,
-                                    candidate.camera,
-                                    viewport,
-                                    candidate.far,
-                                )
-                        })
-                        .count();
                     // Both animals face along the encounter corridor. A view far
                     // behind either one hides its face and foreshortens the fight;
                     // prefer readable profiles before rewarding more distant walls.
@@ -1420,25 +1486,17 @@ impl EncounterTerrain {
                     // battles, so ordinary route/cave/trainer shot ranks stay exact.
                     let mut rod_cells=0_u32;
                     if scene.fishing_ground.is_some() {
-                        if let Some(gap)=rod_gap_bounds(&candidate,viewport) {
+                        if let Some(gap)=rod_gap_bounds(&candidate, &project) {
                             let min_y=scene.anchors[0].y.min(scene.anchors[1].y)+0.25;
                             for bounds in scene.static_blockers.iter().copied().chain(
                                 scene.objects.values().filter(|o|!o.faded).map(|o|o.bounds)) {
                                 if bounds.max.y<=min_y || bounds.max.y-bounds.min.y<0.35 { continue; }
-                                rod_cells|=rod_foreground_cells(bounds,&candidate,viewport,pair_depth,gap);
+                                rod_cells|=rod_foreground_cells(bounds,&candidate,&project,pair_depth,gap);
                                 if rod_cells==u32::MAX { break; }
                             }
                         }
                     }
-                    let rear_view = yaw.to_radians().cos().abs();
-                    let score = scenery_score.ln_1p() * 20.0
-                        - foreground as f32 * 1000.0
-                        - rod_cells.count_ones() as f32 * 5.0
-                        - rear_view * 50.0
-                        - candidate.distance * 0.5
-                        - elevation * 0.5
-                        + facing_bonus
-                        + actor_readability_score(&actor_extents);
+                    let score = score(scenery_cells, foreground, rod_cells);
                     if best
                         .as_ref()
                         .is_none_or(|(previous, _)| score > *previous + 0.01)
@@ -1483,11 +1541,12 @@ impl EncounterTerrain {
         }
         let physical = [(a.max.y - a.min.y) * pa.scale.y, (b.max.y - b.min.y) * pb.scale.y];
         let neutral_extents = |shot: &BattleSceneLayout| {
+            let project = shot.projector(viewport);
             [(a, pa), (b, pb)].map(|(mut body, pose)| {
                 body.visual_bounds = None;
                 body.source_bank_bounds = None;
                 let (lo, hi) = body.corners(pose).into_iter()
-                    .map(|point| shot.project_point(point, viewport))
+                    .map(&project)
                     .fold((Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
                         |(lo, hi), point| (lo.min(point), hi.max(point)));
                 hi - lo
@@ -1552,6 +1611,18 @@ impl EncounterTerrain {
         bodies: [Option<BattleBody>; 2],
         viewport: Vec2,
     ) -> bool {
+        self.check_camera(layout, bodies, viewport, true)
+    }
+
+    // A trial needs the same sight, support, fog and clipping proof as the
+    // final shot. Only an accepted presentation needs grass/contact uniforms.
+    fn check_camera(
+        &mut self,
+        layout: &mut BattleSceneLayout,
+        bodies: [Option<BattleBody>; 2],
+        viewport: Vec2,
+        publish: bool,
+    ) -> bool {
         self.accepted = false;
         self.fog = None;
         let source_bodies = bodies;
@@ -1562,7 +1633,11 @@ impl EncounterTerrain {
             return false;
         };
         if scene.fishing_composition_support.is_some() && scene.anchors != scene.source_anchors
-            && (scene.fishing_ground.is_none() || !scene.candidate_supported(source_bodies, layout.body_poses, scene.anchors)) {
+            && (scene.fishing_ground.is_none()
+                || !scene.candidate_supported(source_bodies, scene.anchors, |i| {
+                    Some(source_bodies[i]?.corners(layout.body_poses[i]?))
+                }))
+        {
             self.reason = Some("complete fishing target exceeds checked water support");
             return false;
         }
@@ -1648,7 +1723,7 @@ impl EncounterTerrain {
             };
             let upper =
                 layout.hit_anchors[index] + Vec3::Y * body.reference_height * body.scale.y * 0.25;
-            let mut sight_points = if fishing_support.is_some() && index == 1 {
+            let center_rays = if fishing_support.is_some() && index == 1 {
                 // The opaque terrain proof is aimed at the actual swimmer,
                 // not an arbitrary half-unit above a half-unit-tall creature.
                 // Keep the hit center, add measured upper silhouette samples,
@@ -1659,22 +1734,28 @@ impl EncounterTerrain {
                 };
                 fishing_body_sight(body, pose, layout.hit_anchors[index])
             } else {
-                vec![layout.hit_anchors[index], upper, layout.hit_anchors[index] + Vec3::Y * 0.5]
+                [layout.hit_anchors[index], upper, layout.hit_anchors[index] + Vec3::Y * 0.5]
             };
-            if let Some(pose) = layout.body_poses[index] {
-                // Center rays miss a shelf clipping a wing or tail. Check the
-                // neutral body's edges as well, above the contact floor.
-                let sight=if layout.has_retained_motion_lens(){body.corners(pose)}else{body.sight_corners(pose)};
-                sight_points.extend(
-                    sight.into_iter()
-                        .filter(|point| point.y > scene.anchors[index].y + if fishing_support.is_some() && index == 1 { 0.001 } else { 0.25 }),
-                );
-            }
+            let mut rays = [Vec3::ZERO; 11];
+            rays[..3].copy_from_slice(&center_rays);
+            let mut count = 3;
             let blocker_height = if fishing_support.is_some() && index == 1 {
                 scene.anchors[index].y + 0.001
             } else {
                 scene.anchors[index].y + 0.25
             };
+            if let Some(pose) = layout.body_poses[index] {
+                // Center rays miss a shelf clipping a wing or tail. Check the
+                // neutral body's edges as well, above the contact floor.
+                let sight=if layout.has_retained_motion_lens(){body.corners(pose)}else{body.sight_corners(pose)};
+                for point in sight {
+                    if point.y > blocker_height {
+                        rays[count] = point;
+                        count += 1;
+                    }
+                }
+            }
+            let sight_points = &rays[..count];
             if sight_points.iter().any(|&point| {
                 scene.objects_block(
                     layout.camera.translation,
@@ -1705,15 +1786,16 @@ impl EncounterTerrain {
         let mut radial_distance: f32 = 0.0;
         for (index, (body, pose)) in bodies.into_iter().zip(layout.body_poses).enumerate() {
             if let (Some(body), Some(pose)) = (body, pose) {
+                let corners = body.corners(pose);
                 if scene
                     .walking
                     .as_ref()
-                    .is_some_and(|ground| !ground.contains(body, pose, scene.anchors[index].y))
+                    .is_some_and(|ground| !ground.contains_corners(&corners, scene.anchors[index].y))
                 {
                     self.reason = Some("complete animated battler exceeds checked source ground");
                     return false;
                 }
-                for point in body.corners(pose) {
+                for point in corners {
                     if !scene.authentic.point(point) {
                         self.reason = Some("battler exceeds authentic terrain bounds");
                         return false;
@@ -1757,14 +1839,11 @@ impl EncounterTerrain {
             "fit camera={:?} authentic={:?} viewport={viewport:?} body_depth={deepest} far={far}",
             layout.camera, scene.authentic
         ));
-        // Each instance or authored group owns one opacity. An AABB test is
-        // conservative for outdoor trees; it never removes a surface fragment.
-        for object in scene.objects.values_mut() {
-            object.faded = layout.hit_anchors.iter().any(|&point| {
-                object.blocks(layout.camera.translation, point)
-                    || object.blocks(layout.camera.translation, point + Vec3::Y * 0.5)
-            });
+        layout.far = far;
+        if !publish {
+            return true;
         }
+        scene.update_fades(layout);
         for index in 0..2 {
             let aperture = match (bodies[index], layout.body_poses[index]) {
                 (Some(body), Some(pose)) => grass_body_aperture(body, pose, layout.camera),
@@ -1782,7 +1861,6 @@ impl EncounterTerrain {
             };
         }
         scene.bodies = bodies;
-        layout.far = far;
         self.fog = Some(((radial_distance + 8.0).min(far - 0.5), far - 0.1));
         self.reason = None;
         self.accepted = true;
@@ -2158,30 +2236,23 @@ fn collect_leaves(
         let aabb = world
             .get::<Aabb>(entity)
             .copied()
-            .or_else(|| world.get_resource::<Assets<Mesh>>()?.get(&mesh)?.get_aabb());
+            .or_else(|| world.get_resource::<Assets<Mesh>>()?.get(mesh.handle()?)?.get_aabb());
         let Some(aabb) = aabb else {
             return Err("terrain leaf bounds have not been published");
         };
         let bounds = Bounds::from_aabb(aabb, pose).ok_or("terrain leaf has nonfinite bounds")?;
+        let coverage = world.get::<crate::terrain_batches::TerrainBatchCoverage>(entity)
+            .filter(|coverage| mesh.handle().is_some_and(|handle| coverage.mesh == handle.id()));
         out.push(FrozenLeaf {
-            mesh: mesh.clone(),
+            mesh,
             material: material.0.clone(),
             transform: pose,
             aabb,
             bounds,
             object,
-            coverage: world
-                .get::<crate::terrain_batches::TerrainBatchCoverage>(entity)
-                .filter(|coverage| coverage.mesh == mesh.id())
-                .map(|coverage| coverage.bounds.clone()),
-            grass_coverage: world
-                .get::<crate::terrain_batches::TerrainBatchCoverage>(entity)
-                .filter(|coverage| coverage.mesh == mesh.id())
-                .map(|coverage| coverage.grass_bounds.clone()),
-            sight_coverage: world
-                .get::<crate::terrain_batches::TerrainBatchCoverage>(entity)
-                .filter(|coverage| coverage.mesh == mesh.id())
-                .map(|coverage| coverage.sight_bounds.clone()),
+            coverage: coverage.map(|coverage| coverage.bounds.clone()),
+            grass_coverage: coverage.map(|coverage| coverage.grass_bounds.clone()),
+            sight_coverage: coverage.map(|coverage| coverage.sight_bounds.clone()),
         });
     }
     if let Some(children) = world.get::<Children>(entity) {
@@ -2192,6 +2263,23 @@ fn collect_leaves(
                 .ok_or("terrain child lacks a local transform")?;
             collect_leaves(world, child, pose.mul_transform(local), object, out)?;
         }
+    }
+    // These are the exact children the first field fade would draw. Test
+    // their bounds here without spawning a second hidden field hierarchy.
+    for (mesh, local, aabb, material) in crate::occluder_fade::sorted_meshes(world, entity) {
+        let transform = pose.mul_transform(local);
+        let bounds = Bounds::from_aabb(aabb, transform).ok_or("terrain leaf has nonfinite bounds")?;
+        out.push(FrozenLeaf {
+            mesh,
+            material: material.clone(),
+            transform,
+            aabb,
+            bounds,
+            object,
+            coverage: None,
+            grass_coverage: None,
+            sight_coverage: None,
+        });
     }
     Ok(())
 }
@@ -2226,16 +2314,28 @@ pub(super) fn prepare(world: &mut World) {
     let location = world
         .get_resource::<BattleLocationFrame>()
         .filter(|_| !separate_arena)
-        .and_then(|f| f.location.clone());
-    let generation = location.as_ref().map(|l| l.generation);
+        .and_then(|f| f.location.as_ref());
+    let generation = location.map(|l| l.generation);
     if world
         .get_resource::<EncounterTerrain>()
         .is_some_and(|state| {
-            state.generation == generation && (state.frozen.is_some() || generation.is_none())
+            state.generation == generation
+                && (state.frozen.is_some() || generation.is_none()
+                    || state.attempted_roots.is_some_and(|[instances, textured, solid]| {
+                        // A permanent rejection already established the fallback.
+                        // Retryable failures clear attempted_roots below.
+                        world.get_resource::<TerrainRevisionCache>().is_some_and(|cache| {
+                            cache.instances_root == Some(instances)
+                                && cache.textured_entity == Some(textured)
+                                && cache.solid_entity == Some(solid)
+                        })
+                    }))
         })
     {
         return;
     }
+    let location = location.cloned();
+    let _trace = crate::loading_trace::span("battle.terrain", || serde_json::json!({}));
     let mut state = world
         .remove_resource::<EncounterTerrain>()
         .unwrap_or_default();
@@ -2271,7 +2371,7 @@ pub(super) fn prepare(world: &mut World) {
                 .get_resource::<TerrainRevisionCache>()
                 .ok_or("voxel terrain cache is unavailable")
                 .and_then(|cache| {
-                    let (_, pose, authentic) = resolve_context_with_images(
+                    let context = resolve_context_with_images(
                         &location,
                         cache,
                         world.get_resource::<Assets<Image>>(),
@@ -2286,18 +2386,19 @@ pub(super) fn prepare(world: &mut World) {
                                 .ok_or("textured terrain is not ready")?,
                             cache.solid_entity.ok_or("solid terrain is not ready")?,
                         ],
-                        pose,
-                        authentic,
+                        context,
                     ))
                 });
             match ready {
-                Ok((roots, pose, authentic)) if state.attempted_roots != Some(roots) => {
+                Ok((roots, context)) if state.attempted_roots != Some(roots) => {
+                    let (_, pose, authentic) = context;
                     if warm_streamed_groves(world, pose, authentic) {
                         state.reason = Some("actual battle groves are warming");
                     } else {
-                        crate::occluder_fade::prepare_retention_meshes(world, roots[0]);
                         state.attempted_roots = Some(roots);
-                        match freeze(world, &location) {
+                        // Warming only populates instances. The checked source
+                        // grid, anchors and atlas are unchanged in this system.
+                        match freeze_checked(world, &location, context) {
                             Ok(frozen) => {
                                 state.route_trainer_portrait = crate::minnesota::route(&location.source.map_id)
                                     && matches!(location.target, crystal_render_api::VisualBattleTarget::Trainer { .. });
@@ -2536,11 +2637,11 @@ struct FishingGround {
 /// mandatory, so a rock hiding the center cannot be declared visible merely
 /// because the top of its head is clear. Animated/source-bank edges are added
 /// separately by the ordinary terrain proof.
-fn fishing_body_sight(mut body: BattleBody, pose: Transform, hit: Vec3) -> Vec<Vec3> {
+fn fishing_body_sight(mut body: BattleBody, pose: Transform, hit: Vec3) -> [Vec3; 3] {
     body.visual_bounds = None;
     let top = body.corners(pose).into_iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max);
     let upper = (hit.y + body.reference_height * body.scale.y * 0.25).min(top);
-    vec![hit, Vec3::new(hit.x, upper, hit.z), Vec3::new(hit.x, top, hit.z)]
+    [hit, Vec3::new(hit.x, upper, hit.z), Vec3::new(hit.x, top, hit.z)]
 }
 
 /// A swimmer centered on a corner-water subtile can extend into the adjacent
@@ -2654,7 +2755,19 @@ fn fishing_ground(
     Some(FishingGround { water: WalkingGround::from_fishing_cells(origin,cells), stages })
 }
 
+#[cfg(test)]
 fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenScene, &'static str> {
+    let cache = world.get_resource::<TerrainRevisionCache>()
+        .ok_or("voxel terrain cache is unavailable")?;
+    let context = resolve_context_with_images(location, cache, world.get_resource::<Assets<Image>>())?;
+    freeze_checked(world, location, context)
+}
+
+fn freeze_checked(
+    world: &mut World,
+    location: &VisualBattleLocation,
+    (anchors, root_pose, authentic): ([Vec3; 2], Transform, AuthenticBounds),
+) -> Result<FrozenScene, &'static str> {
     let _trace = crate::loading_trace::span("battle.freeze_terrain", || {
         serde_json::json!({
             "map": location.source.map_id.as_ref(),
@@ -2664,8 +2777,6 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
     let cache = world
         .get_resource::<TerrainRevisionCache>()
         .ok_or("voxel terrain cache is unavailable")?;
-    let (anchors, root_pose, authentic) =
-        resolve_context_with_images(location, cache, world.get_resource::<Assets<Image>>())?;
     let walking = WalkingGround::from_context(location, cache, root_pose)?;
     let fishing_composition_support=if matches!(location.target,crystal_render_api::VisualBattleTarget::FishingWater{..}) {
         let support=fishing_composition_support(cache,root_pose,anchors)?;
@@ -2677,7 +2788,6 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
         trace(format_args!("fishing checked same-tile water stages: {:?}", ground.stages.iter().map(|s| s.anchors[1]).collect::<Vec<_>>()));
     }
     let mut leaves = Vec::new();
-    let mut object_surfaces = HashMap::new();
     let mut omitted = Vec::new();
     if let Some(stream) = &cache.groves {
         for (min, max) in stream.missing_bounds() {
@@ -2696,9 +2806,6 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
                 .get::<Transform>(child)
                 .copied()
                 .ok_or("terrain instance lacks a transform")?;
-            if let Some(surface) = crate::occluder_fade::retained_surface(world, child) {
-                object_surfaces.insert(child, (surface, root_pose.mul_transform(local)));
-            }
             collect_leaves(
                 world,
                 child,
@@ -2764,7 +2871,7 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
         let grass_coverage = crate::terrain_batches::triangle_grass_coverage(&copy);
         mutable_mesh_copies.insert(mesh.id(), copy);
         leaves.push(FrozenLeaf {
-            mesh: mesh.clone(),
+            mesh: RetainedMesh::Ready(mesh.clone()),
             material,
             transform: root_pose,
             aabb,
@@ -2775,7 +2882,7 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
             grass_coverage,
         });
     }
-    let mut kept = Vec::new();
+    let mut kept = Vec::with_capacity(leaves.len());
     for mut leaf in leaves {
         if authentic.contains(leaf.bounds) {
             kept.push(leaf);
@@ -2802,7 +2909,7 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
                 if let Some(bounds) = inside {
                     trace(format_args!(
                         "retained original border batch mesh={:?} coverage={} bounds={bounds:?}",
-                        leaf.mesh.id(),
+                        leaf.mesh.handle().map(Handle::id),
                         coverage.len()
                     ));
                     leaf.bounds = bounds;
@@ -2812,7 +2919,7 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
             }
             trace(format_args!(
                 "omitted border mesh={:?} object={:?} bounds={:?}",
-                leaf.mesh.id(),
+                leaf.mesh.handle().map(Handle::id),
                 leaf.object,
                 leaf.bounds
             ));
@@ -2824,6 +2931,7 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
     }
     let mut objects = HashMap::<Entity, FrozenObject>::new();
     let mut static_blockers = Vec::new();
+    let mut backdrop_bounds = Vec::new();
     let mut grass_lens_blockers = Vec::new();
     let mut ground = anchors[0].y.min(anchors[1].y);
     for leaf in &kept {
@@ -2836,7 +2944,7 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
         {
             let bounds = Bounds::from_aabb(aabb, leaf.transform)
                 .ok_or("grass camera coverage has nonfinite bounds")?;
-            if let Some(bounds) = authentic.partition_coverage(bounds).0 {
+            if let Some(bounds) = authentic.interior(bounds) {
                 let pad = Vec3::splat(0.15);
                 grass_lens_blockers.push(Bounds {
                     min: bounds.min - pad,
@@ -2849,12 +2957,18 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
                 for aabb in coverage.iter().copied() {
                     let bounds = Bounds::from_aabb(aabb, leaf.transform)
                         .ok_or("terrain sight coverage has nonfinite bounds")?;
-                    if let Some(bounds) = authentic.partition_coverage(bounds).0 {
+                    if let Some(bounds) = authentic.interior(bounds) {
                         static_blockers.push(bounds);
+                        if bounds.max.y - bounds.min.y > 0.8 {
+                            backdrop_bounds.push(bounds);
+                        }
                     }
                 }
             } else {
                 static_blockers.push(leaf.bounds);
+                if leaf.bounds.max.y - leaf.bounds.min.y > 0.8 {
+                    backdrop_bounds.push(leaf.bounds);
+                }
             }
         }
         if let Some(id) = leaf.object {
@@ -2864,10 +2978,10 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
                     o.bounds = o.bounds.union(leaf.bounds);
                     o.backdrop.push(leaf.bounds);
                 })
-                .or_insert(FrozenObject {
+                .or_insert_with(|| FrozenObject {
                     bounds: leaf.bounds,
                     backdrop: vec![leaf.bounds],
-                    surface: object_surfaces.get(&id).cloned(),
+                    surface: crate::occluder_fade::retained_surface(world, id, root_pose),
                     faded: false,
                     opacity: 1.0,
                 });
@@ -2885,9 +2999,9 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
     let mut image_copies = HashMap::<AssetId<Image>, Image>::new();
     for leaf in &kept {
         let key = (leaf.material.id(), leaf.object);
-        if material_copies.contains_key(&key) {
+        let std::collections::hash_map::Entry::Vacant(slot) = material_copies.entry(key) else {
             continue;
-        }
+        };
         let mut material = source_materials
             .get(&leaf.material)
             .ok_or("retained terrain material is unavailable")?
@@ -2908,16 +3022,15 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
             );
             material.extension.water_enabled.x = mode;
         }
-        if let Some(texture) = &material.base.base_color_texture {
-            if !image_copies.contains_key(&texture.id()) {
-                image_copies.insert(
-                    texture.id(),
-                    source_images
-                        .get(texture)
-                        .ok_or("retained terrain image is unavailable")?
-                        .clone(),
-                );
-            }
+        if let Some(texture) = &material.base.base_color_texture
+            && let std::collections::hash_map::Entry::Vacant(image) = image_copies.entry(texture.id())
+        {
+            image.insert(
+                source_images
+                    .get(texture)
+                    .ok_or("retained terrain image is unavailable")?
+                    .clone(),
+            );
         }
         let cutoff = match material.base.alpha_mode {
             AlphaMode::Mask(v) => Some(v),
@@ -2946,7 +3059,7 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
         if !matches!(material.base.alpha_mode, AlphaMode::Mask(_)) {
             material.base.alpha_mode = AlphaMode::Opaque;
         }
-        material_copies.insert(key, material);
+        slot.insert(material);
     }
     // The encounter owns this atlas copy. A narrowly proven floor grade makes
     // the bright repeating gym floor recede without repainting source art,
@@ -2963,11 +3076,24 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
             }
         }
     }
+    // Only accepted leaves get GPU handles. Border exclusions above still
+    // participate in the same camera and shadow proof. The world is exclusive
+    // until publication, so sorted indices cannot change in between.
+    if kept.iter().any(|leaf| leaf.mesh.handle().is_none()) {
+        let _trace = crate::loading_trace::span("battle.retain_meshes", || {
+            serde_json::json!({"leaves": kept.len()})
+        });
+        world.resource_scope(|world, mut meshes: Mut<Assets<Mesh>>| {
+            for leaf in &mut kept {
+                leaf.mesh.prepare(world, &mut meshes);
+            }
+        });
+    }
     let image_handles: HashMap<_, _> = image_copies
         .into_iter()
         .map(|(id, image)| (id, world.resource_mut::<Assets<Image>>().add(image)))
         .collect();
-    let mut frozen_materials = Vec::new();
+    let mut frozen_materials = Vec::with_capacity(material_copies.len());
     let material_handles: HashMap<_, _> = material_copies
         .into_iter()
         .map(|(key, mut material)| {
@@ -3001,45 +3127,23 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
             EncounterTerrainRoot,
         ))
         .id();
-    // Static draws may contain an entire room, including its floor, walls and
-    // small fixtures. Rank the original spatial coverage rather than that
-    // draw's enclosing box, so existing cans, pillars and rock formations can
-    // contribute to the shot. Geometry and collision evidence stay unchanged.
-    let mut backdrop_bounds = Vec::new();
-    for leaf in kept.iter().filter(|leaf| leaf.object.is_none()) {
-        if let Some(coverage) = &leaf.sight_coverage {
-            for aabb in coverage.iter().copied() {
-                let bounds = Bounds::from_aabb(aabb, leaf.transform)
-                    .ok_or("backdrop source coverage has invalid bounds")?;
-                if let Some(bounds) = authentic.partition_coverage(bounds).0
-                    && bounds.max.y - bounds.min.y > 0.8
-                {
-                    backdrop_bounds.push(bounds);
-                }
-            }
-        } else if leaf.bounds.max.y - leaf.bounds.min.y > 0.8 {
-            backdrop_bounds.push(leaf.bounds);
-        }
-    }
-    for leaf in kept {
-        let child = world
-            .spawn((
-                (
-                    Mesh3d(
-                        mutable_mesh_handles
-                            .get(&leaf.mesh.id())
-                            .cloned()
-                            .unwrap_or(leaf.mesh),
-                    ),
-                    MeshMaterial3d(material_handles[&(leaf.material.id(), leaf.object)].clone()),
-                    leaf.transform,
-                ),
-                leaf.aabb,
-                RenderLayers::layer(BATTLE_LAYER),
-            ))
-            .id();
-        world.entity_mut(root).add_child(child);
-    }
+    let _publish = crate::loading_trace::span("battle.publish_terrain", || {
+        serde_json::json!({"leaves": kept.len()})
+    });
+    let children = world.spawn_batch(kept.into_iter().map(|leaf| {
+        let RetainedMesh::Ready(mesh) = leaf.mesh else {
+            unreachable!("accepted encounter leaves have been prepared")
+        };
+        (
+            Mesh3d(mutable_mesh_handles.get(&mesh.id()).cloned().unwrap_or(mesh)),
+            MeshMaterial3d(material_handles[&(leaf.material.id(), leaf.object)].clone()),
+            leaf.transform,
+            leaf.aabb,
+            NoAutoAabb,
+            RenderLayers::layer(BATTLE_LAYER),
+        )
+    })).collect::<Vec<_>>();
+    world.entity_mut(root).add_children(&children);
     trace(format_args!(
         "grass camera coverage: {} bounds, maximum world height {}",
         grass_lens_blockers.len(),
@@ -3059,6 +3163,7 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
         objects,
         backdrop_bounds,
         materials: frozen_materials,
+        settled_palette: None,
         images: image_handles.into_values().collect(),
         meshes: mutable_mesh_handles.into_values().collect(),
         ground,
@@ -3084,12 +3189,20 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
     })
 }
 
-/// Schedule after the battle view has made its final source/model visibility
-/// decision. Source fallback hides this hierarchy without retiring its assets.
+#[derive(PartialEq)]
+pub(super) struct AppliedMask {
+    root: Entity,
+    image: Option<AssetId<Image>>,
+    active: bool,
+    revision: u32,
+}
+
+/// Each new frozen root owns new materials, even when the mask is unchanged.
 pub(super) fn sync_grass_mask_materials(
     state: Res<EncounterTerrain>,
     mask: Res<crate::battle_view::BattleGrassMask>,
     materials: Option<ResMut<Assets<VoxelMaterial>>>,
+    mut applied: Local<Option<AppliedMask>>,
 ) {
     let Some(scene) = &state.frozen else {
         return;
@@ -3097,16 +3210,16 @@ pub(super) fn sync_grass_mask_materials(
     let Some(mut materials) = materials else {
         return;
     };
-    let info = Vec4::new(
-        if mask.active && state.accepted {
-            1.0
-        } else {
-            0.0
-        },
-        mask.revision as f32,
-        0.0,
-        0.0,
-    );
+    let next = AppliedMask {
+        root: scene.root,
+        image: mask.image.as_ref().map(Handle::id),
+        active: mask.active && state.accepted,
+        revision: mask.revision,
+    };
+    if applied.as_ref() == Some(&next) {
+        return;
+    }
+    let info = Vec4::new(if next.active { 1.0 } else { 0.0 }, next.revision as f32, 0.0, 0.0);
     for retained in &scene.materials {
         if materials.get(&retained.handle).is_some_and(|material| {
             material.extension.battle_grass_mask_info != info
@@ -3118,8 +3231,10 @@ pub(super) fn sync_grass_mask_materials(
             }
         }
     }
+    *applied = Some(next);
 }
 
+/// Source fallback hides this hierarchy without retiring its assets.
 pub(super) fn sync(
     mut state: ResMut<EncounterTerrain>,
     status: Res<BattleViewStatus>,
@@ -3129,8 +3244,9 @@ pub(super) fn sync(
     mut roots: Query<&mut Visibility, With<EncounterTerrainRoot>>,
     materials: Option<ResMut<Assets<VoxelMaterial>>>,
 ) {
+    let _trace = crate::loading_trace::span("battle.terrain_sync", || serde_json::json!({}));
     let shown = (status.active || status.prepared) && state.accepted;
-    let Some(scene) = &mut state.frozen else {
+    let Some(scene) = &state.frozen else {
         return;
     };
     if let Ok(mut visibility) = roots.get_mut(scene.root) {
@@ -3148,9 +3264,17 @@ pub(super) fn sync(
     };
     let (dark, white) =
         crate::battle_view::source_environment_palette(frame.source.as_ref(), *mode);
+    if scene.settled_palette == Some((dark, white)) {
+        return;
+    }
+    let Some(scene) = &mut state.frozen else {
+        return;
+    };
     let seconds = time.as_ref().map_or(0.0, |time| time.delta_secs());
+    let mut settled = true;
     for object in scene.objects.values_mut() {
         object.opacity = advance_opacity(object.opacity, object.faded, seconds);
+        settled &= object.opacity == target_opacity(object.faded);
     }
     for retained in &scene.materials {
         let opacity = retained
@@ -3182,6 +3306,7 @@ pub(super) fn sync(
             }
         }
     }
+    scene.settled_palette = settled.then_some((dark, white));
 }
 
 #[cfg(test)]
@@ -3457,15 +3582,16 @@ mod tests {
         layout.camera=Transform::from_xyz(0.,2.,8.).looking_at(Vec3::new(0.,1.,0.),Vec3::Y);
         layout.hit_anchors=[Vec3::new(-2.,1.,0.),Vec3::new(2.,1.,0.)];
         let viewport=Vec2::new(1280.,800.);
-        let gap=rod_gap_bounds(&layout,viewport).expect("separate actual bodies");
+        let project = layout.projector(viewport);
+        let gap=rod_gap_bounds(&layout,&project).expect("separate actual bodies");
         let depth=(Vec3::new(0.,1.,0.)-layout.camera.translation).dot(*layout.camera.forward());
         let boulder=Bounds{min:Vec3::new(-0.8,0.1,1.8),max:Vec3::new(0.8,2.1,2.6)};
-        let near=rod_foreground_cells(boulder,&layout,viewport,depth,gap);
+        let near=rod_foreground_cells(boulder,&layout,&project,depth,gap);
         assert!(near.count_ones()>=6,"central near boulder consumes fight space {near:#x}");
         let far=Bounds{min:boulder.min-Vec3::Z*7.,max:boulder.max-Vec3::Z*7.};
-        assert_eq!(rod_foreground_cells(far,&layout,viewport,depth,gap),0);
+        assert_eq!(rod_foreground_cells(far,&layout,&project,depth,gap),0);
         let off=Bounds{min:boulder.min+Vec3::X*30.,max:boulder.max+Vec3::X*30.};
-        assert_eq!(rod_foreground_cells(off,&layout,viewport,depth,gap),0);
+        assert_eq!(rod_foreground_cells(off,&layout,&project,depth,gap),0);
         assert_eq!((near|near).count_ones(),near.count_ones(),"overlapping geometry counts once");
     }
 
@@ -3695,8 +3821,16 @@ mod tests {
         );
         assert!((scene.contact_shape[0].z - 0.24).abs() < 0.00001);
         assert!((scene.contact_shape[0].w - 0.12).abs() < 0.00001);
+        state.frozen.as_mut().unwrap().settled_palette = Some((0., 0.));
+        state.set_visible_apertures(
+            camera,
+            [Some((visible, pose)), None],
+            [Some((neutral, pose)), None],
+        );
+        assert_eq!(state.frozen.as_ref().unwrap().settled_palette, Some((0., 0.)));
         state.set_visible_apertures(camera, [None; 2], [None; 2]);
         let scene = state.frozen.as_ref().unwrap();
+        assert_eq!(scene.settled_palette, None);
         assert_eq!(scene.grass_contact, [Vec4::ZERO; 2]);
         assert_eq!(scene.contact_shape, [Vec4::ZERO; 2]);
     }
@@ -5023,6 +5157,7 @@ mod tests {
         };
         let mut state = EncounterTerrain {
             frozen: Some(FrozenScene {
+                settled_palette: None,
                 root: Entity::from_raw_u32(1).unwrap(),
                 anchors,
                 authentic,
@@ -5208,6 +5343,7 @@ mod tests {
         let original = layout.clone();
         let mut state = EncounterTerrain {
             frozen: Some(FrozenScene {
+                settled_palette: None,
                 root: Entity::from_raw_u32(1).unwrap(),
                 anchors,
                 authentic: AuthenticBounds {
@@ -5725,6 +5861,7 @@ mod tests {
         let primary = BattleSceneLayout::for_anchored_bodies(bodies, anchors, viewport).unwrap();
         let mut state = EncounterTerrain {
             frozen: Some(FrozenScene {
+                settled_palette: None,
                 root: Entity::from_raw_u32(1).unwrap(),
                 anchors,
                 authentic: AuthenticBounds {
@@ -6102,6 +6239,7 @@ mod tests {
         let viewport=Vec2::new(1024.,576.);
         let original=BattleSceneLayout::for_map_bodies(bodies,anchors,viewport).unwrap().reserve_ui(bodies,Vec2::new(0.23,0.75));
         let mut state=EncounterTerrain {frozen:Some(FrozenScene{
+            settled_palette: None,
             root:Entity::from_raw_u32(1).unwrap(),anchors,authentic:AuthenticBounds{min:Vec2::new(-46.,-68.),max:Vec2::new(210.,124.)},
             omitted:StaticBlockers::default(),static_blockers:StaticBlockers::default(),grass_lens_blockers:StaticBlockers::default(),objects:HashMap::new(),object_sight:None,backdrop_bounds:Vec::new(),materials:Vec::new(),images:Vec::new(),meshes:Vec::new(),ground:0.,walking:None,water:false,fishing_composition_support:None,fishing_ground:None,bodies:[None,None],clearance:[Vec4::ZERO;2],clearance_shape:[Vec4::ZERO;2],grass_contact:[Vec4::ZERO;2],contact_shape:[Vec4::ZERO;2],derived_stage:false,source_anchors:anchors,
         }),..Default::default()};

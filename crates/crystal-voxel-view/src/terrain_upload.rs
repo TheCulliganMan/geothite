@@ -7,7 +7,7 @@ use bevy::render::mesh::RenderMesh;
 use bevy::render::mesh::allocator::{MeshAllocator, MeshAllocatorSettings};
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::{Render, RenderApp, RenderSystems};
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -31,6 +31,33 @@ impl Receipt {
     }
 }
 
+/// Route new meshes directly into the current scene's queue. An asset
+/// already shared with a live scene never passes through this writer.
+pub(super) struct SceneMeshes<'a> {
+    pub(super) assets: &'a mut Assets<Mesh>,
+    pub(super) pending: Option<&'a mut Pending>,
+}
+
+impl SceneMeshes<'_> {
+    pub(super) fn add(&mut self, mesh: Mesh) -> Handle<Mesh> {
+        match &mut self.pending {
+            Some(queue) => queue.enqueue(self.assets, mesh),
+            None => self.assets.add(mesh),
+        }
+    }
+
+    pub(super) fn animated(
+        &mut self,
+        handle: &mut Option<Handle<Mesh>>,
+        mesh: Mesh,
+    ) -> Handle<Mesh> {
+        if handle.is_some() {
+            return super::update_mesh_asset(self.assets, handle, mesh);
+        }
+        handle.get_or_insert_with(|| self.add(mesh)).clone()
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Pending {
     require_gpu: bool,
@@ -39,6 +66,9 @@ pub(super) struct Pending {
     budget: Option<crate::terrain_budget::Budget>,
     keys: std::collections::HashMap<AssetId<Mesh>, crate::terrain_chunks::Key>,
     reused: Vec<AssetId<Mesh>>,
+    // Batch the deallocation of duplicate CPU buffers into one background job.
+    #[cfg(not(target_arch = "wasm32"))]
+    discarded: Vec<Mesh>,
     meshes: VecDeque<(Handle<Mesh>, Mesh)>,
     receipt: Option<Receipt>,
 }
@@ -66,6 +96,13 @@ impl Pending {
         key: crate::terrain_chunks::Key,
     ) -> Handle<Mesh> {
         if let Some(handle) = self.pool.find(&key) {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                if let Some(budget) = &self.budget {
+                    budget.reused();
+                }
+                self.discarded.push(mesh);
+            }
             self.reused.push(handle.id());
             return handle;
         }
@@ -88,29 +125,14 @@ impl Pending {
         handle
     }
 
-    /// Defer meshes added by scenery/fade helpers during the same exclusive
-    /// Assets borrow. Keep their exact handles; shared existing assets stay live.
-    pub(super) fn capture_added(
-        &mut self,
-        assets: &mut Assets<Mesh>,
-        existing: &HashSet<AssetId<Mesh>>,
-    ) {
-        let added = assets
-            .ids()
-            .filter(|id| !existing.contains(id))
-            .collect::<Vec<_>>();
-        for id in added {
-            let handle = assets
-                .get_strong_handle(id)
-                .expect("scene meshes are inserted with strong generated handles");
-            let mesh = assets
-                .remove_untracked(id)
-                .expect("new scene mesh remains present");
-            self.meshes.push_back((handle, mesh));
-        }
-    }
-
     pub(super) fn seal(&mut self) -> Receipt {
+        #[cfg(not(target_arch = "wasm32"))]
+        if !self.discarded.is_empty() {
+            let discarded = std::mem::take(&mut self.discarded);
+            if bevy::tasks::AsyncComputeTaskPool::try_get().is_some() {
+                crate::terrain_disposal::retire(discarded);
+            }
+        }
         drop(crate::loading_trace::span("region.chunk_residency", || {
             serde_json::json!({"reused":self.reused.len(),"new":self.keys.len()})
         }));
@@ -225,7 +247,7 @@ fn acknowledge(
 
 #[cfg(test)]
 mod tests {
-    use super::{BYTES_PER_FRAME, Pending};
+    use super::{BYTES_PER_FRAME, Pending, SceneMeshes};
     use bevy::asset::{Assets, RenderAssetUsages};
     use bevy::mesh::Mesh;
     use bevy::render::render_resource::PrimitiveTopology;
@@ -272,11 +294,12 @@ mod tests {
     fn scenery_meshes_keep_their_handles_and_wait_in_the_same_upload_queue() {
         let mut assets = Assets::<Mesh>::default();
         let shared = assets.add(mesh(48));
-        let existing = assets.ids().collect();
         let mut pending = Pending::default();
         let first = pending.enqueue(&assets, mesh(BYTES_PER_FRAME));
-        let scenery = assets.add(mesh(48));
-        pending.capture_added(&mut assets, &existing);
+        let scenery = SceneMeshes {
+            assets: &mut assets,
+            pending: Some(&mut pending),
+        }.add(mesh(48));
         assert!(assets.contains(shared.id()));
         assert!(!assets.contains(scenery.id()));
         pending.seal();

@@ -387,6 +387,7 @@ pub(super) fn sync(
     mut scene: ResMut<BattleScene>,
     mut joints: Query<&mut Transform, With<BattleSkinJoint>>,
 ) {
+    let _trace = crate::loading_trace::span("battle.skinning", || serde_json::json!({}));
     if status.last_error.is_some() {
         return;
     }

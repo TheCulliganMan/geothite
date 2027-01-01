@@ -39,11 +39,16 @@ mod battle_species_models;
 mod pokemon_appearance;
 mod portrait_studio;
 pub use portrait_studio::{PortraitStudio, TrainerPortrait};
+pub use portrait_studio::ring::{RingFrame, Shot};
 mod regional_mesh;
 pub use regional_species::{is_regional_species, prepare_regional_species, regional_species_prepared};
 pub(crate) use species_rig::regional_species;
 mod battle_tower;
 mod battle_view;
+#[cfg(not(target_arch = "wasm32"))]
+mod battle_workers;
+#[cfg(not(target_arch = "wasm32"))]
+pub use battle_workers::BattleWorkers;
 mod kettlurk_flow;
 mod bicycle;
 mod human_idle;
@@ -72,6 +77,12 @@ mod hair_paint;
 mod hair_scalp;
 mod hair_shapes;
 pub mod loading_trace;
+#[cfg(not(target_arch = "wasm32"))]
+mod frame_profile;
+#[cfg(not(target_arch = "wasm32"))]
+pub use frame_profile::allocations::record as record_frame_allocation;
+#[cfg(all(not(target_arch = "wasm32"), feature = "operation-trace"))]
+pub use frame_profile::systems::layer as frame_system_layer;
 #[cfg(target_arch = "wasm32")]
 mod mesh_buffer_retirement;
 mod northstar_people;
@@ -93,7 +104,9 @@ mod world_stream_camera_trace;
 pub use world_stream::{WorldStreamStatus, WorldStreamTarget};
 #[cfg(not(target_arch = "wasm32"))]
 mod pipeline_preload;
-pub use destination_preload::{DestinationPreload, supported as destination_preload_supported};
+pub use destination_preload::{
+    DestinationPreload, stage_source_atlas, supported as destination_preload_supported,
+};
 
 mod bare_body;
 mod painted_torso;
@@ -142,6 +155,8 @@ mod understory;
 mod uniform_caps;
 mod uniform_details;
 pub use battle_layout::{BattleSceneLayout, BattleUiBounds};
+#[cfg(not(target_arch = "wasm32"))]
+pub use battle_view::{BattleMeshPrefetch, prewarm_battle_model};
 pub use battle_view::{
     BattleCompositeImageCamera, BattleViewPlugin, BattleViewStatus, battle_source_overlay_rect,
 };
@@ -888,6 +903,7 @@ struct TerrainRevisionCache {
 #[derive(Resource, Default)]
 struct TerrainBuildQueue {
     started: u64,
+    atlas_updates: terrain_animation::AtlasUpdates,
     speculative: bool,
     defer_to_world_preload: bool,
     publication: Option<terrain_publication::Pending>,
@@ -1292,6 +1308,11 @@ struct ActorMaterialKey {
 struct ActorIdCache {
     entities: HashMap<VisualActorId, Entity>,
     textures: HashMap<ActorMaterialKey, ActorTextureAssets>,
+    // Frame-local indices and IDs only. Keep the storage across movement
+    // frames without holding extra asset handles or borrowing the packet.
+    prepared: Vec<(usize, Transform)>,
+    visible: HashSet<VisualActorId>,
+    used_textures: HashSet<ActorMaterialKey>,
 }
 
 #[derive(Resource, Default)]
@@ -1775,6 +1796,7 @@ fn sync_voxel_view(
     status.progressive = progressive;
     status.connected_terrain = !progressive && retain_connected_terrain(&frame, &mut terrain_cache);
     let base_heights = if progressive || underlay {
+        destination_preload::present_source_atlas(&mut images, &frame.map_texture);
         let heights = base.show(
             &frame,
             underlay,
@@ -2140,6 +2162,7 @@ fn sync_cave_water_phases(
         *applied = None;
         return;
     }
+    let _trace = loading_trace::span("region.water_phases", || serde_json::json!({}));
     *applied = Some(next);
     let built = cache.built_frame.as_mut().unwrap();
     atlas_updates.refresh_water(built, &phases, &mut images, edits.as_deref_mut());
@@ -2766,10 +2789,10 @@ fn sync_terrain(
         let source_texture = frame.map_texture.clone();
         // The host overwrites its viewport image during every scroll. Own an
         // immutable copy for the lifetime of this mesh, including async work.
-        let atlas = images
+        let source = images
             .get(&frame.map_texture)
-            .ok_or(TerrainSyncError::SourceTextureUnavailable)?
-            .clone();
+            .ok_or(TerrainSyncError::SourceTextureUnavailable)?;
+        let atlas = destination_preload::build_atlas(source);
         build_frame.map_texture = images.add(atlas);
         let samples = TerrainImageSamples::capture(frame, images);
         let build_key = next_key.clone();
@@ -2974,7 +2997,7 @@ fn sync_terrain(
                 &mut *cache
             };
             apply_built_terrain(
-                &completed.frame,
+                completed.frame,
                 next_key.clone(),
                 terrain,
                 commands,
@@ -3011,7 +3034,7 @@ fn sync_terrain(
     if ready {
         if let Some(built) = &mut cache.built_frame {
             if built.terrain_revision != frame.terrain_revision {
-                let geometry_changed = terrain_tracking::refresh_animation(built, frame, images)
+                let geometry_changed = builds.atlas_updates.rebase(built, frame, images)
                     .map_err(|()| TerrainSyncError::SourceTextureUnavailable)?;
                 if geometry_changed {
                     let (textured, solid) = mesh::build_animated_scene(
@@ -3100,7 +3123,7 @@ fn sync_terrain(
 
 #[allow(clippy::too_many_arguments)]
 fn apply_built_terrain(
-    frame: &VisualWorldFrame,
+    built: VisualWorldFrame,
     key: TerrainCacheKey,
     terrain: BuiltTerrain,
     commands: &mut Commands,
@@ -3111,11 +3134,11 @@ fn apply_built_terrain(
     prepared_water: Option<water_surface::PreparedImages>,
     staged: bool,
 ) -> Result<(), TerrainSyncError> {
+    let frame = &built;
     let _trace = loading_trace::span(
         "region.publish_assets",
         || serde_json::json!({"map": frame.map_id.as_ref(), "origin": frame.grid_origin.to_array()}),
     );
-    let existing_meshes = staged.then(|| meshes.ids().collect::<std::collections::HashSet<_>>());
     let publish_setup = loading_trace::span("region.publish_setup", || serde_json::json!({}));
     cache.uploads = cache.uploads.fork();
     cache.city_emitters = terrain.city_emitters;
@@ -3126,7 +3149,6 @@ fn apply_built_terrain(
     cache.groves = terrain
         .streamed_groves
         .map(|source| grove_stream::Stream::new(source, cache.forest_library.clone()));
-    cache.built_frame = Some(frame.clone());
     cache.built_profiles = None;
     cache.built_source_texture = Some(frame.map_texture.clone());
     cache.verified_source_texture = None;
@@ -3142,13 +3164,15 @@ fn apply_built_terrain(
     drop(publish_setup);
     let publish_animated =
         loading_trace::span("region.publish_animated_meshes", || serde_json::json!({}));
-    let animated_textured = update_mesh_asset(
-        meshes,
+    let mut scene = terrain_upload::SceneMeshes {
+        assets: meshes,
+        pending: staged.then_some(&mut cache.uploads),
+    };
+    let animated_textured = scene.animated(
         &mut cache.animated_textured_mesh,
         retain_animated_mesh_cpu(terrain.animated_textured_mesh),
     );
-    let animated_solid = update_mesh_asset(
-        meshes,
+    let animated_solid = scene.animated(
         &mut cache.animated_solid_mesh,
         retain_animated_mesh_cpu(terrain.animated_solid_mesh),
     );
@@ -3318,7 +3342,7 @@ fn apply_built_terrain(
         let child = commands
             .spawn((
                 (
-                    Mesh3d(meshes.add(mesh)),
+                    Mesh3d(scene.add(mesh)),
                     MeshMaterial3d(materials.add(material)),
                 ),
                 RenderLayers::layer(VOXEL_RENDER_LAYER),
@@ -3349,7 +3373,7 @@ fn apply_built_terrain(
         let material = materials.add(material);
         let child = commands
             .spawn((
-                (Mesh3d(meshes.add(mesh)), MeshMaterial3d(material)),
+                (Mesh3d(scene.add(mesh)), MeshMaterial3d(material)),
                 RenderLayers::layer(VOXEL_RENDER_LAYER),
                 encounter_terrain::SyntheticTerrainApron,
             ))
@@ -3362,7 +3386,7 @@ fn apply_built_terrain(
                 // Absolute built-grid coordinates are unchanged. Identity
                 // local transform inherits the same retained scrolling root.
                 (
-                    Mesh3d(meshes.add(mesh)),
+                    Mesh3d(scene.add(mesh)),
                     MeshMaterial3d(solid_material_handle.clone()),
                     Visibility::Inherited,
                 ),
@@ -3381,7 +3405,7 @@ fn apply_built_terrain(
             Visibility::Inherited
         };
         let child = commands.spawn((
-            Mesh3d(meshes.add(mesh)), MeshMaterial3d(solid_material_handle.clone()),
+            Mesh3d(scene.add(mesh)), MeshMaterial3d(solid_material_handle.clone()),
             swim.resting(), visibility, swim,
             hatchery_swimmers::RotorState::default(),
             bevy::light::NotShadowCaster,
@@ -3410,7 +3434,7 @@ fn apply_built_terrain(
                 materials.add(material)
             })
             .clone();
-        let mesh = meshes.add(batch.mesh);
+        let mesh = scene.add(batch.mesh);
         let mut child = commands.spawn((
             (Mesh3d(mesh.clone()), MeshMaterial3d(handle)),
             RenderLayers::layer(VOXEL_RENDER_LAYER),
@@ -3450,14 +3474,15 @@ fn apply_built_terrain(
                 materials.add(material)
             })
             .clone();
-        let leaves =
-            occluder_fade::spawn_groups(commands, meshes, materials, root, groups, handle, None);
+        let leaves = occluder_fade::spawn_terrain_groups(
+            commands, &mut scene, materials, root, groups, handle, None,
+        );
         for leaf in leaves {
             commands.entity(leaf).insert(domain);
         }
     }
     for (mesh, origins) in terrain.instances {
-        let mesh = meshes.add(mesh);
+        let mesh = scene.add(mesh);
         for origin in origins {
             let child = commands
                 .spawn((
@@ -3472,18 +3497,18 @@ fn apply_built_terrain(
             commands.entity(root).add_child(child);
         }
     }
-    occluder_fade::spawn_groups(
+    occluder_fade::spawn_terrain_groups(
         commands,
-        meshes,
+        &mut scene,
         materials,
         root,
         terrain.fade_textured_groups,
         textured_material_handle.clone(),
         None,
     );
-    occluder_fade::spawn_groups(
+    occluder_fade::spawn_terrain_groups(
         commands,
-        meshes,
+        &mut scene,
         materials,
         root,
         terrain.fade_solid_groups,
@@ -3538,12 +3563,12 @@ fn apply_built_terrain(
         staged.then_some(&mut cache.uploads),
     );
 
-    if let Some(existing) = existing_meshes {
-        cache.uploads.capture_added(meshes, &existing);
+    if staged {
         let receipt = cache.uploads.seal();
         commands.entity(root).insert(receipt);
     }
 
+    cache.built_frame = Some(built);
     cache.key = Some(key);
     Ok(())
 }
@@ -4116,6 +4141,29 @@ fn configure_tree_depth_prepass_pipeline(
     }
 }
 
+#[derive(PartialEq)]
+struct FieldUniforms {
+    exits: [Vec4; 4],
+    sky: Vec4,
+    plane: Vec4,
+    survey: Vec4,
+    dial: Vec4,
+    beacon: Vec4,
+    weather_marker: f32,
+    wind: Vec4,
+    canopy: foliage::calendar::Paint,
+    motion: Vec4,
+    figure_light: f32,
+    dark: bool,
+    capsule: [Vec4; 2],
+}
+
+#[derive(Default)]
+struct FieldPass {
+    last: Option<FieldUniforms>,
+    changes: Vec<(AssetId<VoxelMaterial>, bool, bool)>,
+}
+
 /// Publish the resolved player support/capsule to the whole-object fade system.
 /// It uses the current propagated camera and cached authored triangles.
 fn sync_interior_cutaway(
@@ -4125,6 +4173,8 @@ fn sync_interior_cutaway(
     instruments: Option<Res<crystal_render_api::timber::RoomInstruments>>,
     reduced: Option<Res<ReducedMotion>>,
     mut sun_plane: Local<north_light::SunPlane>,
+    mut cave_sources: Local<cave_lighting::Sources>,
+    mut pass: Local<FieldPass>,
     overview: Option<Res<GuideOverviewCapture>>,
     lighting: Option<Res<crystal_render_api::VisualWorldLighting>>,
     weather: Option<Res<crystal_render_api::VisualOutdoorWeather>>,
@@ -4161,16 +4211,15 @@ fn sync_interior_cutaway(
     let dark = lighting
         .as_ref()
         .is_some_and(|period| **period == crystal_render_api::VisualWorldLighting::Dark);
-    let exits = if status.active && !dark {
-        cave_lighting::exits(&frame)
+    let _trace = loading_trace::span("frame.field_lighting", || serde_json::json!({}));
+    let (mut exits, sky) = if dark {
+        ([Vec4::ZERO; 4], Vec4::ZERO)
     } else {
-        [Vec4::ZERO; 4]
+        cave_sources.sample(&frame, &images)
     };
-    let sky = if dark {
-        Vec4::ZERO
-    } else {
-        cave_lighting::sky_tint(&frame, &images)
-    };
+    if !status.active {
+        exits = [Vec4::ZERO; 4];
+    }
     let still = reduced.as_deref().is_some_and(|r| r.0);
     let plane = if status.active && !dark {
         sun_plane.sample(&frame, still)
@@ -4224,13 +4273,22 @@ fn sync_interior_cutaway(
     let figure_light = if sky::outdoors(&frame) { 1.0 } else { 0.0 };
     // Update terrain and actors together, so entering the daylight spill also
     // lights the trainer. Exits are cleared on every non-cave frame.
-    let light_changed: Vec<_> = materials
-        .iter()
-        .filter_map(|(id, material)| {
-            if material.extension.light.uses_local_lights() {
-                return None;
-            }
-            (material.extension.cave_exits != exits
+    // Cave clones also need the moving capsule. Inspect the asset table once
+    // and publish one modification even if both lighting and reveal changed.
+    let inputs = FieldUniforms {
+        exits, sky, plane, survey, dial, beacon, weather_marker, wind, canopy, motion,
+        figure_light, dark, capsule: [next.bottom_radius, next.top_feather],
+    };
+    // A held camera and unchanged light need no asset-table walk. Newly
+    // inserted or edited materials must still receive the current uniforms.
+    if materials.is_changed() || pass.last.as_ref() != Some(&inputs) {
+        pass.last = Some(inputs);
+        for (id, material) in materials.iter() {
+            let reveal = material.extension.cave_reveal.x > 0.5
+                && (material.extension.cutaway.bottom_radius != next.bottom_radius
+                    || material.extension.cutaway.top_feather != next.top_feather);
+            let light = !material.extension.light.uses_local_lights()
+                && (material.extension.cave_exits != exits
                 || (material.extension.light == SurfaceLight::FieldFigure
                     && material.extension.cave_reveal.z != figure_light)
                 || material.extension.sun_plane != plane
@@ -4242,12 +4300,21 @@ fn sync_interior_cutaway(
                 || material.extension.grass_rustle.canopy != canopy
                 || material.extension.grass_rustle.motion != motion
                 || material.extension.cave_sky != sky
-                || material.extension.cave_reveal.y != if dark { 1.0 } else { 0.0 })
-            .then_some(id)
-        })
-        .collect();
-    for id in light_changed {
+                || material.extension.cave_reveal.y != if dark { 1.0 } else { 0.0 });
+            if light || reveal {
+                pass.changes.push((id, light, reveal));
+            }
+        }
+    }
+    for (id, light, reveal) in pass.changes.drain(..) {
         if let Some(mut material) = materials.get_mut(id) {
+            if reveal {
+                material.extension.cutaway.bottom_radius = next.bottom_radius;
+                material.extension.cutaway.top_feather = next.top_feather;
+            }
+            if !light {
+                continue;
+            }
             material.extension.cave_exits = exits;
             if material.extension.light == SurfaceLight::FieldFigure {
                 material.extension.cave_reveal.z = figure_light;
@@ -4262,23 +4329,6 @@ fn sync_interior_cutaway(
             material.extension.grass_rustle.canopy = canopy;
             material.extension.cave_sky = sky;
             material.extension.cave_reveal.y = if dark { 1.0 } else { 0.0 };
-        }
-    }
-    // Terrain groups clone the base material. Only cave terrain clones whose
-    // capsule moved need an update; actor materials keep reveal disabled.
-    let changed: Vec<_> = materials
-        .iter()
-        .filter_map(|(id, material)| {
-            (material.extension.cave_reveal.x > 0.5
-                && (material.extension.cutaway.bottom_radius != next.bottom_radius
-                    || material.extension.cutaway.top_feather != next.top_feather))
-                .then_some(id)
-        })
-        .collect();
-    for id in changed {
-        if let Some(mut material) = materials.get_mut(id) {
-            material.extension.cutaway.bottom_radius = next.bottom_radius;
-            material.extension.cutaway.top_feather = next.top_feather;
         }
     }
     // Only the floor needs foot positions. Updating actor and foliage assets
@@ -4357,8 +4407,10 @@ fn sync_actor_cards(
     // The player is mandatory. An NPC whose foot lies outside the published
     // terrain halo is simply clipped, exactly like the classic sprite pass;
     // retiring the whole optional world here caused a 2D flash while walking.
-    let mut prepared = Vec::with_capacity(frame.actors.len());
-    for actor in &frame.actors {
+    cache.prepared.clear();
+    cache.visible.clear();
+    cache.used_textures.clear();
+    for (index, actor) in frame.actors.iter().enumerate() {
         // Surf has one 3D presentation: the trainer on the actual user's
         // canonical body. Neither the source avatar nor a mount sprite is a
         // substitute while identity/artwork is unavailable.
@@ -4388,26 +4440,25 @@ fn sync_actor_cards(
             }
             continue;
         };
-        let mesh = actor_quad.clone();
-        prepared.push((actor, transform, mesh));
+        cache.visible.insert(actor.id);
+        cache.prepared.push((index, transform));
     }
 
-    let visible_ids: HashSet<_> = prepared.iter().map(|(actor, _, _)| actor.id).collect();
-    let stale_ids: Vec<_> = cache
-        .entities
-        .keys()
-        .copied()
-        .filter(|id| !visible_ids.contains(id))
-        .collect();
-    for id in stale_ids {
-        if let Some(entity) = cache.entities.remove(&id) {
-            commands.entity(entity).despawn();
+    // Only reconcile after validating the entire packet. A missing texture
+    // or player footing must leave the last complete scene intact.
+    let visible = &cache.visible;
+    cache.entities.retain(|id, entity| {
+        let keep = visible.contains(id);
+        if !keep {
+            commands.entity(*entity).despawn();
         }
-    }
+        keep
+    });
 
-    let mut used_textures = HashSet::with_capacity(frame.actors.len());
-    for (actor, transform, mesh) in prepared {
-        used_textures.insert(actor_material_key(actor));
+    for i in 0..cache.prepared.len() {
+        let (index, transform) = cache.prepared[i];
+        let actor = &frame.actors[index];
+        cache.used_textures.insert(actor_material_key(actor));
         let material = actor_material(actor, cache, materials);
 
         let existing = cache.entities.get(&actor.id).copied();
@@ -4425,8 +4476,8 @@ fn sync_actor_cards(
             if *visibility != Visibility::Visible {
                 *visibility = Visibility::Visible;
             }
-            if current_mesh.0 != mesh {
-                current_mesh.0 = mesh;
+            if &current_mesh.0 != actor_quad {
+                current_mesh.0.clone_from(actor_quad);
             }
             if current_material.0 != material {
                 current_material.0 = material;
@@ -4436,7 +4487,7 @@ fn sync_actor_cards(
 
         let entity = commands
             .spawn((
-                (Mesh3d(mesh), MeshMaterial3d(material), transform),
+                (Mesh3d(actor_quad.clone()), MeshMaterial3d(material), transform),
                 RenderLayers::from_layers(&[VOXEL_RENDER_LAYER, progressive_field::LAYER]),
                 VoxelActorCard,
             ))
@@ -4444,17 +4495,14 @@ fn sync_actor_cards(
         cache.entities.insert(actor.id, entity);
     }
 
-    let unused_texture_ids: Vec<_> = cache
-        .textures
-        .keys()
-        .copied()
-        .filter(|id| !used_textures.contains(id))
-        .collect();
-    for id in unused_texture_ids {
-        if let Some(assets) = cache.textures.remove(&id) {
+    let used_textures = &cache.used_textures;
+    cache.textures.retain(|id, assets| {
+        let keep = used_textures.contains(id);
+        if !keep {
             materials.remove(assets.material.id());
         }
-    }
+        keep
+    });
     Ok(())
 }
 
@@ -5849,7 +5897,7 @@ mod renderer_tests {
                 train_doors: false,
             };
             apply_built_terrain(
-                &frame,
+                frame.clone(),
                 TerrainCacheKey::from_frame(&frame),
                 terrain,
                 &mut commands,

@@ -87,10 +87,10 @@ pub(super) fn intake(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     } else if flags.contains("EVENT_MN_VERDIGRIM_EXPOSED") {
         [
-            "THE HOWL WAS VERDIGRIM!",
-            "GET THE CREW TO SAFETY",
-            "FIRST. YOU CAN LET THE",
-            "WOLF STAY WILD.",
+            "VERDIGRIM HOLDS BACK",
+            "THE GREEN WATER. HELP",
+            "HIM SAVE THE CREW.",
+            "HE CAN STAY WILD.",
         ]
     } else {
         [

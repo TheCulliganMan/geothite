@@ -8,6 +8,9 @@ use crystal_render_api::VisualGroundGait;
 pub(super) struct NaturalMovement {
     pub enabled: bool,
     position: FreeMovement,
+    // Signed travel during the last accepted fixed tick, before rebasing the
+    // origin at a cell or map boundary. Never feed this back into collision.
+    travel: Vec2,
     anchor: Option<(String, TilePosition)>,
     pending: Option<Direction>,
     facing: Option<Vec2>,
@@ -16,6 +19,24 @@ pub(super) struct NaturalMovement {
 }
 
 impl NaturalMovement {
+    pub(super) fn settle_pose(&mut self) {
+        self.travel = Vec2::ZERO;
+    }
+
+    /// Sample only the segment already traversed. With no real-time clock
+    /// (including single-step captures), show the committed endpoint.
+    pub(super) fn presented_displacement(
+        &self,
+        map: &str,
+        tile: TilePosition,
+        timer: Option<&RuntimeTickTimer>,
+    ) -> Vec2 {
+        let phase = timer
+            .filter(|timer| timer.step_seconds > 0.)
+            .map_or(1., RuntimeTickTimer::presentation_subframe);
+        self.sample(map, tile, phase)
+    }
+
     pub fn latch_input(&mut self, vector: Vec2) {
         if vector != Vec2::ZERO {
             self.pending_input = vector;
@@ -45,6 +66,10 @@ impl NaturalMovement {
         .flatten()
     }
     pub fn displacement(&self, map: &str, tile: TilePosition) -> Vec2 {
+        self.sample(map, tile, 1.)
+    }
+
+    fn sample(&self, map: &str, tile: TilePosition, phase: f32) -> Vec2 {
         if !self.enabled
             || self
                 .anchor
@@ -53,8 +78,8 @@ impl NaturalMovement {
         {
             return Vec2::ZERO;
         }
-        Vec2::new(self.position.offset[0], -self.position.offset[1])
-            * (TILE_SIZE * f32::from(RENDER_TILES_PER_RUNTIME_TILE))
+        let offset = Vec2::from_array(self.position.offset) - self.travel * (1. - phase);
+        Vec2::new(offset.x, -offset.y) * (TILE_SIZE * f32::from(RENDER_TILES_PER_RUNTIME_TILE))
     }
 }
 
@@ -157,10 +182,11 @@ pub(super) fn prepare(
         };
         return Ok(false);
     }
-    let anchor = (world.map.name.clone(), world.player.tile);
-    if shell.natural_movement.anchor.as_ref() != Some(&anchor) {
+    if shell.natural_movement.anchor.as_ref().is_none_or(|(map, tile)| {
+        *map != world.map.name || *tile != world.player.tile
+    }) {
         shell.natural_movement.position = FreeMovement::default();
-        shell.natural_movement.anchor = Some(anchor);
+        shell.natural_movement.anchor = Some((world.map.name.clone(), world.player.tile));
     }
     let mut occupied = world.occupied_tiles_checked()?;
     // The controller retains an NPC's visible origin until its stride lands.
@@ -314,6 +340,8 @@ pub(super) fn prepare(
         .natural_movement
         .position
         .advance(vector.to_array(), speed, open);
+    shell.natural_movement.travel =
+        Vec2::from_array(shell.natural_movement.position.offset) - Vec2::from_array(before);
     shell.natural_movement.gait = if next.is_none() && shell.natural_movement.position.offset == before {
         VisualGroundGait::Standing
     } else if running {
@@ -334,6 +362,7 @@ pub(super) fn prepare(
 
 pub(super) fn finish(shell: &mut BevyRuntimeShell, frame: &crystal_runtime::RuntimeOverworldFrame) {
     if overworld_frame_interrupts_free_movement(frame) || frame.ledge_jump.is_some() {
+        shell.natural_movement.settle_pose();
         // Talking in place freezes the continuous position. Warps, scripted
         // boundaries and jumps retain their centered landing presentation.
         if matches!(frame.movement, Some(StepOutcome::Moved { .. })) || frame.warp.is_some() {
@@ -358,6 +387,29 @@ mod tests {
     use super::*;
     include!("tests/continuous_connections.rs");
     include!("tests/mouse_movement.rs");
+
+    #[test]
+    fn display_motion_stays_continuous_when_the_cell_origin_changes() {
+        let tile = TilePosition::new(2, 3);
+        let mut motion = NaturalMovement {
+            enabled: true,
+            anchor: Some(("destination".into(), tile)),
+            position: FreeMovement { offset: [0.625, 0.25] },
+            travel: Vec2::new(0.25, 0.125),
+            ..default()
+        };
+        motion.position.crossed(Direction::Right);
+        let unit = TILE_SIZE * f32::from(RENDER_TILES_PER_RUNTIME_TILE);
+        for phase in [0., 0.25, 0.5, 0.75, 1.] {
+            let point = motion.sample("destination", tile, phase) / unit + Vec2::X;
+            assert_eq!(point, Vec2::new(0.375 + 0.25 * phase, -0.125 - 0.125 * phase));
+        }
+        assert_eq!(motion.sample("old", tile, 0.5), Vec2::ZERO);
+        let endpoint = motion.displacement("destination", tile);
+        assert_eq!(motion.presented_displacement("destination", tile, None), endpoint);
+        motion.settle_pose();
+        assert_eq!(motion.sample("destination", tile, 0.), endpoint);
+    }
     fn app() -> App {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../..")

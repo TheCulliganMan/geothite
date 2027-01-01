@@ -127,13 +127,34 @@ fn encode_snapshot(events: &[Arc<TraceEvent>], dropped: usize) -> String {
 pub struct Span {
     start: Instant,
     event: Option<Arc<TraceEvent>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    timing: Option<crate::frame_profile::Timing>,
 }
 pub fn span(name: &'static str, args: impl FnOnce() -> Value) -> Option<Span> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let mut timing = crate::frame_profile::timing(name);
     if !ENABLED.load(Ordering::Relaxed) || !filter::allows(name) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if timing.is_some() {
+            if let Some(timer @ crate::frame_profile::Timing::Operation { .. }) = timing.as_mut() {
+                timer.details(&args());
+            }
+            return Some(Span { start: Instant::now(), event: None, timing });
+        }
         return None;
     }
     let start = Instant::now();
     let args = args();
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(timer) = &mut timing {
+        timer.details(&args);
+    }
+    let mut span = Span {
+        start,
+        event: None,
+        #[cfg(not(target_arch = "wasm32"))]
+        timing,
+    };
     let mut capture = capture().lock().unwrap();
     let capture = capture.as_mut()?;
     if capture.events.len() + capture.active.len() >= CAPACITY {
@@ -165,10 +186,8 @@ pub fn span(name: &'static str, args: impl FnOnce() -> Value) -> Option<Span> {
         in_progress: false,
     });
     capture.active.push(event.clone());
-    Some(Span {
-        start,
-        event: Some(event),
-    })
+    span.event = Some(event);
+    Some(span)
 }
 impl Capture {
     fn snapshot_events(&self) -> Vec<Arc<TraceEvent>> {
@@ -200,6 +219,13 @@ impl Capture {
 impl Drop for Span {
     fn drop(&mut self) {
         let end = Instant::now();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(timing) = self.timing.take() {
+            timing.finish(self.start, end);
+        }
+        if self.event.is_none() {
+            return;
+        }
         let mut capture = capture().lock().unwrap();
         let Some(capture) = capture.as_mut() else {
             return;
@@ -465,6 +491,14 @@ const POST_UPDATE_NAMES: [&str; 4] = [
 fn trace_enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
+
+fn timings_enabled() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    if crate::frame_profile::enabled() {
+        return true;
+    }
+    trace_enabled()
+}
 fn begin_post_update<const INDEX: usize>(mut trace: ResMut<PostUpdateCapture<INDEX>>) {
     trace.0 = span(POST_UPDATE_NAMES[INDEX], || {
         json!({
@@ -523,7 +557,7 @@ fn register_post_update_boundaries(app: &mut App) {
                 .after(L::CheckLightVisibility)
                 .before(V::MarkNewlyHiddenEntitiesInvisible),
         )
-            .run_if(trace_enabled),
+            .run_if(timings_enabled),
     );
 }
 
@@ -533,6 +567,16 @@ pub(crate) fn register(app: &mut App) {
     #[cfg(not(target_arch = "wasm32"))]
     if std::env::var_os("CRYSTAL_LOADING_TRACE").is_some() && capture().lock().unwrap().is_none() {
         start();
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        crate::frame_profile::register(app);
+        // Native capture is selected before startup. Keep the timing systems
+        // and their schedule barriers out of ordinary games. Browser clients
+        // can still start the waterfall interactively after startup.
+        if !timings_enabled() {
+            return;
+        }
     }
     register_post_update_boundaries(app);
     app.init_resource::<MainCapture>();

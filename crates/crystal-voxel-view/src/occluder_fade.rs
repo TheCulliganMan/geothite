@@ -417,6 +417,13 @@ fn empty_mesh() -> Mesh {
     )
 }
 fn upload_leaf(leaf: &mut PreparedLeaf, meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
+    publish_leaf(leaf, &mut crate::terrain_upload::SceneMeshes { assets: meshes, pending: None })
+}
+
+fn publish_leaf(
+    leaf: &mut PreparedLeaf,
+    meshes: &mut crate::terrain_upload::SceneMeshes<'_>,
+) -> Handle<Mesh> {
     if let Some(shared) = &leaf.shared {
         let mut shared = shared.lock().unwrap();
         let _trace = crate::loading_trace::span("tree.upload_or_reuse", || {
@@ -439,59 +446,59 @@ fn upload_leaf(leaf: &mut PreparedLeaf, meshes: &mut Assets<Mesh>) -> Handle<Mes
         .get_or_insert_with(|| meshes.add(std::mem::replace(&mut leaf.mesh, empty_mesh())))
         .clone()
 }
-/// Prepare the exact sorted alternatives for a frozen view without exposing
-/// them in the overworld. Shared prototype uploads remain shared and cached.
-pub(super) fn prepare_retention_meshes(world: &mut World, root: Entity) {
-    let mut pending = vec![root];
-    while let Some(entity) = pending.pop() {
-        if let Some(leaves) = world.entity_mut(entity).take::<LazySortedLeaves>() {
-            let material = world.get::<OccluderGroup>(entity).unwrap().opaque.clone();
-            let global = world
-                .get::<GlobalTransform>(entity)
-                .copied()
-                .unwrap_or_default();
-            for prepared in leaves.0 {
-                let local = Transform::from_translation(prepared.center);
-                let child = world
-                    .spawn((
-                        MeshMaterial3d(material.clone()),
-                        local,
-                        global.mul_transform(local),
-                        Visibility::Hidden,
-                        prepared.bounds,
-                        RenderLayers::layer(VOXEL_RENDER_LAYER),
-                        SortedObjectLeaf,
-                        DeferredMesh(Some(prepared)),
-                    ))
-                    .id();
-                world.entity_mut(entity).add_child(child);
+/// Valid only during the exclusive freeze operation. Keep the original
+/// sorted geometry in place until the encounter accepts this leaf's bounds.
+pub(super) enum RetainedMesh {
+    Ready(Handle<Mesh>),
+    Deferred(Entity),
+    Sorted(Entity, usize),
+}
+
+impl RetainedMesh {
+    pub(super) fn handle(&self) -> Option<&Handle<Mesh>> {
+        match self {
+            Self::Ready(mesh) => Some(mesh),
+            _ => None,
+        }
+    }
+
+    pub(super) fn prepare(&mut self, world: &mut World, meshes: &mut Assets<Mesh>) {
+        let handle = match *self {
+            Self::Ready(_) => return,
+            Self::Deferred(entity) => {
+                let mut deferred = world.get_mut::<DeferredMesh>(entity)
+                    .expect("exclusive terrain capture retains its deferred leaf");
+                upload_leaf(deferred.0.as_mut().expect("captured a prepared mesh"), meshes)
             }
-        }
-        if let Some(children) = world.get::<Children>(entity) {
-            pending.extend(children.iter());
-        }
-        let prepared = world
-            .get_mut::<DeferredMesh>(entity)
-            .and_then(|mut deferred| deferred.0.take());
-        if let Some(mut prepared) = prepared {
-            upload_leaf(&mut prepared, &mut world.resource_mut::<Assets<Mesh>>());
-            if let Some(mut deferred) = world.get_mut::<DeferredMesh>(entity) {
-                deferred.0 = Some(prepared);
+            Self::Sorted(entity, index) => {
+                let mut leaves = world.get_mut::<LazySortedLeaves>(entity)
+                    .expect("exclusive terrain capture retains its sorted group");
+                upload_leaf(&mut leaves.0[index], meshes)
             }
-        }
+        };
+        *self = Self::Ready(handle);
     }
 }
 
-pub(super) fn retained_mesh(world: &World, entity: Entity) -> Option<Handle<Mesh>> {
+pub(super) fn retained_mesh(world: &World, entity: Entity) -> Option<RetainedMesh> {
     if let Some(mesh) = world.get::<Mesh3d>(entity) {
-        return Some(mesh.0.clone());
+        return Some(RetainedMesh::Ready(mesh.0.clone()));
     }
-    let prepared = world.get::<DeferredMesh>(entity)?.0.as_ref()?;
-    prepared.uploaded.clone().or_else(|| {
-        prepared
-            .shared
-            .as_ref()
-            .and_then(|shared| shared.lock().unwrap().uploaded.clone())
+    world.get::<DeferredMesh>(entity)?.0.as_ref()?;
+    Some(RetainedMesh::Deferred(entity))
+}
+
+pub(super) fn sorted_meshes(
+    world: &World,
+    entity: Entity,
+) -> impl Iterator<Item = (RetainedMesh, Transform, Aabb, &Handle<VoxelMaterial>)> {
+    world.get::<LazySortedLeaves>(entity).into_iter().flat_map(move |leaves| {
+        let material = &world.get::<OccluderGroup>(entity)
+            .expect("sorted leaves belong to an occluder").opaque;
+        leaves.0.iter().enumerate().map(move |(index, leaf)| {
+            (RetainedMesh::Sorted(entity, index), Transform::from_translation(leaf.center),
+                leaf.bounds, material)
+        })
     })
 }
 
@@ -1852,12 +1859,12 @@ impl OccluderGroup {
 pub(super) struct RetainedSurface {
     surface: Arc<CollisionSurface>,
     overlay: Option<Arc<CollisionSurface>>,
+    local_from_world: bevy::math::Affine3A,
 }
 impl RetainedSurface {
-    pub(super) fn blocks(&self, pose: Transform, start: Vec3, end: Vec3) -> bool {
-        let inverse = pose.compute_affine().inverse();
-        let start = inverse.transform_point3(start);
-        let end = inverse.transform_point3(end);
+    pub(super) fn blocks(&self, start: Vec3, end: Vec3) -> bool {
+        let start = self.local_from_world.transform_point3(start);
+        let end = self.local_from_world.transform_point3(end);
         self.surface.blocks(start, end)
             || self
                 .overlay
@@ -1865,11 +1872,18 @@ impl RetainedSurface {
                 .is_some_and(|surface| surface.blocks(start, end))
     }
 }
-pub(super) fn retained_surface(world: &World, entity: Entity) -> Option<RetainedSurface> {
+pub(super) fn retained_surface(
+    world: &World,
+    entity: Entity,
+    root_pose: Transform,
+) -> Option<RetainedSurface> {
     let group = world.get::<OccluderGroup>(entity)?;
+    // This instance is frozen for every candidate camera and sight ray.
+    let local = world.get::<Transform>(entity).expect("validated terrain instance transform");
     Some(RetainedSurface {
         surface: group.surface.clone(),
         overlay: group.overlay_surface.clone(),
+        local_from_world: root_pose.mul_transform(*local).compute_affine().inverse(),
     })
 }
 
@@ -1932,16 +1946,27 @@ pub(super) fn spawn_groups(
     opaque: Handle<VoxelMaterial>,
     linked_opaque: Option<Handle<VoxelMaterial>>,
 ) -> Vec<Entity> {
-    spawn_groups_impl(
+    spawn_terrain_groups(
         commands,
-        meshes,
+        &mut crate::terrain_upload::SceneMeshes { assets: meshes, pending: None },
         materials,
         root,
         groups,
         opaque,
         linked_opaque,
-        false,
     )
+}
+
+pub(super) fn spawn_terrain_groups(
+    commands: &mut Commands,
+    meshes: &mut crate::terrain_upload::SceneMeshes<'_>,
+    materials: &mut Assets<VoxelMaterial>,
+    root: Entity,
+    groups: Vec<PreparedGroup>,
+    opaque: Handle<VoxelMaterial>,
+    linked_opaque: Option<Handle<VoxelMaterial>>,
+) -> Vec<Entity> {
+    spawn_groups_impl(commands, meshes, materials, root, groups, opaque, linked_opaque, false)
 }
 
 pub(super) fn spawn_region_groups(
@@ -1953,13 +1978,15 @@ pub(super) fn spawn_region_groups(
     opaque: Handle<VoxelMaterial>,
 ) -> Vec<Entity> {
     spawn_groups_impl(
-        commands, meshes, materials, root, groups, opaque, None, true,
+        commands,
+        &mut crate::terrain_upload::SceneMeshes { assets: meshes, pending: None },
+        materials, root, groups, opaque, None, true,
     )
 }
 
 fn spawn_groups_impl(
     commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
+    meshes: &mut crate::terrain_upload::SceneMeshes<'_>,
     materials: &mut Assets<VoxelMaterial>,
     root: Entity,
     groups: Vec<PreparedGroup>,
@@ -2111,7 +2138,7 @@ fn spawn_groups_impl(
                 if defer {
                     leaf.insert(DeferredMesh(Some(prepared)));
                 } else {
-                    let full = upload_leaf(&mut prepared, meshes);
+                    let full = publish_leaf(&mut prepared, meshes);
                     if domain == 0 && (opaque_only || !combined)
                         && let Some(source) = &sprite
                     {
@@ -4265,6 +4292,13 @@ mod tests {
         assert_eq!(weld_opaque_palette_tree_vertices(&mut gpu_only), 0);
     }
 
+    fn prepare_captured(world: &mut World, mut mesh: RetainedMesh) -> Handle<Mesh> {
+        world.resource_scope(|world, mut meshes: Mut<Assets<Mesh>>| {
+            mesh.prepare(world, &mut meshes);
+        });
+        mesh.handle().expect("captured mesh is ready").clone()
+    }
+
     #[test]
     fn frozen_view_publishes_deferred_geometry_once_without_exposing_overworld_alternatives() {
         for shared in [false, true] {
@@ -4301,14 +4335,13 @@ mod tests {
                 })
                 .collect();
             world.entity_mut(root).add_children(&leaves);
-            prepare_retention_meshes(&mut world, root);
             let first: Vec<_> = leaves
                 .iter()
                 .map(|&leaf| {
                     assert!(world.get::<Mesh3d>(leaf).is_none());
                     assert_eq!(world.get::<Visibility>(leaf), Some(&Visibility::Hidden));
-                    let mesh =
-                        retained_mesh(&world, leaf).expect("retained sorted geometry is ready");
+                    let captured = retained_mesh(&world, leaf).expect("sorted geometry is present");
+                    let mesh = prepare_captured(&mut world, captured);
                     assert_eq!(
                         world
                             .resource::<Assets<Mesh>>()
@@ -4324,9 +4357,9 @@ mod tests {
                 world.resource::<Assets<Mesh>>().len(),
                 if shared { 1 } else { 2 }
             );
-            prepare_retention_meshes(&mut world, root);
             for (&leaf, original) in leaves.iter().zip(first) {
-                assert_eq!(retained_mesh(&world, leaf), Some(original));
+                let captured = retained_mesh(&world, leaf).expect("sorted geometry is present");
+                assert_eq!(prepare_captured(&mut world, captured), original);
             }
             assert_eq!(
                 world.resource::<Assets<Mesh>>().len(),
@@ -4441,7 +4474,16 @@ mod tests {
                 0
             );
             if retain_first {
-                prepare_retention_meshes(app.world_mut(), root);
+                let captured: Vec<_> = sorted_meshes(app.world(), group)
+                    .map(|(mesh, local, _, _)| (mesh, local))
+                    .collect();
+                assert_eq!(captured.len(), expected.len());
+                assert_eq!(app.world().resource::<Assets<Mesh>>().len(), 1);
+                let mut handles = Vec::new();
+                for ((mesh, local), (expected_local, _, _)) in captured.into_iter().zip(&expected) {
+                    assert_eq!(local, *expected_local);
+                    handles.push(prepare_captured(app.world_mut(), mesh));
+                }
                 assert_eq!(
                     app.world().resource::<Assets<VoxelMaterial>>().len(),
                     base_material_count
@@ -4450,19 +4492,15 @@ mod tests {
                     app.world().resource::<Assets<Mesh>>().len(),
                     1 + expected.len()
                 );
-                let children = app.world().get::<Children>(group).unwrap();
-                for child in children.iter().skip(1) {
-                    assert!(app.world().get::<Mesh3d>(child).is_none());
-                    assert_eq!(
-                        app.world().get::<Visibility>(child),
-                        Some(&Visibility::Hidden)
-                    );
-                    assert!(retained_mesh(app.world(), child).is_some());
+                let repeated: Vec<_> = sorted_meshes(app.world(), group)
+                    .map(|(mesh, _, _, _)| mesh).collect();
+                for (mesh, previous) in repeated.into_iter().zip(handles) {
+                    assert_eq!(prepare_captured(app.world_mut(), mesh), previous);
                 }
-                prepare_retention_meshes(app.world_mut(), root);
                 assert_eq!(
                     app.world().get::<Children>(group).unwrap().len(),
-                    1 + expected.len()
+                    1,
+                    "battle capture leaves the overworld's sorted children dormant"
                 );
             }
             // A scroll on the first fade must not publish a stale or identity pose.
@@ -5328,26 +5366,28 @@ mod tests {
     #[test]
     fn retained_battle_surface_reuses_real_triangles_and_transformed_openings() {
         let tree = Arc::new(CollisionSurface::ready(TriangleTree::new(&u_wall())));
-        let retained = RetainedSurface {
-            surface: tree.clone(),
-            overlay: None,
-        };
-        assert!(Arc::ptr_eq(&tree, &retained.surface));
         let pose = Transform::from_xyz(3.0, 1.0, -2.0)
             .with_rotation(Quat::from_rotation_y(0.7))
             .with_scale(Vec3::splat(0.0625));
+        let retained = RetainedSurface {
+            surface: tree.clone(),
+            overlay: None,
+            local_from_world: pose.compute_affine().inverse(),
+        };
+        assert!(Arc::ptr_eq(&tree, &retained.surface));
         let target = pose.transform_point(Vec3::new(0., 10., 0.));
         let opening = pose.transform_point(Vec3::new(0., 10., 80.));
-        assert!(!retained.blocks(pose, opening, target));
-        assert!(retained.blocks(pose, pose.transform_point(Vec3::new(80., 10., 0.)), target));
+        assert!(!retained.blocks(opening, target));
+        assert!(retained.blocks(pose.transform_point(Vec3::new(80., 10., 0.)), target));
         let linked = RetainedSurface {
             surface: tree,
+            local_from_world: retained.local_from_world,
             overlay: Some(Arc::new(CollisionSurface::ready(TriangleTree::new(&wall(
                 16.,
             ))))),
         };
         assert!(
-            linked.blocks(pose, opening, target),
+            linked.blocks(opening, target),
             "linked overlay surfaces remain blockers"
         );
     }

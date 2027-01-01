@@ -67,6 +67,8 @@ mod northstar_pc;
 mod northstar_radio;
 mod northstar_rescue;
 mod northstar_shop;
+#[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
+mod bakery_capture;
 mod northstar_stats;
 mod northstar_window;
 mod npc_trade;
@@ -1504,6 +1506,7 @@ struct BevyRuntimeShell {
     ring_toss: Option<ring_toss::Game>,
     casino: Option<casino::Session>,
     outings: Option<outings::Session>,
+    show: Option<outings::show::Show>,
     frontier: Option<northstar_frontier::Session>,
     visible_heal_machine: Option<VisibleHealMachine>,
     visible_magnet_train: Option<VisibleMagnetTrain>,
@@ -5238,6 +5241,10 @@ struct RenderedViewport {
     /// or consulted by the faithful 2D path.
     #[cfg(feature = "voxel-view")]
     visual_world_texture: Option<Handle<Image>>,
+    /// An atlas borrowed from a preload or the LCD is read-only here.
+    /// The next window must compose into its own storage.
+    #[cfg(feature = "voxel-view")]
+    visual_world_texture_shared: bool,
     #[cfg(feature = "voxel-view")]
     visual_world_grid_size: UVec2,
     #[cfg(feature = "voxel-view")]
@@ -5342,10 +5349,12 @@ struct MagnetTrainPlayerFrames {
 
 #[derive(Resource, Default)]
 struct RenderedTilesetArt {
+    #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+    battle_models: battle_species_prewarm::Entry,
     #[cfg(feature = "voxel-view")]
     terrace_cache: terrain_ledges::TerraceCache,
     #[cfg(feature = "voxel-view")]
-    arrival_art: Option<(bevy::asset::AssetId<Image>, u64)>,
+    arrival_art: destination_preload::ArrivalArt,
     #[cfg(feature = "voxel-view")]
     visual_seasonal: minnesota_field_ink::VisualSeasonCache,
     angler: fishing_art::Cache,
@@ -7246,6 +7255,9 @@ pub fn run_bevy_shell(
             .after(crystal_render_api::WorldRenderSet::RenderSync)
             .before(menu_pokemon::animate),
     )
+    .add_systems(Update, outings::show::stage::present
+        .after(render_playfield)
+        .after(crystal_render_api::WorldRenderSet::RenderSync))
     .add_systems(
         Update,
         menu_pokemon::animate
@@ -9628,6 +9640,9 @@ fn initialize_bevy_runtime_shell(
     runtime.install_browser_runtime_files()?;
     #[cfg(any(test, feature = "location-tester"))]
     let runtime_tile_start = matches!(&start, BevyShellStart::NewGameAtRuntimeTile { .. });
+    #[cfg(all(feature="location-tester",not(target_arch="wasm32")))]
+    let fair_capture = runtime_tile_start && config.render_test_party && config.quick_save_path.is_none()
+        && config.render_test_screenshot.is_some() && !config.render_test_live;
     #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
     native_profile::stage("mount", true);
     #[cfg(not(target_arch = "wasm32"))]
@@ -10121,6 +10136,7 @@ fn initialize_bevy_runtime_shell(
         ring_toss: None,
         casino: None,
         outings: None,
+        show: None,
         frontier: None,
         visible_heal_machine: None,
         visible_magnet_train: None,
@@ -10464,6 +10480,14 @@ fn initialize_bevy_runtime_shell(
     // frame.
     mark_runtime_snapshot_dirty(&mut runtime_shell);
     safari_catch_visible::restore(&mut runtime_shell)?;
+    #[cfg(all(feature="location-tester",not(target_arch="wasm32")))]
+    if fair_capture && let Ok(frame) = std::env::var("CRYSTAL_RENDER_TEST_BAKERY") {
+        runtime_shell = bakery_capture::frame(runtime_shell, &frame)?;
+    }
+    #[cfg(all(feature="location-tester",not(target_arch="wasm32")))]
+    if fair_capture && let Ok(frame) = std::env::var("CRYSTAL_RENDER_TEST_SHOW") {
+        outings::show::capture::frame(&mut runtime_shell,&frame)?;
+    }
     Ok(runtime_shell)
 }
 
@@ -10623,6 +10647,7 @@ mod field_text_timing;
 #[cfg(feature = "voxel-view")]
 mod mouse_movement;
 mod natural_movement;
+mod field_tick;
 mod standard_capture_resume;
 
 fn visible_controller_snapshot(

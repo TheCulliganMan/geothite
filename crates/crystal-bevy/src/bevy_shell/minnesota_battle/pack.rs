@@ -1,6 +1,8 @@
 //! Field and battle share one five-row Pack. Each controller owns its
 //! own item order, cursor and permitted actions.
 use anyhow::{Context, Result};
+use crystal_core::northstar::berries::Berry;
+use crystal_core::northstar::pies::{Flavor, Pie};
 use crystal_runtime::{RuntimeItemCatalogSnapshot, RuntimeShellSnapshot};
 
 use super::super::{
@@ -40,16 +42,19 @@ pub(in crate::bevy_shell) fn render(
         FieldPackPocket::Balls => (1, "BALLS", CORAL),
         FieldPackPocket::KeyItems => (2, "KEY ITEMS", GOLD),
         FieldPackPocket::TmHm => (3, "TM/HM", SKY),
+        FieldPackPocket::Custom(id) if id == "FRUIT" => (4, "FRUIT", CORAL),
+        FieldPackPocket::Custom(id) if id == "PIES" => (5, "PIES", GOLD),
         FieldPackPocket::Custom(_) => anyhow::bail!("unrecognized Pack pocket"),
     };
     let mut panel = Panel::new(160, 144);
     panel.rect(0, 0, 160, 144, NIGHT);
-    let balls = matches!(pocket, FieldPackPocket::Balls);
+    let preview_item = matches!(index, 1 | 5);
     let preview = items
         .get(selected)
-        .filter(|_| balls)
+        .filter(|_| preview_item)
         .map(|(id, _)| id.as_str());
-    header(&mut panel, heading, index, accent, preview);
+    let pail = !in_battle && shell.pc_item_action.is_none();
+    header(&mut panel, heading, index, accent, preview, pail);
     let total = items.len() + 1; // The final row always belongs to Cancel.
     let count = (total - first).min(ROWS);
     match mode {
@@ -95,6 +100,11 @@ pub(in crate::bevy_shell) fn render(
             .find(|it| it.item_id == *id)
             .with_context(|| format!("missing Pack item {id}"))?;
         let name = item_name(item, pocket, snapshot)?;
+        let row_name = if index == 5 {
+            if name == "NORTHERN LIGHTS PIE" { "N. LIGHTS" } else { name.trim_end_matches(" PIE") }
+        } else {
+            &name
+        };
         let can_give = !item
             .property
             .split('|')
@@ -109,17 +119,31 @@ pub(in crate::bevy_shell) fn render(
         row(
             &mut panel,
             y,
-            &name,
+            row_name,
             Some(item),
             stack.then_some(*quantity),
             (selected == i).then_some(picking),
             usable,
         );
         if i == selected {
-            title = name;
+            title = match Berry::from_item(id) {
+                Some(berry) => format!("{name} / {}", berry.flavor().label()),
+                None => name,
+            };
             unavailable = !usable;
             details = if matches!(pocket, FieldPackPocket::TmHm) {
                 machine_details(snapshot, item)?
+            } else if let Some(pie) = Pie::from_item(id) {
+                let healing = if pie.has(Flavor::Sweet) { "3/8" } else { "1/4" };
+                let extra = match (pie.has(Flavor::Fresh), pie.has(Flavor::Rich)) {
+                    (true, true) => " CURE +PP",
+                    (true, false) => " CURE",
+                    (false, true) => " +PP",
+                    _ => "",
+                };
+                // Keep the two held-effect lines together. The third line
+                // describes only what choosing USE does immediately.
+                format!("HELD {}\nUSE {healing} HP{extra}", pie.description().to_uppercase())
             } else {
                 display(snapshot.item_description(id).unwrap_or_default())
             };
@@ -207,22 +231,22 @@ pub(in crate::bevy_shell) fn render(
     Ok(panel)
 }
 
-fn header(panel: &mut Panel, title: &str, index: usize, accent: Ink, ball: Option<&str>) {
+fn header(panel: &mut Panel, title: &str, index: usize, accent: Ink, item: Option<&str>, pail: bool) {
     panel.rect(0, 0, 160, 16, EDGE);
     panel.rect(0, 15, 160, 1, SLATE);
     panel.rect(0, 15, 40, 1, accent);
     super::super::northstar_window::star(panel, 6, 7, GOLD);
     panel.title(13, 4, "PACK", PAPER);
-    panel.label(46, 4, title, accent);
-    pack_art::tabs(panel, index, accent);
+    panel.label(46, 4, if pail && index == 2 { "KEYS" } else { title }, accent);
+    pack_art::tabs(panel, index, accent, pail);
     panel.rect(3, 24, 35, 27, LAKE);
     panel.rect(6, 21, 29, 33, LAKE);
     panel.rect(9, 53, 23, 1, accent);
     panel.rect(12, 49, 17, 2, NIGHT);
-    if let Some(ball) = ball {
+    if index == 1 && let Some(ball) = item {
         capture_art::icon(&mut panel.pixels, ball, 9, 25, 23);
     } else {
-        pack_art::icon(panel, 8, 25, index);
+        pack_art::icon(panel, 8, 25, index, item);
     }
     panel.rect(40, TOP, 1, ROWS * STRIDE - 1, LAKE);
 }

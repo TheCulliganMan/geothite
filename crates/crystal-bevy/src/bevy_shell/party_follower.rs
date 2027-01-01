@@ -622,7 +622,9 @@ impl Scene<'_, '_> {
         let jump = shell.visible_ledge_jump;
         let subframe = self.timer.as_ref().map_or(0., |timer| timer.presentation_subframe());
         let offset = jump.map_or_else(
-            || shell.natural_movement.displacement(map, world.player.tile),
+            || shell.natural_movement.presented_displacement(
+                map, world.player.tile, self.timer.as_deref(),
+            ),
             |step| step.ground_offset(subframe),
         );
         let here = if let Some(step) = jump {

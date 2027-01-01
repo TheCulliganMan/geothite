@@ -11,7 +11,7 @@ use super::{
 };
 
 pub(super) fn compose(
-    tiles: &[Handle<Image>],
+    tiles: &[crystal_render_api::VisualTile],
     sources: &[ResolvedRenderSource<'_>],
     window: VisualWorldWindow,
     snow: bool,
@@ -20,7 +20,9 @@ pub(super) fn compose(
 ) -> Handle<Image> {
     let width = window.size.x as usize;
     let height = window.size.y as usize;
-    let texture = compose_visual_world_tiles(tiles, width, height, existing, images);
+    let texture = compose_visual_world_tiles(
+        tiles.iter().map(|tile| &tile.texture), width, height, existing, images,
+    );
     let Some(mut image) = images.get_mut(&texture) else {
         return texture;
     };

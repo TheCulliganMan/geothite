@@ -2991,10 +2991,7 @@ fn selected_custom_bag_item_id(
     pocket_id: &str,
 ) -> Result<String> {
     let snapshot = runtime_shell.shell.snapshot()?;
-    let item_ids = snapshot
-        .bag
-        .custom_pockets
-        .get(pocket_id)
+    let item_ids = field_group(&snapshot, pocket_id)
         .with_context(|| format!("bag custom pocket {pocket_id} is not present"))?
         .iter()
         .filter(|item| item.quantity > 0)
@@ -3063,15 +3060,12 @@ fn selected_field_pack_cancel_row(
             snapshot.bag.tm_hm.len(),
         ),
         FieldPackPocket::Custom(pocket_id) => {
-            let items = snapshot
-                .bag
-                .custom_pockets
-                .get(pocket_id)
+            let items = field_group(&snapshot, pocket_id)
                 .with_context(|| format!("bag custom pocket {pocket_id} is not present"))?;
             (
                 &runtime_shell.custom_item_cursor,
                 custom_pack_surface_id(pocket_id),
-                carried_item_count(items),
+                carried_item_count(&items),
             )
         }
     };

@@ -90,6 +90,7 @@ pub(super) fn render(scene: usize) -> Vec<u8> {
         19 => frame.blue_ribbon(),
         20 => frame.giant_wheel(),
         21 => frame.timer_photo(),
+        22 => frame.show_ring(),
         _ => frame.rect(0, 0, 160, 96, NIGHT),
     }
     frame.0
@@ -105,6 +106,34 @@ fn grain(x: i32, y: i32, limit: i32) -> i32 {
     ((n ^ (n >> 15)) % limit as u32) as i32
 }
 impl Canvas {
+    fn show_ring(&mut self) {
+        self.rect(0, 0, 160, 96, ICE);
+        self.rect(0, 38, 160, 58, GOLD);
+        for i in 0..20 {
+            let x = i * 8;
+            let ink = if i % 2 == 0 { RED } else { LIGHT };
+            self.rect(x, 0, 8, 9, ink);
+            self.oval(x + 4, 9, 4, 3, ink);
+            let y = 31 - grain(x, 11, 9);
+            self.rect(x, y, 8, 38 - y, [PLUM, TEAL, RED][i as usize % 3]);
+            self.oval(x + 4, y - 4, 3, 4, RUST);
+            self.rect(x + 2, y - 5, 5, 4, CORAL);
+        }
+        for y in [36, 44] {
+            self.rect(0, y, 160, 4, RUST);
+            self.rect(0, y, 160, 2, LIGHT);
+        }
+        self.oval(80, 84, 56, 7, RUST);
+        self.rect(39, 70, 82, 16, TEAL);
+        self.rect(38, 68, 84, 4, LIGHT);
+        self.rect(79, 75, 3, 8, LEMON);
+        self.rect(77, 76, 2, 2, LEMON);
+        for x in [22, 132] {
+            self.shine(x, 53, 6, LIGHT);
+            self.shine(x + 6, 61, 2, SNOW);
+        }
+    }
+
     fn dot(&mut self, x: i32, y: i32, c: u32) {
         if !(0..160).contains(&x) || !(0..96).contains(&y) {
             return;

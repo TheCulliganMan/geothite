@@ -1989,7 +1989,7 @@ fn stage_visible_battle_messages(
             }
             BattleEvent::HeldItemHpHealed { side, item_id, amount, .. } => {
                 let item_name = item_display_name(snapshot, item_id);
-                let message = if item_id.ends_with("BERRY") || item_id == "MN_HASKAP" {
+                let message = if item_id.ends_with("BERRY") || crystal_core::northstar::pies::pail_item(item_id) {
                     format!("{} +{amount} HP\nwith {item_name}!", name(*side))
                 } else {
                     format!("{} healed\nwith {item_name}!", name(*side))

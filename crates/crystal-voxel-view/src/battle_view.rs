@@ -85,14 +85,34 @@ mod capture_tiles;
 mod row_capture;
 #[path = "battle_skinning.rs"]
 mod skinning;
+#[path = "battle_uploads.rs"]
+mod uploads;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "battle_mesh_prefetch.rs"]
+mod mesh_prefetch;
+#[cfg(not(target_arch = "wasm32"))]
+pub use mesh_prefetch::BattleMeshPrefetch;
 
 pub(crate) fn warm_species_visibility(rig: &'static crate::species_rig::SpeciesRig) {
     rig.prepare_surface();
     let _ = skinning::cached_influence_bounds(rig);
 }
 
+/// Warm a native battle participant's immutable geometry, including alternate
+/// forms. Regional art must first be prepared from the mounted pack. An absent
+/// model leaves the normal source-picture fallback intact.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn prewarm_battle_model(model_id: &str) {
+    if let Some(rig) = crate::battle_species_models::rig(model_id) {
+        warm_species_visibility(rig);
+        let _ = model_measurements(rig);
+    }
+}
+
 #[path = "battle_stage_lighting.rs"]
 mod stage_lighting;
+#[path = "battle_stage_preparation.rs"]
+mod stage_preparation;
 #[path = "battle_trail_light.rs"]
 mod trail_light;
 
@@ -103,6 +123,9 @@ impl Plugin for BattleViewPlugin {
         if app.world().contains_resource::<AssetServer>() {
             app.add_plugins(Material2dPlugin::<BattleCompositeMaterial>::default());
             if let Some(render_app) = app.get_sub_app_mut(bevy::render::RenderApp) {
+                // Pay for thread startup before the first encounter.
+                #[cfg(not(target_arch = "wasm32"))]
+                let _ = crate::BattleWorkers::get();
                 // Bevy 0.14's Material2d plugin has no image preparation
                 // dependency. A resized image must exist before rebinding it.
                 render_app.add_systems(
@@ -142,6 +165,7 @@ impl Plugin for BattleViewPlugin {
             .init_resource::<BattleFlashMode>()
             .init_resource::<VisualBattleCanvas>()
             .init_resource::<BattleViewStatus>()
+            .init_resource::<EntryWaits>()
             .init_resource::<BattleScene>()
             .init_resource::<trainers::BattleTrainers>()
             .init_resource::<BattleGrassMask>()
@@ -218,7 +242,7 @@ impl Plugin for BattleViewPlugin {
                     sync_modeled_source_effects,
                 )
                     .chain()
-                    .run_if(scene_initialized)
+                    .run_if(battle_work)
                     .after(toggle_battle_flash_mode)
                     .after(crate::toggle_voxel_view)
                     .after(crate::sync_voxel_view)
@@ -235,6 +259,31 @@ fn scene_initialized(scene: Res<BattleScene>) -> bool {
     scene.render_target.is_some()
 }
 
+// The first inactive update closes every presentation lease. After that an
+// empty battle should not serialize the field behind an exclusive World system.
+// A witnessed location can precede the battle packet during a walking step.
+fn battle_work(
+    scene: Res<BattleScene>,
+    frame: Res<VisualBattleFrame>,
+    location: Res<crystal_render_api::BattleLocationFrame>,
+    terrain: Res<EncounterTerrain>,
+    mut previous: Local<bool>,
+) -> bool {
+    let requested = frame.active || location.location.is_some() || terrain.generation().is_some();
+    let retire = std::mem::replace(&mut *previous, requested);
+    scene.render_target.is_some() && (requested || retire)
+}
+
+/// Concurrent entry dependencies, sampled independently of presentation.
+#[derive(Resource, Clone, Copy, Default, serde::Serialize)]
+pub(super) struct EntryWaits {
+    pub trainers: bool,
+    pub terrain: bool,
+    pub camera: bool,
+    pub meshes: bool,
+    pub stage: bool,
+}
+
 /// Explicit diagnostics distinguish exact modeled species from source-art
 /// fallback; support for an icon family never claims a modeled Pokédex entry.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
@@ -244,7 +293,7 @@ pub struct BattleViewStatus {
     pub spatial_weather: bool,
     /// Offscreen scene ready for rendering, independently of field ownership.
     pub prepared: bool,
-    /// A witnessed encounter is still preparing its scenery or camera.
+    /// A witnessed encounter is still preparing its actors, scenery or camera.
     pub preparation_pending: bool,
     pub active_frames: u32,
     pub modeled_species: Vec<String>,
@@ -590,6 +639,21 @@ struct ActorKey {
     modeled: bool,
     model_palette: Option<crystal_render_api::VisualPokemonModelPalette>,
 }
+
+impl ActorKey {
+    fn for_battler(battler: &VisualBattleBattler, modeled: bool) -> Self {
+        Self {
+            species: if battler.model_id() == battler.species_id.as_ref() {
+                battler.species_id.clone()
+            } else {
+                Arc::from(battler.model_id())
+            },
+            party_index: battler.party_index,
+            modeled,
+            model_palette: battler.model_palette,
+        }
+    }
+}
 struct ActorInstance {
     entity: Entity,
     key: ActorKey,
@@ -633,8 +697,7 @@ fn actor_mesh(
     rig: Option<&crate::species_rig::SpeciesRig>,
     rotation: Quat,
     vertex_lighting: bool,
-    meshes: &mut Assets<Mesh>,
-) -> (Handle<Mesh>, Option<Vec<[f32; 4]>>) {
+) -> (Mesh, Option<Vec<[f32; 4]>>) {
     let mut painted = data.clone();
     if vertex_lighting {
         painted.colors = actor_vertex_lit_colors(data, rotation);
@@ -653,7 +716,7 @@ fn actor_mesh(
         _ => None,
     };
     mesh.asset_usage = RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD;
-    (meshes.add(mesh), neutral)
+    (mesh, neutral)
 }
 
 fn apply_actor_palette(
@@ -680,17 +743,19 @@ fn apply_actor_palette(
                 );
                 source_lit_color(neutral, mapped, bgp, flash_mode)
             })
-        })
-        .collect::<Vec<_>>();
+        });
     // The studio outline shares this upload. Keep its ink stable while
-    // hit flashes and temporary palettes change the body pigments.
+    // hit flashes and temporary palettes change the body pigments. Write
+    // directly into the mesh, including the common no-outline case.
     if let Some(bevy::mesh::VertexAttributeValues::Float32x4(existing)) =
         mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR)
-        && existing.len() > colors.len()
+        && existing.len() >= data.colors.len()
     {
-        existing[..colors.len()].copy_from_slice(&colors);
+        for (pixel, color) in existing.iter_mut().zip(colors) {
+            *pixel = color;
+        }
     } else {
-        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors.collect::<Vec<_>>());
     }
 }
 
@@ -714,9 +779,40 @@ impl BattleModelBounds {
     }
 }
 
+#[derive(Clone, Copy)]
+struct ModelMeasurements {
+    bounds: BattleModelBounds,
+    contact: Option<BattleModelBounds>,
+    low_body: Option<BattleModelBounds>,
+}
+
+// A rig has a stable process-lifetime address. Neither party slots nor
+// palettes change its triangle connectivity. Never hold the cache lock while
+// traversing the mesh or building the temporary union-find table.
+fn model_measurements(rig: &'static crate::species_rig::SpeciesRig) -> ModelMeasurements {
+    use std::sync::Mutex;
+
+    static CACHE: OnceLock<Mutex<HashMap<usize, ModelMeasurements>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = std::ptr::from_ref(rig) as usize;
+    if let Some(value) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&key).copied() {
+        return value;
+    }
+    let bounds = BattleModelBounds::from_surface(&rig.neutral);
+    let contact = if crate::species_rig::motion::battle_hovers(rig.species.name()) {
+        None
+    } else {
+        grounded_contact_bounds(&rig.neutral, bounds)
+    };
+    let low_body = contact.and_then(|_| low_body_shadow_bounds(&rig.neutral, bounds));
+    let value = ModelMeasurements { bounds, contact, low_body };
+    cache.lock().unwrap_or_else(|e| e.into_inner()).insert(key, value);
+    value
+}
+
 /// Register the floor-connected geometry close enough to cast contact shading.
 /// Suspended plumes stay excluded, while rounded pads retain a visible soft edge.
-/// This immutable registration is cached once when creating an actor.
+/// This immutable registration is shared by all actors with the same rig.
 fn grounded_contact_bounds(
     model: &SurfaceMeshData,
     bounds: BattleModelBounds,
@@ -844,6 +940,9 @@ struct BattleScene {
     outdoor: Option<stage_lighting::Outdoor>,
     actors: [Option<ActorInstance>; 2],
     partners: [Option<ActorInstance>; 2],
+    uploads: uploads::Lineup,
+    #[cfg(not(target_arch = "wasm32"))]
+    stage_preparation: stage_preparation::Preparation,
     formation: Option<double_arena::Formation>,
     double_fit: Option<double_arena::FitCache>,
     species_meshes: HashMap<Arc<str>, Option<&'static SurfaceMeshData>>,
@@ -871,6 +970,7 @@ struct BattleScene {
     quality: BattleRenderQuality,
     software_renderer: bool,
     render_target: Option<Handle<Image>>,
+    hidden_draws: u8,
     render_size: UVec2,
     row_targets: [Handle<Image>; 2],
     row_sizes: [UVec2; 2],
@@ -1066,12 +1166,11 @@ impl BattleScene {
         if self.species_meshes.contains_key(id) {
             return;
         }
-        let mesh = crate::battle_species_models::rig(id).map(|rig| &rig.neutral);
-        if let Some(data) = mesh {
-            self.species_bounds
-                .insert(Arc::from(id), BattleModelBounds::from_surface(data));
+        let rig = crate::battle_species_models::rig(id);
+        if let Some(rig) = rig {
+            self.species_bounds.insert(Arc::from(id), model_measurements(rig).bounds);
         }
-        self.species_meshes.insert(Arc::from(id), mesh);
+        self.species_meshes.insert(Arc::from(id), rig.map(|rig| &rig.neutral));
     }
 }
 
@@ -1150,6 +1249,7 @@ struct PendingBattleCameraFit {
     #[cfg(not(target_arch = "wasm32"))]
     task: Option<(
         BattleLayoutKey,
+        BattleSceneLayout,
         bevy::tasks::Task<Result<(BattleSceneLayout, [Vec3; 2]), &'static str>>,
     )>,
 }
@@ -1182,7 +1282,8 @@ fn sync_battle_layout(
     mut establishing: Local<Option<BattleSceneLayout>>,
     mut pending: Local<PendingBattleCameraFit>,
 ) {
-    if !frame.active || frame.use_source_scene || frame.validate().is_err() {
+    let _trace = crate::loading_trace::span("battle.layout", || serde_json::json!({}));
+    if !frame.active || frame.models_pending || frame.use_source_scene || frame.validate().is_err() {
         *previous = None;
         *establishing = None;
         #[cfg(not(target_arch = "wasm32"))]
@@ -1374,13 +1475,25 @@ fn sync_battle_layout(
                 scenery.reject_layout("battler lacks an authored neutral water stance");
                 return None;
             };
+            // A worker owns the search. Reuse its starting camera until the
+            // viewport, lineup, support, UI strip or encounter changes.
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some((requested, seed, _)) = pending.task.as_ref()
+                && *requested == key
+            {
+                return Some((seed.clone(), supported));
+            }
             scenery.reject_layout("battlers do not fit the checked encounter anchors");
             BattleSceneLayout::for_map_bodies(supported, anchors, viewport)
                 .map(|layout| (layout.reserve_ui(supported, safe_y), supported))
         });
         let next = if let Some((mut anchored, supported)) = anchored {
             #[cfg(not(target_arch = "wasm32"))]
-            let asynchronous = frame.preparing || pending.task.is_some();
+            let workers = (frame.preparing || pending.task.is_some())
+                .then(crate::BattleWorkers::get)
+                .flatten();
+            #[cfg(not(target_arch = "wasm32"))]
+            let asynchronous = workers.is_some();
             #[cfg(target_arch = "wasm32")]
             let asynchronous = frame.preparing || pending.search.is_some();
             #[cfg(target_arch = "wasm32")]
@@ -1439,12 +1552,12 @@ fn sync_battle_layout(
                 pending.search = None;
             }
             #[cfg(not(target_arch = "wasm32"))]
-            if asynchronous {
-                use bevy::tasks::{AsyncComputeTaskPool, futures_lite::future};
+            if let Some(workers) = workers {
+                use bevy::tasks::futures_lite::future;
                 if pending
                     .task
                     .as_ref()
-                    .is_some_and(|(requested, _)| requested != &key)
+                    .is_some_and(|(requested, _, _)| requested != &key)
                 {
                     pending.task = None;
                 }
@@ -1453,7 +1566,8 @@ fn sync_battle_layout(
                     let mut candidate = anchored.clone();
                     pending.task = Some((
                         key,
-                        AsyncComputeTaskPool::get().spawn(async move {
+                        anchored.clone(),
+                        workers.spawn("camera", move || {
                             if snapshot.establish_camera(&mut candidate, supported, viewport) {
                                 Ok((candidate, snapshot.fit_anchors().unwrap()))
                             } else {
@@ -1465,7 +1579,7 @@ fn sync_battle_layout(
                 let completed = pending
                     .task
                     .as_mut()
-                    .and_then(|(_, task)| future::block_on(future::poll_once(task)));
+                    .and_then(|(_, _, task)| future::block_on(future::poll_once(task)));
                 let Some(completed) = completed else {
                     scenery.reject_layout("battle camera is preparing offscreen");
                     return;
@@ -1677,6 +1791,7 @@ fn setup_battle_scene(
     scene.software_renderer = adapter
         .as_ref()
         .is_some_and(|adapter| crate::software_renderer(&adapter.name));
+    scene.uploads.native = adapter.is_some() && !cfg!(target_arch = "wasm32");
     #[cfg(not(target_arch = "wasm32"))]
     let (requested_quality, requested_lighting) = (
         std::env::var("CRYSTAL_BATTLE_QUALITY")
@@ -1697,7 +1812,11 @@ fn setup_battle_scene(
     );
     scene.quality = quality;
     scene.vertex_lighting = vertex_lighting;
-    let mask_image = images.add(battle_row_target_image(UVec2::ONE));
+    #[cfg(not(target_arch = "wasm32"))]
+    if scene.uploads.native && !vertex_lighting {
+        commands.insert_resource(scene.uploads.prefetch.clone());
+    }
+    let mask_image = images.add(battle_target_image(UVec2::ONE));
     grass_mask.image = Some(mask_image.clone());
     grass_mask.size = UVec2::ONE;
     commands.spawn((
@@ -1731,7 +1850,7 @@ fn setup_battle_scene(
         RenderLayers::layer(BATTLE_GRASS_MASK_LAYER),
         BattleGrassMaskCamera,
     ));
-    scene.row_targets = std::array::from_fn(|_| images.add(battle_row_target_image(UVec2::ONE)));
+    scene.row_targets = std::array::from_fn(|_| images.add(battle_target_image(UVec2::ONE)));
     scene.row_sizes = [UVec2::ONE; 2];
     for index in 0..2 {
         commands.spawn((
@@ -2021,14 +2140,15 @@ fn setup_battle_scene(
 }
 
 fn battle_target_image(size: UVec2) -> Image {
-    let mut image = Image::new_fill(
+    // The arena clears to its live sky and the row views clear to transparent
+    // with REPLACE. None of these attachments consumes CPU-authored pixels.
+    let mut image = Image::new_uninit(
         Extent3d {
             width: size.x,
             height: size.y,
             depth_or_array_layers: 1,
         },
         TextureDimension::D2,
-        &[0, 0, 0, 255],
         TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::all(),
     );
@@ -2046,17 +2166,6 @@ fn battle_composite_mesh(row_overlay: bool) -> Mesh {
         vec![[if row_overlay { 1.0 } else { 0.0 }, 0.0, 0.0, 1.0]; 4],
     );
     mesh
-}
-
-fn battle_row_target_image(size: UVec2) -> Image {
-    let mut image = battle_target_image(size);
-    image
-        .data
-        .as_mut()
-        .expect("CPU image pixels")
-        .chunks_exact_mut(4)
-        .for_each(|pixel| pixel[3] = 0);
-    image
 }
 
 fn sync_battle_target(
@@ -2085,6 +2194,7 @@ fn sync_battle_target(
         Without<BattleCamera>,
     >,
 ) {
+    let _trace = crate::loading_trace::span("battle.targets", || serde_json::json!({}));
     let output = windows.single().map_or(UVec2::ZERO, |window| {
         UVec2::new(window.physical_width(), window.physical_height())
     });
@@ -2103,6 +2213,17 @@ fn sync_battle_target(
     };
     status.render_size = scene.quality.target_size(canvas_pixels);
     let active = (status.active || status.prepared) && output.min_element() > 0;
+    // Exercise the actual pipelines while the field owns presentation, then
+    // park the hidden camera. Keep all scene updates and the target alive.
+    // The first visible frame always draws, even on a shortened trainer cut.
+    const WARM_DRAWS: u8 = 4;
+    if !active || !frame.preparing || scene.render_size != status.render_size || layout.is_changed() {
+        scene.hidden_draws = 0;
+    }
+    let draw = active && (!frame.preparing || scene.hidden_draws < WARM_DRAWS);
+    if draw && frame.preparing {
+        scene.hidden_draws += 1;
+    }
     if !active && scene.render_target.is_some() {
         status.render_size = scene.render_size;
     }
@@ -2119,7 +2240,9 @@ fn sync_battle_target(
         // A settled image lease has no pending writer. Pin its GPU view and
         // dimensions through Hidden/EnterMon; do not clear or resize it here.
         if index == 1 && capture_bridge.image_active() {
-            camera.is_active = false;
+            if camera.is_active {
+                camera.is_active = false;
+            }
             continue;
         }
         let row_active = active
@@ -2128,11 +2251,13 @@ fn sync_battle_target(
                     && scene.actors[index]
                         .as_ref()
                         .is_some_and(|actor| actor.key.modeled && !actor.is_articulated())));
-        camera.is_active = row_active;
+        if camera.is_active != row_active {
+            camera.is_active = row_active;
+        }
         if row_active && scene.row_sizes[index] != status.render_size {
             let target = scene.row_targets[index].clone();
             images
-                .insert(target.id(), battle_row_target_image(status.render_size))
+                .insert(target.id(), battle_target_image(status.render_size))
                 .expect("retained battle row target remains live");
             // Stable IDs get fresh GPU views. Invalidate the material binding,
             // even for a held frame or a zero-scroll first extraction tick.
@@ -2153,8 +2278,8 @@ fn sync_battle_target(
         return;
     };
     for (mut camera, _) in &mut battle_cameras {
-        if camera.is_active != active {
-            camera.is_active = active;
+        if camera.is_active != draw {
+            camera.is_active = draw;
         }
     }
     if active && scene.render_size != status.render_size {
@@ -2250,6 +2375,13 @@ fn sync_battle_composite(
         Or<(With<BattleCompositeSprite>, With<BattleRowCompositeSprite>)>,
     >,
 ) {
+    let _trace = crate::loading_trace::span("battle.composite", || serde_json::json!({}));
+    if !status.active {
+        for (_, _, mut visibility, _) in &mut sprites {
+            visibility.set_if_neq(Visibility::Hidden);
+        }
+        return;
+    }
     let camera = cameras
         .iter()
         .find(|(camera, _, target, _, layers, image_composite)| {
@@ -2269,7 +2401,7 @@ fn sync_battle_composite(
     );
     for (material, mut transform, mut visibility, row_overlay) in &mut sprites {
         let Some((_, projection, _, camera, _, _)) =
-            camera.filter(|_| status.active && status.output_size.min_element() > 0)
+            camera.filter(|_| status.output_size.min_element() > 0)
         else {
             visibility.set_if_neq(Visibility::Hidden);
             continue;
@@ -2313,6 +2445,23 @@ fn sync_battle_composite(
     }
 }
 
+// Keep the status strings alive across animation frames. Names are in
+// presentation order, which can change independently of the uploaded rigs.
+fn update_names<'a>(names: &mut Vec<String>, visible: impl Iterator<Item = &'a str>) {
+    let mut length = 0;
+    for name in visible {
+        if let Some(current) = names.get_mut(length) {
+            if current.as_str() != name {
+                name.clone_into(current);
+            }
+        } else {
+            names.push(name.to_owned());
+        }
+        length += 1;
+    }
+    names.truncate(length);
+}
+
 #[allow(clippy::too_many_arguments)]
 fn sync_battle_scene(
     mut commands: Commands,
@@ -2331,6 +2480,7 @@ fn sync_battle_scene(
         Option<Res<crystal_render_api::BattleLocationFrame>>,
         ResMut<Assets<Image>>,
         ResMut<Assets<crate::VoxelMaterial>>,
+        ResMut<EntryWaits>,
     ),
     flash_mode: Res<BattleFlashMode>,
     time: Res<Time>,
@@ -2424,9 +2574,10 @@ fn sync_battle_scene(
     >,
 ) {
     let (settings, layout, captures, capture_bridge, mut inverse_binds, scenery, trainers,
-        reduced, clock, weather, location, mut images, mut surfaces) = presentation;
+        reduced, clock, weather, location, mut images, mut surfaces, mut waits) = presentation;
     #[cfg(feature = "operation-trace")]
     let _span = bevy::log::info_span!("crystal_battle_render_sync").entered();
+    let _trace = crate::loading_trace::span("battle.scene", || serde_json::json!({}));
     let valid = frame.validate();
     // A clipped picture is a source raster operation, not a Pokémon walking
     // below the floor or through the map's collision boundary. Its validated
@@ -2454,31 +2605,56 @@ fn sync_battle_scene(
     let map_ready = scenery.accepted() || regional_stage;
     #[cfg(test)]
     let map_ready = map_ready || scene.isolated_renderer_test;
+    let preparing = settings.enabled && frame.active && frame.preparing
+        && !frame.use_source_scene && valid.is_ok();
+    let meshes_pending = uploads::stage(&mut scene, &frame, preparing, &mut meshes);
+    let desired = BattleArena::for_frame(&frame, weather.as_deref());
+    #[cfg(not(target_arch = "wasm32"))]
+    let (prepared_stage, stage_pending) = {
+        // Overlap confirmed stage work with the remaining pictures, trainers
+        // and participant uploads. A retained map or matching arena wins.
+        let build = preparing && scene.uploads.native && regional_stage
+            && !arenas.iter().any(|(_, existing, _, _)| *existing == desired);
+        let request = build.then_some((desired, scene.vertex_lighting));
+        let ready = scene.stage_preparation.advance(request);
+        (ready, scene.stage_preparation.pending())
+    };
+    #[cfg(target_arch = "wasm32")]
+    let (prepared_stage, stage_pending) = (None::<Box<stage_preparation::Geometry>>, false);
+    let camera = scenery.reason() == Some("battle camera is preparing offscreen");
     let active = settings.enabled
         && frame.active
+        && !meshes_pending
+        && !stage_pending
+        && !frame.models_pending
         && !frame.use_source_scene
         && map_ready
         && valid.is_ok()
         && capture_bridge.allows_scene()
         && trainers.ready;
-    status.modeled_trainers = if active {
-        frame
-            .trainers
+    update_names(
+        &mut status.modeled_trainers,
+        frame.trainers
             .iter()
             .enumerate()
-            .filter(|(index, _)| trainers::present(&frame, *index))
+            .filter(|(index, _)| active && trainers::present(&frame, *index))
             .filter_map(|(_, trainer)| trainer.as_ref())
             .filter(|trainer| trainers::kind(&trainer.source_id).is_some())
-            .map(|trainer| trainer.source_id.to_string())
-            .collect()
-    } else {
-        Vec::new()
-    };
+            .map(|trainer| trainer.source_id.as_ref()),
+    );
     status.prepared = active;
     status.preparation_pending = settings.enabled
         && frame.preparing
         && !active
-        && (scenery.preparation_pending() || !trainers.ready);
+        && (frame.models_pending || meshes_pending || stage_pending
+            || scenery.preparation_pending() || !trainers.ready);
+    *waits = EntryWaits {
+        trainers: preparing && !trainers.ready,
+        terrain: preparing && !camera && !map_ready && scenery.preparation_pending(),
+        camera: preparing && camera,
+        meshes: meshes_pending,
+        stage: stage_pending,
+    };
     status.active = active && !frame.preparing;
     status.active_frames = if status.active {
         status.active_frames.saturating_add(1)
@@ -2494,23 +2670,23 @@ fn sync_battle_scene(
         None
     };
     status.spatial_weather = status.active && scene.outdoor.is_some();
-    status.map_scenery_id = (active && scenery.accepted()).then(|| frame.map_id.to_string());
+    let scenery_id = (active && scenery.accepted()).then_some(frame.map_id.as_ref());
+    if status.map_scenery_id.as_deref() != scenery_id {
+        status.map_scenery_id = scenery_id.map(str::to_owned);
+    }
     status.map_scenery_fallback_reason = (settings.enabled && frame.active
         && frame.doubles.is_none() && !scenery.accepted())
         .then(|| scenery.reason().unwrap_or("no witnessed map geometry"));
     let snow_ground = weather.as_deref().and_then(|w| w.snow_ground);
-    let desired = BattleArena::for_frame(&frame, weather.as_deref());
     let (dark, light) = source_environment_palette(frame.source.as_ref(), *flash_mode);
     for (mut camera, mut transform, mut projection, mut dome) in &mut cameras {
-        if camera.is_active != active {
-            camera.is_active = active;
-        }
+        // sync_battle_target owns activation after the canvas size is known.
         if active {
             transform.set_if_neq(layout.camera);
-            if let Projection::Perspective(p) = &mut *projection {
-                if p.far != layout.far {
-                    p.far = layout.far;
-                }
+            if matches!(&*projection, Projection::Perspective(p) if p.far != layout.far)
+                && let Projection::Perspective(p) = &mut *projection
+            {
+                p.far = layout.far;
             }
             let kettle_gorge = regional_stage && kettle_arena(&frame);
             let base = if kettle_gorge {
@@ -2548,14 +2724,16 @@ fn sync_battle_scene(
     }
     // Keep one stage and its moving parts. Camera changes and party swaps
     // can adjust the spacing without rebuilding scenery.
-    let mut create_stage = active && regional_stage;
-    let kettle_stage = desired.kettle;
+    // Publish ready buffers even while trainers or actors are still loading.
+    // Hide the root until the normal readiness gate opens the whole scene.
+    let mut create_stage = regional_stage && (active || prepared_stage.is_some());
+    let stage_visibility = if active { Visibility::Visible } else { Visibility::Hidden };
     let stage_pose = Transform::from_scale(Vec3::new(layout.arena_scale, 1., layout.arena_scale));
     for (entity, stage, mut visibility, mut transform) in &mut arenas {
         if !create_stage {
             visibility.set_if_neq(Visibility::Hidden);
         } else if *stage == desired {
-            visibility.set_if_neq(Visibility::Visible);
+            visibility.set_if_neq(stage_visibility);
             transform.set_if_neq(stage_pose);
             create_stage = false;
         } else {
@@ -2563,44 +2741,29 @@ fn sync_battle_scene(
         }
     }
     if create_stage {
-        let mut gorge_stone=SurfaceMeshData::default();
-        let mut gorge_falls=SurfaceMeshData::default();
-        let (mut geometry, mut ground) = if kettle_stage {
-            let (mut g,mut m)=(SurfaceMeshData::default(),SurfaceMeshData::default());
-            kettle::append(&mut g, &mut m, &mut gorge_stone, &mut gorge_falls, desired.trees);
-            (m, g)
-        } else {
-            arena_parts_with_cover(frame.environment, desired.doubles, desired.cover, desired.trees)
-        };
-        crate::foliage::calendar::color_stage(&mut geometry, desired.trees.season);
-        if scene.vertex_lighting {
-            geometry.colors = vertex_lit_colors(&geometry, Quat::IDENTITY);
-            ground.colors = vertex_lit_colors(&ground, Quat::IDENTITY);
-            gorge_stone.colors=vertex_lit_colors(&gorge_stone,Quat::IDENTITY);
-            gorge_falls.colors=diffuse_vertex_colors(&gorge_falls,Quat::IDENTITY,[0.85,0.91,0.94],0.08,0.18);
-        }
+        let _trace = crate::loading_trace::span("battle.build_stage", || serde_json::json!({}));
+        // Direct presentations and previews share the exact same builder.
+        let geometry = prepared_stage.map(|ready| *ready).unwrap_or_else(|| {
+            stage_preparation::Geometry::build(desired, scene.vertex_lighting)
+        });
         let stage = commands
             .spawn((
                 desired,
-                Mesh3d(meshes.add(geometry.into_mesh())),
+                Mesh3d(meshes.add(geometry.arena)),
                 MeshMaterial3d(if venues::modeled(desired.venue()) {
                     scene.venue_material.clone()
                 } else {
                     scene.surface_material.clone()
                 }),
                 stage_pose,
-                Visibility::Visible,
+                stage_visibility,
                 RenderLayers::layer(BATTLE_LAYER),
             ))
             .id();
-        if let GroundCover::Soudan(station) = desired.cover {
-            let (plate, mut display) = venues::soudan::plate(station);
-            if scene.vertex_lighting {
-                display.colors = vertex_lit_colors(&display, Quat::IDENTITY);
-            }
+        if let Some((plate, display)) = geometry.plate {
             commands.spawn((
                 plate,
-                Mesh3d(meshes.add(display.into_mesh())),
+                Mesh3d(meshes.add(display)),
                 MeshMaterial3d(scene.venue_material.clone()),
                 Transform::IDENTITY,
                 Visibility::Inherited,
@@ -2608,22 +2771,13 @@ fn sync_battle_scene(
                 ChildOf(stage),
             ));
         }
-        let floor = if kettle_stage {
-            Some(ground_material::BRULE_SHELF)
-        } else {
-            ground_material::slot(frame.environment)
-        };
-        if let Some(slot) = floor.filter(|_| !ground.indices.is_empty()) {
+        if let Some((slot, ground_mesh)) = geometry.floor {
             if desired.cover == GroundCover::Snow
                 && scene.snow_material.is_none()
                 && let Some(woodland) = surfaces.get(&scene.ground_materials[slot])
             {
                 let snow = ground_material::snow(&woodland.base, &mut images);
                 scene.snow_material = Some(surfaces.add(stage_material(snow)));
-            }
-            let mut ground_mesh = ground.into_mesh();
-            if !scene.vertex_lighting {
-                let _ = ground_mesh.generate_tangents();
             }
             commands.spawn((
                 Mesh3d(meshes.add(ground_mesh)),
@@ -2635,14 +2789,10 @@ fn sync_battle_scene(
                 BattleGround,
             ));
         }
-        if kettle_stage {
-            let mut cliff_mesh=gorge_stone.into_mesh();
-            if !scene.vertex_lighting {let _=cliff_mesh.generate_tangents();}
+        if let Some([cliff_mesh, fall_mesh]) = geometry.gorge {
             commands.spawn((Mesh3d(meshes.add(cliff_mesh)),
                 MeshMaterial3d(scene.ground_materials[ground_material::BRULE_BASALT].clone()),
                 Transform::IDENTITY,Visibility::Inherited,RenderLayers::layer(BATTLE_LAYER),ChildOf(stage)));
-            let mut fall_mesh=gorge_falls.into_mesh();
-            if !scene.vertex_lighting {let _=fall_mesh.generate_tangents();}
             commands.spawn((Mesh3d(meshes.add(fall_mesh)),
                 MeshMaterial3d(scene.ground_materials[ground_material::BRULE_FALLS].clone()),
                 Transform::IDENTITY,Visibility::Inherited,bevy::light::NotShadowCaster,RenderLayers::layer(BATTLE_LAYER),ChildOf(stage)));
@@ -2666,15 +2816,14 @@ fn sync_battle_scene(
         }
         scene.was_active = false;
         status.modeled_species.clear();
-        status.source_art_species =
-            if frame.active && (frame.use_source_scene || !ground_clearance || !map_ready) {
-                (0..4)
-                    .filter_map(|slot| frame.actor(slot))
-                    .map(|battler| battler.species_id.to_string())
-                    .collect()
-            } else {
-                Vec::new()
-            };
+        let show_source = frame.active && (frame.use_source_scene || !ground_clearance || !map_ready);
+        update_names(
+            &mut status.source_art_species,
+            (0..4)
+                .filter(|_| show_source)
+                .filter_map(|slot| frame.actor(slot))
+                .map(|battler| battler.species_id.as_ref()),
+        );
         return;
     }
     if !scene.was_active {
@@ -2743,8 +2892,8 @@ fn sync_battle_scene(
         }
         scene.surface_white_strength = Some(light);
     }
-    status.modeled_species.clear();
-    status.source_art_species.clear();
+    let mut modeled_names: [Option<&str>; 4] = [None; 4];
+    let mut source_names: [Option<&str>; 4] = [None; 4];
     let formation = scene.formation.zip(frame.doubles.as_ref());
     for slot in 0..4 {
         let index = slot % 2;
@@ -2764,13 +2913,7 @@ fn sync_battle_scene(
         if battler.allow_species_model {
             scene.cache_species(battler.model_id());
         }
-        let modeled_data = if layout_uses_species_model(&frame, battler)
-            && !uses_source_picture(&frame, battler)
-            && (!battler.shiny || battler.model_palette.is_some())
-            && battler
-                .pokedex_size_m
-                .is_some_and(|v| v.is_finite() && v > 0.0)
-        {
+        let modeled_data = if uploads::modeled(&frame, battler) {
             scene
                 .species_meshes
                 .get(battler.model_id())
@@ -2797,18 +2940,11 @@ fn sync_battle_scene(
             .map(|source| &source.battler_textures[index])
             .filter(|texture| **texture != Handle::default())
             .unwrap_or(&battler.texture);
-        let key = ActorKey {
-            species: Arc::from(battler.model_id()),
-            party_index: battler.party_index,
-            modeled,
-            model_palette: battler.model_palette,
-        };
+        let key = ActorKey::for_battler(battler, modeled);
         if modeled {
-            status.modeled_species.push(battler.species_id.to_string());
+            modeled_names[slot] = Some(&battler.species_id);
         } else {
-            status
-                .source_art_species
-                .push(battler.species_id.to_string());
+            source_names[slot] = Some(&battler.species_id);
         }
         // Compute the same pose for deferred spawns and existing entities.
         let (base_pose, posed) = if let Some((arena, doubles)) = formation {
@@ -2821,6 +2957,9 @@ fn sync_battle_scene(
             (base, pose)
         };
         if scene.actor(slot).is_none_or(|instance| instance.key != key) {
+            let _trace = crate::loading_trace::span("battle.spawn_actor", || {
+                serde_json::json!({"slot":slot, "model":battler.model_id()})
+            });
             if let Some(instance) = scene.actor_mut(slot).take() {
                 instance.retire(&mut commands, &mut meshes, &mut materials);
             }
@@ -2845,37 +2984,18 @@ fn sync_battle_scene(
                 }
             });
             let transform = posed;
-            let contact_bounds = if crate::species_rig::motion::battle_hovers(battler.model_id()) {
-                None
+            let measurements = skin_rig.map(model_measurements);
+            let contact_bounds = measurements.and_then(|value| value.contact);
+            let low_body_bounds = measurements.and_then(|value| value.low_body);
+            let (mesh, neutral_colors, appearance_data) = if let Some(data) = root_data {
+                let upload = scene.uploads.take(slot, &key).unwrap_or_else(|| {
+                    uploads::build(data, skin_rig, &key, transform.rotation, scene.vertex_lighting)
+                        .publish(&mut meshes)
+                });
+                (Some(upload.mesh), upload.colors, upload.appearance)
             } else {
-                root_data
-                    .zip(modeled_bounds)
-                    .and_then(|(data, bounds)| grounded_contact_bounds(data, bounds))
+                (None, None, None)
             };
-            let low_body_bounds = contact_bounds.and_then(|_| {
-                root_data
-                    .zip(modeled_bounds)
-                    .and_then(|(data, bounds)| low_body_shadow_bounds(data, bounds))
-            });
-            let appearance_data = root_data.and_then(|data| {
-                battler.model_palette.map(|palette| {
-                    Arc::new(crate::pokemon_appearance::mesh(data, palette, skin_rig))
-                })
-            });
-            let (mesh, neutral_colors) =
-                appearance_data
-                    .as_deref()
-                    .or(root_data)
-                    .map_or((None, None), |data| {
-                        let (mesh, colors) = actor_mesh(
-                            data,
-                            skin_rig,
-                            transform.rotation,
-                            scene.vertex_lighting,
-                            &mut meshes,
-                        );
-                        (Some(mesh), colors)
-                    });
             let entity = commands
                 .spawn((
                     (
@@ -3026,6 +3146,8 @@ fn sync_battle_scene(
             }
         }
     }
+    update_names(&mut status.modeled_species, modeled_names.into_iter().flatten());
+    update_names(&mut status.source_art_species, source_names.into_iter().flatten());
     for (shadow, mut transform, mut visibility) in &mut contact_shadows {
         if shadow.0 == VisualBattleSide::Enemy
             && capture_bridge.image_active()
@@ -4426,7 +4548,7 @@ pub(super) mod tests {
         let target = app
             .world_mut()
             .resource_mut::<Assets<Image>>()
-            .add(battle_row_target_image(UVec2::ONE));
+            .add(battle_target_image(UVec2::ONE));
         {
             let mut mask = app.world_mut().resource_mut::<BattleGrassMask>();
             mask.image = Some(target.clone());
@@ -5453,6 +5575,43 @@ pub(super) mod tests {
             .preparing = false;
         app.update();
         assert!(app.world().resource::<BattleViewStatus>().active);
+    }
+
+    #[test]
+    fn pending_models_hold_entry_and_only_the_hidden_camera_parks() {
+        let mut app = headless_battle_app();
+        app.world_mut().spawn((
+            Window {
+                resolution: (800, 600).into(),
+                ..default()
+            },
+            bevy::window::PrimaryWindow,
+        ));
+        {
+            let mut packet = app.world_mut().resource_mut::<VisualBattleFrame>();
+            packet.preparing = true;
+            packet.models_pending = true;
+        }
+        app.update();
+        let status = app.world().resource::<BattleViewStatus>();
+        assert!(status.preparation_pending && !status.prepared);
+        let mut camera = app.world_mut().query_filtered::<&Camera, With<BattleCamera>>();
+        assert!(!camera.single(app.world()).unwrap().is_active);
+
+        app.world_mut().resource_mut::<VisualBattleFrame>().models_pending = false;
+        app.update();
+        assert!(camera.single(app.world()).unwrap().is_active);
+        for _ in 0..5 {
+            app.update();
+        }
+        let status = app.world().resource::<BattleViewStatus>();
+        assert!(status.prepared && !status.active);
+        assert!(!camera.single(app.world()).unwrap().is_active);
+
+        app.world_mut().resource_mut::<VisualBattleFrame>().preparing = false;
+        app.update();
+        assert!(app.world().resource::<BattleViewStatus>().active);
+        assert!(camera.single(app.world()).unwrap().is_active);
     }
 
     #[test]
@@ -7407,15 +7566,9 @@ pub(super) mod tests {
                     "actor targets must not inherit arena postprocessing"
                 );
             }
-            let image = battle_row_target_image(UVec2::new(8, 8));
-            assert!(
-                image
-                    .data
-                    .as_ref()
-                    .expect("CPU image pixels")
-                    .chunks_exact(4)
-                    .all(|pixel| pixel == [0, 0, 0, 0])
-            );
+            let image = battle_target_image(UVec2::new(8, 8));
+            assert!(image.data.is_none(), "row clear belongs to the camera");
+            assert!(image.texture_descriptor.usage.contains(TextureUsages::RENDER_ATTACHMENT));
         }
         let counts = (
             app.world().entities().len(),

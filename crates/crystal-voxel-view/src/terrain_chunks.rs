@@ -1,7 +1,8 @@
 //! Content-addressed native terrain draws shared by adjacent coverage requests.
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::sync::{Arc, LazyLock, Mutex};
 
+use bevy::camera::primitives::Aabb;
 use bevy::prelude::{Handle, IVec2, Mesh, Vec2, Vec3};
 use crystal_render_api::VisualWorldFrame;
 use sha2::{Digest, Sha256};
@@ -33,6 +34,7 @@ struct Entry {
 #[derive(Default)]
 struct Cache {
     items: HashMap<Key, Entry>,
+    oldest: BTreeMap<u64, Key>,
     bytes: usize,
     generation: u64,
     preparation_seconds: Option<f32>,
@@ -50,7 +52,10 @@ impl Pool {
         let mut cache = self.0.lock().expect("terrain pool lock");
         let observed = seconds.clamp(0.05, 3.);
         let previous = cache.preparation_seconds.unwrap_or(observed);
-        cache.preparation_seconds = Some(previous * 0.75 + observed * 0.25);
+        // React to a slow window before the next full stride. Decay the
+        // lead gently on cheap windows to avoid repeated late requests.
+        let weight = if observed > previous { 0.75 } else { 0.125 };
+        cache.preparation_seconds = Some(previous + (observed - previous) * weight);
     }
 
     pub(super) fn find(&self, key: &Key) -> Option<Handle<Mesh>> {
@@ -58,8 +63,12 @@ impl Pool {
         cache.generation += 1;
         let used = cache.generation;
         let entry = cache.items.get_mut(key)?;
+        let previous = entry.used;
         entry.used = used;
-        Some(entry.mesh.clone())
+        let mesh = entry.mesh.clone();
+        cache.oldest.remove(&previous);
+        cache.oldest.insert(used, key.clone());
+        Some(mesh)
     }
 
     // Called only after Assets insertion. A cancelled reservation must never
@@ -70,12 +79,7 @@ impl Pool {
             return;
         }
         while cache.bytes + bytes > MAX_BYTES || cache.items.len() >= 1024 {
-            let Some(old) = cache
-                .items
-                .iter()
-                .min_by_key(|(_, entry)| entry.used)
-                .map(|(key, _)| key.clone())
-            else {
+            let Some((_, old)) = cache.oldest.pop_first() else {
                 break;
             };
             if let Some(entry) = cache.items.remove(&old) {
@@ -84,9 +88,83 @@ impl Pool {
         }
         cache.generation += 1;
         let used = cache.generation;
+        cache.oldest.insert(used, key.clone());
         cache.items.insert(key, Entry { mesh, bytes, used });
         cache.bytes += bytes;
     }
+}
+
+// A separate byte cap bounds the original triangle evidence. Weak slice
+// references would still retain the backing allocations after a scene retires.
+const MAX_EVIDENCE_BYTES: usize = 16 * 1024 * 1024;
+
+struct Evidence {
+    bounds: Option<Aabb>,
+    rooted_grass: bool,
+    coverage: Option<Arc<[Aabb]>>,
+    sight: Option<Arc<[Aabb]>>,
+    grass: Option<Arc<[Aabb]>>,
+}
+
+impl Evidence {
+    fn bytes(&self) -> usize {
+        [&self.coverage, &self.sight, &self.grass].into_iter()
+            .flatten().map(|items| std::mem::size_of_val(items.as_ref())).sum()
+    }
+
+    fn reuse(&self, mesh: Mesh) -> PreparedBatch {
+        PreparedBatch {
+            mesh,
+            coverage: self.coverage.clone(),
+            sight_coverage: self.sight.clone(),
+            grass_coverage: self.grass.clone(),
+            rooted_grass: self.rooted_grass,
+            bounds: self.bounds,
+            authentic_domain: Default::default(),
+            placement: None,
+        }
+    }
+}
+
+#[derive(Default)]
+struct EvidenceCache {
+    bytes: usize,
+    entries: HashMap<Key, Evidence>,
+    order: VecDeque<Key>,
+}
+
+fn prepare_chunk(key: &Key, mesh: Mesh) -> PreparedBatch {
+    static CACHE: LazyLock<Mutex<EvidenceCache>> = LazyLock::new(Default::default);
+    {
+        let cache = CACHE.lock().expect("chunk coverage lock");
+        if let Some(evidence) = cache.entries.get(key) {
+            return evidence.reuse(mesh);
+        }
+    }
+    // Compute all three domains on the worker, outside the cache lock.
+    let batch = PreparedBatch::from(mesh);
+    let evidence = Evidence {
+        bounds: batch.bounds,
+        rooted_grass: batch.rooted_grass,
+        coverage: batch.coverage.clone(),
+        sight: batch.sight_coverage.clone(),
+        grass: batch.grass_coverage.clone(),
+    };
+    let bytes = evidence.bytes();
+    if bytes > MAX_EVIDENCE_BYTES { return batch; }
+    let mut cache = CACHE.lock().expect("chunk coverage lock");
+    if !cache.entries.contains_key(key) {
+        while cache.order.len() >= 512 || cache.bytes + bytes > MAX_EVIDENCE_BYTES {
+            let Some(old) = cache.order.pop_front() else { break };
+            if let Some(entry) = cache.entries.remove(&old) {
+                cache.bytes -= entry.bytes();
+            }
+        }
+        cache.bytes += bytes;
+        cache.order.push_back(key.clone());
+        cache.entries.insert(key.clone(), evidence);
+    }
+    batch
 }
 
 pub(super) fn prepare(
@@ -141,14 +219,15 @@ pub(super) fn prepare(
             Some(bevy::mesh::Indices::U32(_))
         ))]);
         digest.update(mesh.get_index_buffer_bytes().unwrap_or_default());
-        let mut batch = PreparedBatch::from(mesh);
+        let key = Key {
+            owner,
+            origin: frame.grid_origin + origin.as_ivec2() - offset,
+            content: digest.finalize().into(),
+        };
+        let mut batch = prepare_chunk(&key, mesh);
         batch.authentic_domain = domain;
         batch.placement = Some(Placement {
-            key: Key {
-                owner,
-                origin: frame.grid_origin + origin.as_ivec2() - offset,
-                content: digest.finalize().into(),
-            },
+            key,
             translation: Vec3::new(translation.x, 0., translation.y),
         });
         batch
@@ -164,4 +243,19 @@ pub(super) fn prepare(
         .into_iter()
         .map(|(domain, part)| convert(domain, part))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Pool;
+
+    #[test]
+    fn slow_windows_increase_prefetch_lead_faster_than_fast_windows_reduce_it() {
+        let pool = Pool::default();
+        pool.record_preparation(0.5);
+        pool.record_preparation(1.5);
+        assert_eq!(pool.preparation_seconds(), Some(1.25));
+        pool.record_preparation(0.5);
+        assert!(pool.preparation_seconds().is_some_and(|s| s > 1. && s < 1.25));
+    }
 }

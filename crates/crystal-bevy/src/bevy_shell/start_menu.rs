@@ -116,14 +116,11 @@ fn visible_field_pack_entries(
         )?,
         FieldPackPocket::TmHm => required_selected_tmhm_pack_entries(snapshot, runtime_shell)?,
         FieldPackPocket::Custom(pocket_id) => {
-            let items = snapshot
-                .bag
-                .custom_pockets
-                .get(&pocket_id)
+            let items = field_group(snapshot, &pocket_id)
                 .with_context(|| format!("active custom Pack pocket {pocket_id} is missing"))?;
             required_selected_pack_entries(
                 snapshot,
-                items,
+                &items,
                 &runtime_shell.custom_item_cursor,
                 &custom_pack_surface_id(&pocket_id),
             )?

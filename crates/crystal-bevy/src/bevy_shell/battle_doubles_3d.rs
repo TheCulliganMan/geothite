@@ -85,6 +85,7 @@ fn capture_double_battle(
             _ => (mon.species.id.as_str(), mon.dvs),
         };
         let substitute = matches!(picture, RuntimeDoublePicture::Substitute);
+        #[cfg(target_arch = "wasm32")]
         prepare_regional_species(&shell.asset_root, species);
         let shiny = visible_dvs_are_shiny(dvs);
         let asset_id = pokemon_asset_id_for_dvs(species, dvs);
@@ -139,10 +140,7 @@ fn capture_double_battle(
             allow_species_model: !substitute && pokedex_size_m.is_some(),
             shiny,
             model_palette: if shiny && !substitute {
-                Some(crystal_render_api::VisualPokemonModelPalette {
-                    normal: load_pokemon_palette(&shell.asset_root, &asset_id, facing, false)?,
-                    appearance: load_pokemon_palette(&shell.asset_root, &asset_id, facing, true)?,
-                })
+                Some(battle_model_palette(art, &shell.asset_root, &asset_id, facing)?)
             } else {
                 None
             },

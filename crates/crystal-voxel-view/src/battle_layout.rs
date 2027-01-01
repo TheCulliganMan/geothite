@@ -472,7 +472,7 @@ fn compact_stage_portrait(
         neutral
             .corners(pose)
             .into_iter()
-            .map(|p| candidate.project_point(p, candidate.viewport))
+            .map(candidate.projector(candidate.viewport))
             .fold(
                 (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
                 |(lo, hi), p| (lo.min(p), hi.max(p)),
@@ -558,7 +558,7 @@ fn disparate_stage_portrait(
         let pose = shot.body_poses[index].expect("freestanding modeled pose");
         body.corners(pose)
             .into_iter()
-            .map(|p| shot.project_point(p, shot.viewport))
+            .map(shot.projector(shot.viewport))
             .fold(
                 (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
                 |(lo, hi), p| (lo.min(p), hi.max(p)),
@@ -715,7 +715,7 @@ fn neutral_screen_bounds(
     body.source_bank_bounds = None;
     body.corners(pose)
         .into_iter()
-        .map(|p| shot.project_point(p, shot.viewport))
+        .map(shot.projector(shot.viewport))
         .fold(
             (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
             |(lo, hi), p| (lo.min(p), hi.max(p)),
@@ -1242,9 +1242,9 @@ impl BattleSceneLayout {
     pub(crate) fn retained_motion_portrait(&self,bodies:[Option<BattleBody>;2])->Option<Self> {
         if self.has_retained_motion_lens() || self.has_native_crop() {return None;}
         let native=Self::retained_motion_bodies(bodies)?;
-        let points:Vec<_>=native.into_iter().zip(self.body_poses).map(|(b,p)|Some(b?.corners(p?))).collect::<Option<Vec<_>>>()?.into_iter().flatten().collect();
+        let points = self.pair_corners(native)?;
         let mut next=self.clone();
-        if !next.fit_asymmetric_portrait(&points) || next.distance>=self.distance {return None;}
+        if !next.fit_asymmetric_portrait(points.as_flattened()) || next.distance>=self.distance {return None;}
         next.retained_source_lens=Some(RetainedSourceLens{camera:self.camera,distance:self.distance,far:self.far});
         Some(next)
     }
@@ -1281,9 +1281,11 @@ impl BattleSceneLayout {
             return self.clone();
         }
         let fits = |layout: &Self| {
+            let project = layout.projector(layout.viewport);
+            let rotation = layout.camera.rotation.inverse();
             points.iter().all(|&p| {
-                let uv = layout.project_point(p, layout.viewport);
-                let depth = (layout.camera.rotation.inverse() * (layout.camera.translation - p)).z;
+                let uv = project(p);
+                let depth = (rotation * (layout.camera.translation - p)).z;
                 uv.is_finite()
                     && depth > 0.20
                     && (0.09..=0.91).contains(&uv.x)
@@ -1416,14 +1418,16 @@ impl BattleSceneLayout {
 
     pub(crate) fn reserve_ui(mut self, bodies: [Option<BattleBody>; 2], safe_y: Vec2) -> Self {
         self.safe_y = safe_y;
-        let points: Vec<_> = bodies
-            .into_iter()
-            .zip(self.body_poses)
-            .filter_map(|(body, pose)| Some(body?.corners(pose?)))
-            .flatten()
-            .collect();
-        if !points.is_empty() {
-            self.fit_camera(&points);
+        let mut points = [[Vec3::ZERO; 8]; 2];
+        let mut count = 0;
+        for (body, pose) in bodies.into_iter().zip(self.body_poses) {
+            if let Some((body, pose)) = body.zip(pose) {
+                points[count] = body.corners(pose);
+                count += 1;
+            }
+        }
+        if count != 0 {
+            self.fit_camera(points[..count].as_flattened());
         }
         self
     }
@@ -1437,7 +1441,7 @@ impl BattleSceneLayout {
         anchors: [Vec3; 2],
         viewport: Vec2,
     ) -> Option<Self> {
-        Self::for_retained_bodies(bodies, anchors, viewport, false)
+        Self::for_retained_bodies(bodies, anchors, viewport, false, None, |_| true)
     }
 
     /// Sprite art may stand on checked land without claiming a physical model.
@@ -1447,7 +1451,19 @@ impl BattleSceneLayout {
         anchors: [Vec3; 2],
         viewport: Vec2,
     ) -> Option<Self> {
-        Self::for_retained_bodies(bodies, anchors, viewport, true)
+        Self::for_retained_bodies(bodies, anchors, viewport, true, None, |_| true)
+    }
+
+    /// Reject alternate placements on unsupported terrain before doing either
+    /// camera fit. The footprint and both fits share the exact animated boxes.
+    pub(crate) fn for_supported_map_bodies(
+        bodies: [Option<BattleBody>; 2],
+        anchors: [Vec3; 2],
+        viewport: Vec2,
+        safe_y: Vec2,
+        supported: impl FnOnce(&[[Vec3; 8]; 2]) -> bool,
+    ) -> Option<Self> {
+        Self::for_retained_bodies(bodies, anchors, viewport, true, Some(safe_y), supported)
     }
 
     fn for_retained_bodies(
@@ -1455,6 +1471,8 @@ impl BattleSceneLayout {
         anchors: [Vec3; 2],
         viewport: Vec2,
         allow_cards: bool,
+        safe_y: Option<Vec2>,
+        supported: impl FnOnce(&[[Vec3; 8]; 2]) -> bool,
     ) -> Option<Self> {
         if !viewport.is_finite()
             || viewport.min_element() <= 0.0
@@ -1541,7 +1559,7 @@ impl BattleSceneLayout {
             });
             intervals[0].1 < intervals[1].0 || intervals[1].1 < intervals[0].0
         });
-        if !separated {
+        if !separated || !supported(&corners) {
             return None;
         }
         let mut layout = Self {
@@ -1565,8 +1583,15 @@ impl BattleSceneLayout {
                 center.z,
             ))
         });
-        let points: Vec<Vec3> = corners.into_iter().flatten().collect();
-        layout.fit_anchored_camera(&points).then_some(layout)
+        let points = corners.as_flattened();
+        if !layout.fit_anchored_camera(points) {
+            return None;
+        }
+        if let Some(safe_y) = safe_y {
+            layout.safe_y = safe_y;
+            layout.fit_camera(points);
+        }
+        Some(layout)
     }
 
     /// Stage the pair across the frame at similar depth, while preserving
@@ -1610,14 +1635,8 @@ impl BattleSceneLayout {
         let bodies=self.active_fit_bodies(bodies)?;
         let delta = self.origins[1] - self.origins[0];
         let axis = Vec3::new(delta.x, 0.0, delta.z).try_normalize()?;
-        let points: Vec<Vec3> = bodies
-            .into_iter()
-            .zip(self.body_poses)
-            .map(|(body, pose)| Some(body?.corners(pose?)))
-            .collect::<Option<Vec<_>>>()?
-            .into_iter()
-            .flatten()
-            .collect();
+        let corners = self.pair_corners(bodies)?;
+        let points = corners.as_flattened();
         let (yaw, elevation) = self.regional_portrait_arc.map_or((yaw, elevation), |arc| {
             (
                 yaw.clamp(arc.min_yaw, arc.max_yaw),
@@ -1633,12 +1652,19 @@ impl BattleSceneLayout {
             // Reusing it eliminates a close-command -> wide-action jump on
             // the first source-timed frame, without reducing any envelope.
             candidate
-                .fit_asymmetric_portrait(&points)
+                .fit_asymmetric_portrait(points)
                 .then_some(candidate)
         } else {
             candidate.distance = self.distance;
-            candidate.fit_anchored_camera(&points).then_some(candidate)
+            candidate.fit_anchored_camera(points).then_some(candidate)
         }
+    }
+
+    fn pair_corners(&self, bodies: [Option<BattleBody>; 2]) -> Option<[[Vec3; 8]; 2]> {
+        Some([
+            bodies[0]?.corners(self.body_poses[0]?),
+            bodies[1]?.corners(self.body_poses[1]?),
+        ])
     }
 
     /// A source-timed action may dolly closer than the establishing distance.
@@ -1665,11 +1691,12 @@ impl BattleSceneLayout {
         let [Some(pa), Some(pb)] = self.body_poses else {
             return self.clone();
         };
-        let points: Vec<_> = a.corners(pa).into_iter().chain(b.corners(pb)).collect();
+        let corners = [a.corners(pa), b.corners(pb)];
+        let points = corners.as_flattened();
         // Solve actual camera-local frustum inequalities instead of inheriting
         // the wide command-shot distance as a hard lower bound.
         let mut tight = self.clone();
-        if !tight.fit_asymmetric_portrait(&points) || tight.distance >= self.distance {
+        if !tight.fit_asymmetric_portrait(points) || tight.distance >= self.distance {
             return self.clone();
         }
         let mut candidate = self.clone();
@@ -1683,9 +1710,10 @@ impl BattleSceneLayout {
             .lerp(tight.camera.translation, blend);
         candidate.distance = self.distance + (tight.distance - self.distance) * blend;
         candidate.far = self.far.max(tight.far);
+        let project = candidate.projector(candidate.viewport);
         if candidate.camera.translation.y < FLOOR_Y + 0.65
             || points.iter().any(|p| {
-                let uv = candidate.project_point(*p, candidate.viewport);
+                let uv = project(*p);
                 !uv.is_finite()
                     || !(0.0899..=0.9101).contains(&uv.x)
                     || !(candidate.safe_y.x..=candidate.safe_y.y).contains(&uv.y)
@@ -1704,7 +1732,7 @@ impl BattleSceneLayout {
             body.source_bank_bounds = None;
             body.corners(pose)
                 .into_iter()
-                .map(|p| shot.project_point(p, shot.viewport))
+                .map(shot.projector(shot.viewport))
                 .fold(
                     (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
                     |(lo, hi), p| (lo.min(p), hi.max(p)),
@@ -1774,7 +1802,7 @@ impl BattleSceneLayout {
             return None;
         }
         candidate
-            .fit_anchored_camera(&corners.into_iter().flatten().collect::<Vec<_>>())
+            .fit_anchored_camera(corners.as_flattened())
             .then_some(candidate)
     }
 
@@ -1851,12 +1879,13 @@ impl BattleSceneLayout {
 
     fn fit_anchored_camera(&mut self, points: &[Vec3]) -> bool {
         self.fit_camera(points);
+        let project = self.projector(self.viewport);
         if !self.camera.translation.is_finite()
             || !self.distance.is_finite()
             || !self.far.is_finite()
             || self.hit_anchors.iter().any(|point| !point.is_finite())
             || points.iter().any(|point| {
-                let uv = self.project_point(*point, self.viewport);
+                let uv = project(*point);
                 !uv.is_finite()
                     || uv.x < 0.0899
                     || uv.x > 0.9101
@@ -1935,10 +1964,11 @@ impl BattleSceneLayout {
             return false;
         }
         let projection = self.source_projection(self.viewport);
+        let project = self.projector(self.viewport);
         projection.is_finite()
             && projection.inverse().is_finite()
             && points.iter().all(|p| {
-                let uv = self.project_point(*p, self.viewport);
+                let uv = project(*p);
                 uv.is_finite()
                     && (side_margin - 0.0001..=1.0001 - side_margin).contains(&uv.x)
                     && (self.safe_y.x..=self.safe_y.y).contains(&uv.y)
@@ -2014,8 +2044,9 @@ impl BattleSceneLayout {
         let viewport = viewport.max(Vec2::ONE);
         let source_start = Vec2::new(40.0, 72.0);
         let source_delta = Vec2::new(84.0, -40.0);
-        let start = self.project_point(self.hit_anchors[0], viewport) * viewport;
-        let end = self.project_point(self.hit_anchors[1], viewport) * viewport;
+        let project = self.projector(viewport);
+        let start = project(self.hit_anchors[0]) * viewport;
+        let end = project(self.hit_anchors[1]) * viewport;
         let target_delta = end - start;
         let denominator = source_delta.length_squared();
         let a = source_delta.dot(target_delta) / denominator;
@@ -2033,13 +2064,21 @@ impl BattleSceneLayout {
         )
     }
     pub(crate) fn project_point(&self, point: Vec3, viewport: Vec2) -> Vec2 {
-        let p = self.camera.to_matrix().inverse().transform_point3(point);
+        self.projector(viewport)(point)
+    }
+
+    /// Snapshot this shot's projection once for a batch of corners or sight samples.
+    pub(crate) fn projector(&self, viewport: Vec2) -> impl Fn(Vec3) -> Vec2 + use<> {
+        let view = self.camera.to_matrix().inverse();
         let tangent = (CAMERA_FOV * 0.5).tan();
         let aspect = viewport.x / viewport.y;
-        Vec2::new(
-            0.5 + p.x / (-p.z * 2.0 * tangent * aspect),
-            0.5 - p.y / (-p.z * 2.0 * tangent),
-        )
+        move |point| {
+            let p = view.transform_point3(point);
+            Vec2::new(
+                0.5 + p.x / (-p.z * 2.0 * tangent * aspect),
+                0.5 - p.y / (-p.z * 2.0 * tangent),
+            )
+        }
     }
 }
 
@@ -3248,6 +3287,27 @@ mod anchored_layout_tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn early_support_check_uses_the_same_boxes_and_keeps_the_camera_fit() {
+        let bodies = route36_pair();
+        let anchors = [Vec3::NEG_X * 4., Vec3::X * 4.];
+        let viewport = Vec2::new(800., 600.);
+        let safe = Vec2::new(0.23, 0.75);
+        let baseline = BattleSceneLayout::for_map_bodies(bodies, anchors, viewport)
+            .expect("separated bodies")
+            .reserve_ui(bodies, safe);
+        let checked = BattleSceneLayout::for_supported_map_bodies(
+            bodies, anchors, viewport, safe,
+            |points| Some(*points) == baseline.pair_corners(bodies),
+        ).expect("same support points");
+        assert_eq!(checked.camera, baseline.camera);
+        assert_eq!(checked.distance, baseline.distance);
+        assert_eq!(checked.hit_anchors, baseline.hit_anchors);
+        assert!(BattleSceneLayout::for_supported_map_bodies(
+            bodies, anchors, viewport, safe, |_| false,
+        ).is_none());
     }
 
     #[test]

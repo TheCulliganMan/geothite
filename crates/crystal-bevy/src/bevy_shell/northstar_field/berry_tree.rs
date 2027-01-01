@@ -135,11 +135,14 @@ impl Crown {
         crown.stamp(4, 15, TRUNK, false);
         let low = matches!(
             tree.fruit,
-            Berry::Cranberry | Berry::Cloudberry | Berry::Blueberry
+            Berry::Cranberry | Berry::Cloudberry | Berry::Blueberry | Berry::WildStrawberry
+                | Berry::ArcticRaspberry | Berry::Lingonberry | Berry::Wintergreen
+                | Berry::Dewberry | Berry::Bunchberry | Berry::Bearberry | Berry::Partridgeberry
         );
         let wide = matches!(
             tree.fruit,
-            Berry::Thimbleberry | Berry::Raspberry | Berry::Gooseberry
+            Berry::Thimbleberry | Berry::Raspberry | Berry::Gooseberry | Berry::BlackRaspberry
+                | Berry::Blackberry | Berry::Buffaloberry | Berry::Dewberry
         );
         let lift = if low {
             4
@@ -165,8 +168,10 @@ impl Crown {
         crown.stamp(7, 14, TIPS, true);
         let bunch = match tree.fruit {
             Berry::Haskap => HONEY,
-            Berry::Thimbleberry | Berry::Raspberry | Berry::Cloudberry => CAP,
-            Berry::Blueberry | Berry::Juneberry => SMALL,
+            Berry::Thimbleberry | Berry::Raspberry | Berry::Cloudberry | Berry::WildStrawberry
+            | Berry::BlackRaspberry | Berry::ArcticRaspberry | Berry::Blackberry | Berry::Dewberry => CAP,
+            Berry::Blueberry | Berry::Juneberry | Berry::BlackCurrant | Berry::RedCurrant
+            | Berry::Bunchberry | Berry::Chokeberry | Berry::Nannyberry => SMALL,
             _ => ROUND,
         };
         let clusters = if low {

@@ -50,7 +50,7 @@ fn moving_lookahead_finishes_pending_uploads_before_retargeting() {
         })
         .insert_resource(PreparedWorld { next, ..default() })
         .insert_resource(DestinationPreload {
-            stream_frame: Some(requested.clone()),
+            stream_frame: Some(Arc::new(requested.clone())),
             ..default()
         })
         .insert_resource(VoxelViewSettings {
@@ -161,7 +161,7 @@ fn a_rebased_worker_request_updates_its_source_receipt_after_submission() {
     app.insert_resource(images)
         .insert_resource(requested.clone())
         .insert_resource(DestinationPreload {
-            stream_frame: Some(requested.clone()),
+            stream_frame: Some(Arc::new(requested.clone())),
             ..default()
         })
         .insert_resource(PreparedWorld {
@@ -604,7 +604,7 @@ fn advancing_lookahead_keeps_a_ready_nearby_window_for_the_camera() {
             ..default()
         })
         .insert_resource(DestinationPreload {
-            stream_frame: Some(farther),
+            stream_frame: Some(Arc::new(farther)),
             ..default()
         })
         .insert_resource(TerrainRevisionCache {

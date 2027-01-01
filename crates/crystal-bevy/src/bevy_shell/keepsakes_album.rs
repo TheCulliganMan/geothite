@@ -18,6 +18,9 @@ pub(super) struct Memory {
 
 impl Memory {
     pub(super) fn caption(&self) -> [&'static str; 3] {
+        if self.scene == 22 {
+            return ["THE SHOW RING", "A MOMENT ON THE PODIUM", "MINNESOTA STATE FAIR"];
+        }
         // Illustration IDs stay fixed even when the unlock order changes.
         const CAPTIONS: [[&str; 3]; 22] = include!(concat!(env!("OUT_DIR"), "/field_memories.rs"));
         CAPTIONS[self.scene]
@@ -155,12 +158,14 @@ fn collection(s: &RuntimeShellSnapshot) -> impl Iterator<Item = &'static Memory>
 }
 
 pub(super) fn total(s: &RuntimeShellSnapshot) -> usize {
-    collection(s).count()
+    collection(s).count() + usize::from(s.progression.fair_print.is_some())
 }
 
 pub(super) fn unlocked(s: &RuntimeShellSnapshot) -> Vec<&'static Memory> {
+    static SHOW: Memory = Memory { scene: 22, flag: "", label: "" };
     collection(s)
         .filter(|m| s.progression.active_event_flags.contains(m.flag))
+        .chain(s.progression.fair_print.as_ref().map(|_| &SHOW))
         .collect()
 }
 

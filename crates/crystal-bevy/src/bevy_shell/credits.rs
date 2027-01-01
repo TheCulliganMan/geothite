@@ -3373,10 +3373,7 @@ fn move_visible_custom_item_cursor(
     delta: isize,
 ) -> Result<()> {
     let snapshot = runtime_shell.shell.snapshot()?;
-    let items = snapshot
-        .bag
-        .custom_pockets
-        .get(pocket_id)
+    let items = field_group(&snapshot, pocket_id)
         .with_context(|| format!("bag custom pocket {pocket_id} is not present"))?;
     runtime_shell.bag_cursor = None;
     runtime_shell.key_item_cursor = None;
@@ -3387,7 +3384,7 @@ fn move_visible_custom_item_cursor(
     move_visible_cursor_slot(
         &mut runtime_shell.custom_item_cursor,
         custom_pack_surface_id(pocket_id),
-        field_pack_selectable_count(carried_item_count(items)),
+        field_pack_selectable_count(carried_item_count(&items)),
         delta,
         &mut runtime_shell.last_audio_events,
     )

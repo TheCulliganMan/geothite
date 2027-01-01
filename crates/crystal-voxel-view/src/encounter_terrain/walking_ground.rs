@@ -61,20 +61,28 @@ impl WalkingGround {
             .as_ivec2();
             self.cells.get(&cell).copied()
         };
-        let mut offsets: Vec<_> = (-radius..=radius)
-            .flat_map(|z| (-radius..=radius).map(move |x| (x, z)))
-            .collect();
-        offsets.sort_by_key(|&(x, z)| (x * x + z * z, z, x));
+        // The same two nearest-first orders are used by every shot tier.
+        // Keep map-specific validity and heights local to this search.
+        static OFFSETS: [std::sync::OnceLock<Vec<(i32, i32)>>; 2] =
+            [const { std::sync::OnceLock::new() }; 2];
+        let offsets = OFFSETS[usize::from(fine)].get_or_init(|| {
+            let mut offsets: Vec<_> = (-radius..=radius)
+                .flat_map(|z| (-radius..=radius).map(move |x| (x, z)))
+                .collect();
+            offsets.sort_by_key(|&(x, z)| (x * x + z * z, z, x));
+            offsets
+        });
         let mut pairs = Vec::new();
-        for (x, z) in offsets {
+        for &(x, z) in offsets {
             let source = original[0] + Vec3::new(x as f32, 0.0, z as f32) * step;
+            let Some(a) = height(source) else { continue };
             for facing in [direction, right, -right, -direction] {
                 // Half-tile centers also need half-tile separation choices.
                 // A large body and a small one can need six world units on
                 // a real landing where four overlaps and eight hits stairs.
                 for &separation in separations {
                     let target = source + facing * tile_size * separation;
-                    if let (Some(a), Some(b)) = (height(source), height(target)) {
+                    if let Some(b) = height(target) {
                         pairs.push([
                             Vec3::new(source.x, a, source.z),
                             Vec3::new(target.x, b, target.z),
@@ -342,7 +350,10 @@ impl WalkingGround {
     }
 
     pub(super) fn contains(&self, body: BattleBody, pose: Transform, ground_y: f32) -> bool {
-        let corners = body.corners(pose);
+        self.contains_corners(&body.corners(pose), ground_y)
+    }
+
+    pub(super) fn contains_corners(&self, corners: &[Vec3; 8], ground_y: f32) -> bool {
         if !ground_y.is_finite() || corners.iter().any(|p| !p.is_finite()) {
             return false;
         }
@@ -665,6 +676,7 @@ mod onix_camera_tests {
             .reserve_ui(bodies, Vec2::new(0.23, 0.75));
         let mut state = EncounterTerrain {
             frozen: Some(FrozenScene {
+                settled_palette: None,
                 root: Entity::from_raw_u32(1).unwrap(),
                 anchors,
                 source_anchors: anchors,

@@ -1,18 +1,25 @@
 //! Pocket emblems drawn at native resolution. Spaces leave the underlying
 //! command panel visible, including through the center of the disc.
+use crystal_core::northstar::berries::Berry;
+use crystal_core::northstar::pies::Pie;
+
+use super::super::northstar_shop;
 use super::{CORAL, EDGE, GOLD, Ink, LAKE, MINT, PAPER, Panel, SKY, SUN};
 
 /// A bottle, ball, key and disc keep the other pockets identifiable while
 /// scrolling. The raised tab and dark glyph mark the selection in grayscale.
-pub(super) fn tabs(panel: &mut Panel, selected: usize, accent: Ink) {
+pub(super) fn tabs(panel: &mut Panel, selected: usize, accent: Ink, pail: bool) {
     let icons = [
         [28, 8, 62, 34, 42, 34, 62],
         [28, 62, 119, 8, 99, 34, 28],
         [14, 17, 21, 17, 46, 48, 104],
         [28, 54, 99, 107, 99, 54, 28],
+        [34, 20, 54, 127, 119, 62, 28],
+        [18, 36, 18, 62, 127, 34, 62],
     ];
-    for (i, shape) in icons.into_iter().enumerate() {
-        let x = 105 + i * 13;
+    let count = if pail { 6 } else { 4 };
+    for (i, shape) in icons.into_iter().take(count).enumerate() {
+        let x = 157 - (count - i) * 13;
         let active = i == selected;
         let face = if active { accent } else { LAKE };
         let top = if active { 1 } else { 3 };
@@ -38,7 +45,7 @@ pub(super) fn tabs(panel: &mut Panel, selected: usize, accent: Ink) {
     }
 }
 
-const POCKETS: [[&str; 23]; 4] = [
+const POCKETS: [[&str; 23]; 6] = [
     // Items
     [
         "          #####",
@@ -143,12 +150,66 @@ const POCKETS: [[&str; 23]; 4] = [
         "       ##bbbbbbb##",
         "         #######",
     ],
+    // Berries with a pair of leaves.
+    [
+        "      ###        ####",
+        "     #mm##    ###mmm#",
+        "     #mamm#  #mmmaa#",
+        "     #mmamm##mmmaa#",
+        "      #mmma#mmaaa#",
+        "       ##aa#aaa##",
+        "    #######o#######",
+        "   #lbpppp#o#rrccc#",
+        "  #bwbbpptt#rwwrccc#",
+        " #bwwbbppp#rwrcccrcd#",
+        " #bbbbbppp#rrcccrccd#",
+        " #bbbppptt#rccccccdd#",
+        " #pppppt#####cccdddd#",
+        "  #ppt#lbpppp##dddd#",
+        "   ###bwwbbpppt####",
+        "     #bwwbbpppt#",
+        "     #bbbbbpppt#",
+        "     #bbbpppptt#",
+        "      #bpppptt#",
+        "      #ppppttt#",
+        "       #ttttt#",
+        "        #####",
+        "",
+    ],
+    // Steam, golden lattice, crimped rim and a shallow fluted tin.
+    [
+        "            l",
+        "      l    w      l",
+        "     w      w    w",
+        "      w      l    w",
+        "       ### ### ###",
+        "    ###wss#wsw#sgg###",
+        "  ##wssgoosgggsoogssg##",
+        "  #wsggaaajsgsjaaaoggo#",
+        " #wgogsjajsgjgsjajsgogo#",
+        " #sgajgsjsgjajgsjsgjago#",
+        "#wghaajgsgjhaajgsgjhaago#",
+        "#sgaaajsgsjaaajsgsjaaago#",
+        "#gojajsgjgsjajsgjgsjajjo#",
+        "#sgsjsgjajgsjsgjajgsjsgo#",
+        "#wsgsgjhaajgsgjhaajgsggo#",
+        "#oggssjaaajsgsjaaajsgogo#",
+        " #ggwgggojagggajoggsggo#",
+        " #ooggswgggggggggwsggoo#",
+        "  #tkoogggwssswgggookt#",
+        "  #blttkkkoooookkkttbt#",
+        "   #bltbbltbbtbbltttt#",
+        "    ##tttbttbttbttt##",
+        "      #############",
+    ],
 ];
 
-pub(super) fn icon(panel: &mut Panel, x: usize, y: usize, index: usize) {
+pub(super) fn icon(panel: &mut Panel, x: usize, y: usize, index: usize, item: Option<&str>) {
     let Some(rows) = POCKETS.get(index) else {
         return;
     };
+    let [glint, filling, shadow] = item.and_then(Pie::from_item)
+        .map_or_else(|| Berry::Blueberry.colors(), northstar_shop::pie_inks);
     for (dy, row) in rows.iter().enumerate() {
         for (dx, pixel) in row.bytes().enumerate() {
             let ink = match pixel {
@@ -161,6 +222,10 @@ pub(super) fn icon(panel: &mut Panel, x: usize, y: usize, index: usize) {
                 b'c' => [232, 66, 85],
                 b'd' => [157, 51, 89],
                 b'm' => MINT,
+                b'a' if index == 5 => filling,
+                b'h' => glint,
+                b'j' => shadow,
+                b'k' => [122, 53, 37],
                 b'a' => [33, 157, 157],
                 b'l' => [192, 243, 246],
                 b'b' => SKY,
@@ -182,7 +247,7 @@ mod tests {
     fn each_emblem_fits_its_pocket_and_uses_known_inks() {
         for (index, rows) in POCKETS.iter().enumerate() {
             let mut panel = Panel::new(25, 24);
-            icon(&mut panel, 0, 0, index);
+            icon(&mut panel, 0, 0, index, None);
             for (y, row) in rows.iter().enumerate() {
                 assert!(row.len() <= panel.width);
                 for (x, pixel) in row.bytes().enumerate() {

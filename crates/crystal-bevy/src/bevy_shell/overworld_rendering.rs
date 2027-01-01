@@ -643,6 +643,19 @@ fn spawn_field_command_menu(
         *render_error = Some(error);
         return;
     }
+    if let Some(game) = &runtime_shell.show {
+        #[cfg(feature = "voxel-view")]
+        if rendered_art.portraits.enabled {
+            outings::show::stage::attach(commands, runtime_shell);
+            return;
+        }
+        let panel = game.classic(runtime_shell.shell.session().state());
+        commands.spawn((
+            panel.sprite(images, &mut rendered_art.battle_panels.show_ring, 0., 0., 3.55),
+            FieldCommandMarker,
+        ));
+        return;
+    }
     if let Some(pixels) = runtime_shell
         .ring_toss
         .as_ref()
@@ -3731,7 +3744,8 @@ fn spawn_field_pokegear_screen(
     let regional = if northstar_gear::custom_card(runtime_shell) {
         Some(northstar_gear::render(runtime_shell, snapshot)?)
     } else {
-        keepsakes_phone::active(runtime_shell).map(|line| line.render(snapshot)).transpose()?
+        keepsakes_phone::active(runtime_shell)
+            .map(|line| line.render_with_print(snapshot, runtime_shell)).transpose()?
     };
     if let Some(pixels) = regional {
         let frame = trainer_card_sprite_frame(pixels, images);
@@ -4781,10 +4795,7 @@ fn spawn_field_pack_screen(
                 "bag:tmhm".to_string(),
             ),
             FieldPackPocket::Custom(pocket_id) => (
-                snapshot
-                    .bag
-                    .custom_pockets
-                    .get(pocket_id)
+                field_group(snapshot, pocket_id)
                     .into_iter()
                     .flatten()
                     .filter(|item| item.quantity > 0)
@@ -4799,9 +4810,11 @@ fn spawn_field_pack_screen(
         strict_readonly_cursor_index(cursor, &surface_id, row_count).with_context(|| {
             format!("field PACK cursor is invalid for {surface_id} with {row_count} rows")
         })?;
-    let pocket_index = FIELD_PACK_POCKETS.iter().position(|candidate| candidate == &pocket)
-        .context("Pack pocket has no source scrolling state")?;
-    let list_start = runtime_shell.field_pack_scroll_positions[pocket_index];
+    let list_start = if let Some(i) = FIELD_PACK_POCKETS.iter().position(|p| p == &pocket) {
+        runtime_shell.field_pack_scroll_positions[i]
+    } else {
+        selected.saturating_sub(2).min(row_count.saturating_sub(5))
+    };
     anyhow::ensure!(list_start <= row_count.saturating_sub(5)
         && selected >= list_start && selected < list_start + 5,
         "Pack cursor is outside its retained scrolling window");
@@ -6304,6 +6317,19 @@ fn spawn_scene_dialog(
         && visible_menu_has_selectable_options(snapshot)
     {
         let vertical = selected_vertical_menu(menu, &runtime_shell.menu_cursor)?;
+        if snapshot.overworld.map_name == "MnNorthShorePieShop"
+            && let Some(step) = menu.menu_id.strip_prefix("MnBake").and_then(|s| s.strip_suffix("Header"))
+        {
+            let selected = strict_readonly_cursor_index(&runtime_shell.menu_cursor,
+                &vertical_menu_surface_id(menu, vertical), vertical.options.len())
+                .context("bakery menu cursor")?;
+            let panel = northstar_shop::bakery(snapshot, runtime_shell, step, &vertical.options, selected)?;
+            commands.spawn((
+                panel.sprite(images, &mut rendered_art.battle_panels.shop, 0., 0., 4.5),
+                SceneDialogMarker,
+            ));
+            return Ok(());
+        }
         let [left, top, right, bottom] = menu.coords.or(menu.layout.declared_coords)
             .context("visible vertical menu has no authored coordinates")?;
         if snapshot.ui.text_window_open {

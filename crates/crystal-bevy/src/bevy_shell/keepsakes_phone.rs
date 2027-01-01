@@ -379,6 +379,20 @@ fn expand(text: &str, snapshot: &RuntimeShellSnapshot) -> String {
 }
 
 impl Line {
+    pub(super) fn render_with_print(
+        self, snapshot: &RuntimeShellSnapshot, shell: &BevyRuntimeShell,
+    ) -> Result<Vec<u8>> {
+        let mut pixels = self.render(snapshot)?;
+        if let View::Album(i) = self.view
+            && let Some(memory) = keepsakes_album::unlocked(snapshot).get(i)
+            && memory.scene == 22
+            && let Some(print) = &snapshot.progression.fair_print
+        {
+            super::outings::show::print_winner(&mut pixels, shell, print);
+        }
+        Ok(pixels)
+    }
+
     pub(super) fn render(self, snapshot: &RuntimeShellSnapshot) -> Result<Vec<u8>> {
         Ok(screen::draw(self, snapshot)?.pixels())
     }

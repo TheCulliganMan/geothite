@@ -3388,7 +3388,8 @@ fn selected_field_pack_item_label(
         .and_then(|index| snapshot.bag.tm_hm.get(index))
         .map(|tmhm| tmhm_pack_entry(snapshot, tmhm, "")),
         FieldPackPocket::Custom(pocket_id) => {
-            let items = snapshot.bag.custom_pockets.get(pocket_id)?;
+            let group = field_group(snapshot, pocket_id)?;
+            let items = &group;
             strict_readonly_cursor_index(
                 &runtime_shell.custom_item_cursor,
                 &custom_pack_surface_id(pocket_id),

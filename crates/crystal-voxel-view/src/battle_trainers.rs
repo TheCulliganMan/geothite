@@ -258,6 +258,7 @@ pub(super) fn prepare(
     mut images: ResMut<Assets<Image>>,
     mut binds: ResMut<Assets<SkinnedMeshInverseBindposes>>,
 ) {
+    let _trace = crate::loading_trace::span("battle.trainers_prepare", || serde_json::json!({}));
     let kinds = frame
         .trainers
         .iter()
@@ -316,6 +317,7 @@ pub(super) fn sync(
     appearance: Option<Res<VisualPlayerAppearance>>,
     mut transforms: Query<&mut Transform, With<ModeledActor>>,
 ) {
+    let _trace = crate::loading_trace::span("battle.trainers_sync", || serde_json::json!({}));
     let reduced = reduced.is_some_and(|r| r.0);
     let ball = (!reduced && frame.active && frame.trainers.iter().flatten()
         .any(|trainer| trainer.release_progress.is_some()))

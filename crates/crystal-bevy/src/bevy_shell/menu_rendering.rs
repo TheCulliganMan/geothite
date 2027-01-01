@@ -4687,6 +4687,12 @@ fn render_playfield(
 ) {
     #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
     let _profile_span = native_profile::playfield();
+    #[cfg(feature = "voxel-view")]
+    let _playfield = crystal_voxel_view::loading_trace::span("frame.playfield", || serde_json::json!({}));
+    #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+    if runtime_shell.visible_battle_transition.is_some() && tileset_art.battle_models.completed() {
+        rendered.snapshot_revision = None;
+    }
     if runtime_shell.bell_cut.is_some_and(bell_gust::Cut::covering) {
         return;
     }
@@ -6935,12 +6941,6 @@ fn render_playfield(
             Vec::new()
         };
         #[cfg(feature = "voxel-view")]
-        let mut visual_world_tile_handles = retained_animation::atlas_handles(
-            visual_window.size,
-            visual_world_enabled,
-            retain_visual_world,
-        );
-        #[cfg(feature = "voxel-view")]
         crystal_voxel_view::loading_trace::phase(&mut field_phase, "frame.project_field");
         #[cfg(feature = "voxel-view")]
         let source_projection_trace = crystal_voxel_view::loading_trace::span("frame.visual_source_projection", || serde_json::json!({
@@ -7009,12 +7009,29 @@ fn render_playfield(
         // The arrival worker already projected these source cells. Borrow
         // the immutable tiles directly, leaving animated cells to the live clock.
         #[cfg(feature = "voxel-view")]
-        let arrival = preload.as_deref().and_then(|preload| preload.frame.as_ref())
-            .filter(|frame| native_field && !retain_visual_world && !reuse_overlap
-                && frame.map_id.as_ref() == map.map_name.as_str()
-                && frame.grid_size == visual_window.size
-                && tileset_art.arrival_art == Some((frame.map_texture.id(),
-                    destination_preload::drawing_key(&render_sources, &snapshot, ground))));
+        let arrival = if native_field && !retain_visual_world {
+            preload.as_deref().and_then(|preload| {
+                tileset_art.arrival_art.best(preload, &map.map_name, visual_window, || {
+                    destination_preload::drawing_key(&render_sources, &snapshot, ground)
+                })
+            })
+        } else {
+            None
+        };
+        // For a matching static window the preload is already in row order.
+        // Do not run the per-cell border and animation tests or walk a hidden LCD.
+        #[cfg(feature = "voxel-view")]
+        let scan_max = if keep_hidden_lcd
+            && let Some(frame) = arrival
+            && frame.grid_origin == visual_window.origin
+            && frame.tiles.iter().all(|tile| tile.animation_frames.is_none())
+        {
+            visual_tiles.extend_from_slice(&frame.tiles);
+            scan_min
+        } else {
+            scan_max
+        };
+        let restless = snapshot.progression.active_engine_flags.contains("ENGINE_FOREST_IS_RESTLESS");
         for visual_y in scan_min.y as i16..scan_max.y as i16 {
             for visual_x in scan_min.x as i16..scan_max.x as i16 {
                 let x = visual_x - visual_padding_x as i16;
@@ -7037,38 +7054,44 @@ fn render_playfield(
                     && (!(-8..VIEWPORT_TILES_X + 8).contains(&x)
                         || !(-8..VIEWPORT_TILES_Y + 8).contains(&y));
                 #[cfg(feature = "voxel-view")]
-                let overlap = if reuse_overlap {
-                    Some((rendered.visual_world_grid_origin, rendered.visual_tiles.as_slice()))
-                } else {
-                    arrival.map(|frame| (frame.grid_origin, frame.tiles.as_slice()))
+                let reused = inside_visual_surface && (reuse_overlap || arrival.is_some()) && {
+                    let slot = |origin: IVec2| {
+                        let old = point - origin;
+                        (old.min_element() >= 0 && old.as_uvec2().cmplt(visual_window.size).all())
+                            .then(|| old.y as usize * visual_window.size.x as usize + old.x as usize)
+                    };
+                    // The previous window covers the trailing edge while
+                    // lookahead can supply the entire newly exposed strip.
+                    let previous = reuse_overlap.then(|| slot(rendered.visual_world_grid_origin))
+                        .flatten().map(|index| &rendered.visual_tiles[index]);
+                    let prior = previous.or_else(|| {
+                        let frame = arrival?;
+                        Some(&frame.tiles[slot(frame.grid_origin)?])
+                    });
+                    if let Some(tile) = prior.filter(|tile| tile.animation_frames.is_none()) {
+                        visual_tiles.push(crystal_render_api::VisualTile {
+                            column: visual_x as u32, row: visual_y as u32, ..tile.clone()
+                        });
+                        true
+                    } else {
+                        false
+                    }
                 };
-                #[cfg(feature = "voxel-view")]
-                let reused = if let Some((origin, tiles)) = overlap && inside_visual_surface {
-                    let old = point - origin;
-                    if old.min_element() >= 0 && old.as_uvec2().cmplt(visual_window.size).all() {
-                        let index = old.y as usize * visual_window.size.x as usize + old.x as usize;
-                        let tile = &tiles[index];
-                        if tile.animation_frames.is_none() {
-                            visual_world_tile_handles.push(tile.texture.clone());
-                            visual_tiles.push(crystal_render_api::VisualTile {
-                                column: visual_x as u32, row: visual_y as u32, ..tile.clone()
-                            });
-                            true
-                        } else { false }
-                    } else { false }
-                } else { false };
                 #[cfg(not(feature = "voxel-view"))]
                 let reused = false;
                 if reused && !inside_scroll_surface {
                     continue;
                 }
-                let (source, source_x, source_y) =
-                    resolved_render_source_at(&render_sources, map_x, map_y);
+                let visual_only = visual_world_enabled && !inside_scroll_surface;
+                let (source, source_x, source_y) = if visual_only {
+                    resolved_visual_render_source_at(&render_sources, map_x, map_y)
+                } else {
+                    resolved_render_source_at(&render_sources, map_x, map_y)
+                };
                 let sheet = source_art_by_map.get(source.map.map_name.as_str());
                 let source_art = sheet.map(|(art, _)| *art);
                 let resolved = source_art.context("required tileset art is missing").and_then(|art|
-                    source_tile_art(source, art, source_x, source_y, runtime_shell.lcd_animation_frame,
-                        snapshot.progression.active_engine_flags.contains("ENGINE_FOREST_IS_RESTLESS")));
+                    source_tile_art(source, art, source_x, source_y, runtime_shell.lcd_animation_frame, restless));
                 let (block, sub_x, sub_y, source_tile_index, tile_handle, priority, foreground_bottom) = match resolved {
                     Ok(tile) => tile,
                     Err(error) => {
@@ -7091,7 +7114,7 @@ fn render_playfield(
                 // Cave shelves have no eaves. Leave the upper floor under boots
                 // and the rock face behind a partner hopping on the lower path.
                 // Keep explicit foreground objects on mixed blocks.
-                let cave_shelf = foreground_bottom
+                let cave_shelf = inside_scroll_surface && foreground_bottom
                     && cave_style.is_some()
                     && source.map.map_name == map.map_name
                     && (sub_y < 2
@@ -7241,18 +7264,21 @@ fn render_playfield(
                 }
                 #[cfg(any(test, feature = "voxel-view"))]
                 if collect_visual_tiles && !retain_visual_world && inside_visual_surface && !reused {
-                    let (visual_source,sx,sy)=if visual_world_enabled {
+                    let (visual_source,sx,sy)=if visual_world_enabled && !visual_only {
                         resolved_visual_render_source_at(&render_sources,map_x,map_y)
                     } else {(source,source_x,source_y)};
                     let source_tileset=visual_source.tileset;
-                    let source_sheet = source_art_by_map.get(visual_source.map.map_name.as_str());
+                    let source_sheet = if std::ptr::eq(visual_source, source) {
+                        sheet
+                    } else {
+                        source_art_by_map.get(visual_source.map.map_name.as_str())
+                    };
                     let source_art = source_sheet.map(|(art, _)| *art);
                     let resolved=if std::ptr::eq(visual_source,source) && sx==source_x && sy==source_y {
                         Ok((block,sub_x,sub_y,source_tile_index,tile_handle.clone(),priority,foreground_bottom))
                     } else {
                         source_art.context("required visual border art is missing").and_then(|art|
-                            source_tile_art(visual_source,art,sx,sy,runtime_shell.lcd_animation_frame,
-                                snapshot.progression.active_engine_flags.contains("ENGINE_FOREST_IS_RESTLESS")))
+                            source_tile_art(visual_source,art,sx,sy,runtime_shell.lcd_animation_frame,restless))
                     };
                     let (block,sub_x,sub_y,source_tile_index,tile_handle,priority,_)=match resolved {
                         Ok(tile)=>tile,
@@ -7307,8 +7333,6 @@ fn render_playfield(
                     }else{(tile_handle,false,None)};
                     #[cfg(not(feature = "voxel-view"))]
                     let (seasonal_visual,thaw_frames)=(false,None);
-                    #[cfg(feature = "voxel-view")]
-                    if visual_world_enabled { visual_world_tile_handles.push(tile_handle.clone()); }
                     debug_assert_eq!(visual_tiles.len(),visual_y as usize*visual_window.size.x as usize+visual_x as usize,
                         "visual atlas slot must use its exact map-relative origin");
                     visual_tiles.push(crystal_render_api::VisualTile {
@@ -7325,7 +7349,11 @@ fn render_playfield(
                         priority,
                     });
                 }
-                let cleared = inside_scroll_surface && railway.as_mut().is_some_and(|track| {
+                // Priority masks and railway overlays belong only to the LCD.
+                if !inside_scroll_surface {
+                    continue;
+                }
+                let cleared = railway.as_mut().is_some_and(|track| {
                     track.record_tree(
                         &source.map.map_name,
                         &source.tileset.tileset_id,
@@ -7335,8 +7363,7 @@ fn render_playfield(
                     )
                 });
                 // Apply the additional grass masks only to the scrolling LCD.
-                let short_grass = inside_scroll_surface
-                    && priority
+                let short_grass = priority
                     && source_art.is_some_and(|art| {
                         minnesota_grass_priority::classic_ground(
                             source, art, block, sub_x, sub_y, source_tile_index,
@@ -7392,12 +7419,10 @@ fn render_playfield(
                 } else {
                     None
                 };
-                if inside_scroll_surface {
-                    if let Some(tile) = transition_tiles.last_mut() {
-                        tile.priority_from_row = priority_spec.as_ref().map(|(_, row)| *row as u8);
-                    }
-                    priority_viewport_tiles.push(priority_spec);
+                if let Some(tile) = transition_tiles.last_mut() {
+                    tile.priority_from_row = priority_spec.as_ref().map(|(_, row)| *row as u8);
                 }
+                priority_viewport_tiles.push(priority_spec);
             }
         }
         #[cfg(feature = "voxel-view")]
@@ -7406,6 +7431,7 @@ fn render_playfield(
         drop(source_scan_trace);
         #[cfg(feature = "voxel-view")]
         if retain_visual_world {
+            let _trace = crystal_voxel_view::loading_trace::span("frame.resolve_phases", || serde_json::json!({}));
             // Establish shared source families only when a window is reused.
             // Keep the existing resolver for composite and regional animations.
             let view = &mut *rendered;
@@ -7416,7 +7442,9 @@ fn render_playfield(
                 .progression
                 .active_engine_flags
                 .contains("ENGINE_FOREST_IS_RESTLESS");
-            let refresh = groups.refresh(&mut visual_tiles, |tile| {
+            let animated = &view.visual_animation_indices;
+            let revision = view.visual_animation_revision;
+            let refresh = groups.refresh(&mut visual_tiles, animated, revision, |tile| {
                 let point = visual_window.origin + IVec2::new(tile.column as i32, tile.row as i32);
                 let (source, x, y) =
                     resolved_visual_render_source_at(&render_sources, point.x, point.y);
@@ -7490,8 +7518,10 @@ fn render_playfield(
                 spec.as_ref().map(|(handle, row)| (handle.id(), *row)).hash(&mut hasher);
             }
             #[cfg(feature = "voxel-view")]
-            for handle in &visual_world_tile_handles {
-                handle.id().hash(&mut hasher);
+            if visual_world_enabled && !retain_visual_world {
+                for tile in &visual_tiles {
+                    tile.texture.id().hash(&mut hasher);
+                }
             }
             hasher.finish()
         };
@@ -7714,6 +7744,7 @@ fn render_playfield(
         {
             if !visual_world_enabled && rendered.visual_world_texture.is_some() {
                 rendered.visual_world_texture = None;
+                rendered.visual_world_texture_shared = false;
                 rendered.visual_terrace_datum = None;
                 rendered.pending_terrace = None;
                 rendered.visual_source_regions = Default::default();
@@ -7727,30 +7758,44 @@ fn render_playfield(
                 // Fullscreen 2D and 2.5D often request exactly the same grid.
                 // Reuse its complete image instead of composing and uploading a
                 // second identical multi-megabyte atlas on every camera step.
-                rendered.visual_world_texture = Some(
-                    if cave_style.is_none()
-                        && field_slots.is_empty()
-                        && !building_window
-                        && railway.is_none()
-                        && visual_world_tiles_x == CLASSIC_SCROLL_TILES_X
-                        && visual_world_tiles_y == CLASSIC_SCROLL_TILES_Y
-                        && visual_world_tile_handles == viewport_tile_handles
-                    {
-                        viewport_texture.clone()
-                    } else {
-                        marais_atlas::compose(
-                            &visual_world_tile_handles,
-                            &render_sources,
-                            visual_window,
-                            snow,
-                            rendered
-                                .visual_world_texture
-                                .clone()
-                                .filter(|handle| handle != &viewport_texture),
-                            &mut images,
-                        )
-                    },
-                );
+                let _trace = crystal_voxel_view::loading_trace::span("frame.source_atlas", || {
+                    serde_json::json!({"map": map.map_name.as_str()})
+                });
+                let shared = if cave_style.is_none()
+                    && field_slots.is_empty()
+                    && !building_window
+                    && railway.is_none()
+                    && visual_world_tiles_x == CLASSIC_SCROLL_TILES_X
+                    && visual_world_tiles_y == CLASSIC_SCROLL_TILES_Y
+                    && visual_tiles.iter().map(|tile| &tile.texture).eq(viewport_tile_handles.iter())
+                {
+                    Some(viewport_texture.clone())
+                } else {
+                    destination_preload::exact_atlas(arrival, visual_window, &visual_tiles, &images)
+                };
+                let sharing = shared.is_some();
+                let _atlas = crystal_voxel_view::loading_trace::span("world.source_atlas", || {
+                    let kind = match &shared {
+                        Some(handle) if handle == &viewport_texture => "lcd",
+                        Some(_) => "prefetched",
+                        None => "composed",
+                    };
+                    serde_json::json!({"kind": kind, "map": map.map_name.as_str()})
+                });
+                let texture = shared.unwrap_or_else(|| {
+                    let writable = rendered.visual_world_texture.as_ref()
+                        .filter(|handle| !rendered.visual_world_texture_shared && *handle != &viewport_texture)
+                        .cloned();
+                    let texture = marais_atlas::compose(
+                        &visual_tiles, &render_sources, visual_window, snow, writable, &mut images,
+                    );
+                    if native_field && let Some(mut source) = images.get_mut(&texture) {
+                        crystal_voxel_view::stage_source_atlas(&mut source);
+                    }
+                    texture
+                });
+                rendered.visual_world_texture_shared = sharing;
+                rendered.visual_world_texture = Some(texture);
             }
             rendered.visual_world_grid_size =
                 UVec2::new(visual_world_tiles_x as u32, visual_world_tiles_y as u32);

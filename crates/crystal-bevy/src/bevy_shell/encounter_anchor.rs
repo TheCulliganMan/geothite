@@ -391,12 +391,13 @@ fn publish_visible_battle_location(
         }
         return;
     }
-    let current = shell.shell.session().snapshot();
     if shell
         .battle_origin
         .static_candidate
         .as_ref()
-        .is_some_and(|candidate| !same_static_encounter_pose(&candidate.source, &current))
+        .is_some_and(|candidate| {
+            !same_static_encounter_pose(&candidate.source, &shell.shell.session().snapshot())
+        })
     {
         shell.battle_origin.static_candidate = None;
     }

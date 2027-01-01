@@ -15,6 +15,9 @@ pub(super) fn current(shell: &BevyRuntimeShell) -> Option<&'static games::Game> 
     if shell.ring_toss.is_some() {
         return Some(&games::RING_TOSS);
     }
+    if shell.show.is_some() {
+        return Some(&games::SHOW_RING);
+    }
     if let Some(session) = &shell.outings {
         return session.music();
     }

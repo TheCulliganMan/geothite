@@ -391,8 +391,8 @@ fn compose_tile_grid(
 }
 
 #[cfg(feature = "voxel-view")]
-fn compose_visual_world_tiles(
-    tile_handles: &[Handle<Image>],
+fn compose_visual_world_tiles<'a>(
+    tile_handles: impl IntoIterator<Item = &'a Handle<Image>>,
     grid_width: usize,
     grid_height: usize,
     existing: Option<Handle<Image>>,
@@ -411,23 +411,27 @@ fn compose_visual_world_tiles(
         .map(|mut image| image.data.take().unwrap_or_default())
         .unwrap_or_default();
     data.resize(data_len, 0);
-    data.fill(0);
-    for (tile_index, handle) in tile_handles.iter().enumerate() {
-        let Some(tile) = images.get(handle) else {
-            continue;
-        };
-        let tile_x = (tile_index % grid_width) * SOURCE_TILE_SIZE;
-        let tile_y = (tile_index / grid_width) * SOURCE_TILE_SIZE;
-        for source_y in 0..SOURCE_TILE_SIZE {
-            let source_start = source_y * SOURCE_TILE_SIZE * 4;
-            let source_end = source_start + SOURCE_TILE_SIZE * 4;
-            if source_end > tile.data.as_ref().expect("CPU image pixels").len() {
-                continue;
+    // Every row is written once. Only missing or incomplete rows need a
+    // clear, even when reusing a multi-megabyte atlas from another window.
+    const ROW: usize = SOURCE_TILE_SIZE * 4;
+    let stride = width * 4;
+    let mut handles = tile_handles.into_iter();
+    for y in 0..grid_height {
+        for x in 0..grid_width {
+            let pixels = handles.next()
+                .and_then(|handle| images.get(handle))
+                .and_then(|image| image.data.as_deref())
+                .unwrap_or_default();
+            let start = y * SOURCE_TILE_SIZE * stride + x * ROW;
+            for row in 0..SOURCE_TILE_SIZE {
+                let dest = start + row * stride;
+                let target = &mut data[dest..dest + ROW];
+                if let Some(source) = pixels.get(row * ROW..(row + 1) * ROW) {
+                    target.copy_from_slice(source);
+                } else {
+                    target.fill(0);
+                }
             }
-            let destination = ((tile_y + source_y) * width + tile_x) * 4;
-            data[destination..destination + SOURCE_TILE_SIZE * 4].copy_from_slice(
-                &tile.data.as_ref().expect("CPU image pixels")[source_start..source_end],
-            );
         }
     }
     if let Some(handle) = existing {
@@ -3017,8 +3021,12 @@ fn pokemon_animation_frame_for_art(
         frame,
     };
     if !rendered_art.pokemon_cache.contains_key(&key) {
-        match load_pokemon_animation_frame(asset_root, &key.species_id, side, shiny, frame, images)
-        {
+        #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+        let result = rendered_art.battle_models.sheet(asset_root, &key.species_id, side)
+            .and_then(|sheet| pokemon_sheet_frame(&sheet, asset_root, shiny, frame, images));
+        #[cfg(not(all(feature = "voxel-view", not(target_arch = "wasm32"))))]
+        let result = load_pokemon_animation_frame(asset_root, &key.species_id, side, shiny, frame, images);
+        match result {
             Ok(frame) => {
                 rendered_art.pokemon_errors.remove(&key);
                 #[cfg(feature = "voxel-view")]
@@ -3295,6 +3303,38 @@ fn load_pokemon_animation_frame(
     frame: u16,
     images: &mut Assets<Image>,
 ) -> Result<SpriteFrame> {
+    let sheet = decode_pokemon_sheet(asset_root, species_id, side)?;
+    pokemon_sheet_frame(&sheet, asset_root, shiny, frame, images)
+}
+
+struct PokemonSheet {
+    species: String,
+    side: PokemonSpriteSide,
+    source: image::RgbaImage,
+    normal: Palette,
+    shiny: std::sync::OnceLock<Palette>,
+}
+
+impl PokemonSheet {
+    fn shiny_palette(&self, root: &AssetRoot) -> Result<Palette> {
+        if let Some(palette) = self.shiny.get() {
+            return Ok(*palette);
+        }
+        let palette = load_pokemon_palette(root, &self.species, self.side, true)?;
+        let _ = self.shiny.set(palette);
+        Ok(palette)
+    }
+}
+
+fn decode_pokemon_sheet(
+    asset_root: &AssetRoot,
+    species_id: &str,
+    side: PokemonSpriteSide,
+) -> Result<PokemonSheet> {
+    #[cfg(feature = "voxel-view")]
+    let _trace = crystal_voxel_view::loading_trace::span("battle.decode_sheet", || {
+        serde_json::json!({"species":species_id, "side":format!("{side:?}")})
+    });
     let species_id = normalize_pokemon_asset_id(species_id);
     let image_species = if species_id == "unown" {
         "unown_a"
@@ -3305,6 +3345,20 @@ fn load_pokemon_animation_frame(
     let source = crate::open_runtime_image(&image_path)
         .with_context(|| format!("decode Pokemon sprite PNG {}", image_path.display()))?
         .to_rgba8();
+    let normal = load_pokemon_palette(asset_root, &species_id, side, false)?;
+    Ok(PokemonSheet { species: species_id, side, source, normal, shiny: Default::default() })
+}
+
+fn pokemon_sheet_frame(
+    sheet: &PokemonSheet,
+    asset_root: &AssetRoot,
+    shiny: bool,
+    frame: u16,
+    images: &mut Assets<Image>,
+) -> Result<SpriteFrame> {
+    let species_id = sheet.species.as_str();
+    let side = sheet.side;
+    let source = &sheet.source;
     let (width, height) = source.dimensions();
     if width == 0 || height == 0 {
         anyhow::bail!(
@@ -3331,16 +3385,16 @@ fn load_pokemon_animation_frame(
     // palette. Resolve their pixels against that palette before applying the
     // requested normal/shiny palette; inferring indices from only the red
     // channel turns colours such as Chikorita's dark green into black.
-    let source_palette = load_pokemon_palette(asset_root, &species_id, side, false)?;
+    let source_palette = sheet.normal;
     let palette = if shiny {
-        load_pokemon_palette(asset_root, &species_id, side, true)?
+        sheet.shiny_palette(asset_root)?
     } else {
         source_palette
     };
     let mut data = vec![0_u8; frame_width * frame_height * 4];
     copy_pokemon_frame_rgba(
-        &source,
-        &species_id,
+        source,
+        species_id,
         side,
         source_y,
         &source_palette,

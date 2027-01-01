@@ -1099,6 +1099,8 @@ The prepared browser build selects an available WebGPU adapter and falls back
 to WebGL when one is unavailable. `just trace-3d` records the native loading
 waterfall in `.local/loading-trace.json`; browser tracing uses
 `&loading-trace=on`. See [loading diagnostics](docs/cold-start-3d.md#loading-waterfall-diagnostics).
+For native 3D stalls, the [frame profiler](docs/frame-profiling.md) records
+render intervals, field and battle work, queue delays and slow-frame summaries.
 
 
 | Action | Keyboard |

@@ -122,6 +122,7 @@ fn extract(
         >,
     >,
 ) {
+    let _trace = crate::loading_trace::span("render.pipeline_extract", || serde_json::json!({}));
     queue.frame += 1;
     // This small source snapshot survives GPU asset preparation delays and
     // view-key changes without scanning resident terrain or stale mesh handles.
@@ -146,9 +147,17 @@ fn extract(
             }
         }
     }
+    // Changed<T> still visits each matching row. Only descendants of a
+    // hidden destination can contribute to the staged pipeline queue.
+    if roots.is_empty() || queue.pending.len() >= MAX_PENDING {
+        return;
+    }
     let expires = queue.frame + 600;
     for (entity, mesh, material, visibility, parent) in &meshes {
-        if visibility.get() || queue.pending.len() >= MAX_PENDING {
+        if queue.pending.len() >= MAX_PENDING {
+            break;
+        }
+        if visibility.get() {
             continue;
         }
         let mut cursor = entity;
@@ -297,7 +306,18 @@ fn fade_properties(source: &MaterialProperties, fade: FadeVariant) -> Arc<Materi
     })
 }
 
+fn specialized(world: &World, signature: &Signature) -> bool {
+    if signature.pass == Pass::Color {
+        world.resource::<SpecializedMeshPipelines<MaterialPipelineSpecializer>>()
+            .get_pipeline(&signature.key, &signature.layout).is_some()
+    } else {
+        world.resource::<SpecializedMeshPipelines<PrepassPipelineSpecializer>>()
+            .get_pipeline(&signature.key, &signature.layout).is_some()
+    }
+}
+
 fn prepare(world: &mut World) {
+    let _trace = crate::loading_trace::span("render.pipeline_prepare", || serde_json::json!({}));
     world.resource_scope(|world, mut queue: Mut<Queue>| {
         if queue.pending.is_empty() && queue.work.is_empty() && queue.card_pairs.is_empty() && queue.card_work.is_empty() {
             return;
@@ -309,7 +329,11 @@ fn prepare(world: &mut World) {
             .collect();
         let cache = world.resource::<ViewKeyCache>();
         let current_views: HashSet<_> = view_entities.iter().filter_map(|view| cache.get(view).copied()).collect();
+        if current_views.is_empty() {
+            return;
+        }
         let views: HashSet<_> = current_views.iter().copied()
+            .filter(|_| !queue.pending.is_empty())
             .flat_map(|view| {
                 // A hidden outdoor destination is prepared while the live
                 // camera is still indoors (and the reverse on entry). Warm
@@ -333,21 +357,22 @@ fn prepare(world: &mut World) {
             .values()
             .copied()
             .collect();
-        let mut lights = current_lights.clone();
+        let mut lights = HashSet::new();
         // The world's directional light can disable its shadow views indoors.
         // Keep its exact Bevy key even when only local shadow lights are active.
-        lights.insert(
-            MeshPipelineKey::DEPTH_PREPASS
-                | MeshPipelineKey::VIEW_PROJECTION_ORTHOGRAPHIC
-                | MeshPipelineKey::UNCLIPPED_DEPTH_ORTHO,
-        );
-        if views.is_empty() {
-            return;
+        if !queue.pending.is_empty() {
+            lights.extend(current_lights.iter().copied());
+            lights.insert(
+                MeshPipelineKey::DEPTH_PREPASS
+                    | MeshPipelineKey::VIEW_PROJECTION_ORTHOGRAPHIC
+                    | MeshPipelineKey::UNCLIPPED_DEPTH_ORTHO,
+            );
         }
         // Exact actual card program only, not a hypothetical fade or an alternate
         // indoor/outdoor filter. The real actor quad is shared by the proven
         // follower and pickup cards whose cold shader previously stalled rebase.
-        for pair in queue.card_pairs.clone() {
+        for index in 0..queue.card_pairs.len() {
+            let pair = queue.card_pairs[index];
             if queue.card_work.len() >= MAX_CARD_WORK { break; }
             let prepared = world.resource::<RenderAssets<RenderMesh>>().get(pair.0)
                 .zip(world.resource::<ErasedRenderAssets<PreparedMaterial>>().get(pair.1))
@@ -363,17 +388,20 @@ fn prepare(world: &mut World) {
                     type_id:std::any::TypeId::of::<VoxelMaterial>(),mesh_key:ErasedMeshPipelineKey::new(mesh_key),material_key:properties.material_key.clone()}};
                 // The already queued/ready real Bevy cache is authoritative, so
                 // changing sprite textures will not repeatedly compile this key.
-                let known=if pass==Pass::Color {
-                    world.resource::<SpecializedMeshPipelines<MaterialPipelineSpecializer>>().get_pipeline(&signature.key,&signature.layout).is_some()
-                }else{
-                    world.resource::<SpecializedMeshPipelines<PrepassPipelineSpecializer>>().get_pipeline(&signature.key,&signature.layout).is_some()
-                };
-                if !known && queue.signatures.insert(signature.clone()) {queue.card_work.push_back(Work{signature,properties:properties.clone()});}
+                if !queue.signatures.contains(&signature) && !specialized(world, &signature) {
+                    queue.signatures.insert(signature.clone());
+                    queue.card_work.push_back(Work { signature, properties: properties.clone() });
+                }
             }
         }
         let attempts = queue.pending.len().min(PAIRS_PER_FRAME);
-        for _ in 0..attempts {
-            if queue.work.len() >= MAX_SIGNATURES {
+        let scan_start = std::time::Instant::now();
+        for attempt in 0..attempts {
+            // Keep the FIFO intact if this frame's view/light combinations
+            // make a single destination expensive. Always try the front pair.
+            if queue.work.len() >= MAX_SIGNATURES
+                || (attempt > 0 && scan_start.elapsed().as_micros() >= 500)
+            {
                 break;
             }
             let (pair, expires, fade) = queue.pending.pop_front().unwrap();
@@ -426,7 +454,8 @@ fn prepare(world: &mut World) {
                             material_key: properties.material_key.clone(),
                         },
                     };
-                    if queue.signatures.insert(signature.clone()) {
+                    if !queue.signatures.contains(&signature) && !specialized(world, &signature) {
+                        queue.signatures.insert(signature.clone());
                         queue.work.push_back(Work {
                             signature,
                             properties: properties.clone(),
@@ -445,6 +474,11 @@ fn prepare(world: &mut World) {
             let Some(work) = work else {
                 break;
             };
+            // A visible draw may have queued the exact key while speculative
+            // work waited behind earlier color and shadow variants.
+            if specialized(world, &work.signature) {
+                continue;
+            }
             let Signature { key, layout, pass } = &work.signature;
             let _trace = crate::loading_trace::span(
                 "render.preload_material_pipeline",

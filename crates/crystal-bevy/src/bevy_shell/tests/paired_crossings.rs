@@ -67,7 +67,7 @@ fn itasca_contact_station_is_the_through_trail() {
         let before = c.shell.shell.session().state().bag.quantity(berry);
         assert!(!c.shell.shell.session().state().flags.is_event_flag_set(&flag).expect("daily flag"));
         c.press(A).expect("actual berry harvest");
-        assert_eq!(c.shell.shell.session().state().bag.quantity(berry), before + 1);
+        assert_eq!(c.shell.shell.session().state().bag.quantity(berry), before + 2);
         assert!(c.shell.shell.session().state().flags.is_event_flag_set(&flag).expect("same daily flag"));
     }
 }

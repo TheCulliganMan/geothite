@@ -37,16 +37,18 @@ pub(super) fn register(app: &mut App) {
     let output = std::env::var_os("CRYSTAL_RENDER_GPU_TRACE")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from);
-    if !cpu_log && output.is_none() {
+    let stream = crate::frame_profile::enabled()
+        && std::env::var("GEOTHITE_FRAME_GPU").as_deref() != Ok("0");
+    if !cpu_log && output.is_none() && !stream {
         return;
     }
     app.add_plugins(GatedRenderDiagnostics);
     if cpu_log {
         app.add_systems(Update, report);
     }
-    let Some(output) = output else {
+    if output.is_none() && !stream {
         return;
-    };
+    }
     let after_seconds = std::env::var("CRYSTAL_RENDER_GPU_TRACE_AFTER_SECONDS")
         .ok()
         .and_then(|v| v.parse::<f64>().ok())
@@ -56,6 +58,7 @@ pub(super) fn register(app: &mut App) {
     app.insert_resource(shared.clone());
     app.insert_resource(CaptureState {
         output,
+        stream,
         after_seconds,
         collector: ConsecutiveFrames::default(),
         last_marker_time: None,
@@ -100,6 +103,11 @@ impl Plugin for GatedRenderDiagnostics {
             return;
         };
         let features = device.features();
+        if crate::frame_profile::enabled() && supports_pass_diagnostics(features)
+            && render.world().contains_resource::<SharedTiming>()
+        {
+            crate::frame_profile::gpu_support(true);
+        }
         if let Some(shared) = world.get_resource::<SharedTiming>()
             && let (Some(adapter), Some(queue)) = (
                 world.get_resource::<RenderAdapterInfo>(),
@@ -107,7 +115,7 @@ impl Plugin for GatedRenderDiagnostics {
             )
             && let Ok(mut data) = shared.data.lock()
         {
-            data.adapter = Some(AdapterTiming {
+            data.adapter = Some(Arc::new(AdapterTiming {
                 name: adapter.name.clone(),
                 backend: format!("{:?}", adapter.backend),
                 timestamp_query_enabled: features.contains(WgpuFeatures::TIMESTAMP_QUERY),
@@ -116,7 +124,7 @@ impl Plugin for GatedRenderDiagnostics {
                 timestamp_inside_passes_enabled: features
                     .contains(WgpuFeatures::TIMESTAMP_QUERY_INSIDE_PASSES),
                 timestamp_period_ns: queue.get_timestamp_period(),
-            });
+            }));
         }
         let cpu_requested = std::env::var("CRYSTAL_RENDER_PASS_TIMING").as_deref() == Ok("on");
         if !recorder_is_safe(features, cpu_requested) {
@@ -155,7 +163,7 @@ struct SharedTiming {
 }
 #[derive(Default)]
 struct RenderIdentityData {
-    adapter: Option<AdapterTiming>,
+    adapter: Option<Arc<AdapterTiming>>,
     identities: BTreeMap<u32, ExtractedFrame>,
     identity_evictions: u64,
 }
@@ -221,7 +229,7 @@ fn mark_frame(
         return;
     };
     if data.adapter.is_none() {
-        data.adapter = Some(AdapterTiming {
+        data.adapter = Some(Arc::new(AdapterTiming {
             name: adapter.name.clone(),
             backend: format!("{:?}", adapter.backend),
             timestamp_query_enabled: supported,
@@ -232,7 +240,7 @@ fn mark_frame(
                 .features()
                 .contains(WgpuFeatures::TIMESTAMP_QUERY_INSIDE_PASSES),
             timestamp_period_ns: queue.get_timestamp_period(),
-        });
+        }));
     }
     // Bevy records pass spans with interior timestamps, rather than the pass
     // descriptor boundary timestamps that Metal also exposes. A device with
@@ -321,7 +329,8 @@ impl ConsecutiveFrames {
 }
 #[derive(Resource)]
 struct CaptureState {
-    output: PathBuf,
+    output: Option<PathBuf>,
+    stream: bool,
     after_seconds: f64,
     collector: ConsecutiveFrames,
     last_marker_time: Option<Instant>,
@@ -334,51 +343,71 @@ fn capture_completed(
     shared: Res<SharedTiming>,
     mut state: ResMut<CaptureState>,
 ) {
-    if state.exported {
+    if state.exported && !state.stream {
         return;
     }
-    let Ok(mut data) = shared.data.lock() else {
+    let Ok(mut data) = shared.data.try_lock() else {
         return;
     };
     let Some(adapter) = data.adapter.clone() else {
         return;
     };
+    let evictions = data.identity_evictions;
+    let marker = diagnostics.iter()
+        .find(|d| d.path().as_str() == FRAME_MARKER_PATH)
+        .and_then(|d| d.measurement())
+        .filter(|m| state.last_marker_time != Some(m.time) && m.value.is_finite()
+            && m.value >= 0. && m.value <= u32::MAX as f64 && m.value.fract() == 0.);
+    let completed = marker.and_then(|marker| {
+        state.last_marker_time = Some(marker.time);
+        let id = marker.value as u32;
+        data.identities.remove(&id).map(|source| (id, marker.time, source))
+    });
+    // The render thread needs this table to submit the next marker. Never
+    // hold its lock across pass collection, formatting or file operations.
+    drop(data);
     let mut status = None;
     if !adapter.timestamp_query_enabled
         || !adapter.timestamp_inside_encoders_enabled
         || !adapter.timestamp_inside_passes_enabled
     {
+        if state.stream {
+            crate::frame_profile::gpu_support(false);
+            state.stream = false;
+        }
         status = Some("bevy_gpu_timestamps_unavailable_for_device");
-    } else if let Some(marker) = diagnostics
-        .iter()
-        .find(|d| d.path().as_str() == FRAME_MARKER_PATH)
-        .and_then(|d| d.measurement())
-    {
-        if state.last_marker_time != Some(marker.time) {
-            state.last_marker_time = Some(marker.time);
-            if marker.value.is_finite()
-                && marker.value >= 0.0
-                && marker.value <= u32::MAX as f64
-                && marker.value.fract() == 0.0
-            {
-                let id = marker.value as u32;
-                if let Some(source) = data.identities.remove(&id) {
-                    if source.app_elapsed_seconds >= state.after_seconds && source.world_3d_ready {
-                        let (cpu_pass_ms, gpu_pass_ms) =
-                            fresh_pass_values(&diagnostics, marker.time, cfg!(target_os = "macos"));
-                        if state.collector.accept(CompletedFrame {
-                            render_frame_id: id,
-                            source,
-                            observed_main_frame_id: main_frame.0,
-                            cpu_pass_ms,
-                            gpu_pass_ms,
-                        }) {
-                            status = Some("complete");
-                        }
-                    }
+    } else if let Some((id, completed_at, source)) = completed {
+        let collecting = state.output.is_some() && !state.exported
+            && source.app_elapsed_seconds >= state.after_seconds && source.world_3d_ready;
+        if collecting || state.stream {
+            let (cpu_pass_ms, gpu_pass_ms) =
+                fresh_pass_values(&diagnostics, completed_at, cfg!(target_os = "macos"));
+            if collecting {
+                if state.stream {
+                    crate::frame_profile::passes(
+                        source.main_frame_id, cpu_pass_ms.clone(), gpu_pass_ms.clone(),
+                    );
                 }
+                if state.collector.accept(CompletedFrame {
+                    render_frame_id: id,
+                    source,
+                    observed_main_frame_id: main_frame.0,
+                    cpu_pass_ms,
+                    gpu_pass_ms,
+                }) {
+                    status = Some("complete");
+                }
+            } else {
+                crate::frame_profile::passes(source.main_frame_id, cpu_pass_ms, gpu_pass_ms);
             }
         }
+    }
+    if state.output.is_none() || state.exported {
+        if !state.stream {
+            state.exported = true;
+            shared.finished.store(true, Ordering::Relaxed);
+        }
+        return;
     }
     if status.is_none() && time.elapsed_secs_f64() > state.after_seconds + 60.0 {
         status = Some("incomplete_no_consecutive_30_frame_run");
@@ -386,10 +415,9 @@ fn capture_completed(
     let Some(status) = status else {
         return;
     };
-    shared.finished.store(true, Ordering::Relaxed);
-    let evictions = data.identity_evictions;
-    drop(data);
+    shared.finished.store(!state.stream, Ordering::Relaxed);
     state.exported = true;
+    let Some(output) = state.output.as_ref() else { return };
     let report = make_report(
         status,
         &adapter,
@@ -400,20 +428,20 @@ fn capture_completed(
     let result = serde_json::to_vec_pretty(&report)
         .map_err(|e| e.to_string())
         .and_then(|bytes| {
-            if let Some(parent) = state.output.parent().filter(|p| !p.as_os_str().is_empty()) {
+            if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) {
                 std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
-            std::fs::write(&state.output, bytes).map_err(|e| e.to_string())
+            std::fs::write(output, bytes).map_err(|e| e.to_string())
         });
     match result {
         Ok(()) => eprintln!(
             "render_gpu_trace status={status} samples={} path={}",
             state.collector.frames.len(),
-            state.output.display()
+            output.display()
         ),
         Err(error) => eprintln!(
             "render_gpu_trace export_failed path={} error={error}",
-            state.output.display()
+            output.display()
         ),
     }
 }

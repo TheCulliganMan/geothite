@@ -317,7 +317,7 @@ pub enum VisualGroundGait {
 
 /// Read-only endpoints and timing of the player's currently presented step.
 /// Coordinates are ground feet in the current visual frame, without sprite lift.
-#[derive(Resource, Default, Clone, Debug)]
+#[derive(Resource, Default, Clone, Debug, PartialEq)]
 pub struct VisualPlayerTraversal {
     pub map_id: Arc<str>,
     /// Continuous movement can have a gait without a discrete tile step.
@@ -326,7 +326,7 @@ pub struct VisualPlayerTraversal {
     pub step: Option<VisualTraversalStep>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VisualTraversalStep {
     pub from: Vec2,
     pub to: Vec2,
