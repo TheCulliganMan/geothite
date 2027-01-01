@@ -54,6 +54,7 @@ pub(crate) struct Footwork {
     shoes: [Shoe; 2],
     sweep: Option<Sweep>,
     compression: f32,
+    departure: f32,
     pub(super) coast: f32,
     pub(super) load: f32,
     pub(super) shift: f32,
@@ -145,21 +146,31 @@ impl Footwork {
         let toe = ease((center + 0.016) / (half + 0.049));
         let rocking = -0.12 * heel + (0.42 + 0.12 * run) * toe;
         let influence = fast * (1. - ease((center.abs() - half) / 0.090));
-        // Skim the floor during a quick walking transfer. Leave the
-        // passing foot clear and retain the flight phase on a run.
-        let low = 1. - ease((center.abs() - 0.16) / 0.30);
-        let clearance = 1. - low * fast * (1. - ease(run));
+        // A compressed plant ends well before the nominal toe-off.
+        // Lift from that actual release and hold the heel clear until
+        // the last part of the approach. A low sliding sole reads as a
+        // second planted foot moving in the wrong direction.
+        let swing = ((center.abs() - half) / (0.5 - half)).clamp(0., 1.);
+        let up = ease(swing / if center > 0. { 0.65 } else { 0.92 });
+        let walk = fast * (1. - ease(run));
+        let clearance = lift + walk * (0.073 * up - lift);
         let roll = pitch + influence * (rocking - pitch);
         // A short backward step touches on the ball of the foot. Let
         // the heel take the load, then level the shoe before push-off.
         let brace = 0.23 * (1. - ease((center + half + 0.029) / (half + 0.045)));
         let near = 1. - ease((center.abs() - half) / 0.14);
-        (lift * clearance, roll + self.backstep * near * (brace - roll))
+        (clearance, roll + self.backstep * near * (brace - roll))
+    }
+
+    // The root starts at full speed. Get the shoes under it before
+    // the slower blend of the shoulders and pack finishes.
+    fn step_weight(self, weight: f32) -> f32 {
+        weight + weight * (1. - weight) * self.departure
     }
 
     pub(super) fn landing(self, side: usize, weight: f32) -> (Vec2, f32) {
         let shoe = self.shoes[side];
-        (shoe.blend.unwrap_or(Vec2::splat(weight)), shoe.clearance)
+        (shoe.blend.unwrap_or(Vec2::splat(self.step_weight(weight))), shoe.clearance)
     }
 }
 
@@ -251,12 +262,14 @@ impl Tracker {
             return self.land(&frame, dt);
         }
         self.stop_time = 0.;
-        self.weight = frame.walk;
         // Use the room left in a quick walking stride before shortening
         // contact. Length and time grow together so a plant stays put.
         let brisk = ease((frame.compression - 1.) / 2.);
-        let extension = 1. + 0.16 * brisk * (1. - ease(frame.run));
+        let extension = 1. + brisk * (0.16 * (1. - ease(frame.run))
+            + 0.13 * (1. - ease(frame.run / 0.42)));
         self.pose.compression = (frame.compression / extension).max(1.);
+        self.pose.departure = ease((self.pose.compression - 1.) / 1.8) * (1. - ease(frame.run));
+        self.weight = self.pose.step_weight(frame.walk);
         // The actor can be travelling sideways during a cut, or even
         // backwards on the first few frames of a reversal. Step shorter,
         // lower the hips and aim the free shoe into the new direction.
@@ -303,7 +316,7 @@ impl Tracker {
             let previous = self.pose.shoes[side];
             if let Some(blend) = previous.blend {
                 let follow = 1. - (-28. * dt).exp();
-                let stride = Vec2::splat(frame.walk);
+                let stride = Vec2::splat(self.weight);
                 let delta = (blend - stride) * (1. - follow);
                 if delta.abs().max_element() > 0.001 {
                     next.blend = Some(stride + delta);

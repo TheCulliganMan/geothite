@@ -396,7 +396,7 @@ impl Style {
         // Garment lift scales the return height, rather than pinning the heel.
         (
             z * self.stride,
-            lift * self.lift,
+            lift,
             if heel_balance_baseline() {
                 pitch * self.lift
             } else {
@@ -889,6 +889,7 @@ impl HumanLocomotion {
         let leg = self.legs[side];
         let (z, lift, pitch) = self.style.step(phase, run);
         let (lift, pitch) = feet.roll(contact, side, run, lift, pitch);
+        let lift = lift * self.style.lift;
         let offset = if heel_balance_baseline() {
             Vec2::new(pitch.sin().abs() * 0.12 * units, 0.)
         } else {

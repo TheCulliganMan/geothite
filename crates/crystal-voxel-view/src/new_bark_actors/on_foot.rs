@@ -9,6 +9,7 @@ use crystal_render_api::VisualGroundGait;
 
 use super::cycle_distance;
 use super::travel::approach;
+use super::turn_steps::ease;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Ground {
@@ -75,8 +76,11 @@ impl Ground {
         }
         // A full left/right cycle, not a single footfall. The cap ramps
         // with the arms even when the game changes speed in one tick.
-        let cadence = 1.62 + 0.88 * run;
         let cycle = cycle_distance(run) * self.stride;
+        // At keyboard walking speed, take quicker steps before sacrificing
+        // support time. Keep the ordinary analog walk and full run intact.
+        let brisk = ease((speed / cycle - 1.62) / 2.);
+        let cadence = 1.62 + 0.88 * run + 0.32 * brisk * (1. - ease(run));
         self.compression = (self.speed / (cycle * cadence)).clamp(1., 6.);
         natural_arc.min(interval * TAU * cadence)
     }
