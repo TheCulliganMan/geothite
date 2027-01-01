@@ -3,10 +3,35 @@
 use std::path::PathBuf;
 
 use crystal_core::battle::turn::{BattleAction, BattleCombatState, BattleSide};
-use crystal_core::models::{Dv, LearnedMove};
+use crystal_core::models::{BaseStats, Dv, LearnedMove, Pokemon, PokemonSpecies};
 
 use super::{TrainerBattleProfile, compact_planning_species, competitive_move_slots};
 use crate::read_verified_compiled_game_pack;
+
+#[test]
+fn ryan_rewards_switch_pressure_without_changing_other_trainers() {
+    let data = crate::GameDataSet::default();
+    let pokemon = |id: &str| {
+        let species = PokemonSpecies::new_for_tests(id, BaseStats::new(80, 80, 80, 80, 80, 80));
+        Pokemon::new_for_tests(species, 100, Dv::default())
+    };
+    let mut state = BattleCombatState::new(pokemon("GREYTAG"), pokemon("INVERVEIL"));
+    state.enemy_party.push(pokemon("SHAWLTER"));
+    let profile = TrainerBattleProfile::for_trainer(crate::ryans_challenge::TRAINER, "FISHER");
+    assert_eq!(profile, TrainerBattleProfile::Ryan);
+    assert_eq!(
+        TrainerBattleProfile::for_trainer("OTHER", "FISHER"),
+        TrainerBattleProfile::Endurance
+    );
+    let open = data.competitive_style_value(&state, profile);
+    state.player_spikes = true;
+    let spikes = data.competitive_style_value(&state, profile);
+    state.player_leech_seed_source = Some(BattleSide::Enemy);
+    let trapped = data.competitive_style_value(&state, profile);
+    assert!(open < spikes && spikes < trapped);
+    state.enemy_party[1].hp = 0;
+    assert!(data.competitive_style_value(&state, profile) < trapped);
+}
 
 #[test]
 fn cached_continuations_match_uncached_search_across_profiles_and_repeated_choices() {
@@ -42,12 +67,12 @@ fn cached_continuations_match_uncached_search_across_profiles_and_repeated_choic
     );
     let original = state.clone();
     let mut cached = data.competitive_search();
-    let planning = data
-        .competitive_planning_state(&state, &mut cached)
-        .expect("prepare public planning information");
-    let mut compact = planning.clone();
-    compact_planning_species(&mut compact);
     for profile in TrainerBattleProfile::ALL {
+        let planning = data
+            .competitive_planning_state(&state, profile, &mut cached)
+            .expect("prepare public planning information");
+        let mut compact = planning.clone();
+        compact_planning_species(&mut compact);
         let mut uncached = data.competitive_search();
         uncached.continuation_limit = 0;
         let slots = competitive_move_slots(&planning, BattleSide::Enemy);

@@ -10,19 +10,31 @@ The challenge uses your party and bag, pays normal trainer winnings and
 uses the usual blackout rules. After a win, talk to the other guest and
 ask Ryan for another match whenever you're ready.
 
-| Partner | Minimum level | Held item | Battle role |
-| --- | ---: | --- | --- |
-| Paddarray | 86 | Magnet | Slows faster leads and screens special hits |
-| Gloamowl | 87 | Spell Tag | Switches into immunities and threatens sleep |
-| Mosquitan | 88 | Leftovers | Removes stat boosts with Haze and drains HP |
-| Waywolf | 89 | Soft Sand | Clears status and finishes weakened targets |
-| Borealynx | 90 | Scope Lens | Threatens both defenses with Fire, Ice and Slash |
-| Crappeller | 94 | MiracleBerry | Turns a free Swords Dance into a priority sweep |
+Ryan brings six level 100 partners with maximum stat experience, DVs
+and PP Ups. His sets are exclusive to this battle. He has two Full Restores.
 
-The ace tracks the strongest non-egg partner you own, including those
-in storage, from level 94 to 100. The other five rise by the same amount.
-The four moves and training on each partner stay intact. Both Paddarray
-and Crappeller are rod catches. All six are nonlegendary Minnesota species.
+| Partner | Type | Held item | Moves |
+| --- | --- | --- | --- |
+| Inverveil | Dark / Flying | MiracleBerry | Spore, Spikes, Encore, Aeroblast |
+| Shawlter | Ghost / Fairy | Leftovers | Shadow Ball, Thunderbolt, Ice Beam, Destiny Bond |
+| Mosquitan | Bug / Poison | Leftovers | Bog Siphon, Poison Jab, Earthquake, Haze |
+| Barbelisk | Water / Dragon | Leftovers | Sacred Fire, Leech Seed, Recover, Thaw Song |
+| Waywolf | Ground / Fairy | MiracleBerry | Spore, Belly Drum, ExtremeSpeed, Earthquake |
+| Crappeller | Steel / Water | MiracleBerry | Waterfall, ThunderPunch, Tip-Up Strike, Swords Dance |
+
+Inverveil can put the lead to sleep or lock it into a setup move with
+Encore. Spikes cost grounded opponents an eighth of their maximum HP on
+entry. Shawlter can switch into Rapid Spin to keep Spikes in play. Staying
+in against Barbelisk risks feeding it HP through Leech Seed.
+
+The competitive planner weighs those effects when evaluating moves,
+switches, healing and replacements. It estimates coverage from public
+level-up and TM moves. It protects Waywolf's chance to use Belly Drum and
+keeps Crappeller available to finish with priority. Neither needs to wait
+until the end to come in.
+
+A battle saved against the earlier Paddarray lineup resumes with that
+entire team. The next challenge uses the level 100 lineup.
 
 The runtime adds this match to the existing cabin and saves the victory
 with the ordinary trainer win records. The room, door, seat positions and

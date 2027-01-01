@@ -126,7 +126,15 @@ impl GameDataSet {
         {
             return Ok(self.practice_move(combat, rng));
         }
-        self.select_trainer_enemy_move_for_class(combat, trainer_class, ai_flags, rng)
+        if self.competitive_battles && !combat.link_battle {
+            self.select_competitive_enemy_move(
+                combat,
+                TrainerBattleProfile::for_trainer(trainer_id, trainer_class),
+                rng,
+            )
+        } else {
+            self.select_trainer_enemy_move_with_scratch(combat, ai_flags, rng)
+        }
     }
 
     pub(crate) fn practice_move(
@@ -155,15 +163,7 @@ impl GameDataSet {
         ai_flags: u32,
         rng: &mut dyn BattleRandomSource,
     ) -> Result<EnemyMoveSelection> {
-        if self.competitive_battles && !combat.link_battle {
-            self.select_competitive_enemy_move(
-                combat,
-                TrainerBattleProfile::for_class(trainer_class),
-                rng,
-            )
-        } else {
-            self.select_trainer_enemy_move_with_scratch(combat, ai_flags, rng)
-        }
+        self.select_trainer_enemy_move_for_battle(combat, "", trainer_class, ai_flags, rng)
     }
 
     pub(crate) fn select_competitive_enemy_move(
@@ -179,7 +179,7 @@ impl GameDataSet {
                 ai_damage_register: 0,
             });
         }
-        let mut planning = self.competitive_planning_state(combat, &mut search)?;
+        let mut planning = self.competitive_planning_state(combat, profile, &mut search)?;
         compact_planning_species(&mut planning);
         let mut scored = Vec::new();
         let mut matrix = Vec::new();
@@ -279,7 +279,7 @@ impl GameDataSet {
         if battle_action_locked_before_menu(combat, BattleSide::Enemy) {
             return Ok(selected);
         }
-        let mut planning = self.competitive_planning_state(combat, &mut search)?;
+        let mut planning = self.competitive_planning_state(combat, profile, &mut search)?;
         compact_planning_species(&mut planning);
         let (mut best, responses) = self.competitive_enemy_move_values(
             &planning,
@@ -304,10 +304,10 @@ impl GameDataSet {
                 self.competitive_action_score(&planning, &action, true, profile, &mut search)?;
             // A switch must repay its lost turn and a margin. This also prevents
             // oscillating between equally good resistances and pays entry hazards.
-            let margin = if profile == TrainerBattleProfile::Switching {
-                60
-            } else {
-                100
+            let margin = match profile {
+                TrainerBattleProfile::Ryan => 45,
+                TrainerBattleProfile::Switching => 60,
+                _ => 100,
             };
             if score - margin > best_score {
                 best_score = score - margin;
@@ -421,7 +421,7 @@ impl GameDataSet {
                 battle_type,
                 used,
                 selected_move_slot,
-                TrainerBattleProfile::for_class(trainer_class),
+                TrainerBattleProfile::for_trainer(trainer_id, trainer_class),
             )
         } else {
             self.select_trainer_post_order_action(
@@ -442,7 +442,7 @@ impl GameDataSet {
         profile: TrainerBattleProfile,
     ) -> Result<Option<usize>> {
         let mut search = self.competitive_search();
-        let mut planning = self.competitive_planning_state(combat, &mut search)?;
+        let mut planning = self.competitive_planning_state(combat, profile, &mut search)?;
         compact_planning_species(&mut planning);
         let mut best = None;
         for (index, pokemon) in planning.enemy_party.iter().enumerate() {
@@ -480,6 +480,7 @@ impl GameDataSet {
     fn competitive_planning_state(
         &self,
         combat: &BattleCombatState,
+        profile: TrainerBattleProfile,
         search: &mut CompetitiveSearch<'_>,
     ) -> Result<BattleCombatState> {
         let mut planning = combat.clone();
@@ -512,12 +513,21 @@ impl GameDataSet {
                     break;
                 }
             }
-            let legal = lineage
+            let mut legal = lineage
                 .iter()
                 .flat_map(|id| self.learnsets.get(id).into_iter().flatten())
                 .filter(|entry| entry.0 <= combat.player.level)
                 .map(|entry| entry.1.clone())
                 .collect::<BTreeSet<_>>();
+            if profile == TrainerBattleProfile::Ryan {
+                legal.extend(combat.player.species.tmhm_learnset.iter().cloned());
+                crate::ryans_challenge::anticipate_reply(
+                    self,
+                    &legal,
+                    &mut ids,
+                    combat.player_spikes,
+                );
+            }
             let mut legal = legal
                 .into_iter()
                 .filter_map(|id| {
@@ -542,12 +552,25 @@ impl GameDataSet {
                 })
                 .collect::<Vec<_>>();
             legal.sort_by(|a, b| b.cmp(a));
-            for (_, id) in legal {
-                if !ids.contains(&id) {
-                    ids.push(id);
+            if profile == TrainerBattleProfile::Ryan {
+                // A second attack type can punish a switch that looks free
+                // against four slightly different versions of the same move.
+                let mut types = BTreeSet::new();
+                for (_, id) in &legal {
+                    if ids.len() == 4 {
+                        break;
+                    }
+                    if types.insert(&self.moves[id].move_type) && !ids.contains(id) {
+                        ids.push(id.clone());
+                    }
                 }
+            }
+            for (_, id) in legal {
                 if ids.len() == 4 {
                     break;
+                }
+                if !ids.contains(&id) {
+                    ids.push(id);
                 }
             }
         }
@@ -849,7 +872,7 @@ impl GameDataSet {
     ) -> i32 {
         let own = &state.enemy;
         let foe = &state.player;
-        if own.hp == 0 || foe.hp == 0 {
+        if profile != TrainerBattleProfile::Ryan && (own.hp == 0 || foe.hp == 0) {
             return 0;
         }
         let hp = |p: &Pokemon| i32::from(p.hp) * 100 / i32::from(p.max_hp.max(1));
@@ -869,6 +892,7 @@ impl GameDataSet {
             })
         };
         let value = match profile {
+            TrainerBattleProfile::Ryan => return crate::ryans_challenge::position_value(self, state),
             TrainerBattleProfile::Balanced => 0,
             TrainerBattleProfile::Offensive => 100 - hp(foe),
             TrainerBattleProfile::Setup => {

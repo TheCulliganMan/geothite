@@ -474,13 +474,8 @@ impl GameDataSet {
             .context("empty trainer team")?;
         ensure!((authored_ace..=100).contains(&ace), "invalid rematch level");
         if trainer.trainer_id == crate::ryans_challenge::TRAINER {
-            // Learned level-up moves must never evict Ryan's coverage, support
-            // or priority moves, even against a collection with a level 100.
-            let mut team = trainer.clone();
-            for partner in &mut team.party {
-                partner.level += ace - authored_ace;
-            }
-            return Ok(team);
+            // Ryan is already at the cap. Preserve his four custom moves per slot.
+            return Ok(trainer.clone());
         }
         let original = crate::materialize_trainer_party(
             trainer,

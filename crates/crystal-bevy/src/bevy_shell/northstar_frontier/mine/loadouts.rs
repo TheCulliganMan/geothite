@@ -102,7 +102,7 @@ fn tactics(profile: TrainerBattleProfile) -> &'static [&'static str] {
         }
         TrainerBattleProfile::Switching => &["SPIKES", "LIGHT_SCREEN", "REFLECT", "THUNDER_WAVE"],
         TrainerBattleProfile::Offensive => &["SWORDS_DANCE", "EXTREMESPEED", "MACH_PUNCH"],
-        TrainerBattleProfile::Balanced => &[
+        TrainerBattleProfile::Balanced | TrainerBattleProfile::Ryan => &[
             "THUNDER_WAVE", "GLARE", "LIGHT_SCREEN", "CONFUSE_RAY", "RECOVER",
         ],
     }
