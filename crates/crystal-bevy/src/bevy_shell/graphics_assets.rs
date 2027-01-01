@@ -717,6 +717,7 @@ fn play_pending_audio(
         let mut audio = if let Some(audio) = runtime_shell.audio_source_cache.get(&cache_key) {
             audio.clone()
         } else {
+            #[cfg(any(test, target_arch = "wasm32"))]
             let source = match source_for_visible_audio_command(runtime_shell.shell.runtime(), source_command) {
                 Ok(source) => source,
                 Err(error) => {
@@ -734,7 +735,7 @@ fn play_pending_audio(
             };
             #[cfg(all(not(test), not(target_arch = "wasm32")))]
             let decoded_pcm =
-                match native_audio.poll_preparation(cache_key.clone(), source_command.clone(), source) {
+                match native_audio.poll_preparation(&cache_key, source_command, runtime_shell.shell.runtime()) {
                     Ok(Some(audio)) => Ok(audio),
                     Ok(None) => {
                         if !matches!(command.kind, ModpackAudioKind::Music) {

@@ -2057,16 +2057,16 @@ impl NativeAudioBackend {
 
     fn poll_preparation(
         &mut self,
-        cache_key: BevyAudioCacheKey,
-        command: BevyAudioCommand,
-        source: AudioProgramSource,
+        cache_key: &BevyAudioCacheKey,
+        command: &BevyAudioCommand,
+        runtime: &CrystalRuntime,
     ) -> Result<Option<CachedPcmAudio>> {
-        if let Some(preparation) = self.preparations.get(&cache_key) {
+        if let Some(preparation) = self.preparations.get(cache_key) {
             return match preparation.receiver.try_recv() {
                 Ok(result) => {
                     let preparation = self
                         .preparations
-                        .remove(&cache_key)
+                        .remove(cache_key)
                         .expect("completed audio preparation exists");
                     let elapsed = preparation.started_at.elapsed();
                     native_audio_trace!(
@@ -2079,7 +2079,7 @@ impl NativeAudioBackend {
                 }
                 Err(TryRecvError::Empty) => Ok(None),
                 Err(TryRecvError::Disconnected) => {
-                    self.preparations.remove(&cache_key);
+                    self.preparations.remove(cache_key);
                     anyhow::bail!(
                         "audio preparation worker disconnected for {}",
                         command.audio_id
@@ -2088,6 +2088,9 @@ impl NativeAudioBackend {
             };
         }
 
+        // Resolve the verified program once on the same worker as decoding.
+        // Later frames only poll this job, even for a long uncached track.
+        let runtime = runtime.clone();
         let (sender, receiver) = mpsc::sync_channel(1);
         let thread_command = command.clone();
         std::thread::Builder::new()
@@ -2099,7 +2102,9 @@ impl NativeAudioBackend {
                 let _trace = crystal_voxel_view::loading_trace::span("audio.prepare", || {
                     serde_json::json!({"asset": thread_command.audio_id})
                 });
-                let result = decoded_audio_program_source(&thread_command, source)
+                let result = source_for_visible_audio_command(&runtime, &thread_command)
+                    .context("resolve queued audio program from verified pack")
+                    .and_then(|source| decoded_audio_program_source(&thread_command, source))
                     .map_err(|error| format!("{error:#}"));
                 let _ = sender.send(result);
             })
@@ -2110,7 +2115,7 @@ impl NativeAudioBackend {
             command.audio_id
         );
         self.preparations.insert(
-            cache_key,
+            cache_key.clone(),
             NativeAudioPreparation {
                 started_at: Instant::now(),
                 receiver,
