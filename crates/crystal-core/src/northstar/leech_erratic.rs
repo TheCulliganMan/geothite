@@ -93,7 +93,9 @@ const TRAIL_SITES: &[TrailSites] = &[
     ("MnTallTaleTrail", "johto", &[[13, 5]]),
     ("MnCedarHollow", "johto", &[[7, 4], [7, 5], [4, 6]]),
     ("MnBlueClayHollow", "johto", &[[9, 6]]),
-    ("MnR03C00R00", "mn_outdoor_headwaters_stairs", &[[3, 15], [4, 16], [18, 17], [20, 18]]),
+    // Only the west bank uses flat trail rocks. The east outcrops at
+    // (18, 17) and (20, 18) sit on the valley's continuous cliff top.
+    ("MnR03C00R00", "mn_outdoor_headwaters_stairs", &[[3, 15], [4, 16]]),
     ("MnR03C00R01", "mn_headwaters", &[[8, 2]]),
     ("MnR06C00R00", "mn_outdoor_headwaters_stairs", &[[13, 13]]),
     ("MnR06C00R01", "mn_headwaters", &[[3, 2], [11, 5], [6, 18], [10, 18]]),

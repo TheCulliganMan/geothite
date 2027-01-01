@@ -2413,10 +2413,6 @@ pub(crate) fn sync(
             // the actor's uniform presentation scale, excluding body width.
             let size = roles[&actor.id].person.map_or(1., crate::bicycle::frame_scale);
             character_scale(actor, frame.tile_size.y) * size
-        } else if field_pickup {
-            // The shell spans 0.46 model units. Keep its diameter close to
-            // seven native pixels, inside the original eight-pixel drawing.
-            scale * 0.92
         } else if kind == actor_props::PropKind::PokeBall {
             scale * 0.5
         } else {
