@@ -192,6 +192,18 @@ can enter the shop while the camera still shows Duluth. Look for
 `world.source_atlas` with `kind=prefetched` on arrival. A terrain hit
 alone does not establish that the rendered image survived the change.
 
+To start beyond the eight-tile prefetch radius, substitute `--x 70 --y 43`
+and `--seconds 10 --walk RRRRRRRUUURRUU`. This route passes another
+prefetch candidate and continues to (6, 6) inside the Mart. Compare the
+Mart's `world.preload_ready` timestamp with its first `world.source_atlas`
+event to measure how much lead time the renderer had.
+
+For a turn that can leave the player off center, use the same start and
+`--walk RRRRRRRRRUUUUUU`. Compare with `--x 79 --y 43 --walk UUUU` for a
+centered approach. If Up stays held at (79, 40) while frames continue,
+check movement and collision before attributing the stop to rendering.
+An attempted entry without a map change has no crossing in the report.
+
 ## Compare two builds
 
 The report tool uses Python's standard library. Use two fresh captures of the
