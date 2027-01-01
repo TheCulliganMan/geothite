@@ -42,6 +42,7 @@ const BUDGET_MS: f64 = 1000. / 60.;
 const MAIN: &[&str] = &[
     "frame.main",
     "frame.controller",
+    "frame.audio_dispatch",
     "frame.direction_routing",
     "frame.free_movement",
     "frame.departure_scene",
@@ -131,6 +132,7 @@ const RENDER: &[&str] = &[
 // These operations can run on a worker or synchronously on a cold path.
 // Keep their original time range even if they cross one or more extractions.
 const OPERATIONS: &[&str] = &[
+    "audio.prepare",
     "actor.prepare_appearance",
     "actor.animation_envelope",
     "battle.worker_wait",

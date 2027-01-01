@@ -12,7 +12,7 @@ use rodio::source::ChannelVolume;
 use rodio::{Decoder, OutputStreamHandle, Sink, Source};
 
 use super::Clip;
-use crate::bevy_shell::{NativeAudioOutput, PcmLoopSource};
+use crate::bevy_shell::{NativeAudioOutput, PcmLoopSource, native_samples};
 
 pub(super) type Backend = crate::bevy_shell::NativeAudioBackend;
 
@@ -62,7 +62,7 @@ impl<'a> Output<'a> {
 
     pub(super) fn start(&self, buffer: &Buffer) -> Result<Voice> {
         let samples = PcmLoopSource::new(
-            Arc::clone(&buffer.mono),
+            native_samples::Samples::direct(Arc::clone(&buffer.mono)),
             1,
             buffer.rate,
             0,

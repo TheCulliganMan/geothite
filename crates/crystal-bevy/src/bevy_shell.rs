@@ -46,6 +46,8 @@ mod minnesota_field_ink;
 mod minnesota_grass_priority;
 mod minnesota_town_map;
 mod name_entry_text;
+#[cfg(not(target_arch = "wasm32"))]
+mod native_samples;
 mod northstar_cast;
 mod northstar_controls;
 mod northstar_dex;
@@ -2092,6 +2094,10 @@ impl NativeAudioBackend {
             .spawn(move || {
                 #[cfg(feature = "operation-trace")]
                 let _span = bevy::log::info_span!("crystal_audio_prepare").entered();
+                #[cfg(feature = "voxel-view")]
+                let _trace = crystal_voxel_view::loading_trace::span("audio.prepare", || {
+                    serde_json::json!({"asset": thread_command.audio_id})
+                });
                 let result = decoded_audio_program_source(&thread_command, source)
                     .map_err(|error| format!("{error:#}"));
                 let _ = sender.send(result);
@@ -2195,6 +2201,10 @@ impl NativeAudioBackend {
         use rodio::Source as _;
 
         let dispatch_started_at = Instant::now();
+        #[cfg(feature = "voxel-view")]
+        let _trace = crystal_voxel_view::loading_trace::span("frame.audio_dispatch", || {
+            serde_json::json!({"id": command.audio_id, "samples": audio.samples.len()})
+        });
         // Stop the previous channel before decoding/starting the replacement.
         // Starting first leaves a real overlap window on the native backend,
         // which is especially audible when a queued map transition contains
@@ -2220,7 +2230,7 @@ impl NativeAudioBackend {
         } else {
             sink.set_volume(self.output_volume());
         }
-        let samples = pcm_samples_for_audio_command(&pcm_i16_samples(audio)?, sound, command);
+        let samples = native_samples::Samples::for_command(pcm_i16_samples(audio)?, sound, command);
         let channels = u16::from(audio.format.channels);
         let sample_rate = audio.format.sample_rate_hz;
         let frame_count = samples.len() / usize::from(channels);
@@ -2228,7 +2238,7 @@ impl NativeAudioBackend {
             Duration::from_secs_f64(frame_count as f64 / f64::from(sample_rate));
         if let Some((loop_start_sample, loop_end_sample)) = audio.loop_range {
             sink.append(PcmLoopSource::new(
-                Arc::clone(&samples),
+                samples,
                 channels,
                 sample_rate,
                 loop_start_sample,
@@ -2236,15 +2246,11 @@ impl NativeAudioBackend {
             )?);
         } else if native_audio_repeats_without_pcm_loop(command) {
             sink.append(
-                PcmOneShotSource::new(Arc::clone(&samples), channels, sample_rate)?
+                PcmOneShotSource::new(samples, channels, sample_rate)?
                     .repeat_infinite(),
             );
         } else {
-            sink.append(PcmOneShotSource::new(
-                Arc::clone(&samples),
-                channels,
-                sample_rate,
-            )?);
+            sink.append(PcmOneShotSource::new(samples, channels, sample_rate)?);
         }
         sink.play();
         if matches!(command.kind, ModpackAudioKind::Music) {
@@ -2532,7 +2538,7 @@ fn native_audio_repeats_without_pcm_loop(command: &BevyAudioCommand) -> bool {
 
 #[cfg(all(not(test), not(target_arch = "wasm32")))]
 struct PcmLoopSource {
-    samples: Arc<[i16]>,
+    samples: native_samples::Samples,
     position: usize,
     loop_start: usize,
     loop_end: usize,
@@ -2543,7 +2549,7 @@ struct PcmLoopSource {
 #[cfg(all(not(test), not(target_arch = "wasm32")))]
 impl PcmLoopSource {
     fn new(
-        samples: Arc<[i16]>,
+        samples: native_samples::Samples,
         channels: u16,
         sample_rate: u32,
         loop_start_sample: usize,
@@ -2572,7 +2578,7 @@ impl PcmLoopSource {
 
 #[cfg(all(not(test), not(target_arch = "wasm32")))]
 struct PcmOneShotSource {
-    samples: Arc<[i16]>,
+    samples: native_samples::Samples,
     position: usize,
     channels: u16,
     sample_rate: u32,
@@ -2580,7 +2586,7 @@ struct PcmOneShotSource {
 
 #[cfg(all(not(test), not(target_arch = "wasm32")))]
 impl PcmOneShotSource {
-    fn new(samples: Arc<[i16]>, channels: u16, sample_rate: u32) -> Result<Self> {
+    fn new(samples: native_samples::Samples, channels: u16, sample_rate: u32) -> Result<Self> {
         if channels == 0 || samples.len() % usize::from(channels) != 0 {
             anyhow::bail!("decoded PCM source has an invalid channel layout");
         }
@@ -2598,7 +2604,7 @@ impl Iterator for PcmOneShotSource {
     type Item = i16;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let sample = self.samples.get(self.position).copied();
+        let sample = self.samples.get(self.position);
         self.position += usize::from(sample.is_some());
         sample
     }
@@ -2642,7 +2648,7 @@ impl Iterator for PcmLoopSource {
         if self.position >= self.loop_end {
             self.position = self.loop_start;
         }
-        let sample = self.samples.get(self.position).copied();
+        let sample = self.samples.get(self.position);
         self.position += 1;
         sample
     }

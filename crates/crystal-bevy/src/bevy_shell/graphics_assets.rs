@@ -1099,6 +1099,10 @@ fn pcm_i16_samples(audio: &CachedPcmAudio) -> Result<Arc<[i16]>> {
     Ok(Arc::clone(&audio.samples))
 }
 
+fn mono_sample(left: i16, right: i16) -> i16 {
+    ((i32::from(left) + i32::from(right)) / 2) as i16
+}
+
 fn pcm_samples_for_sound_option(samples: &Arc<[i16]>, sound: Sound) -> Arc<[i16]> {
     if sound == Sound::Stereo {
         return Arc::clone(samples);
@@ -1107,7 +1111,7 @@ fn pcm_samples_for_sound_option(samples: &Arc<[i16]>, sound: Sound) -> Arc<[i16]
         samples
             .chunks_exact(2)
             .flat_map(|frame| {
-                let mono = ((i32::from(frame[0]) + i32::from(frame[1])) / 2) as i16;
+                let mono = mono_sample(frame[0], frame[1]);
                 [mono, mono]
             })
             .collect::<Vec<_>>(),
