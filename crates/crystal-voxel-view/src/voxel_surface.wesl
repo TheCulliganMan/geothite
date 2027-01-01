@@ -1,3 +1,5 @@
+@if(VOXEL_DISTANT && !PREPASS_PIPELINE)
+import bevy_pbr::render::pbr_bindings::{base_color_texture, base_color_sampler};
 @if(PREPASS_PIPELINE)
 import bevy_pbr::prepass::io::{VertexOutput, FragmentOutput};
 @else
@@ -2834,8 +2836,65 @@ fn shade_model(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: i
 }
 }
 
+@if(VOXEL_DISTANT && !PREPASS_PIPELINE)
+struct SurfaceOutput {
+    @location(0) color: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+}
+@else
+alias SurfaceOutput = FragmentOutput;
+
+@if(VOXEL_DISTANT && !PREPASS_PIPELINE)
+struct CrownSample {
+    color: vec4<f32>,
+    normal_depth: vec4<f32>,
+}
+
+@if(VOXEL_DISTANT && !PREPASS_PIPELINE)
+fn capture_axes(front: vec3<f32>) -> mat3x3<f32> {
+    let right = normalize(select(vec3<f32>(front.z,0.0,-front.x),
+        vec3<f32>(1.0,0.0,0.0), front.y > 0.999999));
+    return mat3x3<f32>(right, cross(front,right), front);
+}
+
+@if(VOXEL_DISTANT && !PREPASS_PIPELINE)
+fn capture_frame(tile: vec2<f32>, point: vec3<f32>, eye: vec3<f32>) -> CrownSample {
+    let ab = (tile-4.0)*0.125;
+    let xz = vec2<f32>(ab.x+ab.y,ab.x-ab.y);
+    let front = normalize(vec3<f32>(xz.x,1.0-abs(xz.x)-abs(xz.y),xz.y));
+    let basis = capture_axes(front);
+    let q = point * basis;
+    let slope = eye * basis;
+    let grid = vec2<f32>(9.0,18.0);
+    // One depth correction in the selected capture's coordinate system.
+    let first = (tile+clamp(q.xy*0.5+0.5,vec2<f32>(0.01),vec2<f32>(0.99)))/grid;
+    let offset = vec2<f32>(0.0,0.5);
+    let depth = textureSampleLevel(base_color_texture,base_color_sampler,first+offset,0.0).a;
+    let t = select(0.0,(depth*2.0-1.0-q.z)/max(slope.z,0.1),depth>0.01);
+    let uv = (tile+clamp((q.xy+slope.xy*t)*0.5+0.5,vec2<f32>(0.01),vec2<f32>(0.99)))/grid;
+    let color = textureSampleLevel(base_color_texture,base_color_sampler,uv,0.0);
+    let encoded = textureSampleLevel(base_color_texture,base_color_sampler,uv+offset,0.0);
+    let d = (encoded.a*2.0-color.a*(1.0+q.z))/max(slope.z,0.1);
+    return CrownSample(color,vec4<f32>(encoded.xyz*2.0-vec3<f32>(color.a), d));
+}
+
+@if(VOXEL_DISTANT && !PREPASS_PIPELINE)
+fn capture_blend(uv: vec2<f32>, eye: vec3<f32>) -> CrownSample {
+    let p = eye.xz / dot(abs(eye),vec3<f32>(1.0));
+    let at = vec2<f32>(p.x+p.y,p.x-p.y)*4.0+4.0;
+    let lo = min(floor(at),vec2<f32>(7.0));
+    let f = at-lo;
+    let point = capture_axes(eye)*vec3<f32>(uv,0.0);
+    let a = capture_frame(lo,point,eye);
+    let b = capture_frame(lo+select(vec2<f32>(0.0,1.0),vec2<f32>(1.0,0.0),f.x>f.y),point,eye);
+    let c = capture_frame(lo+1.0,point,eye);
+    let w = vec3<f32>(1.0-max(f.x,f.y),abs(f.x-f.y),min(f.x,f.y));
+    return CrownSample(a.color*w.x+b.color*w.y+c.color*w.z,
+        a.normal_depth*w.x+b.normal_depth*w.y+c.normal_depth*w.z);
+}
+
 @fragment
-fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> SurfaceOutput {
 @if((VOXEL_FIELD_PERSON || VOXEL_STAGE_LIGHT) && !PREPASS_PIPELINE) {
     var surface = pbr_input_from_standard_material(raw, is_front);
     let footprint = length(fwidth(surface.N));
@@ -2860,6 +2919,17 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
 }
 @else {
     var in=raw;
+@if(VOXEL_DISTANT && !PREPASS_PIPELINE) {
+    let sample = capture_blend(raw.uv,raw.world_normal);
+    let weight = max(sample.color.a,0.0001);
+    let n = sample.normal_depth.xyz;
+    let axis = raw.color.xy;
+    in.world_normal = normalize(vec3<f32>(axis.x*n.x-axis.y*n.z,n.y+0.00001,axis.y*n.x+axis.x*n.z));
+    let to_eye = normalize(mesh_view_bindings::view.world_position - in.world_position.xyz);
+    in.world_position += vec4<f32>(to_eye*raw.color.z*sample.normal_depth.w/weight,0.0);
+    in.uv = vec2<f32>(0.0);
+    in.color = vec4<f32>(sample.color.rgb/weight,sample.color.a);
+}
     var source_atlas=false;
     var source_mineral=false;
     var source_concrete=false;
@@ -2873,6 +2943,11 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
 }
     // Decode before the standard atlas sample and every mask/prepass path.
     var surface = pbr_input_from_standard_material(in, is_front);
+@if(VOXEL_DISTANT && !PREPASS_PIPELINE) {
+    surface.material.base_color = in.color;
+    surface.N = in.world_normal;
+    surface.world_normal = in.world_normal;
+}
 @if(VOXEL_MATERIAL_LIGHTING && !PREPASS_PIPELINE)
     let normal_footprint = length(fwidth(surface.world_normal));
     source_atlas=source_atlas && (surface.material.flags & STANDARD_MATERIAL_FLAGS_BASE_COLOR_TEXTURE_BIT)!=0u;
@@ -5324,7 +5399,11 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     }
     let darkened = mix(shaded, vec3<f32>(0.0), clamp(terrain.cutaway.fade.y, 0.0, 1.0));
     let palette_color = mix(darkened, vec3<f32>(1.0), clamp(terrain.cutaway.fade.z, 0.0, 1.0));
-    var out: FragmentOutput;
+    var out: SurfaceOutput;
+@if(VOXEL_DISTANT) {
+    let projected = mesh_view_bindings::view.clip_from_world * surface.world_position;
+    out.depth = clamp(projected.z / projected.w,0.0,1.0);
+}
     let opacity = select(surface.material.base_color.a * group_opacity, 1.0, masked_cutaway);
     out.color = vec4<f32>(palette_color, opacity);
     out.color = main_pass_post_lighting_processing(surface, out.color);

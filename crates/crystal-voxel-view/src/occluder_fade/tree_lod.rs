@@ -15,7 +15,7 @@ const ENTER_DISTANT: f32 = 0.25;
 const RETURN_FULL: f32 = 0.30;
 
 #[derive(Component)]
-struct TreeDetail {
+pub(super) struct TreeDetail {
     full: Handle<Mesh>,
     distant: Arc<Mutex<SharedLeaf>>,
     handle: Option<Handle<Mesh>>,
@@ -118,7 +118,7 @@ fn distant(simplified: bool, projected_height: f32, protected: bool) -> bool {
             }
 }
 
-fn projected_height(bounds: &Aabb, transform: &GlobalTransform, clip: Mat4) -> Option<f32> {
+pub(super) fn projected_height(bounds: &Aabb, transform: &GlobalTransform, clip: Mat4) -> Option<f32> {
     let center: Vec3 = bounds.center.into();
     let half: Vec3 = bounds.half_extents.into();
     let matrix = clip * transform.to_matrix();
@@ -143,7 +143,7 @@ fn projected_height(bounds: &Aabb, transform: &GlobalTransform, clip: Mat4) -> O
     Some((high - low) * 0.5)
 }
 
-fn sync(
+pub(super) fn sync(
     cameras: Query<(&Camera, &Projection, &GlobalTransform), With<VoxelWorldCamera>>,
     cache: Res<TerrainRevisionCache>,
     materials: Res<Assets<VoxelMaterial>>,
@@ -242,7 +242,7 @@ fn sync(
     });
 }
 
-fn enabled() -> bool {
+pub(super) fn enabled() -> bool {
     if cfg!(feature = "scenery-full-detail") {
         return false;
     }

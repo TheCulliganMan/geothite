@@ -1003,6 +1003,11 @@ fn prepare_runtime_terrain(
             &terrain.layered_alpha_textured_ranges,
         )
     };
+    if minnesota::outdoors(&build_frame.map_id) {
+        let mut buildings = terrain.coverage_fade_ranges.clone();
+        buildings.extend(terrain.rigid_buildings.iter().map(|building| building.vertices.clone()));
+        occluder_fade::distant::buildings(&mut fade_solid_groups, &buildings);
+    }
     occluder_fade::use_source_depth_coverage_fade(
         &mut fade_textured_groups,
         &terrain.depth_coverage_textured_ranges,
@@ -3745,6 +3750,7 @@ const GRASS_VERTEX_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
 pub(crate) enum SurfaceLight {
     #[default]
     Terrain,
+    Distant,
     FieldFigure,
     LocalFigure,
     BattleScenery,
@@ -3938,11 +3944,16 @@ impl MaterialExtension for VoxelSurface {
         // Only field geometry uses the map's wind and UV role markers.
         let light = key.bind_group_data.light;
         let model = light != SurfaceLight::Terrain;
+        let distant = bevy::shader::ShaderDefVal::Bool(
+            "VOXEL_DISTANT".into(), light == SurfaceLight::Distant,
+        );
+        descriptor.vertex.shader_defs.push(distant.clone());
         descriptor.vertex.shader_defs.push(bevy::shader::ShaderDefVal::Bool(
             "VOXEL_MODEL".into(),
             model,
         ));
         if let Some(fragment) = descriptor.fragment.as_mut() {
+            fragment.shader_defs.push(distant);
             // StandardMaterial intentionally omits normals for unlit paint.
             // Our contact pass needs actual surface normals and the same
             // source cutouts/camera apertures as the visible pass. Shadow and

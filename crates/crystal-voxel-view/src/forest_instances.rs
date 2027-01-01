@@ -293,12 +293,12 @@ impl Library {
             };
             let full_triangles = mesh.solid.indices.len() / 3;
             let groups = if let Some(distant) = distant {
-                let groups = crate::shared_groves::prepare_crown(mesh.solid);
+                let groups = crate::shared_groves::prepare_crown(mesh.solid, regional);
                 let _trace = crate::loading_trace::span("tree.lod_prototype", || serde_json::json!({
                     "family": key.family, "variant": key.variant, "density": key.density,
                     "full_triangles": full_triangles, "distant_triangles": distant.indices.len() / 3
                 }));
-                let distant = crate::shared_groves::prepare_crown(distant);
+                let distant = crate::shared_groves::prepare_crown(distant, false);
                 crate::occluder_fade::tree_lod::link(&groups, &distant);
                 groups
             } else {

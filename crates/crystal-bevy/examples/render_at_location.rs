@@ -53,6 +53,7 @@ struct Args {
     view: ViewMode,
     explicit_view: bool,
     list_maps: bool,
+    list_walkable: bool,
     screenshot: Option<PathBuf>,
     record: Option<PathBuf>,
     measure: Option<PathBuf>,
@@ -162,6 +163,9 @@ fn main() -> Result<()> {
     };
 
     if args.list_maps {
+        if args.list_walkable {
+            return list_walkable(&runtime);
+        }
         print_map_catalog(&runtime);
         return Ok(());
     }
@@ -602,6 +606,31 @@ fn nearest_walkable_tile(
         let dy = i32::from(y) - center_y;
         (dx * dx + dy * dy, y, x)
     });
+    first_walkable(runtime, map, candidates)
+}
+
+/// Pick a random standing tile per outdoor Minnesota map. Randomizing the
+/// candidate order avoids biasing spawns toward the borders of ponds.
+fn list_walkable(runtime: &CrystalRuntime) -> Result<()> {
+    use std::hash::{BuildHasher, RandomState};
+    let random = RandomState::new();
+    println!("map\tenvironment\tx\ty");
+    for map in runtime.map_ids().into_iter().filter(|id| id.starts_with("Mn")) {
+        let environment = runtime.data().map_environment(&map)?;
+        if !matches!(environment, "TOWN" | "ROUTE") { continue; }
+        let Some((width, height)) = runtime.data().saved_map_tile_bounds(&map) else { continue };
+        let mut candidates: Vec<_> = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y))).collect();
+        candidates.sort_unstable_by_key(|tile| random.hash_one((&map, tile)));
+        match first_walkable(runtime, &map, candidates) {
+            Ok((x, y)) => println!("{map}\t{environment}\t{x}\t{y}"),
+            Err(error) => eprintln!("{map}: {error}"),
+        }
+    }
+    Ok(())
+}
+
+fn first_walkable(runtime: &CrystalRuntime, map: &str, candidates: Vec<(u16, u16)>) -> Result<(i16, i16)> {
     for (x, y) in candidates {
         let x = i16::try_from(x)?;
         let y = i16::try_from(y)?;
@@ -784,6 +813,7 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     let mut tile_y = None;
     let mut view = None;
     let mut list_maps = false;
+    let mut list_walkable = false;
     let mut screenshot = None;
     let mut record = None;
     let mut measure = None;
@@ -854,6 +884,10 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
             "--date" => date = Some(parse_render_date(&next_value(&mut values, "--date")?)?),
             "--walk" => walk = Some(next_value(&mut values, "--walk")?),
             "--list-maps" => list_maps = true,
+            "--list-walkable" => {
+                list_maps = true;
+                list_walkable = true;
+            }
             "--record" => record = Some(PathBuf::from(next_value(&mut values, &flag)?)),
             "--measure" => measure = Some(PathBuf::from(next_value(&mut values, &flag)?)),
             "--seconds" => seconds = Some(next_value(&mut values, &flag)?.parse::<u32>()?),
@@ -942,6 +976,7 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
         view: view.unwrap_or(ViewMode::TwoD),
         explicit_view: view.is_some(),
         list_maps,
+        list_walkable,
         screenshot,
         record,
         measure,

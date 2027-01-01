@@ -960,6 +960,7 @@ impl GroupFrame {
     }
     fn finish(self, surfaces: &[Arc<CollisionSurface>]) -> Result<PreparedGroup, String> {
         Ok(PreparedGroup {
+            sprite: None,
             source_range: range(self.wire.source_range)?,
             surface: surfaces
                 .get(self.wire.surface as usize)

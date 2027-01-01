@@ -23,6 +23,7 @@ mod ray_bounds;
 mod regional_materials;
 mod regions;
 pub(crate) mod tree_lod;
+pub(crate) mod distant;
 use ray_bounds::{conservative_overlap, obstruction_ray_bounds, transformed_occluder_bounds};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
@@ -62,6 +63,10 @@ pub(super) struct FadeMeshes;
 
 pub(super) fn register(app: &mut App) {
     tree_lod::register(app);
+    #[cfg(not(target_arch = "wasm32"))]
+    if app.world().contains_resource::<Assets<bevy::prelude::Image>>() {
+        distant::register(app);
+    }
     app.add_systems(
         PostUpdate,
         sync.in_set(FadeMeshes)
@@ -74,6 +79,7 @@ pub(super) fn register(app: &mut App) {
 
 #[derive(Clone)]
 pub(super) struct PreparedGroup {
+    sprite: Option<Arc<distant::Source>>,
     source_range: Range<usize>,
     surface: Arc<CollisionSurface>,
     leaves: Vec<PreparedLeaf>,
@@ -309,6 +315,7 @@ pub(crate) fn use_lazy_sorted_entities(groups: &mut [PreparedGroup]) {
     }
 }
 pub(super) struct WeakPreparedGroup {
+    sprite: Option<Weak<distant::Source>>,
     source_range: Range<usize>,
     surface: Weak<CollisionSurface>,
     leaves: Vec<(Vec3, Aabb, Weak<Mutex<SharedLeaf>>)>,
@@ -325,6 +332,7 @@ impl WeakPreparedGroup {
     pub(super) fn new(group: &PreparedGroup) -> Self {
         Self {
             source_range: group.source_range.clone(),
+            sprite: group.sprite.as_ref().map(Arc::downgrade),
             surface: Arc::downgrade(&group.surface),
             leaves: group
                 .leaves
@@ -362,6 +370,7 @@ impl WeakPreparedGroup {
     }
     pub(super) fn upgrade(&self) -> Option<PreparedGroup> {
         Some(PreparedGroup {
+            sprite: self.sprite.as_ref().and_then(Weak::upgrade),
             source_range: self.source_range.clone(),
             coverage_fade: self.coverage_fade,
             depth_coverage_fade: self.depth_coverage_fade,
@@ -1483,6 +1492,7 @@ fn prepare_collision_mode(
                 None
             };
             PreparedGroup {
+                sprite: None,
                 source_range,
                 surface: Arc::new(surface),
                 leaves,
@@ -1965,6 +1975,7 @@ fn spawn_groups_impl(
     // tagged finishes and every atlas-bearing material.
     let compact_uvs = std::env::var("CRYSTAL_COMPACT_SOLID_UVS").as_deref() == Ok("on");
     for PreparedGroup {
+        sprite,
         source_range: _,
         surface,
         leaves,
@@ -2101,6 +2112,11 @@ fn spawn_groups_impl(
                     leaf.insert(DeferredMesh(Some(prepared)));
                 } else {
                     let full = upload_leaf(&mut prepared, meshes);
+                    if domain == 0 && (opaque_only || !combined)
+                        && let Some(source) = &sprite
+                    {
+                        leaf.insert(distant::Placement(source.clone(), None));
+                    }
                     if opaque_only {
                         tree_lod::insert(&mut leaf, &prepared, full.clone());
                     }

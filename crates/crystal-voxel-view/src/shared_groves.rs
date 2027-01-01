@@ -131,15 +131,15 @@ fn cached_prepare(
 }
 
 pub(crate) fn prepare_surface(source: SurfaceMeshData) -> Vec<PreparedGroup> {
-    prepare_surface_for_draw(source, false)
+    prepare_surface_for_draw(source, false, false)
 }
 
 /// Prepare a tree prototype that shares its transform with a second detail level.
-pub(crate) fn prepare_crown(source: SurfaceMeshData) -> Vec<PreparedGroup> {
-    prepare_surface_for_draw(source, true)
+pub(crate) fn prepare_crown(source: SurfaceMeshData, sprite: bool) -> Vec<PreparedGroup> {
+    prepare_surface_for_draw(source, true, sprite)
 }
 
-fn prepare_surface_for_draw(source: SurfaceMeshData, swaps_detail: bool) -> Vec<PreparedGroup> {
+fn prepare_surface_for_draw(source: SurfaceMeshData, swaps_detail: bool, sprite: bool) -> Vec<PreparedGroup> {
     let (opaque, mut groups) = if DIAGNOSTIC_EAGER_COLLISION.get().copied().unwrap_or(false) {
         occluder_fade::prepare(source)
     } else {
@@ -147,6 +147,11 @@ fn prepare_surface_for_draw(source: SurfaceMeshData, swaps_detail: bool) -> Vec<
     };
     if swaps_detail {
         occluder_fade::tree_lod::prepare_draw(&mut groups);
+        if sprite {
+            for group in &mut groups {
+                occluder_fade::distant::prepare(group, false);
+            }
+        }
     }
     occluder_fade::use_coverage_fade(&mut groups);
     assert!(

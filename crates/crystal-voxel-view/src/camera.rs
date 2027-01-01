@@ -116,7 +116,14 @@ impl VoxelCameraControls {
         pose.target += origin;
         // Apply the wide lens before foreground clearance so a high bank
         // can still raise the eye. The final aim never moves the eye.
-        let headroom = northstar::orbit(&mut pose, self, frame, pivot);
+        let walking = crate::minnesota::outdoors(&frame.map_id)
+            && self.zoom_step == 1. && self.pitch_degrees == 49.;
+        let headroom = if walking {
+            northstar::walking_lens(&mut pose);
+            0.
+        } else {
+            northstar::orbit(&mut pose, self, frame, pivot)
+        };
         let crossing = northstar::crossing(&mut pose, self, frame, pivot);
         let headroom = headroom * (1. - crossing);
         if let Some(player) = frame
@@ -136,7 +143,7 @@ impl VoxelCameraControls {
             // Look over raised native terrain rather than letting a low
             // orbit bury the trainer behind a complete grass shelf.
             // Keep user yaw, distance and target; only add needed pitch.
-            if crate::cave_water::outdoor(&frame.map_id)
+            if !walking && crate::cave_water::outdoor(&frame.map_id)
                 && frame.map_id.as_ref() != "IlexForest"
                 && frame.tiles.first().is_some_and(|tile| {
                     matches!(

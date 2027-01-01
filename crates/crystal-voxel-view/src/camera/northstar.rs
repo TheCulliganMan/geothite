@@ -6,11 +6,26 @@ use crystal_render_api::VisualWorldFrame;
 
 use super::{VoxelCameraControls, VoxelCameraPose};
 
+/// A longer lens keeps foreground roofs from looming into the walking line.
+/// Leave room for a streaming handoff without changing scale on every step.
+pub(super) fn walking_lens(pose: &mut VoxelCameraPose) {
+    let offset = pose.eye - pose.target;
+    let distance = offset.length();
+    let heading = Vec3::new(offset.x, 0., offset.z).normalize_or_zero();
+    let pitch = 52_f32.to_radians();
+    let scale = 2.15;
+    let span = 1.16;
+    pose.eye = pose.target + (heading * pitch.cos() + Vec3::Y * pitch.sin()) * distance * scale;
+    pose.vertical_fov_radians = 2. * ((0.5 * pose.vertical_fov_radians).tan() * span / scale).atan();
+    pose.far += distance * (scale - 1.);
+}
+
 /// Keep the ground footprint inside the published mesh for a complete turn.
 /// Use the nearest edge in any direction so yaw alone never changes the lens.
 pub(crate) fn fit_orbit(pose: &mut VoxelCameraPose, center: Vec2, half: Vec2, aspect: f32, floor: f32) {
     let pivot = Vec2::new(pose.target.x, pose.target.z);
-    let radius = (half - (pivot - center).abs()).min_element();
+    let available = (half - (pivot - center).abs()).min_element();
+    let mut radius = available;
     let offset = pose.eye - pose.target;
     let distance = offset.length();
     if radius <= 0. || distance <= 0. || aspect <= 0. || !aspect.is_finite() {
@@ -21,23 +36,36 @@ pub(crate) fn fit_orbit(pose: &mut VoxelCameraPose, center: Vec2, half: Vec2, as
     let height = pose.eye.y - floor;
     // The two upper corners reach furthest. Intersect a corner ray with
     // the lowest ground plane, measuring its radius from the orbit pivot.
-    let fits = |tan: f32| {
+    let footprint = |tan: f32| {
         let descent = down - tan * along;
         if descent <= 0. {
-            return false;
+            return f32::INFINITY;
         }
         let depth = height / descent;
         let forward = depth * (along + tan * down) - distance * along;
-        forward * forward + (depth * tan * aspect).powi(2) <= radius * radius
+        forward.hypot(depth * tan * aspect)
     };
     let mut high = (0.5 * pose.vertical_fov_radians).tan();
-    if fits(high) || !fits(0.) {
+    // At the trailing edge of a late handoff, spend a few cells of framing
+    // slack before narrowing the lens. Shift eye and target together in world
+    // space so rotating in place cannot pump the zoom.
+    let reach = footprint(high);
+    if reach > available && reach.is_finite() {
+        let limit = (half - Vec2::splat(reach)).max(Vec2::ZERO);
+        let delta = pivot - center;
+        let pan = (delta.clamp(-limit, limit) - delta).clamp_length_max(distance * high * 0.38);
+        let shift = Vec3::new(pan.x, 0., pan.y);
+        pose.eye += shift;
+        pose.target += shift;
+        radius = (half - (delta + pan).abs()).min_element();
+    }
+    if reach <= radius || footprint(0.) > radius {
         return;
     }
     let mut low = 0.;
     for _ in 0..14 {
         let mid = (low + high) * 0.5;
-        if fits(mid) {
+        if footprint(mid) <= radius {
             low = mid;
         } else {
             high = mid;

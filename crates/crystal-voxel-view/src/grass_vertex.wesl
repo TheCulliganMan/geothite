@@ -13,6 +13,8 @@ import bevy_pbr::render::{
 import bevy_render::globals::Globals;
 @else
 import bevy_pbr::render::mesh_view_bindings;
+@if(PREPASS_PIPELINE && VOXEL_DISTANT)
+import bevy_pbr::render::mesh_view_bindings;
 @if(PREPASS_PIPELINE)
 import bevy_pbr::prepass::io::{Vertex, UncompressedVertex, VertexOutput, decompress_vertex};
 @else
@@ -656,6 +658,33 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 
 @if(VERTEX_COLORS)
     out.color = vertex.color;
+@if(VOXEL_DISTANT) {
+    let pivot = vertex.position - vec3<f32>(vertex.uv, 0.0);
+    let center = (world_from_local * vec4<f32>(pivot, 1.0)).xyz;
+    let x = world_from_local[0].xyz;
+    let y = world_from_local[1].xyz;
+    let z = world_from_local[2].xyz;
+    let eye = select(mesh_view_bindings::view.world_position - center,
+        mesh_view_bindings::view.world_from_view[2].xyz, mesh_view_bindings::view.clip_from_view[3].w > 0.5);
+    let ray = normalize(vec3<f32>(dot(x,eye)/dot(x,x),dot(y,eye)/dot(y,y),dot(z,eye)/dot(z,z)));
+    let front = normalize(vec3<f32>(ray.x, max(ray.y,0.001), ray.z));
+    let right = normalize(select(vec3<f32>(front.z,0.0,-front.x),
+        vec3<f32>(1.0,0.0,0.0), front.y > 0.999999));
+    let local = pivot + right*vertex.uv.x + cross(front,right)*vertex.uv.y;
+    out.world_position = world_from_local * vec4<f32>(local,1.0);
+    out.position = position_world_to_clip(out.world_position.xyz);
+@if(PREPASS_PIPELINE) {
+    // Shadow views choose the light-facing capture independently of the eye.
+    let p = front.xz / dot(abs(front),vec3<f32>(1.0));
+    let frame = round(vec2<f32>(p.x+p.y,p.x-p.y)*4.0+4.0);
+    out.uv = (frame + sign(vertex.uv)*0.5+0.5)/vec2<f32>(9.0,18.0);
+}
+@else {
+    out.uv = sign(vertex.uv);
+    out.world_normal = front;
+    out.color = vec4<f32>(normalize(x).xz, length((world_from_local * vec4<f32>(front,0.0)).xyz)*abs(vertex.uv.x),1.0);
+}
+}
 @if(VERTEX_COLORS && VERTEX_UVS_A && !PREPASS_PIPELINE && !VOXEL_MODEL) {
     if seasonal_leaf(vertex.uv.x) {
         out.color = leaf_color(vertex.color, leaf_code(vertex.uv.x));
