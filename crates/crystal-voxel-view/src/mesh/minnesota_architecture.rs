@@ -812,6 +812,12 @@ fn rochester_neighborhood_address(door: [i32;2]) -> bool {
 fn rochester_neighborhood_preimage(owner: &str, door: [i32;2], site: Facade,
     cells: &[&VisualTile], grid: &GridGeometry) -> bool {
     if owner!="MnRochester" { return true; }
+    // The hospital and the cottages both start with roof block 08. The
+    // district matcher has already verified the hospital's full 12 × 8
+    // course, including the central door. Only homes use the 8 × 8 check.
+    if south_districts::recognized(site) {
+        return south_districts::valid_address(owner, door, site);
+    }
     let first=&cells[site.top*grid.width+site.left].source;
     let family=first.tileset_id.as_ref()=="johto_modern" && first.metatile_id==0x08;
     if !rochester_neighborhood_address(door) { return !family; }

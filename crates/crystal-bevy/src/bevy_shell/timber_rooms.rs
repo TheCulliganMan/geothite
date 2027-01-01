@@ -45,6 +45,7 @@ struct Room {
 
 struct Cell {
     original: u16,
+    furniture: &'static str,
     drawings: Option<[usize; 4]>,
     classic: [usize; 4],
     overhang: Option<[usize; 2]>,
@@ -326,6 +327,7 @@ impl Room {
             });
             Some(Cell {
                 original,
+                furniture: "",
                 drawings: Some(mapped),
                 classic: mapped,
                 overhang: None,
@@ -455,6 +457,7 @@ impl Room {
                 };
                 Some(Cell {
                     original,
+                    furniture: classic.name,
                     drawings: base,
                     classic: flat,
                     overhang: classic
@@ -782,6 +785,10 @@ impl Cache {
         Some((room, room.switches.get(&(index, *live))?))
     }
 
+    pub(super) fn furnishing(&self, source: &ResolvedRenderSource<'_>, x: i32, y: i32) -> Option<&'static str> {
+        self.cell(source, x, y).map(|(_, cell)| cell.furniture)
+    }
+
     pub(super) fn drawing(
         &self,
         source: &ResolvedRenderSource<'_>,
@@ -822,7 +829,19 @@ impl Cache {
         // The workbenches use the original block address, even if the donor
         // kept its block number. Never re-tag them as the boathouse inventory.
         let map = &source.map;
-        if crystal_core::northstar::workshops::matches_room(
+        // Keep the original plot address on the five Rochester plans. The
+        // sheet's projected planter or writing desk would mask the model.
+        let fitted_home = map.map_name.starts_with("MnRochester")
+            && crystal_render_api::rochester_homes::HOMES.iter().any(|home| {
+                map.map_name == home.map
+                    && map.attributes.tileset_name == home.bank
+                    && source.width == 2 * home.rows[0].len() as i32
+                    && source.height == 2 * home.rows.len() as i32
+                    && map.blocks.as_slice() == home.blocks
+                    && x >= 0 && y >= 0
+                    && home.relief(x as usize / 2, y as usize / 2).is_some()
+            });
+        if fitted_home || crystal_core::northstar::workshops::matches_room(
             &map.map_name,
             &map.attributes.tileset_name,
             usize::from(map.attributes.width),

@@ -14,6 +14,7 @@ pub(crate) const PUFFLARE_POP_DESCRIPTION: &str = "Spicy corn spiral.\nRestores 
 /// stable native map key.
 pub fn organization_room_name(map: &str) -> Option<&'static str> {
     match map {
+        "MnRochesterMobilityLab" => Some("Rochester Pokémon Hospital"),
         "MnMinneapolisGrainExchange" => Some("Minneapolis Millstone Exchange"),
         "MnWcnMoorheadGrainExchange" => Some("Moorhead Oatlet Exchange"),
         "MnDuluthBoatClub1F" => Some("Duluth Keelwing Rowing Club 1F"),

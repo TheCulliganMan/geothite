@@ -25,6 +25,8 @@ pub mod rapids_quay;
 pub mod mill_waterfront;
 pub mod duluth_berth;
 pub mod duluth_homes;
+pub mod rochester_homes;
+pub mod household;
 pub mod ely_shore_rim;
 pub mod shiner_shore;
 pub mod north_shore_water;

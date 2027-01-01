@@ -2,6 +2,12 @@
   "capture": {
     "build": "crystal-bevy native 2D, test harness, fullscreen-scaling, standalone",
     "builds": {
+      "2fe5c0f497ea": {
+        "date": "2026-07-01",
+        "executableSha256": "2fe5c0f497eaf732b57a71e350fff40e9e8c721eb03726ced5b21671e30a687f",
+        "exporterSha256": "8ed75e14331f4023d2bc4148f6679811f458ef49b906a2734e6aa5d31fc02834",
+        "packSha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04"
+      },
       "50567f1e0ef0": {
         "executableSha256": "50567f1e0ef06ddf017f42c7194995714f429f9e0dda6fce35d767ce4b665dfe",
         "exporterSha256": "54c4740f82d21c4072d06e979110ac72ff992df5de8ff36e150da19b316442c2"
@@ -3218,10 +3224,10 @@
       "width": 64
     },
     {
-      "build": "50567f1e0ef0",
+      "build": "2fe5c0f497ea",
       "day": {
-        "file": "rochester-day.png",
-        "sha256": "5d3b745bdf7836863694839e071cafacc3ee9d1c459341a94b06e9e3d406baea"
+        "file": "rochester-day-3dbc20b0427d147a3d82ed3825a6f38c80d7ef604ccdd102954a36aaf2c3d13b.png",
+        "sha256": "3dbc20b0427d147a3d82ed3825a6f38c80d7ef604ccdd102954a36aaf2c3d13b"
       },
       "exits": [
         {
@@ -3242,6 +3248,11 @@
       "id": "rochester",
       "landmarks": [
         {
+          "name": "Rochester Pokémon Hospital",
+          "x": 35,
+          "y": 5
+        },
+        {
           "name": "Pokémon Center",
           "x": 15,
           "y": 7
@@ -3259,8 +3270,8 @@
       ],
       "name": "Rochester",
       "night": {
-        "file": "rochester-night.png",
-        "sha256": "85cb232ee4dd80d86a81308f3863443090adfbf2c8cbdf778324f6ff9130fb79"
+        "file": "rochester-night-77f175cac199e957e14b11fe30a9ba699be02fca06eb35a4478d05af48cfaa7b.png",
+        "sha256": "77f175cac199e957e14b11fe30a9ba699be02fca06eb35a4478d05af48cfaa7b"
       },
       "sections": [
         {

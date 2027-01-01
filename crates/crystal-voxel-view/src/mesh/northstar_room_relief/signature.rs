@@ -458,6 +458,13 @@ pub(super) fn field_fixture(
     donor: [usize; 2],
 ) {
     use city_fixtures::Kind;
+    if matches!(slot, Kind::Cot) && plans()[k.plot.plan].map == "MnRochesterMobilityLab" {
+        underlay(k, w, h, donor);
+        for left in [0.2, 8.2] {
+            fit(k, Asset::Cot, [left, left + 7.6, 0.4, 15.6], 10.5);
+        }
+        return;
+    }
     let (a, hi) = match slot {
         Kind::Ecg => (Asset::Ecg, 21.),
         Kind::Cot => (Asset::Cot, if plans()[k.plot.plan].map == "MnMinneapolisPulseLab" { 10.5 } else { 13. }),

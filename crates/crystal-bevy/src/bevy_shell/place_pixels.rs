@@ -12,6 +12,8 @@ use super::{
 mod coverage;
 mod campsite;
 mod duluth;
+mod hospital;
+pub(super) mod homes;
 pub(super) fn duluth_path_reserved(x:i32,y:i32)->bool{duluth::path_reserved(x,y)}
 pub(super) mod legends;
 mod residences;
@@ -20,7 +22,7 @@ mod south_plazas;
 mod moorhead;
 mod station_hall;
 mod st_cloud;
-mod stairs;
+pub(super) mod stairs;
 mod tent;
 mod world_art_north;
 pub(super) fn regional_stair_palette(map:&str,snow:bool,time:&str)->Option<[[u8;3];4]>{world_art_north::stair_palette(map,snow,time)}
@@ -28,6 +30,33 @@ pub(super) fn regional_stair_landing_pixel(map:&str,snow:bool,time:&str,top:bool
 
 const COLUMNS: usize = CLASSIC_SCROLL_TILES_X as usize;
 const ROWS: usize = CLASSIC_SCROLL_TILES_Y as usize;
+
+// A complete room is composed once. Copy just the visible 8-pixel cells and
+// preserve the palette reduction used by the battle transition.
+fn blit_room(
+    source: &ResolvedRenderSource<'_>,
+    col: i32,
+    row: i32,
+    room: &[[u8; 3]],
+    data: &mut [u8],
+    tiles: &mut [BattleTransitionTile],
+) {
+    let stride = source.width as usize * 8;
+    for sy in row.max(0)..(row + source.height).min(ROWS as i32) {
+        for sx in col.max(0)..(col + source.width).min(COLUMNS as i32) {
+            let slot = sy as usize * COLUMNS + sx as usize;
+            let src = ((sy - row) as usize * stride + (sx - col) as usize) * 8;
+            let dst = (sy as usize * COLUMNS * 8 + sx as usize) * 8;
+            let pixels = std::array::from_fn(|i| {
+                let rgb = room[src + (i / 8) * stride + i % 8];
+                let index = (dst + (i / 8) * COLUMNS * 8 + i % 8) * 4;
+                data[index..index + 3].copy_from_slice(&rgb);
+                rgb
+            });
+            cave_pixels::reduce(&pixels, &mut tiles[slot]);
+        }
+    }
+}
 
 pub(super) fn pigment(rgb: [u8; 3], time: &str) -> [u8; 3] {
     let gain: [u16; 3] = match time {
@@ -100,7 +129,10 @@ pub(super) fn paint(
         {
             continue;
         }
-        if tent::paint(source, col, row, data, tiles) {
+        if hospital::paint(source, col, row, data, tiles)
+            || homes::paint(source, col, row, data, tiles)
+            || tent::paint(source, col, row, data, tiles)
+        {
             continue;
         }
         campsite::paint(source, col, row, data, tiles, ground_snow);
@@ -114,7 +146,6 @@ pub(super) fn paint(
         moorhead::paint(source,col,row,data,tiles,ground_snow);
         station_hall::paint(source,col,row,data,tiles);
         residences::paint(source, col, row, data, tiles);
-        stairs::paint(source, col, row, data, tiles);
         world_art_north::paint(sources, source, col, row, west, north, data, tiles, ground_snow, frozen);
         if let Some(layout) = ely_layout {
             world_art_north::ely::paint(sources, source, layout, col, row, west, north, data, tiles, ground_snow);

@@ -3,6 +3,8 @@
 //! exit thresholds, annex, or the original readable interaction squares.
 use super::*;
 use city_fixtures::Kind;
+#[path = "medical_rooms/hospital.rs"]
+mod hospital;
 const PULSE:&str="MnMinneapolisPulseLab";
 const DEVICE:&str="MnMinneapolisDeviceWorks";
 const MOBILITY:&str="MnRochesterMobilityLab";
@@ -25,8 +27,12 @@ pub(super) fn wall(k:&mut Kit<'_>,p:&Plan)->bool {
     let front=k.plot.z+2>=p.height;
     let side=k.plot.x==0 || k.plot.x+1==p.width;
     if !(rear||front||side) {return false;}
-    let mobility=p.map==MOBILITY;
-    let pulse=p.map==PULSE||mobility;
+    if p.map == MOBILITY {
+        hospital::wall(k);
+        k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+        return true;
+    }
+    let pulse=p.map==PULSE;
     let trim=if pulse{TEAL}else{GREEN};
     let h=if rear {if k.plot.z==0{28.}else{25.}} else if front{2.6}else{5.4};
     k.block([0.,16.,0.,1.4,0.,16.],NAVY);
@@ -36,10 +42,7 @@ pub(super) fn wall(k:&mut Kit<'_>,p:&Plan)->bool {
         // The original wall has large blue (Pulse) or green (Device)
         // glazing at both sides of the wall sign. Physical mullions,
         // broad reflective planes and a separate cleanable baseboard.
-        let glazing=if mobility{
-            // The two 4-cell Rochester rear windows in its actual 2D source.
-            (2..=5).contains(&k.plot.x)||(8..=11).contains(&k.plot.x)
-        }else{(1..=4).contains(&k.plot.x)||(p.width-5..=p.width-2).contains(&k.plot.x)};
+        let glazing=(1..=4).contains(&k.plot.x)||(p.width-5..=p.width-2).contains(&k.plot.x);
         k.block([0.25,15.75,2.7,7.2,15.55,15.86],trim);
         if glazing {
             k.block([0.55,15.45,10.,23.5,15.55,15.88],NAVY);
@@ -54,7 +57,7 @@ pub(super) fn wall(k:&mut Kit<'_>,p:&Plan)->bool {
             // Exact original sign pixels, mounted on the rear course's
             // front-facing surface. Do not invent new company names.
             let sign=if pulse{(6..=10).contains(&k.plot.x)}else{(7..=12).contains(&k.plot.x)};
-            if sign && !mobility && k.plot.z==1 && k.plot.row>=2 {
+            if sign && k.plot.z==1 && k.plot.row>=2 {
                 let (u0,_,v0,_)=k.grid.uv(k.plot.column,k.plot.row-2);
                 let (_,u1,_,v1)=k.grid.uv(k.plot.column+1,k.plot.row-1);
                 let pts=[[0.,14.,15.97],[16.,14.,15.97],[16.,22.,15.97],[0.,22.,15.97]].map(|v|k.point(v));
@@ -185,61 +188,16 @@ fn assembly(k:&mut Kit<'_>) {
         k.block([11.,13.0,8.4,8.9,z+1.0,z+2.5],GREEN);
     }
 }
-// Rochester has a separate motion-assessment and orthotic calibration
-// facility. Actual four-square worktops are not another cardiac monitor.
-fn mobility_scan(k:&mut Kit<'_>){
-    cabinet(k,TEAL);
-    // Long shallow position-sensing instrument on a cleanable worktop.
-    // Its sensor bar, patient brace plate and angled screen are physically
-    // independent pieces. All dimensions stay inside the source 4x2 lot.
-    k.block([0.7,11.8,7.35,8.1,2.2,13.1],NAVY);
-    k.block([1.2,11.1,8.1,8.52,3.2,12.2],STEEL);
-    k.block([2.3,10.2,8.52,8.72,4.0,11.4],WHITE);
-    for x in [1.3,10.8]{
-        k.block([x,x+0.6,8.1,12.8,2.6,3.45],STEEL);
-        k.block([x-0.1,x+0.72,12.8,13.2,2.4,3.6],TEAL);
-    }
-    k.block([1.1,11.55,12.85,13.25,2.4,3.6],STEEL);
-    for x in [2.4,5.0,7.6,10.2]{
-        k.block([x,x+0.7,12.57,13.06,3.5,4.0],NAVY);
-        k.block([x+0.08,x+0.61,12.71,12.98,4.0,4.08],CYAN);
-    }
-    // Two patient orthotic holders, thick resilient pads and separate
-    // tension bars line the actual equipment bay.
-    for x in [3.4,7.4]{
-        k.block([x,x+2.65,8.72,9.05,5.2,10.7],TEAL);
-        k.block([x+0.35,x+2.30,9.05,9.4,5.8,10.15],PEARL);
-        k.block([x+0.25,x+2.42,9.28,9.6,7.55,8.05],STEEL);
-    }
-    screen(k,[12.2,14.85,9.0,14.7,10.0],CYAN,false);
-    k.block([12.1,15.0,7.35,8.8,6.4,10.5],WHITE);
-}
-fn mobility_calibration(k:&mut Kit<'_>){
-    cabinet(k,TEAL);
-    // Three separately mounted load/angle calibration stations are visible
-    // in the source. Each gauge has a ring, needle, measured fixture and
-    // keyed adjustment; no enlarged raster clock faces.
-    for x in [3.,8.,13.]{
-        k.block([x-1.85,x+1.85,7.35,8.1,2.0,13.4],NAVY);
-        k.block([x-1.55,x+1.55,8.1,9.4,3.0,8.9],WHITE);
-        k.ring([x,5.6],&[(1.12,9.4,STEEL),(1.36,9.65,TEAL),(1.15,10.15,PEARL),(0.9,10.17,NAVY),(0.,10.18,WHITE)]);
-        k.block([x-0.10,x+0.10,10.18,10.28,5.1,6.35],NAVY);
-        k.block([x-1.3,x+1.3,8.1,8.4,9.45,12.7],STEEL);
-        k.block([x-1.05,x-0.55,8.4,9.5,10.0,12.0],TEAL);
-        k.block([x+0.55,x+1.05,8.4,9.5,10.0,12.0],TEAL);
-        k.block([x-0.48,x+0.48,8.4,8.95,10.6,11.55],PEARL);
-        k.block([x-0.65,x+0.65,8.22,8.76,12.7,13.0],AMBER);
-    }
-}
 pub(super) fn fixture(k:&mut Kit<'_>,kind:Kind)->bool {
     if !matches!(plans()[k.plot.plan].map.as_str(),PULSE|DEVICE|MOBILITY){return false;}
     let start=k.mesh.solid.positions.len();
     match kind {
         Kind::AuxiliaryMonitor=>monitor(k),
-        Kind::MobilityScan=>mobility_scan(k),
-        Kind::MobilityCalibration=>mobility_calibration(k),
+        Kind::MobilityScan=>hospital::gait_trainer(k),
+        Kind::MobilityCalibration=>hospital::weights(k),
         Kind::PartsAmber=>parts(k,false),
         Kind::PartsGreen=>parts(k,true),
+        Kind::InstrumentCabinet if plans()[k.plot.plan].map == MOBILITY => hospital::first_aid(k),
         Kind::InstrumentCabinet=>cabinet(k,TEAL),
         Kind::Metrology=>metrology(k),
         Kind::TraceStation=>trace(k),

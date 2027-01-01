@@ -295,6 +295,7 @@ fn decode(asset: Asset) -> Option<Vec<Piece>> {
         _ => 8.,
     };
     let high = match asset {
+        Asset::Mobility => 11.8,
         Asset::Wheel | Asset::Foundry | Asset::Millstone => 12.6,
         Asset::Capitol => 11.4,
         Asset::Depot => 10.6,

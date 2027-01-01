@@ -1071,6 +1071,22 @@ pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Pat
     let entries = manifest["maps"].as_array_mut().context("guide views")?;
     entries.retain(|v| v["id"].as_str().is_some_and(|id| slugs.contains(&id)));
     for &slug in slugs {
+        // An isolated room render may target a different region from the
+        // public guide. Resolve only the requested map in the loaded pack.
+        if !entries.iter().any(|v| v["id"] == slug)
+            && let Some(key) = slug.strip_prefix("room-")
+            && let Some((map, room)) = runtime.data().maps.iter().find(|(name, _)| {
+                name.replace('_', "-").eq_ignore_ascii_case(key)
+            })
+        {
+            let width = room.attributes.width * 2;
+            let height = room.attributes.height * 2;
+            entries.push(json!({
+                "id": slug, "name": map, "width": width, "height": height,
+                "sections": [{"map": map, "x": 0, "y": 0, "width": width, "height": height}],
+                "landmarks": [], "exits": [], "generatedRoom": true
+            }));
+        }
         let view = entries.iter_mut().find(|v| v["id"] == slug).with_context(|| format!("Guide view {slug}"))?;
         export_view(root, runtime, &out, slug, view)?;
         let navigation = json!({
@@ -2134,6 +2150,13 @@ fn frame(
         mark_runtime_snapshot_dirty(&mut fixture.shell);
     }
     let mut app = menu_render_test_app(fixture.shell);
+    // Export the complete 2D surface, including the edges of each crop.
+    // A native 3D camera skips those offscreen roof and canopy overlays.
+    #[cfg(feature = "voxel-view")]
+    app.insert_resource(crystal_voxel_view::VoxelViewSettings {
+        enabled: false,
+        ..Default::default()
+    });
     app.insert_resource(NativeRtcSource::fixed(RuntimeRtcSample {
         date,
         hour,

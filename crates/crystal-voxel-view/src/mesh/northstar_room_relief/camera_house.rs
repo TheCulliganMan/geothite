@@ -7,8 +7,8 @@ const BLUE: Paint = [0.28, 0.46, 0.68];
 const GREEN: Paint = [0.25, 0.46, 0.27];
 const ROSE: Paint = [0.65, 0.39, 0.51];
 const RECTS: [[usize; 4]; 8] = [
-    [0, 0, 2, 2],
-    [6, 0, 2, 2],
+    [0, 1, 2, 1],
+    [6, 1, 2, 1],
     [0, 2, 2, 2],
     [7, 2, 1, 2],
     [2, 4, 2, 1],
@@ -25,20 +25,15 @@ fn source(p: &Plan) -> bool {
             (z..z + h).all(|j| (x..x + w).all(|i| p.cell(i, j) == Some((id, b'D'))))
         })
 }
+#[cfg(test)]
 fn owns(p: &Plan, x: usize, z: usize) -> bool {
     source(p)
         && RECTS
             .iter()
             .any(|&[a, b, w, h]| (a..a + w).contains(&x) && (b..b + h).contains(&z))
 }
-pub(super) fn fixture(k: &mut Kit<'_>, p: &Plan) -> bool {
-    if !owns(p, k.plot.x, k.plot.z) {
-        return false;
-    }
-    k.block([0., 16., 0., 0.08, 0., 16.], [0.65, 0.40, 0.24]);
-    true
-}
 fn camera(k: &mut Kit<'_>, x: f32, y: f32, z: f32) {
+    let first = k.mesh.solid.positions.len();
     k.block([x - 2.6, x + 2.6, y, y + 2.55, z - 1.55, z + 1.55], DARK);
     k.block(
         [x - 2.45, x + 2.45, y + 1.9, y + 2.8, z - 1.45, z + 1.45],
@@ -90,6 +85,12 @@ fn camera(k: &mut Kit<'_>, x: f32, y: f32, z: f32) {
         [x - 2.15, x - 1.45, y + 2.3, y + 2.86, z - 0.55, z + 0.4],
         GOLD,
     );
+    let pivot = k.point([x,y,z]);
+    for vertex in &mut k.mesh.solid.positions[first..] {
+        for (coord, center) in vertex.iter_mut().zip(pivot) {
+            *coord = center + (*coord - center) * 0.78;
+        }
+    }
 }
 fn cabinet(k: &mut Kit<'_>, wall: bool) {
     k.block([0.55, 15.45, 0., 0.65, 0.65, 15.35], DARK);
@@ -140,14 +141,23 @@ fn rear_camera(k: &mut Kit<'_>) {
 fn rear_portrait(k: &mut Kit<'_>) {
     cabinet(k, true);
     photo(k, 4.5, 7.5, 1.7);
+    // The sitter's red ribbon, pinned to the family portrait.
+    for sign in [-1., 1.] {
+        let scarlet = [0.84, 0.028, 0.04];
+        let x = 5.8 + sign * 0.8;
+        k.block([x - 0.6, x + 0.6, 11.8, 13.5, 2.7, 3.4], scarlet);
+        let a = 5.8 + sign * 0.45;
+        k.block([a - 0.22, a + 0.22, 9.5, 12.4, 2.8, 3.1], scarlet);
+    }
+    k.block([5.55, 6.05, 12.2, 13., 3.1, 3.65], GOLD);
     k.ring(
         [11.8, 3.4],
         &[
-            (1.3, 10.2, DARK),
-            (1.65, 10.45, GOLD),
-            (0.9, 12.2, PAPER),
-            (1.2, 12.5, GOLD),
-            (0., 12.5, GOLD),
+            (1.3, 6.3, DARK),
+            (1.65, 6.55, GOLD),
+            (0.9, 8.3, PAPER),
+            (1.2, 8.6, GOLD),
+            (0., 8.6, GOLD),
         ],
     );
 }
@@ -323,7 +333,7 @@ mod tests {
                 .flat_map(|z| (0..p.width).map(move |x| (x, z)))
                 .filter(|&(x, z)| owns(p, x, z))
                 .count(),
-            22
+            18
         );
         for (x, z) in [
             (4, 4),

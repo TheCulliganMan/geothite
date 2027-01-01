@@ -4,6 +4,9 @@
 use super::*;
 use std::collections::BTreeMap;
 
+#[path = "medical_rooms/ward_floor.rs"]
+mod ward_floor;
+
 type FloorMap = BTreeMap<String, Vec<String>>;
 fn floors() -> &'static FloorMap {
     static DATA: OnceLock<FloorMap> = OnceLock::new();
@@ -41,6 +44,13 @@ fn uv(kind: u8, x: f32, z: f32) -> [f32; 2] {
 /// painted plinth visible around its feet. Preserve the native collision;
 /// choose the room material, with the authored lounge-pad placement.
 fn furnishing_kind(p: &Plan, x: usize, z: usize, role: u8) -> Option<u8> {
+    if p.style == "rochester-home" {
+        return Some(match p.map.as_str() {
+            "MnRochesterCameraHouse" | "MnRochesterClerkHouse" => 1,
+            "MnRochesterBikeHouse" => 2,
+            _ => 0,
+        });
+    }
     if p.style == "workshop" {
         return super::workshops::floor(&p.map, x, z);
     }
@@ -151,7 +161,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
     let Some(p) = plans().iter().find(|p| p.map == frame.map_id.as_ref()) else {
         return;
     };
-    if (p.bank != "lighthouse" && p.map != "MnIceCargoBasement" && p.style != "pine-camp"
+    if (p.bank != "lighthouse" && p.map != "MnIceCargoBasement" && p.style != "pine-camp" && p.style != "rochester-home"
         && p.style != "workshop" && medical_kind(&p.map).is_none() && !floors().contains_key(&p.map))
         || !frame
             .source_map_size_core_tiles
@@ -173,15 +183,22 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             continue;
         }
         let (x, z) = (sx as usize / 2, sz as usize / 2);
+        // Keep the arrival anchor's warp and footing while matching the
+        // surrounding floor. The exit itself never carries the floor role.
+        let arrival = p.style == "rochester-home" && z + 2 == p.height
+            && p.cell(x,z).is_some_and(|(_,role)| role == b'f')
+            && frame.boundary_warps.iter().any(|w| w.x == x as i32 && w.y == z as i32);
         let Some(kind) = lighthouse::floor(p, x, z)
+            .or_else(|| if arrival { furnishing_kind(p,x,z,b'f') } else { None })
             .or_else(|| super::workshops::floor(&p.map, x, z))
             .or_else(|| material(&p.map, x, z))
         else {
             continue;
         };
-        let Some((expected, b'.')) = p.cell(x, z) else {
+        let Some((expected, role)) = p.cell(x, z) else {
             continue;
         };
+        if role != b'.' && !arrival { continue; }
         let source = &tile.source;
         let cable=super::link::cable_surface(p,x,z);
         if cable && source.tile_index!=1 {continue;}
@@ -193,7 +210,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             }
         }
         if medical_kind(&p.map).is_some() && source.tile_index!=16 {continue;}
-        let reviewed_threshold = reviewed_threshold(&p.map, x, z, expected, kind)
+        let reviewed_threshold = arrival || reviewed_threshold(&p.map, x, z, expected, kind)
             || (p.style == "workshop" && expected == 0x0b && z == 6 && (2..4).contains(&x));
         if source.tileset_id.as_ref() != p.bank
             || source.metatile_id != expected
@@ -230,6 +247,9 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             inlay.cover(sx as usize, sz as usize, col, row);
         }
         if cable {super::link::cable_floor(mesh,g,col,row,sx as usize,sz as usize,&p.map);}
+        if p.map == "MnRochesterMobilityLab" {
+            ward_floor::inlay(mesh, g, col, row, sx as usize, sz as usize);
+        }
         if p.map=="MnIceCargoBasement" {
             super::marked_decks::cargo(mesh,g,col,row,sx as usize,sz as usize);
         }

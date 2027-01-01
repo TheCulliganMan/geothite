@@ -3071,6 +3071,9 @@ fn build_terrain_mesh_internal_with_background(
     }
     mesh.mineral_cap_ranges=None;
     mesh.mountain_portals.clear();
+    if authored_enabled && images.is_some() {
+        northstar_room_relief::home_textiles(&mut mesh, frame, &geometry);
+    }
     if authored_enabled && minnesota {
         minnesota_streets::append(&mut mesh, frame, &original_cells, &geometry);
         atlas_promenade::append(&mut mesh, frame, &original_cells, &geometry);
@@ -3078,6 +3081,7 @@ fn build_terrain_mesh_internal_with_background(
     }
     if authored_enabled && frame.map_id.starts_with("Mn") {
         minnesota_places::append(&mut mesh, frame, &original_cells, &source_shapes, &geometry);
+        indoor_steps::append(&mut mesh, frame, &original_cells, &geometry);
         modeled_interiors::room_light::bake(
             &mut mesh,
             frame,

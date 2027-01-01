@@ -10,6 +10,7 @@ pub(super) enum Kind {
     House,
     Lodge,
     Clinic,
+    Hospital,
     Market,
     Shop,
     Arena,
@@ -91,6 +92,10 @@ impl Plot {
     // A split tower is one elevation with a different crop on each map.
     // Leave its two bottom walk rows at ground level, including the door.
     pub(super) fn overhead(self, row: i32) -> bool {
+        if self.kind == Kind::Hospital {
+            // The upper storey is silhouetted against the existing treetops.
+            return row < 4;
+        }
         matches!(self.kind, Kind::Beacon | Kind::ClockTower)
             && self.crop + row * 8 < self.full_height - 32
     }
@@ -98,6 +103,10 @@ impl Plot {
     /// At a fair stand the vendor and their floor occupy the opening between
     /// the two posts. Leave those tiles in the original scrolling layer.
     pub(super) fn covers(self, x: i32, y: i32) -> bool {
+        if self.kind == Kind::Hospital {
+            // A planted strip separates the shorter west wing from the Mart.
+            return x >= self.x + 8 || y < self.y + 10;
+        }
         // Itasca's sole authenticated Crossing owns raw WATER on the two
         // exposed end quarters and BRIDGE_NS_DECK in the middle. In snow,
         // those 16 native water glyphs must retain the actual seasonal
@@ -251,7 +260,7 @@ fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
         return (home.offset, home.width, 4);
     }
     match (map, door) {
-        ("MnRochester", (35, 5)) | ("MnMankato", (39, 5)) | ("MnStCloud", (33, 5)) | ("MnStPaul", (71, 39)) => (3, 6, 4),
+        ("MnMankato", (39, 5)) | ("MnStCloud", (33, 5)) | ("MnStPaul", (71, 39)) => (3, 6, 4),
         ("MnR13C00R02", (27, 17)) => (5, 12, 8),
         ("MnBemidji", (10, 9))
         | ("MnBrainerd", (12, 35))
@@ -438,6 +447,9 @@ pub(super) fn build(
                 (4, 6, 8, Kind::FlourMill)
             }
             ("MnRochester", 11, 25, "MN_ROCHESTER_CHIME_ROOM") if !double => (1, 4, 6, Kind::ClockTower),
+            ("MnRochester", 35, 5, "MN_ROCHESTER_MOBILITY_LAB") if !double => {
+                (7, 10, 6, Kind::Hospital)
+            }
             ("MnR01C00R00", 47, 11, "MN_R01_NELSON_PRESS") if !double => (3, 6, 8, Kind::NelsonFarm),
             ("MnDuluth", 12, 35, "MN_DULUTH_RIGGING_LOFT") if !double => (2, 6, 6, Kind::Hall),
             ("MnDuluth", 33, 85, "MN_DULUTH_ORE_DECK") if !double => (3, 30, 8, Kind::OreCarrier),
