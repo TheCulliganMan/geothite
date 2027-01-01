@@ -42,14 +42,36 @@ pub(crate) fn anticipate_reply(
     }
 }
 
-/// Charge for giving the same opponent consecutive free turns. The counters
-/// reset on entry, including forced replacement. An imminent knockout can
-/// still justify getting out immediately. Spikes damage is already simulated.
+/// Both counters reset on entry. Giving a fresh opponent a free turn risks
+/// setup, especially when Ryan can already attack from a healthy position.
+/// All margins use the planner's scale of 1,000 points per full HP bar.
 pub(crate) fn switch_margin(state: &BattleCombatState) -> i32 {
     if state.enemy_turns_taken == 0 && state.player_turns_taken > 0 {
-        750
+        return 750;
+    }
+    let healthy = state.enemy.status.is_none() && state.enemy.hp > state.enemy.max_hp / 2;
+    let boosted = state.player.stat_boosts.values().any(|&stage| stage > 0);
+    if healthy && (state.player_turns_taken == 0 || boosted) {
+        1_050
     } else {
         175
+    }
+}
+
+/// Keep a Full Restore for a more valuable turn while teammates remain.
+/// A sleeping partner would otherwise lose its action. On the last partner
+/// there is no future teammate to save the item for.
+pub(crate) fn restore_margin(state: &BattleCombatState) -> i32 {
+    const RESERVE_VALUE: i32 = 550;
+    let active = &state.enemy;
+    if state.living_reserve_indices(BattleSide::Enemy).next().is_none() {
+        0
+    } else if active.status.is_none() && active.hp > active.max_hp / 2 {
+        RESERVE_VALUE * 2
+    } else if active.status.as_deref() == Some("SLEEP") && active.sleep_turns > 1 {
+        RESERVE_VALUE / 2
+    } else {
+        RESERVE_VALUE
     }
 }
 
@@ -80,11 +102,20 @@ pub(crate) fn position_value(data: &GameDataSet, state: &BattleCombatState) -> i
     if state.player_spikes {
         score += 60 * reserves + 60 * i32::from(can_block_spin);
     }
-    if state.player.hp > 0 {
+    let foe = &state.player;
+    if foe.hp > 0 {
+        // A burn cuts the damage of a physical attacker beyond the search
+        // horizon. Its value falls as the target approaches a knockout.
+        if foe.status.as_deref() == Some("BURN") && foe.attack >= foe.special_attack {
+            score += 270 * i32::from(foe.hp) / i32::from(foe.max_hp.max(1));
+        }
+        if foe.stat_boosts.get(&Stat::Attack).copied().unwrap_or(0) > 0 {
+            score -= 135;
+        }
         if state.player_leech_seed_source == Some(BattleSide::Enemy) {
             score += if state.player_spikes { 190 } else { 110 };
         }
-        if state.player.status.as_deref() == Some("SLEEP") {
+        if foe.status.as_deref() == Some("SLEEP") {
             score += 140;
         }
         if let Some(lock) = &state.player_encore

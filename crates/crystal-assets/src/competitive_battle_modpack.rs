@@ -289,6 +289,13 @@ impl GameDataSet {
             &mut search,
         )?;
         let mut best_score = competitive_response_value(&responses);
+        // Entry hazards and the incoming hit are already simulated. This
+        // margin prices the extra turn conceded to the opponent.
+        let switch_margin = match profile {
+            TrainerBattleProfile::Ryan => crate::ryans_challenge::switch_margin(&planning),
+            TrainerBattleProfile::Switching => 60,
+            _ => 100,
+        };
         for (party_index, pokemon) in planning.enemy_party.iter().enumerate() {
             if combat.enemy_escape_trap.is_some() || combat.enemy_trap.is_some() {
                 break;
@@ -302,15 +309,8 @@ impl GameDataSet {
             };
             let score =
                 self.competitive_action_score(&planning, &action, true, profile, &mut search)?;
-            // A switch must repay its lost turn and a margin. This also prevents
-            // oscillating between equally good resistances and pays entry hazards.
-            let margin = match profile {
-                TrainerBattleProfile::Ryan => crate::ryans_challenge::switch_margin(combat),
-                TrainerBattleProfile::Switching => 60,
-                _ => 100,
-            };
-            if score - margin > best_score {
-                best_score = score - margin;
+            if score - switch_margin > best_score {
+                best_score = score - switch_margin;
                 best = action;
             }
         }
@@ -319,11 +319,15 @@ impl GameDataSet {
                 selected_move_slot,
                 item_id: item_id.clone(),
             };
-            // Preserve a finite consumable unless it makes a meaningful gain.
-            // A small opportunity cost also breaks equal outcomes in favor of
-            // a move or the earlier, cheaper owned healing item.
+            // Preserve a limited item unless it improves the position enough.
+            let margin = if profile == TrainerBattleProfile::Ryan && item_id == "FULL_RESTORE" {
+                crate::ryans_challenge::restore_margin(&planning)
+            } else {
+                80
+            };
             let score =
-                self.competitive_action_score(&planning, &action, true, profile, &mut search)? - 80;
+                self.competitive_action_score(&planning, &action, true, profile, &mut search)?
+                    - margin;
             if score > best_score {
                 best_score = score;
                 best = action;
