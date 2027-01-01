@@ -4687,6 +4687,9 @@ fn render_playfield(
 ) {
     #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
     let _profile_span = native_profile::playfield();
+    if runtime_shell.bell_cut.is_some_and(bell_gust::Cut::covering) {
+        return;
+    }
     if let Err(error) = safari_catch_visible::restore(&mut runtime_shell) {
         record_visible_render_error(&mut commands, &mut runtime_shell, error);
         return;

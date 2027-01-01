@@ -186,6 +186,10 @@ fn publish_visual_world_frame(
     ),
     #[cfg(feature = "voxel-view")] connected_assets: ConnectedActorParams<'_, '_>,
 ) {
+    // Keep the previously published terrain through the leading edge of the wind.
+    if runtime_shell.bell_cut.is_some_and(bell_gust::Cut::covering) {
+        return;
+    }
     if let Some(result) = rendered.pending_terrace.as_ref().and_then(|job| job.get()).cloned() {
         rendered.visual_terrace_datum = result;
         rendered.pending_terrace = None;
@@ -226,7 +230,7 @@ fn publish_visual_world_frame(
         .filter(|map| map.starts_with("Mn"))
         .map(|_| outdoor_weather_policy::snow_cover(&state.time));
     let canopy = snow_ground.map_or_else(Default::default, |_| {
-        let date = state.time.current_date;
+        let date = state.time.landscape_date();
         crystal_render_api::CanopySeason::at(date.month, date.day)
     });
     if let Some(mut weather) = weather {

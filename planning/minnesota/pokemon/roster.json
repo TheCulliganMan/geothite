@@ -5562,17 +5562,17 @@
           "id": "MN_095",
           "name": "Babehemoth",
           "types": [
-            "GROUND",
+            "ICE",
             "FAIRY"
           ],
           "stage": 1,
           "evolves_to": null
         }
       ],
-      "theme": "Babe the Blue Ox: enormous cobalt ox with crescent horns, white shoulder fur and lake-shaped hoofprints. Its impossible scale and landscape-shaped hoofprints are Ground/Fairy tall-tale magic.",
+      "theme": "Babe the Blue Ox wears a white winter mantle. His crescent horns are lake ice. The Blue Bell calls winter or summer over the lakes his hoofprints made.",
       "region": "northwoods",
       "rarity": "legendary",
-      "location": "Logging trail near Bemidji"
+      "location": "Blue Bell gift on Route 1, then an optional battle at Blue Clay Hollow near Bemidji"
     },
     {
       "id": "MN_F045",

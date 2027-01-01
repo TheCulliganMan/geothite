@@ -10,6 +10,8 @@ pub const MAX_ITEM_STACK: u16 = 99;
 pub const ITEM_POCKET_CAPACITY: usize = 20;
 pub const BALL_POCKET_CAPACITY: usize = 12;
 pub const KEY_ITEM_POCKET_CAPACITY: usize = 25;
+/// Babehemoth's gift has its own slot so a full legacy pocket can still accept it.
+pub const BLUE_BELL: &str = "BLUE_BELL";
 pub const PC_ITEM_CAPACITY: usize = 50;
 
 /// Each story item in the pocket reserves exactly one extra slot, including
@@ -18,6 +20,7 @@ pub fn key_item_capacity<'a>(ids: impl Iterator<Item = &'a str> + Clone) -> usiz
     let reserved = crate::northstar::quest_items::ITEMS.iter().map(|item| item.id);
     KEY_ITEM_POCKET_CAPACITY
         + reserved
+            .chain([BLUE_BELL])
             .filter(|id| ids.clone().any(|held| held == *id))
             .count()
 }
@@ -1000,7 +1003,8 @@ mod tests {
         }
         let original = bag.clone();
         let reserved = crate::northstar::quest_items::ITEMS.iter()
-            .map(|quest| quest.id);
+            .map(|quest| quest.id)
+            .chain([BLUE_BELL]);
         for id in reserved.clone() {
             let key = item(id, item_pocket("KEY_ITEM"));
             assert!(bag.add_item(&key, 1).expect("reserved slot"));

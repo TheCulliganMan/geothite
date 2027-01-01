@@ -244,7 +244,7 @@ pub fn build_northwoods_discovery_programs(source: &str) -> Result<NorthwoodsDis
                     crystal_core::battle::capture::OPTIONAL_LEGENDARY_BATTLE_TYPE,
                 ],
             ),
-            c("loadwildmon", &[species, "60"]),
+            c("loadwildmon", &[species, if species == "BABEHEMOTH" { "50" } else { "60" }]),
             c("startbattle", &[]),
             c("reloadmapafterbattle", &[]),
             c("special", &["CheckCaughtCelebi"]),

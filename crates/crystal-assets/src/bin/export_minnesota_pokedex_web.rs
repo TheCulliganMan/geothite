@@ -444,7 +444,11 @@ fn main() -> Result<()> {
             );
         }
     }
-    let moves = &pack.data().moves;
+    let mut catalog_moves = pack.data().moves.clone();
+    if pack.data().pokemon.contains_key("BABEHEMOTH") {
+        crystal_assets::blue_bell::attacks::add_moves(&mut catalog_moves)?;
+    }
+    let moves = &catalog_moves;
     let machines = machine_catalog::MachineCatalog::load(&pack.data().items, moves)?;
     let move_catalog = web_moves::load(root, moves)?;
     let animation_root = Path::new(
@@ -497,6 +501,9 @@ fn main() -> Result<()> {
                 }).collect();
                 crystal_assets::GameDataSet::quality_creature_lessons(&runtime_name, &mut rows)?;
                 crystal_assets::GameDataSet::normalize_dex_balance_learnset(&runtime_name, &mut rows)?;
+                if runtime_name == "BABEHEMOTH" {
+                    crystal_assets::blue_bell::attacks::lessons(&mut rows);
+                }
                 profile["level_moves"] = serde_json::to_value(rows)?;
             }
         }

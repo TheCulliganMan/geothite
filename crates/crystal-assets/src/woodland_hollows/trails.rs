@@ -145,7 +145,15 @@ pub(super) fn openings(data: &mut GameDataSet) -> Result<()> {
     fen.truncate(end + 1);
     fen.push(op("sjump", &["MnFenTrailOpened"]));
 
+    // Keep the original capture, retry and decline branches and their offsets.
+    for row in rows(data, CLAY.actor)? {
+        if row["command"] == "loadwildmon" && row["args"][0] == "BABEHEMOTH" {
+            row["args"][1] = "50".into();
+        }
+    }
     for (label, text) in [
+        ("MnTaleText_ox_reveal", "MnBellReunionText"),
+        ("MnTaleText_ox_ask", "MnBellBattleText"),
         ("MnTaleText_worker_log_account", "MnHollowsWorkerText"),
         ("MnTaleText_worker_after", "MnHollowsPieText"),
         ("MnTaleText_retry", "MnHollowsRetryText"),

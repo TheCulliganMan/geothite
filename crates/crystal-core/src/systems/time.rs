@@ -184,6 +184,9 @@ impl RtcRegisters {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct TimeState {
+    /// A Blue Bell ring changes the landscape without advancing calendar events.
+    #[serde(skip_serializing_if = "crate::save::omit_before_v32")]
+    pub bell_season: Option<BellSeason>,
     pub rtc_anchor: GameDate,
     pub current_date: GameDate,
     pub start_time: ClockTime,
@@ -209,6 +212,8 @@ impl<'de> Deserialize<'de> for TimeState {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct RawTimeState {
+            #[serde(default, deserialize_with = "crate::save::deserialize_since_v32")]
+            bell_season: Option<BellSeason>,
             rtc_anchor: GameDate,
             current_date: GameDate,
             start_time: ClockTime,
@@ -228,6 +233,7 @@ impl<'de> Deserialize<'de> for TimeState {
 
         let raw = RawTimeState::deserialize(deserializer)?;
         let state = Self {
+            bell_season: raw.bell_season,
             rtc_anchor: raw.rtc_anchor,
             current_date: raw.current_date,
             start_time: raw.start_time,
@@ -249,9 +255,26 @@ impl<'de> Deserialize<'de> for TimeState {
     }
 }
 
+/// The two landscapes that Babehemoth can call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BellSeason {
+    Winter,
+    Summer,
+}
+
 impl TimeState {
+    /// Foliage uses the same landscape as weather, even in spring and fall.
+    pub fn landscape_date(&self) -> GameDate {
+        match self.bell_season {
+            Some(BellSeason::Winter) => GameDate::new(self.current_date.year, 1, 15),
+            Some(BellSeason::Summer) => GameDate::new(self.current_date.year, 7, 15),
+            None => self.current_date,
+        }
+    }
+
     pub fn new(anchor: GameDate) -> Self {
         Self {
+            bell_season: None,
             rtc_anchor: anchor,
             current_date: anchor,
             start_time: ClockTime::default(),

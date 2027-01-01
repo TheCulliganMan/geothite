@@ -11887,8 +11887,8 @@
       "height_inches": 144,
       "weight_tenths_lb": 18000,
       "dex_pages": [
-        "According to @ old tales, the @ lakes were made",
-        "when rain filled @ the footprints of @ this giant ox."
+        "Rain filled its @ hoofprints to @ make our lakes.",
+        "Its breath turns @ them to ice. Its @ bell calls summer."
       ],
       "base_stats": {
         "hp": 115,
@@ -11942,7 +11942,7 @@
         ],
         [
           5,
-          "MUD_SLAP"
+          "ICE_SHARD"
         ],
         [
           9,

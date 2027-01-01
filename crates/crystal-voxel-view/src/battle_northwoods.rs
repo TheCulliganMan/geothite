@@ -13,6 +13,9 @@ pub(super) fn design(id: &str) -> Option<Design> {
     Some(match id {
         "WATER_PULSE" => (pulse, Echo, "WATER", "ICE"),
         "AQUA_JET" => (jet, Rush, "WATER", "ICE"),
+        "GLACIAL_STOMP" => (shard, Echo, "ICE", "FAIRY"),
+        "ICICLE_CRASH" => (shard, Fan, "ICE", "WATER"),
+        "HIGH_HORSEPOWER" => (helm, Rush, "GROUND", "ROCK"),
         "ICE_SHARD" => (shard, Volley, "ICE", "WATER"),
         "ENERGY_BALL" => (orb, Fan, "GRASS", "ELECTRIC"),
         "DRAIN_PUNCH" => (punch, Draw, "FIRE", "GRASS"),

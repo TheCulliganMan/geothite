@@ -145,10 +145,10 @@
         "FIGHTING"
       ],
       "after_types": [
-        "GROUND",
+        "ICE",
         "FAIRY"
       ],
-      "rationale": "The impossible cobalt ox and landscape-shaped hoofprints express tall-tale enchantment; its terrain-forming Ground identity remains."
+      "rationale": "Its ice horns freeze the lakes in its hoofprints. The Blue Bell calls the seasons."
     },
     {
       "family_id": "MN_F116",
@@ -1944,21 +1944,20 @@
         "species_id": "MN_095",
         "name": "Babehemoth",
         "types": [
-          "GROUND",
+          "ICE",
           "FAIRY"
         ],
-        "incoming_poison": 1.0,
-        "incoming_steel": 2,
+        "incoming_poison": 2,
+        "incoming_steel": 4,
         "incoming_dragon": 0,
         "immunities": [
-          "ELECTRIC",
           "DRAGON"
         ],
         "weaknesses": {
-          "WATER": 2,
-          "GRASS": 2,
-          "ICE": 2,
-          "STEEL": 2
+          "FIRE": 2,
+          "POISON": 2,
+          "ROCK": 2,
+          "STEEL": 4
         }
       },
       {
@@ -3681,23 +3680,21 @@
         },
         "after": {
           "types": [
-            "GROUND",
+            "ICE",
             "FAIRY"
           ],
           "weaknesses": {
-            "WATER": 2,
-            "GRASS": 2,
-            "ICE": 2,
-            "STEEL": 2
+            "FIRE": 2,
+            "POISON": 2,
+            "ROCK": 2,
+            "STEEL": 4
           },
           "resistances": {
-            "FIGHTING": 0.5,
+            "ICE": 0.5,
             "BUG": 0.5,
-            "ROCK": 0.5,
             "DARK": 0.5
           },
           "immunities": [
-            "ELECTRIC",
             "DRAGON"
           ]
         }
@@ -3897,7 +3894,7 @@
       "Slipperina/Cyprielle FairyWind16",
       "Chorip DisarmingVoice18 then Choirbog30",
       "Densy DisarmingVoice16 then Dozebear28",
-      "Babehemoth PlayRough30"
+      "Babehemoth PlayRough41"
     ],
     "backup_directory": "planning/minnesota/pokemon/expansion/fairy-before-progression-v2-20261027"
   },

@@ -3031,6 +3031,14 @@ impl GameDataSet {
         if let Some(bag) = quest_bag {
             state.bag = bag;
         }
+        if map_name == "MnR01C00R00" && source_script == "MnBellReturn" && outcome.value {
+            use crystal_core::systems::time::BellSeason;
+            match outcome.flag_id.as_str() {
+                crate::blue_bell::FROST => state.time.bell_season = Some(BellSeason::Winter),
+                crate::blue_bell::THAW => state.time.bell_season = Some(BellSeason::Summer),
+                _ => {}
+            }
+        }
         session.sync_event_flag_memory(&state.flags);
         Ok(outcome)
     }

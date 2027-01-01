@@ -495,6 +495,7 @@ mod quality_optional_towns;
 mod landmark_rooms;
 mod quality_interiors;
 mod cinematic_south;
+pub mod blue_bell;
 mod cinematic_north;
 mod cinematic_late;
 mod cinematic_optional;

@@ -1,6 +1,6 @@
 //! A regional forecast shared by the field, camera and fishing. Fronts move
 //! from the prairie toward Superior over a six-hour block of the trainer's RTC.
-use crate::systems::time::{GameDate, TimeState};
+use crate::systems::time::{BellSeason, GameDate, TimeState};
 
 // Percent of six-hour fronts with fresh snow, including light flurries.
 const WINTER_PRECIPITATION: u32 = 5;
@@ -176,7 +176,27 @@ impl Sky {
         } else {
             time.current_date.days_later(hour / 24)
         };
-        Self::regional(date, (hour % 24) as u8, region)
+        let mut sky = Self::regional(date, (hour % 24) as u8, region);
+        // Keep the real front and hour. Snow lasts even through a dry spell,
+        // and a thaw clears March's residual snow.
+        match time.bell_season {
+            Some(BellSeason::Winter) => {
+                sky.season = Season::Winter;
+                sky.depth = sky.depth.max(1);
+                if sky.weather.wet() {
+                    sky.weather = Weather::Snow;
+                }
+            }
+            Some(BellSeason::Summer) => {
+                sky.season = Season::Summer;
+                sky.depth = 0;
+                if sky.weather.snowing() {
+                    sky.weather = Weather::Rain;
+                }
+            }
+            None => {}
+        }
+        sky
     }
 
     fn regional(date: GameDate, hour: u8, region: Region) -> Self {
@@ -283,5 +303,33 @@ impl Sky {
             Season::Autumn => "FALL",
             Season::Winter => "WINTER",
         }
+    }
+}
+
+#[cfg(test)]
+mod bell_tests {
+    use super::{BellSeason, GameDate, Region, Season, Sky, TimeState};
+
+    #[test]
+    fn bell_covers_all_regions_across_midnight_without_moving_the_clock() {
+        let mut time = TimeState::new(GameDate::new(2026, 7, 1));
+        time.update_server_datetime(GameDate::new(2026, 7, 15), 23, 40, 0);
+        let original = time.clone();
+        time.bell_season = Some(BellSeason::Winter);
+        for region in Region::ALL {
+            let sky = Sky::hours_ahead(&time, region, 2);
+            assert_eq!(sky.season, Season::Winter);
+            assert!(sky.depth > 0 && !sky.weather.wet());
+        }
+        time.bell_season = None;
+        assert_eq!(time, original);
+        time.bell_season = Some(BellSeason::Summer);
+        time.update_server_datetime(GameDate::new(2027, 1, 1), 0, 0, 0);
+        let sky = Sky::at(&time, "MnBemidji");
+        assert_eq!(sky.season, Season::Summer);
+        assert_eq!(sky.depth, 0);
+        assert!(!sky.weather.snowing());
+        assert_eq!(time.current_date.month, 1);
+        assert_eq!(time.landscape_date().month, 7);
     }
 }

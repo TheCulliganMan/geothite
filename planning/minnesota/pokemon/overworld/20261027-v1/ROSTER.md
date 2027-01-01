@@ -193,7 +193,7 @@ All sources, prompts and failed attempts are retained. Native acceptance is sepa
 | 184 | MN_101 | Taconib | MN_F050 | STEEL / DRAGON | accepted |
 | 185 | MN_102 | Pelletank | MN_F050 | STEEL / DRAGON | accepted |
 | 186 | MN_103 | Taconarch | MN_F050 | STEEL / DRAGON | accepted |
-| 187 | MN_095 | Babehemoth | MN_F044 | GROUND / FAIRY | accepted |
+| 187 | MN_095 | Babehemoth | MN_F044 | ICE / FAIRY | accepted |
 | 188 | MN_096 | Kettlurk | MN_F045 | WATER / GHOST | accepted |
 | 189 | MN_319 | Verdigrim | MN_F145 | STEEL / POISON | accepted |
 | 190 | MN_098 | Bunjant | MN_F047 | GRASS / FIGHTING | accepted |

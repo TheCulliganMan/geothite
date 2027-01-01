@@ -23,7 +23,8 @@ pub use recovery::{
 
 const SAVE_MAGIC: &[u8; 12] = b"CRYSTALSAVE\0";
 pub const SAVE_EXTENSION: &str = "crystalsave";
-pub const SAVE_FORMAT_VERSION: u16 = 31;
+pub const SAVE_FORMAT_VERSION: u16 = 32;
+const PRE_BELL_SAVE_VERSION: u16 = 31;
 const PRE_OUTINGS_SAVE_VERSION: u16 = 30;
 const PRE_DOUBLES_SAVE_VERSION: u16 = 29;
 const PRE_CAPTURE_BALL_SAVE_VERSION: u16 = 28;
@@ -81,6 +82,23 @@ pub(crate) fn omit_legacy_doubles<T>(_: &T) -> bool {
 
 pub(crate) fn omit_legacy_outings(_: &crate::northstar::Northstar) -> bool {
     SAVE_WIRE_VERSION.get() <= PRE_OUTINGS_SAVE_VERSION
+}
+
+// The Bell override occupies a position in v32 even when empty.
+// Only the original wire format may omit its bytes.
+pub(crate) fn omit_before_v32<T>(_: &T) -> bool {
+    SAVE_WIRE_VERSION.get() <= PRE_BELL_SAVE_VERSION
+}
+
+pub(crate) fn deserialize_since_v32<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    if !deserializer.is_human_readable() && SAVE_WIRE_VERSION.get() <= PRE_BELL_SAVE_VERSION {
+        return Ok(T::default());
+    }
+    T::deserialize(deserializer)
 }
 
 pub(crate) fn deserialize_outings<'de, D>(
@@ -1228,6 +1246,7 @@ fn read_save_game_bytes(
             | PRE_CAPTURE_BALL_SAVE_VERSION
             | PRE_DOUBLES_SAVE_VERSION
             | PRE_OUTINGS_SAVE_VERSION
+            | PRE_BELL_SAVE_VERSION
     ) {
         return Err(SaveError::UnsupportedVersion(version));
     }
@@ -1616,10 +1635,28 @@ mod tests {
         state.northstar.arcade.best[1] = 9_500;
         state.northstar.festival_stamps = 1 << 18;
         state.northstar.mail_route = Some((0, 1));
-        let new = test_save(state, old.metadata.modpack);
-        let bytes = encode_save_game_bytes(&new).expect("v31 layout");
-        let restored = read_save_game_bytes(&bytes, "outings").expect("reload v31");
-        assert_eq!(restored, new);
+        let mut outings = test_save(state, old.metadata.modpack);
+        let version = PRE_BELL_SAVE_VERSION;
+        outings.format_version = version;
+        let mut bytes = with_save_wire(version, || {
+            outings.metadata.saved_state_hash = game_state_checksum(&outings.state)
+                .expect("v31 state hash")
+                .hash();
+            encode_save_game_bytes(&outings)
+        }).expect("v31 layout");
+        bytes[SAVE_VERSION_OFFSET..SAVE_VERSION_OFFSET + 2].copy_from_slice(&version.to_be_bytes());
+        let loaded = read_save_game_bytes(&bytes, "outings").expect("load v31");
+        assert_eq!(loaded.state, outings.state);
+
+        use crate::systems::time::BellSeason;
+        for season in [None, Some(BellSeason::Winter), Some(BellSeason::Summer)] {
+            let mut state = loaded.state.clone();
+            state.time.bell_season = season;
+            let new = test_save(state, loaded.metadata.modpack.clone());
+            let bytes = encode_save_game_bytes(&new).expect("current layout");
+            let restored = read_save_game_bytes(&bytes, "bell").expect("reload Bell season");
+            assert_eq!(restored, new);
+        }
     }
 
     #[test]

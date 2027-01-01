@@ -103,6 +103,7 @@ mod model_preview;
 mod native_tasks;
 mod northstar_battle_motion;
 mod outdoor_precipitation;
+mod bell_gust;
 mod outdoor_weather_policy;
 mod overworld_step_events;
 #[cfg(all(feature = "performance-audit", not(target_arch = "wasm32")))]
@@ -1686,6 +1687,8 @@ struct BevyRuntimeShell {
     pc_release_sequence: Option<VisiblePcReleaseSequence>,
     pc_transfer_sequence: Option<VisiblePcTransferSequence>,
     pc_notice: Option<String>,
+    bell_cue: bool,
+    bell_cut: Option<bell_gust::Cut>,
     field_notice: Option<String>,
     field_notice_queue: VecDeque<String>,
     pending_item_notification: Option<String>,
@@ -4724,6 +4727,7 @@ enum FieldPackPocket {
 enum FieldPackAction {
     Use,
     Info,
+    Calendar,
     Give,
     Toss,
     Select,
@@ -6917,6 +6921,13 @@ pub fn run_bevy_shell(
         .add_systems(Startup, setup_shell_view)
         .add_systems(
             PostUpdate,
+            bell_gust::paint
+                .after(bevy::camera::CameraUpdateSystems)
+                .before(bevy::asset::AssetEventSystems)
+                .before(bevy::transform::TransformSystems::Propagate),
+        )
+        .add_systems(
+            PostUpdate,
             northstar_transition::sync
                 .after(bevy::camera::CameraUpdateSystems)
                 .before(bevy::asset::AssetEventSystems)
@@ -7017,6 +7028,10 @@ pub fn run_bevy_shell(
                 .after(play_pending_audio)
                 .after(tick_visible_screen_fade)
                 .before(render_playfield),
+        )
+        .add_systems(
+            Update,
+            bell_gust::advance.after(apply_runtime_hotkeys).before(play_pending_audio).before(render_playfield),
         )
         .add_systems(
             Update,
@@ -10282,6 +10297,8 @@ fn initialize_bevy_runtime_shell(
         pc_release_sequence: None,
         pc_transfer_sequence: None,
         pc_notice: None,
+        bell_cue: false,
+        bell_cut: None,
         field_notice: None,
         field_notice_queue: VecDeque::new(),
         pending_item_notification: None,

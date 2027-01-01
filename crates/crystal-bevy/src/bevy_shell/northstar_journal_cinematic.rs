@@ -520,7 +520,11 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("WINONA"),
                 Bluffs,
                 "REPORT TO TAMARACK",
-                cards::IVY_REPORT,
+                if has("EVENT_MN_BLUE_BELL_THAW") {
+                    cards::BLUE_BELL
+                } else {
+                    cards::IVY_REPORT
+                },
             ));
         }
         // A previously delivered legacy parcel cannot retrigger Ivy's report.

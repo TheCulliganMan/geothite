@@ -28,7 +28,11 @@ pub struct Move {
 /// Special teaching and copying can bypass ordinary level-up ownership.
 /// Never use this rule to invalidate a historical save.
 pub fn allows_signature(species: &str, move_id: &str) -> bool {
-    move_id != "CURD_CRUNCH" || species == "CURDLET"
+    match move_id {
+        "CURD_CRUNCH" => species == "CURDLET",
+        "GLACIAL_STOMP" => species == "BABEHEMOTH",
+        _ => true,
+    }
 }
 
 impl<'de> Deserialize<'de> for Move {

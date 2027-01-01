@@ -1,6 +1,8 @@
 //! Main-journey cinematics. These flags record heard dialogue separately
 //! from existing battle, item and quest outcomes.
+use crate::blue_bell::{FROST, THAW};
 use crate::minnesota_talk::street_homes::resident;
+use crystal_core::models::bag::BLUE_BELL;
 use crate::npc_walks::steps;
 use crate::runtime_script_authoring::{command as c, scene_text};
 use crate::{GameDataSet, MapModule};
@@ -588,6 +590,18 @@ fn clinic(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
 }
 fn station(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     scene_text(room, "MnNSETamarackQuestText")?;
+    // A legacy save can already be back in Winona when the gift is added.
+    scene_text(room, "MnBellStationText")?;
+    put(room, "MnBellStation", vec![
+        c("checkitem", &[BLUE_BELL]),
+        c("iftrue", &["MnN2SouthDebriefApproach"]),
+        c("opentext", &[]),
+        c("writetext", &["MnBellStationText"]),
+        c("waitbutton", &[]),
+        c("verbosegiveitem", &[BLUE_BELL, "1"]),
+        c("closetext", &[]),
+        c("sjump", &["MnN2SouthDebriefApproach"]),
+    ]);
     seen(room, "MnN2SouthDebrief", DEBRIEF)?;
     put(
         room,
@@ -599,7 +613,7 @@ fn station(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("iftrue", &[DONE]),
             c("checkflag", &[CARE]),
             c("iftrue", &[DONE]),
-            c("sjump", &["MnN2SouthDebriefApproach"]),
+            c("sjump", &["MnBellStation"]),
         ],
     );
     rows(room, "MN_W_TAMARACK")?.splice(
@@ -2212,5 +2226,40 @@ fn route_one(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         end(),
     ]);
     open_scene(data, room, "MnN2SouthJosieEntry");
+    // Wrap the original entry without shifting saved instruction offsets.
+    for label in ["MnBellPondText", "MnBellOxText", "MnBellRingText", "MnBellThawText"] {
+        scene_text(room, label)?;
+    }
+    put(room, "MnBellReturn", vec![
+        c("checkevent", &[IVY]),
+        c("iffalse", &[DONE]),
+        c("checkevent", &[DEBRIEF]),
+        c("iftrue", &[DONE]),
+        c("checkitem", &[BLUE_BELL]),
+        c("iftrue", &[DONE]),
+        c("setevent", &[FROST]),
+        c("cry", &["JIGLET"]),
+        c("opentext", &[]),
+        c("writetext", &["MnBellPondText"]),
+        c("waitbutton", &[]),
+        c("closetext", &[]),
+        c("cry", &["BABEHEMOTH"]),
+        c("pokepic", &["BABEHEMOTH"]),
+        c("waitbutton", &[]),
+        c("closepokepic", &[]),
+        c("opentext", &[]),
+        c("writetext", &["MnBellOxText"]),
+        c("waitbutton", &[]),
+        c("verbosegiveitem", &[BLUE_BELL, "1"]),
+        c("writetext", &["MnBellRingText"]),
+        c("waitbutton", &[]),
+        c("closetext", &[]),
+        c("playsound", &["SFX_HEAL_BELL"]),
+        c("setevent", &[THAW]),
+        c("waitsfx", &[]),
+        c("cry", &["JIGLET"]),
+        c("jumptext", &["MnBellThawText"]),
+    ]);
+    open_scene(data, room, "MnBellReturn");
     Ok(())
 }

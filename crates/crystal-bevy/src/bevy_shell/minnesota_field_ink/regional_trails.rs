@@ -34,7 +34,7 @@ const MORN: Palette = [
     [82, 49, 57],
 ];
 #[derive(Clone, Copy)]
-enum Region {
+pub(super) enum Region {
     Iron,
     Shore,
     Harbor,
@@ -47,7 +47,7 @@ enum Region {
     Border,
 }
 impl Region {
-    fn for_map(map: &str) -> Self {
+    pub(super) fn for_map(map: &str) -> Self {
         match map {
             "MnGrandMarais" => return Self::Harbor,
             "MnDuluth" => return Self::Hillside,
@@ -432,7 +432,7 @@ impl<'a> Art<'a> {
 /// irregular silt beds follow a larger continuous field; occasional paired
 /// slate/mineral chips and needles are modeled as one or two native pixels,
 /// never a tiled gravel mat or fake obstacle.
-fn gravel(region: Region, wx: i32, wy: i32) -> u8 {
+pub(super) fn gravel(region: Region, wx: i32, wy: i32) -> u8 {
     let (seed, wide, tall, grain_threshold, chip) = match region {
         Region::Iron => (117, 36, 21, 161, 9),
         Region::Shore => (271, 55, 29, 168, 11),

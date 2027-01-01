@@ -948,7 +948,7 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
         "MnN2SouthDebriefText",
         "02-winona-debrief",
         &["IVY's report", "Both rivers fell at dawn", "TORVEN", "pumps in MANKATO",
-            "ROCHESTER", "VAREL", "CARE BADGE"],
+            "BLUE BELL", "AUTO", "ROCHESTER", "VAREL", "CARE BADGE"],
         &["MN_W_AIDE", "MN_W_TAMARACK"],
         true,
     )?;
