@@ -71,7 +71,9 @@ def summarize(path, options):
                     terrain_cells[name][0] += updated
                     terrain_cells[name][1] += cells
             elif name not in ("world.present_source_atlas", "world.tileset_publish", "world.room_catalog",
-                              "world.release_tiles", "battle.prepare_stage",
+                              "world.release_tiles", "region.grade", "region.installed_grade",
+                              "region.grade_connected", "region.grade_sources",
+                              "region.resolve_legacy_terraces", "battle.prepare_stage",
                               "battle.species_prewarm", "battle.cold_sheet", "battle.preview_trainer",
                               "battle.prefetch_mesh", "battle.prepare_mesh", "battle.establish_camera"):
                 continue

@@ -3,7 +3,7 @@ use super::*;
 use bevy::prelude::{IVec2, UVec2, Vec2};
 use crystal_render_api::{VisualJumpLedge, VisualTerraceDatum};
 use std::collections::{BTreeMap, HashSet, VecDeque};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::Arc;
 
 #[path = "mountain_ponds.rs"]
 pub(super) mod mountain_ponds;
@@ -12,51 +12,24 @@ mod water_barrier_domains;
 
 type SourceCell = (IVec2, VisualTileSource, bool);
 
-struct CachedDatum {
-    map: String,
-    edges: Vec<VisualJumpLedge>,
-    sources: Vec<SourceCell>,
-    datum: Option<Arc<VisualTerraceDatum>>,
-}
+#[path = "terrain_cache.rs"]
+pub(super) mod terrain_cache;
 
-#[derive(Default)]
-struct DatumCache {
-    entries: VecDeque<CachedDatum>,
-}
+type DatumCache = terrain_cache::Cache<SourceCell>;
 
-impl DatumCache {
+impl terrain_cache::Cache<SourceCell> {
     fn resolve(
-        &mut self,
+        &self,
         map: &str,
         edges: &[VisualJumpLedge],
         sources: &[SourceCell],
     ) -> Option<Arc<VisualTerraceDatum>> {
-        if let Some(index) = self
-            .entries
-            .iter()
-            .position(|entry| entry.map == map && entry.edges == edges && entry.sources == sources)
-        {
-            let entry = self.entries.remove(index).unwrap();
-            let datum = entry.datum.clone();
-            self.entries.push_back(entry);
-            return datum;
-        }
-        let datum = build_source_terrace_datum(map, edges, sources);
-        // Keep complete input evidence, including ordering/overlap ownership,
-        // rather than a collision-prone hash or a camera-dependent crop.
-        // Oversized inputs still use the identical uncached calculation.
-        if sources.len() <= 65_536 && edges.len() <= 65_536 {
-            if self.entries.len() == 4 {
-                self.entries.pop_front();
-            }
-            self.entries.push_back(CachedDatum {
-                map: map.to_owned(),
-                edges: edges.to_vec(),
-                sources: sources.to_vec(),
-                datum: datum.clone(),
+        self.get(map, edges, sources, sources.len(), || {
+            let _solve = crate::loading_trace::span("region.grade_sources", || {
+                serde_json::json!({"map": map, "cells": sources.len()})
             });
-        }
-        datum
+            build_source_terrace_datum(map, edges, sources)
+        })
     }
 }
 
@@ -73,12 +46,8 @@ pub fn source_terrace_datum(
     if !crate::cave_water::outdoor(map) {
         return None;
     }
-    static CACHE: OnceLock<Mutex<DatumCache>> = OnceLock::new();
-    CACHE
-        .get_or_init(Default::default)
-        .lock()
-        .unwrap()
-        .resolve(map, edges, sources)
+    static CACHE: DatumCache = DatumCache::new();
+    CACHE.resolve(map, edges, sources)
 }
 
 fn build_source_terrace_datum(
@@ -1137,7 +1106,7 @@ mod tests {
     #[test]
     fn datum_cache_reuses_complete_evidence_and_invalidates_waterfall_map_and_edges() {
         let (sources, edges) = fixture("johto");
-        let mut cache = DatumCache::default();
+        let cache = DatumCache::new();
         let original = cache.resolve("Route27", &edges, &sources).unwrap();
         let repeated = cache.resolve("Route27", &edges, &sources).unwrap();
         assert!(Arc::ptr_eq(&original, &repeated));
@@ -1168,7 +1137,7 @@ mod tests {
     #[test]
     fn datum_cache_preserves_source_overlap_priority_and_bounds_retention() {
         let (sources, edges) = fixture("johto");
-        let mut cache = DatumCache::default();
+        let cache = DatumCache::new();
         for i in 0..7 {
             let map = format!("Cache{i}Town");
             let mut overlapping = sources.clone();
@@ -1188,11 +1157,11 @@ mod tests {
                 "the overlap check must exercise an outdoor height field"
             );
             assert_eq!(actual, expected);
-            assert!(cache.entries.len() <= 4);
+            assert!(cache.len() <= 4);
         }
         let expected = build_source_terrace_datum("Route27", &edges, &sources);
         assert_eq!(cache.resolve("Route27", &edges, &sources), expected);
-        assert_eq!(cache.entries.len(), 4);
+        assert_eq!(cache.len(), 4);
     }
 
     #[test]

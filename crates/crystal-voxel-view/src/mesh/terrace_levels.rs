@@ -19,7 +19,15 @@ pub(super) struct Levels {
 const CACHE_ENTRIES: usize = 24;
 const CACHE_BYTES: usize = 16 * 1024 * 1024;
 type CachedField = (Vec<VisualJumpLedge>, bool, Arc<Levels>);
-static CACHE: OnceLock<Mutex<VecDeque<CachedField>>> = OnceLock::new();
+type PendingField = (Vec<VisualJumpLedge>, bool, Arc<OnceLock<Arc<Levels>>>);
+
+#[derive(Default)]
+struct LevelCache {
+    ready: VecDeque<CachedField>,
+    pending: Vec<PendingField>,
+}
+
+static CACHE: OnceLock<Mutex<LevelCache>> = OnceLock::new();
 
 fn remember(cache: &mut VecDeque<CachedField>, field: CachedField) {
     let bytes = |(edges, _, levels): &CachedField| {
@@ -42,26 +50,42 @@ pub(super) fn get(edges: &[VisualJumpLedge]) -> Arc<Levels> {
 }
 
 pub(super) fn get_for_family(edges: &[VisualJumpLedge], kanto: bool) -> Arc<Levels> {
-    let mut cache = CACHE
-        .get_or_init(|| Mutex::new(VecDeque::new()))
-        .lock()
-        .unwrap();
-    if let Some(i) = cache
-        .iter()
-        .position(|(key, family, _)| key.as_slice() == edges && *family == kanto)
-    {
-        let item = cache.remove(i).unwrap();
-        let answer = item.2.clone();
-        cache.push_back(item);
-        return answer;
-    }
-    let _trace = crate::loading_trace::span(
-        "region.resolve_legacy_terraces",
-        || serde_json::json!({"edges":edges.len(),"kanto":kanto}),
-    );
-    let levels = Arc::new(Levels::build(edges, kanto));
-    remember(&mut cache, (edges.to_vec(), kanto, Arc::clone(&levels)));
-    levels
+    let shared = CACHE.get_or_init(Default::default);
+    let job = {
+        let mut cache = shared.lock().expect("elevation cache lock");
+        if let Some(i) = cache.ready.iter()
+            .position(|(key, family, _)| key.as_slice() == edges && *family == kanto)
+        {
+            let item = cache.ready.remove(i).expect("matched elevation field");
+            let answer = Arc::clone(&item.2);
+            cache.ready.push_back(item);
+            return answer;
+        }
+        if let Some((_, _, job)) = cache.pending.iter()
+            .find(|(key, family, _)| key.as_slice() == edges && *family == kanto)
+        {
+            Arc::clone(job)
+        } else {
+            let job = Arc::new(OnceLock::new());
+            cache.pending.push((edges.to_vec(), kanto, Arc::clone(&job)));
+            job
+        }
+    };
+    // Relaxing a large network of ledges must not serialize unrelated fields.
+    // Identical requests still share the result, even above the retention cap.
+    Arc::clone(job.get_or_init(|| {
+        let _trace = crate::loading_trace::span(
+            "region.resolve_legacy_terraces",
+            || serde_json::json!({"edges": edges.len(), "kanto": kanto}),
+        );
+        let levels = Arc::new(Levels::build(edges, kanto));
+        let mut cache = shared.lock().expect("elevation cache lock");
+        let index = cache.pending.iter().position(|(_, _, slot)| Arc::ptr_eq(slot, &job))
+            .expect("only the initializing worker publishes this field");
+        let (key, family, _) = cache.pending.swap_remove(index);
+        remember(&mut cache.ready, (key, family, Arc::clone(&levels)));
+        levels
+    }))
 }
 
 pub(super) fn corner_domain(

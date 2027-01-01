@@ -4,8 +4,8 @@ use super::*;
 use bevy::prelude::{IVec2, UVec2, Vec2};
 use crystal_render_api::{VisualJumpLedge, VisualOpenWaterDatum, VisualTerraceDatum};
 use std::cell::OnceCell;
-use std::collections::{BTreeMap, HashSet, VecDeque};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
 
 #[path = "terrace_regions/decks.rs"]
 mod decks;
@@ -27,13 +27,6 @@ pub struct TerraceSourceRegion {
     pub cells: Vec<(IVec2, VisualTileSource, bool)>,
 }
 
-struct Cached {
-    map: String,
-    regions: Vec<TerraceSourceRegion>,
-    edges: Vec<VisualJumpLedge>,
-    datum: Arc<OnceLock<Option<Arc<VisualTerraceDatum>>>>,
-}
-
 /// Regions arrive in the same ownership order as the rendered source maps.
 /// Complete native inputs keep the result independent of the camera crop.
 pub fn connected_source_terrace_datum(
@@ -41,35 +34,16 @@ pub fn connected_source_terrace_datum(
     regions: &[TerraceSourceRegion],
     edges: &[VisualJumpLedge],
 ) -> Option<Arc<VisualTerraceDatum>> {
-    static CACHE: OnceLock<Mutex<VecDeque<Cached>>> = OnceLock::new();
-    let mut cache = CACHE.get_or_init(Default::default).lock().unwrap();
-    let cell = if let Some(i) = cache
-        .iter()
-        .position(|v| v.map == map && v.regions == regions && v.edges == edges)
-    {
-        let entry = cache.remove(i).expect("matched terrace entry");
-        let result = Arc::clone(&entry.datum);
-        cache.push_back(entry);
-        result
-    } else {
-        let cell = Arc::new(OnceLock::new());
-        if regions.iter().map(|r| r.cells.len()).sum::<usize>() <= 65_536 {
-            if cache.len() == 4 {
-                cache.pop_front();
-            }
-            cache.push_back(Cached {
-                map: map.into(),
-                regions: regions.to_vec(),
-                edges: edges.to_vec(),
-                datum: Arc::clone(&cell),
-            });
-        }
-        cell
-    };
-    // Different regions can solve independently. Never hold the global
-    // cache lock while a worker grades terrain or the host opens a room.
-    drop(cache);
-    cell.get_or_init(|| grade(map, regions, edges)).clone()
+    use terrace_datum::terrain_cache::Cache;
+
+    static CACHE: Cache<TerraceSourceRegion> = Cache::new();
+    let cells = regions.iter().map(|region| region.cells.len()).sum();
+    CACHE.get(map, edges, regions, cells, || {
+        let _solve = crate::loading_trace::span("region.grade_connected", || {
+            serde_json::json!({"map": map, "cells": cells})
+        });
+        grade(map, regions, edges)
+    })
 }
 
 fn grade(
@@ -97,25 +71,29 @@ fn build(
     edges: &[VisualJumpLedge],
 ) -> Option<Arc<VisualTerraceDatum>> {
     let primary = regions.first()?;
-    let all = regions
-        .iter()
-        .flat_map(|r| r.cells.iter().cloned())
-        .collect::<Vec<_>>();
+    let combined = || {
+        if let [region] = regions {
+            return terrace_datum::source_terrace_datum(map, edges, &region.cells);
+        }
+        let mut all = Vec::with_capacity(regions.iter().map(|r| r.cells.len()).sum());
+        for region in regions {
+            all.extend_from_slice(&region.cells);
+        }
+        terrace_datum::source_terrace_datum(map, edges, &all)
+    };
     if !primary
         .cells
         .iter()
         .any(|(_, s, _)| matches!(s.tileset_id.as_ref(), "kanto" | "johto" | "johto_modern"))
     {
-        return terrace_datum::source_terrace_datum(map, edges, &all);
+        return combined();
     }
     let foreign = regions.iter().any(|r| {
         r.cells
             .iter()
             .any(|(_, s, _)| !matches!(s.tileset_id.as_ref(), "kanto" | "johto" | "johto_modern"))
     });
-    let legacy = foreign
-        .then(|| terrace_datum::source_terrace_datum(map, edges, &all))
-        .flatten();
+    let legacy = foreign.then(combined).flatten();
     let mut native = BTreeMap::new();
     for (owner, r) in regions.iter().enumerate() {
         for (p, s, land) in &r.cells {
@@ -164,12 +142,7 @@ fn build(
         } else {
             IVec2::ZERO
         };
-        let local_cells = r
-            .cells
-            .iter()
-            .map(|(p, s, land)| (*p - origin, s.clone(), *land))
-            .collect::<Vec<_>>();
-        let local_edges = if jump_changes_floor_level(&r.map) {
+        let local_edges = if native_outdoor && jump_changes_floor_level(&r.map) {
             r.edges
                 .iter()
                 .map(|e| VisualJumpLedge {
@@ -181,10 +154,15 @@ fn build(
         } else {
             Vec::new()
         };
-        let datum = if native_outdoor {
-            terrace_datum::source_terrace_datum(&r.map, &local_edges, &local_cells)
-        } else {
+        let datum = if !native_outdoor {
             legacy.clone()
+        } else if origin == IVec2::ZERO {
+            terrace_datum::source_terrace_datum(&r.map, &local_edges, &r.cells)
+        } else {
+            let local_cells = r.cells.iter()
+                .map(|(p, s, land)| (*p - origin, s.clone(), *land))
+                .collect::<Vec<_>>();
+            terrace_datum::source_terrace_datum(&r.map, &local_edges, &local_cells)
         };
         // The connected fallback can span a much larger rectangle than
         // this map. Most regions already supply every sample in their datum.
@@ -201,7 +179,7 @@ fn build(
         };
         for (p, s, _) in &r.cells {
             let i = index(*p)?;
-            if native[&(p.y, p.x)].0 != owner {
+            if owners[i] != usize::MAX && owners[i] != owner {
                 continue;
             }
             owners[i] = owner;
