@@ -1091,6 +1091,19 @@ pub(super) fn modeled_tree_ground(
     {
         return None;
     }
+    // Route 4 projects paired pine drawings onto standard 2×4 trees,
+    // but the only local turf is the park lawn. Keep the same supporting
+    // height and shared crown recipe as the adjoining forest.
+    if map == "MnR04C00R00"
+        && placement.height == 4
+        && cells[placement.row * geometry.width + placement.column].source.metatile_id == 5
+    {
+        return cells.iter().zip(shapes).position(|(tile, shape)| {
+            !tile.priority
+                && super::minnesota_route_art::formal_lawn_source(&tile.source)
+                && matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0. })
+        });
+    }
     grove_ground_sample(cells, shapes, geometry, placement).or_else(|| {
         // Route 2's full two-tree private canopy is restored to Johto's
         // known 2x4 geometry. Its actual lawn is the Kanto bank, unlike
