@@ -302,6 +302,29 @@ impl Ground {
                 }
             }
         }
+        let timber = matches!(self, Self::Parquet | Self::Attic);
+        for x in s.repeats(64).filter(|x| *x < 10 || *x >= 128) {
+            let x = x + 12;
+            s.post(x - 4, 0, 9, 46, shadow);
+            s.post(x - 2, 0, 4, 44, seam);
+            s.post(x - 2, 0, 1, 42, shine);
+            for y in [5, 35, 42] {
+                s.post(x - 5, y, 11, 3, shadow);
+                s.span(x - 4, y, 9, shine);
+            }
+            if timber {
+                s.lantern(x, 20, 0xd38647, 0x34243e);
+            } else {
+                s.glow(x, 10, 13, shine);
+                s.post(x - 6, 8, 13, 4, shadow);
+                s.post(x - 5, 9, 11, 2, 0xffefb9);
+                for dy in 0..33 {
+                    let r = 4 + dy / 3;
+                    s.wash(12 + dy, x - r, r * 2, 0xffefbd, 9 - dy / 5);
+                }
+            }
+        }
+        s.interior_light(44, if timber { 0x321c38 } else { 0x17263e }, shine);
         let far = if doubles {
             (119, 48, 44)
         } else {
@@ -380,7 +403,7 @@ fn manor(s: &mut Scene, venue: Venue) {
     // Timber panels, dark velvet and small frosted windows; each room has
     // its own actual landmark instead of changing a generic gym palette.
     s.band(0, 44, 0x4a3446);
-    for x in (0..WIDTH).step_by(24) {
+    for x in s.repeats(24) {
         frame(s, x + 2, 4, 20, 32, 0x745347, 0x563d43);
         s.post(x + 3, 5, 1, 29, 0xb18365);
     }
@@ -428,7 +451,7 @@ fn manor(s: &mut Scene, venue: Venue) {
 }
 fn rail_wall(s: &mut Scene) {
     s.band(0, 44, 0x35495e);
-    for x in (0..WIDTH).step_by(29) {
+    for x in s.repeats(29) {
         s.post(x, 1, 5, 42, 0x273b50);
         s.post(x + 1, 2, 2, 40, 0x8f9da3);
         s.ray((x + 5, 5), (x + 24, 21), 0x819298);
@@ -588,7 +611,7 @@ fn signal(s: &mut Scene, venue: Venue) {
 }
 fn studio(s: &mut Scene) {
     s.band(0, 44, 0x513d53);
-    for x in (0..WIDTH).step_by(12) {
+    for x in s.repeats(12) {
         s.post(x + 1, 4, 10, 27, 0x744c5b);
         s.post(x + 3, 5, 2, 24, 0xa77c70);
     }
@@ -654,7 +677,7 @@ fn hydraulic(s: &mut Scene, venue: Venue) {
                 }
             }
             s.band(35, 3, 0xcaad69);
-            for x in (0..WIDTH).step_by(12) {
+            for x in s.repeats(12) {
                 s.post(x, 31, 2, 5, 0xe3c984);
             }
         }

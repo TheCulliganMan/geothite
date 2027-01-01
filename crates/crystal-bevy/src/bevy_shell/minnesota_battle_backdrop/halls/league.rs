@@ -1,6 +1,6 @@
 //! The Ely lodge rooms continue onto the arena wall. Keep the strongest
 //! silhouettes low enough to read under the opposing trainer's nameplate.
-use super::{Court, Scene, WIDTH, post};
+use super::{Court, Scene, post};
 
 const BRASS: u32 = 0xefac4c;
 const IVORY: u32 = 0xffefac;
@@ -26,18 +26,18 @@ pub(super) fn room(s: &mut Scene, map: &str) -> Option<Court> {
 
 fn meadow(s: &mut Scene) -> [u32; 5] {
     s.band(0, 44, 0x488779);
-    for x in 0..WIDTH {
-        let horizon = 18 + (x % 74 - 36).abs() / 5;
+    for x in s.columns() {
+        let horizon = 18 + (x.rem_euclid(74) - 36).abs() / 5;
         post(s, x, horizon, 1, 44 - horizon, 0xdba448);
         post(s, x, horizon, 1, 3, 0xffeb8b);
-        let y = 30 + (x % 38 - 19).abs() / 3 + s.drift(x / 9) / 2;
+        let y = 30 + (x.rem_euclid(38) - 19).abs() / 3 + s.drift(x / 9) / 2;
         post(s, x, y, 1, 44 - y, 0x518456);
         if x % 4 == 0 {
             post(s, x, y - 3, 1, 6, 0xf9c35d);
             s.span(x + 1, y - 1, 1, IVORY);
         }
     }
-    for x in (0..WIDTH).step_by(32) {
+    for x in s.repeats(32) {
         post(s, x, 0, 4, 44, 0x1b4851);
         post(s, x, 0, 1, 44, 0x86b46a);
         // Four stepped Mothosaic panes in the prairie room's leaded glass.
@@ -71,15 +71,15 @@ fn meadow(s: &mut Scene) -> [u32; 5] {
 
 fn timber(s: &mut Scene) -> [u32; 5] {
     s.band(0, 44, 0xefa965);
-    for x in (0..WIDTH).step_by(6) {
-        s.pine(x, 37, 16 + x % 17, 0x88504d);
-        let p = (s.1 + x) % 44;
+    for x in s.repeats(6) {
+        s.pine(x, 37, 16 + x.rem_euclid(17), 0x88504d);
+        let p = (s.1 + x).rem_euclid(44);
         if p < 20 {
             s.petal(x + s.drift(x), 30 - p, p % 4 < 2, 0xcf6738, IVORY);
         }
     }
     s.band(34, 10, 0x522a3b);
-    for x in (0..WIDTH).step_by(40) {
+    for x in s.repeats(40) {
         for j in 0..16 {
             post(s, x + 4 + j, 8 + j, 2, 4, BEAM);
             post(s, x + 35 - j, 8 + j, 2, 4, BEAM);
@@ -112,20 +112,20 @@ fn timber(s: &mut Scene) -> [u32; 5] {
 
 fn search(s: &mut Scene) -> [u32; 5] {
     s.band(0, 44, 0x1d3158);
-    for x in 0..WIDTH {
-        let y = 7 + (x % 45 - 22).abs() / 3 + s.drift(x / 7);
+    for x in s.columns() {
+        let y = 7 + (x.rem_euclid(45) - 22).abs() / 3 + s.drift(x / 7);
         for (dy, c) in [0x325886, 0x377d98, 0x48beb7, 0x97ffe6]
             .into_iter()
             .enumerate()
         {
             post(s, x, y + dy as i32 * 3, 1, 3, c);
         }
-        let peak = 26 + (x % 53 - 26).abs() / 2;
+        let peak = 26 + (x.rem_euclid(53) - 26).abs() / 2;
         post(s, x, peak, 1, 44 - peak, 0x495986);
         post(s, x, peak, 1, 2, 0xc5f6ff);
     }
-    for x in (0..WIDTH).step_by(7) {
-        s.pine(x, 43, 7 + x % 9, 0x293954);
+    for x in s.repeats(7) {
+        s.pine(x, 43, 7 + x.rem_euclid(9), 0x293954);
     }
     // The search party's two lanterns cast intersecting fans over the snow.
     for dx in 0..35 {
@@ -148,12 +148,12 @@ fn search(s: &mut Scene) -> [u32; 5] {
 fn portage(s: &mut Scene) -> [u32; 5] {
     s.band(0, 44, 0x8d608a);
     s.oval(72, 25, 13, 13, 0xffba83);
-    for x in (0..WIDTH).step_by(5) {
-        s.pine(x, 32, 6 + (x * 7) % 17, 0x433859);
+    for x in s.repeats(5) {
+        s.pine(x, 32, 6 + (x * 7).rem_euclid(17), 0x433859);
     }
     s.band(32, 12, 0x465886);
-    for x in (0..WIDTH).step_by(11) {
-        s.span(x + s.drift(x), 34 + x % 9, 8, 0x9584ad);
+    for x in s.repeats(11) {
+        s.span(x + s.drift(x), 34 + x.rem_euclid(9), 8, 0x9584ad);
     }
     for x in [2, 56, 110] {
         for i in 0..51 {
@@ -179,7 +179,7 @@ fn portage(s: &mut Scene) -> [u32; 5] {
 
 fn crown(s: &mut Scene) -> [u32; 5] {
     s.band(0, 44, 0x191939);
-    for x in 0..WIDTH {
+    for x in s.columns() {
         let radius = (x - 80).abs();
         let edge = radius * radius / 200;
         for i in 0..4 {

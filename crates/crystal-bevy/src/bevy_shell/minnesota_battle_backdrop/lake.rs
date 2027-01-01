@@ -52,14 +52,14 @@ impl Scene {
 
     pub(super) fn lake(&mut self, light: Ink, snowy: bool, frozen: bool) {
         // Leave a pale strip of haze between distant hills and treetops.
-        for x in 0..WIDTH {
-            let rise = (x - INLET).abs() / 7 + Self::orbit(x / 3, 3).1;
+        for x in self.columns() {
+            let rise = (x - INLET).abs().min(140) / 7 + Self::orbit(x / 3, 3).1;
             self.post(x, 30 - rise, 1, 10 + rise, 0x9dbfca);
-            let base = 35 - (x - 79).abs() / 10 + Self::orbit(x / 2, 2).0;
+            let base = 35 - (x - 79).abs().min(140) / 10 + Self::orbit(x / 2, 2).0;
             self.post(x, base, 1, HORIZON - base, 0x719fac);
         }
-        for x in (0..WIDTH).step_by(3) {
-            let h=3+(x-INLET).abs()/10+x*7%5;
+        for x in self.repeats(3) {
+            let h = 3 + (x - INLET).abs().min(140) / 10 + (x * 7).rem_euclid(5);
             self.pine(x,HORIZON,h,0x5e9098);
             if snowy {self.snow_on_pine(x,HORIZON,h,0x9ebecb);}
         }
@@ -128,10 +128,11 @@ impl Scene {
                 } else {
                     extent * 2 / 3
                 };
+                let margin = -self.columns().start;
                 self.span(
-                    edge.min(edge + direction * extent),
+                    edge.min(edge + direction * extent) - if direction > 0 { margin } else { 0 },
                     base + dy,
-                    extent + 1,
+                    extent + 1 + margin,
                     if snowy && dy <= 0 { 0xb5d5e0 } else if frozen && dy > 0 { 0xaccfdb } else { color },
                 );
             }
@@ -141,6 +142,14 @@ impl Scene {
             return;
         }
 
+        for x in self.repeats(24).filter(|x| !(0..WIDTH).contains(x)) {
+            for y in [50, 72, 103, 122] {
+                let row = y + (x / 8 + y).rem_euclid(13);
+                let drift = self.drift(row);
+                self.wash(row, x + drift, 13, 0x194965, 4);
+                self.wash(row + 1, x + drift + 2, 10, 0xdaf5e9, 7 + drift);
+            }
+        }
         // Broken shafts of light only in the inlet. Strokes keep their
         // length and position while their brightness rises and falls.
         for (y, dx, width) in [

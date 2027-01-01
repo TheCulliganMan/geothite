@@ -4,7 +4,9 @@
 //! without replaying the scenery, allocating Bevy entities or ticking the VM.
 use std::time::Duration;
 
-use bevy::prelude::{Assets, Component, Image, Query, Res, ResMut, Sprite, Time};
+use bevy::prelude::{Assets, Component, Image, Query, Res, ResMut, Sprite, Time, UVec2};
+#[cfg(feature = "fullscreen-scaling")]
+use bevy::prelude::{Handle, Visibility, Without};
 use crystal_core::battle::damage::Weather;
 use crystal_core::northstar::weather::Sky;
 use crystal_core::world::encounters::TimeOfDay;
@@ -12,7 +14,9 @@ use crystal_runtime::RuntimeShellSnapshot;
 
 use super::duel::{Duel, Entrance};
 use super::spotlight::Strike;
-use super::{Landscape, Scene, Shore, cave_pixels, facility, geology, halls};
+use super::{HEIGHT, Landscape, Scene, Shore, WIDTH, cave_pixels, facility, geology, halls};
+#[cfg(feature = "fullscreen-scaling")]
+use crate::bevy_shell::BattleFraming;
 use super::{atmosphere, baptism};
 use crate::bevy_shell::{BattleScene, BevyRuntimeShell, double_motion, northstar_opening};
 
@@ -59,7 +63,12 @@ impl Setting {
                 atmosphere::underground(scene, false);
             }
             Self::Hall(name) => {
-                if !halls::paint(scene, name, doubles) && !facility::paint(scene,name,doubles) {
+                if !super::lodge::paint(scene, name)
+                    && !super::midway::paint(scene, name)
+                    && !halls::paint(scene, name, doubles)
+                    && !facility::paint(scene, name, doubles)
+                    && !super::skyline::city_room(scene, name)
+                {
                     scene.gym();
                 }
             }
@@ -76,7 +85,8 @@ impl Setting {
             } => {
                 let water=matches!(far, Shore::Water | Shore::IceHole);
                 scene.outdoors(*landscape, *period, *snowy, water, *frozen);
-                let dry=matches!(landscape, Landscape::Prairie|Landscape::Pines)&&!water;
+                let dry = matches!(landscape, Landscape::Prairie | Landscape::Pines | Landscape::Fair)
+                    && !water;
                 let (x,y,radius)=if doubles {(119,48,44)}else{(124,54,36)};
                 if dry {
                     scene.ground_foothold(x,y,radius,*far);
@@ -117,6 +127,9 @@ pub(in crate::bevy_shell) struct Stage {
     motion_probe_second: Option<u64>,
     weather: Weather,
     background: Scene,
+    extent: UVec2,
+    #[cfg(feature = "fullscreen-scaling")]
+    panorama: Option<Handle<Image>>,
     last: Cue,
 }
 
@@ -141,6 +154,9 @@ impl Stage {
             motion_probe_second: None,
             weather,
             background,
+            extent: UVec2::new(WIDTH as u32, HEIGHT as u32),
+            #[cfg(feature = "fullscreen-scaling")]
+            panorama: None,
             last: Cue::Quiet,
         }
     }
@@ -180,7 +196,7 @@ impl Stage {
         Cue::Quiet
     }
 
-    fn redraw(&mut self, shell: &BevyRuntimeShell, elapsed: Duration) -> bool {
+    fn redraw(&mut self, shell: &BevyRuntimeShell, elapsed: Duration, extent: UVec2) -> bool {
         let snapshot = shell.battle_message_scene.as_deref().or_else(|| {
             shell
                 .cached_snapshot
@@ -207,7 +223,12 @@ impl Stage {
         } else {
             scenery_phase(elapsed.as_millis())
         };
-        let change = self.background.1 != phase || weather != self.weather;
+        let resized = self.extent != extent;
+        if resized {
+            self.extent = extent;
+            self.background.0.resize(extent.x as usize * HEIGHT as usize, [0; 4]);
+        }
+        let change = resized || self.background.1 != phase || weather != self.weather;
         if change {
             self.weather = weather;
             self.background.1 = phase;
@@ -220,7 +241,7 @@ impl Stage {
         update
     }
 
-    fn compose(&self) -> Vec<u8> {
+    fn compose(&self) -> Scene {
         let mut s = Scene(self.background.0.clone(), self.background.1);
         match self.last {
             Cue::Quiet => {}
@@ -231,7 +252,55 @@ impl Stage {
             }
             Cue::Move(strike) => strike.paint(&mut s, matches!(self.setting, Setting::Porch)),
         }
-        s.0.into_flattened()
+        s
+    }
+}
+
+#[cfg(feature = "fullscreen-scaling")]
+impl Scene {
+    // Preserve the 160 × 144 texture sampled by the battle compositor.
+    // Fill the few spare vertical rows at integer zoom with sky and ground.
+    fn surfaces(&self, extent: UVec2) -> (Vec<u8>, super::Panel) {
+        let width = extent.x as usize;
+        let height = extent.y as usize;
+        let left = (width - WIDTH as usize) / 2;
+        let top = (height - HEIGHT as usize) / 2;
+        let mut center = Vec::with_capacity((WIDTH * HEIGHT * 4) as usize);
+        let mut pixels = Vec::with_capacity(width * height * 4);
+        for y in 0..height {
+            let row = y.saturating_sub(top).min(HEIGHT as usize - 1) * width;
+            let line = &self.0[row..row + width];
+            pixels.extend_from_slice(line.as_flattened());
+            if (top..top + HEIGHT as usize).contains(&y) {
+                center.extend_from_slice(line[left..left + WIDTH as usize].as_flattened());
+            }
+        }
+        (center, super::Panel { width, pixels })
+    }
+}
+
+#[cfg(all(test, feature = "fullscreen-scaling"))]
+#[test]
+fn wide_scenery_covers_the_window_and_preserves_the_lcd_crop() {
+    let extent = UVec2::new(276, 156);
+    for name in [
+        "MnMinneapolis", "MnStPaul", "MnStateFairgrounds", "MnMaraisCedarApproach",
+        "MnSoudan", "MnMothlightLodge", "MnMothlightLoft", "MnSoudanDryHouse",
+    ] {
+        let mut scene = Scene(vec![[0; 4]; extent.x as usize * HEIGHT as usize], 4);
+        if super::lodge::interior(name) {
+            Setting::Hall(name.to_owned()).draw(&mut scene, false, Weather::None);
+        } else {
+            scene.outdoors(Landscape::at(name), TimeOfDay::Day, false, false, false);
+        }
+        let (center, wide) = scene.surfaces(extent);
+        assert_eq!(center.len(), 160 * 144 * 4);
+        assert_eq!(wide.pixels.len(), 276 * 156 * 4);
+        assert!(wide.pixels.chunks_exact(4).all(|pixel| pixel[3] == 255), "{name}");
+        for (row, pixels) in center.chunks_exact(640).enumerate() {
+            let start = ((row + 6) * 276 + 58) * 4;
+            assert_eq!(pixels, &wide.pixels[start..start + 640], "{name} row {row}");
+        }
     }
 }
 
@@ -240,16 +309,65 @@ pub(in crate::bevy_shell) fn animate(
     shell: Res<BevyRuntimeShell>,
     mut canvases: Query<(&Sprite, &mut Stage)>,
     mut images: ResMut<Assets<Image>>,
+    #[cfg(feature = "fullscreen-scaling")] mut panoramas: Query<
+        (&BattleFraming, &mut Sprite, &mut Visibility), Without<Stage>,
+    >,
     #[cfg(feature = "voxel-view")] settings: Option<Res<crystal_voxel_view::VoxelViewSettings>>,
 ) {
     #[cfg(feature = "voxel-view")]
-    if settings.is_some_and(|s| s.enabled) {
+    let modeled = settings.is_some_and(|s| s.enabled);
+    #[cfg(not(feature = "voxel-view"))]
+    let modeled = false;
+    #[cfg(feature = "fullscreen-scaling")]
+    let mut panorama = panoramas.single_mut().ok().and_then(|(frame, mut sprite, mut visible)| {
+        if modeled || frame.size == UVec2::ZERO {
+            if *visible != Visibility::Hidden {
+                *visible = Visibility::Hidden;
+                sprite.image = Handle::default();
+            }
+            return None;
+        }
+        // Blank classic battle canvases continue their original white field.
+        if canvases.is_empty() {
+            sprite.image = Handle::default();
+        }
+        let size = Some(frame.size.as_vec2() * 4.0);
+        if sprite.custom_size != size {
+            sprite.custom_size = size;
+        }
+        if *visible != Visibility::Inherited {
+            *visible = Visibility::Inherited;
+        }
+        Some((frame.size, sprite))
+    });
+    if modeled {
         return;
     }
+    let extent = UVec2::new(WIDTH as u32, HEIGHT as u32);
+    #[cfg(feature = "fullscreen-scaling")]
+    let extent = panorama.as_ref().map_or(extent, |(size, _)| *size);
     for (sprite, mut stage) in &mut canvases {
-        if stage.redraw(&shell, time.elapsed())
-            && let Some(mut image) = images.get_mut(&sprite.image)
-        {
+        if !stage.redraw(&shell, time.elapsed(), extent) {
+            // A view switch can hide the panorama without changing a still scene.
+            #[cfg(feature = "fullscreen-scaling")]
+            if let Some((_, wide)) = &mut panorama
+                && let Some(image) = &stage.panorama
+                && wide.image != *image
+            {
+                wide.image = image.clone();
+            }
+            continue;
+        }
+        #[cfg(feature = "fullscreen-scaling")]
+        if let Some((_, wide)) = &mut panorama {
+            let (center, panel) = stage.compose().surfaces(extent);
+            wide.image = panel.texture(&mut images, &mut stage.panorama);
+            if let Some(mut image) = images.get_mut(&sprite.image) {
+                image.data = Some(center);
+            }
+            continue;
+        }
+        if let Some(mut image) = images.get_mut(&sprite.image) {
             // Idle scenery needs no portrait or attack scratch canvas.
             if matches!(stage.last, Cue::Quiet)
                 && let Some(data) = image.data.as_deref_mut()
@@ -257,7 +375,7 @@ pub(in crate::bevy_shell) fn animate(
             {
                 data.copy_from_slice(stage.background.0.as_flattened());
             } else {
-                image.data = Some(stage.compose());
+                image.data = Some(stage.compose().0.into_flattened());
             }
         }
     }

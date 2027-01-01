@@ -49,13 +49,19 @@ pub(in crate::bevy_shell) fn capture(name: &str, frame: u32) -> Vec<u8> {
         }),
         "mill-vs" => Setting::Hall("MnMinneapolisGym".into()),
         "crown-result" => Setting::Hall("MnLeagueChampion".into()),
-        map if map.starts_with("Mn") => Setting::Hall(map.into()),
+        map if map.starts_with("Mn")
+            && !matches!(map, "MnMinneapolis" | "MnStPaul" | "MnStateFairgrounds"
+                | "MnStPaulFair" | "MnSoudan" | "MnMaraisCedarApproach") =>
+        {
+            Setting::Hall(map.into())
+        }
         _ => {
             let (landscape, period, near) = match name {
                 "shower" => (Landscape::Harbor, TimeOfDay::Day, Shore::Rock),
                 "dusk" => (Landscape::Superior, TimeOfDay::Night, Shore::Rock),
                 "kettle" => (Landscape::Kettle, TimeOfDay::Morning, Shore::Rock),
                 "rimebrand" => (Landscape::Pines, TimeOfDay::Night, Shore::Snow),
+                map if map.starts_with("Mn") => (Landscape::at(map), TimeOfDay::Day, Shore::Grass),
                 _ => (Landscape::Marais, TimeOfDay::Morning, Shore::Grass),
             };
             Setting::Outdoor {

@@ -37,7 +37,7 @@ impl Court {
         s.band(44, HEIGHT - 44, self.surface);
         for y in 44..HEIGHT {
             let perspective = 12 + (y - 44) / 2;
-            for col in -6..=6 {
+            for col in -(80 - s.columns().start) / perspective..=(80 - s.columns().start) / perspective {
                 s.span(80 + col * perspective, y, 1, self.seam);
             }
             let reflection = 13 + (y - 44) / 4;
@@ -48,14 +48,24 @@ impl Court {
             s.band(y, 1, self.seam);
             s.band(y + 1, 1, self.light);
         }
+        s.interior_light(44, 0x242344, self.light);
         let far = if doubles { (119, 48, 44) } else { (124, 54, 36) };
         for (x, y, r) in [far, (40, 94, 54)] {
-            s.oval(x, y + 2, r, r / 4, self.seam);
+            for dy in 0..5 {
+                s.wash(y + r / 4 + dy, x - r / 2 - 2 * dy, r + 4 * dy, 0x241932, 13 - dy * 2);
+            }
+            s.oval(x, y + 3, r, r / 4, self.seam);
+            s.oval(x, y + 2, r, r / 4, self.paint);
             s.oval(x, y, r, r / 4, self.rim);
             s.oval(x, y, r - 3, r / 4 - 1, self.paint);
             s.oval(x, y, r - 8, r / 4 - 3, self.light);
             s.oval(x, y, r - 10, r / 4 - 4, self.surface);
             s.oval(x, y, r / 2, r / 8, self.seam);
+            for dx in [-3, -2, -1, 1, 2, 3] {
+                let px = r * dx / 4;
+                let py = (r * r - px * px).isqrt() / 4;
+                s.span(x + px - 2, y + py, 4, self.light);
+            }
         }
         s.band(102, 2, self.rim);
         s.band(104, 4, self.paint);
@@ -68,7 +78,7 @@ fn post(s: &mut Scene, x: i32, y: i32, w: i32, h: i32, ink: Ink) {
 
 fn clinic(s: &mut Scene) -> Court {
     s.band(0, 44, 0x243d59);
-    for x in (0..WIDTH).step_by(32) {
+    for x in s.repeats(32) {
         post(s, x + 1, 1, 30, 28, 0x95dcd9);
         post(s, x + 3, 3, 26, 24, 0x5293ac);
         for y in 3..27 {
@@ -79,7 +89,7 @@ fn clinic(s: &mut Scene) -> Court {
     }
     s.band(29, 2, 0xf58a83);
     s.band(42, 2, 0x82d5ca);
-    for x in (0..WIDTH).step_by(40) {
+    for x in s.repeats(40) {
         s.span(x, 37, 11, 0x8ffadc);
         s.span(x + 17, 37, 9, 0x8ffadc);
         for (i, dy) in [0, -1, -3, -4, -2, 0, 2, 3, 1, 0].into_iter().enumerate() {
@@ -107,11 +117,11 @@ fn quarry(s: &mut Scene) -> Court {
     s.band(0, 44, 0x503443);
     for (level, rock, bevel) in [(0, 0x83504b, 0xb36b50), (15, 0xb5684d, 0xe1945b),
                                   (32, 0x7e4446, 0xf5b465)] {
-        for x in 0..WIDTH {
-            let top = level + (x / 13 + level / 5) % 3 * 2;
+        for x in s.columns() {
+            let top = level + (x / 13 + level / 5).rem_euclid(3) * 2;
             post(s, x, top, 1, 44 - top, rock);
             post(s, x, top, 1, 2, bevel);
-            if (x + level) % 19 < 2 {
+            if (x + level).rem_euclid(19) < 2 {
                 post(s, x, top + 2, 1, 6, 0x60384a);
             }
         }
@@ -135,7 +145,7 @@ fn quarry(s: &mut Scene) -> Court {
 fn mill(s: &mut Scene) -> Court {
     s.band(0, 44, 0x453b51);
     for y in (0..37).step_by(5) {
-        for x in (0..=WIDTH).step_by(14) {
+        for x in s.repeats(14) {
             post(s, x - y % 2 * 7, y, 13, 4, 0x975254);
         }
     }
@@ -168,14 +178,14 @@ fn mill(s: &mut Scene) -> Court {
 
 fn capitol(s: &mut Scene) -> Court {
     s.band(0, 44, 0x322f56);
-    for x in (0..WIDTH).step_by(22) {
+    for x in s.repeats(22) {
         post(s, x + 3, 4, 16, 22, 0x885572);
         for i in 0..7 {
             s.span(x + 3 + i, 26 + i, 16 - 2 * i, 0x885572);
         }
         s.oval(x + 11, 16, 5, 5, 0xe8ab60);
         s.oval(x + 11, 16, 3, 3, 0xffebac);
-        let a = (s.1 + x / 4) % 48;
+        let a = (s.1 + x / 4).rem_euclid(48);
         if a < 12 {
             for row in 5..30 {
                 let off = a * 2 - row / 3;
@@ -198,7 +208,8 @@ fn capitol(s: &mut Scene) -> Court {
 
 fn wind_tunnel(s: &mut Scene) -> Court {
     s.band(0, 44, 0x213958);
-    for x in (0..=WIDTH).step_by(40) {
+    let last = (s.columns().end + 39) / 40 * 40;
+    for x in s.repeats(40).chain(std::iter::once(last)) {
         s.oval(x, 21, 19, 19, 0x779ac0);
         s.oval(x, 21, 17, 17, 0x1d334a);
         for blade in 0..4 {
@@ -215,7 +226,7 @@ fn wind_tunnel(s: &mut Scene) -> Court {
     }
     s.band(33, 1, 0x9ccbe1);
     s.band(40, 2, 0x0f2945);
-    for x in (0..WIDTH).step_by(10) {
+    for x in s.repeats(10) {
         post(s, x, 34, 1, 6, 0x97bfdb);
         let breeze = s.drift(x / 4);
         for row in 0..4 {
@@ -228,8 +239,8 @@ fn wind_tunnel(s: &mut Scene) -> Court {
 fn boathouse(s: &mut Scene) -> Court {
     s.band(0, 30, 0xf3b77f);
     s.oval(74, 19, 10, 10, 0xffefb0);
-    for x in (0..WIDTH).step_by(5) {
-        s.pine(x, 30, 5 + x % 11, 0x487777);
+    for x in s.repeats(5) {
+        s.pine(x, 30, 5 + x.rem_euclid(11), 0x487777);
     }
     s.band(28, 16, 0x32758c);
     for i in 0..42 {
@@ -254,15 +265,15 @@ fn boathouse(s: &mut Scene) -> Court {
 
 fn conservatory(s: &mut Scene) -> Court {
     s.band(0, 44, 0x81cbb6);
-    for x in (0..WIDTH).step_by(16) {
+    for x in s.repeats(16) {
         post(s, x, 0, 2, 30, 0x38716c);
         for y in 0..30 {
             s.span(x + 13 - y / 3, y, 2, 0xb4e2be);
         }
     }
     s.band(14, 2, 0x38716c);
-    for x in (0..=WIDTH).step_by(7) {
-        let h = 15 + x % 13;
+    for x in s.repeats(7) {
+        let h = 15 + x.rem_euclid(13);
         s.pine(x, 39, h, 0x337662);
         s.pine(x + 3, 41, h - 6, 0x245860);
     }
@@ -285,14 +296,14 @@ fn conservatory(s: &mut Scene) -> Court {
 
 fn rink(s: &mut Scene) -> Court {
     s.band(0, 44, 0x25355f);
-    for x in 0..WIDTH {
-        let y = 6 + (x % 64 - 32).abs() / 3 + s.drift(x / 13);
+    for x in s.columns() {
+        let y = 6 + (x.rem_euclid(64) - 32).abs() / 3 + s.drift(x / 13);
         post(s, x, y, 1, 12, 0x386e94);
         post(s, x, y + 7, 1, 6, 0x4babc0);
         post(s, x, y + 10, 1, 3, 0x8de7d5);
     }
-    for x in (0..WIDTH).step_by(19) {
-        s.span(x, x % 8 + 2, 1, 0xfff6e7);
+    for x in s.repeats(19) {
+        s.span(x, x.rem_euclid(8) + 2, 1, 0xfff6e7);
         post(s, x, 24, 2, 16, 0x64799f);
         s.span(x, 25, 19, 0x89b4d2);
         for y in 26..36 {

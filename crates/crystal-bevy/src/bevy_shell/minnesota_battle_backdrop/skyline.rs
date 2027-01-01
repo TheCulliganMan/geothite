@@ -6,6 +6,77 @@ const SUN: u32 = 0xffe9a7;
 const COPPER: u32 = 0xb14a39;
 const SHADE: u32 = 0x744048;
 
+pub(super) fn downtown(s: &mut Scene, paul: bool) {
+    // Distant blocks follow the bend of the Mississippi. Leave a sky gap
+    // above the dome and a separate cluster behind the stone arches.
+    for x in s.repeats(9) {
+        let roof = 22 + (x * 7).rem_euclid(14);
+        s.post(x, roof, 8, 40 - roof, 0x8099ae);
+        s.post(x + 1, roof, 5, 40 - roof, 0xacc3ca);
+        for y in (roof + 2..38).step_by(4) {
+            s.span(x + 2, y, 4, 0xcee1d5);
+        }
+    }
+    let towers = if paul {
+        [(4, 21, 14), (20, 12, 11), (31, 19, 9), (97, 22, 15), (120, 14, 12), (134, 18, 10)]
+    } else {
+        [(8, 19, 13), (25, 11, 12), (40, 23, 9), (58, 4, 14), (89, 12, 11), (112, 6, 12)]
+    };
+    for (x, roof, w) in towers {
+        let wall = if paul { 0x885b62 } else { 0x405a80 };
+        let face = if paul { 0xc3876e } else { 0x6492a8 };
+        s.post(x, roof, w, 36 - roof, wall);
+        s.post(x + 1, roof, w - 5, 36 - roof, face);
+        s.span(x, roof, w, 0xffdfac);
+        for y in (roof + 2..35).step_by(3) {
+            for dx in (2..w - 1).step_by(3) {
+                let lit = (dx + x * 3 + y * 7) % 5 < 2;
+                s.span(x + dx, y, 2, if lit { SUN } else { STEEL });
+            }
+        }
+        if roof < 15 {
+            s.post(x + 2, roof - 2, w - 4, 2, wall);
+            s.post(x + 3, roof - 4, 1, 4, STEEL);
+        }
+    }
+    if !paul {
+        // A stepped glass crown and a gold pointed roof above the mill district.
+        for y in 0..10 {
+            let w = y * 6 / 10;
+            s.span(94 - w, 3 + y, 2 * w + 1, 0xa87563);
+            s.span(94 - w, 3 + y, w + 1, SUN);
+        }
+        for x in s.repeats(7) {
+            s.oval(x, 34, 6, 3 + x.rem_euclid(4), 0x39646a);
+            s.oval(x + 1, 32, 4, 2, 0x7aa076);
+        }
+    }
+}
+
+pub(super) fn city_room(s: &mut Scene, name: &str) -> bool {
+    let paul = name.starts_with("MnStPaul");
+    if !paul && !name.starts_with("MnMinneapolis") {
+        return false;
+    }
+    s.sky(super::TimeOfDay::Morning);
+    if paul {
+        capitol(s);
+    } else {
+        downtown(s, false);
+    }
+    let sill = if paul { 49 } else { 37 };
+    for x in s.repeats(47) {
+        s.post(x, 0, 5, sill, STEEL);
+        s.post(x + 1, 0, 1, sill, COPPER);
+    }
+    s.band(0, 3, STEEL);
+    s.band(sill, 4, STEEL);
+    s.band(sill + 1, 1, SUN);
+    s.boards(sill + 4, if paul { 0xbd855d } else { 0x917269 }, 0xd8a97c, SHADE);
+    s.interior_light(sill + 4, STEEL, SUN);
+    true
+}
+
 pub(super) fn capitol(s: &mut Scene) {
     // Below the opponent's plate (y = 2..31) and left of the front sprite.
     // Leave a strip of bright haze around the lantern and the dome.
@@ -14,6 +85,7 @@ pub(super) fn capitol(s: &mut Scene) {
         s.wash(y, 0, WIDTH, 0xccd4da, (y - 23) * 3);
     }
     s.band(40, 13, 0xbdccd0);
+    downtown(s, true);
     for (x, w, roof) in [
         (0, 10, 32),
         (11, 6, 36),
@@ -35,7 +107,7 @@ pub(super) fn capitol(s: &mut Scene) {
         s.span(x + 2, roof - 1, w - 4, 0x91a8b6);
     }
     // The river bluff falls away on either side of the level terrace.
-    for x in 0..WIDTH {
+    for x in s.columns() {
         let d = (x - CENTER).abs();
         let rim = 47 + ((d - 14).max(0) / 3).min(9);
         let trees = 47 + Scene::orbit(x / 2, 2).1 + Scene::orbit(x / 5, 3).0;
@@ -69,8 +141,8 @@ pub(super) fn capitol(s: &mut Scene) {
         s.oval(x, y, r + 1, r, 0x4c7376);
         s.oval(x + 1, y - 1, r, r - 1, 0x709384);
     }
-    for x in (0..WIDTH).step_by(4) {
-        let h = 2 + (x / 4 * 3) % 4 + ((x - CENTER).abs() / 10).min(5);
+    for x in s.repeats(4) {
+        let h = 2 + (x / 4 * 3).rem_euclid(4) + ((x - CENTER).abs() / 10).min(5);
         s.oval(x, 56, 4, h / 2, 0x416778);
         s.pine(x + 2, 58, h, 0x386073);
     }
@@ -96,22 +168,27 @@ fn statehouse(s: &mut Scene, x: i32) {
     const GOLD: u32 = 0xf8cf89;
 
     // Lantern, ribbed marble cupola and the narrow drum beneath it.
-    s.span(x, 33, 1, SLATE);
-    s.span(x - 1, 34, 3, SLATE);
-    s.span(x, 34, 1, GOLD);
-    for (y, r) in [(35, 3), (36, 4), (37, 5), (38, 5), (39, 5)] {
-        s.span(x - r, y, 2 * r + 1, SLATE);
-        s.span(x - r + 2, y, 2 * r - 2, STONE);
-        s.span(x, y, r, MARBLE);
-        s.span(x + r / 2, y, 1, STONE);
-        s.span(x + r - 1, y, 1, GOLD);
+    s.post(x - 1, 13, 3, 7, SLATE);
+    s.post(x, 12, 1, 7, GOLD);
+    s.glint(x, 12, 1, SUN);
+    for y in 0_i32..12 {
+        let r = (144 - (11 - y) * (11 - y)).isqrt();
+        s.span(x - r, 19 + y, 2 * r + 1, SLATE);
+        s.span(x - r + 2, 19 + y, r * 2 - 2, STONE);
+        s.span(x, 19 + y, r, MARBLE);
+        for dx in [-2, -1, 1, 2] {
+            s.span(x + dx * r / 3, 19 + y, 1, if dx < 0 { SLATE } else { GOLD });
+        }
     }
-    s.post(x - 5, 40, 11, 3, SLATE);
-    s.span(x - 6, 40, 13, SLATE);
-    s.span(x - 4, 40, 9, MARBLE);
-    for dx in [-4, -2, 0, 2, 4] {
-        s.post(x + dx, 41, 1, 2, MARBLE);
+    s.post(x - 11, 31, 23, 9, SLATE);
+    for dx in (-10..11).step_by(3) {
+        s.post(x + dx, 31, 2, 8, MARBLE);
     }
+    s.span(x - 13, 30, 27, MARBLE);
+    s.span(x - 13, 32, 27, GOLD);
+    s.span(x - 13, 39, 27, MARBLE);
+    s.post(x - 12, 40, 25, 3, SLATE);
+    s.span(x - 11, 41, 23, MARBLE);
 
     // Recessed wings and projecting end pavilions flank the central portico.
     for left in [x - 18, x + 6] {
@@ -139,9 +216,9 @@ fn statehouse(s: &mut Scene, x: i32) {
 }
 
 pub(super) fn bluff(s: &mut Scene) {
-    for x in 0..WIDTH {
+    for x in s.columns() {
         let base = 20 + (x - 64).abs() / 3;
-        let top = base.min(32 + (x % 19) / 5);
+        let top = base.min(32 + x.rem_euclid(19) / 5);
         s.post(x, top, 1, 39 - top, 0x467569);
         s.span(x, top, 1, 0x84a65f);
         for y in top + 3..38 {
@@ -164,8 +241,8 @@ pub(super) fn bluff(s: &mut Scene) {
             s.span(59, y, 6, 0x90473e);
         }
     }
-    for x in (0..WIDTH).step_by(4) {
-        s.pine(x, 42, 5 + x % 8, 0x204f50);
+    for x in s.repeats(4) {
+        s.pine(x, 42, 5 + x.rem_euclid(8), 0x204f50);
     }
     s.span(38, 44, 38, 0xc9dfad);
 }

@@ -67,16 +67,17 @@ impl Scene {
         for (row, reach) in profile.iter().enumerate() {
             let extension = *reach * radius / 36;
             let (left, width) = if near {
-                (0, x + extension + 1)
+                let left = self.columns().start;
+                (left, x + extension + 1 - left)
             } else {
-                (x - extension, WIDTH - x + extension)
+                (x - extension, self.columns().end - x + extension)
             };
             let py = top + row as i32;
             self.wash(py + 6, left, width, 0x264360, 9);
             self.span(left, py + 4, width, shade);
             self.span(left, py + 2, width, edge);
             self.span(left, py, width, if row < 2 { edge } else { bed });
-            let ledge = if near { width - 5 } else { left };
+            let ledge = if near { left + width - 5 } else { left };
             self.span(ledge, py, 5, if row < 2 { bed } else { sun });
         }
         self.contact_shadow(x, y, radius, edge, shade);
