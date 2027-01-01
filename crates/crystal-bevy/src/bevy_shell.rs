@@ -5346,6 +5346,7 @@ struct RenderedTilesetArt {
     angler: fishing_art::Cache,
     battle_panels: battle_panel::BattlePanels,
     northstar_windows: northstar_window::Windows,
+    expanded_choices: bool,
     portraits: menu_pokemon::Portraits,
     evolution_stage: Option<northstar_evolution::Stage>,
     northstar_portrait: Option<northstar_portrait::Portrait>,
@@ -6295,7 +6296,7 @@ struct FieldCommandMarker;
 #[derive(Component)]
 struct FieldCommandWindowFrameMarker;
 
-#[derive(Component)]
+#[derive(Component, Clone)]
 struct SceneDialogMarker;
 
 #[derive(Component)]

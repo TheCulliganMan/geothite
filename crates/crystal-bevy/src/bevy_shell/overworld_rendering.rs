@@ -1177,7 +1177,8 @@ fn spawn_visible_buena_password_menu(
         .unwrap_or(0)
         .saturating_add(3)
         .clamp(11, 20);
-    let (center_x, center_y) = field_window_center(0.0, 0.0, width as f32, 8.0);
+    let (left, top) = rendered_art.choice_origin(0.0, 0.0, width as f32, 8.0);
+    let (center_x, center_y) = field_window_center(left, top, width as f32, 8.0);
     commands.spawn((
         (Sprite {
                 color: Color::WHITE,
@@ -1189,9 +1190,9 @@ Transform::from_xyz(center_x, center_y, 3.3),),
     ));
     let frame = battle_window_frame_art(rendered_art, asset_root, images)
         .context("Buena password window frame art is unavailable")?;
-    spawn_field_command_window_frame_tiles(commands, frame, 0.0, 0.0, width, 8, 3.35);
+    spawn_field_command_window_frame_tiles(commands, frame, left, top, width, 8, 3.35);
     for (index, option) in labels.iter().enumerate() {
-        let (x, y) = battle_hud_tile_origin(1.0, 2.0 + index as f32 * 2.0);
+        let (x, y) = battle_hud_tile_origin(left + 1.0, top + 2.0 + index as f32 * 2.0);
         spawn_field_command_bitmap_text(
             commands,
             rendered_art,
@@ -1224,7 +1225,8 @@ fn spawn_visible_battle_tower_challenge_menu(
         options.len(),
     )
     .context("Battle Tower challenge menu has no valid cursor")?;
-    let (center_x, center_y) = field_window_center(0.0, 0.0, 14.0, 8.0);
+    let (left, top) = rendered_art.choice_origin(0.0, 0.0, 14.0, 8.0);
+    let (center_x, center_y) = field_window_center(left, top, 14.0, 8.0);
     commands.spawn((
         (Sprite {
                 color: Color::WHITE,
@@ -1236,9 +1238,9 @@ Transform::from_xyz(center_x, center_y, 3.3),),
     ));
     let frame = battle_window_frame_art(rendered_art, asset_root, images)
         .context("Battle Tower challenge menu frame art is unavailable")?;
-    spawn_field_command_window_frame_tiles(commands, frame, 0.0, 0.0, 14, 8, 3.35);
+    spawn_field_command_window_frame_tiles(commands, frame, left, top, 14, 8, 3.35);
     for (index, option) in options.iter().enumerate() {
-        let (x, y) = battle_hud_tile_origin(1.0, 2.0 + index as f32 * 2.0);
+        let (x, y) = battle_hud_tile_origin(left + 1.0, top + 2.0 + index as f32 * 2.0);
         spawn_field_command_bitmap_text(
             commands,
             rendered_art,
@@ -6311,19 +6313,20 @@ fn spawn_scene_dialog(
             spawn_scene_dialog_text_content(commands, &text_snapshot, runtime_shell,
                 rendered_art, asset_root, images)?;
         }
-        spawn_mart_window(commands, rendered_art, asset_root, images,
-            left as f32, top as f32, (right - left + 1) as f32,
-            (bottom - top + 1) as f32, 4.3);
+        let width = f32::from(right - left + 1);
+        let height = f32::from(bottom - top + 1);
+        let (left, top) = rendered_art.choice_origin(f32::from(left), f32::from(top), width, height);
+        spawn_mart_window(commands, rendered_art, asset_root, images, left, top, width, height, 4.3);
         let selected = strict_readonly_cursor_index(&runtime_shell.menu_cursor,
             &vertical_menu_surface_id(menu, vertical), vertical.options.len())
             .context("visible vertical menu has no valid cursor")?;
         for (index, option) in vertical.options.iter().enumerate() {
-            let y_tile = top as f32 + 2.0 + index as f32 * 2.0;
-            let (x, y) = battle_hud_tile_origin(left as f32 + 2.0, y_tile);
+            let y_tile = top + 2.0 + index as f32 * 2.0;
+            let (x, y) = battle_hud_tile_origin(left + 2.0, y_tile);
             spawn_scene_dialog_bitmap_text(commands, rendered_art, asset_root, images,
                 crate::visible_script_menu_option_label(menu, option), x, y, 4.4);
             if index == selected {
-                let (x, y) = battle_hud_tile_origin(left as f32 + 1.0, y_tile);
+                let (x, y) = battle_hud_tile_origin(left + 1.0, y_tile);
                 spawn_scene_dialog_bitmap_text(commands, rendered_art, asset_root, images,
                     "▶", x, y, 4.4);
             }
@@ -6735,6 +6738,7 @@ fn spawn_visible_decoration_screen(
         northstar_pc::overlay(panel, commands, rendered_art, images);
         return northstar_pc::notice(commands, runtime_shell, rendered_art, asset_root, images);
     }
+    let (left, top) = rendered_art.choice_origin(left, top, width, height);
     let (center_x, center_y) = field_window_center(left, top, width, height);
     commands.spawn((
         (Sprite {
@@ -7676,6 +7680,21 @@ fn spawn_visible_mom_bank_screen(
     }
 }
 
+impl RenderedTilesetArt {
+    /// Share the YES/NO box's bottom-right anchor without changing the
+    /// authored size, row spacing, menu identity or cursor coordinates.
+    fn choice_origin(&self, left: f32, top: f32, width: f32, height: f32) -> (f32, f32) {
+        if self.expanded_choices && width <= FIELD_TEXT_BOX_WIDTH_TILES
+            && height <= FIELD_TEXT_BOX_TOP_TILE
+        {
+            (FIELD_TEXT_BOX_LEFT_TILE + FIELD_TEXT_BOX_WIDTH_TILES - width,
+             FIELD_TEXT_BOX_TOP_TILE - height)
+        } else {
+            (left, top)
+        }
+    }
+}
+
 fn spawn_runtime_2d_menu(
     commands: &mut Commands,
     runtime_shell: &BevyRuntimeShell,
@@ -7707,23 +7726,23 @@ fn spawn_runtime_2d_menu(
     else {
         return false;
     };
-    spawn_battle_window(
-        commands,
-        rendered_art,
-        asset_root,
-        images,
-        left as f32,
-        top as f32,
-        (right - left + 1) as f32,
-        (bottom - top + 1) as f32,
-        4.1,
-    );
+    let width = f32::from(right - left + 1);
+    let height = f32::from(bottom - top + 1);
+    let (left, top) = rendered_art.choice_origin(f32::from(left), f32::from(top), width, height);
+    if rendered_art.expanded_choices {
+        // Keep the original opaque grid backing and move it with its labels.
+        spawn_battle_window_tagged(
+            commands, rendered_art, asset_root, images, left, top, width, height, 4.1, SceneDialogMarker,
+        );
+    } else {
+        spawn_battle_window(commands, rendered_art, asset_root, images, left, top, width, height, 4.1);
+    }
     for (index, option) in grid.options.iter().enumerate() {
         let row = index / columns;
         let column = index % columns;
         let (x, y) = battle_hud_tile_origin(
-            left as f32 + 1.0 + column as f32 * spacing as f32,
-            top as f32 + 1.0 + row as f32 * 2.0,
+            left + 1.0 + column as f32 * spacing as f32,
+            top + 1.0 + row as f32 * 2.0,
         );
         spawn_scene_dialog_bitmap_text(
             commands,
@@ -7863,13 +7882,15 @@ fn spawn_field_shop_screen(
         return Ok(());
     }
     if let Some(cursor) = runtime_shell.shop_top_cursor.as_ref() {
+        let (left, top) = rendered_art.choice_origin(SHOP_TOP_MENU_LEFT, 0.0, SHOP_TOP_MENU_WIDTH, 9.0);
+        let dx = left - SHOP_TOP_MENU_LEFT;
         spawn_mart_window(
             commands,
             rendered_art,
             asset_root,
             images,
-            SHOP_TOP_MENU_LEFT,
-            0.0,
+            left,
+            top,
             SHOP_TOP_MENU_WIDTH,
             9.0,
             4.1,
@@ -7899,8 +7920,10 @@ fn spawn_field_shop_screen(
             4.2,
         );
         for (index, option) in ["BUY", "SELL", "QUIT"].iter().enumerate() {
-            let (x, y) =
-                battle_hud_tile_origin(SHOP_TOP_MENU_OPTION_LEFT, 2.0 + index as f32 * 2.0);
+            let (x, y) = battle_hud_tile_origin(
+                SHOP_TOP_MENU_OPTION_LEFT + dx,
+                top + 2.0 + index as f32 * 2.0,
+            );
             spawn_scene_dialog_bitmap_text(
                 commands,
                 rendered_art,
@@ -9598,8 +9621,9 @@ fn spawn_visible_day_of_week_selection(
         4.2,
     );
 
-    let (center_x, center_y) =
-        field_window_center(DAY_BOX_LEFT, DAY_BOX_TOP, DAY_BOX_WIDTH, DAY_BOX_HEIGHT);
+    let (left, top) =
+        rendered_art.choice_origin(DAY_BOX_LEFT, DAY_BOX_TOP, DAY_BOX_WIDTH, DAY_BOX_HEIGHT);
+    let (center_x, center_y) = field_window_center(left, top, DAY_BOX_WIDTH, DAY_BOX_HEIGHT);
     commands.spawn((
         (Sprite {
                 color: Color::WHITE,
@@ -9617,17 +9641,17 @@ Transform::from_xyz(center_x, center_y, 4.0),),
         spawn_scene_dialog_window_frame_tiles(
             commands,
             frame,
-            DAY_BOX_LEFT,
-            DAY_BOX_TOP,
+            left,
+            top,
             DAY_BOX_WIDTH as usize,
             DAY_BOX_HEIGHT as usize,
             4.05,
         );
     }
     for (text, x, y) in [
-        ("▲", 14.0, 3.0),
-        (DAYS[usize::from(prompt.selected_day % 7)], 10.0, 5.0),
-        ("▼", 14.0, 6.0),
+        ("▲", left + 5.0, top),
+        (DAYS[usize::from(prompt.selected_day % 7)], left + 1.0, top + 2.0),
+        ("▼", left + 5.0, top + 3.0),
     ] {
         let (x, y) = battle_hud_tile_origin(x, y);
         spawn_scene_dialog_bitmap_text(commands, rendered_art, asset_root, images, text, x, y, 4.2);

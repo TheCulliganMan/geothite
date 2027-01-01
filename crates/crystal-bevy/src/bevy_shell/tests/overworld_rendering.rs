@@ -2798,20 +2798,43 @@ fn fullscreen_room_and_dialogue_resize_independently() {
     }
     let world = app.world_mut();
     let root = *world.query_filtered::<&Transform, With<FullscreenWorldRoot>>().single(world).unwrap();
-    assert!(root.scale.x > 1.5, "small rooms must use the viewport height");
+    assert!(root.scale.x > 1.5 && root.scale.x <= 2.0);
     let dialogue = world.query_filtered::<&Transform, With<FullscreenDialogRoot>>().single(world).unwrap();
-    assert_eq!(dialogue.scale, Vec3::ONE);
-    assert!(dialogue.translation.y < -400.0, "dialogue belongs at the viewport bottom");
-    assert!(dialogue.translation.x > 800.0, "wide-screen field panels belong beside the room");
+    assert_eq!(dialogue.scale.x * 3.0, 4.0);
+    assert_eq!(dialogue.translation.x, 0.0);
+    let bottom = dialogue.translation.y - PLAYFIELD_HEIGHT * 0.5 * dialogue.scale.y;
+    assert!((bottom * 0.75 + 540.0 - 16.0).abs() < 0.001);
     assert!(world.query_filtered::<&ChildOf, With<PlayerMarker>>().iter(world).count() > 0);
+    let prompt = world.spawn((SceneDialogMarker, Transform::default(), Sprite::default())).id();
+    app.update();
+    let world = app.world_mut();
+    assert_eq!(*world.query_filtered::<&Transform, With<FullscreenWorldRoot>>()
+        .single(world).expect("room with dialogue"), root);
+    let dialog_root = world.query_filtered::<Entity, With<FullscreenDialogRoot>>()
+        .single(world).expect("dialogue");
+    assert_eq!(world.get::<ChildOf>(prompt).map(ChildOf::parent), Some(dialog_root));
+    world.despawn(prompt);
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::Enter);
+    let world = app.world_mut();
+    let (start, placement) = world.query_filtered::<(Entity, &Transform), With<FullscreenStartRoot>>()
+        .single(world).expect("Start window");
+    assert!(placement.translation.x > 0.0 && placement.translation.y > 0.0);
+    assert_eq!(placement.scale.x * 3.0, 4.0);
+    let mut commands = world.query_filtered::<&ChildOf, (With<FieldCommandMarker>, Without<MapNameSignMarker>)>();
+    assert!(commands.iter(world).count() > 0);
+    assert!(commands.iter(world).all(|p| p.parent() == start));
+    assert_eq!(*world.query_filtered::<&Transform, With<FullscreenWorldRoot>>()
+        .single(world).expect("room with Start open"), root);
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyX);
+    let world = app.world_mut();
     world.query::<&mut Window>().single_mut(world).unwrap().resolution.set(800.0, 1000.0);
     app.update();
     let world = app.world_mut();
     let resized = world.query_filtered::<&Transform, With<FullscreenWorldRoot>>().single(world).unwrap();
     assert!(resized.scale.x < root.scale.x);
     let dialogue = world.query_filtered::<&Transform, With<FullscreenDialogRoot>>().single(world).unwrap();
-    assert_eq!(dialogue.scale, Vec3::ONE);
-    assert_eq!(dialogue.translation.x, 0.0, "portrait dialogue returns to the bottom center");
+    assert_eq!(dialogue.scale.x * 3.0, 4.0);
+    assert_eq!(dialogue.translation.x, 0.0, "portrait dialogue stays at the bottom center");
     #[cfg(feature = "voxel-view")]
     {
         app.world_mut().insert_resource(crystal_voxel_view::VoxelViewSettings {

@@ -142,7 +142,8 @@ pub(super) fn draw(
     let panel = Selector::from_shell(snapshot, shell)?;
     // Elevator_GetCurrentFloorText and Elevator_MenuHeader reserve these LCD tiles.
     spawn_scene_dialog_window(commands, art, root, images, 0., 0., 10., 6., 4.);
-    spawn_scene_dialog_window(commands, art, root, images, 12., 1., 7., 9., 4.);
+    let (left, top) = art.choice_origin(12., 1., 7., 9.);
+    spawn_scene_dialog_window(commands, art, root, images, left, top, 7., 9., 4.);
     spawn_scene_dialog_text_box(commands, art, root, images, 4.);
     let mut print = |column, row, text: &str| {
         let (x, y) = battle_hud_tile_origin(column, row);
@@ -152,17 +153,17 @@ pub(super) fn draw(
     print(4., 4., panel.current);
     print(1., 14., QUESTION);
     for (i, (selected, floor)) in panel.rows().enumerate() {
-        let y = 2. + 2. * i as f32;
+        let y = top + 1. + 2. * i as f32;
         if selected {
-            print(13., y, ">");
+            print(left + 1., y, ">");
         }
-        print(14., y, floor);
+        print(left + 2., y, floor);
     }
     if panel.first_row() > 0 {
-        print(17., 1., "▲");
+        print(left + 5., top, "▲");
     }
     if panel.first_row() + ROWS < panel.floors.len() {
-        print(17., 9., "▼");
+        print(left + 5., top + 8., "▼");
     }
     Ok(())
 }

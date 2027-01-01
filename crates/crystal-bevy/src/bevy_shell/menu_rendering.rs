@@ -4673,6 +4673,8 @@ fn render_playfield(
     mut tileset_art: ResMut<RenderedTilesetArt>,
     mut images: ResMut<Assets<Image>>,
     entity_queries: RenderEntityQueries,
+    #[cfg(feature = "fullscreen-scaling")] field: Option<Res<ExpandedField>>,
+    #[cfg(feature = "fullscreen-scaling")] windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     tick_timer: Option<Res<RuntimeTickTimer>>,
     #[cfg(feature = "voxel-view")] voxel_settings: Option<
         Res<crystal_voxel_view::VoxelViewSettings>,
@@ -4698,6 +4700,19 @@ fn render_playfield(
     let classic_visible = rendered.classic_field_visible;
     #[cfg(not(feature = "voxel-view"))]
     let classic_visible = true;
+    #[cfg(feature = "fullscreen-scaling")]
+    {
+        let expanded = field.is_some_and(|f| f.0);
+        let choices = windows.single().is_ok_and(|window| !single_lcd(window, expanded));
+        #[cfg(feature = "voxel-view")]
+        let choices = choices && (classic_visible || !voxel_settings.as_ref().is_some_and(|s| s.enabled));
+        if tileset_art.expanded_choices != choices {
+            // A view change can occur while the menu and cursor are idle.
+            tileset_art.expanded_choices = choices;
+            rendered.snapshot_revision = None;
+            rendered.dialog_key = None;
+        }
+    }
     #[cfg(feature = "voxel-view")]
     let modeled_entry = !classic_visible && voxel_settings.as_ref().is_some_and(|settings| settings.enabled)
         && world_status.as_ref().is_some_and(|status| status.active);

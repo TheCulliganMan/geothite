@@ -1,6 +1,6 @@
 /// A source texel is four logical units in the existing retro compositor.
-/// Choose whole physical pixels, keeping the UI about 480 CSS pixels wide on
-/// desktops. Larger displays reveal terrain instead of enlarging the LCD.
+/// Larger displays reveal terrain. Field windows choose their own integer
+/// scale independently of this camera and the scroll buffer's dimensions.
 fn fullscreen_pixels_per_world_unit(physical_size: Vec2, dpi: f32) -> f32 {
     let display = physical_size.max(Vec2::ONE);
     let available = Vec2::new(CLASSIC_SCROLL_WIDTH, CLASSIC_SCROLL_HEIGHT)
@@ -197,7 +197,7 @@ mod fullscreen_scaling_tests {
     }
 
     #[test]
-    fn fullscreen_desktop_reveals_world_and_keeps_retro_ui_compact() {
+    fn fullscreen_desktop_reveals_world_at_whole_pixel_scale() {
         for dpi in [1.0, 2.0] {
             let scale = fullscreen_pixels_per_world_unit(Vec2::new(1920.0, 1080.0) * dpi, dpi);
             assert_eq!(640.0 * scale, 480.0);
@@ -235,7 +235,8 @@ mod fullscreen_scaling_tests {
             let physical = Vec2::new(1920.0, 1080.0) * dpi;
             let pixels_per_unit = fullscreen_pixels_per_world_unit(physical, dpi) * dpi;
             let view = physical / pixels_per_unit;
-            let (zoom, _) = fullscreen_world_layout(view, Vec2::new(640.0, 576.0), pixels_per_unit);
+            let layout = ExpandedLayout::new(physical, pixels_per_unit);
+            let zoom = layout.room_zoom(view, Vec2::new(640.0, 576.0)).expect("room fits");
             let physical_texel = 4.0 * pixels_per_unit * zoom;
             assert!(
                 (physical_texel - physical_texel.round()).abs() < 0.0001,
@@ -342,6 +343,7 @@ fn setup_fullscreen_scene(mut commands: Commands) {
     commands.spawn(((Transform::default(), Visibility::default()), FullscreenWorldRoot));
     commands.spawn(((Transform::default(), Visibility::default()), FullscreenDialogRoot));
     commands.spawn(((Transform::default(), Visibility::default()), FullscreenModalRoot));
+    commands.spawn((Transform::default(), Visibility::default(), FullscreenStartRoot));
     commands.spawn((
         (Sprite::default(),
 Visibility::Hidden,
@@ -663,47 +665,61 @@ mod responsive_world_tests {
     use super::*;
 
     #[test]
-    fn fullscreen_wide_room_uses_height_beside_dialogue() {
-        let view = Vec2::new(2560.0, 1440.0);
-        let (zoom, center) = fullscreen_world_layout(view, Vec2::new(640.0, 576.0), 0.75);
-        assert!(zoom > 2.0);
-        assert!(576.0 * zoom <= view.y - 64.0);
-        assert!(center.x < 0.0);
-        assert_eq!(center.y, 0.0);
-        let (outdoor_zoom, _) = fullscreen_world_layout(view, Vec2::splat(4000.0), 0.75);
-        assert_eq!(outdoor_zoom, 1.0);
+    fn expanded_field_anchors_the_original_lcd_on_whole_pixels() {
+        for physical in [
+            Vec2::new(160., 144.), Vec2::new(320., 568.), Vec2::new(800., 1000.),
+            Vec2::new(1280., 720.), Vec2::new(1365., 767.), Vec2::new(1920., 1080.),
+            Vec2::new(3440., 1440.), Vec2::new(3840., 2160.),
+        ] {
+            for dpi in [1., 1.25, 2.] {
+                let unit = fullscreen_pixels_per_world_unit(physical, dpi) * dpi;
+                let layout = ExpandedLayout::new(physical, unit);
+                let pixel = layout.dialogue.scale.x * unit * 4.;
+                assert!((pixel - pixel.round()).abs() < 0.001);
+                assert_eq!(layout.start.scale, layout.dialogue.scale);
+                let spare = physical - Vec2::new(160., 144.) * pixel.round();
+                let inset = (spare * 0.5).floor().min(Vec2::splat(pixel.round() * 4.));
+                let origin = |frame: Transform| {
+                    spare * 0.5 + frame.translation.truncate() * Vec2::new(unit, -unit)
+                };
+                let dialogue = origin(layout.dialogue);
+                let start = origin(layout.start);
+                assert!((dialogue.x - (spare.x * 0.5).floor()).abs() < 0.001);
+                assert!((spare.y - dialogue.y - inset.y).abs() < 0.001);
+                assert!((spare.x - start.x - inset.x).abs() < 0.001);
+                assert!((start.y - inset.y).abs() < 0.001);
+            }
+        }
     }
 
     #[test]
-    fn fullscreen_field_panels_fit_and_leave_the_room_clear() {
-        for dpi in [1.0, 1.25, 2.0, 3.0] {
-            for logical in [Vec2::new(1920.0, 1080.0), Vec2::new(3440.0, 1440.0),
-                Vec2::new(800.0, 1000.0), Vec2::new(320.0, 568.0), Vec2::new(160.0, 144.0)] {
-                let physical = logical * dpi;
-                let scale = fullscreen_pixels_per_world_unit(physical, dpi) * dpi;
-                let view = physical / scale;
-                let layout = fullscreen_field_layout(view);
-                let panel_min = layout.dialog_translation - Vec2::new(320.0, 288.0);
-                let panel_max = layout.dialog_translation + Vec2::new(320.0, 288.0);
-                assert!(panel_min.cmpge(-view * 0.5).all());
-                assert!(panel_max.cmple(view * 0.5).all());
-                let map = Vec2::new(640.0, 576.0);
-                let (zoom, center) = fullscreen_world_layout(view, map, scale);
-                if zoom > 1.0 {
-                    let room_max = center + map * zoom * 0.5;
-                    let room_min = center - map * zoom * 0.5;
-                    assert!(room_min.cmpge(layout.world_area.min).all());
-                    assert!(room_max.cmple(layout.world_area.max).all());
-                    assert!(room_max.x < panel_min.x || room_min.y > panel_min.y + 192.0,
-                        "room and dialogue must occupy separate regions");
-                }
-                if physical.x > physical.y * 1.5 {
-                    assert!(layout.dialog_translation.x > 0.0);
-                } else {
-                    assert_eq!(layout.dialog_translation.x, 0.0);
-                }
-            }
+    fn expanded_choices_share_the_yes_no_anchor_and_keep_long_lists_intact() {
+        let mut art = RenderedTilesetArt::default();
+        assert_eq!(art.choice_origin(2., 1., 8., 9.), (2., 1.));
+        art.expanded_choices = true;
+        for (width, height) in [(6., 5.), (8., 9.), (14., 8.), (20., 12.)] {
+            let (left, top) = art.choice_origin(0., 0., width, height);
+            assert_eq!(left + width, FIELD_YES_NO_LEFT_TILE + FIELD_YES_NO_WIDTH_TILES);
+            assert_eq!(top + height, FIELD_YES_NO_TOP_TILE + FIELD_YES_NO_HEIGHT_TILES);
+            assert_eq!(top + height, FIELD_TEXT_BOX_TOP_TILE);
         }
+        assert_eq!(art.choice_origin(2., 0., 18., 16.), (2., 0.));
+    }
+
+    #[test]
+    fn expanded_room_zoom_is_capped_and_independent_of_the_speaker() {
+        let physical = Vec2::new(1920., 1080.);
+        let view = physical / 0.75;
+        let layout = ExpandedLayout::new(physical, 0.75);
+        assert_eq!(layout.room_zoom(view, Vec2::splat(256.)), Some(2.));
+        assert_eq!(layout.room_zoom(view, Vec2::splat(4000.)), None);
+        let room = Vec2::new(640., 576.);
+        let zoom = layout.room_zoom(view, room).expect("room fits");
+        let speakers = Rect::from_corners(Vec2::new(210., -350.), Vec2::new(290., -270.));
+        let prompt = layout.clear_speakers(physical, speakers, |_| false);
+        assert_eq!(layout.dialogue.scale.x * 3., 4.);
+        assert_eq!(prompt.scale.x * 3., 3.);
+        assert_eq!(layout.room_zoom(view, room), Some(zoom));
     }
 }
 
@@ -713,6 +729,8 @@ struct FullscreenWorldRoot;
 struct FullscreenDialogRoot;
 #[derive(Component)]
 struct FullscreenModalRoot;
+#[derive(Component)]
+struct FullscreenStartRoot;
 
 fn fullscreen_modal_active(runtime: &BevyRuntimeShell, rendered: &RenderedViewport) -> bool {
     !rendered.title_active
@@ -790,47 +808,102 @@ fn fullscreen_battle_viewport(physical: Vec2, pixels_per_unit: f32) -> bevy::cam
     }
 }
 
-struct FullscreenFieldLayout {
-    dialog_translation: Vec2,
-    world_area: Rect,
+/// Position whole native windows in physical pixels. Their children retain
+/// the source tile coordinates, including the cursor and the printer arrow.
+struct ExpandedLayout {
+    dialogue: Transform,
+    start: Transform,
+    pixels_per_unit: f32,
 }
 
-fn fullscreen_field_layout(view: Vec2) -> FullscreenFieldLayout {
-    // Keep even full-height field panels inside the smallest supported LCD.
-    let inset = ((view - Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)) * 0.5)
-        .clamp(Vec2::ZERO, Vec2::splat(16.0));
-    let sidebar = view.x >= PLAYFIELD_WIDTH * 2.0 + 96.0 && view.x >= view.y * 1.5;
-    let dialog_translation = Vec2::new(
-        if sidebar { (view.x - PLAYFIELD_WIDTH) * 0.5 - inset.x } else { 0.0 },
-        -(view.y - PLAYFIELD_HEIGHT) * 0.5 + inset.y,
-    );
-    let world_area = if sidebar {
-        Rect::from_corners(
-            -view * 0.5 + Vec2::splat(32.0),
-            Vec2::new(dialog_translation.x - PLAYFIELD_WIDTH * 0.5 - 32.0, view.y * 0.5 - 32.0),
-        )
-    } else {
-        Rect::from_corners(
-            -view * 0.5 + Vec2::new(32.0, 224.0),
-            view * 0.5 - Vec2::splat(32.0),
-        )
-    };
-    FullscreenFieldLayout { dialog_translation, world_area }
-}
-
-fn fullscreen_world_layout(view: Vec2, map: Vec2, pixels_per_unit: f32) -> (f32, Vec2) {
-    // Wide screens reserve a column for field panels; portrait screens reserve
-    // the six-row textbox below the room. Large maps retain the native camera.
-    let layout = fullscreen_field_layout(view);
-    let available = layout.world_area.size().max(Vec2::ONE);
-    let fit = (available / map).min_element();
-    if fit > 1.0 {
-        let source_pixels = 4.0 * pixels_per_unit;
-        let zoom = (fit * source_pixels).floor() / source_pixels;
-        (zoom.max(1.0), layout.world_area.center())
-    } else {
-        (1.0, Vec2::ZERO)
+impl ExpandedLayout {
+    fn new(physical: Vec2, pixels_per_unit: f32) -> Self {
+        let lcd = Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT);
+        // A 48px textbox occupies roughly 18% of the display height. Always
+        // leave room for an entire LCD of attached panels, even in portrait.
+        let fit = (physical / (lcd / 4.0)).min_element();
+        let preferred = (physical.y / 270.0).round().max(1.0);
+        let pixels = preferred.min(if fit < 1.0 { fit } else { fit.floor() });
+        Self::at_scale(physical, pixels_per_unit, pixels)
     }
+
+    fn at_scale(physical: Vec2, pixels_per_unit: f32, pixels: f32) -> Self {
+        let lcd = Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT);
+        let zoom = pixels / (4.0 * pixels_per_unit);
+        let spare = (physical - lcd * (pixels / 4.0)).max(Vec2::ZERO);
+        let inset = (spare * 0.5).floor().min(Vec2::splat((4.0 * pixels).round()));
+        let at = |origin: Vec2| Transform {
+            translation: ((origin - spare * 0.5) * Vec2::new(1.0, -1.0) / pixels_per_unit)
+                .extend(0.0),
+            scale: Vec3::new(zoom, zoom, 1.0),
+            ..Transform::IDENTITY
+        };
+        Self {
+            dialogue: at(Vec2::new((spare.x * 0.5).floor(), spare.y - inset.y)),
+            start: at(Vec2::new(spare.x - inset.x, inset.y)),
+            pixels_per_unit,
+        }
+    }
+
+    /// Leave the camera alone even when talking near the bottom of a room.
+    /// Reserve YES/NO from the first page so revealing it can't resize speech.
+    fn clear_speakers(
+        &self,
+        physical: Vec2,
+        speakers: Rect,
+        overlaps_art: impl Fn(&Transform) -> bool,
+    ) -> Transform {
+        let mut dialogue = self.dialogue;
+        let mut pixels = (4.0 * self.pixels_per_unit * dialogue.scale.x).round();
+        let choice_size = Vec2::new(FIELD_YES_NO_WIDTH_TILES, FIELD_YES_NO_HEIGHT_TILES) * TILE_SIZE;
+        let choice_pos = field_window_center(
+            FIELD_YES_NO_LEFT_TILE, FIELD_YES_NO_TOP_TILE,
+            FIELD_YES_NO_WIDTH_TILES, FIELD_YES_NO_HEIGHT_TILES,
+        );
+        while pixels > 1.0 {
+            if !field_overlap(&dialogue, speakers, Vec2::from(choice_pos), choice_size)
+                && !overlaps_art(&dialogue)
+            {
+                break;
+            }
+            pixels -= 1.0;
+            dialogue = Self::at_scale(physical, self.pixels_per_unit, pixels).dialogue;
+        }
+        dialogue
+    }
+
+    /// Keep the same centered room throughout a conversation. Reserve the
+    /// textbox's footprint even while walking and never magnify beyond 2x.
+    /// Maps that don't fit at terrain scale keep their normal scrolling.
+    fn room_zoom(&self, view: Vec2, map: Vec2) -> Option<f32> {
+        if !map.cmpgt(Vec2::ZERO).all() || !map.cmple(view).all() {
+            return None;
+        }
+        // Two source pixels between the bottom of the room and the frame.
+        let gap = (TILE_SIZE / 4.0) * self.dialogue.scale.x;
+        let top = self.dialogue.translation.y
+            + (FIELD_TEXT_BOX_HEIGHT_TILES * TILE_SIZE - PLAYFIELD_HEIGHT * 0.5)
+                * self.dialogue.scale.y;
+        let available = Vec2::new(view.x - 2.0 * gap, -2.0 * (top + gap));
+        let fit = (available / map).min_element().clamp(1.0, 2.0);
+        let texel = 4.0 * self.pixels_per_unit;
+        Some(((fit * texel + 0.0001).floor() / texel).max(1.0))
+    }
+}
+
+fn field_overlap(parent: &Transform, speakers: Rect, center: Vec2, size: Vec2) -> bool {
+    let half = size * 0.5 * parent.scale.truncate();
+    let center = parent.translation.truncate() + center * parent.scale.truncate();
+    (center + half).cmpgt(speakers.min).all() && (center - half).cmplt(speakers.max).all()
+}
+
+// Modeled scenes retain their own side docking and camera framing.
+#[cfg(feature = "voxel-view")]
+fn modeled_dialogue_offset(view: Vec2) -> Vec3 {
+    let spare = (view - Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)) * 0.5;
+    let offset = (spare - Vec2::splat(16.0)).max(Vec2::ZERO);
+    let side = view.x >= PLAYFIELD_WIDTH * 2.0 + 96.0 && view.x >= view.y * 1.5;
+    Vec3::new(if side { offset.x } else { 0.0 }, -offset.y, 0.0)
 }
 
 fn sync_fullscreen_world_layout(
@@ -846,14 +919,24 @@ fn sync_fullscreen_world_layout(
             &mut Visibility,
             Option<&FullscreenWorldRoot>,
             Option<&FullscreenModalRoot>,
+            Option<&FullscreenStartRoot>,
         ),
-        Or<(With<FullscreenWorldRoot>, With<FullscreenDialogRoot>, With<FullscreenModalRoot>)>,
+        (
+            Without<SceneDialogMarker>,
+            Or<(
+                With<FullscreenWorldRoot>, With<FullscreenDialogRoot>,
+                With<FullscreenModalRoot>, With<FullscreenStartRoot>,
+            )>,
+        ),
     >,
     world_root: Query<Entity, With<FullscreenWorldRoot>>,
     dialog_root: Query<Entity, With<FullscreenDialogRoot>>,
     modal_root: Query<Entity, With<FullscreenModalRoot>>,
     modal_entities: Query<
-        (Entity, Option<&ChildOf>, Option<&SceneDialogMarker>),
+        (
+            Entity, Option<&ChildOf>, Option<&SceneDialogMarker>,
+            Option<&FieldCommandMarker>, Option<&MapNameSignMarker>,
+        ),
         Or<(
             With<FieldCommandMarker>, With<VisibleIntroSurface>, With<SceneDialogMarker>,
             With<BattleBattlerMarker>, With<BattleHudMarker>, With<BattleCommandMarker>,
@@ -875,14 +958,16 @@ fn sync_fullscreen_world_layout(
             With<HealMachineWorldSprite>,
         )>,
     >,
-    dialog_entities: Query<(Entity, Option<&ChildOf>), With<SceneDialogMarker>>,
+    start_root: Query<Entity, With<FullscreenStartRoot>>,
+    dialog_art: Query<(&Transform, &Sprite), With<SceneDialogMarker>>,
     #[cfg(feature = "voxel-view")] voxel: Option<Res<crystal_voxel_view::VoxelViewSettings>>,
 ) {
-    let (Ok(window), Ok(world_root), Ok(dialog_root), Ok(modal_root)) = (
+    let (Ok(window), Ok(world_root), Ok(dialog_root), Ok(modal_root), Ok(start_root)) = (
         windows.single(),
         world_root.single(),
         dialog_root.single(),
         modal_root.single(),
+        start_root.single(),
     ) else {
         return;
     };
@@ -894,12 +979,6 @@ fn sync_fullscreen_world_layout(
             commands.entity(entity).insert(ChildOf(world_root));
         }
     }
-    for (entity, parent) in &dialog_entities {
-        if !(modal_active && modal_entities.get(entity).is_ok())
-            && parent.map(ChildOf::parent) != Some(dialog_root) {
-            commands.entity(entity).insert(ChildOf(dialog_root));
-        }
-    }
     let physical = Vec2::new(
         window.physical_width() as f32,
         window.physical_height() as f32,
@@ -909,32 +988,42 @@ fn sync_fullscreen_world_layout(
     }
     let expanded = field.is_some_and(|f| f.0);
     let (view, pixels_per_unit) = field_view(window, physical, expanded);
+    let active = !single_lcd(window, expanded) && !rendered.title_active && rendered.map_name.is_some();
+    #[cfg(feature = "voxel-view")]
+    let modeled = voxel.is_some_and(|settings| settings.enabled) && !rendered.classic_field_visible;
+    #[cfg(not(feature = "voxel-view"))]
+    let modeled = false;
+    let layout = (active && !modeled).then(|| ExpandedLayout::new(physical, pixels_per_unit));
+    let start_open = layout.is_some() && runtime.start_menu_cursor.is_some();
+    let options_open = layout.is_some() && runtime.options_menu_open;
+    let field_choice = layout.is_some()
+        && (runtime.visible_buena_password.is_some()
+            || runtime.visible_battle_tower_challenge_menu.is_some());
     // A complete LCD menu owns its presenter and every overlaid glyph/sprite.
     // Applying one parent transform keeps OAM coordinates and text aligned.
     // The retained presenter must be detached again when field ownership returns.
-    for (entity, parent, scene_dialog) in &modal_entities {
+    for (entity, parent, scene_dialog, field_command, sign) in &modal_entities {
         let desired = if modal_active {
             Some(modal_root)
         } else if world_entities.get(entity).is_ok() {
             Some(world_root)
-        } else if scene_dialog.is_some() {
+        } else if scene_dialog.is_some() || (field_choice && field_command.is_some() && sign.is_none()) {
             Some(dialog_root)
+        } else if field_command.is_some() && sign.is_none() && (start_open || options_open) {
+            Some(start_root)
         } else {
             None
         };
         if parent.map(ChildOf::parent) != desired {
             if let Some(root) = desired {
                 commands.entity(entity).insert(ChildOf(root));
-            } else if parent.is_some_and(|parent| parent.parent() == modal_root) {
+            } else if parent.is_some_and(|p| [modal_root, start_root, dialog_root].contains(&p.parent())) {
                 commands.entity(entity).remove::<ChildOf>();
             }
         }
     }
     let mut world_transform = Transform::IDENTITY;
     let mut dialog_transform = Transform::IDENTITY;
-    let active = !single_lcd(window, expanded) && !rendered.title_active && rendered.map_name.is_some();
-    // Dialogue belongs to the viewport, independently of the world renderer.
-    // Voxel view skips 2D terrain scaling, but shares responsive panel docking.
     if DESKTOP_LCD && !expanded && !rendered.title_active && !modal_active
         && let Some((width, height)) = rendered.map_name.as_deref()
             .and_then(|name| runtime.runtime.data().saved_map_tile_bounds(name))
@@ -945,39 +1034,48 @@ fn sync_fullscreen_world_layout(
         let inset = (view - map).max(Vec2::ZERO) * 0.5;
         world_transform.translation = Vec3::new(inset.x, -inset.y, 0.0);
     }
-    if active {
-        dialog_transform.translation = fullscreen_field_layout(view).dialog_translation.extend(0.0);
-    }
     #[cfg(feature = "voxel-view")]
-    let active = active && (rendered.classic_field_visible || !voxel.is_some_and(|settings| settings.enabled));
-    if active {
-        if let Some((width, height)) = rendered
-            .map_name
-            .as_deref()
+    if active && modeled {
+        dialog_transform.translation = modeled_dialogue_offset(view);
+    }
+    if let Some(layout) = &layout {
+        dialog_transform = layout.dialogue;
+        if let Some((width, height)) = rendered.map_name.as_deref()
             .and_then(|name| runtime.runtime.data().saved_map_tile_bounds(name))
+            && let Some((x, y)) = rendered.viewport_origin
         {
             let map = Vec2::new(width as f32, height as f32) * (TILE_SIZE * 2.0);
-            let (zoom, beside_dialog) = fullscreen_world_layout(view, map, pixels_per_unit);
-            // Keep the same whole-pixel scale when the speaker opens a window.
-            // An empty dialogue column should not offset a small room.
-            let center = if field_panel_active || !dialog_entities.is_empty() {
-                beside_dialog
-            } else {
-                Vec2::ZERO
-            };
-            if zoom > 1.0 {
-                if let Some((x, y)) = rendered.viewport_origin {
-                    let map_center = Vec2::new(
-                        -PLAYFIELD_WIDTH * 0.5 + map.x * 0.5 - x as f32 * TILE_SIZE,
-                        PLAYFIELD_HEIGHT * 0.5 - map.y * 0.5 + y as f32 * TILE_SIZE,
-                    ) + visible_overworld_camera_offset(
-                        &rendered,
-                        &runtime,
-                        timer.presentation_subframe(),
-                    );
-                    world_transform.scale = Vec3::new(zoom, zoom, 1.0);
-                    world_transform.translation = (center - map_center * zoom).extend(0.0);
-                }
+            let offset = visible_overworld_camera_offset(&rendered, &runtime, timer.presentation_subframe());
+            if let Some(zoom) = layout.room_zoom(view, map) {
+                let map_center = Vec2::new(
+                    PLAYFIELD_LEFT + map.x * 0.5 - x as f32 * TILE_SIZE,
+                    PLAYFIELD_TOP - map.y * 0.5 + y as f32 * TILE_SIZE,
+                ) + offset;
+                world_transform.scale = Vec3::new(zoom, zoom, 1.0);
+                world_transform.translation = (-map_center * zoom).extend(0.0);
+            }
+            if !modal_active && !dialog_art.is_empty()
+                && let Some(tile) = rendered.tile
+                && let Some((px, py)) = runtime_tile_playfield_position(tile, x, y)
+            {
+                // The facing cell includes the other end of an ordinary interaction.
+                let (dx, dy) = runtime.shell.session().overworld().player.facing.delta();
+                let player = Vec2::new(px, py) + Vec2::new(0.5, -0.5) * TILE_SIZE + offset;
+                let other = player + Vec2::new(f32::from(dx), -f32::from(dy)) * (2.0 * TILE_SIZE);
+                let half = Vec2::splat(TILE_SIZE);
+                let screen = |p: Vec2| world_transform.transform_point(p.extend(0.0)).truncate();
+                let speakers = Rect::from_corners(
+                    screen(player.min(other) - half),
+                    screen(player.max(other) + half),
+                );
+                dialog_transform = layout.clear_speakers(physical, speakers, |parent| {
+                    dialog_art.iter().any(|(pose, sprite)| {
+                        sprite.custom_size.is_some_and(|size| {
+                            field_overlap(parent, speakers, pose.translation.truncate(),
+                                size * pose.scale.truncate().abs())
+                        })
+                    })
+                });
             }
         }
     }
@@ -1001,24 +1099,34 @@ fn sync_fullscreen_world_layout(
         );
         dialog_transform.translation = (position - Vec2::new(x, y)).extend(0.0);
     }
-    // PC and Mart menus use the source LCD coordinates, including the room
-    // visible behind their partial windows. They must not inherit the small
-    // bottom-docked speech transform or the expanded-room camera transform.
-    let modal_transform = if single_lcd(window, expanded) {
+    let mut modal_transform = if single_lcd(window, expanded) {
         Transform::IDENTITY
     } else {
         let zoom = fullscreen_modal_size(view, pixels_per_unit).x / PLAYFIELD_WIDTH;
         Transform::from_scale(Vec3::new(zoom, zoom, 1.0))
     };
+    // Partial PC/Mart windows keep the live room underneath. Northstar's
+    // composed screens and the item lists already occupy a complete LCD.
     if field_panel_active {
-        world_transform = modal_transform;
+        if layout.is_none() {
+            world_transform = modal_transform;
+        } else if !retained_field_fullscreen_active(&runtime)
+            && !runtime.shell.session().overworld().map.name.starts_with("Mn")
+            && (runtime.shop_top_cursor.is_some()
+                || runtime.pc_hub_cursor.is_some()
+                || runtime.pc_notice.is_some())
+        {
+            modal_transform = dialog_transform;
+        }
     }
     // Unchanged roots should not trigger propagation through their sprite trees.
-    for (mut transform, mut visibility, world, modal) in &mut roots {
+    for (mut transform, mut visibility, world, modal, start) in &mut roots {
         transform.set_if_neq(if modal.is_some() {
             modal_transform
         } else if world.is_some() {
             world_transform
+        } else if start.is_some() {
+            layout.as_ref().filter(|_| start_open).map_or(modal_transform, |l| l.start)
         } else {
             dialog_transform
         });

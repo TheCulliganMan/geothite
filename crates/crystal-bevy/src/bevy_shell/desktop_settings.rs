@@ -215,7 +215,10 @@ fn select_field_view(
             || (prefs.state.expanded_overworld
                 && rendered.map_name.is_some()
                 && runtime.pending_name_input.is_none()
-                && !fullscreen_modal_active(&runtime, &rendered)));
+                // PC and shop overlays must not switch the camera to Classic
+                // while their room is still visible.
+                && (!fullscreen_modal_active(&runtime, &rendered)
+                    || fullscreen_field_panel_active(&runtime))));
 }
 
 #[cfg(feature = "standalone")]

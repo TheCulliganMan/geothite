@@ -1062,13 +1062,13 @@ fn assert_fullscreen_nickname_dialogue_layout(mut world: World) {
         let world = app.world_mut();
         let (root, offset) = world.query_filtered::<(Entity, &Transform), With<FullscreenDialogRoot>>()
             .single(world).unwrap();
-        let offset = offset.translation;
+        let offset = *offset;
         let mut surfaces = world.query_filtered::<(&Transform, &GlobalTransform, Option<&ChildOf>),
             Or<(With<SceneDialogMarker>, With<BattleCommandMarker>)>>();
         for (local, global, parent) in surfaces.iter(world) {
             assert_eq!(parent.map(ChildOf::parent), Some(root), "every nickname surface must follow the dialogue root");
-            assert!((global.translation() - local.translation - offset).length() < 0.001,
-                "frame and glyphs must receive exactly the same viewport translation");
+            assert!((global.translation() - offset.transform_point(local.translation)).length() < 0.001,
+                "frame and glyphs must receive exactly the same viewport transform");
         }
     }
 }
