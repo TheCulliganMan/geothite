@@ -1393,6 +1393,138 @@
           "sha256": "714782adc762ff7257565ee5e9956e6d05011ec29577eeee571e139dd8bcd0e9"
         }
       ]
+    },
+    {
+      "species": "bunjant",
+      "id": "mn-098",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "d806a453ac32d490ac255ff4c34d9f356c9e738066320379fa4b751a42817375",
+      "source_png_sha256": "5b878dbf94b798b42b009c7d1c196f183ebdb3c8a0a98fa5bf02ef6886da3d00",
+      "source_crc32": "c744a7d8",
+      "finished_crc32": "2f65cb70",
+      "changed_pixels": 902,
+      "normal_rgb555": [
+        32767,
+        12049,
+        4394,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        25131,
+        9540,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-098-front.png",
+          "sha256": "8cb488e197070caaa499fcdb10461d46fbf3ebb010294fec89e66c07b5ba0289"
+        },
+        {
+          "name": "mn-098-front-shiny.png",
+          "sha256": "b5866eaa5acef5202c16031f941415ccb028ec507feeaea7417055c63d758195"
+        }
+      ]
+    },
+    {
+      "species": "mosquitan",
+      "id": "mn-153",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "3014d89b638ff70235415271d8472b8b18f7f5404f44b2483789a6a271bc3227",
+      "source_png_sha256": "803fdbe13922fc0497fdb46eaf8b8e3a6053e951b40c26416aad058f7e45353c",
+      "source_crc32": "00628463",
+      "finished_crc32": "5b68ec91",
+      "changed_pixels": 16,
+      "normal_rgb555": [
+        32767,
+        9081,
+        10381,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        28456,
+        4522,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-153-front.png",
+          "sha256": "c3664226d02e6c0c267dae12d182845635ac9c97d9b52a1cadce78a87c72008d"
+        },
+        {
+          "name": "mn-153-front-shiny.png",
+          "sha256": "9cbc789f8d0745b35d2cd88d4d23d5d3488542e5fb77294ed4488c032dce3698"
+        }
+      ]
+    },
+    {
+      "species": "verdigrim",
+      "id": "mn-319",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "1b6e7b237503e48c847779a3f744c39b20bd9f1b1ec76907ea6fe02d7e742efb",
+      "source_png_sha256": "96307ae6d54e920548f901621e2361f815d4dd5bec7d0a937b2b81c947d39116",
+      "source_crc32": "12dfe50b",
+      "finished_crc32": "2d9064b4",
+      "changed_pixels": 26,
+      "normal_rgb555": [
+        32767,
+        7641,
+        9637,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        21368,
+        19692,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-319-front.png",
+          "sha256": "fd9980796e51f2d0adc201666070dacb00ea4a1c38c55c3ed9c0ef6feb58c175"
+        },
+        {
+          "name": "mn-319-front-shiny.png",
+          "sha256": "b7f9cda0c8cdc20da55d2977aa2ef77357b246eaf41049943e0cdc36ff6f55f7"
+        }
+      ]
+    },
+    {
+      "species": "babehemoth",
+      "id": "mn-095",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "cb82429a95a8437bf0e6812a0ec6b244d7acf810c29541fe271c451e02e569b8",
+      "source_png_sha256": "402d42e88ccfec404a1cde7602d7b3c05f8391c1094c90a405354efa7c1964ce",
+      "source_crc32": "d2cf4b3f",
+      "finished_crc32": "0fa8555f",
+      "changed_pixels": 80,
+      "normal_rgb555": [
+        32767,
+        32394,
+        19684,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        20831,
+        7315,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-095-front.png",
+          "sha256": "c4a4558300506c7bca547e6d56d619e0ae062b8f6c82cb556e3774583938d099"
+        },
+        {
+          "name": "mn-095-front-shiny.png",
+          "sha256": "2a965ffd9cb586685294a6228f857286f4bf864bd2fca0b1fec22051921b3a18"
+        }
+      ]
     }
   ]
 }

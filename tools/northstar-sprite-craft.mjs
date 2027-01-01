@@ -6,7 +6,12 @@ import { readFileSync } from 'node:fs';
 
 const root = new URL('../planning/minnesota/pokemon/native-craft-20261227/', import.meta.url);
 const sha = data => createHash('sha256').update(data).digest('hex');
+// These species keep their original rear portraits from the guide export.
+const frontOnly = {
+  bunjant: 'mn-098', verdigrim: 'mn-319', babehemoth: 'mn-095', mosquitan: 'mn-153',
+};
 const species = {
+  ...frontOnly,
   mitwist: 'mn-163', mispair: 'mn-164', shawlter: 'mn-165',
   hushbat: 'mn-334', deepulse: 'mn-335', noctector: 'mn-336',
   pikeling: 'mn-263', pikeman: 'mn-264', musketunge: 'mn-265',
@@ -21,6 +26,13 @@ export function loadSpriteCraft() {
   assert.equal(manifest.schema_version, 1);
   const assets = new Map();
   const normal = new Map();
+  const expected = new Set();
+  for (const [name, id] of Object.entries(species)) {
+    for (const side of Object.hasOwn(frontOnly, name) ? ['front'] : ['front', 'back']) {
+      expected.add(id + '-' + side + '.png');
+      expected.add(id + '-' + side + '-shiny.png');
+    }
+  }
   for (const view of manifest.views) {
     assert.equal(view.id, species[view.species]);
     const id = view.id.toUpperCase().replace('-', '_');
@@ -28,7 +40,7 @@ export function loadSpriteCraft() {
     normal.set(id, view.normal_rgb555);
     for (const entry of view.files) {
       assert(entry.name === view.id + '-' + view.view + '.png' || entry.name === view.id + '-' + view.view + '-shiny.png');
-      assert(!assets.has(entry.name));
+      assert(expected.delete(entry.name), 'Unexpected or duplicate sprite ' + entry.name);
       const bytes = readFileSync(new URL('sprites/' + entry.name, root));
       assert.equal(sha(bytes), entry.sha256, entry.name + ' authored sprite hash');
       assert.equal(bytes.readUInt32BE(16), view.size);
@@ -36,7 +48,7 @@ export function loadSpriteCraft() {
       assets.set(entry.name, bytes);
     }
   }
-  assert.equal(assets.size, Object.keys(species).length * 4);
+  assert.equal(expected.size, 0, 'Missing sprites ' + [...expected].join(', '));
   const fingerprint = sha(Buffer.concat([...assets.values()])).slice(0, 20);
   return { assets, normal, prefix: 'releases/northstar-art-' + fingerprint + '/sprites/' };
 }
