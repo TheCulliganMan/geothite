@@ -7352,7 +7352,14 @@ fn render_playfield(
                     && source_art.is_some_and(|art| {
                         art.rooms.classic_drawing(source, source_x, source_y).is_some()
                     });
-                let priority_spec = if room_overhang.is_some() {
+                // An entire fitted room replaces the donor's upper sprites
+                // too, including hanging books and the old cabinet fronts.
+                let priority_spec = if (priority || room_overhang.is_some())
+                    && source.art_key.time_of_day.as_str() != "dark"
+                    && place_pixels::homes::layout(source).is_some()
+                {
+                    None
+                } else if room_overhang.is_some() {
                     room_overhang
                 } else if priority && !cleared && !short_grass && !cave_shelf && !counter_floor {
                     let Some(handle) = source_art.and_then(|art| {
@@ -7576,6 +7583,16 @@ fn render_playfield(
                             &buried, [start_x, start_y], effective_time_of_day, data, &mut transition_tiles,
                         );
                     }
+                }
+                if let Some((art, _)) = source_art_by_map.get(map.map_name.as_str())
+                    && let Some(source) = render_sources.iter().find(|s| s.map.map_name == map.map_name)
+                {
+                    place_pixels::homes::finish_home(
+                        source, &art.rooms, [start_x, start_y], data, &mut transition_tiles,
+                    );
+                    place_pixels::stairs::paint(
+                        source, [start_x, start_y], data, &mut transition_tiles,
+                    );
                 }
                 // Water reflections and road markings lie below the girders.
                 if let Some(track) = &railway {

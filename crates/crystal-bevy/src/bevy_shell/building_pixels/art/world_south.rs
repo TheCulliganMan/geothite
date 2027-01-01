@@ -1,4 +1,4 @@
-//! Southern civic elevations: four purpose-built silhouettes in the exact
+//! Southern civic elevations: three purpose-built silhouettes in the exact
 //! collision-authenticated 96x64 plots. Every sill/threshold meets its native door.
 use super::{
     BEAM, BRASS, BRICK, CLAY, COPPER, EAVE, GOLD, ICE, IVORY, LIGHT, LINE, LIT, PINE, PORCH, SLATE,
@@ -6,20 +6,17 @@ use super::{
 };
 impl Sprite {
     pub(super) fn south_district(&mut self) -> bool {
-        let mobility = self.is_site("MN_ROCHESTER_MOBILITY_LAB");
         let seed = self.is_site("MN_MANKATO_SEED_HOUSE");
         let granite = self.is_site("MN_ST_CLOUD_GRANITE_WORKS");
         let archive = self.is_site("MN_ST_PAUL_RIVER_ARCHIVE");
-        if !(mobility || seed || granite || archive) {
+        if !(seed || granite || archive) {
             return false;
         }
         let (w, h, c) = (self.w, self.h, self.door);
         if (w, h) != (96, 64) {
             return false;
         }
-        let (roof, wall) = if mobility {
-            (COPPER, IVORY)
-        } else if seed {
+        let (roof, wall) = if seed {
             (PINE, CEDAR_FACADE)
         } else if granite {
             (SLATE, STONE)
@@ -106,26 +103,9 @@ impl Sprite {
                 self.rect(40, 3, 16, 2, SNOW);
                 self.rect(2, 21, w - 4, 1, ICE);
             }
-        } else {
-            // Low modern medical lab, recessed rooftop monitor housings.
-            self.rect(1, 5, w - 2, 19, LINE);
-            self.rect(3, 6, w - 6, 13, roof[3]);
-            self.rect(7, 8, w - 14, 10, roof[1]);
-            for x in [9, 35, 61] {
-                self.rect(x, 9, 19, 7, LINE);
-                self.rect(x + 1, 10, 17, 5, roof[2]);
-                for i in (x + 3..x + 17).step_by(4) {
-                    self.rect(i, 11, 2, 3, ICE);
-                }
-            }
-            self.courses(1, 19, w - 2, &[roof[0], ICE, roof[3], roof[1], LINE]);
-            if self.snow {
-                self.rect(4, 6, w - 8, 2, SNOW);
-                self.rect(6, 18, w - 12, 1, ICE);
-            }
         }
         self.depth = TRIM;
-        let (glass, reflect) = if mobility || seed {
+        let (glass, reflect) = if seed {
             (COPPER[1], COPPER[4])
         } else {
             (SLATE[0], SLATE[4])
@@ -178,9 +158,7 @@ impl Sprite {
         // Distinct emblem, never a real-world corporate or organization name.
         self.rect(c - 13, 24, 27, 10, LINE);
         self.rect(c - 12, 25, 25, 8, roof[1]);
-        let motif = if mobility {
-            ["..##..", "..##..", "######", "######", "..##..", "..##.."]
-        } else if seed {
+        let motif = if seed {
             ["...##.", ".###..", "..##.#", "...###", "...#..", "...#.."]
         } else if granite {
             ["..##..", ".####.", "######", "######", ".####.", "..##.."]

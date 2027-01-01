@@ -18,6 +18,7 @@ mod fair_gate;
 mod fronts;
 mod gardens;
 mod homes;
+mod hospital;
 mod industrial_sites;
 mod landmarks;
 mod league;
@@ -143,7 +144,7 @@ fn render(
         Paddock | Tent => (CLAY, IVORY),
         PressureRidge | Crossing => (LAKE, STONE),
         Granite | Portage | FallenCedar | ParkGate | ShoreGate | HeadwatersPost => (PINE, CEDAR),
-        Clinic => (BERRY, IVORY),
+        Clinic | Hospital => (BERRY, IVORY),
         Market => (LAKE, IVORY),
         Arena => ([PLUM, LAKE, PINE, BERRY][seed % 4], STONE),
         Station => (COPPER, [BRICK, IVORY][seed % 2]),
@@ -241,6 +242,8 @@ fn render(
             | HeadwatersPost
     ) {
         sprite.scenery(plot, street, morning);
+    } else if plot.kind == Hospital {
+        sprite.hospital();
     } else if sprite.south_district() {
         // Purpose-built southern civic elevations.
     } else if sprite.is_site("MN_MINNEAPOLIS_PULSE_LAB") || sprite.is_site("MN_MINNEAPOLIS_DEVICE_WORKS") {
@@ -320,7 +323,7 @@ fn render(
         && !cabin
         && !sawtooth
         && plot.height * 8 == h
-        && !matches!(plot.kind, Beacon | OreCarrier | Manor | Tent)
+        && !matches!(plot.kind, Beacon | OreCarrier | Manor | Tent | Hospital)
         && (plot.door >= 0 || matches!(plot.kind, Pavilion | House | Lodge | Hall))
     {
         sprite.wall_plantings(plot);

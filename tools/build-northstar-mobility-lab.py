@@ -1,4 +1,4 @@
-"""Build original Northstar Rochester Mobility Lab asset in Blender 4.5+.
+"""Build original Northstar Rochester Pokémon Hospital asset in Blender 4.5+.
 Run: blender -b -P tools/build-northstar-mobility-lab.py -- output.glb preview.png editable.blend
 Model units are original 8px source cells, not gameplay tiles. No external assets.
 """
@@ -11,7 +11,7 @@ output, preview, blend=map(Path,args)
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
 for data in list(bpy.data.materials): bpy.data.materials.remove(data)
 scene=bpy.context.scene
-model=bpy.data.collections.new('MOBILITY LAB | native 12x8 footprint')
+model=bpy.data.collections.new('ROCHESTER HOSPITAL | native 12x8 footprint')
 scene.collection.children.link(model)
 stage=bpy.data.collections.new('STUDIO | preview only'); scene.collection.children.link(stage)
 
@@ -72,137 +72,150 @@ def text(name,label,x,y,z,size,mat):
     bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.convert(target='MESH');o.select_set(False)
     return o
 
-# Original warp at x=7, south/front edge, blocked lot [0,12] x [0,8].
-# Foundation slab and deep body. Individual facade window voids are real.
-box('Continuous foundation podium',.02,11.98,.02,7.98,0,.16,'plinth basalt',.055)
-box('Raised cut stone plinth',.15,11.85,.22,7.85,.16,.39,'limestone buff')
-box('Core structure behind recessed facade',.24,11.76,1.35,7.75,.39,3.88,'limestone shadow')
-# Dark cavity wall glass has actual deep reveal instead of a pasted sprite.
-box('Front reveal backing',.23,11.77,1.19,1.38,.39,3.85,'rubber gasket')
-# Panelled limestone siding, staggered cut joints and restrained palette.
-for i,(a,b) in enumerate([(.25,.82),(1.98,2.13),(3.37,3.52),(4.76,4.94),(5.78,6.11),
-                          (7.9,8.23),(9.47,9.62),(10.8,11.75)]):
-    # lower/light and upper panel rows precisely aligned to opening heads.
-    for j in range(6):
-        z=.43+j*.555
-        box('Solid limestone facade pier',a+.018,b-.018,.73,1.20,z,z+.525,
-            'limestone ivory' if (i+j)%5 else 'limestone buff',.018)
-# continuous front strip above glazed bays
-for j in range(9):
-    a=.26+j*1.275
-    box('Clerestory stone outer panel',a, min(a+1.25,11.74),.75,1.16,2.98,3.81,
-        'limestone ivory' if j%3 else 'limestone buff',.014)
-# Glass has actual layered sill, gasket and aluminum/steel fins. Glaze subdivided.
-def window(a,b,lo,hi,y,idx,side=False):
-    box('Anodized window reveal',a,b,y,y+.17,lo,hi,'anodized navy',.016)
-    box('Rubber edge seal',a+.055,b-.055,y-.035,y+.033,lo+.055,hi-.055,'rubber gasket',.008)
-    mid=(a+b)*.5;trans=lo+(hi-lo)*.70
-    for k,(l,r) in enumerate([(a+.075,mid-.037),(mid+.037,b-.075)]):
-        box('Insulated blue glass lower sash',l,r,y-.052,y-.017,lo+.075,trans-.038,
-            'glass blue' if (idx+k)%3 else 'glass dark',.007)
-        box('Insulated reflective upper clerestory',l,r,y-.054,y-.018,trans+.038,hi-.075,
-            'glass bright',.007)
-        box('Thin satin mullion',mid-.033,mid+.033,y-.083,y+.01,lo+.059,hi-.059,'brushed stainless',.008)
-    box('Glazing transom',a+.05,b-.05,y-.09,y+.01,trans-.031,trans+.031,'brushed stainless',.008)
-    box('Deep beveled window sill',a-.06,b+.06,y-.17,y+.10,lo-.09,lo-.015,'limestone buff',.025)
-    # reflection line across each pane; narrow, darker than white so not plastic
-    for k,l in enumerate([a+.15,mid+.12]):
-        box('Subtle reflective interior strip',l,l+.05,y-.057,y-.053,lo+.15,trans-.10,
-            'glass bright',0)
-for i,(a,b) in enumerate([(.84,1.96),(2.15,3.35),(3.54,4.74),(4.96,5.76),
-                          (8.25,9.45),(9.64,10.78)]):
-    window(a,b,.67,2.85,.74,i)
-# Actual paired doors; both leaves plus satin tapered handles and outer frame.
-box('Real entrance recess',6.03,7.97,.59,1.25,.39,2.98,'anodized navy',.035)
-for x in [6.09,7.91]:
-    box('Entrance structural jamb',x-.065,x+.065,.48,1.28,.16,2.98,'brushed stainless',.025)
-for a,b in [(6.16,6.96),(7.04,7.84)]:
-    box('Door leaf metal surround',a,b,.50,.66,.18,2.5,'anodized navy',.012)
-    box('Recessed door glass',a+.07,b-.07,.465,.505,.50,2.28,'glass blue',.008)
-    box('Metal kick plate',a+.05,b-.05,.445,.50,.25,.48,'brushed stainless',.01)
-    box('Upper sash',a+.05,b-.05,.44,.51,2.30,2.43,'brushed stainless',.008)
-    x=b-.14 if a<7 else a+.14
-    for z in [1.00,1.61]:
-        beam('Handle boss',(x,.45,z),(x,.35,z),.042,'brushed stainless')
-    beam('Pull handle',(x,.35,1.00),(x,.35,1.61),.042,'brushed stainless')
-box('Center mullion',6.969,7.031,.43,.68,.20,2.50,'brushed stainless',.008)
-box('Flush entrance threshold',6.08,7.92,.03,.57,.16,.20,'brushed stainless',.018)
-box('Upper entrance transom',6.16,7.84,.53,.68,2.56,2.85,'glass bright',.013)
-box('Transom cap',6.05,7.95,.48,.74,2.85,2.96,'anodized navy',.014)
-# Projecting canopy has shaped chamfered fascia, folded steel roof + rods.
-box('Cantilever canopy pale lower soffit',5.68,8.32,.07,1.43,2.97,3.11,'limestone ivory',.055)
-box('Canopy copper fascia',5.61,8.39,.045,1.48,3.11,3.26,'copper enamel',.045)
-for x in [5.85,8.15]:
-    beam('Angled canopy tension stay',(x,.17,3.24),(x,1.22,3.72),.026,'brushed stainless')
-for x in [6.22,7.0,7.78]:
-    cylinder('Recessed circular soffit lamp',.083,.020,(x,.44,2.96),'light warm',20,None,0)
-# A crisp institutional dark fascia and physical typography / bronze motif.
-box('Medical lab identity backing',.58,5.52,.56,.80,3.19,3.76,'anodized navy',.035)
-box('Fascia brushed accent',.60,5.50,.51,.57,3.18,3.24,'brushed stainless',.009)
-text('Native mobility laboratory lettering','MOBILITY LAB',3.05,.493,3.48,.47,'letter enamel')
-for a,b in [((5.99,.66,3.50),(6.23,.66,3.50)),((6.23,.66,3.50),(6.42,.66,3.76)),
-            ((6.42,.66,3.76),(6.57,.66,3.32)),((6.57,.66,3.32),(6.79,.66,3.50))]:
-    beam('Dimensional pulse mark',a,b,.035,'brass accent')
-# side windows and rear face are actual glazing/brick layers, not a flat shell.
-for side in [False,True]:
-    x=11.78 if side else .22
-    direction=1 if side else -1
-    for j in range(3):
-        a=1.8+j*1.86;b=a+1.31
-        box('Side recessed sash',min(x,x+direction*.11),max(x,x+direction*.11),a,b,.83,2.87,'anodized navy',.014)
-        box('Side reflective window',min(x+direction*.15,x+direction*.085),max(x+direction*.15,x+direction*.085),
-            a+.08,b-.08,.92,2.79,'glass blue' if j%2 else 'glass bright',.01)
-        for u in [a+.16,(a+b)*.5,b-.16]:
-            box('Side window mullion',min(x+direction*.17,x+direction*.09),max(x+direction*.17,x+direction*.09),
-                u-.035,u+.035,.9,2.8,'brushed stainless',.008)
-        box('Side sill',min(x+direction*.20,x),max(x+direction*.20,x),a-.03,b+.03,.74,.84,'limestone buff')
-    for y in [1.45,3.24,5.10,7.08]:
-        box('Corner stone vertical seams',min(x+direction*.025,x),max(x+direction*.025,x),y,y+.038,.41,3.83,'mortar',.004)
-for i in range(7):
-    x=.42+i*1.62
-    box('Rear limestone panels',x,x+1.58,7.73,7.82,.42,3.82,'limestone ivory',.018)
-# Continuous two-tiered cornice and roof skin.
-box('Glazed building crown copper belt',.12,11.88,.59,7.91,3.86,4.05,'copper enamel',.035)
-box('Main roof coping',.07,11.93,.52,7.95,4.03,4.19,'anodized navy',.04)
-box('Raised anthracite roof membrane',.30,11.70,.76,7.72,4.17,4.245,'roof mineral',.024)
-for i in range(12):
-    x=.45+i*1.0
-    if x<11.65:box('Folded standing seam',x,x+.038,.83,7.68,4.245,4.278,'perforated louver',.008)
-# Distinct second-level north-light atrium. Exterior opening real layered depths.
-box('Upper atrium core',4.52,9.48,2.1,5.90,4.24,6.13,'anodized navy',.045)
-box('Atrium front recessed backing',4.63,9.37,1.96,2.18,4.43,5.97,'rubber gasket',.016)
-for j in range(4):
-    a=4.68+j*1.16
-    window(a,a+1.08,4.51,5.86,1.93,j+2)
-box('Atrium cap, brushed copper',4.43,9.57,1.86,6.02,6.08,6.25,'copper enamel',.05)
-# Slight roll on skylight roof and actual fascia return.
-box('Skylight dark glass roof',4.65,9.35,2.12,5.77,6.22,6.33,'glass dark',.045)
-for j in range(5):
-    x=4.65+j*.94
-    box('Skylight narrow metal strut',x-.045,x+.045,2.09,5.81,6.30,6.38,'brushed stainless',.01)
-for x in [4.49,9.51]:
-    box('Atrium end pilaster',x-.06,x+.06,1.86,6.02,4.25,6.12,'limestone buff',.018)
-# Two realistic HVAC rooftop units with circular guard grilles and louvers.
-for x in [1.01,9.93]:
-    w=1.62
-    box('Equipment skid',x,x+w,4.05,6.62,4.24,4.34,'plinth basalt')
-    box('HVAC cabinet',x+.06,x+w-.06,4.12,6.55,4.33,5.03,'perforated louver',.035)
-    box('Cabinet access panel',x+.13,x+w-.13,4.07,4.16,4.42,4.92,'brushed stainless',.018)
-    for j in range(7):
-        z=4.40+j*.075
-        box('Deep ventilation louver',x+.14,x+w-.14,4.025,4.085,z,z+.035,'rubber gasket',.01)
-    for y in [4.72,5.95]:
-        cylinder('Deep fan shroud',.4,.05,(x+w/2,y,5.05),'rubber gasket')
-        cylinder('Fan hub',.092,.07,(x+w/2,y,5.092),'brushed stainless')
-        for k in range(8):
-            a=k*math.tau/8
-            beam('Fan guard radial', (x+w/2+math.cos(a)*.08,y+math.sin(a)*.08,5.094),
-                 (x+w/2+math.cos(a)*.37,y+math.sin(a)*.37,5.094),.015,'brushed stainless',8)
-    box('Equipment panel rolled corner',x+.06,x+.10,4.12,6.55,4.36,5.0,'anodized navy',.009)
-# Vent hood, flashings, roof drains all inside lot.
-for x in [2.86,10.82]:
-    cylinder('Roof vent shaft',.09,.54,(x,7.0,4.49),'brushed stainless')
-    cylinder('Rain hood',.17,.06,(x,7.0,4.79),'anodized navy')
+# Warm limestone, glazed links and deep red standing seams match the street sprite.
+for key,rgb in {
+    'roof berry':(.68,.035,.066), 'roof highlight':(.96,.115,.094),
+    'wine':(.23,.015,.036), 'cream enamel':(1.,.82,.56),
+    'young leaves':(.21,.54,.055),'ivy':(.032,.28,.12),
+    'porcelain':(.96,.93,.79),'coral':(1.,.22,.13)
+}.items():
+    M[key]=material(key,rgb,rough=.39)
+
+STONE='limestone ivory'
+TEAL='copper enamel'
+NAVY='anodized navy'
+GOLD='brass accent'
+IVORY='cream enamel'
+RED='roof berry'
+M['limestone ivory'].diffuse_color=(.95,.78,.57,1)
+M['limestone ivory'].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.95,.78,.57,1)
+
+def window(x,y,z,w,h,side=0):
+    """Two recessed sashes with a high transom and a projecting sill."""
+    def part(label,left,right,front,back,low,high,mat,edge=.012):
+        if side:
+            a,b=sorted([x-side*front,x-side*back])
+            box(label,a,b,y+left,y+right,z+low,z+high,mat,edge)
+        else:
+            box(label,x+left,x+right,y+front,y+back,z+low,z+high,mat,edge)
+    r=w/2
+    part('Deep reveal',-r,r,-.095,.03,0,h,NAVY,.028)
+    part('Low blue sash',-r+.07,r-.07,-.116,-.08,.08,h*.70,'glass blue')
+    part('Sky sash',-r+.07,r-.07,-.12,-.08,h*.70,h-.07,'glass bright')
+    part('Mullion',-.026,.026,-.154,-.10,.05,h-.05,IVORY)
+    part('Transom',-r+.05,r-.05,-.16,-.105,.69*h,.69*h+.055,IVORY)
+    part('Sill',-r-.07,r+.07,-.22,.06,-.09,.035,STONE,.025)
+    part('Sun hood',-r-.08,r+.08,-.21,.04,h-.01,h+.105,IVORY,.02)
+
+def roof(a,b,y,back,z,rise):
+    """Hipped metal roof with real folded ribs and a gilded fascia."""
+    a-=.17; b+=.17; y-=.22; back+=.12
+    box('Cornice shadow',a,b,y,back,z-.27,z-.16,'wine')
+    box('Gold drip course',a,b,y-.02,back,z-.16,z-.09,GOLD)
+    box('Enamel eaves',a,b,y,back,z-.09,z+.075,RED,.04)
+    d=min(.72,(b-a)/4)
+    verts=[(a,y,z),(b,y,z),(b,back,z),(a,back,z),
+           (a+d,y+d,z+rise),(b-d,y+d,z+rise),(b-d,back-d,z+rise),(a+d,back-d,z+rise)]
+    surface('Standing seam hips',verts,[(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(4,5,6,7)],RED)
+    for i in range(4):
+        beam('Hip cap',verts[i],verts[i+4],.056,'roof highlight',8)
+    n=round((b-a)/.51)
+    for i in range(1,n):
+        x=a+(b-a)*i/n
+        u=a+d+(b-a-2*d)*i/n
+        beam('Folded roof seam',(x,y,z+.028),(u,y+d,z+rise+.023),.024,'roof highlight',7)
+        beam('Roof batten',(u,y+d,z+rise+.015),(u,back-d,z+rise+.015),.018,'wine',6)
+    box('Ridge cap',a+d-.04,b-d+.04,y+d-.035,y+d+.07,z+rise-.04,z+rise+.08,'roof highlight')
+
+def wing(a,b,y,z,cols,levels,side=0):
+    back=7.78
+    box('Ward core',a,b,y,back,.18,z,STONE,.06)
+    box('Bluestone plinth',a-.055,b+.055,y-.14,back+.03,.02,.42,'plinth basalt',.04)
+    for x in [a+.16,b-.16]:
+        box('Corner pilaster',x-.185,x+.185,y-.2,y+.05,.3,z,IVORY,.04)
+        box('Corner beading',x-.044,x+.044,y-.222,y-.188,.5,z-.33,GOLD)
+    for j in range(levels):
+        low=.44+(z-.54)*j/levels
+        h=(z-.54)/levels
+        box('Belt course',a-.07,b+.07,y-.18,back+.04,low,low+.16,IVORY)
+        box('Carmine string course',a-.075,b+.075,y-.19,back+.045,low+.16,low+.25,'wine')
+        pitch=(b-a-.69)/cols
+        for col in range(cols):
+            x=a+.345+pitch*(col+.5)
+            if a<7<b and abs(x-7)<1.7:
+                continue
+            window(x,y,low+.49,pitch-.19,h-.96)
+        if side:
+            for i in range(4):
+                window(b if side==1 else a,y+(.5+i)*(back-y)/4,low+.49,1.04,h-.96,side)
+    roof(a,b,y,back,z,.92)
+
+def badge(x,y,z,r):
+    for i,(scale,mat) in enumerate([(1.,NAVY),(.95,GOLD),(.865,'wine'),(.815,RED)]):
+        cylinder('Round enamel bezel',r*scale,.085,(x,y-.061*i,z),mat,48,(math.pi/2,0,0),.018)
+    for w,h in [(.37,1.23),(1.23,.37)]:
+        box('Raised white medical cross',x-r*w/2,x+r*w/2,y-.36,y-.21,z-r*h/2,z+r*h/2,'light cool',.034)
+        y-=.003
+
+def planter(x,y,z,w):
+    box('Glazed flower box',x-w/2,x+w/2,y-.19,y+.19,z,z+.36,TEAL,.06)
+    box('Planter rim',x-w/2-.025,x+w/2+.025,y-.21,y+.21,z+.32,z+.4,IVORY)
+    for i in range(7):
+        a=x+w*(i-3)/8
+        h=z+.48+.09*math.sin(2*i)
+        for j in [-1,1]:
+            beam('Laurel leaf',(a,y,z+.36),(a+j*.14,y-.11,h+.07),.106,'ivy' if j<0 else 'young leaves',7)
+        cylinder('Flower',.094,.095,(a,y-.15,h+.11),'coral' if i%2 else 'light warm',8,(math.pi/2,0,0),.02)
+
+# Both wings stay inside the authored footprint. The recessed glazing is visible
+# on the left of the admissions pavilion, behind the projecting west ward.
+wing(.26,4.06,1.48,6.37,3,2,-1)
+wing(4.97,11.72,1.37,8.57,5,3,1)
+box('Skywalk frame',3.81,5.26,2.27,6.94,.18,5.98,NAVY)
+for i in range(2):
+    window(4.505,2.27,.61+i*2.71,1.04,2.33)
+box('Skywalk cap',3.83,5.22,2.02,7.02,5.96,6.09,TEAL)
+box('Tower',5.26,8.74,.76,6.46,.10,10.34,STONE,.07)
+for x in [5.47,8.53]:
+    box('Carved stone jamb',x-.19,x+.19,.58,.97,.17,10.22,IVORY,.045)
+    box('Fluted jamb inset',x-.056,x+.056,.53,.64,.21,10.18,GOLD)
+    for z in [.2,3.83,7.24,9.94]:
+        box('Tower capital',x-.245,x+.245,.44,1.13,z,z+.21,'limestone buff',.04)
+roof(5.26,8.74,.76,6.46,10.34,1.15)
+for x in [6.14,7.,7.86]:
+    window(x,.76,4.16,.78,2.55)
+badge(7.,.59,8.34,1.52)
+# Original door axis, paired glazed leaves, gold pulls and a low stone step.
+box('Threshold',5.77,8.23,.015,1.02,.01,.15,'limestone buff',.05)
+box('Entry vestibule',5.91,8.09,.44,.84,.14,3.09,NAVY,.04)
+for x in [6.5,7.5]:
+    box('Crimson door rail',x-.481,x+.481,.32,.48,.14,2.92,'wine',.028)
+    box('Door light',x-.41,x+.41,.289,.335,.45,2.79,'glass bright')
+    box('Safety stripe',x-.42,x+.42,.27,.32,1.42,1.56,IVORY)
+    box('Door kick',x-.42,x+.42,.25,.34,.22,.42,GOLD)
+    u=x+(.33 if x<7 else -.33)
+    beam('Brass pull',(u,.19,.95),(u,.19,1.55),.044,GOLD)
+    for z in [.95,1.55]:
+        beam('Pull mount',(u,.19,z),(u,.33,z),.04,GOLD)
+for x in [5.47,8.53]:
+    box('Sconce plate',x-.151,x+.151,.29,.6,1.7,2.63,NAVY)
+    cylinder('Frosted lamp',.139,.61,(x,.22,2.16),'light warm',12,None,.02)
+    for z in [1.83,2.49]:
+        cylinder('Lantern hood',.169,.08,(x,.22,z),GOLD)
+box('Rounded porte cochere',4.99,9.01,.055,1.47,2.96,3.75,RED,.15)
+box('Gilt fascia',4.98,9.02,.045,1.51,3.01,3.105,GOLD,.038)
+box('Enamel nameboard',5.25,8.75,.022,.18,3.18,3.73,NAVY,.05)
+text('Hospital lettering','HOSPITAL',7.,.015,3.46,.566,'light warm')
+for x in [1.05,2.16,3.24]:
+    planter(x,1.115,.32,1.)
+for x in [9.54,10.99]:
+    planter(x,.98,.28,1.28)
+for x in [1.25,2.65]:
+    box('Skylight base',x-.43,x+.43,3.9,5.6,7.25,7.41,NAVY)
+    box('Skylight clearstory',x-.38,x+.38,3.96,5.54,7.41,7.51,'glass bright')
+    for y in [4.1,4.7,5.3]:
+        box('Skylight rib',x-.43,x+.43,y,y+.05,7.45,7.56,GOLD)
+
 # Freeze an editable Blender scene and export only actual model geometry.
 bpy.ops.object.select_all(action='DESELECT')
 for o in model.objects:o.select_set(True)
@@ -214,17 +227,18 @@ mat=material('Studio warm paper',(.34,.39,.42),0,.9)
 bpy.ops.mesh.primitive_plane_add(size=100,location=(6,4,-.02))
 o=bpy.context.object;move(o,stage);o.data.materials.append(mat)
 def point_at(o,p):o.rotation_euler=(Vector(p)-o.location).to_track_quat('-Z','Y').to_euler()
-bpy.ops.object.camera_add(location=(23,-27,16))
-camera=bpy.context.object;move(camera,stage);point_at(camera,(6,3.35,2.7))
-camera.data.type='ORTHO';camera.data.ortho_scale=18.25;scene.camera=camera
+bpy.ops.object.camera_add(location=(20,-30,17))
+camera=bpy.context.object;move(camera,stage);point_at(camera,(6,3.35,5.34))
+camera.data.type='ORTHO';camera.data.ortho_scale=20.1;scene.camera=camera
 for pos,power,size,col in [((3,-10,15),2100,9,(1,.82,.63)),((16,7,13),1600,9,(.70,.83,1)),((-7,3,10),1100,10,(.88,.96,1))]:
     bpy.ops.object.light_add(type='AREA',location=pos);l=bpy.context.object;move(l,stage);l.data.energy=power
     l.data.shape='DISK';l.data.size=size;l.data.color=col;point_at(l,(6,4,2))
 scene.world.color=(.26,.30,.37)
 scene.render.engine='BLENDER_EEVEE_NEXT'
-scene.render.resolution_x=1152;scene.render.resolution_y=900;scene.render.resolution_percentage=100
+scene.render.resolution_x=1200;scene.render.resolution_y=1080;scene.render.resolution_percentage=100
 scene.view_settings.view_transform='AgX'
 scene.render.image_settings.file_format='PNG';scene.render.filepath=str(preview)
+bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(blend),compress=True)
 bpy.ops.render.render(write_still=True)
-print("AUTHORED_MOBILITY",output,preview,blend,len(model.objects))
+print("ROCHESTER_HOSPITAL",output,preview,blend,len(model.objects))

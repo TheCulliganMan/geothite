@@ -2,7 +2,10 @@
 //! to its arrival pad, the shelving above it or a locked hatch.
 
 use super::super::tileset_collision_tokens;
-use super::{BattleTransitionTile, COLUMNS, ROWS, ResolvedRenderSource, cave_pixels, pigment};
+use super::{
+    BattleTransitionTile, CLASSIC_SCROLL_HALO_TILES, COLUMNS, ROWS, ResolvedRenderSource,
+    cave_pixels, pigment,
+};
 
 type Color = [u8; 3];
 type Finish = [Color; 4];
@@ -47,6 +50,12 @@ const UP: Flight = [
     b"0112222222222220",
 ];
 
+// A closed flight can share the house artwork without adding a warp.
+pub(super) fn closed_steps(clinic: bool) -> [[Color; 16]; 16] {
+    let finish = if clinic { TILE } else { OAK };
+    UP.map(|row| row.map(|ink| finish[usize::from(ink - b'0')]))
+}
+
 // Seen from upstairs, only the nearest steps catch the room light.
 // Leave the back of the opening dark with a short patch of half-tone.
 const DOWN: Flight = [
@@ -89,18 +98,61 @@ const CLINIC: Flight = [
     b"0000000000000000",
 ];
 
-fn floor_number(map: &str) -> u8 {
-    map.strip_suffix('F')
-        .and_then(|stem| stem.as_bytes().last().copied())
-        .filter(u8::is_ascii_digit)
-        .map_or(1, |digit| digit - b'0')
+fn floor_number(map: &str) -> Option<i16> {
+    if map.ends_with("Roof") || map.ends_with("_ROOF") {
+        return Some(i16::MAX);
+    }
+    let stem = map.strip_suffix('F')?;
+    let building = stem.trim_end_matches(|ch: char| ch.is_ascii_digit());
+    let floor = stem[building.len()..].parse::<i16>().ok()?;
+    Some(if building.ends_with('B') {
+        -floor
+    } else {
+        floor
+    })
 }
 
-// Department floors alternate the side of the up stair. The elevator has
-// STAIRCASE collision too, so use the destination, not block IDs or facing.
-fn flight(map: &str, target: &str) -> Option<(&'static Flight, Finish)> {
+// Department floors alternate the side of the up stair. Use the destination
+// floor wherever possible. Some passages have both ends on the same map.
+fn flight(map: &str, bank: &str, block: u16, target: &str) -> Option<(&'static Flight, Finish)> {
+    // Cabin doors, lift doors and actual ladders share the stair collision
+    // tokens. Never decide an opening's direction from collision alone.
+    if target.ends_with("ELEVATOR")
+        || map.starts_with("FastShip")
+        || matches!(bank, "cave" | "ice_path" | "dark_cave" | "ruins_of_alph")
+    {
+        return None;
+    }
     let (up, material) = match (map, target) {
-        (_, "POKECENTER_2F") => return Some((&CLINIC, TILE)),
+        ("Pokecenter2F", _) => (false, TILE),
+        _ if map.ends_with("Pokecenter2FBeta") => (false, TILE),
+        (_, "POKECENTER_2F") | ("IndigoPlateauPokecenter1F", "WILLS_ROOM") => {
+            return Some((&CLINIC, TILE));
+        }
+        ("WillsRoom", "INDIGO_PLATEAU_POKECENTER_1F") => (false, STONE),
+        ("MnStPaulLowertownExchange", "MN_SPX_LOWERTOWN_EXCHANGE_2F") => (true, MAPLE),
+        ("MnStPaulLowertownExchange2F", "MN_SPX_LOWERTOWN_EXCHANGE") => (false, MAPLE),
+        ("WiseTriosRoom", "ECRUTEAK_TIN_TOWER_ENTRANCE") => (false, OAK),
+        ("EcruteakTinTowerEntrance", "ECRUTEAK_TIN_TOWER_ENTRANCE" | "WISE_TRIOS_ROOM") => {
+            (block == 0x03, OAK)
+        }
+        ("OlivinePortPassage" | "VermilionPortPassage", _) => (block == 0x02, STEEL),
+        ("Route5UndergroundPathEntrance" | "Route6UndergroundPathEntrance", "UNDERGROUND_PATH") => {
+            (false, STONE)
+        }
+        (
+            "UndergroundPath",
+            "ROUTE_5_UNDERGROUND_PATH_ENTRANCE" | "ROUTE_6_UNDERGROUND_PATH_ENTRANCE",
+        ) => (true, STONE),
+        ("GoldenrodDeptStoreB1F", "GOLDENROD_UNDERGROUND_WAREHOUSE") => (false, STEEL),
+        ("GoldenrodUndergroundWarehouse", "GOLDENROD_DEPT_STORE_B1F") => (true, STEEL),
+        // The surface entrances and the lower switch room share a map.
+        ("GoldenrodUnderground", "GOLDENROD_UNDERGROUND_SWITCH_ROOM_ENTRANCES") => {
+            (block == 0x31, STONE)
+        }
+        ("GoldenrodUndergroundSwitchRoomEntrances", "GOLDENROD_UNDERGROUND") => {
+            (block == 0x29, STONE)
+        }
         ("MnMothlightLodge", "MN_MOTHLIGHT_LOFT") => (true, OAK),
         ("MnMothlightLoft", "MN_MOTHLIGHT_LODGE") => (false, OAK),
         ("MnStPaulFairExhibitionHall", "MN_ICEMYTH_SERVICE_PASSAGE") => (false, MAPLE),
@@ -116,17 +168,22 @@ fn flight(map: &str, target: &str) -> Option<(&'static Flight, Finish)> {
         | ("MnIceOperations", "MN_ICE_CARGO_BASEMENT" | "MN_ICE_RECORDS")
         | ("MnIceRecords", "MN_ICE_MAINTENANCE")
         | ("MnIceRelayFloor", "MN_ICE_OPERATIONS") => (true, STEEL),
-        (_, "MN_MINNEAPOLIS_STORE_ELEVATOR") => return None,
         _ => {
-            let here = floor_number(map);
-            let there = floor_number(target);
-            if here.abs_diff(there) != 1 {
+            let here = floor_number(map)?;
+            let there = floor_number(target)?;
+            if here == there {
                 return None;
             }
-            let finish = if map.starts_with("MnDuluthOreWarehouse") {
+            let finish = if map.starts_with("MnDuluthOreWarehouse")
+                || matches!(bank, "radio_tower" | "underground" | "lighthouse")
+                || map.starts_with("TeamRocketBase")
+            {
                 STEEL
-            } else if map.starts_with("MnWinona") || map.starts_with("MnMinneapolis") {
+            } else if bank == "mart" || bank.starts_with("mn_shop_") || map.starts_with("MnWinona")
+            {
                 MAPLE
+            } else if bank == "elite_four_room" {
+                STONE
             } else {
                 OAK
             };
@@ -240,25 +297,25 @@ fn court(surface: &mut Surface<'_>, source: &ResolvedRenderSource<'_>) {
     }
 }
 
-pub(super) fn paint(
+pub(in super::super) fn paint(
     source: &ResolvedRenderSource<'_>,
-    col: i32,
-    row: i32,
+    [west, north]: [i16; 2],
     data: &mut [u8],
     tiles: &mut [BattleTransitionTile],
 ) {
     let map = source.map;
     let name = map.map_name.as_str();
-    if !name.starts_with("Mn")
-        || !(map.attributes.environment.as_deref() == Some("INDOOR")
-            || crystal_assets::timber_interiors::headquarters(name)
-            || name == "MnBoundaryIntake")
+    if source.art_key.time_of_day.as_str() == "dark"
+        || !(matches!(
+            map.attributes.environment.as_deref(),
+            Some("INDOOR" | "GATE" | "DUNGEON")
+        ) || name == "MnBoundaryIntake")
     {
         return;
     }
     let mut surface = Surface {
-        col,
-        row,
+        col: source.origin_x - i32::from(west) + i32::from(CLASSIC_SCROLL_HALO_TILES),
+        row: source.origin_y - i32::from(north) + i32::from(CLASSIC_SCROLL_HALO_TILES),
         data,
         tiles,
     };
@@ -266,15 +323,17 @@ pub(super) fn paint(
     for warp in &map.events.warps {
         let (x, y) = (usize::from(warp.x), usize::from(warp.y));
         let index = y / 2 * usize::from(map.attributes.width) + x / 2;
-        let kind = map
-            .blocks
-            .get(index)
-            .and_then(|&id| tileset_collision_tokens(source.tileset, id))
+        let Some(&block) = map.blocks.get(index) else {
+            continue;
+        };
+        let kind = tileset_collision_tokens(source.tileset, block)
             .and_then(|cells| cells.get(2 * (y % 2) + x % 2));
         if !kind.is_some_and(|k| matches!(k.as_str(), "LADDER" | "STAIRCASE" | "STAIRCASE_73")) {
             continue;
         }
-        if let Some((steps, finish)) = flight(name, &warp.target_map) {
+        if let Some((steps, finish)) =
+            flight(name, &map.attributes.tileset_name, block, &warp.target_map)
+        {
             let colors = finish.map(|c| pigment(c, &source.art_key.time_of_day));
             // Cast the shadow from the nearer jamb for mirrored rooms.
             let mirror =

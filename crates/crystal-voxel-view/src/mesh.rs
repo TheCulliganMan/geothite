@@ -35,6 +35,7 @@ mod live;
 #[path = "mesh/northstar.rs"]
 mod northstar;
 mod northstar_gyms;
+mod indoor_steps;
 pub(crate) mod northstar_room_relief;
 
 #[path = "mesh/buoy_course.rs"]

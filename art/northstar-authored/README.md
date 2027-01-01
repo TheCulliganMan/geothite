@@ -82,21 +82,26 @@ is the service position. At the co-op, the `Flywheel`, `Pinion` and `Die`
 use their own model nodes. Keep the crank offset and die travel equal.
 The shop interaction still belongs to the existing sign on the west end.
 
-## Rochester Mobility Lab
+## Rochester Pokémon Hospital
 
-The Blender 4.5 model fits a 12 × 8 source-cell lot. Its door matches the
-south exit at x = 7. The meshes and materials are original to this project.
+The white cross in northeast Rochester marks the hospital entrance at
+`MnRochester (35, 5)`. It leads to `MnRochesterMobilityLab`. The red heart
+at (15, 7) marks the separate Pokémon Center (`rochesterclinic`).
+
+The Blender 4.5 model groups a west ward, a glazed link and an admissions
+tower on the original 12 × 8 source-cell lot. The local door stays at x = 7.
+The 2D elevation spans ten by six walk tiles, extending over solid trees
+north and west of the lot.
 
 - `mobility-lab.blend` contains the complete editable building and separate
   studio collection. The GLB contains ONLY model collection geometry.
-- `mobility-lab-preview.png` is the actual Blender Eevee authoring render,
-  not a screenshot of the game.
-- Canonical runtime asset: `crates/crystal-voxel-view/models/northstar_architecture/mobility-lab.glb`.
-- Rebuild from source: `blender -b -P tools/build-northstar-mobility-lab.py -- <glb> <preview.png> <editable.blend>`
+- `mobility-lab-preview.png` shows the model in Blender Eevee.
+- The game loads `crates/crystal-voxel-view/models/northstar_architecture/mobility-lab.glb`.
+- Run `blender -b -P tools/build-northstar-mobility-lab.py -- <glb> <preview.png> <editable.blend>` to regenerate all three files.
 - Native runtime authenticates the asset bounds and fits its smooth corner
   normals and authored materials to the existing source footprint. Existing
   glass/stone/scenery shader domains and snow roof treatment are used in
-  the live field renderer; the GLB retains its full PBR materials for authoring.
+  the live field renderer. The GLB retains its full PBR materials for authoring.
   No new gameplay collision, entrance, actor, or warp coordinates are added.
 
 ## Minneapolis medical technology family

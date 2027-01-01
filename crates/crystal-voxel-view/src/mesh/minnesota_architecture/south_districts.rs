@@ -689,7 +689,7 @@ mod tests {
     fn native_southern_lots_are_full_dimensional_and_exactly_footprinted() {
         let mut counts = Vec::new();
         for (owner, address, width, offset, roof, door, family) in [
-            ("MnRochester", [35, 5], 12, 6, 0x08, 0x1a, "johto"),
+            ("MnRochester", [35, 5], 12, 6, 0x08, 0x1a, "johto_modern"),
             ("MnMankato", [39, 5], 12, 6, 0x08, 0x1a, "johto"),
             ("MnStCloud", [33, 5], 12, 6, 0x08, 0x1a, "johto"),
             (

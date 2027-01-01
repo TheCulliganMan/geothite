@@ -320,7 +320,19 @@ pub(super) fn finish(
     if panels.is_empty() && !mesh.authored_cells.iter().any(Option::is_some) {
         return;
     }
-    let finish = palette(&frame.map_id, sheet);
+    let mut finish = palette(&frame.map_id, sheet);
+    if let Some(size) = frame.source_map_size_core_tiles
+        && let Some(home) = crystal_render_api::household::find(
+            &frame.map_id, [size.x as usize, size.y as usize],
+        )
+    {
+        // Pick up the household dyes on real bevelled rails and let the
+        // colour of the enamel contribute to the existing bounced light.
+        let [_, enamel, thread, brass, _] = home.linear_palette();
+        finish.enamel = enamel;
+        finish.metal = brass;
+        finish.bounce = Vec3::new(0.06, 0.036, 0.016) + Vec3::from_array(thread) * 0.11;
+    }
     reflected_light(room, frame, finish);
     for panel in panels {
         panel.trim(mesh, unit, finish);

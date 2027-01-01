@@ -13,7 +13,7 @@ pub(super) const INKS: [[u8; 3]; 16] = [
 pub(super) enum Scene {
     Art, Bottles, Canoe, Clay, Clock, Family, Fish, Garden, Hearth, Lake,
     SawtoothEast, SawtoothWest,
-    Letters, Magnets, Maps, Mending, Net, Prairie, Press, Quilt, Rails,
+    Magnets, Maps, Mending, Net, Prairie, Press, Quilt, Rails,
     Tea, Wheel,
 }
 
@@ -265,23 +265,16 @@ impl Scene {
                 ]);
                 p.stamp(24, 4, BOOKS);
             }
-            Self::Maps | Self::Letters => {
+            Self::Maps => {
                 p.stamp(1, 1, &[
                     "##############", "#ywwwwwwwwwwy#", "#wgggwwwwmmww#", "#wlgggwwmmwgw#",
                     "#wggwwmmwwggw#", "#wwwwmmwwrggw#", "#wwwmmwwrrrww#", "#wwmmwwwwrwww#",
                     "#ywwwwwwwwwwy#", "##############",
                 ]);
-                if matches!(self, Self::Maps) {
-                    p.stamp(17, 3, &[
-                        "##########..", "#wwssgwwy#..", "#wggmswww#..", "#wgmmw####..",
-                        "#wwm##sww###", "#wm#wwsgggw#", "##wwgmswwrw#", "..###mww####", ".....###....",
-                    ]);
-                } else {
-                    p.stamp(17, 4, &[
-                        "#############", "#owwwwwwwwro#", "#wotwwwwwtow#",
-                        "#wwotwwwtoww#", "#wwworroowww#", "#wwwwrrwwwww#", "#wwwwwwwwwww#", "#############",
-                    ]);
-                }
+                p.stamp(17, 3, &[
+                    "##########..", "#wwssgwwy#..", "#wggmswww#..", "#wgmmw####..",
+                    "#wwm##sww###", "#wm#wwsgggw#", "##wwgmswwrw#", "..###mww####", ".....###....",
+                ]);
             }
             Self::Prairie => {
                 for x in [2, 12, 22] {

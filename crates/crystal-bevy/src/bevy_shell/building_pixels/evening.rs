@@ -84,6 +84,12 @@ impl Street<'_> {
             return None;
         }
         match plot.kind {
+            Kind::Hospital => {
+                let entrance = left + plot.door;
+                self.pool(entrance, bottom + 1, 16, 7, WARM, 92);
+                self.pool(entrance, bottom - 25, 22, 9, ROSE, 60);
+                self.pool(entrance, top + 25, 19, 17, ROSE, 55);
+            }
             Kind::OreCarrier => {
                 self.pool(left + plot.door, bottom, 19, 10, WARM, 92);
                 for x in [26, 89, 394, 433] {
