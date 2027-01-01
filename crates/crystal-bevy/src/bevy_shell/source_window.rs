@@ -10,6 +10,33 @@ pub(super) use slide::Slide;
 // retains another 16 cells while a replacement window finishes publication.
 const SCROLL_RESERVE: i32 = 16;
 
+/// Destruction releases an image handle and a source ID for every cell.
+/// Bound the outstanding storage even if the worker pool is fully occupied.
+pub(super) fn retire(tiles: Vec<crystal_render_api::VisualTile>) {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static PENDING: AtomicUsize = AtomicUsize::new(0);
+        if tiles.len() >= 4096
+            && let Some(pool) = bevy::tasks::AsyncComputeTaskPool::try_get()
+            && PENDING.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
+                (count < 2).then_some(count + 1)
+            }).is_ok()
+        {
+            pool.spawn(async move {
+                let _trace = crystal_voxel_view::loading_trace::span("world.release_tiles", || {
+                    serde_json::json!({"cells": tiles.len()})
+                });
+                drop(tiles);
+                PENDING.fetch_sub(1, Ordering::Relaxed);
+            }).detach();
+            return;
+        }
+    }
+    drop(tiles);
+}
+
 pub(super) fn select(
     previous: Option<VisualWorldWindow>,
     desired: VisualWorldWindow,

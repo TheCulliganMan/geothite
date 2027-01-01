@@ -66,11 +66,11 @@ def summarize(path, options):
                 cells = detail.get("cells", 0)
                 updated = detail.get("updated", cells)
                 if cells:
-                    name += " / slide" if updated < cells else " / full"
+                    name += " / " + detail.get("kind", "slide" if updated < cells else "full")
                     terrain_cells[name][0] += updated
                     terrain_cells[name][1] += cells
             elif name not in ("world.present_source_atlas", "world.tileset_publish", "world.room_catalog",
-                              "battle.prepare_stage",
+                              "world.release_tiles", "battle.prepare_stage",
                               "battle.species_prewarm", "battle.cold_sheet", "battle.preview_trainer",
                               "battle.prefetch_mesh", "battle.prepare_mesh", "battle.establish_camera"):
                 continue

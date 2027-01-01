@@ -152,6 +152,7 @@ const OPERATIONS: &[&str] = &[
     "world.source_atlas",
     "world.source_pixels",
     "world.publish_tiles",
+    "world.release_tiles",
     "world.tileset_decode",
     "world.tileset_publish",
     "world.room_catalog",

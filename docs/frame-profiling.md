@@ -210,7 +210,11 @@ resume room assembly when the catalog is ready. Moving
 the camera within the same grid only refreshes animated tiles. During a
 modeled entry the field remains live under the transition, while the
 hidden classic map stays cached. Once the arena covers the field, the
-renderer retains the staged map until the return to exploration.
+renderer retains the staged map until the return to exploration. When
+the source grid survives, `world.publish_tiles / resume` counts refreshed
+animation slots on return. New source content invalidates the covered
+grid. `world.release_tiles` measures worker time spent dropping superseded
+tile buffers.
 
 On native clients with at least four Bevy background workers, two dedicated
 workers handle confirmed pictures, models, camera fitting and mesh builds.

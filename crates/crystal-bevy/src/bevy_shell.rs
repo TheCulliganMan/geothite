@@ -5246,6 +5246,9 @@ struct RenderedViewport {
     /// Previous terrain revision and the scroll awaiting 3D publication.
     #[cfg(feature = "voxel-view")]
     visual_pending_slide: Option<(u64, source_window::Slide)>,
+    /// Published grid hidden by a battle. Invalidated on every source rebuild.
+    #[cfg(feature = "voxel-view")]
+    covered_visual_tiles: Vec<crystal_render_api::VisualTile>,
     #[cfg(feature = "voxel-view")]
     visual_world_grid_size: UVec2,
     #[cfg(feature = "voxel-view")]

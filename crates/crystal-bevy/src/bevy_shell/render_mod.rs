@@ -399,6 +399,8 @@ fn publish_visual_world_frame(
     let entry_field = retain_entry && published.active && runtime_shell.visible_battle_transition.is_some();
     #[cfg(not(feature = "voxel-view"))]
     let entry_field = false;
+    let battle_covers_field = (runtime_shell.battle_lcd_animation_active && !step_field_visible && !entry_field)
+        || (!entry_field && battle_entities.iter().next().is_some());
     if rendered.title_active
         // The naming screen is committed through Commands later in the classic
         // render pass. Check its live state too: waiting for the presenter
@@ -410,16 +412,37 @@ fn publish_visual_world_frame(
         || runtime_shell.show.is_some()
         || runtime_shell.pending_mail_input.is_some()
         || runtime_shell.pending_mail_read.is_some()
-        || (runtime_shell.battle_lcd_animation_active && !step_field_visible && !entry_field)
-        || (!entry_field && battle_entities.iter().next().is_some())
+        || battle_covers_field
         || fullscreen_entities.iter().next().is_some()
         || rendered.map_name.is_none()
         || rendered.visual_tiles_revision.is_none()
     {
+        // Keep only the grid, never actors, camera state or a visible frame.
+        // A later source rebuild discards it before the next publication.
+        #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+        if battle_covers_field
+            && published.active
+            && !published.is_changed()
+            && published.map_id.starts_with("Mn")
+            && rendered.map_name.as_deref() == Some(published.map_id.as_ref())
+            && rendered.visual_world_texture.as_ref() == Some(&published.map_texture)
+            && rendered.visual_tiles_revision == Some(published.terrain_revision)
+            && rendered.visual_world_grid_origin == published.grid_origin
+            && rendered.visual_world_grid_size == published.grid_size
+            && rendered.visual_tiles.len() == published.tiles.len()
+        {
+            rendered.covered_visual_tiles = std::mem::take(&mut published.tiles);
+        }
         clear_published_visual_world(&mut published);
         return;
     }
 
+    #[cfg(feature = "voxel-view")]
+    let mut covered = if rendered.covered_visual_tiles.is_empty() {
+        Vec::new()
+    } else {
+        std::mem::take(&mut rendered.covered_visual_tiles)
+    };
     let (Some(map_id), Some(terrain_revision), Some(map_texture)) = (
         rendered.map_name.as_deref(),
         rendered.visual_tiles_revision,
@@ -922,14 +945,28 @@ fn publish_visual_world_frame(
                     && plan.follows(&published, grid_origin)
             })
             .map(|(_, plan)| plan);
+        let resume = !published.active && !covered.is_empty()
+            && covered.len() == rendered.visual_tiles.len();
         let _trace = crystal_voxel_view::loading_trace::span("world.publish_tiles", || {
+            let (kind, updated) = if resume {
+                ("resume", rendered.visual_animation_indices.len())
+            } else if let Some(plan) = slide {
+                ("slide", plan.refresh_count())
+            } else {
+                ("full", rendered.visual_tiles.len())
+            };
             serde_json::json!({
-                "map": map_id,
+                "map": map_id, "kind": kind,
                 "cells": rendered.visual_tiles.len(),
-                "updated": slide.map_or(rendered.visual_tiles.len(), source_window::Slide::refresh_count),
+                "updated": updated,
             })
         });
-        if let Some(plan) = slide {
+        if resume {
+            for &index in &rendered.visual_animation_indices {
+                covered[index].texture.clone_from(&rendered.visual_tiles[index].texture);
+            }
+            covered
+        } else if let Some(plan) = slide {
             plan.publish(std::mem::take(&mut published.tiles), &rendered.visual_tiles)
         } else {
             rendered.visual_tiles.clone()
@@ -972,6 +1009,10 @@ fn publish_visual_world_frame(
         rendered.visual_pending_slide = None;
     }
     if next.validate().is_ok() {
+        #[cfg(feature = "voxel-view")]
+        if published.map_id.starts_with("Mn") && !published.tiles.is_empty() {
+            source_window::retire(std::mem::take(&mut published.tiles));
+        }
         *published = next;
         rendered.visual_player_facing = player_facing;
         if rendered.visual_player_displacement != camera_movement {

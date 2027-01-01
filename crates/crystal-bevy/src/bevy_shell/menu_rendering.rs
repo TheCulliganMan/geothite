@@ -7896,6 +7896,12 @@ fn render_playfield(
             if !retain_visual_world {
                 #[cfg(feature = "voxel-view")]
                 {
+                    // Never restore a publication from another source basis,
+                    // even if a later warp lands at the same map coordinates.
+                    source_window::retire(std::mem::take(&mut rendered.covered_visual_tiles));
+                    if native_minnesota {
+                        source_window::retire(std::mem::take(&mut rendered.visual_tiles));
+                    }
                     rendered.visual_pending_slide = rendered.visual_tiles_revision.zip(slide);
                     rendered.visual_animation_groups = None;
                 }
