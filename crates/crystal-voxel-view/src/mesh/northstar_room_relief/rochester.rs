@@ -141,16 +141,31 @@ fn tea_house(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots: &[Plot]) {
         trade_walls::station(mesh, grid, plots, b'D', rect, build);
     };
     place([0, 1, 2, 1], |k| {
-        prop(k, Suite::Library, "LowMixed", [8., 0., 8.], 1.);
+        // A continuous corner top keeps the clock visible over the
+        // seat. The reachable drawers open onto the aisle at (1, 2).
+        paint(k, |k| {
+            k.block([1., 16., 0., 17., 1., 15.], WALNUT);
+            k.block([0.7, 16., 17., 18., 0.9, 15.4], OAK);
+        });
         prop(k, Suite::Cabinetry, "sideboard", [24., 0., 8.], 1.);
-        prop(k, Suite::Study, "clock", [9., 9.6, 7.], 0.9);
+        prop(k, Suite::Study, "clock", [9., 17.9, 7.], 0.9);
         prop(k, Suite::Stoneware, "jar", [24., 10., 8.], 0.95);
     });
-    place([0, 2, 1, 2], |k| turned(k, Suite::Loft, "Cot", [8., 0., 16.], FRAC_PI_2, 0.96));
+    place([0, 2, 1, 2], |k| {
+        turned(k, Suite::Parlor, "Seat", [8.25, 0., 16.], FRAC_PI_2, 0.96);
+    });
     place([6, 1, 2, 1], |k| {
         paint(k, furniture::pantry);
     });
     place([6, 2, 2, 2], |k| {
+        paint(k, |k| {
+            k.block([1., 16., 0., 0.74, 0.8, 31.2], IRON);
+            for i in 0..4 {
+                let z = 1. + 7.5 * i as f32;
+                k.block([1.4, 15.6, 0.74, 1., z, z + 7.1], [0.15, 0.13, 0.13]);
+            }
+            k.block([1., 1.4, 0.74, 1., 1., 31.], HONEY);
+        });
         for node in ["Hearth", "Coals"] {
             turned(k, Suite::Hearth, node, [23., 0., 16.], -FRAC_PI_2, 0.97);
         }
