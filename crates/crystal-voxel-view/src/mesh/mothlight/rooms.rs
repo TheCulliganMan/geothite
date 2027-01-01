@@ -75,6 +75,13 @@ pub(super) fn part(cell: &VisualTileSource) -> Option<Part> {
     if timber::open(cell.tile_index) || timber::outside(cell.tile_index) {
         return None;
     }
+    if n.starts_with("mn_shop_")
+        && let Some((piece, at, offset)) = timber::storefront::section(cell.tile_index)
+    {
+        return (offset == [0, 0]).then_some(Part::Assembly(
+            super::assemblies::Assembly::Shop(piece, at),
+        ));
+    }
     if let Some((piece, x, z)) = timber::residence::Fitting::section(cell.tile_index) {
         return (x == 0 && z == 0).then_some(Part::Assembly(
             super::assemblies::Assembly::Fitted(piece),

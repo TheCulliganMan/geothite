@@ -3,6 +3,7 @@
 
 use bevy::math::{Quat, Vec3};
 use crystal_render_api::timber::residence::Fitting;
+use crystal_render_api::timber::storefront::{self, Display};
 use crystal_render_api::timber::{self, Drawing, Mount};
 use crystal_render_api::VisualTileSource;
 
@@ -15,6 +16,7 @@ mod studios;
 #[derive(Clone, Copy)]
 pub(super) enum Assembly {
     Fitted(Fitting),
+    Shop(Display, [usize; 2]),
     Case(Exhibit),
     Sign(&'static str),
     Bench,
@@ -42,6 +44,10 @@ impl Assembly {
 
     pub(super) fn size(self) -> (usize, usize) {
         match self {
+            Self::Shop(piece, _) => {
+                let [w, d] = piece.size();
+                (2 * w, 2 * d)
+            }
             Self::Fitted(piece) => {
                 let [w, d] = piece.size();
                 (2 * w, 2 * d)
@@ -54,6 +60,10 @@ impl Assembly {
 
     pub(super) fn matches(self, cell: &VisualTileSource, first: u16, x: usize, z: usize) -> bool {
         let expected = match self {
+            Self::Shop(piece, at) => {
+                return cell.metatile_id == first
+                    && storefront::section(cell.tile_index) == Some((piece, at, [x / 2, z / 2]));
+            }
             Self::Fitted(piece) => return piece.tag(x / 2, z / 2) == Some(cell.tile_index),
             Self::Case(exhibit) => {
                 if cell.metatile_id != first {
@@ -84,6 +94,7 @@ impl Assembly {
         let out = &mut room.mesh.solid;
         let first = out.positions.len();
         match self {
+            Self::Shop(piece, address) => studios::shop(piece, address, out, at, unit),
             Self::Fitted(piece) => studios::install(piece, out, at, unit),
             Self::Case(exhibit) => exhibit.place(out, at, unit),
             Self::Sign(node) => {

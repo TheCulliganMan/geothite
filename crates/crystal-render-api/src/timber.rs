@@ -8,6 +8,7 @@ mod flooring;
 pub mod mothlight;
 mod panes;
 pub mod residence;
+pub mod storefront;
 mod wings;
 
 pub use drawings::{Drawing, Mount, drawing, open, outside, room_drawing, shop_wall, stock};

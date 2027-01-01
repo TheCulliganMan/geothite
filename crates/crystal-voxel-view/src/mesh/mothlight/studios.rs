@@ -12,6 +12,8 @@ use crate::scenery_finish::ATLAS_PAINT_UV;
 
 #[path = "studios/instruments.rs"]
 mod instruments;
+#[path = "studios/shops.rs"]
+mod shops;
 #[path = "studios/textiles.rs"]
 mod textiles;
 
@@ -50,6 +52,16 @@ pub(super) fn install(piece: Fitting, out: &mut SurfaceMeshData, at: Vec3, unit:
             }
         }
     }
+}
+
+pub(super) fn shop(
+    display: crystal_render_api::timber::storefront::Display,
+    address: [usize; 2],
+    out: &mut SurfaceMeshData,
+    at: Vec3,
+    unit: Vec3,
+) {
+    Studio { out, at, unit }.display(display, address);
 }
 
 struct Studio<'a> {

@@ -847,6 +847,29 @@ impl Cache {
         // The workbenches use the original block address, even if the donor
         // kept its block number. Never re-tag them as the boathouse inventory.
         let map = &source.map;
+        // Preserve the native shelf positions beneath the painted stock.
+        // A walkable replacement or a script-swapped block keeps its live art.
+        if x >= 0 && y >= 0 && map.attributes.tileset_name.starts_with("mn_shop_")
+            && let Some(tag) = crystal_render_api::timber::storefront::tag(
+                &map.map_name,
+                &map.attributes.tileset_name,
+                [usize::from(map.attributes.width), usize::from(map.attributes.height)],
+                raw_block,
+                [x as usize / 2, y as usize / 2],
+            )
+            && let Some(collision) = tileset_collision_tokens(source.tileset, raw_block)
+            && collision.get((y as usize / 2 % 2) * 2 + x as usize / 2 % 2)
+                .is_some_and(|role| matches!(role.as_str(), "WALL" | "MART_SHELF" | "COUNTER"))
+        {
+            *tile = VisualTileSource {
+                tileset_id: Arc::from(map.attributes.tileset_name.as_str()),
+                metatile_id: raw_block,
+                subtile_column: x.rem_euclid(4) as u8,
+                subtile_row: y.rem_euclid(4) as u8,
+                tile_index: tag,
+            };
+            return;
+        }
         // Keep the original plot address on the five Rochester plans. The
         // sheet's projected planter or writing desk would mask the model.
         let fitted_home = map.map_name.starts_with("MnRochester")
@@ -987,11 +1010,12 @@ impl Cache {
         // Gate counters can still be on their original block here. Protect
         // their complete four-square runs before the generic sheet remap below.
         if (matches!(source.map.attributes.tileset_name.as_str(), "gate" | "mn_shore_bakery")
-            // These library cases span multiple walking squares. Keep the
-            // live identity even when the painted donor has the same ID.
+            // Keep the live coordinates for paired shelves, lab equipment
+            // and windows, even when a painted donor has the same ID.
             || matches!(source.map.map_name.as_str(),
                 "MnMinneapolisCommunityLibrary" | "MnDuluthReadingHall1F"
-                | "MnDuluthReadingHall2F" | "MnStCloudCampusLibrary" | "MnStPaulCapitolLibrary")
+                | "MnDuluthReadingHall2F" | "MnStCloudCampusLibrary" | "MnStPaulCapitolLibrary"
+                | "MnRochesterFossilLab" | "MnMankatoPrairieLab")
             || tile.metatile_id != raw_block
             || tile.tileset_id.as_ref() != source.map.attributes.tileset_name)
             && crystal_voxel_view::native_room_fixture(
