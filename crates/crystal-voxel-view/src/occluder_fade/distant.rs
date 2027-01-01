@@ -30,7 +30,7 @@ pub(crate) fn buildings(groups: &mut [PreparedGroup], ranges: &[std::ops::Range<
     }
 }
 
-pub(super) fn prepare(group: &mut PreparedGroup, building: bool) {
+pub(crate) fn prepare(group: &mut PreparedGroup, building: bool) {
     if !tree_lod::enabled() || cfg!(target_arch = "wasm32") {
         return;
     }
