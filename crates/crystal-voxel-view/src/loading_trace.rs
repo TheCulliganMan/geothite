@@ -13,6 +13,18 @@ use std::sync::{
 };
 
 const CAPACITY: usize = 131_072;
+
+/// An interval sink for native gameplay crates using the same monotonic clock.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn gameplay_sink() -> Option<fn(&'static str, Instant, Instant)> {
+    fn record(name: &'static str, start: Instant, end: Instant) {
+        if let Some(stamp) = crate::frame_profile::waterfall::Stamp::begin(name) {
+            stamp.finish(start, end, None);
+        }
+    }
+    crate::frame_profile::waterfall::enabled().then_some(record)
+}
+
 #[path = "loading_trace_filter.rs"]
 mod filter;
 #[cfg(target_arch = "wasm32")]
@@ -128,18 +140,22 @@ pub struct Span {
     start: Instant,
     event: Option<Arc<TraceEvent>>,
     #[cfg(not(target_arch = "wasm32"))]
+    waterfall: Option<crate::frame_profile::waterfall::Stamp>,
+    #[cfg(not(target_arch = "wasm32"))]
     timing: Option<crate::frame_profile::Timing>,
 }
 pub fn span(name: &'static str, args: impl FnOnce() -> Value) -> Option<Span> {
     #[cfg(not(target_arch = "wasm32"))]
+    let waterfall = crate::frame_profile::waterfall::Stamp::begin(name);
+    #[cfg(not(target_arch = "wasm32"))]
     let mut timing = crate::frame_profile::timing(name);
     if !ENABLED.load(Ordering::Relaxed) || !filter::allows(name) {
         #[cfg(not(target_arch = "wasm32"))]
-        if timing.is_some() {
+        if timing.is_some() || waterfall.is_some() {
             if let Some(timer @ crate::frame_profile::Timing::Operation { .. }) = timing.as_mut() {
                 timer.details(&args());
             }
-            return Some(Span { start: Instant::now(), event: None, timing });
+            return Some(Span { start: Instant::now(), event: None, timing, waterfall });
         }
         return None;
     }
@@ -152,6 +168,8 @@ pub fn span(name: &'static str, args: impl FnOnce() -> Value) -> Option<Span> {
     let mut span = Span {
         start,
         event: None,
+        #[cfg(not(target_arch = "wasm32"))]
+        waterfall,
         #[cfg(not(target_arch = "wasm32"))]
         timing,
     };
@@ -219,6 +237,11 @@ impl Capture {
 impl Drop for Span {
     fn drop(&mut self) {
         let end = Instant::now();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(track) = self.waterfall.take() {
+            let args = self.timing.as_ref().and_then(|t| t.detail());
+            track.finish(self.start, end, args);
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(timing) = self.timing.take() {
             timing.finish(self.start, end);
@@ -473,7 +496,7 @@ fn register_graph_boundaries(app: &mut bevy::app::SubApp) {
             })
             .after(RenderGraphSystems::Finish),
         )
-            .run_if(trace_enabled),
+            .run_if(timings_enabled),
     );
 }
 #[derive(Resource, Default)]
@@ -630,7 +653,10 @@ pub(crate) fn register(app: &mut App) {
         // those barriers in an ordinary untraced game. Runtime trace activation
         // still has the existing outer spans; opt in before app creation for
         // these finer graph boundaries.
-        if trace_enabled() && filter::full_graph() {
+        let detailed_graph = trace_enabled() && filter::full_graph();
+        #[cfg(not(target_arch = "wasm32"))]
+        let detailed_graph = detailed_graph || crate::frame_profile::waterfall::enabled();
+        if detailed_graph {
             register_graph_boundaries(render);
         }
         #[cfg(not(target_arch = "wasm32"))]

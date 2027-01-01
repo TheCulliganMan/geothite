@@ -4761,6 +4761,7 @@ impl RuntimeGameShell {
     }
 
     fn snapshot_with_integrity(&self, integrity: bool) -> Result<RuntimeShellSnapshot> {
+        let mut phases = crystal_core::profiling::Phase::start("snapshot.integrity");
         #[cfg(feature = "operation-trace")]
         let _span = tracing::info_span!("crystal_snapshot", integrity).entered();
         let (state_checksum, visual_state_hash) = if integrity {
@@ -4782,29 +4783,32 @@ impl RuntimeGameShell {
             // computed on this path.
             (StateChecksum::new(self.session.state.frame_counter, 0), 0)
         };
+        phases.next("snapshot.ui");
         let menu = self.runtime.active_menu_snapshot(&self.session.state)?;
         let ui = self
             .runtime
             .ui_snapshot(&self.session.state, menu.clone())?;
+        phases.next("snapshot.catalogs");
         let catalogs = self.runtime.static_catalog_cache();
-        let visible_object_entries = self
-            .session
-            .overworld
-            .objects
-            .iter()
-            .enumerate()
-            .filter(|(index, _)| self.session.overworld.object_struct_is_visible(*index))
-            .collect::<Vec<_>>();
+        phases.next("snapshot.visible_objects");
+        let capacity = self.session.overworld.objects.len().min(16);
+        let mut visible_objects = Vec::with_capacity(capacity);
+        let mut visible_object_slots = Vec::with_capacity(capacity);
         let mut visible_object_runtime_tiles = BTreeMap::new();
         let mut visible_object_facings = BTreeMap::new();
-        for (index, object) in &visible_object_entries {
+        for (index, object) in self.session.overworld.objects.iter().enumerate() {
+            if !self.session.overworld.object_struct_is_visible(index) {
+                continue;
+            }
+            visible_objects.push(object.clone());
+            visible_object_slots.push(index);
             let Some(object_id) = object.object_identifier.as_ref() else {
                 continue;
             };
             let tile = self
                 .session
                 .overworld
-                .object_runtime_tile_checked(*index, object)
+                .object_runtime_tile_checked(index, object)
                 .with_context(|| {
                     format!("resolve loaded object {object_id} coordinates for runtime snapshot")
                 })?;
@@ -4820,6 +4824,7 @@ impl RuntimeGameShell {
             visible_object_runtime_tiles.insert(object_id.clone(), tile);
             visible_object_facings.insert(object_id.clone(), facing);
         }
+        phases.next("snapshot.assemble");
         Ok(RuntimeShellSnapshot {
             seasonal_water: self.session.overworld.map.seasonal_water,
             opening_levels: self
@@ -4834,14 +4839,8 @@ impl RuntimeGameShell {
             boot: self.runtime.boot_summary(),
             overworld: self.session.snapshot(),
             overworld_player_hidden: self.session.overworld.player_hidden,
-            visible_objects: visible_object_entries
-                .iter()
-                .map(|(_, object)| (*object).clone())
-                .collect(),
-            visible_object_slots: visible_object_entries
-                .iter()
-                .map(|(index, _)| *index)
-                .collect(),
+            visible_objects,
+            visible_object_slots,
             visible_object_runtime_tiles,
             visible_object_facings,
             state_checksum,
@@ -4871,6 +4870,7 @@ impl RuntimeGameShell {
             battle: if battle_tower_opponent_is_staged(&self.session.state) {
                 None
             } else {
+                let _battle = crystal_core::profiling::Phase::start("snapshot.battle");
                 let mut battle = RuntimeBattleSnapshot::from_state(&self.session.state)?;
                 if let Some(battle) = &mut battle
                     && let RuntimeBattleKind::Trainer {
@@ -4889,7 +4889,7 @@ impl RuntimeGameShell {
             },
             pending_move_learn: RuntimePendingMoveLearnSnapshot::from_state(&self.session.state),
             party: RuntimePartySnapshot::from_state(&self.session.state),
-            storage: RuntimeStorageSnapshot::from_state(&self.session.state),
+            storage: self.runtime.storage_snapshot(&self.session.state),
             mailbox: self.session.state.mailbox.clone(),
             bag: self.runtime.bag_snapshot(&self.session.state)?,
             items: Arc::clone(&catalogs.items),

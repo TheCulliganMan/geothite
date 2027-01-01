@@ -1,5 +1,6 @@
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::shared_vec::SharedVec;
 use super::party::Party;
 use super::pokemon::Pokemon;
 
@@ -231,7 +232,7 @@ fn validate_pc_box_name(name: &str) -> Result<(), String> {
 #[serde(deny_unknown_fields)]
 pub struct PokemonStorage {
     pub party: Party,
-    pub pc_boxes: Vec<PcBox>,
+    pub pc_boxes: SharedVec<PcBox>,
 }
 
 impl<'de> Deserialize<'de> for PokemonStorage {
@@ -249,7 +250,7 @@ impl<'de> Deserialize<'de> for PokemonStorage {
         let raw = RawPokemonStorage::deserialize(deserializer)?;
         let storage = Self {
             party: raw.party,
-            pc_boxes: raw.pc_boxes,
+            pc_boxes: raw.pc_boxes.into(),
         };
         storage
             .validate_metadata()
@@ -262,7 +263,7 @@ impl Default for PokemonStorage {
     fn default() -> Self {
         Self {
             party: Party::default(),
-            pc_boxes: Vec::new(),
+            pc_boxes: SharedVec::default(),
         }
     }
 }
@@ -377,6 +378,23 @@ mod tests {
         assert_eq!(format_default_box_name(8), "BOX9");
         assert_eq!(format_default_box_name(9), "BOX10");
         assert_eq!(format_default_box_name(13), "BOX14");
+    }
+
+    #[test]
+    fn transactional_pc_edits_preserve_the_original_and_legacy_save_shape() {
+        let mut storage = PokemonStorage::default();
+        let mut first = PcBox::new(0);
+        assert!(first.add_pokemon(pokemon("CHIKORITA", 152)));
+        let boxes = vec![first, PcBox::new(1)];
+        let legacy = serde_json::json!({"party": storage.party, "pc_boxes": boxes});
+        storage = serde_json::from_value(legacy.clone()).expect("read original box sequence");
+        let mut next = storage.clone();
+        assert!(next.pc_boxes.shares_storage(&storage.pc_boxes));
+        next.pc_boxes[0].name = "RIVER".to_owned();
+        assert!(!next.pc_boxes.shares_storage(&storage.pc_boxes));
+        assert_eq!(serde_json::to_value(&storage).expect("original save"), legacy);
+        let saved = serde_json::to_vec(&next).expect("save edited storage");
+        assert_eq!(serde_json::from_slice::<PokemonStorage>(&saved).expect("reload"), next);
     }
 
     #[test]

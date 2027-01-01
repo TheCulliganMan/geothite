@@ -8,6 +8,7 @@ pub mod hall_of_fame;
 mod double_formation;
 pub use double_formation::RuntimeDoublePicture;
 mod map_catalog;
+mod storage_cache;
 mod music_catalog;
 #[cfg(not(target_arch = "wasm32"))]
 mod native_assets;
@@ -158,6 +159,7 @@ use crystal_core::save::{
     read_save_game_for_modpack, read_save_game_summary_for_modpack, write_save_game_for_modpack,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
+use crystal_core::shared_vec::SharedVec;
 use crystal_core::state::ScriptRuntimeElevatorFloor;
 use crystal_core::state::{
     Badges, BattleMemory, DayCareInput, GameState, ItemUseRuntimeEvent, LinkSerialConnectionStatus,
@@ -412,8 +414,23 @@ pub struct CrystalRuntime {
     /// Immutable pack map catalogs shared by presentation snapshots. Runtime
     /// snapshots clone maps with live block writes instead of deep-cloning
     /// every map, scene, event, object, and block table each movement frame.
-    map_catalog: Vec<Arc<RuntimeMapCatalogSnapshot>>,
+    map_catalog: SharedVec<Arc<RuntimeMapCatalogSnapshot>>,
+    presentation_cache: Arc<PresentationCache>,
     catalog_cache: Arc<OnceLock<RuntimeStaticCatalogCache>>,
+}
+
+/// Reuse the latest projections across frames and runtime clones. A cache
+/// miss or concurrent reader never prevents building a fresh snapshot.
+#[derive(Debug, Default)]
+struct PresentationCache {
+    maps: std::sync::Mutex<Option<map_catalog::CachedMaps>>,
+    boxes: std::sync::Mutex<Option<storage_cache::CachedBoxes>>,
+}
+
+impl PartialEq for PresentationCache {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
 }
 
 /// Shared by runtime clones, but excluded from their semantic equality.
@@ -628,7 +645,7 @@ pub struct RuntimeShellSnapshot {
     pub moves: Arc<Vec<RuntimeMoveCatalogSnapshot>>,
     pub pokemon: Arc<Vec<RuntimePokemonCatalogSnapshot>>,
     pub trainers: Arc<Vec<RuntimeTrainerCatalogSnapshot>>,
-    pub maps: Vec<Arc<RuntimeMapCatalogSnapshot>>,
+    pub maps: SharedVec<Arc<RuntimeMapCatalogSnapshot>>,
     pub spawn_points: Arc<Vec<RuntimeSpawnPoint>>,
     pub tilesets: Arc<Vec<RuntimeTilesetCatalogSnapshot>>,
     pub encounters: Arc<RuntimeEncounterCatalogSnapshot>,
@@ -1903,7 +1920,7 @@ pub struct RuntimePartySlotSnapshot {
 pub struct RuntimeStorageSnapshot {
     pub current_pc_box: usize,
     pub party_count: usize,
-    pub boxes: Vec<RuntimePcBoxSnapshot>,
+    pub boxes: SharedVec<RuntimePcBoxSnapshot>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -3487,22 +3504,6 @@ impl RuntimePartySnapshot {
                 })
                 .collect(),
             active_battle_slot: state.battle_active_party_index,
-        }
-    }
-}
-
-impl RuntimeStorageSnapshot {
-    fn from_state(state: &GameState) -> Self {
-        Self {
-            current_pc_box: state.current_pc_box,
-            party_count: state.storage.party.filled_slots(),
-            boxes: state
-                .storage
-                .pc_boxes
-                .iter()
-                .enumerate()
-                .map(RuntimePcBoxSnapshot::from_box)
-                .collect(),
         }
     }
 }

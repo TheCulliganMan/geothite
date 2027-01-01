@@ -1020,7 +1020,7 @@ mod tests {
     fn givepoke_uses_only_selected_box_and_reports_full_without_fatal_error() {
         let mut state = GameState::default();
         fill_party(&mut state.storage);
-        state.storage.pc_boxes = vec![full_box(0), PcBox::new(1)];
+        state.storage.pc_boxes = vec![full_box(0), PcBox::new(1)].into();
         state.current_pc_box = 0;
         state.sync_party_from_storage();
         let species_map = BTreeMap::from([("CYNDAQUIL".to_string(), species("CYNDAQUIL"))]);
@@ -1056,7 +1056,7 @@ mod tests {
     fn giveegg_is_party_only_and_reports_full_without_pc_fallback() {
         let mut state = GameState::default();
         fill_party(&mut state.storage);
-        state.storage.pc_boxes = vec![PcBox::new(0), PcBox::new(1)];
+        state.storage.pc_boxes = vec![PcBox::new(0), PcBox::new(1)].into();
         state.current_pc_box = 0;
         state.sync_party_from_storage();
         let species_map = BTreeMap::from([("TOGEPI".to_string(), species("TOGEPI"))]);

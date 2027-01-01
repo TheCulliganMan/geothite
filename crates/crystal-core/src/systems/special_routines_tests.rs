@@ -9990,7 +9990,7 @@ fn bug_contest_full_selected_box_discards_catch_without_alternate_box_routing() 
         }
         assert!(full_current_box.add_pokemon(boxed));
     }
-    state.storage.pc_boxes = vec![full_current_box, PcBox::new(1)];
+    state.storage.pc_boxes = vec![full_current_box, PcBox::new(1)].into();
     state.current_pc_box = 0;
     state.sync_party_from_storage();
     state.bug_contest.caught_mon = Some(pokemon("SCYTHER"));
@@ -11833,7 +11833,7 @@ fn give_odd_egg_rejects_full_party_without_pc_fallback() {
     for _ in 0..6 {
         assert!(state.storage.party.add_pokemon(pokemon("CHIKORITA")));
     }
-    state.storage.pc_boxes = vec![PcBox::new(0), PcBox::new(1)];
+    state.storage.pc_boxes = vec![PcBox::new(0), PcBox::new(1)].into();
     state.sync_party_from_storage();
     let species = species_catalog(&[("CLEFFA", 173), ("PICHU", 172)]);
     let learnsets = [

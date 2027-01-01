@@ -288,7 +288,8 @@ impl CrystalRuntime {
             runtime_asset_mount: Arc::new(RuntimeAssetMountCache::default()),
             audio: Arc::new(audio),
             viewport: GameViewport::default(),
-            map_catalog,
+            map_catalog: map_catalog.into(),
+            presentation_cache: Arc::default(),
             catalog_cache: Arc::new(OnceLock::new()),
         };
         // The first snapshot initializes the shared catalogs after the

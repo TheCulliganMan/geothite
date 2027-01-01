@@ -100,7 +100,7 @@ impl RuntimeOverworldSession {
     fn apply_overworld_input_live(
         &mut self,
         runtime: &CrystalRuntime,
-        buttons: Vec<GameButton>,
+        buttons: impl IntoIterator<Item = GameButton>,
         continuous_step: bool,
     ) -> Result<RuntimeOverworldFrame> {
         let frame = runtime.data.apply_overworld_input_with_movement(
@@ -324,6 +324,7 @@ impl RuntimeOverworldSession {
         player_action: BattleAction,
         enemy_action: BattleAction,
     ) -> Result<RecordedRuntimeMutation> {
+        let _turn = crystal_core::profiling::Phase::start("simulation.battle_turn");
         let mut state = self.state.clone();
         let overworld = self.overworld.clone();
         let mut divider_after = self.divider.clone();
@@ -372,6 +373,7 @@ impl RuntimeOverworldSession {
     where
         F: FnOnce(&mut dyn crystal_core::random::BattleRandomSource) -> Result<BattleAction>,
     {
+        let _turn = crystal_core::profiling::Phase::start("simulation.battle_turn");
         let mut state = self.state.clone();
         let overworld = self.overworld.clone();
         let mut divider_after = self.divider.clone();
@@ -400,7 +402,10 @@ impl RuntimeOverworldSession {
         let mut ai_recording = RecordingDivider::new(&mut divider_after);
         let mut ai_rng =
             crystal_core::random::ExactBattleRandom::new(state.random_state, &mut ai_recording);
-        let enemy_action = select_enemy_action(&mut ai_rng)?;
+        let enemy_action = {
+            let _ai = crystal_core::profiling::Phase::start("simulation.enemy_action");
+            select_enemy_action(&mut ai_rng)?
+        };
         if let Some(error) = ai_rng.divider_error() {
             anyhow::bail!("select exact enemy battle action: {error}");
         }
@@ -470,6 +475,7 @@ impl RuntimeOverworldSession {
             &mut dyn crystal_core::random::BattleRandomSource,
         ) -> Result<BattleAction, crystal_core::battle::turn::BattleTurnError>,
     {
+        let _turn = crystal_core::profiling::Phase::start("simulation.battle_turn");
         struct CountingBattleRandom<'a> {
             inner: &'a mut dyn crystal_core::random::BattleRandomSource,
             calls: &'a mut usize,
@@ -519,6 +525,7 @@ impl RuntimeOverworldSession {
         let mut move_selector =
             |combat: &crystal_core::battle::turn::BattleCombatState,
              rng: &mut dyn crystal_core::random::BattleRandomSource| {
+                let _ai = crystal_core::profiling::Phase::start("simulation.enemy_move");
                 let mut counting_rng = CountingBattleRandom {
                     inner: rng,
                     calls: &mut enemy_move_ai_random_calls,
@@ -542,6 +549,7 @@ impl RuntimeOverworldSession {
         let mut post_order_selector =
             |combat: &crystal_core::battle::turn::BattleCombatState,
              rng: &mut dyn crystal_core::random::BattleRandomSource| {
+                let _ai = crystal_core::profiling::Phase::start("simulation.enemy_post_order");
                 let mut counting_rng = CountingBattleRandom {
                     inner: rng,
                     calls: &mut enemy_post_order_ai_random_calls,

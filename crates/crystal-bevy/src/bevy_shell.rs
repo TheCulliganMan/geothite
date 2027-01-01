@@ -7281,6 +7281,10 @@ pub fn run_bevy_shell(
             .after(crystal_render_api::WorldRenderSet::RenderSync)
             .after(minnesota_grass_priority::draw),
     );
+    #[cfg(all(not(target_arch = "wasm32"), feature = "voxel-view"))]
+    if let Some(sink) = crystal_voxel_view::loading_trace::gameplay_sink() {
+        crystal_core::profiling::install(sink);
+    }
     #[cfg(all(feature = "voxel-view", not(test)))]
     field_ambience::install(&mut app);
     #[cfg(all(

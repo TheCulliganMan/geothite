@@ -5945,7 +5945,7 @@ fn pc_withdraw_and_move_rebuild_party_stats_and_clear_status() {
                 name: "TACKLE".into(), current_pp: 1, pp_ups: 0,
             });
             let mut state = GameState::default();
-            state.storage.pc_boxes = vec![PcBox::new(0)];
+            state.storage.pc_boxes = vec![PcBox::new(0)].into();
             assert!(state.storage.pc_boxes[0].add_pokemon(pokemon));
             let mut session = OverworldSession::with_events_and_objects(
                 OverworldMapData {
@@ -6005,7 +6005,7 @@ fn move_pokemon_without_mail_inserts_at_the_asm_box_cursor() {
     let mut target = PcBox::new(1);
     assert!(target.add_pokemon(named_pokemon("C")));
     assert!(target.add_pokemon(named_pokemon("D")));
-    state.storage.pc_boxes = vec![source, target];
+    state.storage.pc_boxes = vec![source, target].into();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
             seasonal_water: Default::default(),
@@ -6145,7 +6145,7 @@ fn move_pokemon_without_mail_supports_every_asm_party_box_path() {
     assert!(state.storage.party.add_pokemon(named_pokemon("PARTY_B")));
     let mut pc_box = PcBox::new(0);
     assert!(pc_box.add_pokemon(named_pokemon("BOX_A")));
-    state.storage.pc_boxes = vec![pc_box];
+    state.storage.pc_boxes = vec![pc_box].into();
     state.sync_party_from_storage();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {

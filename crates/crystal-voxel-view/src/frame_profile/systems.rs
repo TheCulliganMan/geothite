@@ -83,7 +83,9 @@ impl Layer<Registry> for SystemLayer {
             if stack.last().is_some_and(|top| top.id == *id) { stack.pop() } else { None }
         });
         let Some(running) = running else { return };
-        let duration_ms = running.start.elapsed().as_secs_f64() * 1000.;
+        let end = Instant::now();
+        super::waterfall::system(&running.name, running.commands, running.start, end);
+        let duration_ms = (end - running.start).as_secs_f64() * 1000.;
         static LIMIT: OnceLock<f64> = OnceLock::new();
         let limit = LIMIT.get_or_init(|| {
             std::env::var("GEOTHITE_SYSTEM_MS").ok()

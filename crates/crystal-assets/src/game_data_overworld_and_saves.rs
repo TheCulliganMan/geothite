@@ -1172,8 +1172,11 @@ impl GameDataSet {
         S::Error: std::fmt::Display,
     {
         let input_candidate = JoypadState::compute_mask(buttons);
+        let mut phases = crystal_core::profiling::Phase::start("simulation.stage_state");
         let mut staged_state = state.clone();
+        phases.next("simulation.stage_overworld");
         let mut staged_session = session.clone();
+        phases.next("simulation.environment_and_scripts");
         self.sync_seasonal_water(&staged_state, &mut staged_session)?;
         if !staged_session.on_natural_ice() {
             staged_session.natural_ice_slip = None;
@@ -1200,6 +1203,7 @@ impl GameDataSet {
             .is_engine_flag_set("ENGINE_BUG_CONTEST_TIMER")
             .map_err(|error| anyhow::anyhow!("check Bug Contest timer flag: {error}"))?;
         if !input_locked && !bug_contest_blocks_phone {
+            let _phone = crystal_core::profiling::Phase::start("simulation.phone");
             if let Some(phone_call) =
                 self.check_ordinary_phone_call(&mut staged_state, &staged_session, &mut rng)?
             {
@@ -1265,6 +1269,7 @@ impl GameDataSet {
             && !staged_session.has_required_object_steps()
             && (input_locked || !has_autonomous_objects)
         {
+            phases.next("simulation.idle");
             staged_state
                 .apply_joypad_mask(0)
                 .map_err(|error| anyhow::anyhow!("apply idle joypad mask: {error}"))?;
@@ -1300,6 +1305,7 @@ impl GameDataSet {
                 wild_battle: None,
             });
         }
+        phases.next("simulation.input");
         let joypad_event = staged_state
             .apply_joypad_mask(input_candidate)
             .map_err(|error| anyhow::anyhow!("apply joypad mask: {error}"))?;
@@ -1334,6 +1340,7 @@ impl GameDataSet {
             staged_state.script_runtime.script_ended = None;
         }
 
+        phases.next("simulation.movement");
         let mut movement = None;
         let mut ledge_jump = None;
         let mut grass_rustle = None;
@@ -1632,6 +1639,7 @@ impl GameDataSet {
                 staged_session.last_step_direction = None;
             }
             let moved = matches!(movement, Some(StepOutcome::Moved { .. }));
+            phases.next("simulation.step_events");
             // About 13% of ordinary steps on natural ice cause one extra step.
             // A forced step, ledge jump or blocked input never rearms it.
             if moved
@@ -1777,11 +1785,13 @@ impl GameDataSet {
                                         .is_none()
                                     && first_available_battle_party_index(&staged_state).is_some()
                                 {
+                                    let mut encounter = crystal_core::profiling::Phase::start("simulation.wild_roll");
                                     wild_encounter = self.check_wild_encounter_after_step(
                                         &mut staged_state,
                                         &staged_session,
                                         &mut rng,
                                     )?;
+                                    encounter.next("simulation.resolve_encounter");
                                     wild_battle = self.start_resolved_wild_encounter_after_step(
                                         &mut staged_state,
                                         &staged_session,
@@ -1852,6 +1862,7 @@ impl GameDataSet {
             && connection.is_none()
         {
             if has_autonomous_objects || staged_session.has_required_object_steps() {
+                let _objects = crystal_core::profiling::Phase::start("simulation.objects");
                 let object_advance = if overworld_input_locked {
                     staged_session.advance_required_object_steps_exact(&mut rng)
                 } else {
@@ -1876,6 +1887,7 @@ impl GameDataSet {
             }
         }
 
+        phases.next("simulation.commit");
         let autonomous_objects_changed = session.object_runtime_tiles
             != staged_session.object_runtime_tiles
             || session.object_facings != staged_session.object_facings;

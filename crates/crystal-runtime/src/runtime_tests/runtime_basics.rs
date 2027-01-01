@@ -9471,7 +9471,8 @@ fn synthetic_runtime_mount_fixture(name: &str) -> (PathBuf, AssetRoot, CrystalRu
         trainer_portraits: crystal_assets::TrainerPortraitOverrides::default(),
         audio: Arc::new(audio),
         viewport: GameViewport::default(),
-        map_catalog: Vec::new(),
+        map_catalog: Default::default(),
+        presentation_cache: Arc::default(),
         catalog_cache: Arc::new(OnceLock::new()),
     };
     (root, source, runtime)

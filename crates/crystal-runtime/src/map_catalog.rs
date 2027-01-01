@@ -1,54 +1,94 @@
 //! Share unchanged pack maps while preserving authoritative block writes.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use crystal_assets::superior_ice_cave;
+use crystal_core::shared_vec::SharedVec;
 use crystal_core::state::GameState;
 use crystal_core::world::map::OverworldMapData;
 
 use crate::{CrystalRuntime, RuntimeMapCatalogSnapshot};
+
+type Maps = SharedVec<Arc<RuntimeMapCatalogSnapshot>>;
+
+#[derive(Debug)]
+pub(super) struct CachedMaps {
+    base: Maps,
+    maps: Maps,
+    active: usize,
+    gate: u16,
+    overrides: BTreeMap<String, BTreeMap<(u16, u16), u16>>,
+}
 
 impl CrystalRuntime {
     pub(super) fn map_catalog_snapshot(
         &self,
         active_map: &OverworldMapData,
         state: &GameState,
-    ) -> Vec<Arc<RuntimeMapCatalogSnapshot>> {
-        self.map_catalog
-            .iter()
-            .map(|base| {
-                let map_name = base.map_name.as_str();
-                if active_map.name == map_name {
-                    // Live blocks take precedence over saved overrides, even
-                    // when a callback has restored the original pack blocks.
-                    if base.blocks == active_map.metatile_ids {
-                        return Arc::clone(base);
-                    }
-                    let mut snapshot = (**base).clone();
-                    snapshot.blocks.clone_from(&active_map.metatile_ids);
-                    Arc::new(snapshot)
-                } else if let Some(index) = crystal_assets::superior_ice_cave::gate_index(map_name, base.attributes.width, base.attributes.height, &base.events.warps) {
-                    let mut snapshot = (**base).clone();
-                    if let Some(overrides) = state.map_block_overrides.get(map_name) {
-                        for ((x,y),block) in overrides {
-                            snapshot.blocks[usize::from(*y)*usize::from(snapshot.attributes.width)+usize::from(*x)] = *block;
-                        }
-                    }
-                    snapshot.blocks[index] = crystal_assets::superior_ice_cave::gate_block(&state.time);
-                    if snapshot.blocks == base.blocks { Arc::clone(base) } else { Arc::new(snapshot) }
-                } else if let Some(overrides) = state.map_block_overrides.get(map_name) {
-                    // Connected maps can expose writes from a previous visit.
-                    let mut snapshot = (**base).clone();
-                    for ((x, y), block_id) in overrides {
-                        let index = usize::from(*y) * usize::from(snapshot.attributes.width)
-                            + usize::from(*x);
-                        snapshot.blocks[index] = *block_id;
-                    }
-                    Arc::new(snapshot)
-                } else {
-                    Arc::clone(base)
+    ) -> Maps {
+        let mut phase = crystal_core::profiling::Phase::start("snapshot.maps");
+        let gate = superior_ice_cave::gate_block(&state.time);
+        let cache = &self.presentation_cache.maps;
+        if let Ok(entry) = cache.try_lock()
+            && let Some(saved) = entry.as_ref()
+            && saved.base.shares_storage(&self.map_catalog)
+            && saved.gate == gate
+            && saved.maps[saved.active].map_name == active_map.name
+            && saved.maps[saved.active].blocks == active_map.metatile_ids
+            && saved.overrides == state.map_block_overrides
+        {
+            return saved.maps.clone();
+        }
+
+        // Walk the pack only on a change. Detach the vector only when some
+        // map actually differs. Never mutate a previously published snapshot.
+        phase.next("snapshot.rebuild_maps");
+        let mut maps = self.map_catalog.clone();
+        let mut active = None;
+        for (index, base) in self.map_catalog.iter().enumerate() {
+            let name = base.map_name.as_str();
+            if name == active_map.name {
+                // A callback may restore the live map before clearing its
+                // persisted overrides. Live blocks always win.
+                active = Some(index);
+                if base.blocks != active_map.metatile_ids {
+                    Arc::make_mut(&mut maps[index]).blocks.clone_from(&active_map.metatile_ids);
                 }
-            })
-            .collect()
+                continue;
+            }
+            let gate_index = superior_ice_cave::gate_index(
+                name, base.attributes.width, base.attributes.height, &base.events.warps,
+            );
+            let overrides = state.map_block_overrides.get(name);
+            if overrides.is_none() && gate_index.is_none_or(|i| base.blocks[i] == gate) {
+                continue;
+            }
+            let mut blocks = base.blocks.clone();
+            if let Some(overrides) = overrides {
+                for (&(x, y), &block) in overrides {
+                    blocks[usize::from(y) * usize::from(base.attributes.width) + usize::from(x)] = block;
+                }
+            }
+            if let Some(i) = gate_index {
+                blocks[i] = gate;
+            }
+            if blocks != base.blocks {
+                Arc::make_mut(&mut maps[index]).blocks = blocks;
+            }
+        }
+        if let Some(active) = active
+            && let Ok(mut entry) = cache.try_lock()
+        {
+            *entry = Some(CachedMaps {
+                base: self.map_catalog.clone(),
+                maps: maps.clone(),
+                active,
+                gate,
+                overrides: state.map_block_overrides.clone(),
+            });
+        }
+        maps
     }
 }
 
@@ -71,7 +111,7 @@ mod tests {
         let mut neighbor = (*base).clone();
         neighbor.map_name = "Neighbor".to_string();
         let neighbor = Arc::new(neighbor);
-        runtime.map_catalog = vec![Arc::clone(&base), Arc::clone(&neighbor)];
+        runtime.map_catalog = vec![Arc::clone(&base), Arc::clone(&neighbor)].into();
         let mut active = OverworldMapData {
             seasonal_water: Default::default(),
             name: base.map_name.clone(),
@@ -91,6 +131,8 @@ mod tests {
             .map_block_overrides
             .insert(neighbor.map_name.clone(), BTreeMap::from([((0, 0), 2)]));
         let changed = runtime.map_catalog_snapshot(&active, &state);
+        let repeated = runtime.clone().map_catalog_snapshot(&active, &state);
+        assert!(changed.shares_storage(&repeated));
         assert_eq!(changed[0].blocks[0], 1);
         assert_eq!(changed[1].blocks[0], 2);
         assert!(!Arc::ptr_eq(&changed[0], &base));
@@ -108,6 +150,10 @@ mod tests {
             .insert(base.map_name.clone(), BTreeMap::from([((0, 0), 3)]));
         let restored = runtime.map_catalog_snapshot(&active, &state);
         assert!(Arc::ptr_eq(&restored[0], &base));
+        assert_eq!(restored[1].blocks[0], 2);
+        state.map_block_overrides.remove("Neighbor");
+        let cleared = runtime.map_catalog_snapshot(&active, &state);
+        assert!(Arc::ptr_eq(&cleared[1], &neighbor));
         assert_eq!(restored[1].blocks[0], 2);
         assert_eq!(changed[0].blocks[0], 1);
         fs::remove_dir_all(path).expect("remove shared map fixture");

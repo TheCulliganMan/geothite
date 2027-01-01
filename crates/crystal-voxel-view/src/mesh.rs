@@ -523,9 +523,18 @@ enum TileImageSample {
 impl TerrainImageSamples {
     pub fn capture(frame: &VisualWorldFrame, images: &Assets<Image>) -> Self {
         let mut samples = Self::default();
+        let mut previous = None;
         for tile in &frame.tiles {
-            samples.pixels.entry(tile.texture.id()).or_insert_with(|| {
+            let id = tile.texture.id();
+            if previous == Some(id) {
+                continue;
+            }
+            previous = Some(id);
+            samples.pixels.entry(id).or_insert_with(|| {
                 let Some(image) = images.get(&tile.texture) else {
+                    return TileImageSample::Invalid;
+                };
+                let Some(pixels) = &image.data else {
                     return TileImageSample::Invalid;
                 };
                 let size = image.texture_descriptor.size;
@@ -533,11 +542,11 @@ impl TerrainImageSamples {
                 if size.width as usize != SOURCE_TILE_PIXELS
                     || size.height as usize != SOURCE_TILE_PIXELS
                     || size.depth_or_array_layers != 1
-                    || image.data.as_ref().expect("CPU image pixels").len() != expected_len
+                    || pixels.len() != expected_len
                 {
                     TileImageSample::Invalid
                 } else {
-                    TileImageSample::Rgba(image.data.as_ref().expect("CPU image pixels").clone())
+                    TileImageSample::Rgba(pixels.clone())
                 }
             });
         }

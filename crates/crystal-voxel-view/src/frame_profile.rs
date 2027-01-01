@@ -5,6 +5,7 @@
 pub(crate) mod allocations;
 mod hitches;
 mod hud;
+pub(crate) mod waterfall;
 #[cfg(feature = "operation-trace")]
 pub(crate) mod systems;
 
@@ -62,6 +63,8 @@ const MAIN: &[&str] = &[
     "frame.publish_phases",
     "frame.sync_3d",
     "region.sync_terrain",
+    "region.capture_sources",
+    "region.snapshot_atlas",
     "region.rebase_atlas",
     "region.animate_atlas",
     "region.water_phases",
@@ -88,6 +91,9 @@ const MAIN: &[&str] = &[
     "battle.terrain",
     "battle.warm_groves",
     "battle.freeze_terrain",
+    "battle.collect_terrain",
+    "battle.partition_terrain",
+    "battle.snapshot_materials",
     "battle.retain_meshes",
     "battle.publish_terrain",
     "battle.layout",
@@ -125,6 +131,7 @@ const OPERATIONS: &[&str] = &[
     "actor.prepare_appearance",
     "actor.animation_envelope",
     "battle.worker_wait",
+    "battle.worker",
     "battle.prepare_models",
     "battle.prepare_pictures",
     "battle.decode_sheet",
@@ -132,12 +139,16 @@ const OPERATIONS: &[&str] = &[
     "battle.species_prewarm",
     "battle.species_build",
     "battle.establish_camera",
+    "battle.index_terrain",
     "battle.prepare_mesh",
     "battle.prefetch_mesh",
     "battle.prepare_stage",
     "world.prepare_window",
     "world.source_atlas",
     "world.present_source_atlas",
+    "region.worker_wait",
+    "region.worker",
+    "region.acquire_window",
     "region.build_runtime",
     "region.build_source",
     "region.prepare_render_meshes",
@@ -174,6 +185,7 @@ fn send(record: Record) {
 }
 
 pub(super) fn passes(id: u32, cpu: BTreeMap<String, f64>, gpu: BTreeMap<String, f64>) {
+    waterfall::passes(id, &cpu, &gpu);
     hud::gpu(&gpu);
     send(Record::Passes { id, cpu, gpu });
 }
@@ -183,6 +195,13 @@ pub(super) fn gpu_support(supported: bool) {
 }
 
 impl Timing {
+    pub(super) fn detail(&self) -> Option<&Value> {
+        match self {
+            Self::Operation { detail, .. } => Some(detail),
+            Self::Frame(_) => None,
+        }
+    }
+
     pub(super) fn details(&mut self, args: &Value) {
         if let Self::Operation { detail, .. } = self {
             // Keep resource identities without copying arbitrary trace payloads.
@@ -205,6 +224,10 @@ impl Timing {
             }
             Self::Operation { index, detail } => {
                 JOBS[index].fetch_sub(1, Ordering::Relaxed);
+                let name = OPERATIONS[index];
+                if matches!(name, "battle.worker_wait" | "world.prepare_window" | "region.worker_wait") {
+                    waterfall::latency(name, start, end, &detail);
+                }
                 if let Ok(sink) = OPERATIONS_OUT.try_read()
                     && let Some((origin, output)) = sink.as_ref()
                     && start >= *origin
@@ -280,6 +303,7 @@ struct Frame {
     phases: [u64; RENDER.len()],
     dropped: u64,
     lost_events: u64,
+    waterfall_dropped: u64,
     allocations: Option<allocations::Sample>,
     pipelines_waiting: usize,
     mesh_buffer_bytes: u64,
@@ -304,6 +328,7 @@ struct Profile {
     update: Option<Update>,
     output: SyncSender<Record>,
     writer: Option<JoinHandle<()>>,
+    waterfall: Option<waterfall::Writer>,
     probe: Arc<AtomicBool>,
     dropped: u64,
 }
@@ -311,6 +336,9 @@ struct Profile {
 impl Drop for Profile {
     fn drop(&mut self) {
         ACTIVE.store(false, Ordering::Relaxed);
+        if let Some(writer) = self.waterfall.take() {
+            writer.close();
+        }
         allocations::stop();
         OPERATIONS_OUT.write().unwrap_or_else(|e| e.into_inner()).take();
         // Only shutdown waits for the writer. A GPU callback may still own
@@ -359,6 +387,7 @@ pub(super) fn register(app: &mut App) {
     ACTIVE.store(true, Ordering::Relaxed);
     render.insert_resource(Profile {
         start,
+        waterfall: waterfall::Writer::open(std::path::Path::new(&path), start, threshold),
         previous: None,
         update: None,
         output,
@@ -443,8 +472,8 @@ fn finish(
         return;
     };
     let id = update.id;
-    let interval_ms = profile.previous.replace(end)
-        .map(|last| (end - last).as_secs_f64() * 1000.);
+    let previous = profile.previous.replace(end);
+    let interval_ms = previous.map(|last| (end - last).as_secs_f64() * 1000.);
     if interval_ms.is_none()
         && let Some(adapter) = adapter
     {
@@ -461,10 +490,12 @@ fn finish(
         phases,
         dropped: profile.dropped,
         lost_events: LOST_EVENTS.load(Ordering::Relaxed),
+        waterfall_dropped: waterfall::dropped(),
         allocations: allocations::sample(),
         pipelines_waiting: cache.map_or(0, |cache| cache.waiting_pipelines().count()),
         mesh_buffer_bytes: meshes.map_or(0, |mesh| mesh.slabs_size() as u64),
     };
+    waterfall::frame(&sample, previous, end);
     hud::push(&sample);
     if profile.output.try_send(Record::Frame(sample)).is_err() {
         profile.dropped += 1;
@@ -475,7 +506,9 @@ fn finish(
         let probe = profile.probe.clone();
         let output = profile.output.clone();
         queue.on_submitted_work_done(move || {
-            let delay_ms = end.elapsed().as_secs_f64() * 1000.;
+            let completed = Instant::now();
+            let delay_ms = (completed - end).as_secs_f64() * 1000.;
+            waterfall::queue(id, end, completed);
             if output.try_send(Record::Queue { id, delay_ms }).is_err() {
                 LOST_EVENTS.fetch_add(1, Ordering::Relaxed);
             }
@@ -547,6 +580,9 @@ impl Frame {
         row["mesh_buffer_bytes"] = json!(self.mesh_buffer_bytes);
         row["pipelines_waiting"] = json!(self.pipelines_waiting);
         row["dropped_events"] = json!(self.lost_events);
+        if self.waterfall_dropped > 0 {
+            row["waterfall_dropped"] = json!(self.waterfall_dropped);
+        }
         row
     }
 }
@@ -762,6 +798,7 @@ mod tests {
             phases: [0; super::RENDER.len()],
             dropped: 0,
             lost_events: 0,
+            waterfall_dropped: 0,
             allocations: None,
             pipelines_waiting: 0,
             mesh_buffer_bytes: 0,

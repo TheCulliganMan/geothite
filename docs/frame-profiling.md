@@ -42,13 +42,69 @@ overlay behavior in builds with those tools.
 | `GEOTHITE_FRAME_HUD=1` | Show the panel on startup. Omit it to start hidden. |
 | `GEOTHITE_FRAME_GPU=0` | Disable pass timestamp collection for the frame file. By default the profiler uses the existing device capability checks. |
 | `GEOTHITE_FRAME_ALLOCATIONS=1` | Count heap requests and releases in the native game and prepared 3D preview. This adds overhead on allocator calls. |
-| `GEOTHITE_SYSTEM_MS=0.25` | In an `operation-trace` build, keep Bevy system and command spans at or above this duration. Zero includes all observed systems and can saturate the event channel. |
+| `GEOTHITE_WATERFALL=1` | Write a second, time-ordered view of the same capture for Perfetto. Requires a fresh frame profile path. |
+| `GEOTHITE_SYSTEM_MS=0.25` | In an `operation-trace` build, keep Bevy system and command spans at or above this duration in JSONL. Zero can saturate the event channel. The waterfall receives all observed system and command spans. |
 
 The standard native client records named field and battle systems and
 schedule boundaries. The optional `operation-trace` build also uses Bevy's
 system names through the existing tracing subscriber. The full Chrome
 trace has its own overhead. For baseline comparisons, match these options
 and leave the panel hidden.
+
+## Follow a single stall in Perfetto
+
+For a short native capture, use a fresh path and enable the waterfall in
+the same shell that starts the client.
+
+```powershell
+$profilePath = Join-Path $env:TEMP ("geothite-{0}.jsonl" -f [guid]::NewGuid())
+$env:GEOTHITE_FRAME_PROFILE = $profilePath
+$env:GEOTHITE_WATERFALL = '1'
+try {
+    just play-3d
+} finally {
+    Remove-Item Env:GEOTHITE_FRAME_PROFILE, Env:GEOTHITE_WATERFALL
+}
+Write-Output "$profilePath.trace.json"
+```
+
+Close the client normally to finish the JSON array. Open the resulting
+`.jsonl.trace.json` in Perfetto. The two files share a monotonic clock.
+The waterfall uses microseconds and the frame file reports milliseconds.
+Events can finish out of order. Use their timestamps to align tracks.
+
+1. Find **Stall** on **Render intervals**. Each slice spans consecutive
+   render cleanups. Its arguments include frame ID, map, encounter,
+   destination, prefetch lead, pipeline backlog and terrain upload bytes.
+   The first cleanup has no previous interval. These intervals measure
+   renderer cadence and cannot establish the exact display presentation time.
+2. Compare **Main schedule**, **Extraction to cleanup**, **Render schedule**
+   and **Graph encoding** at that time. Updates and renders can overlap.
+   Expand CPU threads to inspect `simulation.*`, `snapshot.*`, `state.*`,
+   field work and battle preparation. A `snapshot.rebuild_maps` or
+   `snapshot.rebuild_boxes` interval marks a cache miss.
+3. For a long battle entry, look across several frames. The independent
+   model, trainer, terrain, camera, mesh and stage tracks mark the frames
+   where each dependency was pending. Overlapping waits count only once
+   toward wall time. Camera fitting includes `battle.index_terrain`.
+4. Compare `region.worker_wait` or `battle.worker_wait` on **Outstanding
+   work** with the corresponding worker interval. The `consumer_tid`
+   argument identifies the thread that ended the wait. The longer
+   `world.prepare_window` spans include time until the client observes a
+   finished window. The renderer counters show staging volume, mesh buffer
+   size and pending pipeline count.
+5. Match **Pass readback** to the stalled frame by ID. It records CPU and
+   GPU pass durations at the time results arrived. The renderer exposes
+   no absolute GPU start times here. **Submission callbacks** include
+   driver and callback scheduling delay. Only one probe can be outstanding.
+
+The sidecar uses an independent bounded queue and a background writer.
+If it falls behind, the game drops diagnostic events. Check the final
+**Capture closed** marker for `dropped_events` and the JSONL frames for
+`waterfall_dropped`. An existing sidecar is never overwritten. A sidecar
+open failure leaves frame recording available. Enabling detailed graph
+boundaries adds scheduling barriers. Use matching options on both builds
+and leave the waterfall off for baseline frame pacing measurements.
 
 ## Compare two builds
 
@@ -96,6 +152,14 @@ This keeps speculative scenery out of the encounter queue. Smaller pools
 share Bevy's existing workers. A `battle.worker_wait` operation measures
 submission to first execution. Its `detail.kind` identifies the job. Tasks
 canceled before they start emit no wait sample.
+
+Authoritative ticks share the prior PC box and map actor sequences until
+an edit requires private data. Presentation snapshots reuse projected PC
+records by source identity. They reuse map lists only for the same base
+catalog, active map and live blocks, saved overrides and seasonal gate.
+The current box, party count and actor visibility still come from the live
+state. Background terrain requests retain the existing immutable window
+through dispatch and prepare their private frame on the worker.
 
 While walking, the native PBR renderer can prebuild neutral meshes for
 the first four candidates. The worker makes each picture available as

@@ -2987,9 +2987,11 @@ pub enum CommandChecksumError {
 }
 
 pub fn game_state_checksum(state: &GameState) -> Result<StateChecksum, StateChecksumError> {
+    let validation = crate::profiling::Phase::start("state.validate");
     state
         .validate_saved_state()
         .map_err(StateChecksumError::InvalidState)?;
+    drop(validation);
     game_state_checksum_unchecked(state)
 }
 
@@ -3004,12 +3006,22 @@ pub fn game_state_checksum(state: &GameState) -> Result<StateChecksum, StateChec
 pub fn game_state_checksum_unchecked(
     state: &GameState,
 ) -> Result<StateChecksum, StateChecksumError> {
-    let bytes = bincode::serde::encode_to_vec(state, state_checksum_binary_config())
+    let _timing = crate::profiling::Phase::start("state.checksum");
+    // Feed the exact same bincode sequence to the incremental checksum.
+    // No size prepass, full-state temporary buffer or second traversal.
+    struct ChecksumWriter(u32);
+
+    impl bincode::enc::write::Writer for ChecksumWriter {
+        fn write(&mut self, bytes: &[u8]) -> Result<(), bincode::error::EncodeError> {
+            self.0 = fnv1a32_extend(self.0, bytes);
+            Ok(())
+        }
+    }
+
+    let mut writer = ChecksumWriter(fnv1a32_bytes(&[]));
+    bincode::serde::encode_into_writer(state, &mut writer, state_checksum_binary_config())
         .map_err(|error| StateChecksumError::Encode(error.to_string()))?;
-    Ok(StateChecksum::new(
-        state.frame_counter,
-        fnv1a32_bytes(&bytes),
-    ))
+    Ok(StateChecksum::new(state.frame_counter, writer.0))
 }
 
 pub fn apply_command_with_checksum(
@@ -8490,6 +8502,9 @@ mod tests {
             mode: crate::world::movement::MovementMode::Normal,
         };
         let checksum = game_state_checksum(&state).expect("checksum");
+        let bytes = bincode::serde::encode_to_vec(&state, state_checksum_binary_config())
+            .expect("original authoritative encoding");
+        assert_eq!(checksum.hash(), fnv1a32_bytes(&bytes));
         assert_eq!(
             checksum,
             game_state_checksum_unchecked(&state).expect("unchecked checksum")

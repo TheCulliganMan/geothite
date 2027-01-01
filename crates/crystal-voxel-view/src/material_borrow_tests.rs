@@ -41,7 +41,7 @@ fn synchronize(
 ) {
     assert_eq!(
         crate::sync_terrain(
-            &frame,
+            crate::TerrainInput::Live(&frame),
             &crate::live_profiles::LiveProfiles::default(),
             &mut commands,
             &mut cache,

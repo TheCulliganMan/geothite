@@ -181,7 +181,6 @@ impl RuntimeGameShell {
         buttons: impl IntoIterator<Item = GameButton>,
         continuous_step: bool,
     ) -> Result<&RuntimeOverworldFrame> {
-        let buttons = buttons.into_iter().collect::<Vec<_>>();
         if !self.retain_runtime_journal {
             let frame = self
                 .session
@@ -194,7 +193,7 @@ impl RuntimeGameShell {
         }
         let recorded = self.session.stage_overworld_input(
             &self.runtime,
-            buttons,
+            buttons.into_iter().collect(),
             self.retain_runtime_journal,
             continuous_step,
         )?;

@@ -1717,7 +1717,7 @@ fn sync_voxel_view(
         Ok(TerrainSyncState::Pending)
     } else {
         sync_terrain(
-            &frame,
+            TerrainInput::Live(&frame),
             &profiles,
             &mut commands,
             &mut terrain_cache,
@@ -2619,9 +2619,17 @@ fn terrain_retirement_frames(previous: Option<&VisualWorldFrame>, next: &VisualW
     2
 }
 
+/// A preload already owns a stable source window. Retain that window through
+/// dispatch so only a live Bevy resource needs copying on the frame thread.
+#[derive(Clone, Copy)]
+enum TerrainInput<'a> {
+    Live(&'a VisualWorldFrame),
+    Prepared(&'a std::sync::Arc<VisualWorldFrame>),
+}
+
 #[allow(clippy::too_many_arguments)]
 fn sync_terrain(
-    frame: &VisualWorldFrame,
+    input: TerrainInput<'_>,
     profiles: &live_profiles::LiveProfiles,
     commands: &mut Commands,
     cache: &mut TerrainRevisionCache,
@@ -2632,6 +2640,10 @@ fn sync_terrain(
     materials: &mut ResMut<Assets<VoxelMaterial>>,
     terrain_entities: &mut Query<(&mut Visibility, &mut Transform), VoxelTerrainFilter>,
 ) -> Result<TerrainSyncState, TerrainSyncError> {
+    let frame = match input {
+        TerrainInput::Live(frame) => frame,
+        TerrainInput::Prepared(frame) => frame.as_ref(),
+    };
     let _trace = loading_trace::span(
         "region.sync_terrain",
         || serde_json::json!({"map":frame.map_id.as_ref()}),
@@ -2785,7 +2797,8 @@ fn sync_terrain(
             }
         }
         builds.started += 1;
-        let mut build_frame = frame.clone();
+        let mut phase = None;
+        loading_trace::phase(&mut phase, "region.snapshot_atlas");
         let source_texture = frame.map_texture.clone();
         // The host overwrites its viewport image during every scroll. Own an
         // immutable copy for the lifetime of this mesh, including async work.
@@ -2793,13 +2806,44 @@ fn sync_terrain(
             .get(&frame.map_texture)
             .ok_or(TerrainSyncError::SourceTextureUnavailable)?;
         let atlas = destination_preload::build_atlas(source);
-        build_frame.map_texture = images.add(atlas);
+        let build_texture = images.add(atlas);
+        loading_trace::phase(&mut phase, "region.capture_sources");
         let samples = TerrainImageSamples::capture(frame, images);
+        #[cfg(not(target_arch = "wasm32"))]
+        let window = match input {
+            TerrainInput::Live(frame) => std::sync::Arc::new(frame.clone()),
+            TerrainInput::Prepared(frame) => std::sync::Arc::clone(frame),
+        };
+        drop(phase);
         let build_key = next_key.clone();
         let profile_document = profiles.document.clone();
         builds.key = Some(next_key.clone());
         #[cfg(not(target_arch = "wasm32"))]
+        let queued = frame_profile::enabled().then(|| {
+            (bevy::platform::time::Instant::now(), builds.speculative)
+        });
+        #[cfg(not(target_arch = "wasm32"))]
         let build = async move {
+            if let Some((start, speculative)) = queued {
+                let end = bevy::platform::time::Instant::now();
+                if let Some(mut timing) = frame_profile::timing("region.worker_wait") {
+                    timing.details(&serde_json::json!({
+                        "map": window.map_id.as_ref(),
+                        "kind": if speculative { "preload" } else { "live" },
+                    }));
+                    timing.finish(start, end);
+                }
+            }
+            let _work = loading_trace::span("region.worker", || {
+                serde_json::json!({"map":window.map_id.as_ref()})
+            });
+            let mut build_frame = {
+                let _copy = loading_trace::span("region.acquire_window", || {
+                    serde_json::json!({"map":window.map_id.as_ref()})
+                });
+                std::sync::Arc::unwrap_or_clone(window)
+            };
+            build_frame.map_texture = build_texture;
             #[cfg(feature = "operation-trace")]
             let _span = bevy::log::info_span!("crystal_terrain_build").entered();
             // SurfaceMeshData -> Bevy Mesh conversion walks and moves every
@@ -2850,6 +2894,8 @@ fn sync_terrain(
         }
         #[cfg(target_arch = "wasm32")]
         {
+            let mut build_frame = frame.clone();
+            build_frame.map_texture = build_texture;
             #[cfg(feature = "terrain-worker-browser")]
             let ticket = if terrain_worker::browser::availability()
                 == terrain_worker::browser::Availability::Ready
@@ -6252,7 +6298,7 @@ mod renderer_tests {
                     mut images:ResMut<Assets<Image>>,mut meshes:ResMut<Assets<Mesh>>,
                     mut materials:ResMut<Assets<VoxelMaterial>>,
                     mut entities:Query<(&mut Visibility,&mut Transform),VoxelTerrainFilter>| {
-                    sync_terrain(&frame,&live_profiles::LiveProfiles::default(),&mut commands,
+                    sync_terrain(crate::TerrainInput::Live(&frame),&live_profiles::LiveProfiles::default(),&mut commands,
                         &mut cache,&mut builds,&mut images,&mut meshes,&mut materials,&mut entities).unwrap();
                 });
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -6366,7 +6412,7 @@ mod renderer_tests {
                 mut images: ResMut<Assets<Image>>, mut meshes: ResMut<Assets<Mesh>>,
                 mut materials: ResMut<Assets<VoxelMaterial>>,
                 mut entities: Query<(&mut Visibility,&mut Transform),VoxelTerrainFilter>| {
-                sync_terrain(&frame,&live_profiles::LiveProfiles::default(),&mut commands,
+                sync_terrain(crate::TerrainInput::Live(&frame),&live_profiles::LiveProfiles::default(),&mut commands,
                     &mut cache,&mut builds,&mut images,&mut meshes,&mut materials,&mut entities).unwrap();
             });
         app.update();
@@ -6425,7 +6471,7 @@ mod renderer_tests {
     ) {
         assert_eq!(
             sync_terrain(
-                &frame,
+                crate::TerrainInput::Live(&frame),
                 &live_profiles::LiveProfiles::default(),
                 &mut commands,
                 &mut cache,
@@ -6484,7 +6530,7 @@ mod renderer_tests {
                 mut entities:Query<(&mut Visibility,&mut Transform),VoxelTerrainFilter>| {
                 // Deliberately absent source atlas proves the first update
                 // reaches actual replacement submission, rather than a wait.
-                assert_eq!(sync_terrain(&frame,&live_profiles::LiveProfiles::default(),&mut commands,
+                assert_eq!(sync_terrain(crate::TerrainInput::Live(&frame),&live_profiles::LiveProfiles::default(),&mut commands,
                     &mut cache,&mut builds,&mut images,&mut meshes,&mut materials,&mut entities),
                     Err(TerrainSyncError::SourceTextureUnavailable));
             });
@@ -6581,7 +6627,7 @@ mod renderer_tests {
                     assert_eq!(builds.started, 0);
                 }
                 let result = sync_terrain(
-                    &frame,
+                    crate::TerrainInput::Live(&frame),
                     &live_profiles::LiveProfiles::default(),
                     &mut commands,
                     &mut cache,
@@ -6651,7 +6697,7 @@ mod renderer_tests {
                 let root = commands.spawn((VoxelTerrain, (terrain_transform(cache.built_frame.as_ref().unwrap()),
 Visibility::Hidden,))).id();
                 cache.solid_entity = Some(root);
-                assert_eq!(sync_terrain(&frame, &live_profiles::LiveProfiles::default(),
+                assert_eq!(sync_terrain(crate::TerrainInput::Live(&frame), &live_profiles::LiveProfiles::default(),
                     &mut commands, &mut cache, &mut builds, &mut images, &mut meshes,
                     &mut materials, &mut entities), Ok(TerrainSyncState::Ready));
             });
@@ -6911,7 +6957,7 @@ Visibility::Hidden,))).id();
                     mut images: ResMut<Assets<Image>>, mut meshes: ResMut<Assets<Mesh>>,
                     mut materials: ResMut<Assets<VoxelMaterial>>,
                     mut entities: Query<(&mut Visibility, &mut Transform), VoxelTerrainFilter>| {
-                    assert_eq!(sync_terrain(&frame, &live_profiles::LiveProfiles::default(), &mut commands, &mut cache, &mut builds,
+                    assert_eq!(sync_terrain(crate::TerrainInput::Live(&frame), &live_profiles::LiveProfiles::default(), &mut commands, &mut cache, &mut builds,
                         &mut images, &mut meshes, &mut materials, &mut entities),
                         Ok(TerrainSyncState::Pending));
                 });

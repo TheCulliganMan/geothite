@@ -263,7 +263,7 @@ fn a_covering_preload_prevents_a_duplicate_foreground_rebuild() {
             mut commands: Commands, mut cache: ResMut<TerrainRevisionCache>, mut builds: ResMut<TerrainBuildQueue>,
             mut images: ResMut<Assets<Image>>, mut meshes: ResMut<Assets<Mesh>>,
             mut materials: ResMut<Assets<VoxelMaterial>>, mut entities: Query<(&mut Visibility, &mut Transform), VoxelTerrainFilter>| {
-            assert!(matches!(sync_terrain(&frame, &profiles, &mut commands, &mut cache, &mut builds,
+            assert!(matches!(sync_terrain(crate::TerrainInput::Live(&frame), &profiles, &mut commands, &mut cache, &mut builds,
                 &mut images, &mut meshes, &mut materials, &mut entities), Ok(TerrainSyncState::Pending)));
         });
     app.update();
@@ -326,7 +326,7 @@ fn a_proven_connection_keeps_resident_geometry_while_a_late_replacement_is_pendi
             mut commands: Commands, mut cache: ResMut<TerrainRevisionCache>, mut builds: ResMut<TerrainBuildQueue>,
             mut images: ResMut<Assets<Image>>, mut meshes: ResMut<Assets<Mesh>>,
             mut materials: ResMut<Assets<VoxelMaterial>>, mut entities: Query<(&mut Visibility, &mut Transform), VoxelTerrainFilter>| {
-            assert!(matches!(sync_terrain(&frame, &profiles, &mut commands, &mut cache, &mut builds,
+            assert!(matches!(sync_terrain(crate::TerrainInput::Live(&frame), &profiles, &mut commands, &mut cache, &mut builds,
                 &mut images, &mut meshes, &mut materials, &mut entities), Ok(TerrainSyncState::Pending)));
         });
     app.world_mut()

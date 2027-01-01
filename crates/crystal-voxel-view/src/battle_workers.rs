@@ -51,6 +51,9 @@ impl BattleWorkers {
                     timing.finish(start, end);
                 }
             }
+            let _work = crate::loading_trace::span("battle.worker", || {
+                serde_json::json!({"kind":kind})
+            });
             work()
         })
     }

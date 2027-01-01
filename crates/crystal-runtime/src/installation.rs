@@ -599,6 +599,7 @@ impl Installation {
             runtime_files: Arc::default(),
             trainer_portraits,
             map_catalog,
+            presentation_cache: Arc::default(),
             runtime_asset_mount: Arc::new(RuntimeAssetMountCache {
                 installation: Some(self),
                 ..Default::default()

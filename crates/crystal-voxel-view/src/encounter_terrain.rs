@@ -17,6 +17,7 @@ use crystal_render_api::{
     BattleFlashMode, BattleLocationFrame, VisualBattleFrame, VisualBattleLocation, VisualWorldFrame,
 };
 use std::collections::HashMap;
+use std::sync::{Arc, LazyLock};
 mod floor_palette;
 mod retained_correspondence;
 mod walking_ground;
@@ -255,11 +256,26 @@ struct Bounds {
     max: Vec3,
 }
 
-/// Immutable scenery bounds, indexed once when the encounter is frozen.
+type PendingTree = LazyLock<BlockerTree, Box<dyn FnOnce() -> BlockerTree + Send + Sync>>;
+
+/// Freeze only the bounds under exclusive World access. The camera worker
+/// partitions them once and shares the finished tree with the live scene.
 /// Branch bounds only reject impossible hits; leaves retain the exact sight
 /// predicate used by the original flat scan.
-#[derive(Clone, Default)]
-struct StaticBlockers(std::sync::Arc<BlockerTree>);
+#[derive(Clone)]
+struct StaticBlockers(Arc<PendingTree>);
+
+impl Default for StaticBlockers {
+    fn default() -> Self {
+        Self::new(Vec::new())
+    }
+}
+
+impl StaticBlockers {
+    fn new(bounds: Vec<Bounds>) -> Self {
+        Self(Arc::new(PendingTree::new(Box::new(move || BlockerTree::new(bounds)))))
+    }
+}
 
 // Camera fitting takes a scene snapshot while the field is still live. Only
 // the mutable shot and fades need private state, not the spatial indices.
@@ -288,7 +304,7 @@ struct BlockerNode {
     range: std::ops::Range<usize>,
     children: Option<[usize; 2]>,
 }
-impl StaticBlockers {
+impl BlockerTree {
     fn visible_or_shadow(&self, camera: Transform, viewport: Vec2, far: f32, ground: f32) -> bool {
         !self.nodes.is_empty() && self.query_view(0, camera, viewport, far, ground)
     }
@@ -336,7 +352,7 @@ impl StaticBlockers {
         if !out.bounds.is_empty() {
             out.build(0..out.bounds.len());
         }
-        Self(std::sync::Arc::new(out))
+        out
     }
 }
 
@@ -1197,6 +1213,15 @@ impl EncounterTerrain {
                 "viewport": [viewport.x, viewport.y],
             })
         });
+        if let Some(scene) = &self.frozen {
+            let _index = crate::loading_trace::span("battle.index_terrain", || serde_json::json!({}));
+            LazyLock::force(&scene.omitted.0);
+            LazyLock::force(&scene.static_blockers.0);
+            LazyLock::force(&scene.grass_lens_blockers.0);
+            if let Some(sight) = &scene.object_sight {
+                LazyLock::force(&sight.bounds.0);
+            }
+        }
         // Search every supported stage at ordinary elevations first. A higher
         // view is a fallback only when that complete search finds no low shot.
         let original = layout.clone();
@@ -2774,6 +2799,8 @@ fn freeze_checked(
             "generation": location.generation,
         })
     });
+    let mut phase = None;
+    crate::loading_trace::phase(&mut phase, "battle.collect_terrain");
     let cache = world
         .get_resource::<TerrainRevisionCache>()
         .ok_or("voxel terrain cache is unavailable")?;
@@ -2882,6 +2909,7 @@ fn freeze_checked(
             grass_coverage,
         });
     }
+    crate::loading_trace::phase(&mut phase, "battle.partition_terrain");
     let mut kept = Vec::with_capacity(leaves.len());
     for mut leaf in leaves {
         if authentic.contains(leaf.bounds) {
@@ -2988,6 +3016,7 @@ fn freeze_checked(
         }
     }
     // Validate all material/image inputs before creating any retained assets.
+    crate::loading_trace::phase(&mut phase, "battle.snapshot_materials");
     let source_materials = world
         .get_resource::<Assets<VoxelMaterial>>()
         .ok_or("voxel materials are unavailable")?;
@@ -3079,6 +3108,7 @@ fn freeze_checked(
     // Only accepted leaves get GPU handles. Border exclusions above still
     // participate in the same camera and shadow proof. The world is exclusive
     // until publication, so sorted indices cannot change in between.
+    drop(phase);
     if kept.iter().any(|leaf| leaf.mesh.handle().is_none()) {
         let _trace = crate::loading_trace::span("battle.retain_meshes", || {
             serde_json::json!({"leaves": kept.len()})
@@ -3391,6 +3421,8 @@ mod tests {
             }
         }
         let mut indexed = StaticBlockers::new(bounds.clone());
+        let camera_copy = indexed.clone();
+        assert!(std::ptr::eq(&*camera_copy, &*indexed));
         for start in [
             Vec3::new(-20.0, 4.0, -20.0),
             Vec3::new(20.0, 0.5, 20.0),

@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use bevy::prelude::{IVec2, UVec2};
+use crystal_core::shared_vec::SharedVec;
 
 use crate::RuntimeMapCatalogSnapshot;
 
@@ -78,27 +79,26 @@ pub(super) fn placements<'a, M: VisibleMapCatalogEntry>(
 #[derive(Default)]
 pub(super) struct BlockIdentity {
     active: String,
-    maps: Vec<Arc<RuntimeMapCatalogSnapshot>>,
+    maps: SharedVec<Arc<RuntimeMapCatalogSnapshot>>,
     hash: Option<u64>,
 }
 
 impl BlockIdentity {
-    pub(super) fn get(&mut self, active: &str, maps: &[Arc<RuntimeMapCatalogSnapshot>]) -> u64 {
+    pub(super) fn get(
+        &mut self,
+        active: &str,
+        maps: &SharedVec<Arc<RuntimeMapCatalogSnapshot>>,
+    ) -> u64 {
         if let Some(hash) = self.hash
             && self.active == active
-            && self.maps.len() == maps.len()
-            && self.maps.iter().zip(maps).all(|(old, new)| {
-                // Saved block overrides recreate a few entries per snapshot.
-                Arc::ptr_eq(old, new) || old == new
-            })
+            && (self.maps.shares_storage(maps) || self.maps == *maps)
         {
             return hash;
         }
         let hash = block_identity(active, maps);
         self.hash = Some(hash);
         active.clone_into(&mut self.active);
-        self.maps.clear();
-        self.maps.extend_from_slice(maps);
+        self.maps = maps.clone();
         hash
     }
 }
@@ -307,7 +307,8 @@ mod tests {
 
     #[test]
     fn cached_component_tracks_active_map_and_distant_block_edits() {
-        let mut maps: Vec<_> = chain("east", 12).into_iter().map(Arc::new).collect();
+        let mut maps: crystal_core::shared_vec::SharedVec<_> =
+            chain("east", 12).into_iter().map(Arc::new).collect();
         let mut cache = BlockIdentity::default();
         let initial = cache.get("Region0", &maps);
         maps[9] = Arc::new((*maps[9]).clone());

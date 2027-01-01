@@ -1956,6 +1956,13 @@ fn clear_battle_participant_markers(state: &mut GameState) {
     for pokemon in state.storage.party.pokemon.iter_mut().flatten() {
         pokemon.turns_in_battle = 0;
     }
+    // In ordinary encounters no boxed participant has a marker. Avoid
+    // detaching the entire PC from the transactional snapshot just to write zeros.
+    if !state.storage.pc_boxes.iter().any(|pc_box| {
+        pc_box.pokemon.iter().flatten().any(|pokemon| pokemon.turns_in_battle != 0)
+    }) {
+        return;
+    }
     for pc_box in &mut state.storage.pc_boxes {
         for pokemon in pc_box.pokemon.iter_mut().flatten() {
             pokemon.turns_in_battle = 0;

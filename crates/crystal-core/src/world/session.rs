@@ -13,6 +13,7 @@ use crate::random::CrystalRandomState;
 #[cfg(any(test, feature = "test-fixtures"))]
 use crate::random::Random;
 use crate::random::{CrystalRandom, DividerSource};
+use crate::shared_vec::SharedVec;
 use crate::state::{EventFlagMemory, GameState, RoamingPokemonState};
 use crate::systems::special_routines::BugContestEncounterEntry;
 
@@ -52,7 +53,9 @@ pub struct OverworldSession {
     pub frame: u64,
     pub map: OverworldMapData,
     pub map_events: MapEvents,
-    pub objects: Vec<ObjectEvent>,
+    /// Authored actor data is shared across ticks. Changes to an actor's
+    /// source coordinates detach the staged session before editing it.
+    pub objects: SharedVec<ObjectEvent>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     trainer_patrol_origins: BTreeMap<String, TilePosition>,
     pub object_runtime_tiles: BTreeMap<String, TilePosition>,
@@ -630,7 +633,7 @@ impl OverworldSession {
             trainer_patrol_origins: object_patrol::trainer_origins(&map.name, &objects),
             map,
             map_events,
-            objects,
+            objects: objects.into(),
             object_runtime_tiles: BTreeMap::new(),
             unloaded_object_presentation: BTreeMap::new(),
             object_last_runtime_tiles: BTreeMap::new(),
@@ -4691,7 +4694,7 @@ impl WarpTransition {
             trainer_patrol_origins: object_patrol::trainer_origins(&map.name, &objects),
             map,
             map_events,
-            objects,
+            objects: objects.into(),
             object_runtime_tiles: BTreeMap::new(),
             unloaded_object_presentation: BTreeMap::new(),
             object_last_runtime_tiles: BTreeMap::new(),
@@ -4752,7 +4755,7 @@ impl ConnectionTransition {
             trainer_patrol_origins: object_patrol::trainer_origins(&map.name, &objects),
             map,
             map_events,
-            objects,
+            objects: objects.into(),
             object_runtime_tiles: BTreeMap::new(),
             unloaded_object_presentation: BTreeMap::new(),
             object_last_runtime_tiles: BTreeMap::new(),
@@ -7199,7 +7202,7 @@ mod tests {
         let mut restored = OverworldSession::with_events_and_objects(
             map_with_blocks(3, 2, vec![0; 6]),
             MapEvents::default(),
-            session.objects.clone(),
+            session.objects.to_vec(),
             tileset(),
             TilePosition::new(0, 1),
         );
@@ -9130,7 +9133,7 @@ mod tests {
         assert_eq!(session.frame, 42);
         assert_eq!(session.player.tile, TilePosition::new(4, 6));
         assert_eq!(session.player.mode, MovementMode::Surf);
-        assert_eq!(session.objects, destination_objects);
+        assert_eq!(session.objects.as_slice(), destination_objects.as_slice());
         assert_eq!(
             session.object_facings.get("DESTINATION_NPC"),
             Some(&Direction::Up)
@@ -9315,7 +9318,7 @@ mod tests {
         assert_eq!(session.frame, 77);
         assert_eq!(session.player.tile, TilePosition::new(0, 2));
         assert_eq!(session.player.mode, MovementMode::Surf);
-        assert_eq!(session.objects, destination_objects);
+        assert_eq!(session.objects.as_slice(), destination_objects.as_slice());
         assert_eq!(
             session.object_facings.get("CONNECTION_NPC"),
             Some(&Direction::Right)

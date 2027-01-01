@@ -750,7 +750,7 @@ pub(super) fn prepare(
         builds.defer_to_world_preload = false;
         let admission = bevy::platform::time::Instant::now();
         let terrain_state = sync_terrain(
-            frame,
+            TerrainInput::Prepared(frame),
             &profiles,
             &mut commands,
             cache,
