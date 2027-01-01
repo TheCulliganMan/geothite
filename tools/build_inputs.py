@@ -136,7 +136,16 @@ def frozen(directory, component, files, lane):
     source.mkdir()
     try:
         parents = set()
-        for name, digest in files.items():
+        # Capture active edits first. Otherwise an editor can repeatedly
+        # invalidate a late-sorting source while the unchanged tree copies.
+        # Only the copy order changes. Identity, hashes and path census still
+        # use the entire requested set in its original deterministic order.
+        def unchanged(name):
+            prior = previous.get(name)
+            return prior is not None and prior[0] == files[name]
+
+        for name in sorted(files, key=unchanged):
+            digest = files[name]
             original = ROOT / name
             dest = source / name
             if dest.parent not in parents:
