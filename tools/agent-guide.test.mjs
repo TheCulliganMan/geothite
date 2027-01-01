@@ -47,6 +47,10 @@ test('staging binds the agent entry point, grid, source, pack and every generate
   for (const source of ['guide.js', 'world-audit.js', 'atlas.js', 'habitats.js','overview3d.js'])
     assert.ok(entry.includes("from './" + source + revision + "'"));
   assert.ok((await explorer('habitats.js')).includes("from './guide.js" + revision + "'"));
+  const habitats = await explorer('dex-habitats.js');
+  for (const source of ['guide.js', 'habitats.js'])
+    assert.ok(habitats.includes("from './" + source + revision + "'"));
+  assert.ok((await explorer('dex-habitats.css')).includes('.habitat-preview'));
   assert.ok((await explorer('world-audit.js')).includes("from './guide.js" + revision + "'"));
   const verify=()=>publishAgentGuide(site,root,true);
   const files=await verify();

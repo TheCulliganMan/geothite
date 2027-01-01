@@ -28,8 +28,28 @@ against that game's `CRYSTAL_KEEPSAKES_PACK`. Keep its `records.json`,
 `moves.json`, `areas.json` and `provenance.json` together. Staging applies
 the effective game data after the move gallery, preserves media URLs and
 records the source media hash separately from the new game data hash.
-Locations use the in-game AREA list with default starter access. They do
-not guarantee access during a specific event or include scripted gifts.
+The downloadable areas and the expandable in-game AREA list use default
+starter access. They omit scripted gifts and can differ from a particular save.
+
+### Linked habitat maps
+
+On a species page, open **Locations** and choose a place, method, season or
+time. Select a percentage to highlight the corresponding tiles. Each percentage
+is the species share after an encounter or bite. **Open in World Guide** takes
+you to the circled tile. Selecting a Pokémon in the inspector links back to
+its page with the patch and conditions selected.
+
+The map reads the same versioned `explorer/manifest.json`, `encounters.json`
+and native terrain images as the World Guide. Stage the matching
+`NORTHSTAR_MAP_DIR` from `export_overworld_guide` with the site. This keeps
+species pages current when reusing an older Pokédex media export. Previews
+without seasonal data retain the static location list.
+
+Green and snow are ground-cover samples. During a thaw use the green
+schedule. Local grass, starter conditions, swarms, Safari permit tables and
+frozen fishing holes use their own encounter cells. Actual weather can change
+the odds. A species without mapped wild tiles keeps its acquisition notes and
+evolution links.
 
 For a local guide update without staging the rest of the site, pass a
 separate output directory. Overlay its files on the original staged guide.

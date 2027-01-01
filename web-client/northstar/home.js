@@ -294,6 +294,18 @@ async function showGuide() {
     status.hidden = true;
     if (fair) window.mountStateFair(root, signal);
     else window.mountPokedex(root, signal);
+    if (root.querySelector('.dex-page[data-page=entry]') && !root.querySelector('.cut-notice')) {
+      // The map belongs to this shell's Guide release, including when the
+      // Pokédex was restaged from an older media export.
+      const revision = guideVersion ? '?v=' + encodeURIComponent(guideVersion) : '';
+      const maps = document.createElement('link');
+      maps.rel = 'stylesheet';
+      maps.href = '/explorer/dex-habitats.css' + revision;
+      root.append(maps);
+      import('/explorer/dex-habitats.js' + revision).then(module => {
+        if (!signal.aborted) return module.mountDexHabitats(root, signal);
+      }).catch(error => console.error('Could not open habitat maps', error));
+    }
     const dialog = root.querySelector('#comparison');
     const syncDialog = () => content.classList.toggle('guide-dialog', !!dialog?.open);
     if (dialog) {

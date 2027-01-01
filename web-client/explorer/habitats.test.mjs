@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {habitatAt,habitatSamples,habitatRegions} from './habitats.js';
+import {habitatLink,speciesSites} from './dex-habitats.js';
 
 test('habitat clicks resolve exact local grid, not the visual section or a whole route',()=>{
   const grass={label:'Grass',methods:[{method:'Grass'}]};
@@ -83,6 +84,54 @@ const fixtureIndex={schema:1,source:'a',packSha256:'b',contentSha256:'c',catalog
   ]}
 }};
 const fixtureMap={id:'lake',width:2,height:1,sections:[{map:'LAKE',x:0,y:0,width:2,height:1}]};
+
+test('species links round-trip a local grass patch, clock, season and starter through the inspector',async()=>{
+  const index=structuredClone(fixtureIndex);
+  const room=index.rooms.LAKE;
+  const grass={...room.groups[1].methods[0],method:'Local habitat',time:'morning',
+    condition:'Ordinary encounters',story:'Birchit chosen'};
+  room.groups.push({label:'PINE BANK',methods:[grass,{...grass,time:'night',chance:0}]});
+  room.rows=['0103'];
+  const map={id:'route-3',name:'Route 3',width:7,height:9,
+    sections:[{map:'LAKE',x:5,y:8,width:2,height:1}]};
+  const sites=speciesSites({maps:[map],index},'A');
+  const site=sites[0];
+  assert.equal(site.method,'Local habitat');
+  assert.deepEqual(site.slots.map(s=>[s.weather,s.time,s.cells]),[['green','morning',[{x:6,y:8}]]]);
+  const href=habitatLink(site,site.slots[0]);
+  assert.ok(href.startsWith('/#maps?'));
+  const params=new URLSearchParams(href.split('?')[1]);
+  assert.equal(params.get('habitatSpecies'),'A');
+  assert.equal(params.get('time'),'day');
+  await withInspector(index,fixtureCapture,async(inspector,win)=>{
+    inspector.setMap(map,'green','day',true,params);
+    await inspector.open(map,Number(params.get('habitatX')),Number(params.get('habitatY')),'green','day');
+    const link=win.document.querySelector('.habitat-species-match a');
+    const back=new URL(link.getAttribute('href'),'https://game.example');
+    assert.equal(back.pathname,'/pokedex/species/a.html');
+    assert.equal(back.hash,'#locations-title');
+    for(const key of ['map','weather','habitatTime','habitatStory','habitatMethod','habitatX','habitatY']) {
+      assert.equal(back.searchParams.get(key),params.get(key),key);
+    }
+  });
+});
+
+test('species schedules drop frozen Surf, keep ice holes and expand untimed permit tables',()=>{
+  const index=structuredClone(fixtureIndex);
+  const room=index.rooms.LAKE;
+  const method={...room.groups[1].methods[0],method:'Safari grass',condition:'Safari permit required',
+    time:null,weather:null};
+  room.groups.push({label:'PINE PORTAGE',methods:[method]});
+  room.snowRows=['0203'];
+  const map={...fixtureMap,name:'Lake'};
+  const sites=speciesSites({maps:[map],index},'A');
+  const clocks=method=>sites.find(site=>site.method===method).slots.map(s=>[s.weather,s.time]);
+  assert.deepEqual(clocks('Surf'),[['green','day']]);
+  assert.deepEqual(clocks('Old Rod'),[['snow','day']]);
+  assert.deepEqual(clocks('Safari grass'),[['snow','morning'],['snow','day'],['snow','night']]);
+  assert.equal(speciesSites({maps:[map],index},'ABSENT').length,0);
+  assert.ok(!speciesSites({maps:[{...map,permanentWinter:true}],index},'A').some(site=>site.method==='Surf'));
+});
 
 test('encounter picking leaves visible map pins passive and restores them on close',async()=>{
   await withInspector(fixtureIndex,fixtureCapture,async(inspector,win)=>{

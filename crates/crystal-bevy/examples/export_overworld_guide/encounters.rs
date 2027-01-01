@@ -7,14 +7,14 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
-use crystal_assets::GameDataSet;
+use crystal_assets::{GameDataSet, SafariHabitat, SafariSurface};
 use crystal_core::northstar::weather::Sky;
 use crystal_core::northstar::winter_water::{self, Phase};
 use crystal_core::state::GameState;
 use crystal_core::systems::time::GameDate;
 use crystal_core::world::bridge;
 use crystal_core::world::collision::{
-    PlayerTraversalState, Terrain, can_enter_tile, describe_collision, sample_collision,
+    PlayerTraversalState, Terrain, can_enter_tile, describe_collision, permissions, sample_collision,
     sample_raw_collision,
 };
 use crystal_core::world::encounters::{
@@ -242,6 +242,32 @@ fn field_methods(
     Ok(methods)
 }
 
+// Preserve steps use their own weighted tables throughout the day. Rods
+// still use the map's ordinary fishing tables, including at open ice holes.
+fn safari_method(
+    habitat: &SafariHabitat,
+    surface: SafariSurface,
+    names: &BTreeMap<String, String>,
+) -> Option<Value> {
+    let (method, rate, slots) = match surface {
+        SafariSurface::Grass => ("Safari grass", habitat.grass_rate, &habitat.grass),
+        SafariSurface::Water => ("Safari Surf", habitat.water_rate, &habitat.water),
+    };
+    if rate == 0 {
+        return None;
+    }
+    // Validated Safari tables contain one weighted slot per species.
+    let entries = slots
+        .iter()
+        .map(|slot| (slot.species.clone(), (u16::from(slot.weight), slot.level, slot.level)))
+        .collect();
+    Some(json!({
+        "method":method, "condition":"Safari permit required", "story":"All journeys",
+        "chance":rate, "chanceOutOf":256, "weightOutOf":100,
+        "entries":entries_json(entries, names), "scaling":false,
+    }))
+}
+
 fn room(
     data: &GameDataSet,
     name: &str,
@@ -267,6 +293,10 @@ fn room(
     let mut indices = BTreeMap::<String, usize>::new();
     let mut layers = Vec::new();
     let wild = data.wild_encounters_for_map(name);
+    let safari = data
+        .safari_zone
+        .as_ref()
+        .filter(|zone| zone.maps.contains_key(name));
     let field = data.field_encounters.get(name);
     let mut water_methods = None;
     let mut rod_methods = None;
@@ -292,7 +322,7 @@ fn room(
                 let frozen_surface =
                     matches!(phase, Phase::Frozen) && winter_water::seasonal_raw_at(name, tile, raw);
                 let ice_hole = frozen_surface
-                    && sample.permission == crystal_core::world::collision::permissions::WATER
+                    && sample.permission == permissions::WATER
                     && winter_water::ice_hole(name, tile, width as u16, height as u16);
                 let zone = wild.and_then(|w| w.zone_at(x, y));
                 let walkable = [
@@ -315,15 +345,25 @@ fn room(
                 let surface = session.current_encounter_surface_checked_with_land_encounters(
                     cave || zone.is_some(),
                 )?;
-                let grass = !frozen_surface && surface == Some(EncounterSurface::Grass) && walkable;
+                let grass = !frozen_surface
+                    && surface == Some(EncounterSurface::Grass)
+                    && walkable
+                    && (safari.is_none() || raw == permissions::TALL_GRASS);
                 session.player.mode = MovementMode::Surf;
                 let water = !frozen_surface
+                    && (safari.is_none() || raw == permissions::WATER)
                     && session.current_encounter_surface_checked_with_land_encounters(false)?
                         == Some(EncounterSurface::Water)
                     && (terrain == Terrain::Water || bridge::is_bridge(sample.permission));
+                let habitat = match safari {
+                    Some(zone) => zone.habitat_at(data, name, tile)?,
+                    None => None,
+                };
                 // Rod casting checks the raw facing collision, unlike Surf's
                 // bridge-layer resolution; don't claim fishing on elevated decks.
-                let fishable = terrain == Terrain::Water && (!frozen_surface || ice_hole);
+                let fishable = terrain == Terrain::Water
+                    && (!frozen_surface || ice_hole)
+                    && (safari.is_none() || habitat.is_some());
                 let tree = field.is_some_and(|f| f.table(FieldEncounterKind::Headbutt).is_some())
                     && data
                         .field_moves
@@ -337,14 +377,23 @@ fn room(
                             && o.spritemovedata == "SPRITEMOVEDATA_SMASHABLE_ROCK"
                     });
                 let key = format!(
-                    "{grass}:{water}:{fishable}:{tree}:{rock}:{ice_hole}:{}",
+                    "{grass}:{water}:{fishable}:{tree}:{rock}:{ice_hole}:{}:{}",
+                    habitat.map_or("", |h| h.id.as_str()),
                     zone.filter(|_| grass).map_or("", |z| z.id.as_str())
                 );
                 let index = if let Some(&i) = indices.get(&key) {
                     i
                 } else {
                     let mut methods = Vec::new();
-                    if grass {
+                    if let Some(habitat) = habitat {
+                        if grass {
+                            methods.extend(safari_method(habitat, SafariSurface::Grass, names));
+                        }
+                        if water {
+                            methods.extend(safari_method(habitat, SafariSurface::Water, names));
+                        }
+                    }
+                    if grass && safari.is_none() {
                         if let Some(source) = wild {
                             let mut base = source.clone();
                             if let Some(zone) = zone {
@@ -388,7 +437,7 @@ fn room(
                             }
                         }
                     }
-                    if water {
+                    if water && safari.is_none() {
                         if water_methods.is_none() {
                             let mut list = Vec::new();
                             if let Some(source) = wild {
@@ -445,6 +494,8 @@ fn room(
                         ensure!(i <= 255, "too many distinct habitats in {name}");
                         let label = if ice_hole {
                             "Ice fishing hole".to_owned()
+                        } else if let Some(habitat) = habitat {
+                            habitat.id.replace('_', " ")
                         } else if water && !fishable {
                             "Water beneath bridge".to_owned()
                         } else if water || fishable {

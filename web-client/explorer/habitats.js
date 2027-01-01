@@ -1,5 +1,18 @@
 import { guideAsset } from './guide.js';
 
+// Both the inspector and species pages resolve tiles against the very same
+// map capture. A stale grid must never be drawn over a different release.
+export async function loadHabitats(capture) {
+  const response=await fetch(guideAsset('/explorer/encounters.json'));
+  if (!response.ok) throw Error('Habitat index unavailable');
+  const index=await response.json();
+  if (index.schema!==1 || index.source!==capture.source || index.packSha256!==capture.packSha256 ||
+      index.contentSha256!==capture.contentSha256 || index.catalogSha256!==capture.catalogSha256 ||
+      index.edition!==capture.hostedEdition || index.version!==capture.hostedVersion)
+    throw Error('Habitat data belongs to a different release');
+  return index;
+}
+
 // The same room can be a section inside an outdoor composite. Convert view
 // coordinates to room-local tiles before indexing the compiled habitat grid.
 export function habitatAt(index, map, x, y,weather="green") {
@@ -33,6 +46,7 @@ export function habitatSamples(index,map,weather="green") {
 
 // Derived only from exact native habitat cells. One view may contain several
 // rooms with different encounter tables; never combine them by visual terrain.
+// Null time or story requests every scenario for a species timetable.
 export function habitatRegions(index,map,{weather='green',time='day',story='After the League',method='',species=''}={}) {
   const regions=[];
   for(const section of map.sections||[]) {
@@ -40,28 +54,31 @@ export function habitatRegions(index,map,{weather='green',time='day',story='Afte
     if(!room||room.width!==section.width||room.height!==section.height) continue;
     const rows=weather==='snow'&&room.snowRows?room.snowRows:room.rows;
     const groups=new Map();
+    for(const [id,group] of room.groups.entries()) {
+      const methods=group.methods.filter(m=>m.chance!==0 && (!m.time||time===null||m.time===time)&&
+        (!m.weather||m.weather===weather)&&(story===null||m.story==='All journeys'||m.story===story)&&
+        (!method||m.method===method)&&m.entries.some(e=>e.weight>0&&(!species||e.species===species)));
+      if(methods.length)groups.set(id,{id,label:group.label,room:section.map,methods,cells:[]});
+    }
+    if(!groups.size)continue;
     for(let y=0;y<room.height;y++) {
       if(typeof rows[y]!=='string'||rows[y].length!==room.width*2)continue;
       for(let x=0;x<room.width;x++) {
         const id=Number.parseInt(rows[y].slice(x*2,x*2+2),16);
-        if(!id)continue;
-        const group=room.groups[id];
-        if(!group)continue;
-        if(!groups.has(id)) {
-          const methods=group.methods.filter(m=>(!m.time||m.time===time)&&
-            (!m.weather||m.weather===weather)&&(m.story==='All journeys'||m.story===story)&&
-            (!method||m.method===method)&&m.entries.some(e=>e.weight>0&&(!species||e.species===species)));
-          groups.set(id,{label:group.label,room:section.map,methods,cells:[]});
-        }
-        const region=groups.get(id);
-        if(region.methods.length)region.cells.push({x:x+section.x,y:y+section.y});
+        groups.get(id)?.cells.push({x:x+section.x,y:y+section.y});
       }
     }
     regions.push(...[...groups.values()].filter(region=>region.cells.length));
   }
   return regions;
 }
-const methodColor=m=>m==='Grass'?'#79ef73':m==='Surf'?'#63bfff':m.endsWith('Rod')?'#ffd06d':m==='Cave floor'?'#b8a0ff':m==='Headbutt'?'#fda477':'#f390d6';
+export function methodColor(method) {
+  if (['Grass','Local habitat','Safari grass'].includes(method)) return '#79ef73';
+  if (method.endsWith('Surf')) return '#63bfff';
+  if (method.endsWith('Rod')) return '#ffd06d';
+  if (method==='Cave floor') return '#b8a0ff';
+  return method==='Headbutt'?'#fda477':'#f390d6';
+}
 const regionColor=r=>methodColor(r.methods[0].method);
 const element=(tag,text,cls)=>{const node=document.createElement(tag); if(text)node.textContent=text;if(cls)node.className=cls;return node;};
 const percent=(n,d)=>new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:1}).format(n/d);
@@ -78,6 +95,10 @@ const title=value=>value[0].toUpperCase()+value.slice(1);
 // Keep encounter-specific state separate from the map's visual Day/Night.
 // These keys are written only for the current view, never ordinary map links.
 export const habitatViewKeys=['habitatMode','habitatTime','habitatStory','habitatSpecies','habitatMethod'];
+export function habitatQuery(map, {x,y}, {time,weather,method,story}) {
+  return {map,weather,habitatX:x,habitatY:y,habitatTime:time,habitatMethod:method,
+    ...(story==='All journeys'?{}:{habitatStory:story})};
+}
 const validTimes=['morning','day','night'];
 function readView(params,time) {
   const value=params.get('habitatTime');
@@ -126,15 +147,7 @@ export function createHabitats(capture, focusTile, closeTile, browseView=()=>{},
     overlay.hidden=!overlayOn;
   }
   function read() {
-    request ??= fetch(guideAsset('encounters.json')).then(async response=>{
-      if (!response.ok) throw Error('Habitat index unavailable');
-      const index=await response.json();
-      if (index.schema!==1 || index.source!==capture.source || index.packSha256!==capture.packSha256 ||
-          index.contentSha256!==capture.contentSha256 || index.catalogSha256!==capture.catalogSha256 ||
-          index.edition!==capture.hostedEdition || index.version!==capture.hostedVersion)
-        throw Error('Habitat data belongs to a different release');
-      return index;
-    }).catch(error=>{request=null;throw error;});
+    request ??= loadHabitats(capture).catch(error=>{request=null;throw error;});
     return request;
   }
   function header(heading) {
@@ -178,9 +191,13 @@ export function createHabitats(capture, focusTile, closeTile, browseView=()=>{},
     filters.append(select('Encounter time',[['morning','Morning (4–10 am)'],['day','Day (10 am–6 pm)'],['night','Night (6 pm–4 am)']],selection.time,(value,focus)=>{selection.time=value;render(at,selection,coords,index);restoreFocus(focus);changed();}));
     if (story.length) filters.append(select('Story state',story.map(s=>[s,s]),selection.story,(value,focus)=>{selection.story=value;render(at,selection,coords,index);restoreFocus(focus);changed();}));
     panel.append(filters);
-    const methods=group.methods.filter(m=>(!m.time||m.time===selection.time) &&
+    const methods=group.methods.filter(m=>m.chance!==0 && (!m.time||m.time===selection.time) &&
       (!m.weather||m.weather===selection.weather) &&
       (m.story==='All journeys'||m.story===selection.story));
+    if (selection.method) {
+      const matches=m=>m.method===selection.method && m.entries.some(e=>e.species===selection.species);
+      methods.sort((a,b)=>Number(matches(b))-Number(matches(a)));
+    }
     const summary=element('p','Rates use the installed game’s tables. Each row shows the species chance after a bite or encounter and its combined base chance per attempt.','habitat-caption');
     panel.append(summary);
     for (const method of methods) {
@@ -196,7 +213,7 @@ export function createHabitats(capture, focusTile, closeTile, browseView=()=>{},
         :method.method.endsWith('Rod')?'per cast · needs rod and a bank or permitted canoe'
         : ['Headbutt','Rock Smash'].includes(method.method)?'per use'
         : 'base chance per eligible step';
-      if (method.method==='Surf') event+=' · water traversal required';
+      if (method.method.endsWith('Surf')) event+=' · water traversal required';
       card.append(element('small',event+' · '+method.condition+(method.forecast?' · Sample: '+method.forecast.toLowerCase():'')));
       if (!method.entries.length) card.append(element('p','None under these conditions.'));
       else {
@@ -205,10 +222,12 @@ export function createHabitats(capture, focusTile, closeTile, browseView=()=>{},
         for (const column of ['Pokémon','Base Lv.','Species odds']) labels.append(element('th',column));
         thead.append(labels);table.append(thead);
         const body=element('tbody');
+        const params=new URLSearchParams(habitatQuery(activeMap.id,at,{...selection,method:method.method}));
+        if(method.condition)params.set('condition',method.condition);
         for (const mon of method.entries) {
           const row=element('tr'),name=element('td');
           const link=element('a',mon.name);
-          link.href='/pokedex/species/'+encodeURIComponent(mon.name.toLowerCase())+'.html';
+          link.href='/pokedex/species/'+encodeURIComponent(mon.name.toLowerCase())+'.html?'+params+'#locations-title';
           name.append(link);
           const levels=mon.low===mon.high?String(mon.low):mon.low+'–'+mon.high;
           const chance=element('td',percent(mon.weight,method.weightOutOf),'habitat-weight');
@@ -251,7 +270,7 @@ export function createHabitats(capture, focusTile, closeTile, browseView=()=>{},
       if (token!==current) return;
       const at=habitatAt(index,map,x,y,weather);
       if (!at) {panel.append(element('p','No mapped room at this coordinate.'));return;}
-      render(at,selection,'X '+x+' · Y '+y,index);
+      render({...at,x,y},selection,'X '+x+' · Y '+y,index);
       panel.focus({preventScroll:true});
     } catch(error) {
       if(token===current) {header('Wild encounters unavailable');panel.append(element('p',error.message));}

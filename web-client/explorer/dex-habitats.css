@@ -1,0 +1,135 @@
+/* Scoped to the active Pokédex page's shadow root. */
+.dex-habitats {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.habitat-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.habitat-controls label {
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.habitat-controls select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 5px;
+  padding: 0 10px;
+  color: var(--ink);
+  background: var(--pale);
+  border: 1px solid #3c4a65;
+  border-radius: 8px;
+  font-size: 15px;
+  text-overflow: ellipsis;
+}
+.habitat-controls select:hover { border-color: var(--green); }
+.habitat-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr);
+  gap: clamp(16px, 3vw, 32px);
+}
+.habitat-preview a {
+  display: block;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.habitat-preview a:hover { border-color: var(--green); }
+.habitat-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(240px, 33vw, 400px);
+  margin: 14px;
+  background: radial-gradient(#41557355 1px, transparent 1px) center / 12px 12px;
+}
+.habitat-art img, .habitat-art canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.habitat-art img { opacity: .64; }
+.habitat-art canvas {
+  filter: drop-shadow(0 0 1px #071427) drop-shadow(0 0 3px var(--habitat-color));
+}
+.habitat-art:not([data-state=ready]) :is(img, canvas),
+.habitat-art[data-state=ready] span { visibility: hidden; }
+.habitat-open {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 50px;
+  padding: 10px 16px;
+  color: var(--green);
+  background: var(--pale);
+  font-weight: 600;
+}
+.habitat-open strong { color: var(--ink); font-size: 17px; }
+.habitat-preview p { margin-top: 10px; font-variant-numeric: tabular-nums; }
+.habitat-tables {
+  position: relative;
+  max-height: clamp(290px, 37vw, 450px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #516482 transparent;
+}
+.habitat-tables table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.habitat-tables table + table { margin-top: 14px; }
+.habitat-tables caption {
+  padding: 8px 4px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.habitat-tables th { font-size: 13px; font-weight: 600; }
+.habitat-tables small { display: block; font-weight: 400; }
+.habitat-tables th:first-child { text-align: left; }
+.habitat-tables td { padding: 0; text-align: center; }
+.habitat-tables button {
+  width: 100%;
+  min-height: 44px;
+  background: var(--pale);
+  color: var(--ink);
+  border-radius: 7px;
+  font-weight: 600;
+}
+.habitat-tables button:hover { box-shadow: inset 0 0 0 1px var(--green); }
+.habitat-tables button[aria-pressed=true] { color: #0f2530; background: var(--green); }
+.habitat-tables button:focus-visible { outline-offset: 1px; }
+.habitat-empty button { margin-left: 6px; color: var(--green); font-weight: 600; }
+.habitat-key { padding-top: 15px; margin-top: 16px; border-top: 1px solid var(--line); }
+.habitat-key span { white-space: nowrap; }
+@media (max-width: 800px) {
+  .habitat-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .habitat-results { grid-template-columns: minmax(0, 1fr); }
+  .habitat-art { height: clamp(195px, 65vw, 320px); margin: 10px; }
+}
+@media (max-width: 440px) {
+  .habitat-controls { gap: 8px; }
+  .habitat-controls select { font-size: 14px; padding-inline: 4px; }
+  .habitat-tables th { font-size: 12px; }
+  .habitat-tables td { font-size: 13px; }
+  .habitat-open { padding-inline: 12px; }
+}

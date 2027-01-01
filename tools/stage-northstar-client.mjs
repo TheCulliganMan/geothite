@@ -38,6 +38,7 @@ export const shellAssets = [
   'northstar/companion.css', 'northstar/home.css', 'northstar/home.js', 'northstar/lake.js',
   'northstar/cry.js', 'northstar/sounds.js',
   'explorer/index.html', 'explorer/explorer.css', 'explorer/explorer.js',
+  'explorer/dex-habitats.js', 'explorer/dex-habitats.css',
   'explorer/guide.js', 'explorer/overview3d.js', 'explorer/guide.css', 'explorer/world-audit.js', 'explorer/atlas.js', 'explorer/habitats.js',
 ];
 const previewGuideAssets = [
