@@ -556,8 +556,7 @@ async fn run_browser() -> Result<()> {
         BevyMultiplayerConfig::Meshtastic(_) => None,
     });
     let save_path = browser_save_path_for_identity(runtime.modpack().id(), player_id);
-    let continue_save_path = select_browser_save(&runtime, &save_path, player_id)
-        .context("Northstar could not open your save. Keep this browser’s site data")?;
+    let (quick_save_path, continue_save_path) = browser_startup_paths(&runtime, save_path, player_id);
     // The parent frame only requests this after a successful in-game save.
     // Use the normal validated slot, never a path or state from the page.
     let resume = js_sys::Reflect::get(&js_sys::global(), &"__crystalResumeAfterSwitch".into())
@@ -572,7 +571,7 @@ async fn run_browser() -> Result<()> {
         },
     };
     let config = BevyShellConfig {
-        quick_save_path: Some(save_path),
+        quick_save_path,
         multiplayer,
         // Start the browser in classic mode even before display preferences bind.
         // An explicit 3D link selects the regional camera from the first frame.
@@ -580,6 +579,39 @@ async fn run_browser() -> Result<()> {
         ..Default::default()
     };
     crystal_bevy::run_bevy_shell(asset_root, runtime, start, config)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn browser_startup_paths(
+    runtime: &CrystalRuntime,
+    original: PathBuf,
+    player_id: Option<u64>,
+) -> (Option<PathBuf>, Option<PathBuf>) {
+    use crystal_core::save::{save_backup_path, save_slot_exists};
+
+    let recovery = original.with_extension("recovery.crystalsave");
+    // Once the player has saved separately, keep Continue and every writer
+    // on that slot, even if a later build can read the old files again.
+    if matches!(save_slot_exists(&recovery), Ok(false))
+        && matches!(save_slot_exists(&save_backup_path(&recovery)), Ok(false))
+        && let Ok(selected) = select_browser_save(runtime, &original, player_id)
+    {
+        return (Some(original), selected);
+    }
+    let result = crystal_runtime::prepare_recovery_slot(runtime, &original, &recovery);
+    let status = match result {
+        Ok(true) => "continue",
+        Ok(false) => "empty",
+        Err(_) => "disabled",
+    };
+    let notice = js_sys::Array::new();
+    notice.push(&status.into());
+    notice.push(&format!("crystal.save.v1.{}", original.display()).into());
+    let _ = js_sys::Reflect::set(&js_sys::global(), &"__crystalSaveRecovery".into(), &notice);
+    match result {
+        Ok(found) => (Some(recovery.clone()), found.then_some(recovery)),
+        Err(_) => (None, None),
+    }
 }
 
 #[cfg(target_arch = "wasm32")]

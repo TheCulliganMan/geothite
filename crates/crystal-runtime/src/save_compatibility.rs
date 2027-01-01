@@ -464,6 +464,46 @@ pub fn read_runtime_save_import(runtime: &CrystalRuntime, bytes: &[u8]) -> Resul
     }
 }
 
+/// Opens an isolated slot after normal loading failed. Returns whether Continue
+/// is available. Storage errors or an unreadable recovery pair prevent writes.
+pub fn prepare_recovery_slot(
+    runtime: &CrystalRuntime,
+    original: &Path,
+    recovery: &Path,
+) -> Result<bool> {
+    ensure!(original != recovery, "recovery requires a separate save slot");
+    if save::save_slot_exists(recovery)? || save::save_slot_exists(&save::save_backup_path(recovery))? {
+        return prepare_runtime_save_slot(runtime, recovery, |_| recovery.to_path_buf());
+    }
+    if save::save_slot_was_deleted(recovery)? || save::save_slot_was_deleted(original)? {
+        return Ok(false);
+    }
+    // Retry only approved imports or idle checkpoints with stale presentation
+    // history. Never relax the checksum, edition or gameplay validation.
+    let Some(selected) = read_pair(original, |bytes| {
+        if let Ok(state) = read_runtime_save_import(runtime, bytes) {
+            return Ok(state);
+        }
+        let saved = save::read_save_game_bytes_for_modpack(
+            bytes,
+            original.display().to_string(),
+            runtime.modpack(),
+            &runtime.pack_identity().content_hash,
+        )?;
+        let state = normalize_upgrade_checkpoint(saved.into_state(), runtime.data())?;
+        runtime.restore_validated_partners(state)
+    }) else {
+        return Ok(false);
+    };
+    save::write_new_compatible_save(
+        recovery,
+        selected.state,
+        runtime.modpack(),
+        &runtime.pack_identity().content_hash,
+    )?;
+    Ok(true)
+}
+
 fn migration_policy(runtime: &CrystalRuntime) -> Result<Option<Compatibility>> {
     let Some(metadata) = runtime_compatibility(runtime)? else {
         return Ok(None);

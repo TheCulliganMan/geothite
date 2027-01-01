@@ -41,7 +41,7 @@
     </script>
     <link rel="modulepreload" href="./server-clock.js">
     <link rel="modulepreload" href="./renderer-bundle.js">
-    <link rel="stylesheet" href="./mobile-player.css?v=20261231-controls">
+    <link rel="stylesheet" href="./mobile-player.css?v=20261231-recovery">
     <link rel="stylesheet" href="./player-display.css?v=20261212-2">
     <link rel="stylesheet" href="/view-navigation.css">
     <link rel="stylesheet" href="./social-chat.css?v=20261212-lcd">
@@ -471,6 +471,7 @@
         </div>
       </form>
     </dialog>
+    <p id="save-notice" role="status" hidden></p>
     <dialog id="save-games-dialog" aria-labelledby="save-games-title">
       <header class="menu-header"><h2 id="save-games-title">Save games</h2><button type="button" data-close>Done</button></header>
       <div class="menu-body">
@@ -933,6 +934,42 @@
           }
           mountPlayerCustomization(wasm, { document, window });
           const saves = mountSaveManagement(wasm, { document, window });
+          if (window.__crystalSaveRecovery) {
+            const [state, key] = window.__crystalSaveRecovery;
+            const notice = document.querySelector('#save-notice');
+            notice.textContent = {
+              continue: 'Continue uses a separate save. Your original files are still in Save games.',
+              empty: 'Your old save couldn’t load. New Game saves separately. Keep this browser’s site data.',
+              disabled: 'Saving is unavailable this session. Your old files are untouched. Keep this browser’s site data.',
+            }[state];
+            const panel = document.createElement('section');
+            panel.textContent = notice.textContent;
+            const actions = document.createElement('div');
+            actions.className = 'save-actions';
+            panel.append(actions);
+            document.querySelector('#save-games-dialog .menu-body').prepend(panel);
+            for (const [suffix, name] of [['', 'original'], ['.bak', 'backup']]) {
+              let encoded;
+              try { encoded = localStorage.getItem(key + suffix); } catch { break; }
+              if (encoded === null) continue;
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.textContent = name === 'original' ? 'Download original' : 'Download old backup';
+              button.onclick = () => {
+                let data = encoded;
+                try { data = Uint8Array.from(atob(encoded), c => c.charCodeAt(0)); }
+                catch { /* Preserve undecodable storage exactly as text. */ }
+                const link = document.createElement('a');
+                link.download = 'northstar-' + name + (typeof data === 'string' ? '.txt' : '.crystalsave');
+                link.href = URL.createObjectURL(new Blob([data]));
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+              };
+              actions.append(button);
+            }
+            notice.hidden = false;
+            setTimeout(() => { notice.hidden = true; }, 9000);
+          }
           if (session.hosted) {
             const safety = document.querySelector('#player-safety');
             safety.hidden = false;
