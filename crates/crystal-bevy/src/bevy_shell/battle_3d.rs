@@ -89,6 +89,24 @@ fn capture_presented_battle(
         commands.insert_resource(frame);
         return Ok(());
     }
+    // The opponent's classic exit precedes a dialogue pause. Throw only
+    // when the actual send-out starts, so the ball never hangs over a text
+    // box. Keep the normal 36-tick deadline and the separate shiny clock.
+    let mut presentation = shell.visible_send_out_animation.clone();
+    let mut winding_up = false;
+    if frame.map_id.starts_with("Mn")
+        && let Some(send) = presentation.as_mut()
+        && send.side == crate::core::battle::turn::BattleSide::Enemy
+        && send.frame < VisibleSendOutAnimation::NORMAL_FRAMES
+        && let Some(trainer) = frame.trainers[1].as_mut()
+    {
+        const ARRIVAL: u8 = 18;
+        winding_up = send.frame < ARRIVAL;
+        if send.frame <= ARRIVAL {
+            trainer.release_progress = Some(f32::from(send.frame) / f32::from(ARRIVAL));
+        }
+        send.frame = send.frame.saturating_sub(ARRIVAL);
+    }
     let animation = shell.visible_move_animations.front();
     let mut source_pictures: [Option<SpriteFrame>; 2] = [None, None];
     let (player_visible, enemy_visible) = visible_move_battler_visibility(animation);
@@ -209,7 +227,7 @@ fn capture_presented_battle(
         } else {
             source_frame
         };
-        let send_out = shell.visible_send_out_animation.as_ref().filter(|animation| {
+        let send_out = presentation.as_ref().filter(|animation| {
             (animation.side == crate::core::battle::turn::BattleSide::Player) == is_player
         });
         let reveal_tiles = send_out.and_then(VisibleSendOutAnimation::battler_clip_tiles);
@@ -459,7 +477,7 @@ fn capture_presented_battle(
             None,
         )?);
     }
-    if let Some(send_out) = shell.visible_send_out_animation.as_ref() {
+    if let Some(send_out) = presentation.as_ref().filter(|_| !winding_up) {
         if !send_out.shiny || send_out.frame < VisibleSendOutAnimation::NORMAL_FRAMES {
             frame.source = Some(capture_immersive_send_out_frame(
                 snapshot, send_out, &frame.battlers, art, &shell.asset_root, images,

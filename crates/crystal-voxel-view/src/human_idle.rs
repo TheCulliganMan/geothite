@@ -447,6 +447,17 @@ impl HumanIdle {
             if let Some(targets) = palms {
                 let across = if folded { 0.66 } else { 0. };
                 arm_reach::reach_around(rig, pose, self.arms[side], side, targets[side], across);
+                // Keep the signature stance and free hand. Blend the casting
+                // arm out of the portrait, then return it to its live target.
+                if side == 1 && let Some(cast) = delivery {
+                    let ready = [upper, lower, wrist].map(|joint| pose[joint].rotation);
+                    aim(rig, pose, upper, lower, cast.arm[0]);
+                    aim(rig, pose, lower, wrist, cast.arm[1]);
+                    rotate_world(rig, pose, wrist, cast.wrist);
+                    for (joint, start) in [upper, lower, wrist].into_iter().zip(ready) {
+                        pose[joint].rotation = start.slerp(pose[joint].rotation, cast.entry);
+                    }
+                }
                 continue;
             }
             if let Some([arm, forearm]) =
@@ -933,7 +944,7 @@ pub(crate) mod validation {
                 for battle in [
                     TrainerPose::battle(VisualBattleSide::Enemy),
                     TrainerPose::battle(VisualBattleSide::Player),
-                    TrainerPose::throwing(0.52),
+                    TrainerPose::battle(VisualBattleSide::Player).with_throw(0.52),
                 ] {
                     role.sample_field(rig, &gait, time, Some(battle), &mut actual);
                     baseline.sample_field(rig, &gait, time, Some(battle), &mut original);

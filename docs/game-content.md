@@ -3383,8 +3383,11 @@ for clearance at the same distance. The lens fits a full turn for the
 window size. Near a loaded edge the camera pans just enough to keep
 the ground in view. See the
 [distant scenery guide](northstar-distant-trees.md) for detail changes.
-Minnesota battles keep the same framing through attacks and send-outs.
-Trainers stand behind their partners throughout the encounter.
+Minnesota battles keep a single shot for the active lineup. Menu changes,
+attacks and releases leave the stage steady. A new partner or a resized
+window can require a fresh fit. Trainers stay behind their partners.
+In singles, the opponent throws after the send-out message so the ball
+can reach the partner's mark without pausing for dialogue.
 Other regions also offer default, close and wide orbits.
 Orbit uses the interpolated trainer footing as its pivot, so clamped indoor
 viewports no longer rotate around the room center. These controls edit

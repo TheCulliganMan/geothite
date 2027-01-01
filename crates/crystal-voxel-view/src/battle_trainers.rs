@@ -80,7 +80,7 @@ pub(super) fn reserve(mut body: BattleBody, source: &str) -> BattleBody {
     if !body.modeled { body.human = true; }
     // Reserve the outstretched arm in the camera envelope, keeping the
     // trainer's support and the shared opponent contact point unchanged.
-    let thrower = source == "chris" || source == "kris" || source.starts_with("mn_player");
+    let thrower = source == "chris" || source == "kris" || source.starts_with("mn_");
     let radius = if thrower {
         release::arm_reach(look.width.max(1.) * look.height)
     } else if BattlePortrait::for_kind(kind).is_some() {
@@ -123,7 +123,10 @@ pub(super) fn station(layout: &BattleSceneLayout, index: usize) -> Vec3 {
     let lateral = across.dot(right);
     let sign = if index == 0 { -1. } else { 1. };
     let offset = sign * lateral * 0.78 * WORLD_UNITS_PER_METER;
-    origin + axis * layout.trainer_setback[index] + across * offset
+    // Give the trainer a full stride behind even the smallest partner.
+    // Larger rigs reserve their additional tail clearance during composition.
+    let setback = layout.trainer_setback[index].max(1.55 * WORLD_UNITS_PER_METER);
+    origin + axis * setback + across * offset
 }
 
 /// Compose once from the complete motion, card and trainer envelopes.
@@ -143,7 +146,8 @@ pub(super) fn compose(
             let origin = layout.origins[index];
             let axis = ((origin - layout.origins[1-index]) * Vec3::new(1.,0.,1.)).normalize_or_zero();
             let rear = body.corners(pose).into_iter().map(|p| (p-origin).dot(axis)).fold(0., f32::max);
-            layout.trainer_setback[index] = layout.trainer_setback[index].max(rear + 0.78 * WORLD_UNITS_PER_METER);
+            layout.trainer_setback[index] =
+                layout.trainer_setback[index].max(rear + 0.9 * WORLD_UNITS_PER_METER);
         }
         if let Some(trainer) = &frame.trainers[index]
             && let Some(human) = body(&trainer.source_id)
@@ -288,8 +292,8 @@ pub(super) fn sync(
     mut transforms: Query<&mut Transform, With<ModeledActor>>,
 ) {
     let reduced = reduced.is_some_and(|r| r.0);
-    let ball = (!reduced && frame.active && frame.trainers[0].as_ref()
-        .is_some_and(|trainer| trainer.release_progress.is_some()))
+    let ball = (!reduced && frame.active && frame.trainers.iter().flatten()
+        .any(|trainer| trainer.release_progress.is_some()))
         .then(|| state.ball.get_or_insert_with(|| release::Ball::new(&mut meshes, &mut materials)).clone());
     for side in [VisualBattleSide::Player, VisualBattleSide::Enemy] {
         let index = side.index();
@@ -342,6 +346,10 @@ pub(super) fn sync(
         } else {
             Visibility::Hidden
         };
+        let release = trainer.and_then(|t| t.release_progress).filter(|_| !reduced && status.active);
+        let stance = release
+            .map(|progress| TrainerPose::battle(side).with_throw(progress))
+            .or_else(|| command(kind, side, reduced));
         if let Some(instance) = &mut state.instances[index] {
             commands.entity(instance.root).insert((pose, visibility));
             // A hidden preload consumes none of the command. Track real
@@ -353,8 +361,7 @@ pub(super) fn sync(
                 instance.visible_seconds = 0.;
             }
             if visible {
-                let release = trainer.and_then(|t| t.release_progress).filter(|_| !reduced && status.active);
-                instance.person.trainer_pose = release.map(TrainerPose::throwing).or_else(|| command(kind, side, reduced));
+                instance.person.trainer_pose = stance;
                 let seconds = if reduced {
                     0.
                 } else {
@@ -383,7 +390,7 @@ pub(super) fn sync(
             }
         } else if let Some(people) = people.as_deref_mut() {
             let root = commands.spawn((pose, visibility, ModeledActor)).id();
-            let person = people.people_gpu.spawn_on_layer(
+            let mut person = people.people_gpu.spawn_on_layer(
                 look.base,
                 kind,
                 rig,
@@ -400,6 +407,8 @@ pub(super) fn sync(
                 &mut images,
                 &mut binds,
             );
+            person.trainer_pose = stance;
+            person.still_face = reduced;
             state.instances[index] = Some(Instance {
                 root,
                 kind,

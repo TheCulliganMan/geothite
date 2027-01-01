@@ -408,13 +408,10 @@ impl TrainerPose {
         }
     }
 
-    /// The native exit fraction, not the renderer's elapsed visibility clock.
-    pub(crate) fn throwing(progress: f32) -> Self {
-        Self {
-            battle: Some(VisualBattleSide::Player),
-            throw_progress: Some(progress.clamp(0., 1.)),
-            ..Default::default()
-        }
+    /// Stay in the same side's stance through windup and recovery.
+    pub(crate) fn with_throw(mut self, progress: f32) -> Self {
+        self.throw_progress = Some(progress.clamp(0., 1.));
+        self
     }
 
     #[cfg(feature = "people-review")]
@@ -509,13 +506,12 @@ impl TrainerPose {
     /// Transfer weight between hips. Alternate quiet glances with a longer
     /// observation, leaving the hands free for any authored town activity.
     pub(crate) fn gesture(self, seconds: f32, period: f32, phase: f32, glance: f32) -> Gesture {
-        if let Some(progress) = self.throw_progress {
-            return delivery::from_command(progress, || {
-                battle_gesture(VisualBattleSide::Player, seconds, period, phase)
-            });
-        }
         if let Some(side) = self.battle {
-            return battle_gesture(side, seconds, period, phase);
+            let ready = || battle_gesture(side, seconds, period, phase);
+            return match self.throw_progress {
+                Some(progress) => delivery::from_command(progress, ready),
+                None => ready(),
+            };
         }
         let interval = period * (1.12 + 0.36 * self.variation);
         let cycle = (seconds / interval + phase / TAU * 2.).rem_euclid(4.);

@@ -1,4 +1,4 @@
-//! One overhand throw on the existing 27-tick trainer exit. The rear
+//! Overhand throw sampled on either trainer's release clock. The rear
 //! foot pushes through the toe as the lead shoe steps into the throw.
 //! Hips lead the shoulder and the wrist carries through the release.
 
@@ -91,6 +91,12 @@ pub(super) fn from_command(p: f32, ready: impl FnOnce() -> Gesture) -> Gesture {
     }
     let start = ready();
     let mix = |a: f32, b: f32| a + (b - a) * weight;
+    // Ease the opponent's signature hand pose out and back with the arm.
+    cast.challenge.draw = mix(start.challenge.draw, 0.);
+    cast.challenge.drive = mix(start.challenge.drive, 0.);
+    cast.challenge.extend = mix(start.challenge.extend, 0.);
+    cast.challenge.open = mix(start.challenge.open, 0.);
+    cast.challenge.recover = mix(start.challenge.recover, 0.);
     cast.shift = mix(start.shift, cast.shift);
     cast.dip = mix(start.dip, cast.dip);
     cast.shoulder = mix(start.shoulder, cast.shoulder);
@@ -173,14 +179,20 @@ mod tests {
     fn entry_inherits_the_live_command_until_the_backswing() {
         for seconds in [0., 0.27, 0.54, 1.8, 3.7] {
             let sample = |t: TrainerPose| t.gesture(seconds, 5.2, 0.79, 0.1);
-            let incoming = sample(TrainerPose::battle(VisualBattleSide::Player));
-            let first = sample(TrainerPose::throwing(0.));
-            assert_eq!(first.shift, incoming.shift);
-            assert_eq!(first.shoulder, incoming.shoulder);
-            assert_eq!(first.reach, incoming.reach);
-            assert_eq!(first.signal, incoming.signal);
-            let loaded = sample(TrainerPose::throwing(6. / 26.));
-            assert_eq!(loaded.shoulder, throw_gesture(6. / 26.).shoulder);
+            for side in [VisualBattleSide::Player, VisualBattleSide::Enemy] {
+                let stance = TrainerPose::battle(side);
+                let incoming = sample(stance);
+                for t in [0., 1.] {
+                    let edge = sample(stance.with_throw(t));
+                    assert_eq!(edge.shift, incoming.shift);
+                    assert_eq!(edge.shoulder, incoming.shoulder);
+                    assert_eq!(edge.reach, incoming.reach);
+                    assert_eq!(edge.signal, incoming.signal);
+                    assert_eq!(edge.challenge.open, incoming.challenge.open);
+                }
+                let loaded = sample(stance.with_throw(6. / 26.));
+                assert_eq!(loaded.shoulder, throw_gesture(6. / 26.).shoulder);
+            }
         }
     }
 
@@ -204,7 +216,7 @@ mod tests {
 
     #[test]
     fn elbow_leads_wrist_and_hand_carries_through_release() {
-        let delivery = |t| TrainerPose::throwing(t).delivery().expect("throwing pose");
+        let delivery = |t| TrainerPose::battle(VisualBattleSide::Player).with_throw(t).delivery().expect("throwing pose");
         let wind = delivery(0.35);
         let drive = delivery(14. / 26.);
         let launch = delivery(THROW_RELEASE);
@@ -214,7 +226,7 @@ mod tests {
         assert!(wind.heel < 0.005 && launch.heel > 0.36);
         assert!(follow.heel > 0.2 && follow.lean > drive.lean);
         assert_eq!(delivery(1.).heel, 0.);
-        let load = |t| TrainerPose::throwing(t).follow_through();
+        let load = |t| TrainerPose::battle(VisualBattleSide::Player).with_throw(t).follow_through();
         assert_eq!(load(0.), load(1.));
         assert!(load(0.27).0.y < 0. && load(THROW_RELEASE).0.y > 0.);
         assert!(load(0.82).1.y < 0.);

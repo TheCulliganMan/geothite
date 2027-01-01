@@ -394,6 +394,13 @@ fn battle_composite_uniform(
             );
         }
     }
+    // A full-screen LCD scroll moves the entire rendered landscape and
+    // the coaches with it. Keep isolated actor rows and local recoil, but
+    // never reproject the Northstar arena for an impact.
+    let isolated = source.battler_rows.iter().any(Option::is_some);
+    if frame.map_id.starts_with("Mn") && !isolated {
+        return out;
+    }
     // Presentation offsets are Y up, while the LCD sampler is Y down.
     let scrolling = source.screen_offset != Vec2::ZERO
         || out.rows.iter().any(|row| row.x != 0.0 || row.y != 0.0);
@@ -403,7 +410,7 @@ fn battle_composite_uniform(
         if scrolling { 1.0 } else { 0.0 },
         0.0,
     );
-    if scrolling || source.battler_rows.iter().any(Option::is_some) {
+    if scrolling || isolated {
         let projection = source_plane_projection(layout, viewport);
         out.source_to_view = projection
             .to_cols_array_2d()
@@ -1097,6 +1104,38 @@ fn modeled_layout_body(
     None
 }
 
+/// Presentation frames can hide a partner, substitute a picture, or change
+/// the HUD. Only a real change of participants requires a new Northstar shot.
+#[derive(PartialEq)]
+struct BattleLineup {
+    map: Arc<str>,
+    trainers: [Option<Arc<str>>; 2],
+    partners: [Option<(Option<usize>, Arc<str>)>; 2],
+}
+
+impl BattleLineup {
+    fn from_frame(frame: &VisualBattleFrame) -> Self {
+        Self {
+            map: frame.map_id.clone(),
+            trainers: frame.trainers.each_ref().map(|t| t.as_ref().map(|t| t.source_id.clone())),
+            partners: frame.battlers.each_ref().map(|b| {
+                b.as_ref().map(|b| (b.party_index, b.species_id.clone()))
+            }),
+        }
+    }
+
+    fn holds(&self, frame: &VisualBattleFrame) -> bool {
+        self.map == frame.map_id && (0..2).all(|i| {
+            self.trainers[i].as_deref() == frame.trainers[i].as_ref().map(|t| t.source_id.as_ref())
+                && frame.battlers[i].as_ref().is_none_or(|b| {
+                    self.partners[i].as_ref().is_some_and(|(slot, species)| {
+                        *slot == b.party_index && *species == b.species_id
+                    })
+                })
+        })
+    }
+}
+
 type BattleLayoutKey = (
     [Option<BattleBody>; 2],
     Option<[Option<BattleBody>; 2]>,
@@ -1139,6 +1178,7 @@ fn sync_battle_layout(
     mut layout: ResMut<BattleSceneLayout>,
     mut scenery: ResMut<EncounterTerrain>,
     mut previous: Local<Option<BattleLayoutKey>>,
+    mut lineup: Local<Option<BattleLineup>>,
     mut establishing: Local<Option<BattleSceneLayout>>,
     mut pending: Local<PendingBattleCameraFit>,
 ) {
@@ -1171,7 +1211,7 @@ fn sync_battle_layout(
             let Some(battler) = frame.actor(slot) else {
                 return BattleBody::source_card(1.);
             };
-            if battler.allow_species_model
+            if (frame.map_id.starts_with("Mn") || battler.allow_species_model)
                 && let Some(body) = modeled_layout_body(&mut scene, battler)
             {
                 return body;
@@ -1220,6 +1260,13 @@ fn sync_battle_layout(
     }
     scene.formation = None;
     scene.double_fit = None;
+    let regional = frame.map_id.starts_with("Mn");
+    if regional
+        && previous.as_ref().is_some_and(|key| key.2 == viewport && key.4 == scenery.layout_key())
+        && lineup.as_ref().is_some_and(|shot| shot.holds(&frame))
+    {
+        return;
+    }
     let bodies: [Option<BattleBody>; 2] = std::array::from_fn(|index| {
         let Some(battler) = frame.battlers[index].as_ref() else {
             // A temporarily empty active-party slot is not a renderer switch.
@@ -1236,7 +1283,7 @@ fn sync_battle_layout(
                 .as_ref()
                 .and_then(|trainer| trainers::body(&trainer.source_id));
         };
-        if layout_uses_species_model(&frame, battler)
+        if (regional || layout_uses_species_model(&frame, battler))
             && let Some(body) = modeled_layout_body(&mut scene, battler)
         {
             return Some(body);
@@ -1295,9 +1342,14 @@ fn sync_battle_layout(
             })
         })
     });
-    let safe_y = ui_bounds.for_viewport(viewport);
+    let mut safe_y = ui_bounds.for_viewport(viewport);
+    if regional {
+        // Reserve the command area even if the first visible frame is
+        // a wipe or an attack with the command panel temporarily hidden.
+        safe_y.y = safe_y.y.min(0.71);
+    }
     let key = (bodies, supported, viewport, safe_y, scenery.layout_key());
-    if previous.as_ref() != Some(&key) {
+    if regional || previous.as_ref() != Some(&key) {
         #[cfg(not(target_arch = "wasm32"))]
         if std::env::var_os("CRYSTAL_ENCOUNTER_TRACE").is_some() {
             let old = previous.as_ref();
@@ -1472,30 +1524,8 @@ fn sync_battle_layout(
         } else {
             next
         };
-        // Use actual full-body frustum headroom for the ordinary command
-        // shot as well as action shots. This keeps small native species
-        // readable without altering world scale, face, or impact anchors.
-        // Source-row captures retain their original pixel registration.
-        let next = if frame.map_id.starts_with("Mn")
-            && !frame.source.as_ref().is_some_and(|source| {
-                source.battler_rows.iter().any(Option::is_some)
-            })
-        {
-            let mut close = next.action_dolly(shot_bodies, 0.70);
-            if close.camera == next.camera {
-                next
-            } else if !scenery.accepted()
-                || scenery.constrain_camera(&mut close, shot_bodies, viewport)
-            {
-                close
-            } else {
-                let mut restored = next;
-                scenery.constrain_layout(&mut restored, shot_bodies, viewport);
-                restored
-            }
-        } else {
-            next
-        };
+        // A trainerless portrait preview can use its measured idle bounds.
+        // Live battles establish directly from the complete formation.
         let next = if !scenery.accepted()
             && frame.trainers.iter().all(Option::is_none)
             && frame.map_id.starts_with("Mn")
@@ -1547,8 +1577,9 @@ fn sync_battle_layout(
         *establishing = Some(next.clone());
         layout.set_if_neq(next);
         *previous = Some(key);
+        *lineup = regional.then(|| BattleLineup::from_frame(&frame));
     }
-    if frame.map_id.starts_with("Mn") {
+    if regional {
         return;
     }
     if let Some(base) = establishing.as_ref() {
@@ -3188,7 +3219,9 @@ fn sync_native_crop_guard(
         (With<BattleCamera>, Without<BattleActor>),
     >,
 ) {
-    if !layout.has_native_crop() || !status.active || frame.doubles.is_some() {
+    if frame.map_id.starts_with("Mn") || !layout.has_native_crop()
+        || !status.active || frame.doubles.is_some()
+    {
         return;
     }
     let displaced = frame
@@ -5514,6 +5547,41 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn northstar_holds_the_shot_through_picture_and_hud_changes() {
+        let mut app = headless_battle_app();
+        {
+            let mut frame = app.world_mut().resource_mut::<VisualBattleFrame>();
+            frame.map_id = "MnWinona".into();
+            for (slot, (species, size)) in frame.battlers.iter_mut()
+                .zip([("PINIT", 0.254), ("KETTLURK", 2.1336)])
+            {
+                let battler = slot.as_mut().expect("battle partner");
+                battler.species_id = species.into();
+                battler.pokedex_size_m = Some(size);
+            }
+        }
+        app.update();
+        let camera = app.world().resource::<BattleSceneLayout>().camera;
+        let fits = app.world().resource::<BattleScene>().layout_fits;
+        for visible in [false, true] {
+            {
+                let mut frame = app.world_mut().resource_mut::<VisualBattleFrame>();
+                let actor = frame.battlers[0].as_mut().expect("active partner");
+                actor.visible = visible;
+                actor.allow_species_model = visible;
+                frame.source = visible.then(|| source_test_frame(0xe4));
+            }
+            let world = app.world_mut();
+            let window = world.query::<&Window>().single(world).expect("window");
+            let size = Vec2::new(window.physical_width() as f32, window.physical_height() as f32);
+            world.resource_mut::<BattleUiBounds>().reserve(size, 0.27, 0.69);
+            app.update();
+            assert_eq!(app.world().resource::<BattleSceneLayout>().camera, camera);
+            assert_eq!(app.world().resource::<BattleScene>().layout_fits, fits);
+        }
+    }
+
+    #[test]
     fn unchanged_source_frame_holds_camera_and_idle_actor_poses() {
         let mut app = headless_battle_app();
         app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
@@ -6061,6 +6129,25 @@ pub(super) mod tests {
             0,
             "capture/Dex/world interruptions retire all source effects"
         );
+    }
+
+    #[test]
+    fn northstar_impact_keeps_the_arena_and_trainers_stationary() {
+        let mut source = source_test_frame(0xe4);
+        source.screen_offset = Vec2::new(3., -4.);
+        source.line_x_offsets = Some([5; 95]);
+        let frame = VisualBattleFrame {
+            map_id: "MnWinona".into(),
+            source: Some(source),
+            ..Default::default()
+        };
+        let uniform = battle_composite_uniform(
+            &BattleSceneLayout::default(),
+            &frame,
+            BattleFlashMode::Full,
+            Vec2::new(1280., 720.),
+        );
+        assert_eq!(uniform.screen_offset, Vec4::ZERO);
     }
 
     #[test]

@@ -55,7 +55,8 @@ pub(super) fn cached_layout(
     command: bool,
     idle: Option<[&IdleVolumes;4]>,
 ) -> (BattleSceneLayout, Formation) {
-    let key = FitKey {
+    let regional = frame.map_id.starts_with("Mn");
+    let mut key = FitKey {
         bodies,
         viewport,
         safe_y: bounds.for_viewport(viewport),
@@ -64,6 +65,10 @@ pub(super) fn cached_layout(
         idle_bounds: idle.map(|volumes|volumes.map(|v|v.0)),
         model_ids: std::array::from_fn(|i|frame.actor(i).map(|b|std::sync::Arc::from(b.model_id()))),
     };
+    if regional && let Some(saved) = cache.as_ref() {
+        // The same four partners keep their shot as menus and effects change.
+        key.safe_y = saved.key.safe_y;
+    }
     if let Some(saved) = cache.as_ref().filter(|saved| saved.key == key) {
         return (
             if command {
@@ -74,6 +79,7 @@ pub(super) fn cached_layout(
             saved.formation,
         );
     }
+    key.safe_y = bounds.for_viewport(viewport);
     let (wide, formation) = layout(bodies, frame, viewport, bounds);
     let checked_action = if native {
         native_motion_points(bodies, formation, true).and_then(|points| {
@@ -163,14 +169,16 @@ pub(super) fn layout(
         layout.origins[side] = origin;
         layout.hit_anchors[side] = (hits[side] + hits[side + 2]) * 0.5;
         layout.body_poses[side] = Some(poses[side]);
-        if let Some(body) = frame.trainers[side]
-            .as_ref()
-            .and_then(|t| trainers::body(&t.source_id))
+        if let Some(trainer) = &frame.trainers[side]
+            && let Some(mut body) = trainers::body(&trainer.source_id)
         {
             let mark = if frame.map_id.starts_with("Mn") {
-                layout.origins = [0,1].map(|i| (origins[i] + origins[i+2])*0.5);
+                layout.origins = [0, 1].map(|i| (origins[i] + origins[i + 2]) * 0.5);
+                body = trainers::reserve(body, &trainer.source_id);
                 trainers::station(&layout, side)
-            } else { origin };
+            } else {
+                origin
+            };
             points.extend(body.corners(Transform::from_translation(mark).with_scale(body.scale)));
         }
     }
