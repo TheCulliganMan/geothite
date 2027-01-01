@@ -50,6 +50,11 @@ fn shop(map: &str) -> Option<Shop> {
             wood: "Pine",
             windows: &[(1, 4, "cityView4x2"), (8, 4, "riverView4x2")],
         },
+        "MnRochesterTeaHouse" => Shop {
+            bounds: [0, 0, 8, 8],
+            wood: "Craft",
+            windows: &[],
+        },
         _ => return None,
     })
 }
@@ -99,7 +104,8 @@ pub(in crate::mesh) fn append(
         _ => "CraftPost",
     };
 
-    let mut x = l;
+    // The nurse's intact bridge window and pair of lanterns fill row zero.
+    let mut x = if frame.map_id.as_ref() == "MnRochesterTeaHouse" { r } else { l };
     while x < r {
         let first = mesh.solid.positions.len();
         if let Some(&(_, width, view)) = shop.windows.iter().find(|&&(u, _, _)| x == u)

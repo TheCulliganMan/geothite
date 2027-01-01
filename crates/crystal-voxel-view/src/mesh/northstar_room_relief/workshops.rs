@@ -7,8 +7,9 @@ use std::sync::OnceLock;
 use bevy::prelude::{Quat, Vec3};
 use crystal_core::northstar::workshops::{self, BANK, WORKSHOPS};
 
-use super::{GridGeometry, Plan, Plot, TerrainMeshData, link, plans};
-use crate::mesh::housewares;
+use super::trade_walls::{paint, prop, station, turned};
+use super::{GridGeometry, Kit, Plan, Plot, TerrainMeshData, link, plans};
+use crate::mesh::housewares::{self, Suite};
 use crate::model_storage::{Source, include_model, pieces};
 
 struct Fittings {
@@ -230,6 +231,10 @@ pub(super) fn append(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots: &[P
             0x01 => ("Bench", 2, 2),
             _ => continue,
         };
+        if plan.map == "MnR01NelsonPress" && part == "East" && z == 4 {
+            station(mesh, grid, plots, b'D', [x, z, width, depth], cider_casks);
+            continue;
+        }
         let Some(piece) = parts.get(part) else { continue };
         if link::group(mesh, grid, plots, b'D', [x, z, width, depth]).is_none() {
             continue;
@@ -239,5 +244,63 @@ pub(super) fn append(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots: &[P
         let anchor = Vec3::new(west, 0., south);
         housewares::place(&mut mesh.solid, piece, anchor, scale, Quat::IDENTITY, false);
         mesh.solid.cutaway_ranges.push(start..mesh.solid.positions.len());
+        // These sideboards share an eight-pixel top. Keep the tools and
+        // stock on that ledge with the working faces toward the aisle.
+        if matches!(part, "West" | "East") && matches!(plan.map.as_str(), "MnR01NelsonPress" | "MnRochesterChimeRoom") {
+            station(mesh, grid, plots, b'D', [x, z, width, depth], |k| {
+                let (u, angle) = if part == "West" {
+                    (4.5, std::f32::consts::FRAC_PI_2)
+                } else {
+                    (11.5, -std::f32::consts::FRAC_PI_2)
+                };
+                let mut ledge = |suite, name, d, scale| turned(k, suite, name, [u, 13.45, d], angle, scale);
+                match (plan.map.as_str(), part, z) {
+                    ("MnR01NelsonPress", "West", 2) => {
+                        ledge(Suite::Pantry, "farmApples", 10., 0.73);
+                        ledge(Suite::Pantry, "farmApples", 23., 0.68);
+                    }
+                    ("MnR01NelsonPress", "West", 4) => {
+                        ledge(Suite::Stoneware, "pitcher", 10., 0.96);
+                        ledge(Suite::Pantry, "farmCups", 23., 0.8);
+                    }
+                    ("MnR01NelsonPress", "East", 2) => {
+                        for d in [6., 15., 24.] {
+                            ledge(Suite::Stoneware, "bottle", d, 1.);
+                        }
+                    }
+                    ("MnRochesterChimeRoom", "West", 4) => {
+                        ledge(Suite::BenchTools, "gear", 10., 1.15);
+                        ledge(Suite::BenchTools, "mallet", 23., 0.85);
+                    }
+                    ("MnRochesterChimeRoom", "East", 2) => {
+                        ledge(Suite::Study, "clock", 12., 1.2);
+                        ledge(Suite::Library, "stack", 24., 0.84);
+                    }
+                    ("MnRochesterChimeRoom", "East", 4) => {
+                        ledge(Suite::Library, "ledger", 10., 0.8);
+                        ledge(Suite::Stationery, "quill", 24., 1.03);
+                    }
+                    (_, "West", 6) => ledge(Suite::Stationery, "lanternShelf", 15., 1.),
+                    _ => {}
+                }
+            });
+        }
     }
+}
+
+fn cider_casks(k: &mut Kit<'_>) {
+    let oak = [0.42, 0.135, 0.035];
+    let ash = [0.68, 0.29, 0.064];
+    let iron = [0.038, 0.059, 0.073];
+    paint(k, |k| {
+        for d in [8., 24.] {
+            k.ring([8., d], &[
+                (6.1, 0.12, iron), (6.4, 1.4, oak), (7.1, 5., iron), (7.2, 6., oak),
+                (7.4, 9., ash), (7.2, 12., iron), (7., 13., oak), (6.4, 16., iron),
+                (6.3, 17., ash), (5.6, 17., oak), (5.6, 16.6, ash), (0., 16.6, ash),
+            ]);
+            k.block([0.25, 1.6, 8., 10., d - 1., d + 1.], [0.93, 0.59, 0.09]);
+        }
+    });
+    prop(k, Suite::Pantry, "farmApples", [8., 16.5, 8.], 0.91);
 }

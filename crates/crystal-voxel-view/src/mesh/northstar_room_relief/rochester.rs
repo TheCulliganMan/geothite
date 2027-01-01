@@ -2,7 +2,10 @@
 //! The cutaway camera can hide a bench without hiding its rug.
 use crystal_render_api::rochester_homes::{HOMES, Household};
 
-use super::{GridGeometry, Kit, Paint, Plan, Plot, TerrainMeshData, finish, link, plans};
+use super::trade_walls::{self, paint, prop, turned};
+use super::{GridGeometry, Kit, Paint, Plan, Plot, TerrainMeshData, finish, link, plans, shore_bakery};
+use crate::mesh::housewares::Suite;
+use std::f32::consts::FRAC_PI_2;
 
 mod furniture;
 mod weave;
@@ -94,8 +97,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let scale = match (home.household, rect[0], rect[1]) {
             (Household::Bike, 8, 1) => 0.62,
             (Household::Bike, 11, 2) => 0.76,
-            (Household::Tea, 6, 2) => 0.68,
-            (Household::Tea, 4, 4) | (Household::Bike, 7, 3) | (Household::Clerk, 1, 3) => 0.85,
+            (Household::Bike, 7, 3) | (Household::Clerk, 1, 3) => 0.85,
             _ => 1.,
         };
         k.origin[0] += k.scale[0] * rect[2] as f32 * 8. * (1. - scale);
@@ -129,16 +131,45 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             place([0, 4, 1, 2], |k| furniture::bed(k, NAVY));
             place([0, 6, 1, 2], furniture::fern);
         }
-        Household::Tea => {
-            place([0, 1, 2, 1], furniture::pantry);
-            place([6, 1, 2, 1], furniture::garden);
-            place([0, 2, 1, 2], |k| furniture::bed(k, RED));
-            place([6, 2, 2, 2], furniture::hearth);
-            place([4, 4, 2, 2], furniture::porcelain);
-            place([7, 4, 1, 2], furniture::fern);
-            place([7, 6, 1, 2], furniture::reading_light);
-            place([0, 6, 1, 2], furniture::fern);
-        }
+        Household::Tea => tea_house(mesh, g, plots),
         Household::Camera => {} // Its plate cameras and easel live in camera_house.
     }
+}
+
+fn tea_house(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots: &[Plot]) {
+    let mut place = |rect, build: fn(&mut Kit<'_>)| {
+        trade_walls::station(mesh, grid, plots, b'D', rect, build);
+    };
+    place([0, 1, 2, 1], |k| {
+        prop(k, Suite::Library, "LowMixed", [8., 0., 8.], 1.);
+        prop(k, Suite::Cabinetry, "sideboard", [24., 0., 8.], 1.);
+        prop(k, Suite::Study, "clock", [9., 9.6, 7.], 0.9);
+        prop(k, Suite::Stoneware, "jar", [24., 10., 8.], 0.95);
+    });
+    place([0, 2, 1, 2], |k| turned(k, Suite::Loft, "Cot", [8., 0., 16.], FRAC_PI_2, 0.96));
+    place([6, 1, 2, 1], |k| {
+        paint(k, furniture::pantry);
+    });
+    place([6, 2, 2, 2], |k| {
+        for node in ["Hearth", "Coals"] {
+            turned(k, Suite::Hearth, node, [23., 0., 16.], -FRAC_PI_2, 0.97);
+        }
+    });
+    place([4, 4, 2, 2], |k| {
+        paint(k, |k| {
+            furniture::bench(k, 32., JADE);
+            shore_bakery::pie(k, 10., 8.86, 11., 6.3, [0.17, 0.035, 0.22]);
+        });
+        turned(k, Suite::Stoneware, "teapot", [23., 8.73, 11.], 0.34, 1.);
+        for x in [9., 22.] {
+            prop(k, Suite::Stoneware, "cup", [x, 8.73, 23.], 0.98);
+        }
+    });
+    place([7, 4, 1, 2], |k| {
+        turned(k, Suite::Library, "LowBooks", [9., 0., 8.], -FRAC_PI_2, 1.);
+        turned(k, Suite::Library, "LowMixed", [9., 0., 24.], -FRAC_PI_2, 1.);
+        prop(k, Suite::Library, "book", [9., 9.6, 16.], 0.91);
+    });
+    place([7, 6, 1, 2], |k| prop(k, Suite::Homestead, "Lamplight", [8., 0., 15.], 1.));
+    place([0, 6, 1, 2], |k| paint(k, furniture::fern));
 }
