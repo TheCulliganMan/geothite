@@ -162,7 +162,7 @@ pub(super) fn kitchen(k: &mut Kit<'_>, index: usize) {
             turned(k, Stoneware, "kettle", [4.2, 13.49, 16.9], 0.31, 0.87);
         }
         2 => prop(k, Suite::Hearth, "Chandelier", [16., 0., 10.], 1.),
-        3 => tea(k),
+        3 => hotdish(k),
         4 => {
             bench(k, 32., TEAL);
             prop(k, Kitchen, "CornPot", [11., 11.89, 16.], 1.);
@@ -192,4 +192,96 @@ pub(super) fn kitchen(k: &mut Kit<'_>, index: usize) {
             }
         }
     }
+}
+
+fn hotdish(k: &mut Kit<'_>) {
+    prop(k, Suite::Pressroom, "PressTable", [16., 0., 16.], 1.);
+    paint(k, |k| {
+        k.block([4., 28., 10.5, 13., 6., 20.], CHERRY);
+        k.block([3.6, 28.4, 13., 13.6, 5.6, 20.4], CREAM);
+        k.block([5., 27., 13.6, 13.75, 7., 19.], WALNUT);
+        for row in 0..4 {
+            for col in 0..7 {
+                if row >= 2 && col >= 4 { continue; }
+                let x = 5.4 + col as f32 * 3.1;
+                let z = 7.3 + row as f32 * 3.;
+                k.block([x, x + 2.7, 13.75, 14.9, z, z + 2.55], MAPLE);
+                k.block([x + 0.3, x + 2.4, 14.9, 15.15, z + 0.3, z + 2.3], BUTTER);
+            }
+        }
+        for x in [1.4, 28.] {
+            k.block([x, x + 2.6, 12.4, 13.4, 10., 16.], CHERRY);
+        }
+    });
+    turned(k, Suite::Library, "note", [15., 10.32, 24.], 0.08, 0.96);
+}
+
+pub(super) fn supper(k: &mut Kit<'_>, index: usize) {
+    match index {
+        0 => hotdish(k),
+        1 => {
+            for (x, name) in [(8., "Washstand"), (24., "Crockery"), (40., "Range"), (56., "Icebox")] {
+                prop(k, Kitchen, name, [x, 0., 11.], 1.);
+            }
+        }
+        _ => {
+            bench(k, 32., CHERRY);
+            prop(k, Kitchen, "CornPot", [10., 11.89, 12.], 1.);
+            prop(k, Stoneware, "pitcher", [23., 11.89, 18.], 1.);
+            prop(k, Stoneware, "cup", [11., 11.89, 24.], 0.85);
+        }
+    }
+}
+
+pub(super) fn pass(k: &mut Kit<'_>) {
+    for (i, item) in ["crock", "jar", "bowl", "pitcher"].into_iter().enumerate() {
+        let z = 8. + 16. * i as f32;
+        turned(k, Cabinetry, "Counter", [8., 0., z], std::f32::consts::FRAC_PI_2, 1.);
+        prop(k, Stoneware, item, [8., 10., z], 1.);
+    }
+}
+
+pub(super) fn receipt(k: &mut Kit<'_>) {
+    prop(k, Cabinetry, "walnutDrawers", [8., 0., 8.], 1.);
+    prop(k, Cabinetry, "sideboard", [24., 0., 8.], 1.);
+    prop(k, Suite::Library, "ledger", [8., 10., 8.], 1.07);
+    prop(k, Suite::Stationery, "quill", [24., 10., 8.], 1.);
+}
+
+pub(super) fn bowls(k: &mut Kit<'_>) {
+    for z in [8., 24.] {
+        prop(k, Cabinetry, "Counter", [8., 0., z], 1.);
+        prop(k, Stoneware, "bowl", [8., 10., z], 1.14);
+    }
+}
+
+pub(super) fn flour(k: &mut Kit<'_>) {
+    prop(k, Pantry, "flourBin", [8., 0., 9.], 1.);
+    prop(k, Pantry, "farmPail", [8., 0., 24.], 1.1);
+}
+
+pub(super) fn shelf(k: &mut Kit<'_>) {
+    for (i, item) in ["fruit", "pickles", "bread", "farmCups"].into_iter().enumerate() {
+        let x = 8. + 16. * i as f32;
+        prop(k, Cabinetry, "sideboard", [x, 0., 8.], 1.);
+        prop(k, Pantry, item, [x, 10., 8.], 0.95);
+    }
+}
+
+// The range and sink belong to the stepped-in scullery. Its back edge
+// lines up with the appliances, leaving the high windows over the pantry.
+pub(super) fn tile_wall(k: &mut Kit<'_>) {
+    paint(k, |k| {
+        k.block([0., 96., 0., 30., 0.2, 30.9], WALNUT);
+        for i in 0..12 {
+            let x = i as f32 * 8.;
+            for j in 0..7 {
+                let y = 1. + j as f32 * 4.;
+                let c = if j == 5 || j == 1 { TEAL } else { CREAM };
+                k.block([x + 0.1, x + 7.9, y, y + 3.83, 30.9, 31.5], c);
+            }
+        }
+        k.block([0., 96., 29., 31., 0., 32.], MAPLE);
+        k.block([0., 96., 28.4, 29., 31.5, 32.], BUTTER);
+    });
 }

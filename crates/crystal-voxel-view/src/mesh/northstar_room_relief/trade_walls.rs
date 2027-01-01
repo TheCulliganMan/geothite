@@ -45,6 +45,11 @@ fn shop(map: &str) -> Option<Shop> {
             wood: "Lake",
             windows: &[(3, 2, "cityView2x1")],
         },
+        "MnMinneapolisCommunityKitchen" => Shop {
+            bounds: [0, 0, 18, 8],
+            wood: "Pine",
+            windows: &[(1, 4, "cityView4x2"), (8, 4, "riverView4x2")],
+        },
         _ => return None,
     })
 }
@@ -59,6 +64,7 @@ pub(super) fn openings(map: &str) -> impl Iterator<Item = (f32, f32)> {
 pub(super) fn floor(map: &str, x: usize) -> u8 {
     match map {
         "MnMankatoBakery" if x >= 14 => 5,
+        "MnMinneapolisCommunityKitchen" if x >= 8 => 5,
         "MnMankatoPress" if x >= 14 => 2,
         "MnMankatoPress" | "MnMinneapolisPrintShop" => 1,
         "MnMinneapolisToolWorkshop" if x >= 16 => 5,

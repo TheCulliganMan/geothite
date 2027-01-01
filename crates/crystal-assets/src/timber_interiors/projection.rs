@@ -629,6 +629,7 @@ fn resolve_base(
             ("MnMankatoBakery", 12, 72)
                 | ("MnMankatoPress", 11, 44)
                 | ("MnMinneapolisArtsStudio", 10, 40)
+                | ("MnMinneapolisCommunityKitchen", 10, 40)
                 | ("MnMinneapolisToolWorkshop", 12, 48)
                 | ("MnMinneapolisPrintShop", 8, 32)
         )
