@@ -305,7 +305,7 @@ impl GameDataSet {
             // A switch must repay its lost turn and a margin. This also prevents
             // oscillating between equally good resistances and pays entry hazards.
             let margin = match profile {
-                TrainerBattleProfile::Ryan => 45,
+                TrainerBattleProfile::Ryan => crate::ryans_challenge::switch_margin(combat),
                 TrainerBattleProfile::Switching => 60,
                 _ => 100,
             };

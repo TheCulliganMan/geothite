@@ -3,7 +3,7 @@ use anyhow::{Context, Result, ensure};
 use crystal_core::battle::start::TrainerBattleStart;
 use crystal_core::models::pokemon::StatExperience;
 use crystal_core::models::{
-    Dv, LearnedMove, Trainer, TrainerPartyPokemon, calculate_stats, max_move_pp,
+    Dv, LearnedMove, Pokemon, Trainer, TrainerPartyPokemon, calculate_stats, max_move_pp,
 };
 
 use crate::GameDataSet;
@@ -37,38 +37,68 @@ impl Partner {
     }
 }
 
+// Bankmaw and Mosquitan can finish a weakened target before it moves.
+// Keep the full six fixed across challenges, including the opening partner.
 const PARTY: [Partner; 6] = [
-    // Fast sleep creates the opening for Spikes. Encore punishes setup or recovery.
+    Partner {
+        species: "BANKMAW",
+        item: "MIRACLEBERRY",
+        moves: ["TIP_UP_STRIKE", "SACRED_FIRE", "EARTHQUAKE", "EXTREMESPEED"],
+    },
+    Partner {
+        species: "MOSQUITAN",
+        item: "MIRACLEBERRY",
+        moves: ["BOG_SIPHON", "POISON_JAB", "EARTHQUAKE", "EXTREMESPEED"],
+    },
+    Partner {
+        species: "TACONARCH",
+        item: "MIRACLEBERRY",
+        moves: ["BOG_SIPHON", "SACRED_FIRE", "IRON_HEAD", "THUNDERPUNCH"],
+    },
+    Partner {
+        species: "SHAWLTER",
+        item: "MIRACLEBERRY",
+        moves: ["SPORE", "LEECH_SEED", "LOON_ECHO", "MOONBLAST"],
+    },
+    Partner {
+        species: "TORROUT",
+        item: "MIRACLEBERRY",
+        moves: ["SPORE", "DRAIN_PUNCH", "WATERFALL", "SWORDS_DANCE"],
+    },
+    Partner {
+        species: "INVERVEIL",
+        item: "MIRACLEBERRY",
+        moves: ["ICE_BEAM", "TIP_UP_STRIKE", "AEROBLAST", "DESTINY_BOND"],
+    },
+];
+
+// Only used to resume a saved battle that started with this roster.
+const INVERVEIL_TEAM: [Partner; 6] = [
     Partner {
         species: "INVERVEIL",
         item: "MIRACLEBERRY",
         moves: ["SPORE", "SPIKES", "ENCORE", "AEROBLAST"],
     },
-    // Block Rapid Spin and threaten a trade even at low HP.
     Partner {
         species: "SHAWLTER",
         item: "LEFTOVERS",
         moves: ["SHADOW_BALL", "THUNDERBOLT", "ICE_BEAM", "DESTINY_BOND"],
     },
-    // Haze stops a sweep. Earthquake punishes Steel switch-ins to Poison Jab.
     Partner {
         species: "MOSQUITAN",
         item: "LEFTOVERS",
         moves: ["BOG_SIPHON", "POISON_JAB", "EARTHQUAKE", "HAZE"],
     },
-    // Absorb Fire and Water, force switches with seed and burns, and cure the team.
     Partner {
         species: "BARBELISK",
         item: "LEFTOVERS",
         moves: ["SACRED_FIRE", "LEECH_SEED", "RECOVER", "THAW_SONG"],
     },
-    // Pivot into Electric. Sleep buys a turn for Belly Drum and priority.
     Partner {
         species: "WAYWOLF",
         item: "MIRACLEBERRY",
         moves: ["SPORE", "BELLY_DRUM", "EXTREMESPEED", "EARTHQUAKE"],
     },
-    // All three attacks use Attack. ThunderPunch catches bulky Water switch-ins.
     Partner {
         species: "CRAPPELLER",
         item: "MIRACLEBERRY",
@@ -109,10 +139,39 @@ pub(super) fn trainer(data: &GameDataSet) -> Option<Trainer> {
     })
 }
 
-/// Reconstruct the only earlier lineup for the regular save identity check.
-/// The saved lead selects a version and the ace selects its level offset.
-/// Never source the expected moves or individual levels from saved slots.
+/// Select a complete historical lineup for the normal save identity check.
+/// Never source expected moves or individual levels from saved slots.
 pub(crate) fn prior_opponent(
+    data: &GameDataSet,
+    trainer: &Trainer,
+    saved: &[Pokemon],
+    scaled: bool,
+) -> Result<Option<Trainer>> {
+    if saved.first().is_some_and(|p| p.species.id == "PADDARRAY") {
+        let ace = saved.last().context("missing Ryan's ace")?.level;
+        return paddarray_team(data, trainer, ace, scaled).map(Some);
+    }
+    if saved
+        .iter()
+        .map(|p| p.species.id.as_str())
+        .eq(INVERVEIL_TEAM.iter().map(|p| p.species))
+    {
+        return inverveil_team(data, trainer).map(Some);
+    }
+    Ok(None)
+}
+
+fn inverveil_team(data: &GameDataSet, trainer: &Trainer) -> Result<Trainer> {
+    let mut previous = trainer.clone();
+    previous.party = INVERVEIL_TEAM
+        .iter()
+        .map(|member| member.at_level(data, 100))
+        .collect::<Option<_>>()
+        .context("missing move in Ryan's saved challenge")?;
+    Ok(previous)
+}
+
+fn paddarray_team(
     data: &GameDataSet,
     trainer: &Trainer,
     ace: u8,
@@ -172,7 +231,7 @@ mod tests {
     use crystal_core::battle::start::materialize_trainer_party;
     use crystal_core::models::Trainer;
 
-    use super::{prior_opponent, trainer};
+    use super::{inverveil_team, paddarray_team, trainer};
 
     #[test]
     #[ignore = "requires CRYSTAL_MINNESOTA_BATTLE_TEST_PACK"]
@@ -193,12 +252,17 @@ mod tests {
         };
         let party = make(&current)?;
         assert_eq!(party.len(), 6);
+        assert_eq!(party[0].species.id, "BANKMAW");
         assert!(party.iter().all(|p| p.level == 100));
         data.validate_saved_trainer_enemy_party(&current, &party, &party[0])?;
+        let mut saved = make(&inverveil_team(data, &current)?)?;
+        data.validate_saved_trainer_enemy_party(&current, &saved, &saved[0])?;
+        saved[1].moves = party[1].moves.clone();
+        assert!(data.validate_saved_trainer_enemy_party(&current, &saved, &saved[0]).is_err());
         let scaled = data.uses_scaled_trainer("", &current.trainer_id);
         let cap = if scaled { 100 } else { 94 };
         for ace in 94..=cap {
-            let original = prior_opponent(data, &current, ace, scaled)?;
+            let original = paddarray_team(data, &current, ace, scaled)?;
             let mut saved = make(&original)?;
             assert_eq!(saved[0].level, ace - 8);
             data.validate_saved_trainer_enemy_party(&current, &saved, &saved[0])?;

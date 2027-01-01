@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use crystal_core::battle::damage::MoveCategory;
 use crystal_core::battle::turn::{BattleCombatState, BattleSide};
 use crystal_core::models::Stat;
 
@@ -41,6 +42,17 @@ pub(crate) fn anticipate_reply(
     }
 }
 
+/// Charge for giving the same opponent consecutive free turns. The counters
+/// reset on entry, including forced replacement. An imminent knockout can
+/// still justify getting out immediately. Spikes damage is already simulated.
+pub(crate) fn switch_margin(state: &BattleCombatState) -> i32 {
+    if state.enemy_turns_taken == 0 && state.player_turns_taken > 0 {
+        750
+    } else {
+        175
+    }
+}
+
 /// Score consequences beyond the two simulated turns. A full HP bar is
 /// worth 1,000 points to the shared planner. Even the largest positional
 /// advantage here must cost less than giving up a healthy partner.
@@ -55,13 +67,11 @@ pub(crate) fn position_value(data: &GameDataSet, state: &BattleCombatState) -> i
             continue;
         }
         reserves += i32::from(!active);
-        match mon.species.id.as_str() {
-            "SHAWLTER" => can_block_spin = true,
-            // Protect the reserve of HP needed to pay for Drum and keep
-            // the second priority attacker available against fast sweepers.
-            "WAYWOLF" if mon.hp > mon.max_hp / 2 => score += 100,
-            "CRAPPELLER" => score += 150 * i32::from(mon.hp) / i32::from(mon.max_hp.max(1)),
-            _ => {}
+        can_block_spin |= mon.species.type1 == "GHOST" || mon.species.type2 == "GHOST";
+        if mon.hp > mon.max_hp / 2
+            && mon.moves.iter().any(|m| m.name == "BELLY_DRUM" && m.current_pp > 0)
+        {
+            score += 100;
         }
     }
 
@@ -90,7 +100,9 @@ pub(crate) fn position_value(data: &GameDataSet, state: &BattleCombatState) -> i
     if active.hp > 0
         && active.status.as_deref() != Some("BURN")
         && active.moves.iter().any(|m| {
-            m.current_pp > 0 && matches!(m.name.as_str(), "EXTREMESPEED" | "TIP_UP_STRIKE")
+            m.current_pp > 0
+                && data.moves.get(&m.name).is_some_and(|attack| attack.effect == "PRIORITY_HIT")
+                && data.type_categories.moves.get(&m.name) == Some(&MoveCategory::Physical)
         })
     {
         let attack = active.stat_boosts.get(&Stat::Attack).copied().unwrap_or(0);
