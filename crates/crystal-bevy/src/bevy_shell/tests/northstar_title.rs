@@ -116,7 +116,18 @@ fn northstar_modeled_opening_surfaces() {
         .add_systems(Update, render_playfield);
     let capture = |app: &mut App, label: &str| {
         app.update();
-        assert_eq!(app.world().resource::<BevyRuntimeShell>().last_error, None);
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        assert_eq!(shell.last_error, None);
+        if shell.title_menu.is_some() {
+            // Reading the LCD alone would miss a portrait drawn over Kettlurk.
+            let world = app.world_mut();
+            let mut portraits =
+                world.query_filtered::<&menu_pokemon::Portrait, With<TitleScreenMarker>>();
+            assert!(
+                portraits.iter(world).next().is_none(),
+                "{label} should show Kettlurk only in the 2D title artwork"
+            );
+        }
         review_northstar_presented_frame(app, label);
         let art = app.world().resource::<RenderedTilesetArt>();
         let id = art
@@ -137,6 +148,10 @@ fn northstar_modeled_opening_surfaces() {
         (id, pixels)
     };
     let initial = capture(&mut app, "3d-title");
+    assert!(
+        initial.1 == stage.compose(northstar_opening::REVEAL_FRAMES).into_raw(),
+        "the 3D client must retain the complete 2D title frame"
+    );
     assert_eq!(initial, capture(&mut app, "3d-still"));
     assert_eq!(
         northstar_title_region(&initial.1, (47, 133, 67, 7)),

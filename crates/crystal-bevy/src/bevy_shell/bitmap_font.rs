@@ -1446,7 +1446,7 @@ fn title_screen_frame_for_art(
 ) -> Option<SpriteFrame> {
     let key = title_screen_art_key(title);
     if let Some(opening) = &title.northstar_opening {
-        return match northstar_opening_art::Art::get(rendered_art, asset_root, images) {
+        return match northstar_opening_art::Art::get(rendered_art, asset_root) {
             Ok(art) => Some(art.render(opening, images)),
             Err(error) => {
                 rendered_art
