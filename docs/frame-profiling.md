@@ -204,6 +204,35 @@ centered approach. If Up stays held at (79, 40) while frames continue,
 check movement and collision before attributing the stop to rendering.
 An attempted entry without a map change has no crossing in the report.
 
+## Minnesota Route 2 wild entry
+
+Use the Mart capture setup above through the assignment to `$measure`,
+with a fresh output directory. Replace the walk and report commands with
+the following to capture continuous movement through the grass.
+
+```powershell
+$env:CRYSTAL_RENDER_TEST_WALK_STEPS = '0'
+$env:CRYSTAL_AUDIO_TRACE = '1'
+$env:CRYSTAL_LOADING_TRACE_PREFIX += ',battle.,audio.'
+& $exe --pack $pack --map MnR02C00R00 --x 40 --y 8 --view 3d --hour 12 --date 2026-07-15 --measure $measure --seconds 10 --walk ('U' + ('LR' * 7) + 'L')
+py -3 -B tools/compare-frame-profiles.py $profilePath --worst 5
+```
+
+The field controller rolls the encounter. Check `battle-timing.csv` for the
+actual pair and `modeled_3d`. A field-only walk provides no entry timing.
+Compare runs with the same pair, view and resolution. In the unfiltered
+report, `reveal` is the first battle interval. Its `reveal_field` and
+`reveal_views` columns measure playfield work and render view preparation.
+`peak_dispatch` is the longest per-frame native audio dispatch during entry,
+including the reveal. `audio.prepare` measures background work independently.
+
+`battle.wild_hold` starts only when a controller tick reaches the closed
+wipe and has to wait for the 3D scene. It ends when the wipe resumes.
+The ordinary 56-tick wild intro and any work hidden inside it contribute
+to total entry time even when there is no hold. During a hold the loading
+trace's `battle.overlay` events carry the same transition frame with
+increasing `hold_ticks`. Reduced motion keeps its still image.
+
 ## Compare two builds
 
 The report tool uses Python's standard library. Use two fresh captures of the
@@ -246,7 +275,10 @@ relevant build and hardware establishes the actual result.
 ## What the client prefetches
 
 The native client prioritizes the party lead, nearby trainer and local
-encounter slots. During battle it can warm actual bench members. Minnesota
+encounter slots. Minnesota fills remaining mesh slots by combining the
+current encounter table's slot probabilities for each species. Shared
+candidates stay ahead of stale predictions when the player changes areas.
+During battle the client can warm actual bench members. Minnesota
 can prepare two species concurrently with four or more background workers.
 Smaller pools prepare one at a time. The lead can load while a trainer's
 team is being resolved. New speculation yields during terrain handoffs

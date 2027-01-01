@@ -41,11 +41,23 @@ def summarize(path, options):
     worst = []
     adapter = None
     lost = (0, 0)
+    last_frame = None
+    peak_dispatch = 0
     for index, row in enumerate(records(path)):
         if row["type"] == "adapter":
             adapter = (row["name"], row["backend"])
         elif row["type"] == "battle_entry":
             if not options.map or options.map == row["map"]:
+                # The writer emits this summary immediately after its end
+                # frame. Never attribute a dropped or interrupted reveal.
+                if (last_frame and last_frame["id"] == row.get("end_frame")
+                        and last_frame["scene"] in ("battle", "battle_source")
+                        and last_frame["interval_ms"] is not None):
+                    row["reveal_ms"] = last_frame["interval_ms"]
+                    row["reveal_field_ms"] = last_frame.get("main_phases_ms", {}).get("frame.playfield", 0)
+                    row["reveal_views_ms"] = last_frame.get("render_phases_ms", {}).get("render.prepare_views", 0)
+                    if peak_dispatch:
+                        row["peak_dispatch_ms"] = peak_dispatch
                 entries[(row["map"], row["outcome"])].append(row)
         elif row["type"] == "operation" and row["name"] == "battle.worker_wait":
             # Dispatch can precede the first entry frame. A wait has no reliable
@@ -71,7 +83,8 @@ def summarize(path, options):
                     name += " / " + detail.get("kind", "slide" if updated < cells else "full")
                     terrain_cells[name][0] += updated
                     terrain_cells[name][1] += cells
-            elif name not in ("world.present_source_atlas", "world.tileset_publish", "world.room_catalog",
+            elif name not in ("audio.prepare", "battle.wild_hold",
+                              "world.present_source_atlas", "world.tileset_publish", "world.room_catalog",
                               "world.release_tiles", "region.grade", "region.installed_grade",
                               "region.grade_evidence", "region.grade_connected", "region.grade_sources",
                               "region.resolve_legacy_terraces", "battle.prepare_stage",
@@ -80,6 +93,10 @@ def summarize(path, options):
                 continue
             preparation[name].append(row["duration_ms"])
         elif row["type"] == "frame":
+            if not last_frame or last_frame["scene"] not in ("battle_entry", "battle_ready"):
+                peak_dispatch = 0
+            peak_dispatch = max(peak_dispatch, row.get("main_phases_ms", {}).get("frame.audio_dispatch", 0))
+            last_frame = row
             lost = (row["dropped_frames"], row.get("dropped_events", 0))
             gap = row["interval_ms"]
             if gap is None or (options.map and options.map != row["map"]):
@@ -120,7 +137,7 @@ def explain(path, frames):
                 if overlap > 0:
                     detail = row.get("detail") or {}
                     item = (detail.get("species") or detail.get("map") or detail.get("lineup")
-                            or detail.get("kind") or "")
+                            or detail.get("asset") or detail.get("kind") or "")
                     label = row["name"] + (" commands" if row.get("commands") else "")
                     work[frame["id"], kind].append((overlap, label, str(item)))
     print("\nSlowest frames and overlapping work (ms)")
@@ -168,7 +185,8 @@ def report_entries(entries, old_entries):
         if "worst_frame" in worst and "max_ms" in worst:
             print(f"    worst interval {worst['max_ms']:.2f} at frame #{worst['worst_frame']}")
         dependencies = []
-        for name in ("models_pending", "trainers", "terrain", "camera", "meshes", "stage"):
+        for name in ("models_pending", "trainers", "terrain", "camera", "meshes", "stage",
+                     "reveal", "reveal_field", "reveal_views", "peak_dispatch"):
             field = name + "_ms"
             values = [row[field] for row in rows if field in row]
             previous = [row[field] for row in old if field in row]
