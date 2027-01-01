@@ -1,4 +1,9 @@
-use super::*;
+use std::f32::consts::FRAC_PI_2;
+
+use super::trade_walls::{prop, station, turned};
+use super::{GridGeometry, Kit, Paint, Plan, Plot, TerrainMeshData, finish, link, plans};
+use crate::mesh::housewares::Suite::{FieldKit, Granite, Laboratory, Library, Pressroom, Study};
+
 const OAK: Paint = [0.48, 0.28, 0.16];
 const DARK: Paint = [0.14, 0.10, 0.09];
 const GOLD: Paint = [0.72, 0.48, 0.26];
@@ -7,7 +12,7 @@ const STONE: Paint = [0.69, 0.57, 0.40];
 const RUST: Paint = [0.63, 0.31, 0.18];
 const BLUE: Paint = [0.21, 0.47, 0.56];
 const GREEN: Paint = [0.32, 0.49, 0.23];
-const STEEL: Paint = [0.42, 0.49, 0.47];
+
 const RECTS: [([usize; 4], u16); 6] = [
     ([4, 6, 2, 2], 0x42),
     ([10, 6, 2, 2], 0x54),
@@ -24,26 +29,14 @@ fn source(p: &Plan) -> bool {
             (z..z + h).all(|j| (x..x + w).all(|i| p.cell(i, j) == Some((id, b'D'))))
         })
 }
+#[cfg(test)]
 fn owns(p: &Plan, x: usize, z: usize) -> bool {
     source(p)
         && RECTS
             .iter()
             .any(|&([a, b, w, h], _)| (a..a + w).contains(&x) && (b..b + h).contains(&z))
 }
-pub(super) fn fixture(k: &mut Kit<'_>, p: &Plan) -> bool {
-    if !owns(p, k.plot.x, k.plot.z) {
-        return false;
-    }
-    k.block(
-        [0., 16., 0., 0.08, 0., 16.],
-        if k.plot.x < 14 {
-            OAK
-        } else {
-            [0.57, 0.64, 0.58]
-        },
-    );
-    true
-}
+
 fn case(k: &mut Kit<'_>) {
     k.block([0.55, 15.45, 0., 0.8, 0.6, 15.4], DARK);
     k.block([0.8, 15.2, 0.8, 5.2, 0.9, 15.1], OAK);
@@ -196,134 +189,57 @@ fn chart(k: &mut Kit<'_>) {
         k.block([x - 0.21, x + 0.21, 6.75, 6.92, z - 0.28, z + 0.28], GOLD);
     }
 }
-fn files(k: &mut Kit<'_>) {
-    k.block([0.7, 15.3, 0., 0.8, 0.8, 15.2], DARK);
-    k.block([0.9, 15.1, 0.8, 13.8, 0.95, 14.7], OAK);
-    k.block([0.5, 15.5, 13.8, 14.4, 0.65, 15.35], GOLD);
-    k.block([1.3, 14.7, 7.1, 13.5, 14.7, 14.93], DARK);
-    for i in 0..6 {
-        let x = 1.65 + i as f32 * 2.15;
-        let c = [BLUE, STONE, GREEN, RUST, GOLD, PAPER][i];
-        k.block(
-            [x, x + 1.75, 7.4, 12.85 + (i % 2) as f32 * 0.4, 14.93, 15.24],
-            c,
-        );
-        k.block([x + 0.1, x + 1.65, 7.7, 8.0, 15.24, 15.32], PAPER);
-    }
-    for (a, b) in [(1.3, 7.7), (8.3, 14.7)] {
-        k.block([a, b, 1.4, 6.55, 14.7, 14.93], DARK);
-        k.block([a + 0.23, b - 0.23, 1.65, 6.3, 14.93, 15.18], OAK);
-        let x = (a + b) * 0.5;
-        k.block([x - 0.7, x + 0.7, 4.6, 5.1, 15.18, 15.34], GOLD);
-    }
-}
-fn bench(k: &mut Kit<'_>) {
-    for x in [1.15, 13.2] {
-        for z in [1.7, 13.0] {
-            k.block([x, x + 1.05, 0., 4.4, z, z + 0.9], OAK);
-        }
-    }
-    k.block([0.9, 15.1, 4.4, 5.15, 1.3, 14.7], GOLD);
-    for x in [1.15, 13.2] {
-        k.block([x, x + 0.75, 5.15, 11.7, 1.3, 2.35], OAK);
-    }
-    for y in [6.6, 8.75, 10.9] {
-        k.block([1.0, 15.0, y, y + 0.65, 1.45, 2.48], GOLD);
-    }
-}
-fn lab(k: &mut Kit<'_>) {
-    for x in [0.9, 5.2, 10.1, 13.9] {
-        for z in [1.4, 13.1] {
-            k.block([x, x + 0.72, 0., 6.2, z, z + 0.8], OAK);
-        }
-    }
-    k.block([0.5, 15.5, 6.2, 6.75, 0.8, 15.2], OAK);
-    k.block([0.35, 15.65, 6.75, 7.15, 0.55, 15.45], GOLD);
-    // Open field-note ledger, two sample trays, and real loupe.
-    k.block([0.9, 5.2, 7.15, 7.38, 2.8, 11.7], DARK);
-    for side in [-1., 1.] {
-        let p = |x: f32, z: f32, d: f32| [3.05 + side * x, 7.38 + 0.12 * x + d, z];
-        let mut q = [
-            p(0.05, 3.05, 0.),
-            p(0.05, 11.45, 0.),
-            p(1.92, 11.45, 0.),
-            p(1.92, 3.05, 0.),
-        ];
-        if side < 0. {
-            q.reverse();
-        }
-        k.face(q, PAPER);
-        for j in 0..5 {
-            let z = 3.7 + j as f32 * 1.4;
-            let mut q = [
-                p(0.25, z, 0.04),
-                p(0.25, z + 0.15, 0.04),
-                p(1.65, z + 0.15, 0.04),
-                p(1.65, z, 0.04),
-            ];
-            if side < 0. {
-                q.reverse();
-            }
-            k.face(q, OAK);
-        }
-    }
-    for x in [6.0, 9.45] {
-        k.block([x, x + 2.85, 7.15, 7.30, 3.0, 11.6], STEEL);
-        for z in [3.0, 11.15] {
-            k.block([x, x + 2.85, 7.30, 7.68, z, z + 0.45], DARK);
-        }
-        for a in [x, x + 2.5] {
-            k.block([a, a + 0.35, 7.30, 7.68, 3.0, 11.6], DARK);
-        }
-        for i in 0..3 {
-            k.ring(
-                [x + 0.75 + i as f32 * 0.65, 5.0 + i as f32 * 2.1],
-                &[
-                    (0.3, 7.3, STONE),
-                    (0.51, 7.65, RUST),
-                    (0.38, 7.95, STONE),
-                    (0., 8.0, GOLD),
-                ],
-            );
-        }
-    }
-    k.ring(
-        [13.85, 5.45],
-        &[
-            (1.05, 7.15, DARK),
-            (1.05, 7.45, GOLD),
-            (0.78, 7.55, STEEL),
-            (0.64, 7.45, BLUE),
-            (0., 7.45, BLUE),
-        ],
-    );
-    k.block([13.75, 14.0, 7.15, 7.5, 6.4, 11.55], DARK);
-}
+
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
-    let Some(p) = plots.first().map(|p| &plans()[p.plan]) else {
-        return;
-    };
+    let Some(p) = plots.first().map(|plot| &plans()[plot.plan]) else { return };
     if !source(p) {
         return;
     }
-    for (i, &(r, _)) in RECTS.iter().enumerate() {
-        let Some(group) = link::group(mesh, g, plots, b'D', r) else {
-            continue;
-        };
+    // The three relief illustrations are in normalized 16-unit trays.
+    // Raise the specimens to a standing reader's height, preserving their
+    // original engraved labels and the coiled shell by the geologist.
+    for (i, draw) in [strata as fn(&mut Kit<'_>), fossil, chart].into_iter().enumerate() {
+        let Some(group) = link::group(mesh, g, plots, b'D', RECTS[i].0) else { continue };
         let mut k = link::model(mesh, g, &group, finish(&p.style));
-        let start = k.mesh.solid.positions.len();
-        match i {
-            0 => strata(&mut k),
-            1 => fossil(&mut k),
-            2 => chart(&mut k),
-            3 => files(&mut k),
-            4 => bench(&mut k),
-            _ => lab(&mut k),
-        }
-        k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+        k.scale[1] *= 1.55;
+        let first = k.mesh.solid.positions.len();
+        super::trade_walls::paint(&mut k, draw);
         let end = k.mesh.solid.positions.len();
-        k.mesh.solid.cutaway_ranges.push(start..end);
+        k.mesh.solid.cutaway_ranges.push(first..end);
     }
+    station(mesh, g, plots, b'D', RECTS[3].0, |k| {
+        prop(k, Granite, "Dyad", [16., 0., 15.], 1.);
+    });
+    station(mesh, g, plots, b'D', RECTS[4].0, |k| {
+        prop(k, Pressroom, "PressTable", [16., 0., 16.], 1.);
+        prop(k, FieldKit, "rock", [9., 10.25, 13.], 1.18);
+        prop(k, FieldKit, "glass", [23., 10.25, 20.], 1.09);
+    });
+    station(mesh, g, plots, b'D', RECTS[5].0, |k| {
+        prop(k, Laboratory, "Research", [32., 0., 16.], 1.);
+    });
+    station(mesh, g, plots, b'W', [2, 2, 2, 2], |k| {
+        prop(k, Study, "chart", [8., 0., 9.], 1.);
+        prop(k, Library, "folders", [24., 0., 11.], 1.);
+    });
+    station(mesh, g, plots, b'W', [6, 2, 4, 2], |k| {
+        prop(k, Granite, "Cut", [32., 0., 16.], 1.);
+    });
+    station(mesh, g, plots, b'W', [13, 2, 1, 2], |k| {
+        prop(k, Study, "lantern", [8., 0., 11.], 1.);
+    });
+    station(mesh, g, plots, b'W', [2, 8, 2, 2], |k| {
+        for z in [8., 24.] {
+            turned(k, Library, "mixedBooks", [10., 0., z], FRAC_PI_2, 1.);
+        }
+    });
+    station(mesh, g, plots, b'W', [12, 8, 2, 2], |k| {
+        for x in [8., 24.] {
+            turned(k, Library, "LowBooks", [x, 0., 16.], std::f32::consts::PI, 1.);
+        }
+        prop(k, FieldKit, "map", [10., 9.63, 16.], 1.12);
+        prop(k, Library, "stack", [24., 9.63, 16.], 1.);
+    });
 }
 #[cfg(test)]
 mod tests {

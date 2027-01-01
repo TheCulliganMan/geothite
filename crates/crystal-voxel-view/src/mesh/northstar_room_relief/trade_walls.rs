@@ -50,6 +50,16 @@ fn shop(map: &str) -> Option<Shop> {
             wood: "Pine",
             windows: &[(1, 4, "cityView4x2"), (8, 4, "riverView4x2")],
         },
+        "MnMankatoCampusHall" => Shop {
+            bounds: [2, 2, 22, 10],
+            wood: "Pine",
+            windows: &[(4, 2, "woodView2x0"), (10, 3, "riverView3x0"), (20, 2, "woodView2x1")],
+        },
+        "MnStPaulEastWorkshop" => Shop {
+            bounds: [0, 0, 22, 12],
+            wood: "Craft",
+            windows: &[(2, 4, "domeView4x1"), (14, 2, "cityView2x0")],
+        },
         "MnRochesterTeaHouse" => Shop {
             bounds: [0, 0, 8, 8],
             wood: "Craft",
@@ -70,6 +80,9 @@ pub(super) fn floor(map: &str, x: usize) -> u8 {
     match map {
         "MnMankatoBakery" if x >= 14 => 5,
         "MnMinneapolisCommunityKitchen" if x >= 8 => 5,
+        "MnMankatoCampusHall" if x < 14 => 2,
+        "MnStPaulEastWorkshop" if x < 15 => 1,
+        "MnMankatoCampusHall" | "MnStPaulEastWorkshop" => 5,
         "MnMankatoPress" if x >= 14 => 2,
         "MnMankatoPress" | "MnMinneapolisPrintShop" => 1,
         "MnMinneapolisToolWorkshop" if x >= 16 => 5,
