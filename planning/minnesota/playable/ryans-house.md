@@ -15,31 +15,55 @@ and PP Ups. His sets are exclusive to this battle. He has two Full Restores.
 
 | Partner | Type | Held item | Moves |
 | --- | --- | --- | --- |
-| Inverveil | Dark / Flying | MiracleBerry | Spore, Spikes, Encore, Aeroblast |
-| Shawlter | Ghost / Fairy | Leftovers | Shadow Ball, Thunderbolt, Ice Beam, Destiny Bond |
-| Mosquitan | Bug / Poison | Leftovers | Bog Siphon, Poison Jab, Earthquake, Haze |
-| Barbelisk | Water / Dragon | Leftovers | Sacred Fire, Leech Seed, Recover, Thaw Song |
-| Waywolf | Ground / Fairy | MiracleBerry | Spore, Belly Drum, ExtremeSpeed, Earthquake |
-| Crappeller | Steel / Water | MiracleBerry | Waterfall, ThunderPunch, Tip-Up Strike, Swords Dance |
+| Bankmaw | Water / Ground | MiracleBerry | Tip-Up Strike, Sacred Fire, Earthquake, ExtremeSpeed |
+| Mosquitan | Bug / Poison | MiracleBerry | Bog Siphon, Poison Jab, Earthquake, ExtremeSpeed |
+| Taconarch | Steel / Dragon | MiracleBerry | Bog Siphon, Sacred Fire, Iron Head, ThunderPunch |
+| Shawlter | Ghost / Fairy | MiracleBerry | Spore, Leech Seed, Loon Echo, Moonblast |
+| Torrout | Water / Fighting | MiracleBerry | Spore, Drain Punch, Waterfall, Swords Dance |
+| Inverveil | Dark / Flying | MiracleBerry | Ice Beam, Tip-Up Strike, Aeroblast, Destiny Bond |
 
-Inverveil can put the lead to sleep or lock it into a setup move with
-Encore. Spikes cost grounded opponents an eighth of their maximum HP on
-entry. Shawlter can switch into Rapid Spin to keep Spikes in play. Staying
-in against Barbelisk risks feeding it HP through Leech Seed.
+Bankmaw leads with Earthquake and two priority attacks in its moveset.
+Grass hits it for quadruple damage. Both Mosquitan and Taconarch take a
+quarter of normal Grass damage and can recover HP with Bog Siphon.
+Inverveil can also take Grass attacks, dodge Ground attacks and threaten
+a trade with Destiny Bond.
 
-The competitive planner weighs those effects when evaluating moves,
-switches, healing and replacements. It estimates coverage from public
-level-up and TM moves. It protects Waywolf's chance to use Belly Drum and
-keeps Crappeller available to finish with priority. Neither needs to wait
-until the end to come in.
+Shawlter can force a switch with Leech Seed or put the opponent to sleep.
+Torrout can use that opening for Swords Dance, then recover with Drain
+Punch. Every partner carries a MiracleBerry to cure its first major status
+condition, including sleep.
 
-A battle saved against the earlier Paddarray lineup resumes with that
-entire team. The next challenge uses the level 100 lineup.
+Ryan predicts replies from revealed moves and public learnsets. Once the
+opponent has acted, Ryan favors giving his incoming partner a turn before
+switching again. He can still switch to avoid a knockout.
+
+Matches already in progress against the Paddarray or Inverveil lineup
+keep the entire original party. Every new challenge starts with all six
+partners above.
 
 The runtime adds this match to the existing cabin and saves the victory
 with the ordinary trainer win records. The room, door, seat positions and
 pack identity stay the same. The dialogue lives in `story.json`. The team
 and conversation scripts live in `crates/crystal-assets/src/ryans_house/`.
+
+## How the team was selected
+
+The genetic search considered 94 active, fully evolved regional species
+outside the legendary and mythical families. It varied partners, order,
+moves and held items. A fast approximation scored wins, remaining health
+and performance in the weakest quarter of matchups. Later generations
+faced rotating opponents, including earlier winners. They also lost
+access to individual partners, moves or berries in simulated battles.
+This made a team that depended on one opener or six copies of Spore
+less attractive. None of those handicaps apply in the game.
+
+The finalists then played level 100 singles with the game's turn resolver
+and Ryan's competitive planner. In 96 paired battles against 72 opposing
+teams held out of training, the Bankmaw team and revised AI won 89. The
+Inverveil team and its previous AI won 75 on the same matchups and seeds.
+The scripted opponents could use custom moves, switch, set up and punish
+status. They used held items and had no bag. Players can use their bags
+and choose different counters.
 
 ## Original map publication
 

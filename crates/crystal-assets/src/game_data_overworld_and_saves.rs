@@ -3647,10 +3647,10 @@ impl GameDataSet {
         let trainer = revised.as_ref().unwrap_or(trainer);
         let scaled = self.uses_scaled_trainer(source_script, &trainer.trainer_id);
         let mut trainer = if trainer.trainer_id == crate::ryans_challenge::TRAINER
-            && enemy_party.first().is_some_and(|p| p.species.id == "PADDARRAY")
+            && let Some(previous) =
+                crate::ryans_challenge::prior_opponent(self, trainer, enemy_party, scaled)?
         {
-            let ace = enemy_party.last().context("missing Ryan's ace")?.level;
-            Cow::Owned(crate::ryans_challenge::prior_opponent(self, trainer, ace, scaled)?)
+            Cow::Owned(previous)
         } else if scaled {
             let ace = enemy_party
                 .iter()
