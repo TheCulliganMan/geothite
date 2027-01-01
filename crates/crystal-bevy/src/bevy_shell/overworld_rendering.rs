@@ -6307,10 +6307,8 @@ fn spawn_scene_dialog(
         let [left, top, right, bottom] = menu.coords.or(menu.layout.declared_coords)
             .context("visible vertical menu has no authored coordinates")?;
         if snapshot.ui.text_window_open {
-            let mut text_snapshot = snapshot.clone();
-            text_snapshot.ui.menu = None;
             spawn_scene_dialog_text_box(commands, rendered_art, asset_root, images, 4.0);
-            spawn_scene_dialog_text_content(commands, &text_snapshot, runtime_shell,
+            spawn_scene_dialog_text_content(commands, snapshot, runtime_shell,
                 rendered_art, asset_root, images)?;
         }
         let width = f32::from(right - left + 1);
@@ -9338,10 +9336,22 @@ fn spawn_scene_dialog_text_content(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
-    let entries = visible_scene_dialog_entries(snapshot, runtime_shell)?;
     if let Some(illustration) = northstar_cast::Illustration::visible(snapshot, runtime_shell) {
         illustration.spawn(commands, snapshot, runtime_shell, rendered_art, images);
     }
+    // The portrait needs the menu bounds. Only the printer needs a view
+    // without the options, which have their own window above the prompt.
+    let mut text_snapshot;
+    let snapshot = if snapshot.ui.menu.as_ref().is_some_and(|menu| !menu.menu_2d_requested)
+        && visible_menu_has_selectable_options(snapshot)
+    {
+        text_snapshot = snapshot.clone();
+        text_snapshot.ui.menu = None;
+        &text_snapshot
+    } else {
+        snapshot
+    };
+    let entries = visible_scene_dialog_entries(snapshot, runtime_shell)?;
     let prompt_active = scene_dialog_yes_no_active(snapshot, runtime_shell);
     for (index, entry) in entries
         .iter()
