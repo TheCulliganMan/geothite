@@ -5,6 +5,7 @@
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum FieldProp {
     Ball,
+    CityNote,
     Kite,
     Net,
     NorthCord,
@@ -12,6 +13,12 @@ pub enum FieldProp {
     MeterCase,
     EggCase,
     Candy,
+}
+
+pub(crate) fn is_city_note(map: &str, sprite: &str, script: &str) -> bool {
+    sprite == "SPRITE_PAPER"
+        && matches!(map, "MnMinneapolis" | "MnStPaul")
+        && script.starts_with("MnCityNote")
 }
 
 impl FieldProp {
@@ -36,6 +43,9 @@ impl FieldProp {
         if !map.starts_with("Mn") {
             return None;
         }
+        if is_city_note(map, sprite, script) {
+            return Some(Self::CityNote);
+        }
         match (Self::from_sprite(sprite)?, script) {
             (Self::Ball, "MnSouthKiteBundle") => Some(Self::Kite),
             (Self::Ball, "MnWatchNet") => Some(Self::Net),
@@ -52,6 +62,7 @@ impl FieldProp {
     pub fn source(self) -> &'static str {
         match self {
             Self::Ball => "poke_ball",
+            Self::CityNote => "paper",
             Self::Kite => "mn_blue_kite",
             Self::Net => "mn_survey_net",
             Self::NorthCord => "mn_north_cord",
@@ -62,8 +73,8 @@ impl FieldProp {
         }
     }
 
-    /// Resolve only the original Minnesota models. Balls use the regular
-    /// tabletop and field placement rules.
+    /// Resolve only the original Minnesota models. Balls and notes keep
+    /// their existing 3D models and placement rules.
     pub fn from_source(source: &str) -> Option<Self> {
         [
             Self::Kite, Self::Net, Self::NorthCord, Self::EastCord,
@@ -90,6 +101,18 @@ impl FieldProp {
                 ".0333320.",
                 ".0022200.",
                 "...000...",
+            ]),
+            // A half-tile sticky note with a turned corner. Both discoveries
+            // share the exact same ink marks and silhouette.
+            Self::CityNote => (6, [ink, [255, 232, 123], [80, 75, 125], white, [225, 154, 61]], &[
+                "000000..",
+                "0333400.",
+                "01114330",
+                "01222110",
+                "01111110",
+                "01221110",
+                "01444440",
+                "00000000",
             ]),
             Self::Kite => (1, [ink, [30, 105, 211], [69, 206, 255], white, gold], &[
                 ".....0.......",

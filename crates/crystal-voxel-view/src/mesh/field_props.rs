@@ -124,7 +124,7 @@ pub(crate) fn mesh(prop: FieldProp) -> SurfaceMeshData {
                 beam(&mut out, edge + Vec3::X * side * 0.08, edge + Vec3::X * side * 0.16, 0.16, 0.16, SKY);
             }
         }
-        FieldProp::Ball => unreachable!("balls use the native ball model"),
+        FieldProp::Ball | FieldProp::CityNote => unreachable!("native props use their existing models"),
     }
     out
 }
