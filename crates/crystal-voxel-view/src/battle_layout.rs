@@ -984,7 +984,7 @@ impl Default for BattleSceneLayout {
             far: 100.0,
             distance: camera.translation.distance(Vec3::new(0.0, 0.80, 0.0)),
             body_poses: [None, None],
-            trainer_setback: [1.18 * WORLD_UNITS_PER_METER; 2],
+            trainer_setback: [1.55 * WORLD_UNITS_PER_METER; 2],
             origins,
             hit_anchors: origins.map(|p| p + Vec3::Y),
             arena_scale: 1.0,
@@ -1003,13 +1003,18 @@ impl BattleSceneLayout {
         viewport: Vec2,
         bounds: &BattleUiBounds,
         points: &[Vec3],
+        regional: bool,
     ) {
         if viewport.is_finite() && viewport.min_element() > 0. {
             self.viewport = viewport;
         }
         self.safe_y = bounds.for_viewport(self.viewport);
         self.distance = 1.;
-        self.fit_camera(points);
+        if regional {
+            self.fit_trainer_formation(points);
+        } else {
+            self.fit_camera(points);
+        }
     }
 
     /// A four-station native rig fit uses the same HUD frustum solver as
@@ -1871,10 +1876,30 @@ impl BattleSceneLayout {
     /// the planes to four intercepts once, then solve where opposing planes
     /// intersect. This also works when the HUD leaves an off-centre strip.
     fn fit_asymmetric_portrait(&mut self, points: &[Vec3]) -> bool {
+        self.fit_portrait(points, 0.10)
+    }
+
+    /// The full motion of both partners and the throws are already in the
+    /// hull. Leave a smaller side margin than an idle-only portrait needs.
+    pub(crate) fn fit_trainer_formation(&mut self, points: &[Vec3]) {
+        if points.is_empty() {
+            return;
+        }
+        let mut candidate = self.clone();
+        if candidate.fit_portrait(points, 0.055) {
+            *self = candidate;
+        } else {
+            // A low angle may fail the floor constraint. Keep the trainers
+            // in the fit even if the tighter framing cannot be used.
+            self.fit_camera(points);
+        }
+    }
+
+    fn fit_portrait(&mut self, points: &[Vec3], side_margin: f32) -> bool {
         let rotation = self.camera.rotation;
         let view = rotation.inverse();
         let tangent = (CAMERA_FOV * 0.5).tan();
-        let h = tangent * (self.viewport.x / self.viewport.y) * 0.80;
+        let h = tangent * (self.viewport.x / self.viewport.y) * (1. - 2. * side_margin);
         let up = tangent * (1. - 2. * (self.safe_y.x + 0.005));
         let down = tangent * (2. * (self.safe_y.y - 0.005) - 1.);
         let left_top = Vec2::new(h, up);
@@ -1915,7 +1940,7 @@ impl BattleSceneLayout {
             && points.iter().all(|p| {
                 let uv = self.project_point(*p, self.viewport);
                 uv.is_finite()
-                    && (0.0899..=0.9101).contains(&uv.x)
+                    && (side_margin - 0.0001..=1.0001 - side_margin).contains(&uv.x)
                     && (self.safe_y.x..=self.safe_y.y).contains(&uv.y)
             })
     }

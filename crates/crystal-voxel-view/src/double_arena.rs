@@ -164,16 +164,18 @@ pub(super) fn layout(
         points.extend(body.corners(pose));
         pose
     });
+    layout.origins = [0, 1].map(|i| (origins[i] + origins[i + 2]) * 0.5);
     for side in 0..2 {
-        let origin = (origins[side] + origins[side + 2]) * 0.5;
-        layout.origins[side] = origin;
+        let origin = layout.origins[side];
         layout.hit_anchors[side] = (hits[side] + hits[side + 2]) * 0.5;
         layout.body_poses[side] = Some(poses[side]);
         if let Some(trainer) = &frame.trainers[side]
             && let Some(mut body) = trainers::body(&trainer.source_id)
         {
             let mark = if frame.map_id.starts_with("Mn") {
-                layout.origins = [0, 1].map(|i| (origins[i] + origins[i + 2]) * 0.5);
+                for slot in [side, side + 2] {
+                    trainers::allow_partner_space(&mut layout, side, bodies[slot], poses[slot]);
+                }
                 body = trainers::reserve(body, &trainer.source_id);
                 trainers::station(&layout, side)
             } else {
@@ -182,7 +184,7 @@ pub(super) fn layout(
             points.extend(body.corners(Transform::from_translation(mark).with_scale(body.scale)));
         }
     }
-    layout.fit_formation(viewport, bounds, &points);
+    layout.fit_formation(viewport, bounds, &points, frame.map_id.starts_with("Mn"));
     let formation = Formation {
         poses,
         origins,

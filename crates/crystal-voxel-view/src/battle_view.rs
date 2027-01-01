@@ -1292,13 +1292,19 @@ fn sync_battle_layout(
             battler.texture_size.x / battler.texture_size.y,
         ))
     });
-    let bodies = std::array::from_fn(|index| {
-        bodies[index].map(|body| {
-            frame.trainers[index]
-                .as_ref()
-                .map_or(body, |trainer| trainers::reserve(body, &trainer.source_id))
+    // Northstar coaches have their own stations. Reserving a second human
+    // at each partner's feet also pushes the two partners farther apart.
+    let bodies = if regional {
+        bodies
+    } else {
+        std::array::from_fn(|index| {
+            bodies[index].map(|body| {
+                frame.trainers[index]
+                    .as_ref()
+                    .map_or(body, |trainer| trainers::reserve(body, &trainer.source_id))
+            })
         })
-    });
+    };
     let retained_generation = scenery.generation().is_some()
         && previous
             .as_ref()
@@ -1342,12 +1348,7 @@ fn sync_battle_layout(
             })
         })
     });
-    let mut safe_y = ui_bounds.for_viewport(viewport);
-    if regional {
-        // Reserve the command area even if the first visible frame is
-        // a wipe or an attack with the command panel temporarily hidden.
-        safe_y.y = safe_y.y.min(0.71);
-    }
+    let safe_y = ui_bounds.for_viewport(viewport);
     let key = (bodies, supported, viewport, safe_y, scenery.layout_key());
     if regional || previous.as_ref() != Some(&key) {
         #[cfg(not(target_arch = "wasm32"))]

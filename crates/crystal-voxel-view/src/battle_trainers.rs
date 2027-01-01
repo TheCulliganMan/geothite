@@ -112,21 +112,56 @@ pub(super) fn present(frame: &VisualBattleFrame, index: usize) -> bool {
     frame.trainers[index].as_ref().is_some_and(|t| t.visible || frame.map_id.starts_with("Mn"))
 }
 
-/// Offset the coach along the team's own end of the lane. When looking
-/// almost straight down that lane, stagger the two coaches to opposite
-/// sides to keep the partner visible. The same mark drives fit and draw.
-pub(super) fn station(layout: &BattleSceneLayout, index: usize) -> Vec3 {
+fn rear_axis(layout: &BattleSceneLayout, index: usize) -> Vec3 {
+    let lane = layout.origins[index] - layout.origins[1 - index];
+    (lane * Vec3::new(1., 0., 1.)).normalize_or_zero()
+}
+
+/// Reserve space behind the actual partner, independent of its picture bank
+/// and current animation tick. For doubles the farther rear edge wins.
+pub(super) fn allow_partner_space(
+    layout: &mut BattleSceneLayout,
+    index: usize,
+    mut partner: BattleBody,
+    pose: Transform,
+) {
+    if !partner.modeled || partner.human {
+        return;
+    }
+    let axis = rear_axis(layout, index);
     let origin = layout.origins[index];
-    let axis = ((origin - layout.origins[1-index]) * Vec3::new(1.,0.,1.)).normalize_or_zero();
+    let rear = |body: BattleBody| {
+        body.corners(pose)
+            .into_iter()
+            .map(|p| (p - origin).dot(axis))
+            .fold(0., f32::max)
+    };
+    // Give a tall or broad silhouette an additional half stride per metre
+    // above one metre. Keep short partners at their usual mark.
+    let extent = (partner.max - partner.min) * pose.scale.abs();
+    let size = extent.max_element() / WORLD_UNITS_PER_METER;
+    let extra = ((size - 1.) * 0.5).clamp(0., 0.9);
+    partner.visual_bounds = None;
+    let resting = rear(partner) + (0.9 + extra) * WORLD_UNITS_PER_METER;
+    partner.visual_bounds = partner.native_motion_bounds;
+    let moving = rear(partner) + 0.5 * WORLD_UNITS_PER_METER;
+    layout.trainer_setback[index] = layout.trainer_setback[index]
+        .max(resting)
+        .max(moving)
+        .max((1.55 + extra) * WORLD_UNITS_PER_METER);
+}
+
+/// Stagger the coaches when looking down the attack lane. Increase the
+/// stagger for big partners so the extra separation reads from behind too.
+pub(super) fn station(layout: &BattleSceneLayout, index: usize) -> Vec3 {
+    let axis = rear_axis(layout, index);
     let across = axis.cross(Vec3::Y);
-    let right = *layout.camera.right();
-    let lateral = across.dot(right);
+    let setback = layout.trainer_setback[index];
+    let stagger = 0.78 * WORLD_UNITS_PER_METER
+        + 0.5 * (setback - 1.55 * WORLD_UNITS_PER_METER).max(0.);
     let sign = if index == 0 { -1. } else { 1. };
-    let offset = sign * lateral * 0.78 * WORLD_UNITS_PER_METER;
-    // Give the trainer a full stride behind even the smallest partner.
-    // Larger rigs reserve their additional tail clearance during composition.
-    let setback = layout.trainer_setback[index].max(1.55 * WORLD_UNITS_PER_METER);
-    origin + axis * setback + across * offset
+    let offset = sign * across.dot(*layout.camera.right()) * stagger;
+    layout.origins[index] + axis * setback + across * offset
 }
 
 /// Compose once from the complete motion, card and trainer envelopes.
@@ -138,16 +173,9 @@ pub(super) fn compose(
 ) {
     let mut points = Vec::with_capacity(32);
     for index in 0..2 {
-        if let (Some(mut body), Some(pose)) = (bodies[index], layout.body_poses[index]) {
-            points.extend(body.corners(pose));
-            // A large partner's tail can extend farther than a whole trainer
-            // stride. Measure the resting model, never a changing attack pose.
-            body.visual_bounds = None;
-            let origin = layout.origins[index];
-            let axis = ((origin - layout.origins[1-index]) * Vec3::new(1.,0.,1.)).normalize_or_zero();
-            let rear = body.corners(pose).into_iter().map(|p| (p-origin).dot(axis)).fold(0., f32::max);
-            layout.trainer_setback[index] =
-                layout.trainer_setback[index].max(rear + 0.9 * WORLD_UNITS_PER_METER);
+        if let (Some(partner), Some(pose)) = (bodies[index], layout.body_poses[index]) {
+            points.extend(partner.corners(pose));
+            allow_partner_space(layout, index, partner, pose);
         }
         if let Some(trainer) = &frame.trainers[index]
             && let Some(human) = body(&trainer.source_id)
@@ -156,10 +184,7 @@ pub(super) fn compose(
             points.extend(reserve(human, &trainer.source_id).corners(pose));
         }
     }
-    let mut candidate = layout.clone();
-    if candidate.fit_native_formation(&points) {
-        *layout = candidate;
-    }
+    layout.fit_trainer_formation(&points);
 }
 
 /// Only search on an establishment change. A retained shot must keep both
@@ -426,6 +451,33 @@ pub(super) fn sync(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kettlurk_has_room_behind_its_back_on_either_team() {
+        let rig = crate::regional_species::tests::fixture("kettlurk");
+        let (min, max) = rig.neutral_bounds;
+        let scale = crate::battle_layout::model_scale("KETTLURK", Some(2.1336), min, max)
+            .expect("Kettlurk has authored dimensions");
+        let partner = BattleBody::modeled("KETTLURK", min, max, scale);
+        let mut layout = BattleSceneLayout::default();
+        for side in 0..2 {
+            let axis = rear_axis(&layout, side);
+            let heading = (-axis.x).atan2(-axis.z);
+            let pose = Transform::from_translation(layout.origins[side])
+                .with_rotation(Quat::from_rotation_y(partner.yaw_towards(heading)))
+                .with_scale(partner.scale);
+            let initial = station(&layout, side);
+            allow_partner_space(&mut layout, side, partner, pose);
+            let mark = station(&layout, side);
+            assert!((mark - initial).dot(axis) > 0.5 * WORLD_UNITS_PER_METER);
+            for corner in partner.corners(pose) {
+                assert!((mark - corner).dot(axis) > 1.4 * WORLD_UNITS_PER_METER);
+            }
+            // A second, smaller teammate cannot pull the coach forward.
+            allow_partner_space(&mut layout, side, partner, pose.with_scale(partner.scale * 0.2));
+            assert_eq!(station(&layout, side), mark);
+        }
+    }
 
     #[test]
     fn a_motionless_challenge_preserves_only_the_regional_opponent_stance() {
