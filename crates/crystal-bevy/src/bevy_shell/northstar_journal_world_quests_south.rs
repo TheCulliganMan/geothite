@@ -24,7 +24,7 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                 (
                     Town("WINONA"),
                     [
-                        "THE BLUE KITE IS HOME.",
+                        "THE KITE IS HOME.",
                         "TWO GOOD KNOTS NOW",
                         "KEEP IT IN THE SKY.",
                         "THE LUCKY CLIP IS YOURS.",
@@ -46,8 +46,8 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                     [
                         "ROUTE 1 SOUTH OF BLUFF.",
                         "DOCK WEST OF CREEK KID.",
-                        "FACE THE BLUE BUNDLE",
-                        "ON THE DOCK, PRESS A.",
+                        "TALK TO THE ANGLER",
+                        "ON THE DOCK.",
                     ],
                 )
             } else if has(q::KITE) {

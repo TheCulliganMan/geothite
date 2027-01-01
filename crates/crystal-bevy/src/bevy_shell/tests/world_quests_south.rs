@@ -102,6 +102,8 @@ fn southern_lost_kite_native_checkpoints() {
     for (point,script) in [((17,35),"MnSouthKiteBundle"),((23,35),"MN_R01_CREEK_CHILD")] {
         assert!(route.objects.iter().any(|o|(o.x,o.y)==point && o.script==script));
     }
+    assert!(route.objects.iter().any(|o| o.script == "MnSouthKiteBundle"
+        && o.sprite == "SPRITE_FISHER"));
     let (mut c, p) = checkpoint(&root, &r, &design, "MnWinona", "MN_W_KITE_KID", 0, &[]);
     interact(&mut c, &r, p);
     c = capture(c, frames.as_deref(), "01-kite-offer.png");
@@ -121,7 +123,7 @@ fn southern_lost_kite_native_checkpoints() {
     );
     interact(&mut c, &r, p);
     super::super::winona::cinematic_read(&mut c,"MnSouthKiteMenderText",
-        &["ROUTE 1 west","south below the bluff","dock is west of the creek kid"]);
+        &["An angler found", "ROUTE 1 west", "dock west of the creek kid"]);
     assert!(event(&c, q::KITE_CLUE));
     let (mut c, p) = checkpoint(
         &root,
@@ -135,7 +137,7 @@ fn southern_lost_kite_native_checkpoints() {
     interact(&mut c, &r, p);
     c = capture(c, frames.as_deref(), "02-kite-dock.png");
     super::super::winona::cinematic_read(&mut c,"MnSouthKiteFoundText",
-        &["Return east to WINONA","southwest of the FIELD STATION"]);
+        &["Here's the kite", "kid by the FIELD STATION"]);
     assert!(event(&c, q::KITE_FOUND));
     let (mut c, p) = checkpoint(
         &root,

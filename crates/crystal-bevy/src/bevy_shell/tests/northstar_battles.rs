@@ -143,6 +143,34 @@ fn driptip_back_has_a_continuous_rock_outline_above_the_command_box() -> anyhow:
 
 #[test]
 #[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK"]
+fn wild_battle_waits_for_ledge_landing_without_stalling() -> anyhow::Result<()> {
+    let path = std::env::var("CRYSTAL_NORTHSTAR_TITLE_PACK")?;
+    let mut shell = keepsakes_tactics::regional_fight(path.into())?.shell;
+    prepare_visible_battle_entry(&mut shell)?;
+    let to = shell.shell.session().snapshot().tile;
+    let from = TilePosition::new(to.x, to.y - 2);
+    shell.player_walk_from = Some(from);
+    shell.player_walk_frame_ticks = 16;
+    shell.player_walk_total_ticks = 16;
+    shell.visible_ledge_jump = Some(VisibleLedgeJump { from, to, departure: Vec2::ZERO, frame: 0 });
+    shell.pending_overworld_step_boundary = Some(PendingOverworldStepBoundary::WildBattle);
+    let mut app = menu_render_test_app(shell);
+    for _ in 0..32 {
+        app.update();
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        assert_eq!(shell.last_error, None);
+        if shell.pending_overworld_step_boundary.is_none() {
+            assert!(shell.visible_ledge_jump.is_none());
+            assert_eq!(shell.player_walk_frame_ticks, 0);
+            return Ok(());
+        }
+        assert_eq!(shell.visible_battle_transition.map(|t| t.frame), Some(0));
+    }
+    anyhow::bail!("wild encounter never released the ledge landing")
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK"]
 fn northstar_transition_covers_both_fields_and_releases_the_slide() -> anyhow::Result<()> {
     use northstar_transition::Cel;
 
@@ -336,7 +364,7 @@ fn northstar_transition_friend_and_league_native_cards() -> anyhow::Result<()> {
             );
             let mut samples = Vec::new();
             let mut ticks = 0;
-            while ticks < 72 {
+            while ticks < 112 {
                 let world = app.world_mut();
                 let shell = world.resource::<BevyRuntimeShell>();
                 let Some(entry) = shell.visible_battle_transition else {
@@ -390,7 +418,12 @@ fn northstar_transition_friend_and_league_native_cards() -> anyhow::Result<()> {
                 assert!(samples.windows(2).all(|pair| pair[0] != pair[1]), "{id}");
             }
             assert!(
-                (if reduced { 32..=34 } else { 68..=70 }).contains(&ticks),
+                match (id, reduced) {
+                    ("MN_JOSIE_FARM_KINDLIT", false) => 101..=107,
+                    ("MN_JOSIE_FARM_KINDLIT", true) => 69..=71,
+                    (_, false) => 68..=70,
+                    (_, true) => 32..=34,
+                }.contains(&ticks),
                 "{id} {ticks}"
             );
         }

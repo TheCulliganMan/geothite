@@ -927,13 +927,9 @@ fn apply_keyboard_input(
             runtime_shell.pending_overworld_step_boundary,
             Some(PendingOverworldStepBoundary::WildBattle)
         );
-        if waiting_for_step {
-            if runtime_shell.player_walk_frame_ticks > 0
-                || runtime_shell.visible_ledge_jump.is_some()
-            {
-                return;
-            }
-        } else {
+        // The landing timers and boundary dispatch run below. Returning
+        // here would freeze a jump that rolled a wild encounter.
+        if !waiting_for_step {
             #[cfg(feature = "voxel-view")]
             let waiting_for_scene = voxel.as_ref().is_some_and(|settings| settings.enabled)
                 && battle_view

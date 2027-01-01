@@ -183,7 +183,12 @@ pub(super) fn gym_cut_requested(
     };
     let offset = if !cel.still { gym_vs::PRELUDE } else { 0 };
     shell.visible_battle_transition.is_some_and(|transition| {
-        transition.trainer_battle && gym_cut_due(transition.frame.saturating_sub(offset), confirm)
+        let frame = transition.frame.saturating_sub(offset);
+        if matches!(cel.card, Some(gym_vs::Card::Lena)) {
+            // Let the photo settle for a full second, even with a held confirm.
+            return transition.trainer_battle && frame >= gym_vs::SETTLED + 60;
+        }
+        transition.trainer_battle && gym_cut_due(frame, confirm)
     }) && entry_card(shell).is_some()
 }
 

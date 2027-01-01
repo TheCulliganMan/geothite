@@ -365,13 +365,7 @@ impl Illustration {
             })
         };
         match (map, label) {
-            ("MnWinonaHome1F", "MnWHomeIntroText") if memory.is_some() => {
-                return if reached("boot") {
-                    memory
-                } else {
-                    Some(Self::Mom(skin))
-                };
-            }
+            ("MnWinonaHome1F", "MnWHomeIntroText") => return Some(Self::Mom(skin)),
             ("MnWinonaHome1F", "MnWHomeGearReceivedText") if memory.is_some() => {
                 return if reached("mom") {
                     Some(Self::Mom(skin))

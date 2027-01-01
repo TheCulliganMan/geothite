@@ -3185,7 +3185,8 @@ fn use_selected_party_item_on(
         {
             format!("{pokemon_name} healed!\nBecame confused!")
         } else {
-            format!("{pokemon_name} recovered health!")
+            let gained = used.item_effect.hp_after - used.item_effect.hp_before;
+            format!("{pokemon_name}\nrecovered {gained} HP!")
         }
     } else if used.item_effect.status_before != used.item_effect.status_after
         || used.item_effect.confusion_turns_after < used.item_effect.confusion_turns_before

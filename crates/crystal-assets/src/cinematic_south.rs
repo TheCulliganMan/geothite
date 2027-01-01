@@ -542,6 +542,47 @@ fn clinic(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         ensure!(*last == c("sjump", &["MnN2SouthIvyReport"]));
         *last = c("sjump", &["MnN2SouthWardCheck"]);
     }
+    // The native approach ends one tile toward the center from the
+    // triggering lane. Retrace that row before turning toward the exit.
+    const REED: &str = "MN_ARC_RC_REED";
+    if room.objects.iter().any(|o| o.script == REED && (o.x, o.y) == (5, 4)) {
+        let battle = rows(room, "MnArcRCBattle")?;
+        let last = battle.last_mut().context("clinic victory")?;
+        ensure!(*last == end(), "unexpected clinic battle ending");
+        *last = c("sjump", &["MnN2SouthReedExit"]);
+        let mut exit = vec![
+            c("readvar", &["VAR_YCOORD"]),
+            c("ifnotequal", &["4", "MnN2SouthReedDoor"]),
+            c("readvar", &["VAR_XCOORD"]),
+        ];
+        for x in [0u16, 1, 2, 3, 7, 8, 9] {
+            let lane = format!("MnN2SouthReedLane{x}");
+            let dash = format!("{lane}Dash");
+            let (direction, count) = if x < 5 { ("RIGHT", 4 - x) } else { ("LEFT", x - 6) };
+            let mut path = vec![c("big_step", &[direction]); usize::from(count)];
+            path.push(c("step_end", &[]));
+            put(room, &dash, path);
+            put(room, &lane, vec![
+                c("applymovement", &[REED, &dash]),
+                c("sjump", &["MnN2SouthReedDoor"]),
+            ]);
+            exit.push(c("ifequal", &[&x.to_string(), &lane]));
+        }
+        exit.push(c("sjump", &["MnN2SouthReedDoor"]));
+        put(room, "MnN2SouthReedExit", exit);
+        put(room, "MnN2SouthReedRun", vec![
+            c("big_step", &["DOWN"]), c("big_step", &["DOWN"]),
+            c("big_step", &["LEFT"]), c("big_step", &["DOWN"]),
+            // Disappear would also set his later Minneapolis recruitment flag.
+            c("remove_object", &[]),
+        ]);
+        put(room, "MnN2SouthReedDoor", vec![
+            c("applymovement", &[REED, "MnN2SouthReedRun"]),
+            c("playsound", &["SFX_EXIT_BUILDING"]),
+            c("waitsfx", &[]),
+            end(),
+        ]);
+    }
     open_scene(data, room, "MnN2SouthClinicEntry");
     Ok(())
 }

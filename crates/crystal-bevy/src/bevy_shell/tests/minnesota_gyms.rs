@@ -4521,7 +4521,7 @@ fn varel_current_badge_handoff() {
         c.save(dir.join("22-varel-handoff.crystalsave")).expect("actual first badge checkpoint");
         c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","22-varel-handoff").expect("native 2D frame");
     }
-    super::winona::cinematic_read(&mut c,"MnN2SouthVarelCueText",&["Route 2 west","MANKATO","TORVEN","GYM"]);
+    super::winona::cinematic_read(&mut c,"MnN2SouthVarelCueText",&["ROUTE 2 west","MANKATO","GYM"]);
     finish(&mut c);
     assert!(event(&c,B1));assert!(event(&c,"EVENT_MN_GYM_1_TM_RECEIVED"));
     assert_eq!(c.snapshot().expect("leader restored").visible_object_runtime_tiles[VAREL],crystal_core::world::map::TilePosition::new(10,2));
@@ -4550,7 +4550,7 @@ fn varel_legacy_entry_handoff() {
     eprintln!("Varel native entry VAR_XCOORD={:?} VAR_YCOORD={:?}",vars.get("VAR_XCOORD"),vars.get("VAR_YCOORD"));
     super::northstar_ice_lair::page(&mut legacy,"MnN2SouthVarelGuideCueText");
     assert_eq!(legacy.snapshot().expect("local legacy guide").visible_object_runtime_tiles[GUIDE],crystal_core::world::map::TilePosition::new(14,15));
-    super::winona::cinematic_read(&mut legacy,"MnN2SouthVarelGuideCueText",&["Route 2 west","MANKATO","TORVEN","GYM"]);
+    super::winona::cinematic_read(&mut legacy,"MnN2SouthVarelGuideCueText",&["ROUTE 2 west","MANKATO","GYM"]);
     finish(&mut legacy);assert!(event(&legacy,B1));
     assert_eq!(legacy.snapshot().expect("guide restored").visible_object_runtime_tiles[GUIDE],crystal_core::world::map::TilePosition::new(16,15));
     legacy=continue_save(&mut legacy,&root,&r);assert!(event(&legacy,B1));

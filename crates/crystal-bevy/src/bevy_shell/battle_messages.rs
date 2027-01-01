@@ -1987,12 +1987,13 @@ fn stage_visible_battle_messages(
             BattleEvent::PainSplitFailed { target, .. } => {
                 Some(format!("It didn't affect\n{}!", name(*target)))
             }
-            BattleEvent::HeldItemHpHealed { side, item_id, .. } => {
-                let message = format!(
-                    "{} healed\nwith {}!",
-                    name(*side),
-                    item_display_name(snapshot, item_id)
-                );
+            BattleEvent::HeldItemHpHealed { side, item_id, amount, .. } => {
+                let item_name = item_display_name(snapshot, item_id);
+                let message = if item_id.ends_with("BERRY") || item_id == "MN_HASKAP" {
+                    format!("{} +{amount} HP\nwith {item_name}!", name(*side))
+                } else {
+                    format!("{} healed\nwith {item_name}!", name(*side))
+                };
                 let item = snapshot.items.iter().find(|item| item.item_id == *item_id);
                 if item.is_some_and(|item| item.held_effect != "HELD_LEFTOVERS") {
                     queue_visible_item_recovery_animation(runtime_shell, snapshot, &message, *side);

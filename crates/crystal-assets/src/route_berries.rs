@@ -35,9 +35,12 @@ fn harvest_item(data: &GameDataSet, berry: Berry) -> Result<Item> {
     item.script_name = berry.item().into();
     item.name = berry.item().trim_start_matches("MN_").into();
     item.description = description.into();
-    if berry == Berry::Haskap {
-        item.parameter = 20;
-    }
+    item.parameter = match berry {
+        Berry::Blueberry => 10,
+        Berry::Haskap => 20,
+        Berry::Thimbleberry => 30,
+        _ => item.parameter,
+    };
     Ok(item)
 }
 
@@ -147,7 +150,9 @@ impl GameDataSet {
     /// missing collision bank, or a map that cannot publish its new objects.
     pub fn materialize_route_berries(&mut self) -> Result<()> {
         for berry in Berry::ALL {
-            if !self.items.contains_key(berry.item()) {
+            if !self.items.contains_key(berry.item())
+                || matches!(berry, Berry::Blueberry | Berry::Haskap | Berry::Thimbleberry)
+            {
                 let item = harvest_item(self, berry)?;
                 self.items.insert(berry.item().into(), item);
             }

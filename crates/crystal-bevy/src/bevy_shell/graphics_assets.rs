@@ -598,7 +598,16 @@ fn play_pending_audio(
             context.state() != web_sys::AudioContextState::Running
         })
     }) {
-        // Preserve queued sounds until the gesture's resume promise succeeds.
+        // Keep sounds queued for a trusted gesture when Web Audio is
+        // suspended. Without the API, no cry or movement sound can finish.
+        if !runtime_shell.pending_audio.is_empty()
+            && js_sys::Reflect::get(&js_sys::global(), &"AudioContext".into())
+                .is_ok_and(|ctor| ctor.is_undefined())
+        {
+            runtime_shell.pending_audio.clear();
+            runtime_shell.active_transient_kind = None;
+            runtime_shell.transient_audio_playing = false;
+        }
         return;
     }
     #[cfg(all(not(test), not(target_arch = "wasm32")))]

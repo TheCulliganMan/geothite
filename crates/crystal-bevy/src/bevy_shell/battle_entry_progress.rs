@@ -2902,10 +2902,18 @@ fn josie_dialogue(map: &crystal_assets::MapModule, label: &str) -> bool {
 // Scripted scenes bypass trainer sight. Follow their open text without
 // inserting commands into saved script cursors.
 fn scripted_character_music(shell: &BevyRuntimeShell) -> Option<&'static str> {
-    let state = &shell.shell.session().state().script_runtime;
-    let label = state.active_text_label.as_deref()?;
+    let session = shell.shell.session().state();
     let name = shell.shell.current_map_name();
     let data = shell.shell.runtime().data();
+    if name == "MnWinonaFieldStation" {
+        // Follow appear/disappear, including movement and gaps between lines.
+        return if shell.shell.session().overworld().shown_object_identifiers.contains("MN_NSE_REED") {
+            data.minnesota_cue(name, "MUSIC_MN_REED")
+        } else {
+            None
+        };
+    }
+    let label = session.script_runtime.active_text_label.as_deref()?;
     let map = data.maps.get(name)?;
     if josie_dialogue(map, label) {
         return data.minnesota_cue(name, "MUSIC_MN_FRIEND");
@@ -2987,7 +2995,9 @@ fn queue_visible_current_music(runtime_shell: &mut BevyRuntimeShell) -> Result<(
     let state_checksum = runtime_shell.shell.state_checksum()?;
     // A fast exit can overtake an asynchronous decode. Discard just the
     // superseded music, keeping the cabinet's final sound effect queued.
-    if game.is_some() || active.and_then(games::find).is_some() {
+    if game.is_some() || active.and_then(games::find).is_some()
+        || runtime_shell.shell.current_map_name() == "MnWinonaFieldStation"
+    {
         clear_pending_music_commands(&mut runtime_shell.pending_audio);
     }
     let Some(music_id) = current else {

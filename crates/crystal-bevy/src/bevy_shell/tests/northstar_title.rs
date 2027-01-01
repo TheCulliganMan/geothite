@@ -383,6 +383,9 @@ fn northstar_reed_challenges_return_to_the_field() -> Result<()> {
             let script = &mut shell.shell.session_mut().state_mut().script_runtime;
             script.text_window_open = true;
             script.active_text_label.clone_from(&text.text_label);
+            if name == "MnWinonaFieldStation" {
+                shell.shell.session_mut().overworld_mut().shown_object_identifiers.insert("MN_NSE_REED".into());
+            }
             queue_visible_current_music(&mut shell)?;
             assert_eq!(
                 shell.active_music.as_deref(),
@@ -398,6 +401,11 @@ fn northstar_reed_challenges_return_to_the_field() -> Result<()> {
             let script = &mut shell.shell.session_mut().state_mut().script_runtime;
             script.text_window_open = false;
             script.active_text_label = None;
+            if name == "MnWinonaFieldStation" {
+                queue_visible_current_music(&mut shell)?;
+                assert_eq!(shell.active_music.as_deref(), Some("MUSIC_MN_REED"));
+                shell.shell.session_mut().overworld_mut().shown_object_identifiers.remove("MN_NSE_REED");
+            }
             queue_visible_current_music(&mut shell)?;
             assert_eq!(shell.active_music, background, "{name}");
             visited += 1;

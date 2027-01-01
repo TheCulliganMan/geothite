@@ -249,7 +249,7 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
     edit(data, "MnWinonaNetHouse", |m| {
         clue(m, "MN_W_NET_MENDER", "MnSouthKiteMender", KITE, KITE_DONE, KITE_CLUE, true)
     })?;
-    // A real, visible pickup at the unused middle of a two-wide dock. No new
+    // An angler at the middle of a two-wide dock. No new
     // inventory burden or obstruction on the required route.
     let mut m = data.maps.get(BUNDLE_ROOM).context("kite dock")?.clone();
     let (x, y) = BUNDLE_TILE;
@@ -270,27 +270,12 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
             "kite or approach blocked"
         );
     }
-    let donor = m
-        .objects
-        .iter()
-        .find(|o| o.sprite == "SPRITE_POKE_BALL")
-        .context("kite bundle donor")?
-        .clone();
-    let mut actor = donor;
-    actor.x = x;
-    actor.y = y;
-    actor.script = BUNDLE.into();
-    actor.object_identifier = Some(BUNDLE.into());
-    actor.label = None;
-    actor.object_type = "OBJECTTYPE_SCRIPT".into();
-    actor.event_flag = KITE_FOUND.into();
-    actor.radius = 0;
-    actor.sprite_has_facings = false;
-    actor.move_range_x = 0;
-    actor.move_range_y = 0;
-    actor.hram_x = -1;
-    actor.hram_y = -1;
-    m.objects.push(actor);
+    // Retain the quest identifier, object index and receipt for existing saves.
+    let (mut fisher, _) = crate::minnesota_talk::street_homes::resident(
+        BUNDLE, "SPRITE_FISHER", (x, y), "UP",
+    );
+    fisher.event_flag = KITE_FOUND.into();
+    m.objects.push(fisher);
     scene_line(&mut m, "MnSouthKiteUnclaimed")?;
     scene_line(&mut m, "MnSouthKiteNoClue")?;
     scene_text(&mut m, "MnSouthKiteFoundText")?;

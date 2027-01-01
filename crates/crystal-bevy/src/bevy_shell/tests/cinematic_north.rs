@@ -738,9 +738,10 @@ fn cinematic_ivy_ward_actual_loobit_and_report_before_tamarack() -> anyhow::Resu
     let report = r.data().maps[CLINIC].script_text_bodies["MnN2SouthIvyReportText"]
         .commands.iter().filter_map(|row| row.args.first())
         .map(|line| line.trim_matches('"')).collect::<Vec<_>>().join(" ");
-    assert!(report.contains("brought in this LOOBIT"));
-    assert!(report.contains("no water left to dive into"));
-    assert!(report.contains("Take these readings back to TAMARACK now"));
+    assert!(report.contains("found this LOOBIT"));
+    assert!(report.contains("where the river used to be"));
+    assert!(report.contains("Take my readings to TAMARACK"));
+    assert!(!report.contains("VAREL"));
     assert!(!report.contains("GILLPUP"), "the visible ward actor is the current Loobit");
     let live = c.snapshot()?;
     for (actor, expected) in [(IVY, (2, 5)), (BIRD, (1, 5))] {
