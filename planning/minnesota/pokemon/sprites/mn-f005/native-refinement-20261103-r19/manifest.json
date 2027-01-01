@@ -326,6 +326,17 @@
       "white_detail_min_samples": 16,
       "interior_black_min_samples": 32,
       "pixel_edits": [
+        { "x": 19, "y": 30, "from": 3, "to": 0 },
+        { "x": 21, "y": 30, "from": 3, "to": 0 },
+        { "x": 26, "y": 30, "from": 3, "to": 0 },
+        { "x": 19, "y": 31, "from": 3, "to": 0 },
+        { "x": 24, "y": 31, "from": 2, "to": 0 },
+        { "x": 25, "y": 31, "from": 0, "to": 3 },
+        { "x": 26, "y": 31, "from": 3, "to": 0 },
+        { "x": 19, "y": 32, "from": 3, "to": 0 },
+        { "x": 21, "y": 32, "from": 2, "to": 0 },
+        { "x": 24, "y": 32, "from": 3, "to": 0 },
+        { "x": 26, "y": 32, "from": 3, "to": 0 },
         {
           "x": 46,
           "y": 49,
