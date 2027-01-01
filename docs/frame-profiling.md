@@ -183,9 +183,11 @@ relevant build and hardware establishes the actual result.
 ## What the client prefetches
 
 The native client prioritizes the party lead, nearby trainer and local
-encounter slots. During battle it can warm actual bench members. One
-speculative job runs at a time and new speculation yields during terrain
-handoffs and battle entry. The decoded sheet cache holds at most 24 sheets
+encounter slots. During battle it can warm actual bench members. Minnesota
+can prepare two species concurrently with four or more background workers.
+Smaller pools prepare one at a time. The lead can load while a trainer's
+team is being resolved. New speculation yields during terrain handoffs
+and battle entry. The decoded sheet cache holds at most 24 sheets
 or 8 MiB of pixels. The separate speculative regional model limit is 12.
 Confirmed encounters bypass that limit. Their actual pictures and models
 can start loading during the last walking step. Missing art retains the

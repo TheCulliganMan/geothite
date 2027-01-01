@@ -13,6 +13,16 @@ const MAX_SPECULATIVE_SKINS: usize = 12;
 const MAX_SHEETS: usize = 24;
 const MAX_SHEET_BYTES: usize = 8 * 1024 * 1024;
 
+fn prepare_picture(root: &AssetRoot, id: &str, side: PokemonSpriteSide) -> Result<PokemonSheet> {
+    let sheet = decode_pokemon_sheet(root, id, side)?;
+    // The modeled palette uses both colors even for an ordinary encounter.
+    // Leave a failed read uncached so the live loader reports the real error.
+    if crystal_voxel_view::is_regional_species(id) {
+        let _ = sheet.shiny_palette(root);
+    }
+    Ok(sheet)
+}
+
 /// One demand job for the exact, already-committed lineup. This stays independent
 /// of the speculative budget, even after a long walk through many different maps.
 #[derive(Default)]
@@ -161,7 +171,7 @@ impl Entry {
                 // A failed speculative read leaves normal demand loading and
                 // its original asset error intact. Never cache a substitute.
                 missing.into_iter().filter_map(|(name, side)| {
-                    decode_pokemon_sheet(&root, &name, side).ok()
+                    prepare_picture(&root, &name, side).ok()
                 }).collect()
             })
         });
@@ -202,6 +212,17 @@ struct TrainerLead {
     species: String,
 }
 
+struct Prediction {
+    species: String,
+    side: PokemonSpriteSide,
+    worker: Task<()>,
+    picture: Option<Arc<std::sync::OnceLock<Arc<PokemonSheet>>>>,
+}
+
+fn prediction_limit(map: &str, workers: usize) -> usize {
+    if map.starts_with("Mn") && workers >= 4 { 2 } else { 1 }
+}
+
 #[derive(Default)]
 pub(super) struct Lookahead {
     revision: Option<u64>,
@@ -211,25 +232,68 @@ pub(super) struct Lookahead {
     attempted: HashSet<String>,
     mesh_attempts: HashSet<String>,
     mesh_candidates: usize,
-    worker: Option<Task<()>>,
-    picture: Option<Arc<std::sync::OnceLock<Arc<PokemonSheet>>>>,
+    predictions: Vec<Prediction>,
     next_plan: f64,
 }
 
 impl Lookahead {
     fn poll(&mut self, entry: &mut Entry) {
-        if let Some(worker) = &mut self.worker
-            && future::block_on(future::poll_once(worker)).is_some()
-        {
-            self.worker = None;
-        }
-        // The decoded picture can be needed before the much larger skin
-        // and vertex buffers finish. Publish it before planning demand work.
-        if let Some(sheet) = self.picture.as_ref().and_then(|slot| slot.get()).cloned() {
-            entry.retain(sheet);
-            self.picture = None;
-        } else if self.worker.is_none() {
-            self.picture = None;
+        self.predictions.retain_mut(|job| {
+            let done = future::block_on(future::poll_once(&mut job.worker)).is_some();
+            // A later prediction can finish first. Publish each picture as
+            // soon as it arrives, even while its mesh is still being built.
+            if let Some(sheet) = job.picture.as_ref().and_then(|slot| slot.get()).cloned() {
+                entry.retain(sheet);
+                job.picture = None;
+            }
+            !done
+        });
+    }
+
+    fn dispatch(
+        &mut self,
+        root: &AssetRoot,
+        entry: &Entry,
+        prefetch: Option<&BattleMeshPrefetch>,
+        limit: usize,
+    ) {
+        while self.predictions.len() < limit {
+            let Some((id, side)) = self.plan.pop_front() else { break };
+            let candidate = self.mesh_candidates > 0;
+            self.mesh_candidates = self.mesh_candidates.saturating_sub(1);
+            let normalized = normalize_pokemon_asset_id(&id);
+            let sheet = entry.cached(&normalized, side).is_none()
+                && !self.predictions.iter().any(|job| job.species == normalized && job.side == side);
+            let regional = crystal_voxel_view::is_regional_species(&id);
+            let prepared = regional && crystal_voxel_view::regional_species_prepared(&id);
+            let skin = regional && !prepared && self.attempted.len() < MAX_SPECULATIVE_SKINS
+                && self.attempted.insert(id.clone());
+            let bake = candidate && (prepared || skin) && self.mesh_attempts.insert(id.clone());
+            if !skin && !sheet && !bake {
+                continue;
+            }
+            let root = root.clone();
+            let prefetch = prefetch.filter(|_| bake).cloned();
+            let picture = sheet.then(|| Arc::new(std::sync::OnceLock::new()));
+            let slot = picture.clone();
+            let worker = AsyncComputeTaskPool::get().spawn(async move {
+                let _trace = crystal_voxel_view::loading_trace::span(
+                    "battle.species_prewarm",
+                    || serde_json::json!({"species": id.as_str(), "side": format!("{side:?}")}),
+                );
+                if let Some(slot) = slot
+                    && let Ok(decoded) = prepare_picture(&root, &id, side)
+                {
+                    let _ = slot.set(Arc::new(decoded));
+                }
+                if (skin || bake) && super::prepare_regional_species(&root, &id) {
+                    crystal_voxel_view::prewarm_battle_model(&id);
+                    if let Some(prefetch) = prefetch {
+                        prefetch.prepare(&id);
+                    }
+                }
+            });
+            self.predictions.push(Prediction { species: normalized, side, worker, picture });
         }
     }
 }
@@ -238,7 +302,7 @@ fn candidates(
     snapshot: &RuntimeShellSnapshot,
     runtime: &BevyRuntimeShell,
     warm: &mut Lookahead,
-) -> Option<VecDeque<(String, PokemonSpriteSide)>> {
+) -> VecDeque<(String, PokemonSpriteSide)> {
     use PokemonSpriteSide::{Back, Front};
     let mut out = VecDeque::new();
     let mut add = |id: &str, side| {
@@ -262,7 +326,7 @@ fn candidates(
         for slot in snapshot.party.slots.iter().skip(1).take(5) {
             add(&slot.pokemon.species.id, Back);
         }
-        return Some(out);
+        return out;
     }
     let data = runtime.shell.runtime().data();
     // Prefer the actual lead of the nearest, unbeaten ordinary trainer on
@@ -335,7 +399,9 @@ fn candidates(
                             species,
                         }
                     }));
-                    return None;
+                    // The player's lead can start while the trainer team is
+                    // being resolved. Leave the remaining mesh slots open.
+                    return out;
                 }
             } else {
                 add(authored, Front);
@@ -370,7 +436,7 @@ fn candidates(
     for slot in snapshot.party.slots.iter().skip(1).take(5) {
         add(&slot.pokemon.species.id, Back);
     }
-    Some(out)
+    out
 }
 
 pub(super) fn run(
@@ -382,7 +448,7 @@ pub(super) fn run(
     mut warm: Local<Lookahead>,
     prefetch: Option<Res<BattleMeshPrefetch>>,
 ) {
-    if warm.worker.is_some() {
+    if !warm.predictions.is_empty() {
         warm.poll(&mut art.battle_models);
     }
     if settings.enabled && runtime.visible_battle_transition.is_some() {
@@ -396,7 +462,7 @@ pub(super) fn run(
         warm.next_plan = 0.;
         warm.revision = None;
     }
-    if warm.worker.is_some() || !settings.enabled || runtime.visible_battle_transition.is_some()
+    if !settings.enabled || runtime.visible_battle_transition.is_some()
         || view.is_some_and(|v| v.scene_held || v.terrain_pending || v.warming_field || v.models_pending)
     {
         return;
@@ -407,6 +473,8 @@ pub(super) fn run(
         };
         warm.trainer_job = None;
         warm.trainer = Some(lead);
+        warm.revision = None;
+        warm.next_plan = 0.;
     }
     let Some((revision, snapshot)) = runtime.cached_snapshot.as_ref() else {
         return;
@@ -414,11 +482,13 @@ pub(super) fn run(
     if *revision != runtime.snapshot_revision {
         return;
     }
+    let limit = prediction_limit(&snapshot.overworld.map_name, AsyncComputeTaskPool::get().thread_num());
+    if warm.predictions.len() >= limit {
+        return;
+    }
     let now = time.elapsed_secs_f64();
     if warm.revision != Some(*revision) && now >= warm.next_plan {
-        let Some(plan) = candidates(snapshot, &runtime, &mut warm) else {
-            return;
-        };
+        let plan = candidates(snapshot, &runtime, &mut warm);
         let count = if snapshot.battle.is_none() && prefetch.is_some() {
             BattleMeshPrefetch::MAX_MODELS
         } else {
@@ -430,44 +500,7 @@ pub(super) fn run(
         warm.revision = Some(*revision);
         warm.next_plan = now + 0.25;
     }
-    let (id, side, skin, sheet, bake) = loop {
-        let Some((id, side)) = warm.plan.pop_front() else { return };
-        let normalized = normalize_pokemon_asset_id(&id);
-        let sheet = art.battle_models.cached(&normalized, side).is_none();
-        let regional = crystal_voxel_view::is_regional_species(&id);
-        let prepared = regional && crystal_voxel_view::regional_species_prepared(&id);
-        let skin = regional && !prepared && warm.attempted.len() < MAX_SPECULATIVE_SKINS
-            && warm.attempted.insert(id.clone());
-        let bake = warm.mesh_candidates > 0 && (prepared || skin)
-            && warm.mesh_attempts.insert(id.clone());
-        warm.mesh_candidates = warm.mesh_candidates.saturating_sub(1);
-        if skin || sheet || bake {
-            break (id, side, skin, sheet, bake);
-        }
-    };
-    // One native worker at a time; retain ownership of the verified mounted
-    // asset root. No device/mesh upload, no blocking frame-thread polling.
-    let root = runtime.asset_root.clone();
-    let prefetch = prefetch.as_deref().filter(|_| bake).cloned();
-    let picture = sheet.then(|| Arc::new(std::sync::OnceLock::new()));
-    warm.picture = picture.clone();
-    warm.worker = Some(AsyncComputeTaskPool::get().spawn(async move {
-        let _trace = crystal_voxel_view::loading_trace::span(
-            "battle.species_prewarm",
-            || serde_json::json!({"species":id.as_str()}),
-        );
-        if let Some(slot) = picture
-            && let Ok(decoded) = decode_pokemon_sheet(&root, &id, side)
-        {
-            let _ = slot.set(Arc::new(decoded));
-        }
-        if (skin || bake) && super::prepare_regional_species(&root, &id) {
-            crystal_voxel_view::prewarm_battle_model(&id);
-            if let Some(prefetch) = prefetch {
-                prefetch.prepare(&id);
-            }
-        }
-    }));
+    warm.dispatch(&runtime.asset_root, &art.battle_models, prefetch.as_deref(), limit);
 }
 
 #[cfg(test)]
@@ -486,15 +519,35 @@ mod tests {
 
     #[test]
     fn decoded_picture_is_published_without_waiting_for_a_mesh_result() {
+        let pool = bevy::tasks::TaskPoolBuilder::new().num_threads(1).build();
         let picture = sheet("one", PokemonSpriteSide::Front);
+        let pending = |name: &str, picture| Prediction {
+            species: name.to_owned(),
+            side: PokemonSpriteSide::Front,
+            worker: pool.spawn(std::future::pending::<()>()),
+            picture: Some(Arc::new(picture)),
+        };
         let mut warm = Lookahead {
-            picture: Some(Arc::new(std::sync::OnceLock::from(picture.clone()))),
+            predictions: vec![
+                pending("two", std::sync::OnceLock::new()),
+                pending("one", std::sync::OnceLock::from(picture.clone())),
+            ],
             ..Default::default()
         };
         let mut entry = Entry::default();
         warm.poll(&mut entry);
-        assert!(warm.picture.is_none());
+        assert!(warm.predictions[0].picture.is_some());
+        assert!(warm.predictions[1].picture.is_none());
         assert!(Arc::ptr_eq(&entry.sheets[0], &picture));
+    }
+
+    #[test]
+    fn speculation_preserves_room_for_other_jobs() {
+        assert_eq!(prediction_limit("MnRoute16", 1), 1);
+        assert_eq!(prediction_limit("MnRoute16", 3), 1);
+        assert_eq!(prediction_limit("MnRoute16", 4), 2);
+        assert_eq!(prediction_limit("MnRoute16", 32), 2);
+        assert_eq!(prediction_limit("Route29", 8), 1);
     }
 
     #[test]

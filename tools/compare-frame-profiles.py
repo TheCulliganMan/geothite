@@ -70,6 +70,7 @@ def summarize(path, options):
                     terrain_cells[name][0] += updated
                     terrain_cells[name][1] += cells
             elif name not in ("world.present_source_atlas", "world.tileset_publish", "battle.prepare_stage",
+                              "battle.species_prewarm", "battle.cold_sheet", "battle.preview_trainer",
                               "battle.prefetch_mesh", "battle.prepare_mesh", "battle.establish_camera"):
                 continue
             preparation[name].append(row["duration_ms"])
