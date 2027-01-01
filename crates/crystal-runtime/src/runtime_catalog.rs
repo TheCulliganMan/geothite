@@ -248,6 +248,7 @@ impl CrystalRuntime {
             data.materialize_woodland_hollows()?;
             data.materialize_route11_agatot()?;
             data.materialize_trail_meeting()?;
+            data.materialize_city_notes()?;
         }
         data.materialize_fictional_organizations(basin)?;
         data.materialize_trail_names();

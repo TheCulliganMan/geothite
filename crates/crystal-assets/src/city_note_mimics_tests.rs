@@ -4,9 +4,9 @@ use crystal_core::models::Dv;
 use crystal_core::random::ReplayDivider;
 use crystal_core::state::GameState;
 
-use super::{Notes, build_city_note_mimics, preserves_authored_level, selected_notes, validate};
-
-const SOURCE: &str = include_str!("../../../planning/minnesota/city-note-mimics.json");
+use super::{
+    Notes, SOURCE, build_city_note_mimics, preserves_authored_level, selected_notes, validate,
+};
 
 #[test]
 fn city_notes_select_a_stable_minority_and_keep_low_level_basic_slots() {
@@ -16,6 +16,17 @@ fn city_notes_select_a_stable_minority_and_keep_low_level_basic_slots() {
         let picked = selected_notes(&source, city);
         assert_eq!(picked.len(), 2);
         assert_eq!(picked, selected_notes(&source, city));
+        if city.map != "MnDuluth" {
+            assert_eq!(city.notes.len(), 8);
+            for index in 0..city.notes.len() {
+                let text = format!("MnCityNote{}{:02}Text", city.code, index + 1);
+                assert_eq!(
+                    crate::runtime_script_authoring::scene_dialogue().contains_key(&text),
+                    !picked.contains(&index),
+                    "each ordinary paper has its own reminder at {text}"
+                );
+            }
+        }
         assert!(
             city.encounters
                 .iter()

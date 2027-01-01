@@ -714,6 +714,8 @@ pub(super) fn edit(
     update!(script_control_commands, parse_script_control_commands);
     update!(script_text_commands, parse_script_text_commands);
     update!(script_runtime_commands, parse_script_runtime_commands);
+    update!(script_variable_commands, parse_script_variable_commands);
+    update!(scripted_wild_battles, parse_scripted_wild_battles);
     update!(script_object_commands, parse_script_object_commands);
     room.script_movements.retain(|r| {
         !changed.contains(&r.label)

@@ -512,6 +512,7 @@ pub mod soudan;
 mod route18_mille_seam;
 mod route9_iron_seams;
 mod route11_agatot;
+mod city_note_mimics;
 mod route12_bog_shore;
 mod route_complexity;
 mod route_complexity_lakes;

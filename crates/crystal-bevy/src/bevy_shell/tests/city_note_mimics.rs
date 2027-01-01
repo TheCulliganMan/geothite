@@ -5,6 +5,8 @@ use std::sync::OnceLock;
 use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
 use crystal_core::input::GameButton;
 use crystal_core::models::{Dv, LearnedMove};
+use crystal_core::state::OverworldMemory;
+use crystal_core::world::map::Direction;
 use crystal_runtime::{CrystalRuntime, RuntimeBattleKind};
 
 use super::super::{
@@ -18,7 +20,7 @@ fn load() -> (AssetRoot, CrystalRuntime) {
     static PACK: OnceLock<(AssetRoot, CrystalRuntime)> = OnceLock::new();
     PACK.get_or_init(|| {
         let path = PathBuf::from(
-            std::env::var_os("CRYSTAL_CITY_NOTE_TEST_PACK").expect("published note candidate"),
+            std::env::var_os("CRYSTAL_CITY_NOTE_TEST_PACK").expect("Northstar city pack"),
         );
         let root = AssetRoot::new(path.parent().expect("parent"));
         let runtime = CrystalRuntime::from_loaded_compiled_pack(
@@ -82,7 +84,9 @@ fn fixture(
     .expect("declared note fixture");
     let mut c = VisibleShellController { shell };
     complete_visible_smoke_player_name_if_needed(&mut c.shell, Some("CHRIS")).expect("name");
-    let state = c.shell.shell.session_mut().state_mut();
+    let (state, world) = c.shell.shell.session_mut().state_and_overworld_mut();
+    world.set_player_facing(Direction::Right);
+    state.overworld = OverworldMemory::from_snapshot(&world.snapshot());
     if let Some(level) = party {
         let mut mon = data
             .create_pokemon(
@@ -161,15 +165,55 @@ fn encounter(c: &mut VisibleShellController) {
 }
 
 fn talk(c: &mut VisibleShellController) {
-    press(c, GameButton::Right);
     press(c, GameButton::A);
     c.wait_frames(128).expect("readable paper reveal");
 }
 
 #[test]
+#[ignore = "requires CRYSTAL_CITY_NOTE_TEST_PACK with the Basin cities"]
+fn twin_cities_have_walkable_papers_and_the_whole_jotlet_family() {
+    let (_, runtime) = load();
+    for (map, evolved) in [("MnMinneapolis", "MEMOFOLD"), ("MnStPaul", "RECALLISK")] {
+        let room = &runtime.data().maps[map];
+        let notes = room
+            .objects
+            .iter()
+            .filter(|o| o.script.starts_with("MnCityNote"));
+        let mut wild = Vec::new();
+        let mut recycled = 0;
+        for note in notes {
+            assert_eq!(note.sprite, "SPRITE_PAPER");
+            let tile = crystal_core::world::map::TilePosition::new(note.x as i16, note.y as i16);
+            let world = runtime
+                .data()
+                .overworld_session(map, tile, 0)
+                .expect("walkable paper");
+            assert!(
+                world
+                    .occupied_tiles()
+                    .iter()
+                    .all(|other| other.tile != tile)
+            );
+            if let Some(battle) = room
+                .scripted_wild_battles
+                .iter()
+                .find(|b| b.source_script.starts_with(&note.script))
+            {
+                wild.push(battle.request.species.as_str());
+            } else {
+                assert!(note.event_flag.ends_with("_RECYCLED"));
+                recycled += 1;
+            }
+        }
+        assert_eq!(wild, ["JOTLET", evolved]);
+        assert_eq!(recycled, 6);
+    }
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_CITY_NOTE_TEST_PACK and CRYSTAL_CITY_NOTE_SAVE_DIR"]
 fn city_notes_controller_catch_defeat_flee_reveal_reload_and_revisit() {
-    for map in ["MnMinneapolis", "MnStPaul", "MnDuluth"] {
+    for map in ["MnMinneapolis", "MnStPaul"] {
         for outcome in ["catch", "defeat", "flee"] {
             let (root, runtime, mut c, id, script) = fixture(map, Some(true), Some(80));
             assert!(visible(&mut c, &id));
@@ -194,7 +238,7 @@ fn city_notes_controller_catch_defeat_flee_reveal_reload_and_revisit() {
                 (b.enemy_pokemon.species.id.as_str(), b.enemy_pokemon.level),
                 ("JOTLET", 6)
             );
-            assert!(super::northstar_ice_lair::event(&c, &flag));
+            assert!(!super::northstar_ice_lair::event(&c, &flag));
             if outcome == "flee" {
                 c = save(&mut c, &root, &runtime, &format!("{map}-during-battle"));
                 assert!(c.snapshot().expect("continued battle").battle.is_some());
@@ -210,13 +254,17 @@ fn city_notes_controller_catch_defeat_flee_reveal_reload_and_revisit() {
                 _ => unreachable!(),
             }
             finish(&mut c);
-            assert!(!visible(&mut c, &id));
+            let retry = outcome == "flee";
+            assert_eq!(visible(&mut c, &id), retry);
             c = save(&mut c, &root, &runtime, &format!("{map}-{outcome}-after"));
-            assert!(!visible(&mut c, &id));
-            assert!(super::northstar_ice_lair::event(&c, &flag));
-            press(&mut c, GameButton::Right);
-            press(&mut c, GameButton::A);
-            assert!(c.snapshot().expect("no duplicate").battle.is_none());
+            assert_eq!(visible(&mut c, &id), retry);
+            assert_eq!(super::northstar_ice_lair::event(&c, &flag), !retry);
+            if retry {
+                talk(&mut c);
+                encounter(&mut c);
+                let again = c.snapshot().expect("retry").battle.expect("same wild note");
+                assert_eq!(again.enemy_pokemon.species.id, "JOTLET");
+            }
         }
     }
 }
@@ -246,7 +294,7 @@ fn city_notes_controller_ordinary_paper_and_empty_party_never_start_battles() {
             )
         );
         finish(&mut c);
-        assert!(visible(&mut c, &id));
+        assert_eq!(visible(&mut c, &id), native.is_some());
         assert!(c.snapshot().expect("ordinary overworld").battle.is_none());
         c = save(
             &mut c,
@@ -258,18 +306,22 @@ fn city_notes_controller_ordinary_paper_and_empty_party_never_start_battles() {
                 "empty-party"
             },
         );
-        assert!(visible(&mut c, &id));
+        assert_eq!(visible(&mut c, &id), native.is_some());
+        if native.is_none() {
+            let flag = format!("EVENT_{id}_RECYCLED");
+            assert!(super::northstar_ice_lair::event(&c, &flag));
+        }
     }
 }
 
 #[test]
 #[ignore = "requires CRYSTAL_CITY_NOTE_TEST_PACK and CRYSTAL_CITY_NOTE_SAVE_DIR"]
-fn city_notes_controller_blackout_consumes_the_mimic_without_quest_progress() {
+fn city_notes_controller_blackout_preserves_the_mimic_without_quest_progress() {
     let (root, runtime, mut c, id, _) = fixture("MnMinneapolis", Some(true), Some(1));
     talk(&mut c);
     encounter(&mut c);
     let flag = format!("EVENT_{id}_REVEALED");
-    assert!(super::northstar_ice_lair::event(&c, &flag));
+    assert!(!super::northstar_ice_lair::event(&c, &flag));
     assert!(!super::rochester_earned::train_wild(&mut c, &runtime));
     finish(&mut c);
     assert_eq!(
@@ -277,7 +329,7 @@ fn city_notes_controller_blackout_consumes_the_mimic_without_quest_progress() {
         "MnRochesterPokecenter1F"
     );
     c = save(&mut c, &root, &runtime, "blackout");
-    assert!(super::northstar_ice_lair::event(&c, &flag));
+    assert!(!super::northstar_ice_lair::event(&c, &flag));
     for story in ["EVENT_MN_DISPATCH_NOTE", "EVENT_MN_ICE_CAPTIVE_RESCUED"] {
         assert!(!super::northstar_ice_lair::event(&c, story));
     }
