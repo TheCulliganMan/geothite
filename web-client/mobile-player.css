@@ -404,7 +404,7 @@ html.touch-capable {
   --key: clamp(44px, 12vw, 54px);
   --face: clamp(56px, 16vw, 70px);
   --deck-side: clamp(14px, 6vw, 68px);
-  --control-deck-height: calc(3 * var(--key) + 82px + env(safe-area-inset-bottom) + var(--deck-lift, 0px));
+  --control-deck-height: calc(3 * var(--key) + 82px + env(safe-area-inset-bottom) + var(--deck-lift, 0px) + var(--pad-lift, 0px));
 }
 html.touch-capable #touch-controls {
   display: flex;
@@ -417,6 +417,9 @@ html.touch-capable #touch-controls {
   padding: 16px max(var(--deck-side), env(safe-area-inset-right)) 0 max(var(--deck-side), env(safe-area-inset-left));
   background: linear-gradient(165deg, var(--deck), var(--shell) 85%);
   border-top: 1px solid #ffffff1c;
+}
+@media (orientation: portrait) and (max-width: 600px) and (min-height: 511px) {
+  html.touch-capable { --pad-lift: 24px; }
 }
 #touch-controls button {
   touch-action: none;
