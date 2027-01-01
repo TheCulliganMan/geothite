@@ -158,6 +158,44 @@ pub(super) fn compose(
     }
 }
 
+/// Only search on an establishment change. A retained shot must keep both
+/// coaches on the ground and in sight, including during the release.
+pub(super) fn retained_shot(
+    base: &BattleSceneLayout,
+    frame: &VisualBattleFrame,
+    bodies: [Option<BattleBody>; 2],
+    scenery: &mut crate::encounter_terrain::EncounterTerrain,
+    viewport: Vec2,
+) -> Option<BattleSceneLayout> {
+    let humans = frame.trainers.each_ref().map(|t| {
+        t.as_ref().and_then(|trainer| body(&trainer.source_id))
+    });
+    let mut try_shot = |mut candidate: BattleSceneLayout| {
+        compose(&mut candidate, frame, bodies);
+        for (index, human) in humans.iter().enumerate() {
+            if let Some(human) = human
+                && !scenery.trainer_clear(candidate.camera, *human, station(&candidate, index))
+            {
+                return None;
+            }
+        }
+        scenery.constrain_camera(&mut candidate, bodies, viewport).then_some(candidate)
+    };
+    if let Some(shot) = try_shot(base.clone()) {
+        return Some(shot);
+    }
+    // Retain the action axis and the original actor anchors. Look down
+    // the lane from a slightly higher angle before leaving the field.
+    for yaw in [65_f32, 115., 45., 135.] {
+        if let Some(candidate) = base.battle_shot(bodies, yaw.to_radians(), 17_f32.to_radians())
+            && let Some(shot) = try_shot(candidate)
+        {
+            return Some(shot);
+        }
+    }
+    None
+}
+
 struct Instance {
     root: Entity,
     kind: CharacterKind,

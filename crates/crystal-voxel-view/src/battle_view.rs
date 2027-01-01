@@ -1527,13 +1527,21 @@ fn sync_battle_layout(
             } else {
                 next
             };
-            let mut staged = steady.clone();
-            trainers::compose(&mut staged, &frame, shot_bodies);
-            if !scenery.accepted() || scenery.constrain_camera(&mut staged, shot_bodies, viewport) {
-                staged
-            } else {
-                scenery.constrain_layout(&mut steady, shot_bodies, viewport);
+            if !scenery.accepted() {
+                trainers::compose(&mut steady, &frame, shot_bodies);
                 steady
+            } else if let Some(shot) =
+                trainers::retained_shot(&steady, &frame, shot_bodies, &mut scenery, viewport)
+            {
+                shot
+            } else {
+                // Select the regional arena before the reveal when the real
+                // ground cannot hold the complete formation in clear sight.
+                scenery.reject_layout("no unobstructed trainer formation on the field");
+                let stage = BattleSceneLayout::for_free_stage_with_ui(stage_bodies, viewport, safe_y);
+                let mut stage = stage.native_source_safety(stage_bodies);
+                trainers::compose(&mut stage, &frame, stage_bodies);
+                stage
             }
         } else { next };
         *establishing = Some(next.clone());

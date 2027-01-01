@@ -1525,6 +1525,27 @@ impl EncounterTerrain {
         self.constrain_camera(layout, bodies, viewport)
     }
 
+    /// Check a trainer at the actual throw position. A clear view of
+    /// the partner alone can still leave the coach behind a bridge rail.
+    pub(super) fn trainer_clear(&self, camera: Transform, body: BattleBody, foot: Vec3) -> bool {
+        let Some(scene) = self.frozen.as_ref() else { return false };
+        let pose = Transform::from_translation(foot).with_scale(body.scale);
+        if scene.walking.as_ref().is_some_and(|ground| !ground.contains(body, pose, foot.y)) {
+            return false;
+        }
+        let eye = camera.translation;
+        let height = body.reference_height * body.scale.y;
+        let shoulder = *camera.right() * (body.max.x * body.scale.x * 0.65);
+        let cutoff = foot.y + 0.25;
+        [0.2, 0.55, 0.9].into_iter().all(|fraction| {
+            let center = foot + Vec3::Y * (fraction * height);
+            [center - shoulder, center, center + shoulder].into_iter().all(|point| {
+                scene.static_blockers.blocker(eye, point, cutoff).is_none()
+                    && !scene.objects_block(eye, point, cutoff)
+            })
+        })
+    }
+
     pub(super) fn constrain_camera(
         &mut self,
         layout: &mut BattleSceneLayout,
