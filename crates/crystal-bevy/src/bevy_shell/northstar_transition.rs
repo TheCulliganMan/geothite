@@ -4,6 +4,8 @@
 mod art;
 mod duel;
 mod faceoff;
+#[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+mod field_camera;
 mod gym_vs;
 mod landscape;
 mod lift_bridge;
@@ -27,6 +29,9 @@ use super::{
 };
 use art::Style;
 use duel::Intro;
+
+#[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+pub(super) use field_camera::park_covered_field;
 
 /// Suppress the LCD replacement, its opaque surround and the modeled field flashes together.
 pub(super) fn uses_field(shell: &BevyRuntimeShell) -> bool {

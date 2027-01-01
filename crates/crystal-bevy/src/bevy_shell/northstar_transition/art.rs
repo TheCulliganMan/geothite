@@ -86,6 +86,12 @@ pub(super) fn paint_card(
     canvas.pixels.into_flattened()
 }
 
+const WIPE_END: f32 = 0.36;
+
+pub(super) fn opaque(progress: f32, still: bool) -> bool {
+    if still { progress * 3.0 >= 1.0 } else { progress >= WIPE_END }
+}
+
 pub(super) fn paint(
     (width, height): (i32, i32),
     style: Style,
@@ -124,8 +130,8 @@ pub(super) fn paint(
         for pixel in &mut canvas.pixels {
             pixel[3] = (255.0 * opacity) as u8;
         }
-    } else if progress < 0.36 {
-        enter(&mut canvas, style, progress / 0.36);
+    } else if !opaque(progress, false) {
+        enter(&mut canvas, style, progress / WIPE_END);
     } else if reveal > 0.0 {
         open(&mut canvas, center, reveal);
     }

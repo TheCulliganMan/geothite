@@ -7182,6 +7182,11 @@ pub fn run_bevy_shell(
     );
     #[cfg(feature = "voxel-view")]
     install_world_actor_publication(&mut app);
+    #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+    app.add_systems(
+        Update,
+        northstar_transition::park_covered_field.after(sync_immersive_battle_layers),
+    );
     #[cfg(all(feature="voxel-view",not(target_arch="wasm32")))]
     app.add_systems(Update,battle_species_prewarm::run
         .before(render_playfield).in_set(crystal_render_api::WorldRenderSet::ClassicWorld));

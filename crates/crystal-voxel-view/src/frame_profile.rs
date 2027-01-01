@@ -18,6 +18,7 @@ use std::sync::{Arc, RwLock};
 use std::thread::{self, JoinHandle};
 
 use bevy::app::App;
+use bevy::camera::Camera;
 use bevy::diagnostic::FrameCount;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
@@ -137,6 +138,7 @@ const OPERATIONS: &[&str] = &[
     "actor.animation_envelope",
     "battle.worker_wait",
     "battle.wild_hold",
+    "battle.park_field",
     "battle.worker",
     "battle.prepare_models",
     "battle.prepare_pictures",
@@ -232,7 +234,7 @@ impl Timing {
             for key in [
                 "species", "lineup", "map", "map_id", "kind", "model", "asset", "slot", "side",
                 "trainer", "draw", "doubles", "kettle", "vertex_lighting", "width", "height",
-                "cells", "updated", "images",
+                "cells", "updated", "images", "frame",
             ] {
                 if let Some(value) = args.get(key) {
                     detail[key] = value.clone();
@@ -314,6 +316,7 @@ struct Update {
     stream_origin: Option<[i32; 2]>,
     terrain_pending: bool,
     field_held: bool,
+    field_camera_active: bool,
     models_pending: bool,
     battle_models_pending: bool,
     battle_pending: bool,
@@ -439,6 +442,7 @@ fn extract(
     arena: Extract<Res<BattleViewStatus>>,
     location: Extract<Res<BattleLocationFrame>>,
     windows: Extract<Query<&Window, With<PrimaryWindow>>>,
+    field_cameras: Extract<Query<&Camera, With<crate::VoxelWorldCamera>>>,
     budget: Extract<Option<Res<crate::terrain_budget::Budget>>>,
     waits: Extract<Res<crate::battle_view::EntryWaits>>,
     preload: Extract<Option<Res<crate::DestinationPreload>>>,
@@ -477,6 +481,7 @@ fn extract(
         stream_origin: preload.as_ref().and_then(|p| p.stream_frame.as_ref()).map(|f| f.grid_origin.to_array()),
         terrain_pending: view.terrain_pending,
         field_held: view.scene_held,
+        field_camera_active: field_cameras.iter().any(|camera| camera.is_active),
         models_pending: battle.models_pending || view.models_pending,
         battle_models_pending: battle.models_pending,
         battle_pending: arena.preparation_pending,
@@ -594,6 +599,7 @@ impl Frame {
         });
         row["budget_miss"] = json!(self.interval_ms.is_some_and(|gap| gap > BUDGET_MS));
         row["over_budget_ms"] = json!(self.interval_ms.map(|gap| (gap - BUDGET_MS).max(0.)));
+        row["field_camera_active"] = json!(update.field_camera_active);
         row["terrain_uploads"] = json!(update.uploads);
         row["prefetch"] = json!({
             "hits":update.preload_hits, "destination":update.destination.as_deref(),
@@ -812,6 +818,7 @@ mod tests {
                 stream_origin: None,
                 terrain_pending: false,
                 field_held: false,
+                field_camera_active: false,
                 models_pending: false,
                 battle_models_pending: false,
                 battle_pending: false,
