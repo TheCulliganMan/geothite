@@ -154,6 +154,12 @@ fn clear(m: &MapModule, (x, y): Point) -> bool {
             .iter()
             .any(|a| (a.x / 2, a.y / 2) == (x / 2, y / 2))
 }
+
+/// A walking square clear of authored events, patrols and changing blocks.
+pub(super) fn free_floor(data: &GameDataSet, room: &MapModule, at: Point) -> bool {
+    token(data, room, at) == Some("FLOOR") && clear(room, at)
+}
+
 fn flag(data: &mut GameDataSet, name: &str) -> Result<()> {
     let global = &mut data.story_event_script_constants.global;
     ensure!(
@@ -244,7 +250,7 @@ impl GameDataSet {
             }
             for p in std::iter::once(cache.tile).chain(cache.approaches) {
                 ensure!(
-                    token(self, &m, p) == Some("FLOOR") && clear(&m, p),
+                    free_floor(self, &m, p),
                     "{} pickup or approach not clear FLOOR at {p:?}",
                     cache.map
                 );

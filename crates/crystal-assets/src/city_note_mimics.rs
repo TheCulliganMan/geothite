@@ -6,11 +6,18 @@ use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use crate::authored_town_geometry::kind;
-use crate::grand_marais_modpack::authoring::{self, command as c};
-use crate::{CompiledGamePack, MapModule};
+use crystal_core::world::object_capacity::MAX_MAP_OBJECTS;
 
+#[cfg(any(test, feature = "pack-authoring"))]
+use crate::CompiledGamePack;
+use crate::minnesota_talk::street_homes;
+use crate::route_hidden_items_south::free_floor;
+use crate::runtime_script_authoring::{self as scripts, command as c};
+use crate::{GameDataSet, MapModule};
+
+#[cfg(any(test, feature = "pack-authoring"))]
 const MANIFEST: &str = "minnesota-city-note-mimics-v1";
+const SOURCE: &str = include_str!("../../../planning/minnesota/city-note-mimics.json");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -117,21 +124,213 @@ fn validate(source: &Notes) -> Result<()> {
     Ok(())
 }
 
-/// Adds optional note discoveries without replacing any existing map interaction.
-///
-/// A configured minority of new papers are wild Jotlet-family encounters. A
-/// stable SHA-256 ordering selects the papers at pack build time; reloads,
-/// repeated reads and map visits never reroll them or consume gameplay RNG.
-/// Acknowledging the reveal consumes the mimic before battle starts. Catch,
-/// defeat, flee and blackout all leave it gone. In-progress saves use the
-/// ordinary script/battle cursor; older saves before discovery see the same
-/// species again. No items or story flags are awarded. Native Jotlet slots
-/// retain their low authored level even with a high-level party.
+impl GameDataSet {
+    /// Append walkable papers after the Twin Cities streets and all existing
+    /// event identifiers are final. Already published notes retain their scripts.
+    ///
+    /// # Errors
+    /// Returns an error for invalid notes, conflicting identities or scripts
+    /// that cannot be installed on the current maps.
+    pub fn materialize_city_notes(&mut self) -> Result<()> {
+        let source: Notes = serde_json::from_str(SOURCE)?;
+        validate(&source)?;
+        for city in &source.cities {
+            if !matches!(city.map.as_str(), "MnMinneapolis" | "MnStPaul") {
+                continue;
+            }
+            let Some(room) = self.maps.get(&city.map) else {
+                continue;
+            };
+            if room
+                .objects
+                .iter()
+                .any(|o| o.script.starts_with("MnCityNote"))
+            {
+                continue;
+            }
+            for encounter in &city.encounters {
+                ensure!(
+                    self.pokemon.contains_key(&encounter.species)
+                        && self
+                            .minnesota_dex_members()
+                            .any(|id| id == encounter.species),
+                    "inactive city note species {}",
+                    encounter.species
+                );
+            }
+            install_city(self, &source, city, Installation::Runtime)?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(PartialEq)]
+enum Installation {
+    Runtime,
+    #[cfg(any(test, feature = "pack-authoring"))]
+    Publication,
+}
+
+fn install_city(
+    data: &mut GameDataSet,
+    source: &Notes,
+    city: &City,
+    mode: Installation,
+) -> Result<()> {
+    let room = data.maps.get(&city.map).context("installed city")?;
+    ensure!(
+        room.attributes.environment.as_deref() == Some("TOWN"),
+        "outdoor city required"
+    );
+    ensure!(
+        room.objects.len() + city.notes.len() <= MAX_MAP_OBJECTS,
+        "city object capacity"
+    );
+    let selected = selected_notes(source, city);
+    let mut encounters = city.encounters.iter().cycle();
+    let mut tiles = BTreeSet::new();
+    let mut papers = Vec::new();
+    for (index, &[x, y]) in city.notes.iter().enumerate() {
+        let encounter = if selected.contains(&index) {
+            encounters.next()
+        } else {
+            None
+        };
+        ensure!(
+            [x, y] != city.entry && tiles.insert((x, y)),
+            "duplicate note or entry"
+        );
+        if !free_floor(data, room, (x, y)) {
+            // An edited city may already use this square. Consume its slot
+            // above so the remaining papers keep their original disguises.
+            ensure!(
+                mode == Installation::Runtime,
+                "occupied note in {} at ({x}, {y})",
+                city.map
+            );
+            continue;
+        }
+        let id = format!("MN_CITY_NOTE_{}_{:02}", city.code, index + 1);
+        let label = format!("MnCityNote{}{:02}", city.code, index + 1);
+        ensure!(
+            !room
+                .objects
+                .iter()
+                .any(|o| o.object_identifier.as_deref() == Some(&id))
+                && !room.scripts.contains_key(&label)
+                && data
+                    .map_scripts
+                    .range(label.clone()..)
+                    .next()
+                    .is_none_or(|(k, _)| !k.starts_with(&label)),
+            "occupied note identity {id}"
+        );
+        let (mut paper, _) = street_homes::resident(&label, "SPRITE_PAPER", (x, y), "DOWN");
+        paper.sprite_has_facings = false;
+        paper.spritemovedata = "SPRITEMOVEDATA_STILL".into();
+        paper.event_flag = if encounter.is_some() {
+            format!("EVENT_{id}_REVEALED")
+        } else if city.map != "MnDuluth" {
+            format!("EVENT_{id}_RECYCLED")
+        } else {
+            "-1".into()
+        };
+        paper.object_identifier = Some(id);
+        papers.push((index, paper, encounter));
+    }
+    let constants = &mut data.story_event_script_constants;
+    let mut last = constants
+        .global
+        .iter()
+        .chain(constants.maps.values().flatten())
+        .filter(|(key, _)| key.starts_with("EVENT_"))
+        .filter_map(|(_, value)| u16::try_from(*value).ok())
+        .max()
+        .context("city event IDs")?;
+    for (_, paper, _) in &papers {
+        let flag = &paper.event_flag;
+        if flag != "-1" {
+            last = last.checked_add(1).context("city event capacity")?;
+            ensure!(
+                !constants
+                    .maps
+                    .values()
+                    .any(|local| local.contains_key(flag))
+                    && constants
+                        .global
+                        .insert(flag.clone(), i64::from(last))
+                        .is_none(),
+                "occupied {flag}"
+            );
+        }
+    }
+    crate::world_quests_north::edit(data, &city.map, |room| {
+        for (index, paper, encounter) in papers {
+            let label = &paper.script;
+            let id = paper
+                .object_identifier
+                .as_deref()
+                .context("paper identity")?;
+            if let Some(encounter) = encounter {
+                install_mimic(room, label, id, &paper.event_flag, encounter)?;
+            } else {
+                install_reminder(room, label, id, &paper.event_flag, index)?;
+            }
+            room.objects.push(paper);
+        }
+        scripts::refresh_event_section(room);
+        Ok(())
+    })
+}
+
+fn install_reminder(
+    map: &mut MapModule,
+    label: &str,
+    id: &str,
+    flag: &str,
+    index: usize,
+) -> Result<()> {
+    let text = format!("{label}Text");
+    if scripts::scene_dialogue().contains_key(&text) {
+        scripts::scene_text(map, &text)?;
+    } else {
+        // Duluth and custom seeds retain the pack's generic reminders.
+        let reminders = [
+            "Call home tonight.",
+            "Return that book.",
+            "Water the fern.",
+            "Bring spare mitts.",
+        ];
+        scripts::text(
+            map,
+            &text,
+            &["A loose reminder.", reminders[index % reminders.len()]],
+        );
+    }
+    if flag == "-1" {
+        return scripts::put(map, label, vec![c("jumptext", &[&text])]);
+    }
+    let recycled = format!("{label}Recycled");
+    map.scripts.insert(
+        recycled.clone(),
+        scripts::scene_pages("MnLooseNoteRecycled")?,
+    );
+    let mut rows = scripts::say(&text);
+    rows.extend([
+        c("setevent", &[flag]),
+        c("disappear", &[id]),
+        c("jumptext", &[&recycled]),
+    ]);
+    scripts::put(map, label, rows)
+}
+
+/// Publish the same fixed paper discoveries in an offline city pack.
 ///
 /// # Errors
 /// Rejects unsupported/occupied cities or identities, unsafe placements,
 /// non-active family species, duplicate publication, invalid native scripts,
 /// or invalid resulting pack data. The borrowed parent is unchanged on error.
+#[cfg(any(test, feature = "pack-authoring"))]
 pub fn build_city_note_mimics(base: &CompiledGamePack, source: &str) -> Result<CompiledGamePack> {
     crate::verify_compiled_game_pack_for_runtime(base)?;
     ensure!(
@@ -140,100 +339,27 @@ pub fn build_city_note_mimics(base: &CompiledGamePack, source: &str) -> Result<C
     );
     let source: Notes = serde_json::from_str(source)?;
     validate(&source)?;
-    ensure!(
-        base.data
-            .maps
-            .get("NewBarkTown")
-            .is_some_and(|map| !map.objects.is_empty()),
-        "native NPC template required"
-    );
     let policy = crate::authored_regional_approach::policy()?;
     let mut pack = base.clone();
     for city in &source.cities {
-        let mut map = pack
-            .data
-            .maps
-            .get(&city.map)
-            .context("installed city")?
-            .clone();
-        ensure!(
-            map.attributes.environment.as_deref() == Some("TOWN"),
-            "outdoor city required"
-        );
-        let before = city_reachable(&pack, &map, city.entry)?;
-        let mut tiles = BTreeSet::new();
-        let selected = selected_notes(&source, city);
-        let mut encounter_index = 0;
-        for (index, &at) in city.notes.iter().enumerate() {
+        let map = pack.data.maps.get(&city.map).context("installed city")?;
+        let before = city_reachable(&pack, map, city.entry)?;
+        let tiles = city.notes.iter().copied().collect::<BTreeSet<_>>();
+        ensure!(tiles.is_subset(&before), "unreachable note in {}", city.map);
+        for encounter in &city.encounters {
             ensure!(
-                at != city.entry
-                    && tiles.insert(at)
-                    && before.contains(&at)
-                    && kind(&pack, &map, at)? == "FLOOR"
-                    && !map.events.warps.iter().any(|w| [w.x, w.y] == at)
-                    && !map.events.coord_events.iter().any(|e| [e.x, e.y] == at)
-                    && !map.events.bg_events.iter().any(|e| [e.x, e.y] == at),
-                "note must occupy a unique reachable optional floor: {} {at:?}",
-                city.map
+                policy.target(&pack, &encounter.species, Some(encounter.level))?
+                    == encounter.species,
+                "active regional family member required"
             );
-            let id = format!("MN_CITY_NOTE_{}_{:02}", city.code, index + 1);
-            let label = format!("MnCityNote{}{:02}", city.code, index + 1);
-            ensure!(
-                !map.objects
-                    .iter()
-                    .any(|o| o.object_identifier.as_deref() == Some(&id))
-                    && !pack.data.map_scripts.keys().any(|s| s.starts_with(&label)),
-                "occupied note identity {id}"
-            );
-            authoring::npc(
-                &pack,
-                &mut map,
-                &label,
-                "SPRITE_PAPER",
-                at[0].try_into()?,
-                at[1].try_into()?,
-            )?;
-            let object = map.objects.last_mut().context("new paper")?;
-            object.object_identifier = Some(id.clone());
-            object.sprite_has_facings = false;
-            object.spritemovedata = "SPRITEMOVEDATA_STILL".into();
-            if selected.contains(&index) {
-                let encounter = &city.encounters[encounter_index % city.encounters.len()];
-                encounter_index += 1;
-                ensure!(
-                    policy.target(&pack, &encounter.species, Some(encounter.level))?
-                        == encounter.species,
-                    "active regional family member required"
-                );
-                install_mimic(&mut pack, &mut map, &label, &id, encounter)?;
-            } else {
-                let reminder = [
-                    "Call home tonight.",
-                    "Return that book.",
-                    "Water the fern.",
-                    "Bring spare mitts.",
-                ][index % 4];
-                authoring::text(
-                    &mut map,
-                    &format!("{label}Text"),
-                    &["A loose reminder:", reminder],
-                );
-                map.scripts.insert(
-                    label.clone(),
-                    json!([c("jumptext", &[&format!("{label}Text")])]),
-                );
-            }
         }
-        let after = city_reachable(&pack, &map, city.entry)?;
+        install_city(&mut pack.data, &source, city, Installation::Publication)?;
+        let after = city_reachable(&pack, &pack.data.maps[&city.map], city.entry)?;
         ensure!(
             before.difference(&after).all(|tile| tiles.contains(tile)),
             "notes must not block city travel: {}",
             city.map
         );
-        crate::ely_league_rooms::finish(&pack, &mut map)?;
-        map.scripted_wild_battles = crate::parse_scripted_wild_battles(&map.id, &map.scripts)?;
-        map.script_audio_commands = crate::parse_script_audio_commands(&map.id, &map.scripts)?;
-        crate::authored_town_publication::replace(&mut pack, map)?;
     }
     pack.report.manifests.push(MANIFEST.into());
     pack.identity = crate::derive_compiled_game_pack_identity_from_manifest(
@@ -248,6 +374,7 @@ pub fn build_city_note_mimics(base: &CompiledGamePack, source: &str) -> Result<C
 }
 
 // Use native numeric bridge/ledge permissions rather than a FLOOR-only flood.
+#[cfg(any(test, feature = "pack-authoring"))]
 fn city_reachable(
     pack: &CompiledGamePack,
     map: &MapModule,
@@ -262,15 +389,12 @@ fn city_reachable(
 }
 
 fn install_mimic(
-    pack: &mut CompiledGamePack,
     map: &mut MapModule,
     label: &str,
     id: &str,
+    flag: &str,
     encounter: &Encounter,
 ) -> Result<()> {
-    let flag = format!("EVENT_{id}_REVEALED");
-    crate::northstar_lair_authoring::flag(pack, &flag)?;
-    map.objects.last_mut().context("paper object")?.event_flag = flag.clone();
     let battle = format!(
         "{label}{}",
         if encounter.scale_level {
@@ -282,47 +406,47 @@ fn install_mimic(
     let text = format!("{label}RevealText");
     let empty = format!("{label}NoParty");
     let end = format!("{label}End");
-    authoring::text(map, &text, &["The note moves!", "It's a POKEMON!"]);
-    authoring::text(
-        map,
-        &format!("{empty}Text"),
-        &["The paper quivers.", "Bring a POKEMON."],
+    map.scripts
+        .insert(text.clone(), scripts::scene_pages("MnLooseNoteReveal")?);
+    map.scripts.insert(
+        format!("{empty}Text"),
+        scripts::scene_pages("MnLooseNoteEmpty")?,
     );
     map.scripts.insert(
         empty.clone(),
         json!([c("jumptext", &[&format!("{empty}Text")])]),
     );
     map.scripts.insert(end.clone(), json!([c("end", &[])]));
-    map.scripts.insert(
-        label.into(),
-        json!([
-            c("checkevent", &[&flag]),
-            c("iftrue", &[&end]),
-            c("readvar", &["VAR_PARTYCOUNT"]),
-            c("ifequal", &["0", &empty]),
-            c("opentext", &[]),
-            c("writetext", &[&text]),
-            c("waitbutton", &[]),
-            c("closetext", &[]),
-            c("setevent", &[&flag]),
-            c("disappear", &[id]),
-            c("sjump", &[&battle]),
-        ]),
-    );
-    map.scripts.insert(
-        battle,
-        json!([
-            c("loadvar", &["VAR_BATTLETYPE", "BATTLETYPE_NORMAL"]),
-            c(
-                "loadwildmon",
-                &[&encounter.species, &encounter.level.to_string()]
-            ),
-            c("startbattle", &[]),
-            c("reloadmapafterbattle", &[]),
-            c("end", &[]),
-        ]),
-    );
-    Ok(())
+    // Like the Agatot stones, a wild note stays available after an escape.
+    // The standalone Duluth edition retains its original reveal timing.
+    let retry = map.id != "MnDuluth";
+    let mut reveal = vec![
+        c("checkevent", &[flag]),
+        c("iftrue", &[&end]),
+        c("readvar", &["VAR_PARTYCOUNT"]),
+        c("ifequal", &["0", &empty]),
+    ];
+    reveal.extend(scripts::say(&text));
+    let mut fight = vec![
+        c("loadvar", &["VAR_BATTLETYPE", "BATTLETYPE_NORMAL"]),
+        c(
+            "loadwildmon",
+            &[&encounter.species, &encounter.level.to_string()],
+        ),
+        c("startbattle", &[]),
+        c("reloadmapafterbattle", &[]),
+    ];
+    let remove = [c("setevent", &[flag]), c("disappear", &[id])];
+    if retry {
+        fight.push(c("ifequal", &["2", &end]));
+        fight.extend(remove);
+    } else {
+        reveal.extend(remove);
+    }
+    reveal.push(c("sjump", &[&battle]));
+    fight.push(c("end", &[]));
+    scripts::put(map, label, reveal)?;
+    scripts::put(map, &battle, fight)
 }
 
 #[cfg(test)]

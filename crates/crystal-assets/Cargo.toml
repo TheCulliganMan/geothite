@@ -19,6 +19,7 @@ ciborium.workspace = true
 crystal-core.workspace = true
 crystal-audio.workspace = true
 flate2.workspace = true
+image.workspace = true
 serde.workspace = true
 serde_path_to_error = "0.1"
 serde_json.workspace = true

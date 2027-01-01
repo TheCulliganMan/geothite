@@ -1210,6 +1210,11 @@ impl OverworldSession {
         for (index, object) in self.objects.iter().enumerate().filter(|(index, object)| {
             self.object_has_loaded_struct(*index)
                 && !object_event_starts_as_emote_object(&object.spritemovedata)
+                // A loose note can be inspected like any other object, but
+                // players can cross it or resume a save on the same square.
+                && !(object.sprite == "SPRITE_PAPER"
+                    && matches!(self.map.name.as_str(), "MnMinneapolis" | "MnStPaul")
+                    && object.script.starts_with("MnCityNote"))
         }) {
             let tile = self.object_runtime_tile_checked(index, object)?;
             for tile in object_current_occupied_tiles_checked(index, object, tile)? {

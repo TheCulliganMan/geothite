@@ -329,7 +329,6 @@ pub use boundary_basecamp_story::refresh_boundary_basecamp_story_dialogue;
 mod northstar_relay;
 mod northstar_relay_art;
 pub use northstar_relay::build_northstar_relay_scene;
-mod city_note_mimics;
 pub use city_note_mimics::build_city_note_mimics;
 mod northstar_supplies;
 pub use northstar_supplies::build_northstar_supplies;
