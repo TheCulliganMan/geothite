@@ -8,7 +8,9 @@ find a Super Rod. Once you enter the Hall of Fame, speak to him again.
 Choose **Yes** for a full singles match, or **No** to go fishing instead.
 The challenge uses your party and bag, pays normal trainer winnings and
 uses the usual blackout rules. You can challenge Adena in the same room.
-Fight them in either order and ask either one for a rematch.
+Fight them in either order. After a win or a loss, talk to that trainer
+again and choose **Yes** when they ask “Another round?” You can decline
+and come back later. Each trainer remembers their own matches and wins.
 
 Ryan brings six level 100 partners with maximum stat experience, DVs
 and PP Ups. His sets are exclusive to this battle. He has two Full Restores.
