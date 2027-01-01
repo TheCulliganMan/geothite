@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use bevy::asset::AssetId;
 use bevy::image::Image;
 use bevy::platform::time::Instant;
@@ -12,8 +12,9 @@ use crystal_assets::AssetRoot;
 use crystal_render_api::VisualWorldFrame;
 use crystal_voxel_view::loading_trace;
 
-use super::{projection, render_sources};
-use crate::bevy_shell::{BevyRuntimeShell, ResolvedRenderSource, TilesetArt, VisualWorldWindow};
+use super::projection;
+use crate::bevy_shell::connected_world_sources::JobSources;
+use crate::bevy_shell::{BevyRuntimeShell, ResolvedRenderSource, VisualWorldWindow};
 
 #[derive(PartialEq, Eq)]
 struct Key {
@@ -56,12 +57,11 @@ impl Slot {
         &mut self,
         pool: &'static AsyncComputeTaskPool,
         runtime: &BevyRuntimeShell,
-        snapshot: &Arc<crate::RuntimeShellSnapshot>,
+        snapshot: &crate::RuntimeShellSnapshot,
         view: projection::View,
         sources: &[ResolvedRenderSource<'_>],
-        sheets: Vec<Arc<TilesetArt>>,
+        sheets: Vec<projection::Sheet>,
         previous: Option<&Arc<VisualWorldFrame>>,
-        period: &str,
         drawing: u64,
         kind: &'static str,
     ) -> Result<Option<projection::Grid>> {
@@ -75,8 +75,8 @@ impl Slot {
             window: view.window,
             drawing,
             previous: previous.map(|old| old.map_texture.id()),
-            sheets: sheets.iter().map(|art| {
-                art.tile_handles.first().map(|handle| handle.id()).context("empty tileset")
+            sheets: sheets.iter().map(|sheet| {
+                sheet.art.tile_handles.first().map(|handle| handle.id()).context("empty tileset")
             }).collect::<Result<_>>()?,
         };
         if self.0.as_ref().is_some_and(|job| job.key != key) {
@@ -90,10 +90,8 @@ impl Slot {
             return Ok(None);
         }
 
-        let snapshot = Arc::clone(snapshot);
+        let owned = JobSources::capture(snapshot, sources)?;
         let map = sources.first().context("empty predicted terrain")?.map.map_name.clone();
-        let keys: Vec<_> = sources.iter().map(|source| source.art_key.clone()).collect();
-        let period = period.to_owned();
         let root = key.root.clone();
         let game = runtime.shell.runtime().clone();
         let previous = previous.cloned();
@@ -103,15 +101,9 @@ impl Slot {
             let _work = loading_trace::span("world.project_preload", || {
                 serde_json::json!({"map": map, "kind": kind, "cells": view.window.size.element_product()})
             });
-            let primary = snapshot.maps.iter().find(|entry| entry.map_name == map)
-                .context("missing predicted map")?;
-            let sources = render_sources(&snapshot, primary, view.window, &period)?;
-            ensure!(
-                sources.iter().map(|source| &source.art_key).eq(keys.iter()),
-                "predicted tileset order changed for {map}"
-            );
+            let sources = owned.resolve();
             projection::build(
-                view, &root, &game, &snapshot, &sources, &sheets, previous.as_deref(),
+                view, &root, &game, &sources, &sheets, previous.as_deref(),
             )
         });
         self.0 = Some(Job { key, task });

@@ -7355,7 +7355,7 @@ fn render_playfield(
                         .unwrap_or((source_tile_index, tile_handle));
                     #[cfg(feature = "voxel-view")]
                     let (tile_handle, seasonal_visual, thaw_frames) = if visual_world_enabled && visual_source.map.map_name.starts_with("Mn") && let Some((art, classic))=source_sheet {
-                        let phase = if visual_source.map.map_name == snapshot.overworld.map_name && snapshot.seasonal_water != crystal_core::northstar::winter_water::Phase::Native { snapshot.seasonal_water } else if snow {crystal_core::northstar::winter_water::Phase::Frozen}else{crystal_core::northstar::winter_water::Phase::Open};
+                        let phase = destination_preload::water_phase(visual_source, &snapshot, ground);
                         let changed=art.transition_tiles.get(source_tile_index as usize).and_then(|tile| visual_seasonal.project(visual_source, classic, tile.clone(), block, sub_x, sub_y, source_tile_index, [sx,sy], phase, &mut shape, &mut images));
                         let changed_flag=changed.is_some();
                         if shape.tileset_id.as_ref()=="mn_live_water" {
@@ -7878,6 +7878,7 @@ fn render_playfield(
                 // Full native domains depend on map/connection identity, not on
                 // the camera crop or a live water-animation frame.
                 let job = match tileset_art.terrace_cache.resolve(
+                    &snapshot,
                     &render_sources,
                     runtime_shell.shell.runtime(),
                     &rendered.visual_jump_ledges,

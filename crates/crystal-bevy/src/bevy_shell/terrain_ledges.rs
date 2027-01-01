@@ -70,9 +70,10 @@ impl TerraceCache {
 
     pub(super) fn resolve<'a>(
         &mut self,
+        snapshot: &RuntimeShellSnapshot,
         sources: &[ResolvedRenderSource<'a>],
         runtime: &CrystalRuntime,
-        edges: &[VisualJumpLedge],
+        edges: &Arc<[VisualJumpLedge]>,
         projection: Option<&mut authored_visual_sources::Projection<'a>>,
     ) -> anyhow::Result<crystal_render_api::TerraceJob> {
         let key = placement_key(sources, edges);
@@ -104,24 +105,11 @@ impl TerraceCache {
             } else {
                 pool
             };
-            let queued = bevy::platform::time::Instant::now();
             let output = Arc::clone(&value);
-            let edges = edges.to_vec();
+            let edges = Arc::clone(edges);
             let runtime = runtime.clone();
-            let owned: Vec<_> = sources
-                .iter()
-                .map(|s| {
-                    (
-                        s.map.clone(),
-                        s.tileset.clone(),
-                        s.art_key.clone(),
-                        s.origin_x,
-                        s.origin_y,
-                        s.width,
-                        s.height,
-                    )
-                })
-                .collect();
+            let owned = connected_world_sources::JobSources::capture(snapshot, sources)?;
+            let queued = bevy::platform::time::Instant::now();
             pool.spawn(async move {
                 let _trace = crystal_voxel_view::loading_trace::span(
                     "region.grade",
@@ -144,20 +132,7 @@ impl TerraceCache {
                     Err(error) => bevy::log::warn!("Cannot read installed grade for {name}: {error:#}"),
                     Ok(None) => {}
                 }
-                let sources: Vec<_> = owned
-                    .iter()
-                    .map(
-                        |(map, tileset, key, x, y, width, height)| ResolvedRenderSource {
-                            map,
-                            tileset,
-                            art_key: key.clone(),
-                            origin_x: *x,
-                            origin_y: *y,
-                            width: *width,
-                            height: *height,
-                        },
-                    )
-                    .collect();
+                let sources = owned.resolve();
                 let mut projection =
                     authored_visual_sources::Projection::prepare(&runtime, &sources);
                 let result =

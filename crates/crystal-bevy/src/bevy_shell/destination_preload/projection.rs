@@ -26,6 +26,12 @@ pub(super) struct View {
     pub ground: Ground,
     pub frame: u64,
     pub sparse: bool,
+    pub restless: bool,
+}
+
+pub(super) struct Sheet {
+    pub art: Arc<TilesetArt>,
+    pub water: Phase,
 }
 
 pub(super) struct Grid {
@@ -83,9 +89,8 @@ pub(super) fn build(
     view: View,
     root: &AssetRoot,
     runtime: &CrystalRuntime,
-    snapshot: &crate::RuntimeShellSnapshot,
     sources: &[ResolvedRenderSource<'_>],
-    sheets: &[Arc<TilesetArt>],
+    sheets: &[Sheet],
     previous: Option<&VisualWorldFrame>,
 ) -> Result<Grid> {
     let window = view.window;
@@ -104,22 +109,12 @@ pub(super) fn build(
     let count = slide.as_ref().filter(|_| sparse).map_or(capacity, Slide::refresh_count);
     let mut tiles = Vec::with_capacity(count);
     let mut visual = authored_visual_sources::Projection::prepare(runtime, sources);
-    let restless = snapshot.progression.active_engine_flags.contains("ENGINE_FOREST_IS_RESTLESS");
     let art_by_map: HashMap<_, _> = sources.iter().zip(sheets).map(|(source, sheet)| {
-        let art = sheet.as_ref();
+        let art = sheet.art.as_ref();
         let classic = LazyCell::new(move || {
             minnesota_field_ink::sheet(source, &art.transition_tiles, &art.metatile_layout, view.ground)
         });
-        let phase = if source.map.map_name == snapshot.overworld.map_name
-            && snapshot.seasonal_water != Phase::Native
-        {
-            snapshot.seasonal_water
-        } else if view.ground == Ground::Snow {
-            Phase::Frozen
-        } else {
-            Phase::Open
-        };
-        (source.map.map_name.as_str(), (art, classic, phase))
+        (source.map.map_name.as_str(), (art, classic, sheet.water))
     }).collect();
     let mut swatches: Vec<([u8; 256], Vec<usize>)> = Vec::new();
     let mut colors = HashMap::new();
@@ -144,7 +139,7 @@ pub(super) fn build(
             let (source, x, y) = resolved_visual_render_source_at(sources, point.x, point.y);
             let (art, classic, phase) = &art_by_map[source.map.map_name.as_str()];
             let (block, sx, sy, index, texture, priority, _) =
-                source_tile_art(source, art, x, y, view.frame, restless)?;
+                source_tile_art(source, art, x, y, view.frame, view.restless)?;
             let bank = &source.tileset.tileset_id;
             let mut shape = visual.source(root, bank, block, sx, sy, index)?;
             art.rooms.shape(source, x, y, &mut shape, block, index);

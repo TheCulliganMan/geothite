@@ -19,6 +19,74 @@ use super::{
 // reach the resident edge. The regular four-hop context remains unchanged.
 const SOURCE_CONTEXT: i32 = 16;
 
+/// Keep the exact ordered placements of a frame, including saved map edits.
+/// Rebuilding the connection graph on a worker can otherwise repeat two
+/// traversals. A worker needs neither a session nor a copy of the event tables.
+#[cfg(feature = "voxel-view")]
+pub(super) struct JobSources {
+    placements: Vec<JobPlacement>,
+    tilesets: Arc<Vec<crate::RuntimeTilesetCatalogSnapshot>>,
+}
+
+#[cfg(feature = "voxel-view")]
+struct JobPlacement {
+    map: Arc<RuntimeMapCatalogSnapshot>,
+    tileset: usize,
+    period: String,
+    origin: IVec2,
+    size: IVec2,
+}
+
+#[cfg(feature = "voxel-view")]
+impl JobSources {
+    pub(super) fn capture(
+        snapshot: &crate::RuntimeShellSnapshot,
+        sources: &[super::ResolvedRenderSource<'_>],
+    ) -> Result<Self> {
+        use anyhow::Context;
+
+        let mut placements = Vec::with_capacity(sources.len());
+        for source in sources {
+            // Compare addresses within this snapshot, never map names across
+            // snapshots. The Arc retains this precise block revision.
+            let map = snapshot.maps.iter()
+                .find(|map| std::ptr::eq(map.as_ref(), source.map))
+                .context("terrain map is outside its source snapshot")?;
+            let tileset = snapshot.tilesets.iter()
+                .position(|sheet| std::ptr::eq(sheet, source.tileset))
+                .context("terrain sheet is outside its source snapshot")?;
+            placements.push(JobPlacement {
+                map: Arc::clone(map),
+                tileset,
+                period: source.art_key.time_of_day.clone(),
+                origin: IVec2::new(source.origin_x, source.origin_y),
+                size: IVec2::new(source.width, source.height),
+            });
+        }
+        Ok(Self { placements, tilesets: Arc::clone(&snapshot.tilesets) })
+    }
+
+    /// Reconstruct borrowed records only when a worker needs individual cells.
+    pub(super) fn resolve(&self) -> Vec<super::ResolvedRenderSource<'_>> {
+        self.placements.iter().map(|placement| {
+            let tileset = &self.tilesets[placement.tileset];
+            super::ResolvedRenderSource {
+                map: &placement.map,
+                tileset,
+                art_key: super::TilesetArtKey {
+                    tileset_id: tileset.tileset_id.clone(),
+                    time_of_day: placement.period.clone(),
+                    palette_map: tileset.palette_map.clone(),
+                },
+                origin_x: placement.origin.x,
+                origin_y: placement.origin.y,
+                width: placement.size.x,
+                height: placement.size.y,
+            }
+        }).collect()
+    }
+}
+
 pub(super) fn placements<'a, M: VisibleMapCatalogEntry>(
     active: &str,
     maps: &'a [M],

@@ -253,11 +253,11 @@ fn warm_forward_grade(
     .context("forward viewport")?;
     let window = visual_world_map_window(true, IVec2::new(i32::from(x), i32::from(y)), map);
     let sources = render_sources(snapshot, map, window, period)?;
-    // Smaller jobs run synchronously and can wait for the actual preload.
+    // Reserve forward speculation for larger domains on short connectors.
     if sources.iter().map(|s| s.width * s.height).sum::<i32>() >= 4096 {
         let runtime = runtime.shell.runtime();
         let ledges = cache.terrace_cache.edges(&sources, runtime)?;
-        cache.terrace_cache.resolve(&sources, runtime, &ledges, None)?;
+        cache.terrace_cache.resolve(snapshot, &sources, runtime, &ledges, None)?;
     }
     Ok(())
 }
@@ -708,6 +708,22 @@ pub(super) fn exact_atlas(
         .then(|| frame.map_texture.clone())
 }
 
+pub(super) fn water_phase(
+    source: &ResolvedRenderSource<'_>,
+    snapshot: &RuntimeShellSnapshot,
+    ground: outdoor_weather_policy::Ground,
+) -> crystal_core::northstar::winter_water::Phase {
+    use crystal_core::northstar::winter_water::Phase;
+
+    if source.map.map_name == snapshot.overworld.map_name && snapshot.seasonal_water != Phase::Native {
+        snapshot.seasonal_water
+    } else if ground == outdoor_weather_policy::Ground::Snow {
+        Phase::Frozen
+    } else {
+        Phase::Open
+    }
+}
+
 // Key the actual drawing inputs, including the effective water phase for
 // each owner. Crossing a seam can change which owner has a seasonal override.
 pub(super) fn drawing_key(
@@ -715,8 +731,6 @@ pub(super) fn drawing_key(
     snapshot: &RuntimeShellSnapshot,
     ground: outdoor_weather_policy::Ground,
 ) -> u64 {
-    use crystal_core::northstar::winter_water::Phase;
-
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     ground.hash(&mut hash);
     snapshot.progression.active_engine_flags.contains("ENGINE_FOREST_IS_RESTLESS")
@@ -727,16 +741,7 @@ pub(super) fn drawing_key(
         source.map.blocks.hash(&mut hash);
         source.map.attributes.border_block.hash(&mut hash);
         (source.origin_x, source.origin_y, source.width, source.height).hash(&mut hash);
-        let phase = if source.map.map_name == snapshot.overworld.map_name
-            && snapshot.seasonal_water != Phase::Native
-        {
-            snapshot.seasonal_water
-        } else if ground == outdoor_weather_policy::Ground::Snow {
-            Phase::Frozen
-        } else {
-            Phase::Open
-        };
-        phase.hash(&mut hash);
+        water_phase(source, snapshot, ground).hash(&mut hash);
     }
     hash.finish()
 }
@@ -822,20 +827,26 @@ fn compose_source_frame(
         }),
     };
     let ledges = cache.terrace_cache.edges(&sources, runtime.shell.runtime())?;
-    let datum = cache.terrace_cache.resolve(&sources, runtime.shell.runtime(), &ledges, None)?;
+    let datum = cache.terrace_cache.resolve(
+        snapshot, &sources, runtime.shell.runtime(), &ledges, None,
+    )?;
     let sheets: Vec<_> = sources
         .iter()
-        .map(|source| Arc::clone(&cache.cache[&source.art_key]))
+        .map(|source| projection::Sheet {
+            art: Arc::clone(&cache.cache[&source.art_key]),
+            water: water_phase(source, snapshot, ground),
+        })
         .collect();
     let view = projection::View {
         window,
         ground,
         frame: runtime.lcd_animation_frame,
         sparse: drawing.is_some() && overlap.is_some_and(|old| Arc::strong_count(old) == 1),
+        restless: snapshot.progression.active_engine_flags.contains("ENGINE_FOREST_IS_RESTLESS"),
     };
-    let immediate = |sheets: &[Arc<TilesetArt>]| {
+    let immediate = |sheets: &[projection::Sheet]| {
         projection::build(
-            view, &runtime.asset_root, runtime.shell.runtime(), snapshot, &sources, sheets,
+            view, &runtime.asset_root, runtime.shell.runtime(), &sources, sheets,
             overlap.map(Arc::as_ref),
         )
     };
@@ -844,8 +855,6 @@ fn compose_source_frame(
     let grid = if !cfg!(test)
         && let Some(key) = drawing
         && let Some(pool) = bevy::tasks::AsyncComputeTaskPool::try_get()
-        && let Some((_, shared)) = &runtime.cached_snapshot
-        && std::ptr::eq(snapshot, shared.as_ref())
     {
         let job = if streaming {
             &mut cache.arrival_art.stream_job
@@ -853,7 +862,7 @@ fn compose_source_frame(
             &mut cache.arrival_art.door_job
         };
         let Some(grid) = job.project(
-            pool, runtime, shared, view, &sources, sheets, overlap, period, key, kind,
+            pool, runtime, snapshot, view, &sources, sheets, overlap, key, kind,
         )? else {
             return Ok(None);
         };
