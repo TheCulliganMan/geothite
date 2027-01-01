@@ -294,6 +294,15 @@ impl Illustration {
         {
             return None;
         }
+        // A field choice anchored at the top left covers the speaker's face.
+        // Keep the scene visible until the player returns to the conversation.
+        if snapshot.ui.menu.as_ref().is_some_and(|menu| {
+            menu.window_open
+                && !menu.layout.vertical_menus.is_empty()
+                && matches!(menu.coords.or(menu.layout.declared_coords), Some([0, 0, ..]))
+        }) {
+            return memory;
+        }
         let text = snapshot.ui.text.as_ref()?;
         let reveal = shell.field_text_reveal.as_ref();
         let page = reveal.map_or(0, |reveal| reveal.page_index);

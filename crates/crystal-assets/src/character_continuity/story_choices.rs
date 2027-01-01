@@ -172,7 +172,6 @@ fn dorothy(room: &mut MapModule) -> Result<()> {
     let buy = buy.to_vec();
     put(room, "MnDorothyShop", buy)?;
     put(room, "MnDorothyRest", heal)?;
-    room.script_shop_commands = crate::parse_script_shop_commands(&room.id, &room.scripts)?;
     choice(
         room,
         MENU,
