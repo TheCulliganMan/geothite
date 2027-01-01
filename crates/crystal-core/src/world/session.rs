@@ -7,6 +7,7 @@ use crate::map::{BackgroundEvent, CoordEvent, MapConnection, MapEvents, ObjectEv
 use crate::multiplayer::{
     MultiplayerMessageError, OverworldPresence, PlayerInputFrame, PresenceEntityType, fnv1a32,
 };
+use crate::northstar::field_props::is_city_note;
 #[cfg(test)]
 use crate::random::CrystalRandomState;
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -1212,9 +1213,7 @@ impl OverworldSession {
                 && !object_event_starts_as_emote_object(&object.spritemovedata)
                 // A loose note can be inspected like any other object, but
                 // players can cross it or resume a save on the same square.
-                && !(object.sprite == "SPRITE_PAPER"
-                    && matches!(self.map.name.as_str(), "MnMinneapolis" | "MnStPaul")
-                    && object.script.starts_with("MnCityNote"))
+                && !is_city_note(&self.map.name, &object.sprite, &object.script)
         }) {
             let tile = self.object_runtime_tile_checked(index, object)?;
             for tile in object_current_occupied_tiles_checked(index, object, tile)? {
