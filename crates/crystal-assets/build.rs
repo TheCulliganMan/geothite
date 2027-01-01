@@ -172,6 +172,15 @@ fn main() -> Result<()> {
     // The three-stop Detroit survey reuses its pack-authoring pages on
     // existing maps. Only the four directions are refreshed at runtime.
     let mut scenes = story["scene_dialogue"].clone();
+    // Existing packs use these street signs and a separate fair introduction.
+    for (map, label) in [
+        ("MnStateFairgrounds", "MnFairCareHostText"),
+        ("MnMinneapolis", "MN_MP_SUPPLYCOOP_SIGNText"),
+        ("MnRochester", "MnRCClinicSignText"),
+        ("MnWinona", "MnWClinicSignText"),
+    ] {
+        scenes[label] = story["dialogue_overhaul"]["texts"][map][label].clone();
+    }
     // Keep each road recruit's lines beside its team. Pairs of lines are
     // explicit pages, just as in the angler, ranger and miner encounters.
     let mut recruits = story["route_recruits"].clone();

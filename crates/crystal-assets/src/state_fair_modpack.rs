@@ -448,10 +448,10 @@ fn install_food(pack: &mut CompiledGamePack) -> Result<()> {
         ),
         (
             "FAIR_PRONTO_PUP",
-            "PRONTO PUP",
+            crate::northstar_organizations::PUFFLARE_POP_NAME,
             250,
             30,
-            "A pup on a stick.\nRestores 30 HP.",
+            crate::northstar_organizations::PUFFLARE_POP_DESCRIPTION,
         ),
         (
             "FAIR_MINI_DONUTS",

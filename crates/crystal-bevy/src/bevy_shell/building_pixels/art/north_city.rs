@@ -224,7 +224,7 @@ impl Sprite {
         }
         self.north_wall(57,CEDAR,true);
         self.depth=EAVE;self.slope(47,59);
-        self.north_sign(m,60,"GRAIN EXCHANGE",CEDAR);
+        self.north_sign(m, 60, "OATLET EXCHANGE", CEDAR);
         // Actual front access remains center. The closed corrugated delivery
         // hatch reads deliberately as a loading bay, not an extra door warp.
         self.depth=TRIM;

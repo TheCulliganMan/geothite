@@ -83,7 +83,7 @@ fn place(world: &GameDataSet, map: &str) -> String {
         return "Rochester Fossil Lab".into();
     }
     if map == "MnStateFairgrounds" {
-        return "Minnesota State Fair".into();
+        return "Northstar State Fair".into();
     }
     if map == "MnWinonaFieldStation" {
         return "Winona Field Station".into();
@@ -250,7 +250,7 @@ fn gift_location(manifests: &[String], base: &Location, gift: &GiftPokemonScript
                         open and talk to the aide once for each partner. You can come back later."
                 .into();
         } else {
-            row.note = "Free level-5 starter partner from the Winona research aide after delivering Tamarack's first parcel to the Rochester clinic. Return for each of the two starters you did not choose. Leave one party slot; declined or full-party offers wait for you.".into();
+            row.note = "Free level-5 starter partner from the Winona research aide after delivering Tamarack's first parcel to Ivy at the Pokémon Center in Rochester. Return for each of the two starters you did not choose. Leave one party slot open. You can return for any partner you leave behind.".into();
         }
         return row;
     }

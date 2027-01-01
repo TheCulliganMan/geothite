@@ -382,7 +382,7 @@ impl Canvas {
             NIGHT,
         );
         self.path(&[(34, 39), (37, 32), (45, 33), (47, 36)], BROWN);
-        // Four-leaf clover on a green cap.
+        // A two-leaf sprout stitched above the brim of the Guild cap.
         self.oval(50, 28, 22, 14, NIGHT);
         self.oval(50, 28, 20, 13, TEAL);
         self.oval(53, 27, 17, 12, 0x188a76);
@@ -395,12 +395,9 @@ impl Canvas {
         );
         self.shape(&[(31, 31), (43, 27), (65, 27), (76, 31)], AQUA);
         self.rect(33, 31, 42, 1, ICE);
-        for (x, y) in [(54, 20), (59, 20), (54, 25), (59, 25)] {
-            self.rect(x - 1, y - 1, 3, 3, LIGHT);
-        }
-        self.path(&[(55, 21), (58, 24)], LIGHT);
-        self.path(&[(58, 21), (55, 24)], LIGHT);
-        self.path(&[(57, 23), (57, 26), (58, 27)], LIGHT);
+        self.shape(&[(51, 20), (54, 20), (57, 23), (54, 23), (52, 22)], LIGHT);
+        self.shape(&[(57, 22), (59, 19), (62, 18), (61, 21), (59, 22)], LIGHT);
+        self.path(&[(58, 21), (56, 23), (56, 26)], LIGHT);
     }
 
     fn oatlet(&mut self) {

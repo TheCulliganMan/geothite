@@ -23,7 +23,7 @@ fn update_name(text: &mut String, creek: bool, practice: bool) {
 }
 
 impl GameDataSet {
-    /// Apply the current Route 1 names to dialogue inherited from existing packs.
+    /// Apply current Route 1 and community names to inherited dialogue.
     pub fn materialize_trail_names(&mut self) {
         if !self.maps.contains_key("MnR01C00R00") {
             return;
@@ -45,13 +45,23 @@ impl GameDataSet {
                     continue;
                 }
                 for row in &mut body.commands {
+                    let literal = matches!(
+                        row.command.as_str(),
+                        "text" | "line" | "cont" | "para" | "next" | "text_block"
+                    );
                     for (index, line) in row.args.iter_mut().enumerate() {
-                        if !line.contains("JOSIE") && !line.contains("Josie")
-                            && !((creek || practice) && line.contains("LENA"))
+                        let character = line.contains("JOSIE") || line.contains("Josie")
+                            || ((creek || practice) && line.contains("LENA"));
+                        if literal
+                            && let Some(revised) = crate::northstar_organizations::legacy_line(label, line)
                         {
+                            *line = revised;
+                        } else if !character {
                             continue;
                         }
-                        update_name(line, creek, practice);
+                        if character {
+                            update_name(line, creek, practice);
+                        }
                         for scripts in [&mut room.scripts, &mut self.map_scripts] {
                             if let Some(args) = scripts.get_mut(label)
                                 .and_then(|rows| rows.get_mut(row.command_index))

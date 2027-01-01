@@ -80,7 +80,18 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
     return readable((role || r.label).replace(/^MN_[A-Z0-9]+_|^Mn(?:R\d+|[A-Z]{2}(?=[A-Z]))?/,''))
       .replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
   }
+  // Keep old script keys in links and indices. Use the exported actor or
+  // room name for entries whose original keys still name an organization.
+  function scriptCaption(room, key) {
+    if (!key || !/FourH|Grain_?Exchange|Boat_?Club/i.test(key)) return key;
+    const actor = room.objects?.find(o => o.name && o.script && key.startsWith(o.script));
+    const prefix = actor?.script || room.id;
+    if (!key.startsWith(prefix)) return key;
+    const suffix = key.slice(prefix.length).replace(/^Visit0/, 'Return visit').replace(/Text$/, ' Dialogue');
+    return [actor?.name || title(room.view), readable(suffix).trim()].filter(Boolean).join(' · ');
+  }
   function entry(room, kind, id, label, content, x, y, source, payload) {
+    if (label === source) label = scriptCaption(room, source);
     return {room,kind,id,label,content,x,y,source,payload};
   }
   const records = data.maps.flatMap(room => [
@@ -152,7 +163,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
   for (const record of records) {
     const linked = sources(record);
     const positions = linked.flatMap(r => hasPosition(r) ? [r] : sources(r).filter(hasPosition));
-    record.search = normalize([record.label,record.room.id,title(record.room.view),...record.content.map(textOf),...linked.map(r => r.label),...positions.flatMap(r => [r.label,...r.content])].join(' '));
+    record.search = normalize([record.label,record.source,record.room.id,title(record.room.view),...record.content.map(textOf),...linked.map(r => r.label),...positions.flatMap(r => [r.label,...r.content])].join(' '));
     const unique = new Map(positions.map(p => [p.x+','+p.y,p]));
     if (!hasPosition(record) && unique.size === 1) {
       const p = unique.values().next().value;
@@ -181,7 +192,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
     for (const use of flagIndex[flag] || []) {
       const target = recById.get(use.map+':script:'+use.script);
       if (!target || target.id === current?.id) continue;
-      box.append(link((use.action || 'Uses')+' · '+title(use.view)+' · '+use.script,target));
+      box.append(link((use.action || 'Uses')+' · '+title(use.view)+' · '+target.label,target));
     }
     if (!box.childElementCount) box.append(el('p','No other indexed references.'));
     return box;
@@ -202,7 +213,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
   function story(record, name) {
     const steps = record.room.scripts?.[name] || [];
     if (!steps.length) {
-      textBlock('Script',name+' · no indexed dialogue or story actions');
+      textBlock('Script',scriptCaption(record.room,name)+' · no indexed dialogue or story actions');
       return;
     }
     const list = el('ol',null,'audit-steps');
@@ -212,14 +223,14 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
       if (s.kind === 'dialogue') {
         row.append(el('p',textOf(record.room.dialogue?.[s.label] ?? '[unresolved text]').replace(/\s+/g,' '),'audit-text'));
         const target = recById.get(record.room.id+':text:'+s.label);
-        if (target) row.append(link(s.label,target));
+        if (target) row.append(link(target.label,target));
       } else if (s.kind === 'branch') {
         const heading = branchTitle(s);
         row.append(el('strong',heading));
         if (s.predicate && heading.startsWith('conditional')) row.append(el('p',s.predicate.trade ? 'Trade result' : textOf(s.predicate),'audit-text'));
         if (s.branch === 'conditional' && !s.predicate) row.append(el('p','Depends on the previous script result.','audit-text'));
         const target = recById.get(scriptId(record.room,s.target));
-        const label = '→ '+(s.target || 'Unresolved target');
+        const label = '→ '+(target?.label || s.target || 'Unresolved target');
         if (target) row.append(link(label,target,'audit-link branch-link'));
         else row.append(el('p',label+(s.targetScope ? ' · '+s.targetScope : '')));
       } else if (s.trade) {
@@ -251,11 +262,11 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
           row.append(el('small',kind,'step-kind'));
           const target = recById.get(record.room.id+':text:'+label);
           row.append(el('p',textOf(record.room.dialogue?.[label] ?? label),'audit-text'));
-          if (target) row.append(link(label,target));
+          if (target) row.append(link(target.label,target));
         }
         if (s.callback) {
           const target = recById.get(scriptId(record.room,s.callback));
-          row.append(target ? link('After battle → '+s.callback,target) : el('p','After battle → '+s.callback,'audit-text'));
+          row.append(target ? link('After battle → '+target.label,target) : el('p','After battle → '+s.callback,'audit-text'));
         }
         if (s.defeatFlag) {
           const references = el('details');
@@ -358,7 +369,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
     if (record.kind==='NPCs') {
       const obj=record.payload;
       const fields=[
-        ['Object',record.id],['Script',record.source],['Source sprite',obj.sprite],
+        ['Object',record.id],['Script',scriptCaption(record.room,record.source)],['Source sprite',obj.sprite],
         ['Field design',(actor || snapshot(activeView)?.previews?.[record.id])?.design],
         ['Spawn in room',obj.localX+', '+obj.localY],['Movement',obj.movement],['Visibility flag',obj.visibilityFlag],
         ['Trainer',post?.id],['Battle front',post?.portrait ?? obj.portrait],

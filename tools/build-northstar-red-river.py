@@ -1,4 +1,4 @@
-"""Red River Co-op's Apricorn Press, at the service sign in Moorhead."""
+"""Sevencap Co-op's Apricorn Press, at the service sign in Moorhead."""
 from math import cos, pi, sin, tau
 from pathlib import Path
 import sys
@@ -16,7 +16,7 @@ from northstar_farmstead import star
 from northstar_housewares import Joinery, X, Y, Z
 
 
-m = Lot("redriverpress", "Red River Co-op", 64, 32, door=8, town="Moorhead")
+m = Lot("redriverpress", "Sevencap Co-op", 64, 32, door=8, town="Moorhead")
 b, cap = m.b, m.cap
 wood, iron, bronze = m.c.ash, m.jet, m.gold
 green = m.sage

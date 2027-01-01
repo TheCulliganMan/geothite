@@ -28,7 +28,7 @@
       "MN_W_GUARDIANVisit4Text": [["MOM: Did I ever", "tell you how I"], ["carried my first", "EGG?"]]
     },
     "MnWinonaFieldStation": {
-      "MnOverhaulTamarackIntroText": [["TAMARACK: See", "this blue line?"], ["That's where the", "river was at dusk."], ["By dawn it was", "down to here."], ["Will you take", "this chart to IVY?"], ["She's in the", "ROCHESTER clinic."], ["Pick a partner", "for the road."], ["Go on. See who", "picks you back."]],
+      "MnOverhaulTamarackIntroText": [["TAMARACK: See", "this blue line?"], ["That's where the", "river was at dusk."], ["By dawn it was", "down to here."], ["Will you take", "this chart to IVY?"], ["She's at the", "POKEMON CENTER"], ["in ROCHESTER."], ["Pick a partner", "for the road."], ["Go on. See who", "picks you back."]],
       "MN_W_CHIKORITAText": [["POUCHID slips a", "seed in your palm."], ["It folds your", "fingers over it."], ["TAMARACK: GRASS", "beats WATER."], ["Take POUCHID?"]],
       "MN_W_CYNDAQUILText": [["KINDLIT curls up", "in your sleeve."], ["Your fingers", "warm up first."], ["TAMARACK: FIRE", "beats GRASS."], ["Take KINDLIT?"]],
       "MN_W_TOTODILEText": [["BIRCHIT dips its", "tail in the tank."], ["A splash catches", "you on the nose!"], ["TAMARACK: WATER", "beats FIRE."], ["Take BIRCHIT?"]],
@@ -964,7 +964,6 @@
       "MnFairLostInNoiseKidText": [["Sis said to meet", "at the MIDWAY."], ["Which end?"], ["Wait. From here", "I can see both."]],
       "MnFairLostInNoiseKidVisit0Text": [["Found my sister!"], ["See her waving", "the corn she won?"], ["Next year", "we'll meet"], ["at the ring toss."]],
       "MnFairCookieVendorWelcomeText": [["Warm cookies!"], ["Count them before", "I do."]],
-      "MnFairCornVendorWelcomeText": [["SWEET CORN or", "a PRONTO PUP?"]],
       "MnFairPretzelVendorWelcomeText": [["I can tie a knot", "in my sleep."], ["Extra salt?"]],
       "MnFairCurdsVendorWelcomeText": [["Hear that squeak?", "Fresh curds!"]],
       "MnFairTwoBeersText": [["ROOT BEER", "restores 60 HP."], ["No confusion."], ["FAIR BEER", "restores 100 HP,"], ["but confuses for", "four turns."]],
@@ -3033,6 +3032,7 @@
     "MnN2KettleRangerQuietText": [["RANGER: The leaf", "came back ashore."], ["KETTLURK went", "with you."], ["There's no need to", "look for it here."]],
     "MnN2KettleRangerReturnText": [["RANGER: See that", "leaf with a hole?"], ["I watched it go", "over the falls."], ["Here it", "comes again."], ["Walk left into", "the rock cut."], ["Go north."], ["Round the boulder."], ["From the pool's", "east lip,"], ["face west.", "Press A to meet."], ["If KETTLURK dives,"], ["go back", "to CEDAR APPROACH."], ["Climb up again."], ["A battle's", "up to you."]],
     "MnN2OptionalKettleWakeText": [["Two ripples."], ["A pale fin breaks", "the surface."], ["On the pool's east", "edge, face west."], ["Press A to meet."]],
+    "MnFairCornVendorWelcomeText": [["SWEET CORN or", "a PUFFLARE POP?"]],
     "MnFairCareQuestionText": [["Sprout Guild", "care quiz!"], ["A BERRY if you", "get it right."], ["The judge calls", "your number."], ["Your partner sits", "down in the ring."], ["Do you stop to", "check on them?"]],
     "MnFairFourHGuideText": [["The Sprout Guild", "judge caught us"], ["sitting", "over there."], ["I said our pals", "needed a rest."], ["She gave us", "full marks."]],
     "MnFairFourHGuideVisit0Text": [["We saved a seat", "for our judge."], ["She kicked off", "both shoes."], ["You should've seen", "her toes wiggle."]],
@@ -3281,7 +3281,7 @@
     "MnMinneapolisDeviceWorksRead1Text": [["TRACE LABELS", "Every test unit"], ["gets a lot number."], ["The scanner checks", "each number."]],
     "MnMinneapolisDeviceWorksTalk0RewardText": [["Two checks done.", "All accounted for."], ["Take this spare", "METAL COAT."]],
     "MnMinneapolisDeviceWorksTalk0AgainText": [["Keep it shiny."], ["VALORYTHM likes", "its reflection."]],
-    "MnWcnMoorheadGrainExchangeTalk0Text": [["Welcome to the", "grain exchange!"], ["Stones for crop", "POKEMON in stock."]],
+    "MnWcnMoorheadGrainExchangeTalk0Text": [["Welcome to the", "OATLET EXCHANGE!"], ["Stones for crop", "POKEMON in stock."]],
     "MnWcnMoorheadGrainExchangeTalk1Text": [["CROWSCARE guards", "the seed yard."], ["Every morning I", "have to prove I"], ["work here."]],
     "MnWcnMoorheadGrainExchangeRead0Text": [["GRAIN SORTER", "Turn the handle."], ["Light seeds rise", "to the top."], ["One sticks."]],
     "MnWcnMoorheadGrainExchangeRead1Text": [["RED RIVER SOIL", "A clump of dark"], ["prairie earth."], ["Fine roots hold", "it together."]],
@@ -3537,7 +3537,7 @@
     "MN_MOORHEAD_WELCOMEText": [["MOORHEAD", "RED RIVER WALK"], ["APRICORN PRESS", "South of the MART"]],
     "MN_MOORHEAD_GARDENERText": [["I put a tomato", "in the press once."], ["We had soup."], ["Try an APRICORN."]],
     "MN_MOORHEAD_GARDENERVisit0Text": [["A BLUE one makes", "a LURE BALL."], ["My sister fishes", "the DETROIT LAKES"], ["pier with hers."], ["She brings back", "tales of JIGLET."]],
-    "MN_MOORHEAD_COMMUNITY_STARTSText": [["RED RIVER CO-OP", "APRICORN PRESS"]],
+    "MN_MOORHEAD_COMMUNITY_STARTSText": [["SEVENCAP CO-OP", "APRICORN PRESS"]],
     "MnPressSampleText": [["First one's free!", "Pick a color."]],
     "MnPressTradeText": [["One APRICORN in.", "One BALL out."]],
     "MnPressMoreText": [["More colors.", "B to quit."]],
@@ -3757,7 +3757,7 @@
     "MnFairMazeGuest071Visit0Text": [["We waited three", "turns for blue."], ["Now he wants", "the yellow one."]],
     "MnFairMazeGuest078Text": [["Got room here."], ["Slide that bag", "over a bit."], ["That's my lunch."]],
     "MnFairMazeGuest078Visit0Text": [["Pull up a seat."], ["You look how", "my feet feel."]],
-    "MnFairMazeGuest100Text": [["Four corn dogs.", "Four napkins."], ["Who ordered", "the pickle?"]],
+    "MnFairMazeGuest100Text": [["4 PUFFLARE POPS.", "4 napkins."], ["Who ordered", "the pickle?"]],
     "MnFairMazeGuest100Visit0Text": [["The kids are out", "cold on the grass."], ["Still no takers", "for that pickle."]],
     "MnFairMazeGuest101Text": [["I saved a seat", "for Grandpa."], ["He used to show", "at the old barn."]],
     "MnFairMazeGuest101Visit0Text": [["Grandpa stood up", "to show us how"], ["he led them", "round the ring."], ["He's on lap four."]],
@@ -3787,7 +3787,7 @@
     "MnFairMazeGuest144Visit0Text": [["All the way", "across the fair,"], ["I could see those", "two heads bobbing."]],
     "MnFairWelcomeText": [["Welcome to the", "STATE FAIR!"], ["Got your JOURNAL?"], ["UP for the map.", "DOWN for games."], ["CORN ROAST   NE", "HAY SLIDE    SW"], ["GIANT WHEEL  NW", "CROP ART  NORTH"], ["Three stamps earn", "a RARE CANDY."], ["Want a BLUE RIBBON", "too?"], ["Ask at the prize", "desk southwest."]],
     "MnFairGroundsMapText": [["STATE FAIR"], ["Grandstand NW", "Food row NE"], ["Crop art north", "Barn SW   Dairy SE"], ["GATE 5 to ST. PAUL"], ["JOURNAL passport", "UP map, DOWN games"]],
-    "MnFairMidwaySignText": [["MIGHTY MIDWAY"], ["QUIZ west", "RING TOSS east"], ["WHEEL path north."], ["Open JOURNAL.", "DOWN to ride."], ["Prize desk SW."]],
+    "MnFairMidwaySignText": [["RIBBON MIDWAY"], ["QUIZ west", "RING TOSS east"], ["WHEEL path north."], ["Open JOURNAL.", "DOWN to ride."], ["Prize desk SW."]],
     "MnFairBarnSignText": [["LIVESTOCK BARN"], ["West entrance.", "Handler stamps"], ["passports inside."], ["HAY SLIDE", "JOURNAL then DOWN"], ["Show ring east.", "ELI and JAMIE."]],
     "MnFairPavilionSignText": [["FOOD PAVILION"], ["Roast nine ears!", "JOURNAL then DOWN."], ["Let your partner", "hold a snack."], ["It works below", "half HP."], ["Milk and lemonade", "go in your PACK."]],
     "MnFairMazeGuest052Text": [["CORN ROAST is", "in your JOURNAL."], ["Press DOWN."], ["Turn one ear", "and its neighbors"], ["turn right along", "with it."]],
@@ -6493,7 +6493,7 @@
       ],
       [
         "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
-        "ROCHESTER CLINIC ASKS RIVER TOWNS TO CHECK FOR NESTS STRANDED ON DRY LAND."
+        "IVY IN ROCHESTER ASKS RIVER TOWNS TO CHECK FOR NESTS STRANDED ON DRY LAND."
       ],
       [
         "EVENT_MN_R01_PARCEL_RECEIVED",
@@ -17313,7 +17313,7 @@
         ],
         "MnMPExpansionPrintTakeMissingText": [
           ["The mill door on", "our map is a wall!"],
-          ["Ask at the GRAIN", "EXCHANGE which"],
+          ["Ask at MILLSTONE", "EXCHANGE which"],
           ["door to mark. Take", "the upper bridge"],
           ["west. Bring FLOWER", "MAIL in your PACK"],
           ["for a test print.", "Lost your sheet?"],
@@ -22485,7 +22485,7 @@
           ["Cookies! Quick,", "before I eat them!"]
         ],
         "MnFairCornVendor": [
-          ["SWEET CORN or a", "PRONTO PUP?"]
+          ["SWEET CORN or", "a PUFFLARE POP?"]
         ],
         "MnFairPretzelVendor": [
           ["Fifty knots tied.", "Want extra salt?"]
@@ -22679,8 +22679,8 @@
       ],
       "MnWayClinicRunText": [
         ["FIELD STATION", "Deliver by hand"],
-        ["IVY at ROCHESTER", "CLINIC, west on"],
-        ["ROUTE 1. Compare", "river levels."]
+        ["IVY, ROCHESTER", "POKEMON CENTER"],
+        ["ROUTE 1 west.", "Compare levels."]
       ]
     },
     "MnWinonaFieldStation": {
@@ -22710,7 +22710,7 @@
         ["Yesterday I had to", "paddle out to it."],
         ["Now the LOOBIT", "can't reach water."],
         ["IVY cares for hurt", "POKEMON at the"],
-        ["ROCHESTER clinic."],
+        ["clinic in", "ROCHESTER."],
         ["Did her river drop", "at dawn too?"],
         ["If it did, we need", "to warn the other"],
         ["towns to check", "their nests."],
@@ -22744,7 +22744,8 @@
       ],
       "MnEarlyPartnerWaitText": [
         ["AIDE: IVY can read", "the chart in your"],
-        ["envelope. She's at", "ROCHESTER clinic."],
+        ["envelope. Find her", "in ROCHESTER."],
+        ["Try the", "POKEMON CENTER."],
         ["Once she has it,", "come back for the"],
         ["other partners."]
       ],
@@ -22915,8 +22916,9 @@
         ["your ear. There!"],
         ["I sent the photo", "to VAREL. You"],
         ["passed the field", "test!"],
-        ["Once IVY has the", "envelope at the"],
-        ["ROCHESTER clinic,", "try the GYM."],
+        ["Give IVY the", "envelope at the"],
+        ["POKEMON CENTER in", "ROCHESTER."],
+        ["Then try the GYM."],
         ["Find me by the", "ROUTE 2 bridge"],
         ["after you earn", "the CARE BADGE!"]
       ],
@@ -25806,7 +25808,7 @@
       ],
       "steps": [
         "On Route 1, Lena takes the first picture. Meet her inside Nelson Farm. Win two road battles and the bluff match for a paw stamp on photo 02.",
-        "At the Rochester clinic, give Ivy the chart. Both rivers fell at dawn. The Loobit in her care tried to dive into a pool that had vanished.",
+        "Give Ivy the chart at the Pokémon Center in Rochester. Both rivers fell at dawn. The Loobit in her care tried to dive into a pool that had vanished.",
         "Carry Ivy's report east to Tamarack on Route 1. The aide has a fresh reading. A dry spell cannot tell time.",
         "Bring the report back to Rochester. The Gym guide checks the voucher on the photo. Earn Varel's Care Badge and follow the failing farm pumps west."
       ],
@@ -35407,7 +35409,7 @@
         ],
         "MN_MP_SUPPLYCOOP_SIGNText": [
           [
-            "NORTH LOOP CO-OP"
+            "INKWHEEL CO-OP"
           ]
         ],
         "MN_MP_GRAINEXCHANGE_SIGNText": [
@@ -36346,7 +36348,7 @@
         ],
         "MnRCClinicSignText": [
           [
-            "ROCHESTER CLINIC",
+            "POKEMON CENTER",
             "HEALING & ADVICE"
           ]
         ],
@@ -36511,7 +36513,7 @@
         ],
         "MnWClinicSignText": [
           [
-            "WINONA CLINIC",
+            "POKEMON CENTER",
             "Free team care"
           ]
         ],
@@ -36572,10 +36574,13 @@
         "MnWayClinicRunText": [
           [
             "DELIVERY BOARD",
-            "ROCHESTER CLINIC"
+            "IVY, ROCHESTER"
           ],
           [
-            "IVY  Originals via",
+            "POKEMON CENTER"
+          ],
+          [
+            "Originals via",
             "DRIFTLESS TRAIL"
           ]
         ],
@@ -47361,7 +47366,7 @@
         ],
         "MnFairMidwaySignText": [
           [
-            "MIGHTY MIDWAY"
+            "RIBBON MIDWAY"
           ],
           [
             "Free ring toss!"
@@ -48296,8 +48301,11 @@
         ],
         "MnFossilDirectionsText": [
           [
-            "The lab's by the",
-            "ROCHESTER clinic."
+            "In ROCHESTER, the",
+            "lab's beside the"
+          ],
+          [
+            "POKEMON CENTER."
           ],
           [
             "Bring your CARE",
@@ -65572,7 +65580,7 @@
               "delivery board."
             ],
             [
-              "ROCHESTER CLINIC:",
+              "IVY, ROCHESTER:",
               "Original readings"
             ],
             [
@@ -82760,7 +82768,7 @@
       ],
       "MnFairMidwaySignText": [
         [
-          "MIGHTY MIDWAY",
+          "RIBBON MIDWAY",
           "Southeast of here,"
         ],
         [
@@ -100745,7 +100753,8 @@
     "MnWinonaFieldStation": {
       "MnNSETamarackRestText": [
         ["TAMARACK: All", "healed! ROUTE 1"],
-        ["west to IVY at the", "ROCHESTER clinic."]
+        ["west to ROCHESTER."],
+        ["IVY's at the", "POKEMON CENTER."]
       ],
       "MnNSEReedChallengeText": [
         ["REED: That kid", "gets a partner?"],
@@ -105301,9 +105310,8 @@
   "postgame_starter_dialogue": {
     "MnWinonaFieldStation": {
       "MnEarlyPartnerWaitText": [
-        ["AIDE: ROUTE 1", "goes west."],
-        ["ROCHESTER clinic."],
-        ["Give IVY the chart", "when you get in."]
+        ["AIDE: ROUTE 1 west", "to ROCHESTER."],
+        ["Give IVY the chart", "at the clinic."]
       ],
       "MnResearchAwaitTitleText": [
         ["AIDE: We went", "for a walk today."],

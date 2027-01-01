@@ -8,7 +8,7 @@ Use any of these 20 foods from the Pack to heal a party member in the field or i
 | PRETZEL | 200 | 20 | Fair pretzel, baker or market snack stand |
 | FAIR HONEY | 250 | 20 | Fair honey stand |
 | SWEET CORN | 300 | 20 | Fair corn or feed stand |
-| PRONTO PUP | 250 | 30 | Fair corn stand |
+| PUFFLARE POP | 250 | 30 | Fair corn stand |
 | KETTLE CORN | 300 | 30 | Fair kettle corn or garden snack stand |
 | CHEESE CURDS | 400 | 30 | Fair curds stand |
 | MINI DONUTS | 350 | 50 | Fair baker |

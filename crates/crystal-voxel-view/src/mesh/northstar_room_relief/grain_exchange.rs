@@ -324,7 +324,7 @@ fn station(k: &mut Kit<'_>, kind: usize) {
 }
 fn marquee(k: &mut Kit<'_>) {
     base(k, 6.2);
-    // Native central GRAIN EXCHANGE quotation board and rising grain
+    // Native central Millstone Exchange quotation board and rising grain
     // tally, source two panes and paper tickets underneath.
     k.block([0.45, 15.55, 6.2, 18.65, 1.25, 5.3], DARK);
     k.block([0.72, 15.28, 18.65, 19.3, 1., 5.55], GOLD);
@@ -353,10 +353,16 @@ fn marquee(k: &mut Kit<'_>) {
     k.block([1.0, 15.0, 2.0, 5.4, 15.42, 15.58], DARK);
     k.block([1.25, 14.75, 2.25, 5.15, 15.58, 15.67], GOLD);
     k.block([1.5, 14.5, 2.5, 4.9, 15.67, 15.72], DARK);
-    for (i, c) in "GRAIN EXCHANGE".chars().enumerate() {
+    let name = "MILLSTONE EXCHANGE";
+    let pitch = 12.2 / (name.len() * 4 - 1) as f32;
+    for (i, c) in name.chars().enumerate() {
         let rows = match c {
+            'M' => [5, 7, 7, 5, 5],
+            'L' => [4, 4, 4, 4, 7],
+            'S' => [3, 4, 2, 1, 6],
+            'T' => [7, 2, 2, 2, 2],
+            'O' => [2, 5, 5, 5, 2],
             'G' => [7, 4, 5, 5, 7],
-            'R' => [6, 5, 6, 5, 5],
             'A' => [2, 5, 7, 5, 5],
             'I' => [7, 2, 2, 2, 7],
             'N' => [5, 7, 7, 7, 5],
@@ -369,9 +375,9 @@ fn marquee(k: &mut Kit<'_>) {
         for (r, m) in rows.into_iter().enumerate() {
             for j in 0..3 {
                 if m & (1 << (2 - j)) != 0 {
-                    let x = 1.9 + i as f32 * 0.89 + j as f32 * 0.23;
+                    let x = 1.9 + (i * 4 + j) as f32 * pitch;
                     let y = 4.65 - r as f32 * 0.40;
-                    k.block([x, x + 0.19, y - 0.33, y, 15.72, 15.81], PAPER);
+                    k.block([x, x + pitch * 0.85, y - 0.33, y, 15.72, 15.81], PAPER);
                 }
             }
         }

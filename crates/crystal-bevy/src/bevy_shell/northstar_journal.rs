@@ -846,9 +846,9 @@ fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
             "IVY'S ENVELOPE",
             [
                 "ROUTE 1 WEST. GIVE IVY",
-                "THE CHART AT ROCHESTER",
-                "CLINIC. DID HER RIVER",
-                "DROP AT DAWN TOO?",
+                "THE CHART AT THE CLINIC",
+                "IN ROCHESTER. DID HER",
+                "RIVER DROP AT DAWN TOO?",
             ],
         );
     }
@@ -3243,7 +3243,7 @@ mod tests {
                     .join(" ")
                     .contains("DID HER RIVER DROP AT DAWN TOO?")
             );
-            assert!(task.body.join(" ").contains("ROCHESTER CLINIC"));
+            assert!(task.body.join(" ").contains("CLINIC IN ROCHESTER"));
             let test = super::friend::page(&flags, 0, pack);
             native(&test);
             assert_ne!(task.heading, test.heading);

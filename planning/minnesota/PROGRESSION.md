@@ -252,7 +252,7 @@ it does not claim instant environmental recovery.
 | --- | --- | --- |
 | State Fairgrounds | Woodland side trail from R05, northwest of the metro | Optional activities, food, exhibits and battles; no ninth badge or mandatory paid activity |
 | Detroit Lakes | R15 from Brainerd or R19 from Itasca | [Pier fishing and Ice Beam lessons](towns/western-stops.md). The ranger's survey also earns lessons. The officer still needs the Itasca reading. |
-| Moorhead | R16 from Detroit Lakes | [Red River co-op](towns/western-stops.md) presses seven kinds of specialty Ball. The Prairie Run prize is separate. |
+| Moorhead | R16 from Detroit Lakes | [Sevencap Co-op](towns/western-stops.md) presses seven kinds of specialty Ball. The Prairie Run prize is separate. |
 | Mille Lacs | R18 from Brainerd | Join Dot at the pier. Hook Keypout and Crappeller in either order. Return for Latchusk at night after the water rises. |
 | International Falls | R17 from Bemidji | Border visit and optional Voyageurs branch |
 | Lake Itasca, early visit | R14/R19 | The dated readings can be found on the first visit |

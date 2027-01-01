@@ -73,7 +73,7 @@ The following Blender sources export geometry for the local game.
 | Minneapolis workshops, listening room and community kitchen | [Craft row](../../tools/build-northstar-craft-row.py), [river halls](../../tools/build-northstar-river-halls.py) |
 | Grand Marais and Ely | [Artist Point](../../tools/build-northstar-artist-point.py), [outfitters](../../tools/build-northstar-harbor-portage.py) |
 | Detroit Lakes, St. Cloud and Staples | [Station clocks and shelters](../../tools/build-northstar-departures.py) |
-| Red River Co-op | [Cabinet, press and moving parts](../../tools/build-northstar-red-river.py) |
+| Sevencap Co-op | [Cabinet, press and moving parts](../../tools/build-northstar-red-river.py) |
 | Winona Field Station | [Canal bend](../../tools/build-northstar-canal-bend.py) |
 | State Fairgrounds | [Food Hall](../../tools/build-northstar-food-hall.py), [horticulture](../../tools/build-northstar-horticulture.py) |
 

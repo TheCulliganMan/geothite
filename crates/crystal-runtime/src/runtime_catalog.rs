@@ -134,17 +134,18 @@ impl CrystalRuntime {
         data.materialize_cabin_guest(&mut runtime_files)?;
         data.materialize_ryan_challenge()?;
         data.materialize_npc_walks()?;
+        let basin = modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1");
         if modpack.id().split('+').any(|part| part == crystal_assets::northstar_friend::SHORES) {
             data.materialize_northstar_trades()?;
             data.materialize_western_towns()?;
             data.materialize_voyageurs_start()?;
-            if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+            if basin {
                 data.materialize_mille_lacs_continuity()?;
                 data.materialize_link_club(&mut runtime_files)?;
                 data.materialize_ice_broadcast(&mut runtime_files)?;
             }
             data.materialize_rescue_routes()?;
-            if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+            if basin {
                 data.materialize_northern_towns()?;
                 data.materialize_fair_festival()?;
                 data.materialize_medical_device_district()?;
@@ -158,7 +159,7 @@ impl CrystalRuntime {
             }
         }
         data.materialize_late_routes(&mut runtime_files)?;
-        if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+        if basin {
             data.materialize_cinematic_south(&mut runtime_files)?;
             data.materialize_cinematic_north(&mut runtime_files)?;
             data.materialize_cinematic_late(&mut runtime_files)?;
@@ -183,22 +184,19 @@ impl CrystalRuntime {
         for (id, template) in road_portraits {
             trainer_portraits.inherit(&data.trainers, &id, &template);
         }
-        if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+        if basin {
             data.materialize_trainer_variety(&mut runtime_files, &mut trainer_portraits)?;
         }
         data.materialize_rainy_river_ecology();
         data.materialize_champion_second_act(&mut runtime_files, &mut trainer_portraits)?;
-        if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+        if basin {
             data.materialize_western_quests()?;
-            data.materialize_fictional_organizations()?;
-        }
-        if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
             data.materialize_service_interiors()?;
         }
         // Trainer commands carry their own victory receipts. Declare every
         // missing named receipt only after all regional additions have
         // allocated their event IDs, preserving prior save numbering.
-        if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+        if basin {
             data.materialize_route_pacing()?;
             data.materialize_route_complexity()?;
             data.materialize_route_complexity_lakes()?;
@@ -212,7 +210,7 @@ impl CrystalRuntime {
                 eprintln!("Northstar trainer receipt declarations ({}): {}", added.len(), added.join(", "));
             }
         }
-        if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+        if basin {
             data.materialize_dungeon_quality()?;
             data.materialize_northstar_fly_handoff()?;
             data.materialize_watershed_watch(&mut trainer_portraits)?;
@@ -251,6 +249,7 @@ impl CrystalRuntime {
             data.materialize_route11_agatot()?;
             data.materialize_trail_meeting()?;
         }
+        data.materialize_fictional_organizations(basin)?;
         data.materialize_trail_names();
         northstar_balls::stock_outfitters(&mut data);
         finish_files(&mut runtime_files)?;

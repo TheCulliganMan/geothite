@@ -1,4 +1,4 @@
-//! The Moorhead riverwalk and the Red River Co-op press south of the
+//! The Moorhead riverwalk and the Sevencap Co-op press south of the
 //! Mart. The west end of the press is the live service point.
 
 use bevy::math::{IVec2, Quat, Vec3};

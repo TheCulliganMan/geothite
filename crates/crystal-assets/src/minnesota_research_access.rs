@@ -278,8 +278,8 @@ fn starters(pack: &mut CompiledGamePack) -> Result<()> {
             "MnEarlyPartnerWaitText",
             vec![
                 "Deliver TAMARACK's",
-                "parcel to the",
-                "ROCHESTER clinic.",
+                "parcel to IVY",
+                "in ROCHESTER.",
                 "Then return here",
                 "for free starter",
                 "partners.",

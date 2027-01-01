@@ -186,7 +186,7 @@ areas. This is a condensed game map, not a street-for-street reproduction.
 ## Purchasable foods and beer — current verified revision
 
 The foods v2 candidate now sells16 fair foods. Seven additions are hotdish,
-pronto pups, mini donuts, funnel cake, fried candy, walleye and beer. The existing
+Pufflare Pops, mini donuts, funnel cake, fried candy, walleye and beer. The existing
 corn item is labeled SWEET CORN; cookie pails and cheese curds remain available.
 The complete price/HP/counter table appears below.
 
@@ -375,7 +375,7 @@ corn retains the original `FAIR_CORN_STICK` ID used by the ring-toss prize.
 | Kettle corn | 300 | 30 | Kettle corn `(83,12)` |
 | Fair honey | 250 | 20 | Honey `(15,60)` |
 | Hotdish | 650 | 80 | Curds / hotdish `(67,12)` |
-| Pronto pup | 250 | 30 | Corn `(59,12)` |
+| Pufflare Pop | 250 | 30 | Corn `(59,12)` |
 | Mini donuts | 350 | 50 | Bakery `(81,24)` |
 | Funnel cake | 500 | 60 | Bakery `(81,24)` |
 | Fried candy | 600 | 80 | Kettle corn `(83,12)` |

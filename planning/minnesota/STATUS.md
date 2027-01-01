@@ -272,7 +272,7 @@ See the [recomposition contract](cities/RECOMPOSITION.md).
 ## State Fair purchasable foods and beer — 2026-10-27
 
 The separate fair candidate now sells16 fair foods, including sweet corn,
-cookie pails, cheese curds, hotdish, pronto pups, mini donuts, funnel cake,
+cookie pails, cheese curds, hotdish, Pufflare Pops, mini donuts, funnel cake,
 fried candy, walleye and beer. Beer heals100 HP and causes real confusion in
 field/Continue and battle; field first aid cures it. Vendors, tiles,85 NPCs,
 walking loops,22 trainers and all29 encounter species remain intact.

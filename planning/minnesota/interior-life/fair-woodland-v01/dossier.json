@@ -43,7 +43,7 @@
       "purpose": "Distinct ride silhouettes, fenced queues, two native-script activities and a prize booth. All passable platforms must lead somewhere useful; moving ride presentation requires explicit Rust support and is not assumed to exist."
     },
     {
-      "id": "LIVESTOCK_4H",
+      "id": "LIVESTOCK_SPROUT_GUILD",
       "purpose": "At least one fully enterable barn, a small show ring, regional creature/handler pairs and a Sprout Guild learning activity. Pens have solid native fences, real gates and connected public viewing paths."
     },
     {
@@ -270,7 +270,7 @@
         ],
         "facing": "south",
         "lines": [
-          "Roasted sweet corn and pronto pups!"
+          "Roasted sweet corn and Pufflare Pops!"
         ],
         "service": "pokemart",
         "stock": [
@@ -1250,7 +1250,7 @@
         "service": null,
         "stock": [],
         "lines": [
-          "TheSprout Guild care challenge is free."
+          "The Sprout Guild care challenge is free."
         ],
         "counter_tile": [
           37,
@@ -3638,7 +3638,7 @@
           22
         ],
         "lines": [
-          "MIGHTY MIDWAY",
+          "RIBBON MIDWAY",
           "Free quiz and ring toss.",
           "TILTAWISP and the PIPCORN family play in the nearby grass."
         ]
@@ -5471,7 +5471,7 @@
       "five-metatile livestock barn",
       "six-metatile dairy exhibition hall",
       "eight-metatile exhibitors hall",
-      "twoSprout Guild and rural-craft pavilion wings"
+      "Sprout Guild and rural-craft pavilion wings"
     ],
     "review_views": [
       {
@@ -5524,7 +5524,7 @@
         ]
       },
       {
-        "id": "four-h-projects",
+        "id": "sprout-guild-projects",
         "core": [
           43,
           64

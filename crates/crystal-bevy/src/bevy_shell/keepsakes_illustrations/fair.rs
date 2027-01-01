@@ -163,7 +163,7 @@ impl Canvas {
         }
         self.food_stand(15, 38, RED, RUST);
         self.food_stand(151, 46, TEAL, BLUE);
-        // Corn dog, with a line of mustard, and a mug of root beer.
+        // A Pufflare Pop with mustard and a mug of root beer.
         self.rect(19, 33, 12, 2, GOLD);
         self.oval(13, 33, 12, 5, RUST);
         self.oval(13, 32, 11, 4, RED);

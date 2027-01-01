@@ -11,7 +11,7 @@ from northstar_art import MODELS, bead, begin, export, ray, stalk
 from northstar_housewares import HousePaint, Joinery, X, Y, Z, cup, jars, room_studio
 
 
-scene,source,studio=begin("Moorhead • the Grain Exchange")
+scene,source,studio=begin("Moorhead • Oatlet Exchange")
 c=HousePaint()
 
 from northstar_districts import District, courses, faces, lamp, nameboard, outline, seamed_roof, shopdoor
@@ -130,7 +130,7 @@ def weighhouse():
     shopdoor(b,m,88.,front-.346,m.blue,milk,double=True)
     for x in (75.199,100.801):
         lamp(b,m,x,front-.776,21.493)
-    nameboard(b,m,"GRAIN EXCHANGE",88.,9.379,30.044,.964,m.blue[2],c.gold[6])
+    nameboard(b,m,"OATLET EXCHANGE",88.,9.379,30.044,.964,m.blue[2],c.gold[6])
     for s in (-1,1):
         for x in (64,112):
             b.box(x+6*s,10.57,30.044,.847,3.641,2.251,tin[1])

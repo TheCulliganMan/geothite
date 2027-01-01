@@ -73,7 +73,7 @@ The first words of a trade also play after the exchange. Keep each
 native offer still reads the partners, nickname and owner from
 [the trade list](towns/trades.json). Indoor plans place exhibits and
 visitors. Their lines live in `scene_dialogue` under the room's script
-labels. Read the sign and the visitor together. At the Duluth Boat Club
+labels. Read the sign and the visitor together. At the Keelwing Rowing Club in Duluth
 the regatta winner fits in a teacup, and the builder remembers waiting
 for Dad to finish his tea before the launch.
 

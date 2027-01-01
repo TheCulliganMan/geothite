@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use anyhow::Result;
 use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
 use crystal_core::input::GameButton;
+use crystal_core::systems::script_text::ScriptTextBody;
 use crystal_runtime::CrystalRuntime;
 
 use super::super::afterglow::{Booth, FLAGS, Game, Round};
@@ -16,6 +17,15 @@ use super::interior_life;
 use super::northstar_ice_lair::event;
 use super::r10_gallery::continue_save;
 use super::winona::press;
+
+fn dialogue_words(body: &ScriptTextBody) -> String {
+    body.commands
+        .iter()
+        .flat_map(|part| &part.args)
+        .map(|arg| arg.trim_matches('"'))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
 
 fn open(c: &mut VisibleShellController) -> Result<()> {
     use GameButton::{A, B, Down, Left, Start, Up};
@@ -118,6 +128,8 @@ fn afterglow_controller_plays_each_booth_and_remembers_the_photos() -> Result<()
         &root,
         read_loaded_verified_compiled_game_pack(&path)?,
     )?;
+    let host = runtime.data().script_text_body_for_map("MnStateFairgrounds", "MnFairCareHostText")?;
+    assert!(dialogue_words(host).contains("Sprout Guild"));
     let mut c = interior_life::fixture(&root, &runtime, "MnFairGrandstand", (5, 10));
     let initial = c.snapshot()?;
     open(&mut c)?;
@@ -216,15 +228,23 @@ fn basin_festival_restores_midway_at_actual_attractions() -> Result<()> {
         &root,
         read_loaded_verified_compiled_game_pack(&path)?,
     )?;
-    // These audited labels once named a real-world youth organization. The
-    // names change across all native and Guide-facing text, never their IDs.
+    // Check the final text after every regional overlay, including the
+    // Moorhead shop added after the original fair.
     for (map, label, expected) in [
         ("MnStateFairgrounds", "MnFairCareQuestionText", "Sprout Guild"),
         ("MnStateFairgrounds", "MnFairFourHGuideText", "Sprout Guild"),
         ("MnStateFairgrounds", "MnFairFourHGuideVisit0Text", "our judge"),
         ("MnStateFairgrounds", "MnFairBerryProjectWelcomeText", "Sprout Guild"),
         ("MnStateFairgrounds", "MnFairMazeGuest033Text", "Sprout Guild"),
+        ("MnStateFairgrounds", "MnFairCornVendorWelcomeText", "PUFFLARE POP"),
+        ("MnStateFairgrounds", "MnFairMazeGuest100Text", "PUFFLARE POPS"),
+        ("MnStateFairgrounds", "MnFairMidwaySignText", "RIBBON MIDWAY"),
+        ("MnMoorhead", "MN_MOORHEAD_COMMUNITY_STARTSText", "SEVENCAP CO-OP"),
+        ("MnWcnMoorheadGrainExchange", "MnWcnMoorheadGrainExchangeTalk0Text", "OATLET EXCHANGE"),
         ("MnMinneapolis", "MN_MP_GRAINEXCHANGE_SIGNText", "MILLSTONE EXCHANGE"),
+        ("MnMinneapolis", "MN_MP_SUPPLYCOOP_SIGNText", "INKWHEEL CO-OP"),
+        ("MnRochester", "MnRCClinicSignText", "POKEMON CENTER"),
+        ("MnWinona", "MnWClinicSignText", "POKEMON CENTER"),
         ("MnMinneapolis", "MN_MP_NORTH_LOOP_VENDORText", "MILLSTONE EXCHANGE"),
         ("MnMinneapolisPrintShop", "MnMPExpansionPrintTakeMissingText", "MILLSTONE"),
         ("MnDuluthBoatClub1F", "MN_DULUTH_X_BOATCLUB_F1_HOSTText", "KEELWING CLUB"),
@@ -233,25 +253,31 @@ fn basin_festival_restores_midway_at_actual_attractions() -> Result<()> {
         let body = runtime
             .data()
             .script_text_body_for_map(map, label)?;
-        let words = body
-            .commands
-            .iter()
-            .flat_map(|part| part.args.iter().map(String::as_str))
-            .collect::<Vec<_>>()
-            .join(" ");
+        let words = dialogue_words(body);
         assert!(words.contains(expected), "{label}: {words}");
     }
-    for room in runtime.data().maps.values() {
+    let snack = &runtime.data().items["FAIR_PRONTO_PUP"];
+    assert_eq!(snack.name, "PUFFLARE POP");
+    assert_eq!(snack.description, "Spicy corn spiral.\nRestores 30 HP.");
+    assert_eq!((snack.price, snack.parameter), (250, 30));
+    for room in runtime.data().maps.values().filter(|room| room.id.starts_with("Mn")) {
         for (label, body) in &room.script_text_bodies {
-            for arg in body.commands.iter().flat_map(|command| &command.args) {
-                let lower = arg.to_ascii_lowercase();
-                assert!(
-                    !lower.split(|c: char| !c.is_ascii_alphanumeric() && c != '-').any(|word| word == "4-h")
-                        && !lower.contains("lions club") && !lower.contains("grain exchange"),
-                    "{} / {label}: {arg}",
-                    room.id
-                );
-            }
+            let text = dialogue_words(body).to_ascii_lowercase();
+            let words = text
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .filter(|word| !word.is_empty())
+                .collect::<Vec<_>>();
+            assert!(
+                !words.iter().any(|word| matches!(*word, "lions" | "4h" | "fourh"))
+                    && !words.windows(2).any(|pair| matches!(
+                        pair,
+                        ["4" | "four", "h"] | ["grain", "exchange"] | ["pronto", "pup"]
+                            | ["mighty", "midway"]
+                    ))
+                    && !words.windows(4).any(|part| part == ["red", "river", "co", "op"]),
+                "{} / {label}: {text}",
+                room.id
+            );
         }
     }
     let fair = &runtime.data().maps["MnStateFairgrounds"];

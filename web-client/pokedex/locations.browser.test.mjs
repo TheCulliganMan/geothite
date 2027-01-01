@@ -29,7 +29,7 @@ try {
     const page = await browser.newPage({viewport:{width,height:900}, reducedMotion:'reduce'});
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    for (const [name, expected] of [['oatlet','Eastern harvest fields'],['cinderfin','Smokehouse'],['wickit','Lighthouse'],['trilume','Care Badge'],['driptip','Cave floor'],['keypout','Iron Range Pump Sump'],['scutlet','signed brick opening'],['leechimp','Pine Island'],['burrbud','Headbutt'],['burroot','Evolve'],['verdigrim','clean-bypass'],['pinit','Tall Tale'],['pailbaron',progression ? 'Evolve' : 'Minnesota State Fair'],['curdlet','Minnesota State Fair'],['pipulse','Free level-8']]) {
+    for (const [name, expected] of [['oatlet','Eastern harvest fields'],['cinderfin','Smokehouse'],['wickit','Lighthouse'],['trilume','Care Badge'],['driptip','Cave floor'],['keypout','Iron Range Pump Sump'],['scutlet','signed brick opening'],['leechimp','Pine Island'],['burrbud','Headbutt'],['burroot','Evolve'],['verdigrim','clean-bypass'],['pinit','Tall Tale'],['pailbaron',progression ? 'Evolve' : 'Northstar State Fair'],['curdlet','Northstar State Fair'],['pipulse','Free level-8']]) {
       await page.goto(`${base}species/${name}.html`);
       const panel = page.locator('.locations-panel');
       await panel.scrollIntoViewIfNeeded();
