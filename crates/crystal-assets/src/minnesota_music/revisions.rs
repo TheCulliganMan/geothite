@@ -129,7 +129,7 @@ pub fn wild_theme(id: &str) -> Option<&'static BattleTheme> {
 
 static RYAN_THEME: BattleTheme = BattleTheme::new(
     MinnesotaTune::RYAN_BATTLE,
-    Recording::new("143879c5", 118_137, 2_764_395),
+    Recording::new("c7c0c66d", 118_137, 2_764_395),
 );
 
 /// Look up a built-in battle theme for playback when the pack lacks that program.
