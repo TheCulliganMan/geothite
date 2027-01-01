@@ -1,30 +1,60 @@
-// Six Frames Left • Josie takes the picture before you are ready.
-// The dry double click comes back at the turnaround, just after her whistle.
+// Six Frames Left • Lena's photo stops • C major
+// The shutter opens. Play the whistle immediately, even for a single line of dialogue.
 @master 3
-@mix 11 8 2 0
-D#4>E4:3! G4 C5:3 - A4:2 G4:4 -:2 | -:4 E4:2. -:2 F4:2 E4:2 - G3 A3 B3 | C3:3 - G2:4 F2:2 G2:3 - B2:2 | c.a.....u..b....
+@mix 12 9 1 0
+E4:3! G4 C5:3 - A4:2 G4:4 -:2 | -:4 E4:3. - F4:2 E4:2 C4 D4 E4 F4 | C3:3 G2 C3:3 - F2:2 C3:2 G2:2 A2:2 | c.a.d..bu...g...
+G4:3 E4 C4:2 E4:2 D4:3 G4 B4:3 - | E4:3 C4 G3:2 C4:2 B3:3 D4 G4:3 - | C3:3 G2 E2:2 C3:2 G2:3 D3 G2:3 - | d..bg.c.u..bg...
 @loop
-// Walking back to the fort. First Josie, then the other kid.
-@mix 11 8 2 0
-E4:3 G4 C5:3. - A4:2 G4:4 -:2 | -:3 C4 E4:4 -:2 E4:2 C4:3 - | C3:5 - G2:2 C3:4 G2:2 B2:2 | u.....c.b....c..
-D4:3 E4 D4:3 G4:5 -:4 | B3:3 G3 A3:3 B3:3 - D4 E4:2 G4:2 | B2:6 G2:2 D3:3 B2:3 G2:2 | ....b...u.....b.
-E4:3 G4 C5:3 D5 C5:3 A4 G4:3 E4 | C4:2 -:2 E4:3 F4 E4:3 C4 -:4 | A2:5 - E3:2 A2:3 - G2:4 | u...b.....g..c..
-F4:6 -:2 -:4 C4 D4 E4 F4 | A3:3 C4:3 F4:2 A4:2 G4:3 -:3 | F2:5 - C3:2 F2:3 A2 C3:2 D3:2 | ....c...b.......
+// 1. On the road. The answering voice slips in before Lena has finished.
+@mix 12 9 1 0
+E4:3! G4 C5:3. - A4:2 G4:4 E4:2 | -:2 C4:2 E4:3 - C4:2 E4:2 C4:2 G3:2 | C3:3 G2 C3:2 E3:2 A2:3 E3 C3:2 A2:2 | d..bg.c.u..bg.c.
+D4:3 E4 D4:2 G4:5 -:5 | B3:3 C4 B3:2 D4:3 - G3 A3 B3:2 D4:2 | B2:3 D3 G2:2 D3:2 B2:3 G2 D3:2 G2:2 | d.c.b..ud..bg..c
+E4:3 G4 C5:3 D5 C5:3 A4 G4:2 E4:2 | C4:3 E4 A4:3 B4 A4:3 E4 C4:2 G3:2 | A2:3 E3 A2:2 C3:2 E3:3 C3 A2:2 G2:2 | d..bg.c.u..bg.c.
+F4:5 A4 G4:2 F4:4 -:4 | A3:3 C4 F4:2 E4:2 C4:2 A3:2 C4 D4 E4 F4 | F2:3 C3 A2:2 C3:2 F2:3 C3 A2:2 F2:2 | d.c.b..ud..bg..c
+A4:3 C5 F5:4 E5:3 D5 A4:4 | F4:3 A4 D5:4 C5:3 A4 F4:2 D4:2 | D2:3 A2 D3:2 A2:2 F2:3 C3 A2:2 F2:2 | d..un.b.d..ug.b.
+B4:2 A4:2 G4:4 -:4 D4:2 E4:2 | G4:2 F4:2 D4:2 B3:2 G3 A3 B3 D4 B3:2 C4:2 | G2:3 D3 B2:2 D3:2 G2:3 D3 G2:4 | d.c.b..ud..gc.a.
+// 2. The other end of the lens. The reply becomes a second tune.
 @pulse 2 1
-G4:3 C5 E5:2 - D5 C5:2 A4:2 G4:3 - | -:2 E4:2 G4:2 - F4 E4:2 C4:2 B3:3 - | E2:4 G2:2 C3:2 E3:3 D3 C3:2 G2:2 | u.....c.b....c..
-A4:2 G#4 A4 C5:4 -:4 - D4 E4 F4 | F4:3 - E4:4 D4:2 C4:2 A3:3 - | F2:3 A2 C3:4 D3:3 A2 F2:2 F#2:2 | u...b...u...b...
-G4:3 A4 G4:2 E4:2 D4:4 -:4 | B3:3 C4 B3:2 G3:2 -:3 G4:2 E4 D4:2 | G2:5 - D3:2 G2:2 A2:2 B2:4 | ....b..c...u..c.
-C4:6= -:4 G4:2 A4:2 B4:2 | E3:3 G3 C4:4 E4:3 - F4:2 D4:2 | C3:5 - G2:2 C3:3 - G2:4 | u.....b.....c.a.
-// The old fort. The lower voice sings the tune from home in a new key.
-@mix 10 10 2 0
+@mix 12 9 1 0
+F4:2 A4:2 C5:5 A4 F4:2 A4:2 C5:2 | A3:2 C4:2 F4:3 C4 A3:2 C4:2 F4:4 | F2:3 C3 F3:2 C3:2 A2:3 C3 F2:2 G2:2 | d..bg..ud.c.b.c.
+G4:3 E4 G4:2 C5:6 -:4 | E4:3 C4 E4:2 G4:3 E4 C4:2 E4 G4 A4 G4 | E2:3 G2 C3:2 G2:2 E2:3 G2 C3:2 E3:2 | d.c.b..ud..ug..b
+F4:2 A4:2 D5:5 C5 A4:2 F4:2 D4:2 | D4:2 F4:2 A4:3 F4 D4:2 E4:2 D4:2 A3:2 | D2:3 A2 D3:2 A2:2 F2:3 A2 D3:2 F3:2 | d..bg..ud.c.b.c.
+G4:3 A4 B4:2 D5:4 B4:2 G4:4 | B3:3 C4 D4:2 G4:4 D4:2 B3:2 D4:2 | G2:3 D3 B2:2 G2:2 G2:3 B2 D3:2 G2:2 | d.c.b..ud..ug..b
+E5:4 G5:3 E5 C5:4 A4:2 E4:2 | G4:2 C5:2 E5:3 C5 A4:3 G4 E4:2 C4:2 | C3:3 G2 E3:2 C3:2 A2:3 E3 C3:2 A2:2 | d..un.b.d..ug.b.
+F4:3 A4 C5:2 A4:2 B4:3 G4 D4:3 - | A3:3 C4 F4:2 C4:2 D4:3 B3 G3:3 - | F2:3 C3 A2:2 F2:2 G2:3 D3 B2:3 - | d..ug..bd..gc.a.
+// 3. In the shade. The low pulse whistles in A minor over a walking bass.
 @pulse 1 2
-C5:5~ - A4:2 C5:4~ -:4 | A4:4 F4:2 G4:4 D4:6 | F2:6 C3:2 D3:4 A2:2 C3:2 | u.......b.......
-B4:2 A4:2 G4:4 -:2 E4 G4 D5:3 - | G4:4 E4:4 D4:4 B3:3 - | E2:4 B2:2 E3:2 G2:6 E2:2 | ....c......u..b.
-C5:4 A4:3 E4 D4:4 F4:3 - | -:3 E4 F4:3 C4 A3:4 D4:3 - | D2:4 A2:4 F2:4 F#2:2 A2:2 | u...b...u....c..
-G4:2 - G4:2 - D5:2 B4:4 -:4 | B3:2 - D4:2 - F4:2 G4:3 D4 G3:3 - | G2:3 B2:3 D3:2 G2:3 - -:4 | d..g..n.....c.a.
+@mix 10 11 1 0
+-:4 E5:4= C5:3 A4 C5:4 | C4:3! E4 A4:3 - G4:2 E4:4 C4:2 | A2:3 E3 C3:2 A2:2 E3:3 C3 A2:2 G2:2 | d..cb..ud..cb.u.
+B4:6 G4:2 -:2 B4:2 G4:2 E4:2 | B3:3 C4 B3:2 E4:4 G4:2 E4:2 B3:2 | G2:3 B2 E3:2 B2:2 G2:3 B2 E3:2 G2:2 | d..cb.c.u..bg.c.
+-:4 C5:4= F5:3 E5 C5:4 | C4:3 E4 A4:3 G4 A4:3 G4 F4:2 E4:2 | F2:3 C3 A2:2 C3:2 F2:3 C3 A2:2 F2:2 | d..cb..ud..cb.u.
+B4:4 G4:4 E5:4 -:4 | E4:3 D4 B3:2 G3:2 G4:3 E4 B3 C4 D4 E4 | E2:3 B2 G2:2 B2:2 E3:3 B2 G2:2 E2:2 | d..cb.c.u..bg.c.
+F4:3 A4 D5:4 C5:3 A4 F4:4 | D4:3 F4 A4:4 A4:3 F4 D4:2 C4:2 | D2:3 A2 D3:2 A2:2 F2:3 C3 A2:2 F2:2 | d..ug.b.d..ug.b.
+G4:3 B4 D5:4 G5:3 D5 B4:3 - | B3:3 D4 G4:4 B4:3 G4 D4:3 - | G2:3 D3 B2:2 D3:2 G2:3 D3 G2:3 - | d..un..bd..gc.a.
+// 4. Sun on the lake. The high part holds still while the original rhythm runs below it.
 @pulse 2 1
-@mix 11 8 2 0
-D#4>E4:3 G4 C5:3 - A4:2 G4:2 E4:4 | -:4 E4:3 - F4:2 E4:2 C4:4 | C3:5 - G2:2 C3:3 B2 A2:4 | u.....c.b....c..
-F4:2 A4 C5 D5:3 - C5:2 A4:2 G4:3 - | A3:4 F4:3 - E4:2 C4:2 B3:3 - | F2:3 A2 D3:4 F2:4 G2:4 | u...b..c....g...
-E5:3 D5 C5:3 A4 G4:2 E4 D4 C4:3 - | G4:3 F4 E4:3 C4 B3:2 G3 F3 E3:3 - | C3:4 G2:4 A2:4 E2:4 | u.....c.b.....g.
--:3 A3 C4:2 E4:2 D4:4 - G3 A3 B3 | F3:3 - A3:2 C4:2 B3:3 G3 -:4 | F2:4 C3:4 G2:4 B2:3 - | ....b...d..g..c.
+@mix 12 9 1 0
+E5:7= D5 C5:4 G4:2 E4:2 | E4:3 G4 C5:3 - G4:2 E4:2 C4:2 G3:2 | C3:3 G2 E3:2 G2:2 C3:3 E3 G2:2 C3:2 | d.c.n..ud.c.b.u.
+F5:7= E5 D5:4 A4:4 | F4:3 A4 D5:3 - A4:2 F4:2 D4:2 F4:2 | D2:3 A2 F3:2 A2:2 D3:3 F3 A2:2 D3:2 | d.c.n..ud..bg.c.
+G5:6= E5:2 C5:3 G4 E4:4 | G4:3 C5 E5:3 - E4:2 C4:2 G3:2 C4:2 | E2:3 G2 C3:2 G2:2 E2:3 G2 C3:2 E3:2 | d.c.n..ud.c.b.u.
+A4:3 C5 F5:4 E5:3 C5 A4:4 | F4:3 A4 C5:4 C5:3 A4 F4:2 C4:2 | F2:3 C3 F3:2 C3:2 A2:3 C3 F2:2 A2:2 | d..un.b.d..ug.b.
+D5:2 E5:2 F5:3 A5 G5:3 F5 E5:2 D5:2 | F4:2 G4:2 A4:3 F5 E5:3 D5 C5:2 B4:2 | D2:3 A2 D3:2 F3:2 G2:3 D3 B2:2 G2:2 | d..un.c.d..un.b.
+C5:6 G4:2 E4:3 G4 C5:3 - | E4:3 G4 C5:2 E4:2 C4:3 E4 G4:3 - | C3:3 G2 E3:2 C3:2 G2:3 E3 C3:3 - | d..ub..ud..gc.a.
+// 5. The bass takes the photograph. Pick out the whistle below the offbeats.
+@pulse 1 2
+@mix 11 9 1 2
+-:2 G4:2. C5:4 -:2 G4:2. A4:2 G4:2 | E4:2. -:2 G4:3 - F4:2. -:2 E4:2 C4:2 | E2:3 G2 C3:3 - A2:2 G2:4 E2:2 | d..bg.u.d..bg.c.
+-:2 B4:2. A4:2 G4:4 D5:3 B4 G4:2 | G4:2. -:2 F4:2 D4:4 B4:3 G4 D4:2 | D2:3 E2 D2:3 G2:5 B2:2 D3:2 | d.c.b..ud.c.g..b
+-:2 A4:2. E5:4 -:2 E5:2. C5:2 A4:2 | C4:2. -:2 A4:3 - A4:2. -:2 G4:2 E4:2 | E2:3 G2 C3:3 D3 C3:3 A2 G2:2 E2:2 | d..bg.u.d..bg.c.
+C5:3 A4 F4:4 A4:3 C5 D5:4 | A4:3 F4 C4:4 F4:3 A4 F4:4 | F2:4 C3:2 A2:2 F2:3 A2 D3:2 A2:2 | d.c.b..ud.c.g..b
+B4:3 D5 G5:4 F5:2 E5:2 D5:4 | G4:3 B4 D5:4 D5:2 C5:2 B4:2 G4:2 | G2:3 D3 G3:2 D3:2 G2:3 B2 D3:2 G2:2 | d..un.c.d..ug.b.
+C5:3 G4 E4:4 D4:2 E4:2 G4:3 - | E4:3 C4 G3:2 C4:2 B3:2 C4:2 D4:3 - | C3:3 G2 E2:2 C3:2 G2:3 D3 B2:3 - | d..ub..ud..gc.a.
+// 6. Both friends in the frame. Start in octaves, then sing the two tunes together.
+@pulse 1 2
+@mix 12 9 1 0
+E5:3! G5 C5:3 - A4:2 G4:4 E4:2 | E4:3 G4 C4:3 - F4:2 E4:2 C4:2 G3:2 | C3:3 G2 E3:2 C3:2 A2:3 E3 C3:2 A2:2 | d..un.c.d..ub.c.
+D4:3 E4 D4:2 G4:4 B4:2 D5:4 | B3:3 C4 B3:2 D4:4 G4:2 B4:4 | B2:3 D3 G2:2 D3:2 B2:3 G2 D3:2 G2:2 | d.c.b..ud..ug..b
+E4:3 G4 C5:3 D5 E5:3 C5 A4:2 E4:2 | C4:3 E4 A4:3 B4 C5:3 A4 E4:2 C4:2 | A2:3 E3 A2:2 C3:2 E3:3 C3 A2:2 G2:2 | d..un.c.d..ub.c.
+F4:2 A4:2 C5:5 A4 F4:2 A4:2 C5:2 | A3:3 C4 F4:3 - C4:2 A3:2 C4:2 F4:2 | F2:3 C3 F3:2 C3:2 A2:3 C3 F2:2 G2:2 | d.c.b..ud..ug..b
+E5:3 D5 C5:2 G4:2 A4:3 G4 F4:2 A4:2 | G4:3 F4 E4:2 C4:2 F4:3 E4 D4:2 F4:2 | E2:3 G2 C3:2 E3:2 F2:3 C3 A2:2 F2:2 | d..un.c.d..ug.b.
+G4:3 E4 C4:2 E4:2 D4:3 G4 B4:3 - | E4:3 C4 G3:2 C4:2 B3:3 D4 G4:3 - | C3:3 G2 E2:2 C3:2 G2:3 D3 G2:3 - | d..bg.c.u..gc.a.

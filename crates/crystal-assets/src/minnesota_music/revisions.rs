@@ -129,7 +129,7 @@ pub fn wild_theme(id: &str) -> Option<&'static WildTheme> {
 
 // Only compile a score when requested. The browser can poll the same request
 // for several frames while its worker renders and verifies the new PCM.
-static REVISIONS: [Revision; 19] = [
+static REVISIONS: [Revision; 20] = [
     Revision {
         tune: MinnesotaTune::ICE_OUT,
         shipped: &[
@@ -146,6 +146,12 @@ static REVISIONS: [Revision; 19] = [
             Recording::new("79dfcbf8", 141_764, 1_417_639),
         ],
         current: Recording::new("f9daa064", 141_764, 1_417_639),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::FRIEND,
+        shipped: &[Recording::new("2ca0a9b5", 47_255, 803_329)],
+        current: Recording::new("2849569d", 82_696, 1_571_216),
         midi: OnceLock::new(),
     },
     Revision {
@@ -316,7 +322,7 @@ pub fn music_source(
     Ok(playback_source(id, playback))
 }
 
-/// Return new game and wild music plus revised opening, title, route and battle tracks for Sound Explorer.
+/// Return additional and revised music for Sound Explorer.
 /// Keep the original assets intact so their metadata still identifies the source edition.
 ///
 /// # Errors
@@ -432,8 +438,11 @@ mod tests {
                     assert_eq!(end - begin, expected.frames - start);
                     assert!(expected.frames - end <= 256);
                     let id = revision.tune.id;
-                    if EXTENDED_BATTLES.contains(&id) {
+                    let extended_battle = EXTENDED_BATTLES.contains(&id);
+                    if extended_battle {
                         assert_eq!(old.loop_start, Some(start), "intro length changed in {id}");
+                    }
+                    if extended_battle || id == MinnesotaTune::FRIEND.id {
                         assert!(expected.frames >= old.frames + 16 * 22_050, "short loop in {id}");
                         // The splice sits just ahead of the attack. Check both channels
                         // at the exclusive playback end, including the pickup adjustment.

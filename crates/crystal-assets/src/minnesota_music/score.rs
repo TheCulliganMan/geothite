@@ -226,6 +226,17 @@ impl Tune {
         wave: 2,
     };
 
+    /// Six Frames Left • Lena's photo stops and field test.
+    pub const FRIEND: Self = Self {
+        map: "",
+        id: "MUSIC_MN_FRIEND",
+        score: include_str!("friend.score"),
+        frames_per_tick: 7,
+        lead_duty: 1,
+        answer_duty: 2,
+        wave: 0,
+    };
+
     /// Polaris Unbound • Champion.
     pub const NORTH_STAR: Self = Self {
         map: "",

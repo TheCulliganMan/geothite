@@ -37,7 +37,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Six Frames Left",
         place: "Lena’s photo trip",
         section: "MN · Story",
-        note: "Two clicks and a little bent note. Lena whistles the tune and her friend finishes it.",
+        note: "A double click closes each of six phrases. Listen for Lena’s whistle in the bass just before the last picture.",
     },
     catalog::Track {
         cue: northstar_score::FRIEND_BATTLE,

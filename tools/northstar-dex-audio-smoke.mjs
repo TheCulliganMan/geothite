@@ -269,7 +269,13 @@ async function check(mobile) {
     assert.equal(new Set(games.map(t => t.checksum)).size, games.length);
     assert.ok(games.every(t => t.chart && t.loopStart > 0 && t.loopStart < t.loopEnd &&
       t.loopEnd <= t.frames && t.frames - t.loopEnd <= 256));
-    assert.equal(songs.length - games.length, overture ? 90 : nightfall ? 84 : firstLight ? 83 : 80);
+    const campaignTracks = overture ? 90 : nightfall ? 84 : firstLight ? 83 : 80;
+    const wildThemes = ['CAVE', 'FISHING', 'CANOE', 'TREE'];
+    assert.equal(songs.length - games.length, campaignTracks + wildThemes.length);
+    for (const cue of wildThemes) {
+      const theme = songs.find(t => t.id === `MUSIC_MN_${cue}_BATTLE`);
+      assert.ok(theme?.chart && theme.loopStart > 0 && theme.loopStart < theme.loopEnd, cue);
+    }
     await page.goto(new URL('/#sounds/games', base).href);
     await sounds.locator('#row-MUSIC_MN_SLOTS').waitFor({ state: 'attached' });
     await sounds.waitForFunction(() => document.querySelector('#filter').value === 'MN · Minigames & Casino');

@@ -71,6 +71,12 @@ fn main() -> Result<()> {
         let album: Vec<_> = catalog::tracks()
             .map(|track| track.cue)
             .chain(catalog::other_themes())
+            // The First Light parent has only the day and night wild themes.
+            // Keep its exact album check intact. The client supplies the later cues.
+            .filter(|tune| {
+                edition != Some("--first-light")
+                    || crystal_assets::music_revisions::wild_theme(tune.id).is_none()
+            })
             .collect();
         let build = if edition == Some("--overture") {
             crystal_assets::build_northstar_overture_revision

@@ -54,7 +54,7 @@ pub fn playback_loop(
         ("MUSIC_MN_FIVE_SKIPS", "5ed2d479", 44_301, 1_461_940) => 53,
         ("MUSIC_MN_AFTER_HOURS", "60ba18ed", 59_068, 1_476_707) => 37,
         // Story, interiors and landmarks
-        ("MUSIC_MN_FRIEND", "2ca0a9b5", 47_255, 803_329) => 125,
+        ("MUSIC_MN_FRIEND", "2849569d", 82_696, 1_571_216) => 5,
         ("MUSIC_MN_REED", "404e078d", 41_348, 372_130) => 96,
         ("MUSIC_MN_FIRST_PAGE", "b80c2cea", 44_301, 753_121) => 96,
         ("MUSIC_MN_LOOSE_ROCK", "c369a6b5", 35_441, 318_969) => 20,

@@ -56,6 +56,14 @@ guitar picks up that fall under a sustained high line. When the bass gets
 the tune, the guitars leave space for it. On the way back up, the four
 notes run in reverse. The legendary theme stays in **MN · Battles**.
 
+### Six Frames Left
+
+Lena whistles as soon as the photo dialogue opens. After two bars, the
+camera shutter marks the end of each of six phrases. Listen for the
+second voice taking the tune on the third photo and the bass taking it
+on the fifth. The first pass lasts 1:11. **Hold Still!** keeps the same
+whistle for her battles.
+
 ### Wild battles
 
 The four new tracks in **MN · Battles** each play a two-bar opening once.
@@ -243,9 +251,10 @@ BIN="${CARGO_TARGET_DIR:-target}/debug"
 "$BIN/examples/mothlight_session" "$RAW" "$LISTEN/No One at the Piano.wav"
 ```
 
-The Explorer plays the four-channel game version. It includes 84 tracks,
-336 isolated parts, 225 cries and 176 effects. The last command checks the
-written cue against the pack before rendering a separate ensemble performance.
+The Explorer plays the four-channel game version. It adds the four wild
+themes and the minigame collection to the 84 Nightfall tracks. The last
+command checks the written cue against the pack before rendering a separate
+ensemble performance.
 For each edition set `CRYSTAL_NIGHTFALL_PARENT` and `CRYSTAL_NIGHTFALL_TARGET`
 to matching Nightfall and Curtain archives. Run
 `cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored nightfall_`
@@ -267,9 +276,10 @@ BIN="${CARGO_TARGET_DIR:-target}/debug"
 "$BIN/examples/sound_explorer" --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
 ```
 
-The linked export contains 83 full mixes, 332 isolated parts, 225 cries and
-176 effects. To build just the Sounds directory for a separate Northstar
-preview, use a fresh destination.
+The First Light pack supplies 83 tracks. The linked export adds the four
+wild themes and the minigame collection alongside 225 cries and 176 effects.
+To build just the Sounds directory for a separate Northstar preview, use a
+fresh destination.
 
 ```sh
 node tools/stage-northstar-sounds.mjs "$LISTEN/Music and Cry Explorer.html" "$PREVIEW/northstar/sounds"

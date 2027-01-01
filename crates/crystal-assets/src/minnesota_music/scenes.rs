@@ -150,15 +150,7 @@ pub const HEAL: MinnesotaTune = MinnesotaTune {
 };
 
 /// Lena's six photographs and her field test.
-pub const FRIEND: MinnesotaTune = MinnesotaTune {
-    map: "",
-    id: "MUSIC_MN_FRIEND",
-    score: include_str!("friend.score"),
-    frames_per_tick: 8,
-    lead_duty: 1,
-    answer_duty: 2,
-    wave: 0,
-};
+pub const FRIEND: MinnesotaTune = MinnesotaTune::FRIEND;
 
 /// Lena's optional battles, including all three starter choices.
 pub const FRIEND_BATTLE: MinnesotaTune = MinnesotaTune {
