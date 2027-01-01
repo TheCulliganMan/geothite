@@ -70,7 +70,7 @@ Local compilation needs the pinned Rust toolchain and the
 the native Rust model exporters and require Git LFS artwork from
 `git lfs pull --include="assets/open-models/**"`. Packaging uses Python 3.9+ and
 `wasm-bindgen` matching `Cargo.lock`. Set `WASM_BINDGEN` to select an executable.
-Without `just`, use `python3 tools/web_build.py package renderer` with the
+Without `just`, use `python3 -B tools/build_queue.py package renderer` with the
 optional `--from-artifact target/northstar-renderer-wasm`.
 
 The packager checks the selected WASM files, SHA-256 sums, full Git commit

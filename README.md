@@ -1069,8 +1069,8 @@ bash tools/build-crystalpack.sh
 
 The script assembles the pinned pret source outside the checkout, exports game
 content with Rust, verifies audio and gameplay, and publishes ignored native,
-browser, and TUI packs under `content-packs/`. Concurrent agents use these packs
-and separate Cargo target directories; see the [build runbook](docs/game-content.md#share-packs-and-isolate-builds).
+browser, and TUI packs under `content-packs/`. Concurrent agents share these
+packs through the [build queue](docs/agent-builds.md).
 Publication also checks an earned Lance victory through the Hall of Fame,
 credits, title return and the production Continue transaction to New Bark.
 
@@ -1310,11 +1310,12 @@ through the normal input system, and a human keypress cancels agent input.
 
 ### Building one component
 
-Run `just code core` for a fast type check while editing battle rules. Use
-`just compile game` when you need the local graphical executable. Both use
-the workspace cache and accept the component names below. They require
-Python 3.9+ and `just`. Neither command stages artwork, rebuilds a content
-pack, opens the game or makes an installer.
+Agents working together on `main` use [file claims and a shared build
+queue](docs/agent-builds.md). Run `just agents` to see file ownership and
+`just builds` to see queued jobs and completed products. Editing needs no
+build. When you need an executable, `just build game` (also `just compile
+game`) selects the local graphical client. `just code core` requests only
+a library type check. The commands require Python 3.9+, Git and `just`.
 
 | Component | What gets selected |
 | --- | --- |
@@ -1324,6 +1325,8 @@ pack, opens the game or makes an installer.
 | `voxel` | 3D renderer library |
 | `game` (default), `2d` | Local graphical executable with 3D enabled or classic 2D only |
 | `server`, `tui` | Native server or terminal executable |
+| `renderer` | Native pack-backed location renderer for `just render MAP X Y` |
+| `pack` | Verified shared pack export, available through `build` only |
 
 Library checks stop at the library boundary. Choose the consuming executable
 after changing a public API. A check skips linking, so go directly to
@@ -1336,7 +1339,7 @@ using `wasm-dev`. Choose `voxel` for both 3D backends, CPU workers and
 artwork, `audio` for the Rust synth or `browser` for the full set.
 `just web-refresh target/dialogue-overhaul-2d-web renderer` regenerates the
 selected bindings in an existing, unversioned local preview. Reload the page
-after it finishes. Use the same `CARGO_TARGET_DIR` as the initial build.
+after it finishes. The queue selects the shared WASM cache.
 See [browser packaging](docs/deployment.md#package-a-browser-component)
 for release archives and reuse of CI output.
 
@@ -1354,9 +1357,8 @@ catalog uses level 0. Third-party dependencies keep level 2 optimization
 and omit debug records. This reduces linker input and limits debugger detail
 inside dependencies. A profile change incurs a first rebuild. Tests reuse the
 engine settings and compile game code at level 0. Release settings are unchanged.
-Keep one target directory and feature set per ongoing task. Serialize heavy
-builds even when concurrent agents have separate caches. Use `-j` or
-`CARGO_BUILD_JOBS` to adjust parallelism for the machine. Use the default test
+The queue serializes heavy builds, keeps the two-job limit and selects
+caches by purpose. Keep the same configuration across agents. Use the default test
 profile for regressions and `wasm-dev` for playable browser iteration.
 Radio oracle replay cases are opt-in with `--ignored` and
 `CRYSTAL_RADIO_ORACLE_ROOT` pointing to the external source/capture workspace.

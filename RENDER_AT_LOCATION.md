@@ -1,8 +1,14 @@
 # Render at Location
 
-The `crystal-bevy` location tester renders the faithful 2D compositor and the
-optional 2.5D mod at the same runtime map coordinate. It is a developer-only
-example; the default game build remains faithful 2D.
+The `crystal-bevy` location tester renders 2D and 3D at the same runtime map
+coordinate. The shared `capture-map` binary and the developer example use the
+same camera, pack reader and capture code.
+
+On a shared checkout use the [build queue](docs/agent-builds.md). For a
+necessary image, run `just render MnRochester 23 12`. This uses the completed
+renderer and writes to a fresh directory under `target/captures`. Request
+`just build renderer` only if it is missing or needs new code. To select a
+pack, run `just render MnRochester 23 12 target/rochester.png PATH_TO_PACK`.
 
 Run commands from this repository's root with the ignored local content pack:
 
@@ -128,31 +134,6 @@ frequency, all affected maps, and one representative runtime coordinate.
 baseline; it is an audit candidate, not automatically a defect. Review those
 entries against the 2D render and the reference mod, then add an authored
 profile only when the artwork depicts real geometry.
-
-## Avoid artifact locks
-
-When another task is compiling, reuse one dedicated Cargo target directory:
-
-```sh
-CARGO_BUILD_JOBS=2 cargo run -q -p crystal-bevy \
-  --example render_at_location \
-  --features location-tester \
-  --target-dir /tmp/crystal-location-render-target -- \
-  --pack "$PACK" \
-  --map Route26 --view both \
-  --screenshot /tmp/route26.png
-```
-
-This changes only build artifacts. It does not switch branches, create a Git
-worktree, or alter source. Reuse the directory so Bevy stays warm. After one
-successful build, invoke the binary directly for quick repeated captures:
-
-```sh
-/tmp/crystal-location-render-target/debug/examples/render_at_location \
-  --pack "$PACK" \
-  --map Route26 --view both \
-  --screenshot /tmp/route26.png
-```
 
 ## Comparison loop
 

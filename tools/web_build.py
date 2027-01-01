@@ -55,14 +55,14 @@ def release_inputs():
     return {"source.json": {"source_commit": commit, "source_tree": tree}, "identity.json": identity}
 
 
-def compile_wasm(parts, profile):
+def compile_wasm(parts, profile, workspace=ROOT):
     target = Path(os.environ.get("CARGO_TARGET_DIR") or "target").resolve()
     output = target / "wasm32-unknown-unknown" / profile
 
     def build(alias, *options):
         subprocess.run(
             ["cargo", "web-" + alias, *options, "--target-dir", target],
-            cwd=ROOT, check=True,
+            cwd=workspace, check=True,
         )
 
     if "voxel" in parts:
@@ -76,7 +76,7 @@ def compile_wasm(parts, profile):
         for name in MODELS:
             tool = "bundle_" + Path(name).stem.replace("-", "_")
             binary = target / "release" / (tool + (".exe" if os.name == "nt" else ""))
-            subprocess.run([binary, ROOT / "assets/open-models", output / name],
+            subprocess.run([binary, workspace / "assets/open-models", output / name],
                            env={**os.environ, "GEOTHITE_VALIDATE_ART_ONLY": "0"}, check=True)
     for part in parts:
         if part not in SCENE:
@@ -129,7 +129,7 @@ def generate_bindings(parts, source, output):
     return files
 
 
-def refresh(parts, directory):
+def refresh(parts, directory, source=None):
     """Replace only selected bindings in an existing unversioned local preview."""
     directory = directory.resolve()
     if not directory.is_relative_to(ROOT / "target") or (directory / "renderer-bundles.json").exists():
@@ -139,7 +139,8 @@ def refresh(parts, directory):
         for name in (stem + ".js", stem + "_bg.wasm"):
             if not (directory / name).is_file():
                 raise ValueError(f"Missing {name}. Prepare the local preview first.")
-    source = compile_wasm(parts, "wasm-dev")
+    if source is None:
+        source = compile_wasm(parts, "wasm-dev")
     with tempfile.TemporaryDirectory(dir=directory.parent) as temporary:
         scratch = Path(temporary)
         files = generate_bindings(parts, source, scratch)
@@ -167,14 +168,22 @@ def package(parts, source, output):
                             archive.addfile(entry, stream)
 
 
-def main():
+def components(component, preview=False):
+    if component == "browser":
+        return ["renderer", "audio"] if preview else list(MODULES)
+    if component == "voxel":
+        return list(SCENE)
+    return [component]
+
+
+def main(argv=None, *, workspace=ROOT, expected=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["build", "artifact", "package"])
     parser.add_argument("component", choices=["renderer", "audio", "voxel", "browser"])
     parser.add_argument("--preview", type=Path, help="Refresh bindings in a prepared 2D preview")
     parser.add_argument("--from-artifact", type=Path, help="Package an extracted CI artifact without Cargo")
     parser.add_argument("--output", type=Path, help="Fresh directory for a raw CI artifact")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.preview and args.action != "build":
         parser.error("--preview requires build")
     if args.preview and args.component == "voxel":
@@ -183,12 +192,7 @@ def main():
         parser.error("--from-artifact requires package")
     if (args.action == "artifact") != bool(args.output):
         parser.error("Only artifact takes and requires --output")
-    if args.component == "browser":
-        parts = ["renderer", "audio"] if args.preview else list(MODULES)
-    elif args.component == "voxel":
-        parts = list(SCENE)
-    else:
-        parts = [args.component]
+    parts = components(args.component, args.preview)
     names = [MODULES[part][0] for part in parts]
     if "voxel" in parts:
         names.extend(MODELS)
@@ -200,11 +204,13 @@ def main():
         return
 
     metadata = release_inputs()
+    if expected is not None and metadata != expected:
+        raise ValueError("Release inputs changed before compilation")
     if args.from_artifact:
         source = args.from_artifact.resolve()
         require_receipt(source, names, metadata)
     else:
-        source = compile_wasm(parts, "web-release")
+        source = compile_wasm(parts, "web-release", workspace)
     if args.action == "artifact":
         destination = args.output.resolve()
         products = names

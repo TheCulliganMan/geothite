@@ -78,6 +78,7 @@ fn main() -> anyhow::Result<()> {
         // exhaust the 1 MiB main stack. RUST_MIN_STACK covers spawned threads
         // only. MSVC reserves address space here and commits pages on demand.
         println!("cargo:rustc-link-arg-bin=crystal-bevy=/STACK:67108864");
+        println!("cargo:rustc-link-arg-bin=capture-map=/STACK:67108864");
         println!("cargo:rustc-link-arg-examples=/STACK:67108864");
     }
     Ok(())

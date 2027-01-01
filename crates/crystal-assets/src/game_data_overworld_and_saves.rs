@@ -934,7 +934,7 @@ impl GameDataSet {
         Ok((state, overworld))
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
+    #[cfg(any(test, feature = "test-fixtures", feature = "location-tester"))]
     pub fn start_overworld_session_at_runtime_tile(
         &self,
         map_name: &str,

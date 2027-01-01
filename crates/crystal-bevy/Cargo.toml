@@ -106,7 +106,7 @@ voxel-view = [
 ]
 # Automatic adapter selection keeps WebGL available when WebGPU is absent.
 browser-webgpu = ["bevy-shell", "bevy/webgpu", "dep:naga"]
-location-tester = ["crystal-runtime/location-tester", "crystal-runtime/test-fixtures", "voxel-view", "crystal-assets/test-fixtures"]
+location-tester = ["crystal-runtime/location-tester", "voxel-view"]
 performance-audit = ["location-tester", "dep:wgpu"]
 native-2d-profile = ["bevy-shell"]
 # Normal previews use System directly; allocation diagnostics are explicit.
@@ -178,6 +178,13 @@ required-features = ["location-tester"]
 name = "crystal-bevy"
 path = "src/main.rs"
 required-features = ["bevy-shell"]
+
+# The example also links dev-dependencies. Use this target for pack-only captures.
+[[bin]]
+name = "capture-map"
+path = "src/bin/capture_map.rs"
+required-features = ["location-tester"]
+test = false
 
 [[bin]]
 name = "certify_intro"

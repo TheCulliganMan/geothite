@@ -8,7 +8,7 @@ rust-version.workspace = true
 
 [features]
 test-fixtures = ["crystal-assets/test-fixtures", "crystal-core/test-fixtures"]
-location-tester = ["crystal-assets/test-fixtures"]
+location-tester = ["crystal-assets/location-tester", "crystal-core/test-fixtures"]
 operation-trace = ["dep:tracing"]
 
 [dependencies]

@@ -4,6 +4,7 @@ param(
     [string]$Action = 'Install',
     [string]$Pack = 'content-packs/core-modular.crystalpack',
     [string]$InstallDirectory = '',
+    [string]$CargoWorkspace = '',
     [ValidateSet('dev', 'wasm-dev', 'release')]
     [string]$Profile = $(if ($env:GEOTHITE_DESKTOP_PROFILE) { $env:GEOTHITE_DESKTOP_PROFILE } else { 'release' }),
     [ValidateRange(1, 64)]
@@ -84,6 +85,7 @@ try {
     if ($compile) {
         Update-DesktopResource $buildDirectory
         $oldResource = $env:GEOTHITE_DESKTOP_RESOURCE
+        if ($CargoWorkspace) { Push-Location -LiteralPath $CargoWorkspace }
         try {
             $env:GEOTHITE_DESKTOP_RESOURCE = Join-Path $buildDirectory 'geothite.res'
             & cargo build --locked --profile $Profile --jobs $Jobs `
@@ -91,7 +93,10 @@ try {
                 --features 'crystal-bevy/fullscreen-scaling,crystal-bevy/voxel-view,crystal-bevy/desktop-app' `
                 --bin crystal-bevy --bin verify_crystalpack --bin bundle_open_models --bin bundle_open_people
             if ($LASTEXITCODE -ne 0) { throw 'Desktop build failed. Installation was not changed.' }
-        } finally { $env:GEOTHITE_DESKTOP_RESOURCE = $oldResource }
+        } finally {
+            $env:GEOTHITE_DESKTOP_RESOURCE = $oldResource
+            if ($CargoWorkspace) { Pop-Location }
+        }
     }
     $binary = Join-Path $binaryDirectory 'crystal-bevy.exe'
     $verify = Join-Path $ValidatorDirectory 'verify_crystalpack.exe'

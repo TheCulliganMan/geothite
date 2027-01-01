@@ -3325,9 +3325,9 @@ Windows can reuse an existing verified ZIP when the staged files, executable
 timestamp, packaging code, archive and checksum match the private stamp in the
 build cache. A cache miss follows the full packaging and extraction procedure.
 
-Both use persistent `target/desktop-build` and the `release` profile by default,
-so normal builds, installs and packages use full game and engine optimization.
-`CARGO_TARGET_DIR` selects another cache. For faster development builds, select
+The desktop recipes use the [shared release cache](agent-builds.md) and
+the `release` profile by default. Direct platform scripts retain their
+`CARGO_TARGET_DIR` override. For faster development builds, select
 `GEOTHITE_DESKTOP_PROFILE=wasm-dev` (or pass the existing profile option). That
 profile uses optimization level 1 for game crates, level 0 for the asset
 catalog and level 2 for engine dependencies. Non-release
@@ -3886,21 +3886,8 @@ Use the generated file as `CRYSTAL_RENDER_TEST_PACK` for the controller and stdi
 The full source initializer must complete its gates for a new canonical pack
 publication.
 
-Run pack initialization once for the checkout. Agents use the published packs;
-they do not regenerate exports independently or overwrite the shared workspace.
-Use a distinct Cargo target directory for each agent's client builds:
-
-```powershell
-$env:CARGO_TARGET_DIR = Join-Path $PWD 'target/agent-title'
-$env:CRYSTAL_RENDER_TEST_PACK = Join-Path $PWD 'content-packs/text-tui.crystalpack'
-```
-
-```sh
-export CARGO_TARGET_DIR="$PWD/target/agent-title"
-export CRYSTAL_RENDER_TEST_PACK="$PWD/content-packs/text-tui.crystalpack"
-```
-
-Choose a different target directory for every concurrent agent. The initializer's
+Run `just build pack` once for the checkout. Agents use the completed packs
+and the [shared queue](agent-builds.md). The initializer's
 persistent cache defaults to `$HOME/.cache/geothite/pack-builder`; override it
 with `CRYSTAL_PACK_BUILD_DIR`. `CRYSTAL_PACK_BUILD_PROFILE` accepts `release`
 (default) or `wasm-dev`, and applies consistently to builders and tests. Windows

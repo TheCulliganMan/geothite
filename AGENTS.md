@@ -65,6 +65,26 @@ Use `just release-mac` for preparation without publication. A DMG is optional.
   routine decisions independently. Do not ask the user questions or send
   approval prompts. Report any unavoidable blocker briefly and stop.
 
+## Working together on main
+
+- Use the [shared build queue](docs/agent-builds.md). Run `just agents`
+  before editing shared paths. Use `just claim TASK PATH` for each file or
+  small directory you own. Pick a unique task name, renew claims before four
+  hours and run `just unclaim TASK` when done. Respect overlapping claims.
+  Preserve existing edits and commit only your own changes when requested.
+  Never stash, reset, switch branches or stage the entire shared checkout.
+- Ordinary edits need no build. When a build is necessary, use `just builds`
+  to see the queue, then request the specific component through `just build`,
+  `just web-build` or the applicable desktop recipe. The queue owns Cargo
+  output and takes a temporary copy of the working inputs, including local
+  changes. Keep the two-job budget and standard features and profiles.
+  Never make a per-agent cache or vary compiler flags to bypass the queue.
+- For required images, use the completed renderer through
+  `just render MAP X Y`. Request `just build renderer` when the binary is
+  missing or the image needs new code. Captures alone never invoke Cargo.
+  Give each capture its own output path or use the generated default.
+  The verification and release limits above still apply.
+
 ## Keep one current implementation
 
 - Remove dead code, obsolete assets, superseded designs and dialogue,
@@ -123,16 +143,15 @@ Use `just release-mac` for preparation without publication. A DMG is optional.
 
 - Check free disk space with `df -h .` at task start, before substantial Cargo
   builds, and at least hourly during long sessions. Check the sizes of `target/`,
-  agent-specific `CARGO_TARGET_DIR` directories, and any external
-  `CRYSTAL_PACK_BUILD_DIR`; separate target directories duplicate dependencies.
+  configured shared caches and any external `CRYSTAL_PACK_BUILD_DIR`.
 - Keep at least 15% of the build volume free, and at least 100 GiB free on
   volumes of 500 GiB or larger. Below either limit, stop starting new builds and
   remove inactive build output before continuing. Do not wait for an out-of-space
   error or create another target directory to work around it.
-- Clean up your Cargo build output when the task finishes and it is no longer
-  needed. Review abandoned agent caches and unused profiles daily during active
-  development; remove them periodically instead of accumulating every task's
-  dependency graph, incremental cache, and binaries indefinitely.
+- Clean up task-specific output when finished. Keep shared caches while in
+  active use. Use `just build-clean` to reclaim coordinator-owned products
+  when idle. It excludes adopted caches, captures, packs and release files.
+  Review inactive legacy profiles separately.
 - Check running Cargo, rustc, exporter, test, renderer, and server processes
   before cleanup. Never remove an active build directory or an executable still
   needed by a running review. Clean it after its owner finishes; never delete
@@ -636,16 +655,12 @@ Use `just release-mac` for preparation without publication. A DMG is optional.
   `content-packs/core-modular.browser.crystalpack` for browsers, and
   `content-packs/text-tui.crystalpack` for the text client/MCP. Packs remain
   ignored and must never be staged or committed.
-- One agent owns source export and pack publication. Other agents consume the
-  completed shared pack; do not run competing exporters against the shared
-  external workspace. Give every concurrent agent a distinct
-  `CARGO_TARGET_DIR`, for example `target/agent-title`, and set
-  `CRYSTAL_RENDER_TEST_PACK` to the absolute completed TUI pack path when testing.
-  Do not delete another agent's build cache to bypass a lock.
-- Serialize memory-intensive Cargo builds on shared hosts, even when tasks use
-  distinct target directories. Use the default test profile for regressions;
-  `--profile wasm-dev` selects playable-renderer optimization instead. Preserve
-  the repository's two-job default unless the host has capacity for more.
+- Request source export through `just build pack` once. Other agents consume
+  the completed shared pack. Never run competing exporters against the shared
+  external workspace. Set `CRYSTAL_RENDER_TEST_PACK` to the absolute completed
+  TUI pack path for controller tests. Keep memory-intensive Cargo work
+  serialized. Use the default test profile for regressions and `wasm-dev`
+  for playable browser iteration.
 - Tests that need external oracle captures or ignored authoring fixtures must
   read them at runtime and declare their prerequisites explicitly. Do not use
   `include_str!` or `include_bytes!` for those inputs: even ignored tests must

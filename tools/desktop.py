@@ -191,7 +191,7 @@ def plist(version):
     }
 
 
-def build(target, profile, jobs):
+def build(target, profile, jobs, workspace=ROOT):
     run("cargo", "build", "--locked", "--profile", profile, "--jobs", jobs,
         "-p", "crystal-bevy", "-p", "crystal-assets", "-p", "crystal-voxel-view",
         # Selecting crystal-assets for its verifier must not pull in pack authoring.
@@ -199,7 +199,7 @@ def build(target, profile, jobs):
         "--features", "crystal-bevy/fullscreen-scaling,crystal-bevy/voxel-view,crystal-bevy/desktop-app",
         "--bin", "crystal-bevy", "--bin", "verify_crystalpack",
         "--bin", "bundle_open_models", "--bin", "bundle_open_people",
-        cwd=ROOT, env={**os.environ, "CARGO_TARGET_DIR": str(target)})
+        cwd=workspace, env={**os.environ, "CARGO_TARGET_DIR": str(target)})
 
 
 def validate(binary_dir, pack, art, scratch):
@@ -474,7 +474,7 @@ def package_macos(app, version, identity, notary_profile, scratch):
     return pending
 
 
-def main(argv=None):
+def main(argv=None, *, workspace=ROOT):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["build", "install", "package", "run", "check"])
     parser.add_argument("--pack", type=Path, default=ROOT / "content-packs/core-modular.crystalpack")
@@ -503,7 +503,7 @@ def main(argv=None):
     binary_dir = target / ("debug" if args.profile == "dev" else args.profile)
     started = time.monotonic()
     if not args.skip_build and args.action != "check":
-        build(target, args.profile, args.jobs)
+        build(target, args.profile, args.jobs, workspace)
     DIST.mkdir(parents=True, exist_ok=True)
     art = Path(os.environ.get("CRYSTAL_OPEN_MODEL_ROOT", ROOT / "assets/open-models")).resolve()
     with tempfile.TemporaryDirectory(prefix=".stage-", dir=DIST) as temporary:

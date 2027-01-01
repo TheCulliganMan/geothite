@@ -35,6 +35,8 @@ sha2 = { workspace = true, features = ["asm"] }
 # Keep direct pack-builder commands compatible while runtime dependencies opt out.
 default = ["pack-authoring"]
 pack-authoring = []
+# Starting a session at an arbitrary map tile needs only the compiled pack.
+location-tester = []
 test-fixtures = ["crystal-core/test-fixtures", "pack-authoring"]
 
 [[bin]]

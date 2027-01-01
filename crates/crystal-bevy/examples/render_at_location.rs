@@ -70,7 +70,7 @@ struct Args {
     guide_overview: bool,
 }
 
-fn main() -> Result<()> {
+pub(crate) fn main() -> Result<()> {
     #[cfg(feature = "operation-trace")]
     let _trace = crystal_bevy::operation_trace::start();
     let mut args = parse_args(env::args().skip(1))?;

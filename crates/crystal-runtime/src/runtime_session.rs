@@ -1891,7 +1891,7 @@ impl RuntimeOverworldSession {
         &self.divider
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
+    #[cfg(any(test, feature = "test-fixtures", feature = "location-tester"))]
     pub fn divider_mut_for_tests(&mut self) -> &mut RuntimeDividerSource {
         &mut self.divider
     }

@@ -5,10 +5,12 @@ export GIT_TERMINAL_PROMPT=0
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 workspace="${XDG_DATA_HOME:-$HOME/.local/share}/geothite/export-workspace"
 jobs=2
+prepared=false
 profile="${CRYSTAL_PACK_BUILD_PROFILE:-release}"
 case "$profile" in release|wasm-dev) ;; *) echo 'CRYSTAL_PACK_BUILD_PROFILE must be release or wasm-dev.' >&2; exit 2 ;; esac
 while (($#)); do
   case "$1" in
+    --prepared-source) prepared=true; shift ;;
     --workspace) [[ $# -ge 2 ]] || { echo '--workspace requires a path.' >&2; exit 2; }; workspace=$2; shift 2 ;;
     --jobs) [[ $# -ge 2 ]] || { echo '--jobs requires a count.' >&2; exit 2; }; jobs=$2; shift 2 ;;
     *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
@@ -91,14 +93,24 @@ printf 'Building pinned pret source %s\n' "$commit"
 make -C "$vendor" -j "$jobs" RGBDS="$RGBDS/" pokecrystal.gbc
 [[ "$(file_hash 1 "$vendor/pokecrystal.gbc")" = "$rom_hash" ]] || { echo 'Assembled reference ROM differs from pin.' >&2; exit 1; }
 cd "$repo"
-git lfs install --local
-git lfs pull
-git lfs fsck
+# The coordinator runs these in the checkout before copying the build inputs.
+if ! "$prepared"; then
+  git lfs install --local
+  git lfs pull
+  git lfs fsck
+fi
 mkdir -p "$workspace/rust/crates/crystal-bevy/src/battle_anim_program"
 cp "$repo/crates/crystal-bevy/src/battle_anim_program/"{bank.bin,provenance.json} "$workspace/rust/crates/crystal-bevy/src/battle_anim_program/"
 export CARGO_TARGET_DIR="${CRYSTAL_PACK_BUILD_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/geothite/pack-builder}"
 export CARGO_BUILD_JOBS="$jobs"
 export CRYSTAL_EXPORT_WORKSPACE="$workspace"
+if "$prepared"; then
+  # The WSL cache may be on a different volume from the Windows checkout.
+  mkdir -p -- "$CARGO_TARGET_DIR"
+  df -Pk "$CARGO_TARGET_DIR" | awk 'NR == 2 {
+    if ($4 < $2 * 0.15 || ($2 >= 524288000 && $4 < 104857600)) exit 1
+  }' || { echo 'Insufficient space for the shared pack builder.' >&2; exit 1; }
+fi
 
 # Resolve freshness and link just the authoring tools used below in one pass.
 # Keep certification separate so its test fixtures stay out of the pack tools.
