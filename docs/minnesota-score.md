@@ -158,17 +158,18 @@ riff, the lead hints at **Polaris Unbound** and the band accelerates into
 the Gym Leaders’ descending figure. The bass takes that figure one last
 time while the drums settle back into the opening beat.
 
-These seven battle themes keep their original introductions and add 16
-bars before the refrain returns. **Hear loop** plays the transition.
+These seven battle themes play their introductions once. The two outdoor
+wild themes and **Spark Plug** each add eight bars before the original
+turnaround. **Hear loop** plays the return to the first riff.
 
 | Battle theme | First pass | Listen for |
 | --- | --- | --- |
-| Something in the Grass! | 1:18 | The two guitars trade the repeated notes, then squeeze them into a single beat. |
-| At the Owl Hour | 1:18 | A lower call fills the spaces between the high notes. |
+| Something in the Grass! | 1:07 | The guitars trade the short riff and meet an octave apart before the chromatic fall. |
+| At the Owl Hour | 1:07 | The opening whistle returns. Two knocks under each call lead into the high dive. |
 | Black Ice | 1:20 | The bass takes the opening scrape and the guitars play three against four. |
+| Spark Plug | 1:20 | The lower guitar answers the chant, then the opening three-three-two rhythm carries both guitars down to the low riff. |
 | Dare You Twice | 1:30 | Reed gives the same answer in major and minor, two bars apart. |
 | Polaris Unbound | 1:30 | The opening fifth moves to the bass under a slower high line. |
-| Spark Plug | 1:31 | The bass plays the chant while the guitars mark the three-three-two rhythm. |
 | Four Fronts | 1:32 | The sprint eases back into Fern’s opening rhythm in two stages. |
 
 The explorer lists only music used by Northstar. It includes Minnesota map
