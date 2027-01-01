@@ -220,6 +220,7 @@ mod foundry_museum;
 mod civic_museum;
 #[path = "northstar_room_relief/fossil_lab.rs"]
 mod fossil_lab;
+mod research;
 mod soudan;
 pub(crate) use presentation::backdrop_color;
 
@@ -371,7 +372,8 @@ pub(crate) fn local_fixture(
                 | "MnMinneapolisCommunityLibrary" | "MnDuluthReadingHall1F"
                 | "MnDuluthReadingHall2F" | "MnStCloudCampusLibrary" | "MnStPaulCapitolLibrary"
                 | "MnMinneapolisArrivalInfo" | "MnDuluthCargoOffice"
-                | "MnStPaulFreightOffice" | "MnRochesterFossilLab" | "MnSoudanDryHouse"
+                | "MnStPaulFreightOffice" | "MnRochesterFossilLab" | "MnMankatoPrairieLab"
+                | "MnSoudanDryHouse"
         )
     {
         return false;
@@ -766,6 +768,9 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
+        if role == b'S' && research::fixture(self) {
+            return;
+        }
         if matches!(plans()[self.plot.plan].style.as_str(), "workshop" | "rochester-home" | "shore-bakery") {
             // Fittings span several source quarters and are placed as a unit below.
             return;
@@ -1145,6 +1150,15 @@ pub(super) fn append(
                 // True architectural lighthouse wall courses.
             } else if ice_operations::wall(&mut k,p) {
                 // Source-authenticated dimensional steel wall.
+            } else if p.map == "MnWcnLeechLakeHatcheryLab" && plot.z < 2 {
+                // Raise the sign and lake windows clear of the equipment ledge.
+                if plot.z == 0 {
+                    k.block([0.,16.,0.,34.,0.,16.], f.body);
+                    k.block([0.,16.,34.,35.5,0.,16.], f.cap);
+                    k.front([0.,16.,12.,34.,16.001]);
+                } else {
+                    k.wall(11.5);
+                }
             } else if p.map == "MnWcnLeechLakeHatcheryLab" && plot.z + 2 >= p.height {
                 // Keep the original wall texture as a low architectural
                 // cutaway, rather than an opaque green foreground slab.

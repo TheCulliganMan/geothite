@@ -95,7 +95,26 @@ fn stairs(k: &mut Kit<'_>) {
 
 fn lounge(k: &mut Kit<'_>, x: usize) {
     k.block([0., 16., 0., 0.4, 0., 16.], CREAM);
-    if matches!(x, 1 | 7 | 10 | 16) {
+    // A low planter backs each station. Keep the three seats per bank
+    // in front of open floor so people can actually sit down.
+    if matches!(x, 1..=3 | 14..=16) {
+        k.block([0., 16., 0.4, 1.6, 2., 14.], NAVY);
+        k.block([0., 16., 1.6, 6., 1., 15.], TEAL);
+        k.block([0., 16., 6., 6.6, 0.8, 15.2], CREAM);
+        k.block([0., 16., 6.6, 6.7, 2., 14.], WINE);
+        for (a, b, h) in [(3., 6., 11.), (8., 9., 12.5), (13., 6., 10.)] {
+            k.ring(
+                [a, b],
+                &[
+                    (2.7, 6.7, TEAL),
+                    (3., h - 2., [0.12, 0.46, 0.16]),
+                    (0., h, MINT),
+                ],
+            );
+        }
+        return;
+    }
+    if matches!(x, 7 | 10) {
         k.ring(
             [8., 8.],
             &[
@@ -138,14 +157,25 @@ pub(super) fn gait_trainer(k: &mut Kit<'_>) {
         let x = 1.3 + i as f32;
         k.block([x, x + 0.13, 3.4, 3.5, 2., 14.], TEAL);
     }
+    // Alternating tread markers and an instrument column at the end
+    // leave the near end of the walking belt unobstructed.
+    for (x, z) in [(2., 5.), (4.5, 9.), (7., 5.), (9.5, 9.)] {
+        k.block([x, x + 0.42, 3.5, 3.59, z, z + 1.75], CREAM);
+        k.block([x + 0.55, x + 1.31, 3.5, 3.59, z - 0.11, z + 1.86], MINT);
+    }
     for z in [1.3, 13.8] {
         for x in [2., 12.5] {
-            k.block([x, x + 0.38, 3., 10., z, z + 0.82], STEEL);
+            k.block([x, x + 0.38, 3., 14., z, z + 0.82], STEEL);
+            k.block([x - 0.15, x + 0.54, 3., 4.8, z - 0.18, z + 1.], NAVY);
         }
-        k.block([1.9, 13., 9.5, 10.4, z - 0.1, z + 0.9], RED);
+        k.block([1.9, 13., 13.5, 14.4, z - 0.1, z + 0.9], RED);
+        for x in [3., 8.] {
+            k.block([x, x + 3., 13.39, 14.51, z - 0.17, z + 0.97], NAVY);
+        }
     }
-    k.block([13.5, 15.1, 3., 11., 4., 12.], STEEL);
-    super::screen(k, [12.7, 15.5, 10., 14., 12.], CYAN, false);
+    k.block([13.5, 15.1, 3., 16., 4., 12.], STEEL);
+    super::screen(k, [12.5, 15.5, 14., 19., 12.], CYAN, false);
+    k.block([13., 15.4, 12.9, 13.5, 11.8, 12.4], RED);
 }
 
 pub(super) fn weights(k: &mut Kit<'_>) {
@@ -163,6 +193,11 @@ pub(super) fn weights(k: &mut Kit<'_>) {
 pub(super) fn first_aid(k: &mut Kit<'_>) {
     super::cabinet(k, TEAL);
     k.block([1., 15., 7.35, 16., 4., 12.], RED);
+    for x in [2.5, 12.3] {
+        k.block([x, x + 1.2, 9.5, 11.6, 12.1, 12.5], CREAM);
+        k.block([x - 0.35, x + 1.55, 16., 16.1, 7.5, 8.5], PEARL);
+        k.block([x + 0.1, x + 1.1, 16., 16.11, 6., 10.], PEARL);
+    }
     k.block([1., 15., 9., 10., 4., 12.1], WINE);
     k.block([6.9, 9.1, 8.5, 15., 12.1, 12.4], PEARL);
     k.block([4.75, 11.25, 10.7, 12.8, 12.1, 12.45], PEARL);

@@ -79,6 +79,15 @@ impl Finish {
                 accent,
                 light: [0.74, 0.935, 1.],
             }
+        } else if map == "MnMankatoPrairieLab" {
+            Self {
+                style: Style::Hall,
+                frame: [0.26, 0.11, 0.037],
+                panel: [0.84, 0.73, 0.45],
+                base: [0.15, 0.30, 0.14],
+                accent: [0.83, 0.47, 0.10],
+                light: [1., 0.79, 0.33],
+            }
         } else if ["Foundry", "Works", "Lab", "Depot", "Basement", "Station", "Warehouse"]
             .iter()
             .any(|s| map.contains(s))

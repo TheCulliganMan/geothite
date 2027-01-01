@@ -58,6 +58,9 @@ fn gauges(k: &mut Kit<'_>) {
     // Three original pale climate gauges, not identical generic terminals.
     // Distinct needle orientations and raised bezels for the real seed lab.
     bench(k, STEEL);
+    // The console spans four tiles. Give the three gauge faces room
+    // above their controls, keeping the bank entirely on the worktop.
+    let start = k.mesh.solid.positions.len();
     k.block([0.55, 15.45, 6.1, 13.6, 1.2, 2.85], BLUE);
     k.block([0.8, 15.2, 6.4, 13.3, 2.85, 3.15], STEEL);
     for (cx, angle) in [(3.1, 0.65f32), (8., 1.7), (12.9, 2.5)] {
@@ -114,9 +117,22 @@ fn gauges(k: &mut Kit<'_>) {
         );
         k.block([cx - 0.42, cx + 0.42, 7.0, 7.55, 3.15, 3.6], DARK);
     }
+    let base = k.point([0., 6.1, 0.])[1];
+    for [_, y, _] in &mut k.mesh.solid.positions[start..] {
+        *y = base + (*y - base) * 2.75;
+    }
+    for (x, tint) in [(3.1, GREEN), (8., GOLD), (12.9, BLUE)] {
+        k.block([x - 2.1, x + 2.1, 6.1, 6.8, 4.3, 12.9], DARK);
+        k.block([x - 1.86, x + 1.86, 6.8, 7., 4.8, 9.1], tint);
+        for i in 0..3 {
+            let a = x - 1.58 + i as f32 * 1.21;
+            k.block([a, a + 0.81, 6.8, 7.12, 10.3, 12.], PAPER);
+        }
+    }
 }
 fn region_map(k: &mut Kit<'_>) {
     bench(k, OAK);
+    let start = k.mesh.solid.positions.len();
     k.block([0.65, 15.35, 6.1, 14.4, 1.25, 2.6], DARK);
     k.block([0.9, 15.1, 6.4, 14.1, 2.6, 2.95], GOLD);
     k.block([1.45, 14.55, 6.95, 13.55, 2.95, 3.15], [0.40, 0.65, 0.71]);
@@ -145,6 +161,15 @@ fn region_map(k: &mut Kit<'_>) {
     ] {
         k.block([x - 0.2, x + 0.2, y - 0.2, y + 0.2, 3.15, 3.37], DARK);
     }
+    let base = k.point([0., 6.1, 0.])[1];
+    for [_, y, _] in &mut k.mesh.solid.positions[start..] {
+        *y = base + (*y - base) * 2.;
+    }
+    k.block([2., 11., 6.1, 6.47, 5., 13.], PAPER);
+    for z in [6., 8., 10.] {
+        k.block([3., 9., 6.47, 6.57, z, z + 0.3], BLUE);
+    }
+    k.block([12., 12.6, 6.1, 6.6, 5., 12.], OAK);
 }
 fn sample_table(k: &mut Kit<'_>) {
     bench(k, OAK);
@@ -267,6 +292,12 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             1 => region_map(&mut k),
             2 => sample_table(&mut k),
             _ => specimen(&mut k, i - 3),
+        }
+        // Lift the old low drawers to counter height. Keep instruments
+        // at the same size on top of the work surface.
+        let height = k.scale[1];
+        for [_, y, _] in &mut k.mesh.solid.positions[start..] {
+            *y += (*y * 0.69).min(4.2 * height);
         }
         k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
         let end = k.mesh.solid.positions.len();

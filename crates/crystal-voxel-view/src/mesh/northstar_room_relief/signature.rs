@@ -458,16 +458,21 @@ pub(super) fn field_fixture(
     donor: [usize; 2],
 ) {
     use city_fixtures::Kind;
-    if matches!(slot, Kind::Cot) && plans()[k.plot.plan].map == "MnRochesterMobilityLab" {
+    if matches!(slot, Kind::Cot) {
         underlay(k, w, h, donor);
-        for left in [0.2, 8.2] {
-            fit(k, Asset::Cot, [left, left + 7.6, 0.4, 15.6], 10.5);
+        if plans()[k.plot.plan].map == "MnMinneapolisPulseLab" {
+            // Leave a sightline to the small resident one row behind the cot.
+            fit(k, Asset::Cot, [0.2, 11.5, 4.9, 15.6], 9.);
+            super::medical_rooms::bedside_cart(k);
+        } else {
+            for left in [0.2, 8.2] {
+                fit(k, Asset::Cot, [left, left + 7.6, 0.4, 15.6], 10.5);
+            }
         }
         return;
     }
     let (a, hi) = match slot {
         Kind::Ecg => (Asset::Ecg, 21.),
-        Kind::Cot => (Asset::Cot, if plans()[k.plot.plan].map == "MnMinneapolisPulseLab" { 10.5 } else { 13. }),
         Kind::TestBench => (Asset::TestBench, 19.),
         Kind::Fabrication => (Asset::Fabrication, 22.),
         Kind::Logging => (Asset::Logging, 15.),
