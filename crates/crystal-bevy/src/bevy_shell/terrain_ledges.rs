@@ -8,6 +8,7 @@ use crystal_render_api::VisualJumpLedge;
 #[cfg(feature = "voxel-view")]
 #[derive(Default)]
 pub(super) struct TerraceCache {
+    pub(super) drawings: Arc<authored_visual_sources::DrawingCache>,
     edges: std::collections::VecDeque<(u64, Arc<[VisualJumpLedge]>)>,
     recent: std::collections::VecDeque<(u64, crystal_render_api::TerraceJob)>,
 }
@@ -109,6 +110,7 @@ impl TerraceCache {
             let edges = Arc::clone(edges);
             let runtime = runtime.clone();
             let owned = connected_world_sources::JobSources::capture(snapshot, sources)?;
+            let drawings = Arc::clone(&self.drawings);
             let queued = bevy::platform::time::Instant::now();
             pool.spawn(async move {
                 let _trace = crystal_voxel_view::loading_trace::span(
@@ -134,7 +136,7 @@ impl TerraceCache {
                 }
                 let sources = owned.resolve();
                 let mut projection =
-                    authored_visual_sources::Projection::prepare(&runtime, &sources);
+                    authored_visual_sources::Projection::prepare(&runtime, &sources, &drawings);
                 let result =
                     datum(&sources, &runtime, &edges, &mut projection).unwrap_or_else(|error| {
                         bevy::log::warn!("Failed to grade {name}, using local ledges: {error:#}");
@@ -148,7 +150,7 @@ impl TerraceCache {
             let projection = match projection {
                 Some(projection) => projection,
                 None => {
-                    local = authored_visual_sources::Projection::prepare(runtime, sources);
+                    local = authored_visual_sources::Projection::prepare(runtime, sources, &self.drawings);
                     &mut local
                 }
             };

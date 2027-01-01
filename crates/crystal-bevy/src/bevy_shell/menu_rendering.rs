@@ -6968,19 +6968,10 @@ fn render_playfield(
         };
         #[cfg(feature = "voxel-view")]
         crystal_voxel_view::loading_trace::phase(&mut field_phase, "frame.project_field");
-        #[cfg(feature = "voxel-view")]
-        let source_projection_trace = crystal_voxel_view::loading_trace::span("frame.visual_source_projection", || serde_json::json!({
-            "map": map.map_name.as_str(), "origin": visual_window.origin.to_array(),
-            "retained": retain_visual_world,
-        }));
+        // A prediction can cover the entire scan, including the exposed
+        // strip after a slide. Resolve drawings only for the first live cell.
         #[cfg(any(test, feature = "voxel-view"))]
-        let mut visual_sources = if visual_world_enabled && !retain_visual_world {
-            authored_visual_sources::Projection::prepare(runtime_shell.shell.runtime(), &render_sources)
-        } else {
-            authored_visual_sources::Projection::default()
-        };
-        #[cfg(feature = "voxel-view")]
-        drop(source_projection_trace);
+        let mut visual_sources = None;
         #[cfg(test)]
         {
             rendered.terrain_scan_count = rendered.terrain_scan_count.saturating_add(1);
@@ -7318,6 +7309,22 @@ fn render_playfield(
                         Ok(tile)=>tile,
                         Err(error)=>{record_visible_render_error(&mut commands,&mut runtime_shell,error);return;}
                     };
+                    let visual_sources = visual_sources.get_or_insert_with(|| {
+                        if !visual_world_enabled {
+                            return authored_visual_sources::Projection::default();
+                        }
+                        #[cfg(feature = "voxel-view")]
+                        let _trace = crystal_voxel_view::loading_trace::span("frame.visual_source_projection", || {
+                            serde_json::json!({"map": map.map_name.as_str(), "origin": visual_window.origin.to_array()})
+                        });
+                        #[cfg(feature = "voxel-view")]
+                        let drawings = &tileset_art.terrace_cache.drawings;
+                        #[cfg(not(feature = "voxel-view"))]
+                        let drawings = &authored_visual_sources::DrawingCache::default();
+                        authored_visual_sources::Projection::prepare(
+                            runtime_shell.shell.runtime(), &render_sources, drawings,
+                        )
+                    });
                     let mut shape = match visual_sources.source(
                         &runtime_shell.asset_root,
                         &source_tileset.tileset_id,
@@ -7882,7 +7889,7 @@ fn render_playfield(
                     &render_sources,
                     runtime_shell.shell.runtime(),
                     &rendered.visual_jump_ledges,
-                    Some(&mut visual_sources),
+                    visual_sources.as_mut(),
                 ) {
                     Ok(datum) => datum,
                     Err(error) => {

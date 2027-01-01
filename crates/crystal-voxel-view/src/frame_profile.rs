@@ -156,6 +156,7 @@ const OPERATIONS: &[&str] = &[
     "world.tileset_decode",
     "world.tileset_publish",
     "world.room_catalog",
+    "world.resolve_drawings",
     "world.projection_wait",
     "world.project_preload",
     "world.bind_preload",

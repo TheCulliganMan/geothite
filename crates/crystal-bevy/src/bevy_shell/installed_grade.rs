@@ -28,6 +28,7 @@ pub fn compile_grades(
     let width = std::thread::available_parallelism()
         .map_or(1, usize::from)
         .min(6);
+    let drawings = &authored_visual_sources::DrawingCache::default();
     for group in outdoor.chunks(width) {
         std::thread::scope(|scope| -> Result<()> {
             let jobs: Vec<_> = group
@@ -41,7 +42,7 @@ pub fn compile_grades(
                         let edges = terrain_ledges::collect(&sources, runtime.data())?;
                         let key = terrain_ledges::placement_key(&sources, &edges);
                         let mut projection =
-                            authored_visual_sources::Projection::prepare(runtime, &sources);
+                            authored_visual_sources::Projection::prepare(runtime, &sources, drawings);
                         let field =
                             terrain_ledges::datum(&sources, runtime, &edges, &mut projection)?;
                         let bytes = encode(field.as_deref());

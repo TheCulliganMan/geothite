@@ -1,6 +1,6 @@
 //! Preserve exact native building provenance in an appended authored art bank.
-use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, ensure};
@@ -8,6 +8,9 @@ use crystal_assets::AssetRoot;
 use crystal_render_api::VisualTileSource;
 use crystal_runtime::CrystalRuntime;
 
+#[path = "authored_visual_sources/banks.rs"]
+mod banks;
+pub(super) use banks::DrawingCache;
 #[path = "authored_visual_sources/regional_drawings.rs"]
 mod regional_drawings;
 #[path = "authored_visual_sources/wetland_mosaic.rs"]
@@ -64,18 +67,27 @@ fn prairie_field_cell(tileset: &str, block: u16, column: usize, row: usize, glyp
 
 #[derive(Default)]
 pub(super) struct Projection<'a> {
-    names: HashMap<&'a str, Arc<str>>,
-    sheets: HashMap<&'a str, Vec<Option<regional_drawings::Drawing<'a>>>>,
-    channels: HashMap<&'a str, Vec<[bool; 4]>>,
+    names: HashSet<Arc<str>>,
+    sheets: HashMap<&'a str, banks::Sheet>,
     duluth_homes: Vec<(crystal_render_api::duluth_homes::Home, Arc<str>)>,
     forest: Option<[u8; 16]>,
     kanto_bridge_posts: Option<[bool; 2]>,
+}
+
+fn shared_name(names: &mut HashSet<Arc<str>>, name: &str) -> Arc<str> {
+    if let Some(existing) = names.get(name) {
+        return Arc::clone(existing);
+    }
+    let id = Arc::from(name);
+    names.insert(Arc::clone(&id));
+    id
 }
 
 impl<'a> Projection<'a> {
     pub(super) fn prepare(
         runtime: &CrystalRuntime,
         sources: &[super::ResolvedRenderSource<'a>],
+        cache: &DrawingCache,
     ) -> Self {
         let mut projection = Self::default();
         // Projection caches by sheet. A shared sheet must keep its generic
@@ -94,23 +106,9 @@ impl<'a> Projection<'a> {
         for source in sources {
             let name = source.tileset.tileset_id.as_str();
             if let Entry::Vacant(entry) = projection.sheets.entry(name)
-                && let Some(drawings) = regional_drawings::resolve(runtime, name, marais_only)
+                && let Some(sheet) = cache.resolve(runtime, name, marais_only)
             {
-                if name.starts_with("mn_")
-                    && let Some(sheet) = runtime.data().tilesets.get(name)
-                {
-                    let mut water = vec![[false; 4]; drawings.len()];
-                    for (key, cells) in &sheet.collision {
-                        if let Ok(index) = usize::from_str_radix(key, 16)
-                            && let Some(mask) = water.get_mut(index)
-                        {
-                            *mask =
-                                std::array::from_fn(|i| cells.get(i).is_some_and(|v| v == "WATER"));
-                        }
-                    }
-                    projection.channels.insert(name, water);
-                }
-                entry.insert(drawings);
+                entry.insert(sheet);
             }
         }
         projection
@@ -150,19 +148,15 @@ impl<'a> Projection<'a> {
     ) -> VisualTileSource {
         if prairie_field_cell(tileset, block, column, row, glyph) {
             return VisualTileSource {
-                tileset_id: Arc::clone(self.names.entry(tileset).or_insert_with(|| Arc::from(tileset))),
+                tileset_id: shared_name(&mut self.names, tileset),
                 metatile_id: block,
                 subtile_column: column as u8,
                 subtile_row: row as u8,
                 tile_index: u16::from(glyph),
             };
         }
-        let drawing = self
-            .sheets
-            .get(tileset)
-            .and_then(|blocks| blocks.get(usize::from(block)))
-            .copied()
-            .flatten();
+        let sheet = self.sheets.get(tileset);
+        let drawing = sheet.and_then(|sheet| sheet.drawing(block));
         // Verified Headwaters cove panels have no single native donor.
         // Water still requires the same live channel check as other banks.
         let cove = drawing.is_some_and(|d| {
@@ -177,10 +171,8 @@ impl<'a> Projection<'a> {
             // slots. Only the geometry borrows the standard water surface.
             None if (glyph == 0x14
                 || tileset == "mn_shiner_narrows" && (0x90..=0x93).contains(&glyph))
-                && self
-                    .channels
-                    .get(tileset)
-                    .and_then(|blocks| blocks.get(usize::from(block)))
+                && sheet
+                    .and_then(|sheet| sheet.water.get(usize::from(block)))
                     .is_some_and(|mask| mask[row / 2 * 2 + column / 2]) =>
             {
                 ("johto", 0x35, 0x14)
@@ -207,9 +199,8 @@ impl<'a> Projection<'a> {
             },
             None => (tileset, block, glyph),
         };
-        let name = self.names.entry(name).or_insert_with(|| Arc::from(name));
         VisualTileSource {
-            tileset_id: Arc::clone(name),
+            tileset_id: shared_name(&mut self.names, name),
             metatile_id: block,
             subtile_column: column as u8,
             subtile_row: row as u8,
@@ -935,11 +926,10 @@ mod tests {
             });
             masks[index] = std::array::from_fn(|q| recipe["collision"][q] == "WATER");
         }
-        projection.sheets.insert(name, sheet);
-        projection.channels.insert(name, masks);
+        projection.sheets.insert(name, super::banks::Sheet::new(sheet, masks));
         for block in 0x96..=0x9f {
-            let art = projection.sheets[name][usize::from(block)].expect("projected cove");
-            for (i, glyph) in art.glyphs.into_iter().enumerate() {
+            let glyphs = projection.sheets[name].drawing(block).expect("projected cove").glyphs;
+            for (i, glyph) in glyphs.into_iter().enumerate() {
                 let source = projection.tile(name, block, i % 4, i / 4, glyph);
                 let expected = match glyph {
                     3 => 4,
@@ -962,7 +952,7 @@ mod tests {
                 );
             }
         }
-        projection.channels.clear();
+        projection.sheets.get_mut(name).expect("cove").water = Default::default();
         assert_eq!(
             projection.tile(name, 0x97, 2, 2, 0x14).tileset_id.as_ref(),
             name
@@ -1027,7 +1017,7 @@ mod tests {
         masks[0x91] = [true, true, false, false];
         masks[0x93] = [true; 4];
         let name = "mn_headwaters";
-        projection.channels.insert(name, masks);
+        projection.sheets.insert(name, super::banks::Sheet::new(Vec::new(), masks));
         for (x, glyph, metatile) in [
             (0, 0x3d, 0x58),
             (1, 0x14, 0x35),
@@ -1048,9 +1038,9 @@ mod tests {
             );
         }
         let narrows = "mn_shiner_narrows";
-        projection
-            .channels
-            .insert(narrows, vec![[true, false, false, false]]);
+        projection.sheets.insert(
+            narrows, super::banks::Sheet::new(Vec::new(), vec![[true, false, false, false]]),
+        );
         for glyph in 0x90..=0x93 {
             assert_eq!(projection.tile(narrows, 0, 0, 1, glyph).tile_index, 0x14);
             assert_eq!(
@@ -1107,7 +1097,7 @@ mod tests {
             if let Some(drawings) =
                 super::regional_drawings::resolve(&runtime, sheet, id == "MnGrandMarais")
             {
-                projection.sheets.insert(sheet, drawings);
+                projection.sheets.insert(sheet, super::banks::Sheet::new(drawings, Vec::new()));
             }
             let layout = runtime
                 .runtime_file(&format!("data/tilesets/{sheet}_metatiles.bin"))

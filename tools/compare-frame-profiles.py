@@ -61,7 +61,8 @@ def summarize(path, options):
                 continue
             name = row["name"]
             if name in ("world.source_atlas", "world.prepare_window", "world.tileset_decode",
-                        "world.projection_wait", "world.project_preload", "world.bind_preload"):
+                        "world.projection_wait", "world.project_preload", "world.bind_preload",
+                        "world.resolve_drawings"):
                 name += " / " + detail.get("kind", "unknown")
             elif name in ("world.source_pixels", "world.publish_tiles"):
                 cells = detail.get("cells", 0)

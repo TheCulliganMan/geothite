@@ -838,13 +838,14 @@ fn compose_source_frame(
         })
         .collect();
     let view = projection::View {
+        drawings: Arc::clone(&cache.terrace_cache.drawings),
         window,
         ground,
         frame: runtime.lcd_animation_frame,
         sparse: drawing.is_some() && overlap.is_some_and(|old| Arc::strong_count(old) == 1),
         restless: snapshot.progression.active_engine_flags.contains("ENGINE_FOREST_IS_RESTLESS"),
     };
-    let immediate = |sheets: &[projection::Sheet]| {
+    let immediate = |view: projection::View, sheets: &[projection::Sheet]| {
         projection::build(
             view, &runtime.asset_root, runtime.shell.runtime(), &sources, sheets,
             overlap.map(Arc::as_ref),
@@ -868,10 +869,10 @@ fn compose_source_frame(
         };
         grid
     } else {
-        immediate(&sheets)?
+        immediate(view, &sheets)?
     };
     #[cfg(target_arch = "wasm32")]
-    let grid = immediate(&sheets)?;
+    let grid = immediate(view, &sheets)?;
     let mut overlap = match request {
         Request::Door => None,
         Request::Stream { previous, .. } => previous.take(),

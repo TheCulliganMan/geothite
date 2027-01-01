@@ -20,8 +20,8 @@ use crate::bevy_shell::{
     resolved_visual_render_source_at, source_tile_art, source_window::Slide,
 };
 
-#[derive(Clone, Copy)]
 pub(super) struct View {
+    pub drawings: Arc<authored_visual_sources::DrawingCache>,
     pub window: VisualWorldWindow,
     pub ground: Ground,
     pub frame: u64,
@@ -108,7 +108,7 @@ pub(super) fn build(
     let sparse = view.sparse && slide.is_some();
     let count = slide.as_ref().filter(|_| sparse).map_or(capacity, Slide::refresh_count);
     let mut tiles = Vec::with_capacity(count);
-    let mut visual = authored_visual_sources::Projection::prepare(runtime, sources);
+    let mut visual = authored_visual_sources::Projection::prepare(runtime, sources, &view.drawings);
     let art_by_map: HashMap<_, _> = sources.iter().zip(sheets).map(|(source, sheet)| {
         let art = sheet.art.as_ref();
         let classic = LazyCell::new(move || {
