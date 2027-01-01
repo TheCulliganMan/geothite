@@ -75,6 +75,11 @@ pub(super) fn part(cell: &VisualTileSource) -> Option<Part> {
     if timber::open(cell.tile_index) || timber::outside(cell.tile_index) {
         return None;
     }
+    if let Some((piece, x, z)) = timber::residence::Fitting::section(cell.tile_index) {
+        return (x == 0 && z == 0).then_some(Part::Assembly(
+            super::assemblies::Assembly::Fitted(piece),
+        ));
+    }
     if timber::pane(cell.tile_index).is_some() {
         return Some(Part::Room(Panel));
     }

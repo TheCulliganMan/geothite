@@ -98,7 +98,7 @@ pub(super) fn install(bay: &mut Joinery<'_>, opening: Opening) {
 impl Opening {
     pub(in crate::mesh) fn place(self, out: &mut SurfaceMeshData, at: Vec3, unit: Vec3, turn: Quat) {
         let Opening { pane, scene, wood } = self;
-        let step = turn * Vec3::X * unit * 8.;
+        let step = turn * (Vec3::X * unit.x * 8.);
         let left = at - step * f32::from(pane.width - 1);
         for column in 0..pane.width {
             let origin = left + step * (2. * f32::from(column));

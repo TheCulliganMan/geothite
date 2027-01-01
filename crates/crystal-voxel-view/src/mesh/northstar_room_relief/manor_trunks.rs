@@ -6,7 +6,7 @@ pub(super) enum Kind { Pair, Web }
 pub(super) fn source(p:&Plan,x:usize,z:usize)->Option<Kind>{
     if p.map!="MnDuluthManorAttic"||p.width!=26||p.height!=20||!(z..z+2).all(|zz|(x..x+2).all(|xx|p.cell(xx,zz)==Some((0x0a,b'o')))){return None;}
     match (x,z) {
-        (22,2)|(4,6)|(22,10)|(4,12)=>Some(Kind::Pair),
+        (22,2)|(4,6)|(18,6)|(22,10)|(4,12)=>Some(Kind::Pair),
         (22,4)|(2,10)|(22,16)=>Some(Kind::Web),
         _=>None,
     }
@@ -53,4 +53,4 @@ pub(super) fn fixture(k:&mut Kit<'_>,kind:Kind){
     }
     match kind {Kind::Pair=>{trunk(k,1.2,4.7,LEATHER);trunk(k,8.2,2.2,GOLD);},Kind::Web=>{trunk(k,8.2,4.0,LEATHER);web(k);}}
 }
-#[cfg(test)]mod tests{use super::*;#[test]fn exact_attic_cargo_trunks_are_distinct_from_toys_and_drawers(){let p=plans().iter().find(|p|p.map=="MnDuluthManorAttic").unwrap();let all:Vec<_>=(0..20).step_by(2).flat_map(|z|(0..26).step_by(2).filter_map(move |x|source(p,x,z).map(|kind|(x,z,kind)))).collect();assert_eq!(all.len(),7);assert_eq!(all.iter().filter(|v|v.2==Kind::Web).count(),3);assert_eq!(source(p,12,8),None);assert_eq!(source(p,18,6),None);assert_eq!(source(p,20,12),None);}}
+#[cfg(test)]mod tests{use super::*;#[test]fn exact_attic_cargo_trunks_are_distinct_from_toys_and_drawers(){let p=plans().iter().find(|p|p.map=="MnDuluthManorAttic").unwrap();let all:Vec<_>=(0..20).step_by(2).flat_map(|z|(0..26).step_by(2).filter_map(move |x|source(p,x,z).map(|kind|(x,z,kind)))).collect();assert_eq!(all.len(),8);assert_eq!(all.iter().filter(|v|v.2==Kind::Web).count(),3);assert_eq!(source(p,12,8),None);assert_eq!(source(p,18,6),Some(Kind::Pair));assert_eq!(source(p,20,12),None);}}

@@ -69,6 +69,7 @@ fn build(
         &mut mesh,
         map,
         [0, 0],
+        None,
         &tiles.iter().collect::<Vec<_>>(),
         &grid,
         &mut claimed,

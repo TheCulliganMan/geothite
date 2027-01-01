@@ -6,7 +6,9 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use bevy::math::{IVec2, Quat, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame, timber};
 
+use super::windows;
 use crate::mesh::housewares::{self, Suite};
+use crate::mesh::northstar_walls::wall_range;
 use crate::mesh::{GridGeometry, TerrainMeshData};
 
 struct Finish {
@@ -31,6 +33,22 @@ fn finish(map: &str, bank: &str) -> Finish {
     } else {
         Finish { panel: "Craft", low: "CraftReturn", post: "CraftPost", corner: "CraftCorner", sill: "CraftSill" }
     }
+}
+
+fn side_window(map: &str, west: bool) -> Option<windows::Opening> {
+    let pair = if map.starts_with("MnDuluth") {
+        ["liftView2x0", "liftView2x2"]
+    } else if map.starts_with("MnMinneapolis") || map.starts_with("MnStPaul") {
+        ["cityView2x0", "cityView2x1"]
+    } else if ["Lake", "Shore", "Marais", "Harbor", "Winona", "River"]
+        .iter()
+        .any(|place| map.contains(place))
+    {
+        ["lakeView2x0", "lakeView2x1"]
+    } else {
+        ["woodView2x0", "woodView2x1"]
+    };
+    windows::assemble(timber::Pane { view: pair[usize::from(west)], width: 2, column: 0 })
 }
 
 pub(in crate::mesh) fn append(
@@ -100,15 +118,10 @@ pub(in crate::mesh) fn append(
         }
         void
     };
-    let out = &mut mesh.solid;
-    let start = out.positions.len();
-    let mut place = |suite: Suite, name: &str, at: Vec3, yaw: f32| {
-        let first = out.positions.len();
-        if suite.attach(out, name, at, scale, Quat::from_rotation_y(yaw))
-            && name != trim.sill
-        {
-            out.cutaway_ranges.push(first..out.positions.len());
-        }
+    let start = mesh.solid.positions.len();
+    let side_views = [side_window(&frame.map_id, true), side_window(&frame.map_id, false)];
+    let place = |mesh: &mut TerrainMeshData, suite: Suite, name: &str, at: Vec3, yaw: f32| {
+        suite.attach(&mut mesh.solid, name, at, scale, Quat::from_rotation_y(yaw));
     };
     for z in (frame.grid_origin.y.rem_euclid(2) as usize..grid.height - 1).step_by(2) {
         for x in (frame.grid_origin.x.rem_euclid(2) as usize..grid.width - 1).step_by(2) {
@@ -119,59 +132,114 @@ pub(in crate::mesh) fn append(
             let (left, mid_x, top, mid_z) = grid.bounds(x, z);
             let north = exterior(p - IVec2::Y) == Some(true);
             if north {
-                place(Suite::Panelling, trim.panel, Vec3::new(mid_x, 0., top), 0.);
+                let first = mesh.solid.positions.len();
+                place(mesh, Suite::Panelling, trim.panel, Vec3::new(mid_x, 0., top), 0.);
                 if p.x % 2 == 1 && exterior(p - IVec2::X) == Some(false)
                     && exterior(p - IVec2::ONE) == Some(true)
                 {
-                    place(Suite::Panelling, trim.post, Vec3::new(left, 0., top), 0.);
+                    place(mesh, Suite::Panelling, trim.post, Vec3::new(left, 0., top), 0.);
                 }
+                wall_range(mesh, first, [0., 1., top]);
             }
-            for (direction, angle) in [(-1, FRAC_PI_2), (1, -FRAC_PI_2)] {
-                let side = p + IVec2::X * direction;
+            for (direction, angle, view) in [(-1, FRAC_PI_2, side_views[0]), (1, -FRAC_PI_2, side_views[1])] {
+                let offset = IVec2::X * direction;
+                let side = p + offset;
                 if exterior(side) != Some(true) {
                     continue;
                 }
                 let dx = direction as f32;
                 let edge = mid_x + dx * grid.tile_width;
-                // A full-height wall across the apron of an alcove masks
-                // its innermost shelf from the high camera.
-                let apron = exterior(side - IVec2::Y) == Some(false);
-                let panel = if apron { trim.low } else { trim.panel };
                 let center = Vec3::new(edge, 0., mid_z);
-                place(Suite::Panelling, panel, center, angle);
-                // Keep the keepsakes on the panel they belong to so that
-                // the wall and its frame cut away together as the camera orbits.
-                if !apron && frame.map_id.as_ref() == "MnRyansHouse" {
-                    match (p.x, p.y, direction) {
-                        (0, 3, -1) => place(Suite::ShopMarks, "Postcards", center, angle),
-                        (9, 4, 1) => place(Suite::ShopMarks, "Compass", center, angle),
-                        _ => {}
+                let first = mesh.solid.positions.len();
+                let apron = exterior(side - IVec2::Y) == Some(false);
+                // A house can have up to two squares of unpainted border.
+                // Follow the actual facade, keeping internal recesses solid.
+                let outer = p.x == 0 || p.x + 1 == size.x as i32
+                    || (bank.starts_with("mn_home_")
+                        && (if direction < 0 { p.x <= 2 } else { p.x + 3 >= size.x as i32 })
+                        && exterior(side + offset) == Some(true));
+                // Both halves must be consecutive full-height exterior
+                // panels. Reserve solid backing for the range and keepsakes.
+                let half = (p.y - 3).rem_euclid(6);
+                let a = p - IVec2::Y * half;
+                let opening = view.filter(|_| {
+                    outer && half <= 1 && !laboratory && frame.map_id.as_ref() != "MnRyansHouse"
+                        && !(frame.map_id.as_ref() == "MnNorthShoreSmokehouse" && direction < 0)
+                        && exterior(a + offset - IVec2::Y) == Some(true)
+                        && [a, a + IVec2::Y].into_iter().all(|q| {
+                            if exterior(q) != Some(false) || exterior(q + offset) != Some(true)
+                                || frame.boundary_warps.contains(&q)
+                            {
+                                return false;
+                            }
+                            let at = q * 2 - frame.grid_origin;
+                            let tile = cells[at.y as usize * grid.width + at.x as usize].source.tile_index;
+                            !matches!(timber::section(tile),
+                                Some((timber::Fixture::Kitchen | timber::Fixture::Hearth, _, _)))
+                                && !timber::drawing(tile).is_some_and(|d| {
+                                    d.name == "books" || d.mount == timber::Mount::Stock
+                                })
+                        })
+                });
+                if let Some(window) = opening {
+                    if half == 1 {
+                        continue;
                     }
+                    let turn = Quat::from_rotation_y(angle);
+                    let at = center + Vec3::Z * grid.tile_height - turn * Vec3::Z * (1.85 * scale.z);
+                    window.place(&mut mesh.solid, at, scale * Vec3::new(1., 1., 0.27), turn);
+                } else {
+                    let panel = if apron { trim.low } else { trim.panel };
+                    place(mesh, Suite::Panelling, panel, center, angle);
                 }
-                if !apron && bank.starts_with("mn_shop_") && p.y % 4 == 2
-                    && (p.x == 0 || p.x + 1 == size.x as i32)
-                {
-                    let city = frame.map_id.starts_with("MnStPaul")
-                        || frame.map_id.starts_with("MnMinneapolis");
-                    let name = match (direction, p.y / 4 % 2, city) {
-                        (-1, 0, false) => "Samples",
-                        (1, 0, false) => "Compass",
-                        (-1, 0, true) | (1, _, _) => "Pennant",
-                        _ => "Postcards",
+                if !apron && opening.is_none() && outer {
+                    let mark = if frame.map_id.as_ref() == "MnRyansHouse" {
+                        match (p.x, p.y, direction) {
+                            (0, 3, -1) => Some("Postcards"),
+                            (9, 4, 1) => Some("Compass"),
+                            _ => None,
+                        }
+                    } else if bank.starts_with("mn_shop_") && p.y % 4 == 2 {
+                        let city = frame.map_id.starts_with("MnStPaul")
+                            || frame.map_id.starts_with("MnMinneapolis");
+                        Some(match (direction, p.y / 4 % 2, city) {
+                            (-1, 0, false) => "Samples",
+                            (1, 0, false) => "Compass",
+                            (-1, 0, true) | (1, _, _) => "Pennant",
+                            _ => "Postcards",
+                        })
+                    } else if p.y == 6 && !laboratory {
+                        Some(if direction < 0 { "Postcards" } else { "Compass" })
+                    } else {
+                        None
                     };
-                    place(Suite::ShopMarks, name, center, angle);
+                    if let Some(name) = mark {
+                        place(mesh, Suite::ShopMarks, name, center, angle);
+                    }
                 }
                 if north && exterior(side - IVec2::Y) == Some(true) {
                     let at = Vec3::new(edge + dx * scale.x * 1.96, 0., top - scale.z * 1.96);
-                    place(Suite::Panelling, trim.corner, at, 0.);
+                    place(mesh, Suite::Panelling, trim.corner, at, 0.);
                 } else if p.y % 2 == 1 && exterior(side - IVec2::Y) == Some(true) {
-                    place(Suite::Panelling, trim.post, Vec3::new(edge, 0., top), angle);
+                    place(mesh, Suite::Panelling, trim.post, Vec3::new(edge, 0., top), angle);
                 }
+                wall_range(mesh, first, [-dx, 0., -dx * edge]);
             }
             if exterior(p + IVec2::Y) == Some(true) {
-                place(Suite::Panelling, trim.sill, Vec3::new(mid_x, 0., mid_z + grid.tile_height), PI);
+                let at = Vec3::new(mid_x, 0., mid_z + grid.tile_height);
+                place(mesh, Suite::Panelling, trim.sill, at, PI);
+                if p.y + 1 == size.y as i32
+                    && !frame.boundary_warps.contains(&(p - IVec2::Y))
+                {
+                    let first = mesh.solid.positions.len();
+                    place(mesh, Suite::Panelling, trim.panel, at, PI);
+                    if p.x % 2 == 1 {
+                        place(mesh, Suite::Panelling, trim.post, Vec3::new(left, 0., at.z), PI);
+                    }
+                    wall_range(mesh, first, [0., -1., -at.z]);
+                }
             }
         }
     }
-    out.positions.len() != start
+    mesh.solid.positions.len() != start
 }

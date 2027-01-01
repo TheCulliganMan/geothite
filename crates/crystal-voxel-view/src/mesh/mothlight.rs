@@ -17,6 +17,7 @@ mod panelling;
 mod parquet;
 mod rooms;
 mod shop;
+mod supper;
 #[cfg(test)]
 mod tests;
 pub(super) mod windows;
@@ -122,6 +123,7 @@ pub(super) fn append(
     mesh: &mut TerrainMeshData,
     map: &str,
     origin: [i32; 2],
+    room_size: Option<bevy::math::UVec2>,
     cells: &[&VisualTile],
     grid: &GridGeometry,
     claimed: &mut [bool],
@@ -228,7 +230,8 @@ pub(super) fn append(
             Part::Walkway(floor) => bench.walkway(floor),
             Part::Rug(binding) => bench.rug(binding),
             Part::Cedar => bench.floor(2, 2),
-            Part::Dining => bench.dining(
+            Part::Dining(setting) => bench.dining(
+                setting,
                 cell.metatile_id == 0x42,
                 cells[index + 4].source.metatile_id == 0x6a,
             ),
@@ -236,13 +239,15 @@ pub(super) fn append(
             Part::Hall(detail) => detail.install(&mut bench),
             Part::Shelf => bench.shelf(cell.metatile_id == 0x51),
             Part::Cabin(_, set) => set.install(&mut bench, d),
+            Part::WestKitchen(set) => set.west_kitchen(&mut bench),
             Part::Panorama(opening) => cabin::panorama(&mut bench, opening),
             Part::Kiln(second) => bench.kiln(second),
             Part::Assembly(object) => object.place(&mut bench),
             Part::Machine(machine) => machine.place(&mut bench),
             Part::Room(piece) => {
-                let placement = furnishings::placement(cells, grid, index, piece);
                 let row = (origin[1] + z as i32).div_euclid(2);
+                let column = (origin[0] + x as i32).div_euclid(2);
+                let placement = furnishings::placement(cells, grid, index, piece, [column, row], room_size);
                 if !bench.sculpt(map, cell, piece, placement, row) {
                     bench.furnish(piece);
                     bench.finish(map, cell, piece);
@@ -257,11 +262,12 @@ enum Part {
     Walkway(Flooring),
     Rug(Binding),
     Cedar,
-    Dining,
+    Dining(timber::mothlight::Setting),
     Bed,
     Hall(lodge::Feature),
     Shelf,
     Cabin(Fixture, cabin::Arrangement),
+    WestKitchen(cabin::Arrangement),
     Panorama(windows::Opening),
     Kiln(bool),
     Assembly(assemblies::Assembly),
@@ -272,9 +278,10 @@ enum Part {
 impl Part {
     fn size(self) -> (usize, usize) {
         match self {
-            Self::Dining => (8, 8),
+            Self::Dining(_) => (8, 8),
             Self::Panorama(_) => (8, 2),
             Self::Assembly(object) => object.size(),
+            Self::WestKitchen(_) => (2, 4),
             Self::Bed => (4, 8),
             Self::Hall(detail) => detail.size(),
             Self::Kiln(_)
@@ -289,6 +296,7 @@ impl Part {
             Self::Walkway(floor) => id == first && timber::flooring(cell.tile_index) == Some(floor),
             Self::Rug(binding) => id == first && timber::binding(cell.tile_index) == Some(binding),
             Self::Cabin(fixture, _) => cabin::matches(fixture, cell, x, z),
+            Self::WestKitchen(_) => cabin::matches(Fixture::Kitchen, cell, x, z),
             Self::Panorama(_) => {
                 let panel = if x < 4 { Fixture::ReadingWindow } else { Fixture::Window };
                 cabin::matches(panel, cell, x % 4, z)
@@ -297,7 +305,7 @@ impl Part {
             Self::Assembly(object) => object.matches(cell, first, x, z),
             Self::Machine(machine) => id == first && machine.matches(cell),
             Self::Hall(detail) => detail.matches(first, id, x, z),
-            Self::Dining => match (x / 4, z / 4) {
+            Self::Dining(_) => match (x / 4, z / 4) {
                 (0, 0) => id == first,
                 (1, 0) => matches!(id, 0x64 | 0x6a),
                 (0, 1) => id == 0x65,

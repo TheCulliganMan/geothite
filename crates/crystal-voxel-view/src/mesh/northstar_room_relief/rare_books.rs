@@ -104,90 +104,6 @@ fn drawer(k: &mut Kit<'_>, a: f32, b: f32, y: f32) {
     let x = (a + b) * 0.5;
     k.block([x - 0.8, x + 0.8, y + 0.68, y + 0.95, 15.01, 15.24], DARK);
 }
-fn rear(k: &mut Kit<'_>) {
-    case_shell(k, 12.6);
-    for (a, b) in [(1.0, 7.65), (8.35, 14.9)] {
-        drawer(k, a, b, 1.0);
-        for y in [3.5, 6.6, 9.7] {
-            books(k, a, b, y, 7);
-        }
-    }
-}
-fn shelf(k: &mut Kit<'_>) {
-    case_shell(k, 10.3);
-    for (a, b) in [(1.0, 7.65), (8.35, 14.9)] {
-        drawer(k, a, b, 1.0);
-        books(k, a, b, 3.65, 5);
-        books(k, a, b, 6.8, 5);
-    }
-}
-fn side(k: &mut Kit<'_>) {
-    case_shell(k, 8.0);
-    books(k, 1.1, 7.65, 4.75, 3);
-    books(k, 8.35, 14.9, 4.75, 3);
-    drawer(k, 1.0, 7.65, 1.2);
-    drawer(k, 8.35, 14.9, 1.2);
-}
-fn study_bank(k: &mut Kit<'_>) {
-    case_shell(k, 11.2);
-    for (a, b) in [(1.0, 7.65), (8.35, 14.9)] {
-        drawer(k, a, b, 1.0);
-        books(k, a, b, 3.55, 7);
-        books(k, a, b, 6.65, 7);
-    }
-    // Actual rear reading lantern pair and upper wood rail.
-    for x in [4.1, 11.9] {
-        k.ring(
-            [x, 3.0],
-            &[
-                (1.25, 11.65, DARK),
-                (1.25, 11.9, GOLD),
-                (0.9, 12.2, GOLD),
-                (0.85, 13.6, PAPER),
-                (1.05, 13.8, GOLD),
-                (0., 13.8, GOLD),
-            ],
-        );
-    }
-}
-fn table(k: &mut Kit<'_>) {
-    for x in [1., 15.] {
-        for z in [1., 15.] {
-            k.block([x - 0.33, x + 0.33, 0., 4.6, z - 0.33, z + 0.33], WOOD);
-        }
-    }
-    k.block([0.45, 15.55, 4.6, 5.1, 0.45, 15.55], WOOD);
-    k.block([0.7, 15.3, 5.1, 5.5, 0.7, 15.3], GOLD);
-}
-fn folio(k: &mut Kit<'_>, x: f32, z: f32, w: f32, h: f32) {
-    k.block([x, x + w, 5.5, 5.77, z, z + h], BLUE);
-    k.block(
-        [x + 0.15, x + w - 0.15, 5.77, 5.93, z + 0.20, z + h - 0.20],
-        PAPER,
-    );
-    for j in 0..4 {
-        let b = z + h * (j as f32 + 1.) / 5.;
-        k.block([x + 0.32, x + w - 0.32, 5.93, 5.97, b, b + 0.12], WOOD);
-    }
-}
-fn reading_desk(k: &mut Kit<'_>) {
-    table(k);
-    for (x, z) in [(1.9, 9.1), (8.35, 9.1), (8.35, 1.6)] {
-        folio(k, x, z, 5.5, 4.7);
-    }
-    k.ring(
-        [4.0, 3.8],
-        &[
-            (1.4, 5.5, DARK),
-            (1.4, 5.75, GOLD),
-            (0.35, 5.8, GOLD),
-            (0.35, 8.65, GOLD),
-            (1.8, 8.65, GOLD),
-            (0.95, 10.25, PAPER),
-            (0., 10.25, PAPER),
-        ],
-    );
-}
 fn catalog(k: &mut Kit<'_>) {
     case_shell(k, 8.4);
     // The original wider cabinet has lower stacked ledgers and
@@ -201,12 +117,6 @@ fn catalog(k: &mut Kit<'_>) {
             [1.1, 7.5, y, y + 0.6, 9.7, 14.6],
             if i % 2 == 0 { BLUE } else { PAPER },
         );
-    }
-}
-fn folio_bench(k: &mut Kit<'_>) {
-    table(k);
-    for x in [1.2, 4.65, 8.1, 11.55] {
-        folio(k, x, 2.0, 3.05, 8.7);
     }
 }
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
@@ -223,15 +133,30 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let mut k = link::model(mesh, g, &group, finish(&p.style));
         let start = k.mesh.solid.positions.len();
         match i {
-            0 => rear(&mut k),
-            1 | 7 => shelf(&mut k),
-            2 | 5 => side(&mut k),
-            3 => study_bank(&mut k),
-            4 => reading_desk(&mut k),
+            0 => stacks::case(&mut k, stacks::Aisle::South, 16.8),
+            1 => stacks::case(&mut k, stacks::Aisle::EastWest, 14.5),
+            2 => stacks::case(&mut k, stacks::Aisle::West, 14.75),
+            3 => stacks::case(&mut k, stacks::Aisle::South, 14.25),
+            4 => stacks::manuscripts(&mut k, 3),
+            5 => stacks::case(&mut k, stacks::Aisle::East, 14.75),
             6 => catalog(&mut k),
-            _ => folio_bench(&mut k),
+            7 => stacks::case(&mut k, stacks::Aisle::NorthSouth, 14.3),
+            _ => stacks::manuscripts(&mut k, 4),
         }
         k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+        match i {
+            3 => {
+                for x in [4., 12.] {
+                    stacks::object(&mut k, "lamp", [x, 14.41, 6.], 1.);
+                }
+            }
+            4 => stacks::object(&mut k, "lamp", [11., 8.47, 4.6], 0.92),
+            6 => {
+                stacks::object(&mut k, "ledger", [4., 8.85, 7.], 1.2);
+                stacks::object(&mut k, "stack", [12., 8.85, 8.], 1.12);
+            }
+            _ => {}
+        }
         let end = k.mesh.solid.positions.len();
         k.mesh.solid.cutaway_ranges.push(start..end);
     }

@@ -5,10 +5,10 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use bevy::math::{Quat, Vec3};
 use crystal_render_api::VisualTileSource;
 use crystal_render_api::timber::Pane;
+use crystal_render_api::timber::mothlight::Setting;
 
 use super::{Joinery, Part, windows};
-use crate::mesh::housewares::{self, Suite};
-
+use crate::mesh::housewares::{self, Prop, Suite};
 
 fn panel(name: &'static str, yaw: f32) -> Option<Part> {
     Suite::Eaves.has(name).then_some(Part::Hall(Feature::Panel(name, yaw)))
@@ -43,24 +43,29 @@ pub(super) fn hall(cell: &VisualTileSource, x: i32, z: i32) -> Option<Part> {
         0x41 | 0x45 if z == 0 => return panel("Mullion", 0.),
         0x45 => return panel("Star", turn),
         0x44 | 0x52 => {
-            let view = match z.div_euclid(4) {
+            // Across the hall, the islands run in the opposite direction.
+            let bay = z.div_euclid(4);
+            let view = match if x == 0 { bay } else { 15 - bay } {
                 4 => "isleView2x0",
                 5 => "isleView2x5",
                 7 => "isleView2x3",
                 8 => "isleView2x1",
                 10 => "isleView2x4",
                 11 => "isleView2x6",
-                _ => "isleView2x3",
+                _ => "isleView2x2",
             };
             return casement(view, turn);
         }
         0x50 if Suite::Eaves.has("Stair") => Part::Hall(Feature::Steps("Stair")),
         0x4f if Suite::Marquetry.has("Exit") => Part::Hall(Feature::Rug("Exit", 0.)),
         0x42 | 0x63 if ["Linen", "Bentwood", "Lamp", "Raspberry", "Napkins"]
-            .iter().all(|&m| Suite::Supper.has(m)) => Part::Dining,
+            .iter().all(|&m| Suite::Supper.has(m)) => {
+                let setting = Setting::at(x.div_euclid(2), z.div_euclid(2)).unwrap_or(Setting::Lamp);
+                Part::Dining(setting)
+            }
         0x46 if Suite::Vault.has("Vault") && Suite::Hearth.has("Coals") => Part::Hall(Feature::Vault),
         0x53 if Suite::Marquetry.has("Gallery") && Suite::Marquetry.has("Inlay") => {
-            Part::Hall(Feature::Gallery)
+            Part::Hall(Feature::Gallery { lakeside: x > 0 })
         }
         0x62 if Suite::Marquetry.has("Runner") => Part::Hall(Feature::Rug("Runner", 0.)),
         0x67 if Suite::Marquetry.has("Crest") => Part::Hall(Feature::Rug("Crest", 0.)),
@@ -82,6 +87,9 @@ pub(super) fn loft(cell: &VisualTileSource, x: i32, z: i32) -> Option<Part> {
         0x43 | 0x46 | 0x48 if Suite::LoftBeds.has("Cedar") => Part::Bed,
         0x45 if Suite::Eaves.has("Landing") => Part::Hall(Feature::Steps("Landing")),
         0x4b if Suite::Eaves.has("Pair") => Part::Hall(Feature::Pair),
+        0x42 if z == 20 && Suite::Eaves.has("Sill") && Suite::Eaves.has("Cap") => {
+            Part::Hall(Feature::Corner)
+        }
         0x42 | 0x4a if z == 20 => return panel("Sill", PI),
         0x42 => return panel("Star", 0.),
         0x4a => return panel("Mullion", if z == 0 { 0. } else { turn }),
@@ -98,39 +106,6 @@ pub(super) fn loft(cell: &VisualTileSource, x: i32, z: i32) -> Option<Part> {
 }
 
 impl Joinery<'_> {
-    pub(super) fn dining(&mut self, clue: bool, napkins: bool) {
-        self.floor(8, 8);
-        let at = Vec3::from_array(self.point([4., 0., 4.]));
-        let unit = housewares::unit(&self.grid);
-        let out = &mut self.mesh.solid;
-        let set = Suite::Supper;
-        let first = out.positions.len();
-        set.attach(out, "Linen", at, unit, Quat::IDENTITY);
-        let cloth = at + unit * Vec3::Y * 14.781;
-        set.attach(out, "Lamp", cloth, unit, Quat::IDENTITY);
-        if clue {
-            // The northwest plate sits on the read event at (3, 13).
-            let plate = cloth + unit * Vec3::new(-7.26, 0., -7.26);
-            set.attach(out, "Raspberry", plate, unit, Quat::IDENTITY);
-        } else if napkins {
-            set.attach(out, "Napkins", cloth, unit, Quat::IDENTITY);
-        }
-        out.cutaway_ranges.push(first..out.positions.len());
-        // Chairs occupy the four offset wall squares. Leave all corners open.
-        for (x, z, yaw) in [
-            (-8., -24., 0.),
-            (24., -8., -FRAC_PI_2),
-            (8., 24., PI),
-            (-24., 8., FRAC_PI_2),
-        ] {
-            let start = out.positions.len();
-            let chair = at + unit * Vec3::new(x, 0., z);
-            set.attach(out, "Bentwood", chair, unit, Quat::from_rotation_y(yaw));
-            out.cutaway_ranges.push(start..out.positions.len());
-        }
-    }
-
-
     pub(super) fn shelf(&mut self, recipes: bool) {
         self.floor(4, 2);
         let unit = housewares::unit(&self.grid);
@@ -149,6 +124,7 @@ impl Joinery<'_> {
             );
         } else {
             Suite::Cookbooks.attach(out, "Sifter", top(-6.089, 0.), unit, Quat::IDENTITY);
+            Suite::Stoneware.attach(out, "crock", top(7.5, 0.), unit, Quat::IDENTITY);
         }
         out.cutaway_ranges.push(start..out.positions.len());
     }
@@ -193,7 +169,7 @@ impl Joinery<'_> {
 
 #[derive(Clone, Copy)]
 pub(super) enum Feature {
-    Gallery,
+    Gallery { lakeside: bool },
     Vault,
     Rug(&'static str, f32),
     Steps(&'static str),
@@ -206,7 +182,7 @@ pub(super) enum Feature {
 impl Feature {
     pub(super) fn size(self) -> (usize, usize) {
         match self {
-            Self::Gallery => (20, 12),
+            Self::Gallery { .. } => (20, 12),
             Self::Vault => (12, 12),
             Self::Pair => (16, 8),
             Self::Rug(..) | Self::Steps(_) | Self::Window(..) | Self::Panel(..) | Self::Corner => (4, 4),
@@ -260,12 +236,21 @@ impl Feature {
                     opening.place(out, at, unit, turn);
                 }
             }
-            Self::Gallery | Self::Vault => {
+            Self::Gallery { .. } | Self::Vault => {
                 // The visitor reads the mural from the south edge of row seven.
                 let at = center + unit * Vec3::Z * 48.;
-                if matches!(self, Self::Gallery) {
-                    for node in ["Gallery", "Inlay"] {
-                        Suite::Marquetry.attach(out, node, at, unit, Quat::IDENTITY);
+                if let Self::Gallery { lakeside } = self {
+                    Suite::Marquetry.attach(out, "Gallery", at, unit, Quat::IDENTITY);
+                    Suite::Marquetry.attach(out, "Inlay", at, unit, Quat::IDENTITY);
+                    if lakeside {
+                        // Pair a cool lake-side mural with the warm sunset panel.
+                        // Exchange the crimson enamel for blue, leaving the
+                        // golden stars, carved timber and ivory edges intact.
+                        for [r, g, b, _] in &mut out.colors[start..] {
+                            if *r > *g * 2. && *b > *g * 0.9 {
+                                [*r, *g, *b] = [*g, *b + *r * 0.25, *r * 0.86];
+                            }
+                        }
                     }
                 } else {
                     Suite::Vault.attach(out, "Vault", at, unit, Quat::IDENTITY);

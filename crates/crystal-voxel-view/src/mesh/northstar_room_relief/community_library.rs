@@ -1,18 +1,11 @@
+use super::stacks::Aisle;
 use super::*;
-const OAK: Paint = [0.48, 0.27, 0.12];
+const OAK: Paint = [0.316, 0.122, 0.046];
 const DARK: Paint = [0.14, 0.08, 0.06];
 const GOLD: Paint = [0.78, 0.52, 0.26];
 const PAPER: Paint = [0.91, 0.82, 0.58];
 const BLUE: Paint = [0.16, 0.40, 0.57];
 const GREEN: Paint = [0.26, 0.55, 0.30];
-const BOOKS: [Paint; 6] = [
-    [0.64, 0.24, 0.17],
-    [0.21, 0.50, 0.65],
-    [0.38, 0.58, 0.24],
-    [0.80, 0.57, 0.22],
-    [0.56, 0.26, 0.16],
-    [0.18, 0.34, 0.47],
-];
 const RECTS: [[usize; 4]; 7] = [
     [14, 4, 4, 2],
     [14, 8, 4, 2],
@@ -22,6 +15,40 @@ const RECTS: [[usize; 4]; 7] = [
     [16, 12, 4, 2],
     [14, 20, 6, 4],
 ];
+// Keep the footprint, readable faces and crown height together. The
+// reader tables at x=4 occupy the south face of the middle low case.
+const ISLANDS: [([usize; 4], Aisle, f32); 12] = [
+    ([24, 2, 2, 2], Aisle::South, 19.8),
+    ([26, 2, 4, 2], Aisle::South, 19.8),
+    ([20, 4, 4, 2], Aisle::NorthSouth, 19.8),
+    ([30, 6, 4, 2], Aisle::NorthSouth, 19.8),
+    ([20, 8, 4, 2], Aisle::NorthSouth, 19.8),
+    ([24, 8, 2, 2], Aisle::East, 19.8),
+    ([2, 10, 2, 2], Aisle::NorthSouth, 15.5),
+    ([4, 10, 4, 2], Aisle::North, 15.5),
+    ([8, 10, 4, 2], Aisle::NorthSouth, 15.5),
+    ([24, 10, 2, 2], Aisle::West, 19.8),
+    ([26, 10, 2, 2], Aisle::NorthSouth, 19.8),
+    ([8, 22, 2, 2], Aisle::North, 19.8),
+];
+const READING_COPIES: [(usize, &str); 2] = [(18, "ledger"), (24, "stack")];
+
+pub(super) fn additional_role(x: usize, z: usize) -> u8 {
+    if x < 2 && z >= 10 {
+        b'W'
+    } else if ISLANDS
+        .iter()
+        .any(|&([a, b, w, h], _, _)| (a..a + w).contains(&x) && (b..b + h).contains(&z))
+    {
+        b'S'
+    } else if (16..18).contains(&z) && READING_COPIES.iter().any(|&(a, _)| (a..a + 2).contains(&x))
+    {
+        b'C'
+    } else {
+        b'.'
+    }
+}
+
 fn source(p: &Plan) -> bool {
     p.map == "MnMinneapolisCommunityLibrary"
         && p.bank == "mn_home_traditional_house_minneapoliscommunitylibrary"
@@ -37,6 +64,10 @@ fn owns(p: &Plan, x: usize, z: usize) -> bool {
             .any(|&[a, b, w, h]| (a..a + w).contains(&x) && (b..b + h).contains(&z))
 }
 pub(super) fn fixture(k: &mut Kit<'_>, p: &Plan) -> bool {
+    if p.map == "MnMinneapolisCommunityLibrary" && matches!(k.plot.role, b'S' | b'C') {
+        k.block([0., 16., 0., 0.07, 0., 16.], OAK);
+        return true;
+    }
     if !owns(p, k.plot.x, k.plot.z) {
         return false;
     }
@@ -108,30 +139,6 @@ pub(super) fn wall(k: &mut Kit<'_>, p: &Plan) -> bool {
     }
     true
 }
-fn shelf(k: &mut Kit<'_>) {
-    k.block([0.45, 15.55, 0., 0.85, 0.55, 15.45], DARK);
-    k.block([0.75, 15.25, 0.85, 18.4, 1., 14.7], OAK);
-    k.block([0.4, 15.6, 18.4, 19.2, 0.5, 15.45], GOLD);
-    for (a, b) in [(0.95, 7.7), (8.3, 15.05)] {
-        for y in [1.45, 9.95] {
-            k.block([a, b, y, y + 7.7, 14.7, 14.96], DARK);
-            k.block([a - 0.18, b + 0.18, y, y + 0.52, 14.7, 15.35], GOLD);
-            k.block([a - 0.18, b + 0.18, y + 7.1, y + 7.7, 14.7, 15.35], GOLD);
-            for i in 0..6 {
-                let x = a + 0.22 + i as f32 * 1.03;
-                let h = 5.10 + ((i + 2) % 4) as f32 * 0.35;
-                k.block(
-                    [x, x + 0.88, y + 0.52, y + 0.52 + h, 14.96, 15.29],
-                    BOOKS[i],
-                );
-                k.block([x + 0.08, x + 0.8, y + 0.77, y + 1.02, 15.29, 15.39], PAPER);
-            }
-        }
-    }
-    for x in [0.75, 7.69, 14.82] {
-        k.block([x, x + 0.43, 1.3, 18.25, 14.75, 15.5], GOLD);
-    }
-}
 fn table(k: &mut Kit<'_>, h: f32) {
     for x in [0.9, 13.8] {
         for z in [1.3, 13.] {
@@ -139,7 +146,11 @@ fn table(k: &mut Kit<'_>, h: f32) {
         }
     }
     k.block([0.55, 15.45, h - 0.85, h - 0.3, 0.8, 15.2], OAK);
-    k.block([0.3, 15.7, h - 0.3, h, 0.6, 15.4], GOLD);
+    k.block([0.3, 15.7, h - 0.3, h - 0.10, 0.6, 15.4], GOLD);
+    k.block(
+        [0.45, 15.55, h - 0.10, h, 0.82, 15.18],
+        [0.052, 0.181, 0.162],
+    );
 }
 fn book(k: &mut Kit<'_>, x: f32, z: f32, h: f32, scale: f32) {
     k.block(
@@ -187,21 +198,9 @@ fn book(k: &mut Kit<'_>, x: f32, z: f32, h: f32, scale: f32) {
     }
 }
 fn readers(k: &mut Kit<'_>) {
-    table(k, 6.2);
+    table(k, 8.4);
     for x in [4.1, 11.9] {
-        book(k, x, 10., 6.2, 1.0);
-        k.ring(
-            [x, 3.1],
-            &[
-                (0.78, 6.2, DARK),
-                (0.78, 6.65, GOLD),
-                (0.26, 6.95, GOLD),
-                (0.22, 9.5, GOLD),
-                (1.05, 9.7, PAPER),
-                (1.35, 10.6, GOLD),
-                (0., 10.6, PAPER),
-            ],
-        );
+        book(k, x, 10., 8.4, 1.0);
     }
 }
 fn atlas(k: &mut Kit<'_>) {
@@ -270,6 +269,35 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
     if !source(p) {
         return;
     }
+    // The two freestanding lots by the atlas hold the reading copies.
+    for (x, subject) in READING_COPIES {
+        let Some(group) = link::group(mesh, g, plots, b'C', [x, 16, 2, 2]) else {
+            continue;
+        };
+        let mut k = link::model(mesh, g, &group, finish(&p.style));
+        let first = k.mesh.solid.positions.len();
+        table(&mut k, 9.);
+        k.mesh.solid.uvs[first..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+        stacks::object(&mut k, "lamp", [4., 9., 4.], 1.);
+        stacks::object(&mut k, subject, [10., 9., 9.5], 1.15);
+        k.mesh
+            .solid
+            .cutaway_ranges
+            .push(first..k.mesh.solid.positions.len());
+    }
+    for (bounds, aisle, height) in ISLANDS {
+        let Some(group) = link::group(mesh, g, plots, b'S', bounds) else {
+            continue;
+        };
+        let mut k = link::model(mesh, g, &group, finish(&p.style));
+        let first = k.mesh.solid.positions.len();
+        stacks::case(&mut k, aisle, height);
+        k.mesh.solid.uvs[first..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+        k.mesh
+            .solid
+            .cutaway_ranges
+            .push(first..k.mesh.solid.positions.len());
+    }
     for (i, &r) in RECTS.iter().enumerate() {
         let Some(group) = link::group(mesh, g, plots, b'D', r) else {
             continue;
@@ -277,13 +305,25 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let mut k = link::model(mesh, g, &group, finish(&p.style));
         let start = k.mesh.solid.positions.len();
         if i < 4 {
-            shelf(&mut k)
+            // The outer pair has its back against the solid entrance
+            // course. Only the two island cases have two aisles.
+            let aisle = if i >= 2 {
+                stacks::Aisle::North
+            } else {
+                stacks::Aisle::NorthSouth
+            };
+            stacks::case(&mut k, aisle, 19.2);
         } else if i < 6 {
             readers(&mut k)
         } else {
             atlas(&mut k)
         }
         k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+        if matches!(i, 4 | 5) {
+            for x in [4.1, 11.9] {
+                stacks::object(&mut k, "lamp", [x, 8.4, 3.58], 0.93);
+            }
+        }
         let end = k.mesh.solid.positions.len();
         k.mesh.solid.cutaway_ranges.push(start..end);
     }

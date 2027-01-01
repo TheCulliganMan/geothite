@@ -217,6 +217,7 @@ fn hearth_lights_only_a_complete_claimed_fixture() {
         &mut mesh,
         &frame.map_id,
         frame.grid_origin.to_array(),
+        frame.source_map_size_core_tiles,
         &cells,
         &grid,
         &mut vec![false; count],

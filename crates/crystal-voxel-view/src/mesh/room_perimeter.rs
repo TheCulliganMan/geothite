@@ -617,6 +617,7 @@ pub(in crate::mesh) fn append(
     }
     if crate::mesh::station_hall::append_returns(mesh, frame, cells, g)
         || crate::mesh::mothlight::append_panelling(mesh, frame, cells, g)
+        || crate::mesh::northstar_walls::append(mesh, frame, g, &source.source.tileset_id)
     {
         return;
     }

@@ -141,31 +141,8 @@ pub(super) fn floor(k:&mut Kit<'_>) {
 }
 fn book_bank(k:&mut Kit<'_>,wide:bool) {
     let h=if wide{17.2}else{15.3};
-    k.block([0.85,15.15,0.13,0.82,0.75,14.8],DARK);
-    k.block([0.9,15.1,0.82,h,1.0,2.0],OAK);
-    for x in [0.9,14.2] {k.block([x,x+0.9,0.82,h,2.0,14.8],OAK);}
-    if wide {k.block([7.65,8.15,0.82,h,2.0,14.8],OAK);}
-    let step=if wide{5.08}else{4.5};
-    for i in 0..3 {
-        let y=0.82+i as f32*step;
-        k.block([0.85,15.15,y,y+0.55,1.1,14.7],HONEY);
-        // Uneven colors and book heights: a real readable collection,
-        // with separate volume spines rather than one pixel stamp.
-        let colors=[RED,BLUE,GREEN,OAK,GOLD,DEEPGREEN];
-        let mut x=1.45;
-        for j in 0..8 {
-            if wide && (7.4..8.4).contains(&x) {x=8.55;}
-            let w=[1.0,1.5,1.15,1.32][(i+j)%4];
-            if x+w>14.0 {break;}
-            let bh=2.6+((i*3+j)%4)as f32*0.42;
-            let c=colors[(i*2+j)%colors.len()];
-            k.block([x,x+w,y+0.55,y+0.55+bh,5.0,13.35],c);
-            k.block([x+0.09,x+w-0.09,y+0.8,y+0.98,13.35,13.56],GOLD);
-            k.block([x+0.09,x+w-0.09,y+0.55+bh-0.35,y+0.55+bh-0.18,13.35,13.50],PALE);
-            x+=w+0.15;
-        }
-    }
-    k.block([0.65,15.35,h,h+0.52,0.8,15.0],HONEY);
+    let aisle = if wide { stacks::Aisle::South } else { stacks::Aisle::East };
+    stacks::case(k, aisle, h + 0.52);
     // The rear source ledger sits atop its actual shelf/desk lot.
     if wide {
         k.block([8.15,12.95,h+0.52,h+0.88,3.1,9.8],RED);
@@ -191,6 +168,19 @@ fn desk(k:&mut Kit<'_>) {
     k.block([10.1,14.65,2.5,5.9,2.0,14.7],OAK);
     k.block([10.35,14.4,3.0,5.35,14.7,14.95],HONEY);
     k.block([11.6,13.0,4.05,4.34,14.95,15.16],GOLD);
+    // Green glass banker's lamp at the free end of the blotter.
+    k.ring([2.2, 12.5], &[
+        (1.14, 6.5, DARK), (1.18, 6.8, GOLD), (0.55, 7.4, OAK),
+        (0.2, 7.5, GOLD), (0.2, 11.3, GOLD), (0.01, 11.5, GOLD),
+    ]);
+    k.block([0.62, 3.78, 11.1, 11.4, 12.25, 12.65], GOLD);
+    k.block([0.8, 3.6, 10.7, 11.2, 12.7, 13.94], [1., 0.89, 0.56]);
+    for (bottom, top, inset, paint) in [
+        (11.2, 11.55, 0., DEEPGREEN), (11.55, 12.35, 0.14, [0.031, 0.36, 0.24]),
+        (12.35, 12.7, 0.39, [0.061, 0.52, 0.34]),
+    ] {
+        k.block([0.52+inset, 3.88-inset, bottom, top, 12.+inset, 14.2-inset], paint);
+    }
     // Actual native reading map, open book, folded cloth and pen.
     k.block([1.4,7.2,6.5,6.66,2.1,9.9],PAPER);
     for (x,z) in [(3.0,4.2),(4.5,6.55)] {k.block([x,x+1.25,6.66,6.73,z,z+1.85],BLUE);}

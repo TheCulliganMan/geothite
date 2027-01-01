@@ -2,14 +2,19 @@
 //! clipped runs, even at the seam between two copies of the same block.
 
 use bevy::math::{Quat, Vec3};
+use crystal_render_api::timber::residence::Fitting;
 use crystal_render_api::timber::{self, Drawing, Mount};
 use crystal_render_api::VisualTileSource;
 
 use super::Joinery;
 use crate::mesh::housewares::{self, Exhibit, Suite};
 
+#[path = "studios.rs"]
+mod studios;
+
 #[derive(Clone, Copy)]
 pub(super) enum Assembly {
+    Fitted(Fitting),
     Case(Exhibit),
     Sign(&'static str),
     Bench,
@@ -37,6 +42,10 @@ impl Assembly {
 
     pub(super) fn size(self) -> (usize, usize) {
         match self {
+            Self::Fitted(piece) => {
+                let [w, d] = piece.size();
+                (2 * w, 2 * d)
+            }
             Self::Case(_) => (4, 4),
             Self::Sign(_) => (8, 2),
             Self::Bench | Self::Pair(..) => (4, 2),
@@ -45,6 +54,7 @@ impl Assembly {
 
     pub(super) fn matches(self, cell: &VisualTileSource, first: u16, x: usize, z: usize) -> bool {
         let expected = match self {
+            Self::Fitted(piece) => return piece.tag(x / 2, z / 2) == Some(cell.tile_index),
             Self::Case(exhibit) => {
                 if cell.metatile_id != first {
                     return false;
@@ -74,6 +84,7 @@ impl Assembly {
         let out = &mut room.mesh.solid;
         let first = out.positions.len();
         match self {
+            Self::Fitted(piece) => studios::install(piece, out, at, unit),
             Self::Case(exhibit) => exhibit.place(out, at, unit),
             Self::Sign(node) => {
                 Suite::Recital.attach(out, node, at, unit, Quat::IDENTITY);

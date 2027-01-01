@@ -112,6 +112,7 @@ mod minnesota_streets;
 mod rochester_seam_floor;
 mod rochester_forest_backing;
 mod mothlight;
+mod northstar_walls;
 mod mountain_flanks;
 mod outdoor_water;
 #[path = "mesh/pebbles.rs"]

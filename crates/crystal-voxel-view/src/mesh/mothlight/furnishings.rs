@@ -4,7 +4,7 @@
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use bevy::math::{Quat, Vec3};
+use bevy::math::{Quat, UVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualTileSource};
 use crystal_render_api::timber::{self, Drawing, Mount};
 
@@ -30,6 +30,8 @@ pub(super) fn placement(
     grid: &GridGeometry,
     index: usize,
     piece: Piece,
+    [column, row]: [i32; 2],
+    room_size: Option<UVec2>,
 ) -> Placement {
     let mut placement = Placement { turn: Quat::IDENTITY, low: false, wall_display: false };
     if !matches!(piece, Piece::Display | Piece::Panel) {
@@ -65,10 +67,33 @@ pub(super) fn placement(
     let east = at(2, 0);
     let north = at(0, -2);
     let south = at(0, 2);
-    let west_wall = west.is_some_and(timber::outside);
-    let east_wall = east.is_some_and(timber::outside);
+    let west_wall = column == 0 || west.is_some_and(timber::outside);
+    let east_wall = room_size.is_some_and(|size| column + 1 == size.x as i32)
+        || east.is_some_and(timber::outside);
+    let front_wall = room_size.is_some_and(|size| row + 1 == size.y as i32)
+        || south.is_some_and(timber::outside);
+    // A bookcase needs an aisle on the side with the spines. Prefer a
+    // known walkable neighbour over an assumed opening beyond the crop.
+    if timber::drawing(here.tile_index).is_some_and(|d| matches!(d.name,
+        "books" | "mixedBooks" | "folders" | "hymnals" | "cardFile" | "souvenirShelf"
+    )) && (front_wall || south.is_some_and(occupied) || west_wall || east_wall)
+    {
+        let facing = [
+            (west_wall && east.is_some_and(timber::open), FRAC_PI_2),
+            (east_wall && west.is_some_and(timber::open), -FRAC_PI_2),
+            (south.is_some_and(timber::open), 0.),
+            (north.is_some_and(timber::open), PI),
+            (east.is_some_and(timber::open), FRAC_PI_2),
+            (west.is_some_and(timber::open), -FRAC_PI_2),
+        ];
+        if let Some((_, angle)) = facing.into_iter().find(|&(clear, _)| clear) {
+            placement.turn = Quat::from_rotation_y(angle);
+            placement.low = angle == 0. && north.is_some_and(occupied);
+            return placement;
+        }
+    }
     let in_run = south.and_then(timber::drawing).is_some_and(|d| d.mount == Mount::Shelf);
-    let turn = !north.is_some_and(timber::outside) || in_run;
+    let turn = (row > 0 && !north.is_some_and(timber::outside)) || in_run;
     if turn && west_wall != east_wall
         && (in_run || east.is_some_and(timber::open) || west.is_some_and(timber::open))
     {
@@ -212,6 +237,16 @@ impl Joinery<'_> {
         }
         let mut scale = housewares::unit(&self.grid);
         let mut turn = Quat::IDENTITY;
+        // Keep some linen visible around each place setting. Scale about
+        // the contact point so the pieces stay on their original supports.
+        if cell.tileset_id.starts_with("mn_home_") {
+            scale *= match (drawing.mount, node) {
+                (Mount::Bench(..), "kettle" | "teapot" | "mug" | "clock" | "gear" | "camera") => 0.64,
+                (Mount::Bench(..), _) => 0.77,
+                (Mount::Shelf, "gear" | "clock" | "teapot" | "thread" | "mug" | "bait") => 0.72,
+                _ => 1.,
+            };
+        }
         if matches!(suite, Suite::Plaques) {
             if matches!(base, "Mariner" | "Hutch") {
                 offset = Vec3::new(0., 16.618, -5.46);
@@ -244,8 +279,8 @@ impl Joinery<'_> {
         let unit = housewares::unit(&self.grid);
         suite.attach(out, node, at, unit, turn);
         if node == "stove" {
-            let burner = at + Vec3::new(3.782, 11.308, 0.932) * unit;
-            Suite::Stoneware.attach(out, "kettle", burner, unit * 0.92, Quat::from_rotation_y(PI));
+            let burner = at + (turn * Vec3::new(3.782, 11.308, 0.932)) * unit;
+            Suite::Stoneware.attach(out, "kettle", burner, unit * 0.92, turn * Quat::from_rotation_y(PI));
         } else if node == "rail" {
             let rail = at + (turn * Vec3::new(0., 15.028, 3.824)) * unit;
             Suite::Fairday.attach(out, "train", rail, unit, turn);

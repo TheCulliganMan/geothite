@@ -5,7 +5,9 @@
 mod drawings;
 mod farm;
 mod flooring;
+pub mod mothlight;
 mod panes;
+pub mod residence;
 mod wings;
 
 pub use drawings::{Drawing, Mount, drawing, open, outside, room_drawing, shop_wall, stock};

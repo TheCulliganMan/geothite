@@ -2,6 +2,8 @@
 //! vessel/cabinet for each raw 16px source square. Upper architecture and
 //! framed portraits sample the actual native illustrated wall art.
 use super::*;
+#[path = "estate.rs"]
+mod estate;
 #[path="manor_trunks.rs"]
 mod manor_trunks;
 pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
@@ -125,7 +127,7 @@ fn candle(k: &mut Kit<'_>, rear: bool) {
     let cream = [0.94, 0.79, 0.51];
     let fire = [1., 0.77, 0.26];
     let z = if rear { 13. } else { 8. };
-    let base = if rear { 9. } else { 1.7 };
+    let base = if rear { 9. } else { 11. };
     if rear {
         // High wall applique and wood bridge behind the real candelabrum.
         k.block([0., 16., 0., 25., 10.0, 11.2], f.body);
@@ -139,7 +141,11 @@ fn candle(k: &mut Kit<'_>, rear: bool) {
                 (3.1, 0., f.dark),
                 (3.75, 0.7, brass),
                 (2.9, 1.3, f.edge),
-                (1.4, base, brass),
+                (1.4, 2., brass),
+                (0.62, 3., f.edge),
+                (0.51, 8.9, brass),
+                (1.28, 9.75, f.edge),
+                (0.75, base, brass),
                 (0., base, brass),
             ],
         );
@@ -328,176 +334,34 @@ fn cap(k: &mut Kit<'_>, lo: f32, hi: f32, [x0, x1, z0, z1]: [f32; 4]) {
     k.face([b[0], b[3], b[2], b[1]], dark);
     veneer(k, [x0 + 0.45, x1 - 0.45, z0 + 0.45, z1 - 0.45], hi);
 }
-fn lower_front(k: &mut Kit<'_>, pp: &[&Plot], y0: f32, y1: f32, z: f32, x0: f32, x1: f32) {
-    let x = pp.iter().map(|p| p.column).min().unwrap();
-    let e = pp.iter().map(|p| p.column).max().unwrap() + 1;
-    let y = pp.iter().map(|p| p.row).max().unwrap();
-    let s = y + 1;
-    let (u0, _, v0, _) = k.grid.uv(x, y);
-    let (_, u1, _, v1) = k.grid.uv(e, s);
-    let points = [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]].map(|v| k.point(v));
-    append_quad(
-        &mut k.mesh.textured,
-        points,
-        [0., 0., 1.],
-        [[u0, v1], [u1, v1], [u1, v0], [u0, v0]],
-        [1.; 4],
-    );
-}
-fn top_illustration(k: &mut Kit<'_>, pp: &[&Plot], h: f32) {
-    let x = pp.iter().map(|p| p.column).min().unwrap();
-    let e = pp.iter().map(|p| p.column).max().unwrap() + 1;
-    let y = pp.iter().map(|p| p.row).min().unwrap();
-    let s = y + 1;
-    let (u0, _, v0, _) = k.grid.uv(x, y);
-    let (_, u1, _, v1) = k.grid.uv(e, s);
-    let a = k.point([1.0, h, 1.4]);
-    let b = k.point([15., h, 13.6]);
-    append_top(
-        &mut k.mesh.textured,
-        [a[0], b[0], a[2], b[2]],
-        a[1],
-        (u0, u1, v0, v1),
-    );
-}
-fn chest(k: &mut Kit<'_>, pp: &[&Plot], upholstered: bool) {
-    if !upholstered && signature::cabinet(k) {
-        return;
-    }
-    let f = k.p;
-    let dark = [0.12, 0.055, 0.04];
-    let walnut = [0.28, 0.115, 0.067];
-    let brass = [0.71, 0.46, 0.22];
-    for x in [1.2, 13.5] {
-        for z in [1.3, 13.7] {
-            k.block([x, x + 1.1, 0., 1.7, z, z + 1.1], dark);
+// The railing follows the long axis of the divider. Continuous caps
+// and recessed balusters leave a clear view into the other rooms.
+fn partition(k: &mut Kit<'_>, vertical: bool) {
+    let side = if vertical { stacks::Aisle::East } else { stacks::Aisle::South };
+    let walnut = [0.212, 0.068, 0.033];
+    let oak = [0.42, 0.139, 0.065];
+    let gilt = [0.86, 0.486, 0.126];
+    let mut beam = |b, c| side.block(k, b, c);
+    beam([0., 16., 0., 1.45, 3.65, 12.35], walnut);
+    beam([0., 16., 1.45, 4.85, 5.2, 10.8], oak);
+    beam([0., 16., 4.85, 5.48, 4.6, 11.4], gilt);
+    beam([0., 16., 5.48, 6.07, 4.4, 11.6], walnut);
+    for i in 0..6 {
+        let x = 1.75 + i as f32 * 2.5;
+        beam([x - 0.31, x + 0.31, 6.07, 13., 7.47, 8.53], walnut);
+        for y in [6.5, 11.5] {
+            beam([x - 0.51, x + 0.51, y, y + 0.68, 7.2, 8.8], oak);
         }
+        beam([x - 0.46, x + 0.46, 8.62, 9.45, 7.36, 8.64], gilt);
     }
-    k.block([0.5, 15.5, 1.7, 2.5, 0.65, 15.35], walnut);
-    let h = if upholstered { 6.4 } else { 10.0 };
-    k.block([0.8, 15.2, 2.5, h - 0.8, 1., 14.6], f.body);
-    k.block([0.35, 15.65, h - 0.8, h - 0.32, 0.5, 15.2], walnut);
-    cap(k, h - 0.32, h + 0.45, [0.35, 15.65, 0.5, 15.2]);
-    let _ = pp;
-    for x in [1.25, 8.25] {
-        k.block([x, x + 6.5, 2.9, h - 1.15, 14.61, 14.79], dark);
-        k.block([x + 0.38, x + 6.12, 3.27, h - 1.5, 14.79, 14.91], walnut);
-        k.block(
-            [
-                x + 2.58,
-                x + 3.92,
-                (h + 2.5) * 0.5,
-                (h + 2.5) * 0.5 + 0.34,
-                14.92,
-                15.20,
-            ],
-            brass,
-        );
-    }
-    for x in [0.85, 14.75] {
-        k.block([x, x + 0.35, 2.45, h - 0.8, 14.65, 15.0], brass);
-    }
-    k.block([1.2, 14.8, 2.45, 2.75, 14.65, 15.0], brass);
-    if upholstered {
-        // Raised real cushions keep the original cloth palette instead of
-        // replacing the patterned seat with broad brown wooden squares.
-        k.block(
-            [0.85, 15.15, h + 0.46, h + 1.4, 1.25, 13.8],
-            [0.24, 0.38, 0.36],
-        );
-        // Real upholstery seams rather than stretched source pixels.
-        k.block(
-            [1.0, 15.0, h + 1.42, h + 1.50, 2., 2.15],
-            [0.48, 0.58, 0.49],
-        );
-        k.block(
-            [1.0, 15.0, h + 1.42, h + 1.50, 12.9, 13.05],
-            [0.48, 0.58, 0.49],
-        );
-    } else {
-        // The grain-finished cap is the tabletop, not its old pixel decal.
-        for x in [3.0, 11.3] {
-            k.block([x, x + 1.4, 4.1, 4.45, 14.65, 15.25], brass);
-        }
-    }
-    // Explicit raised side panels: two recessed panels framed with brass
-    // beading and warm grain rather than a blank solid cube.
-    for x in [0.79, 15.21] {
-        let mut face = [
-            [x, 3.1, 2.3],
-            [x, 3.1, 13.3],
-            [x, h - 1.4, 13.3],
-            [x, h - 1.4, 2.3],
-        ];
-        if x > 8. {
-            face.swap(1, 3);
-        }
-        k.face(face, walnut);
-        for z in [2.0, 13.2] {
-            k.block([x - 0.12, x + 0.12, 2.9, h - 1.2, z, z + 0.27], brass);
-        }
+    beam([0., 16., 12.96, 14.1, 6.1, 9.9], oak);
+    beam([0., 16., 14.1, 14.6, 5.89, 10.11], gilt);
+    for (a, b) in [(0., 1.15), (14.85, 16.)] {
+        beam([a, b, 1.45, 15.44, 5.55, 10.45], walnut);
+        beam([a, b, 15.44, 16.24, 5.28, 10.72], gilt);
     }
 }
-fn partition(k: &mut Kit<'_>, pp: &[&Plot], vertical: bool) {
-    let f = k.p;
-    let dark = [0.16, 0.062, 0.041];
-    let walnut = [0.28, 0.12, 0.07];
-    let trim = [0.63, 0.36, 0.16];
-    // Carved wall panel with actual top plane and reveals. A solid obstacle
-    // is a waist-high partition, not a furniture slab four quarters wide.
-    let b = if vertical {
-        [2.6, 13.4, 0.5, 15.5]
-    } else {
-        [0.5, 15.5, 2.6, 13.4]
-    };
-    k.block([b[0], b[1], 0., 1.4, b[2], b[3]], dark);
-    k.block(
-        [
-            b[0] + 0.30,
-            b[1] - 0.30,
-            1.4,
-            13.5,
-            b[2] + 0.30,
-            b[3] - 0.30,
-        ],
-        walnut,
-    );
-    cap(k, 13.5, 14.4, b);
-    let z = b[3] - 0.298;
-    let _ = pp;
-    for (a, e) in [
-        (b[0] + 0.9, (b[0] + b[1]) * 0.5 - 0.55),
-        ((b[0] + b[1]) * 0.5 + 0.55, b[1] - 0.9),
-    ] {
-        k.block([a, e, 2.1, 11.8, z, z + 0.04], dark);
-        k.block(
-            [a + 0.36, e - 0.36, 2.65, 11.25, z + 0.04, z + 0.19],
-            [0.33, 0.15, 0.08],
-        );
-        for y in [2.32, 11.48] {
-            k.block([a + 0.10, e - 0.10, y, y + 0.24, z + 0.04, z + 0.22], trim);
-        }
-        for x in [a + 0.10, e - 0.29] {
-            k.block([x, x + 0.17, 2.54, 11.45, z + 0.04, z + 0.22], trim);
-        }
-    }
-    for y in [1.5, 6.3, 11.7] {
-        k.block([b[0] + 0.03, b[1] - 0.03, y, y + 0.45, z, z + 0.25], trim);
-    }
-    for x in [b[0] + 0.45, b[1] - 0.9] {
-        k.block([x, x + 0.42, 1.65, 13.4, z, z + 0.24], trim);
-    }
-    // The long axis faces the room; finish both visible side panels, with
-    // low plinth and top rail so the camera never sees an unexplained slab.
-    for x in [b[0] + 0.27, b[1] - 0.27] {
-        for y in [2., 7.5, 11.9] {
-            k.block(
-                [x - 0.12, x + 0.12, y, y + 0.4, b[2] + 0.3, b[3] - 0.3],
-                f.edge,
-            );
-        }
-    }
-}
+
 
 // The native north perimeter is a continuous first row of authored wall,
 // organ, sconce, art-glass, portrait and shaft source quarters. Previously
@@ -663,13 +527,18 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
                 b'u' => haunt(&mut k),
                 b'v' => signature::art_glass(&mut k),
                 b'w' => signature::manor_dining(&mut k),
-                b'o' | b'p' => {
-                    if let Some(kind)=manor_trunks::source(p,x,z) {manor_trunks::fixture(&mut k,kind);} else {chest(&mut k,&pp,role==b'p');}
-                },
+                b'p' => estate::upholstery(&mut k, p.map == "MnDuluthManorGallery"),
+                b'o' => {
+                    if let Some(kind) = manor_trunks::source(p, x, z) {
+                        manor_trunks::fixture(&mut k, kind);
+                    } else {
+                        estate::cabinet(&mut k, &p.map);
+                    }
+                }
                 b'q' => {
                     let vertical = z.checked_sub(2).is_some_and(|z| p.role(x, z) == b'q')
                         || p.role(x, z + 2) == b'q';
-                    partition(&mut k, &pp, vertical);
+                    partition(&mut k, vertical);
                 }
                 _ => {}
             }

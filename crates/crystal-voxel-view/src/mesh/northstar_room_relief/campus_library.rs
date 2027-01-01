@@ -1,5 +1,5 @@
 use super::*;
-const OAK: Paint = [0.43, 0.24, 0.12];
+const OAK: Paint = [0.305, 0.125, 0.048];
 const DARK: Paint = [0.13, 0.075, 0.045];
 const GOLD: Paint = [0.73, 0.48, 0.22];
 const PAPER: Paint = [0.91, 0.83, 0.60];
@@ -29,15 +29,18 @@ fn owns(p: &Plan, x: usize, z: usize) -> bool {
             .any(|&[a, b, w, h]| (a..a + w).contains(&x) && (b..b + h).contains(&z))
 }
 pub(super) fn fixture(k: &mut Kit<'_>, p: &Plan) -> bool {
-    if !owns(p, k.plot.x, k.plot.z) {
+    if !owns(p, k.plot.x, k.plot.z) && !(k.plot.role == b'S' && source(p)) {
         return false;
     }
     k.block([0., 16., 0., 0.08, 0., 16.], OAK);
     true
 }
 pub(super) fn wall(k: &mut Kit<'_>, p: &Plan) -> bool {
-    if !source(p) || p.cell(k.plot.x, k.plot.z) != Some((0x02, b'W')) {
+    if !source(p) || k.plot.role != b'W' {
         return false;
+    }
+    if k.plot.x >= 20 {
+        return true;
     }
     let h = if k.plot.z == 0 { 30.4 } else { 25.2 };
     k.block([0., 16., 0., h, 0., 15.24], OAK);
@@ -48,7 +51,24 @@ pub(super) fn wall(k: &mut Kit<'_>, p: &Plan) -> bool {
         // within deep walnut architecture rather than replacing with filler.
         k.block([0.55, 15.45, 3.5, 22.8, 15.24, 15.52], DARK);
         k.block([0.8, 15.2, 3.75, 22.55, 15.52, 15.7], GOLD);
-        k.front([1.15, 14.85, 4.1, 22.2, 15.71]);
+        if (6..8).contains(&k.plot.x) {
+            // The clock is one round face spanning both source halves.
+            k.block([1.1, 14.9, 4., 22.3, 15.7, 15.77], OAK);
+            let left = k.plot.x == 6;
+            for j in -7_i32..=7 {
+                let w = (59. - (j * j) as f32).sqrt();
+                let (a, b) = if left { (16. - w, 16.) } else { (0., w) };
+                let y = 13. + j as f32;
+                k.block([a, b, y, y + 1., 15.77, 15.87], PAPER);
+            }
+            if left {
+                k.block([15.35, 16., 13., 19.5, 15.87, 15.96], DARK);
+            } else {
+                k.block([0., 4.75, 13., 13.74, 15.87, 15.96], DARK);
+            }
+        } else {
+            k.front([1.15, 14.85, 4.1, 22.2, 15.71]);
+        }
         k.block([0.45, 15.55, 2.6, 3.45, 15.24, 15.95], GOLD);
     }
     true
@@ -60,7 +80,9 @@ fn desk(k: &mut Kit<'_>) {
         }
     }
     k.block([0.6, 15.4, 5.6, 6.15, 0.85, 15.15], OAK);
-    k.block([0.35, 15.65, 6.15, 6.7, 0.6, 15.4], GOLD);
+    k.block([0.35, 15.65, 6.15, 6.52, 0.6, 15.4], OAK);
+    k.block([0.89, 15.11, 6.52, 6.61, 1.13, 14.87], GOLD);
+    k.block([1.03, 14.97, 6.61, 6.7, 1.29, 14.71], [0.035, 0.185, 0.152]);
     for x in [1.6, 8.6] {
         k.block([x, x + 5.7, 4.7, 5.65, 14.9, 15.15], DARK);
         k.block([x + 0.2, x + 5.5, 4.9, 5.45, 15.15, 15.29], OAK);
@@ -106,20 +128,6 @@ fn book(k: &mut Kit<'_>, x: f32, z: f32, s: f32) {
         }
     }
 }
-fn lamp(k: &mut Kit<'_>, x: f32, z: f32) {
-    k.ring(
-        [x, z],
-        &[
-            (0.64, 6.7, DARK),
-            (0.64, 7.05, GOLD),
-            (0.19, 7.35, GOLD),
-            (0.16, 10.0, GOLD),
-            (1.04, 10.2, PAPER),
-            (0.50, 11.1, GOLD),
-            (0., 11.1, PAPER),
-        ],
-    );
-}
 fn atlas(k: &mut Kit<'_>) {
     desk(k);
     k.block([1.4, 10.1, 6.7, 6.98, 2.2, 12.0], DARK);
@@ -163,7 +171,6 @@ fn study(k: &mut Kit<'_>, kind: usize) {
             k.block([x - 2.8, x + 2.8, h, h + 0.46, 5.1, 11.0], c);
             k.block([x - 2.54, x + 2.54, h + 0.08, h + 0.38, 11.0, 11.1], PAPER);
         }
-        lamp(k, 11.8, 5.1);
     } else {
         book(k, 6.1, 7.7, 1.34);
         k.ring(
@@ -176,28 +183,6 @@ fn study(k: &mut Kit<'_>, kind: usize) {
             ],
         );
         k.block([11.9, 12.1, 6.7, 6.93, 8.2, 12.3], GOLD);
-    }
-}
-fn shelves(k: &mut Kit<'_>) {
-    k.block([0.5, 15.5, 0., 0.9, 0.55, 15.45], DARK);
-    k.block([0.85, 15.15, 0.9, 16.9, 1.0, 14.8], OAK);
-    k.block([0.4, 15.6, 16.9, 17.6, 0.55, 15.45], GOLD);
-    for (a, b) in [(0.95, 7.75), (8.25, 15.05)] {
-        for y in [1.35, 8.9] {
-            k.block([a, b, y, y + 6.9, 14.8, 15.02], DARK);
-            k.block([a - 0.12, b + 0.12, y, y + 0.45, 14.8, 15.37], GOLD);
-            k.block([a - 0.12, b + 0.12, y + 6.5, y + 6.9, 14.8, 15.37], GOLD);
-            for j in 0..7 {
-                let x = a + 0.2 + j as f32 * 0.91;
-                let hh = 4.8 + ((j + 2) % 3) as f32 * 0.36;
-                let c = [GREEN, BLUE, OAK, GOLD][j % 4];
-                k.block([x, x + 0.76, y + 0.45, y + 0.45 + hh, 15.02, 15.31], c);
-                k.block([x + 0.06, x + 0.7, y + 0.67, y + 0.88, 15.31, 15.39], PAPER);
-            }
-        }
-    }
-    for x in [0.75, 7.79, 14.86] {
-        k.block([x, x + 0.4, 1.1, 16.65, 14.8, 15.48], GOLD);
     }
 }
 fn catalogue(k: &mut Kit<'_>) {
@@ -225,6 +210,17 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
     if !source(p) {
         return;
     }
+    for (bounds, aisle) in [
+        ([0, 4, 4, 2], stacks::Aisle::North),
+        ([10, 2, 2, 2], stacks::Aisle::South),
+    ] {
+        let Some(group) = link::group(mesh, g, plots, b'S', bounds) else { continue };
+        let mut k = link::model(mesh, g, &group, finish(&p.style));
+        let first = k.mesh.solid.positions.len();
+        stacks::case(&mut k, aisle, 16.8);
+        k.mesh.solid.uvs[first..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+        k.mesh.solid.cutaway_ranges.push(first..k.mesh.solid.positions.len());
+    }
     for (i, &r) in RECTS.iter().enumerate() {
         let Some(group) = link::group(mesh, g, plots, b'D', r) else {
             continue;
@@ -234,10 +230,18 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         match i {
             0 => atlas(&mut k),
             1 | 2 | 4 => study(&mut k, i),
-            3 => shelves(&mut k),
+            3 => stacks::case(&mut k, stacks::Aisle::South, 17.6),
             _ => catalogue(&mut k),
         }
         k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+        match i {
+            1 => stacks::object(&mut k, "lamp", [11.8, 6.7, 5.1], 0.92),
+            5 => {
+                stacks::object(&mut k, "letters", [5., 14.1, 7.5], 0.95);
+                stacks::object(&mut k, "stack", [11., 14.1, 9.], 0.93);
+            }
+            _ => {}
+        }
         let end = k.mesh.solid.positions.len();
         k.mesh.solid.cutaway_ranges.push(start..end);
     }

@@ -106,6 +106,8 @@ mod camera_house;
 mod rochester;
 mod household;
 pub(super) use household::append as home_textiles;
+mod shore_bakery;
+pub(super) use shore_bakery::walls::append as append_bakery_walls;
 #[path = "northstar_room_relief/sailor_club.rs"]
 mod sailor_club;
 #[path = "northstar_room_relief/signal_charts.rs"]
@@ -118,6 +120,7 @@ mod regatta;
 mod reading_hall;
 #[path = "northstar_room_relief/rare_books.rs"]
 mod rare_books;
+mod stacks;
 #[path = "northstar_room_relief/ore_warehouse.rs"]
 mod ore_warehouse;
 #[path = "northstar_room_relief/summit_exhibition.rs"]
@@ -287,6 +290,7 @@ fn plans() -> &'static [Plan] {
         all.push(serde_json::from_str(include_str!("northstar_room_relief/net_house.json")).expect("exact Winona Net House source"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/quilt_house.json")).expect("exact Winona Quilt House source"));
         rochester::extend(&mut all);
+        all.push(shore_bakery::plan());
         all.push(serde_json::from_str(include_str!("northstar_room_relief/sailor_club.json")).expect("exact Duluth Sailor Club source"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/signal_charts.json")).expect("exact Duluth Sailor Club signal charts source"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/boat_club.json")).expect("exact Duluth Boat Club source"));
@@ -324,6 +328,27 @@ pub(crate) fn contains(map: &str) -> bool {
     plans().iter().any(|p| p.map == map)
 }
 
+// Some public interiors have a full unused border outside their built
+// wall. Follow the continuous pair of side returns, never an isolated
+// interior partition. Only an already resolved plan can own the outline.
+pub(super) fn inset_walls(map: &str, width: usize, height: usize) -> bool {
+    let Some(p) = plans().iter().find(|p| p.map == map && (p.width, p.height) == (width, height))
+    else {
+        return false;
+    };
+    if matches!((p.map.as_str(), width, height),
+        ("MnStPaulCapitolLibrary", 16, 12) | ("MnDuluthReadingHall2F", 16, 20))
+    {
+        return true;
+    }
+    width >= 6 && height >= 6
+        && (1..height - 1).all(|z| {
+            p.role(0, z) == b'.' && p.role(width - 1, z) == b'.'
+                && p.role(1, z) == b'W' && p.role(width - 2, z) == b'W'
+        })
+        && (1..width - 1).all(|x| p.role(x, 1) == b'W')
+}
+
 pub(crate) fn local_fixture(
     map: &str,
     bank: &str,
@@ -337,12 +362,14 @@ pub(crate) fn local_fixture(
                 && p.cell(x as usize / 2, z as usize / 2).is_some_and(|(id, _)| id == block)
         });
     }
-    if bank != "gate"
+    if !matches!(bank, "gate" | "mn_shore_bakery")
         && !bank.starts_with("mn_shop_")
         && !pine_camp::owns(map)
         && !matches!(
             map,
             "MnGrandMaraisFieldStation" | "MnBrainerdRangerStation"
+                | "MnMinneapolisCommunityLibrary" | "MnDuluthReadingHall1F"
+                | "MnDuluthReadingHall2F" | "MnStCloudCampusLibrary" | "MnStPaulCapitolLibrary"
                 | "MnMinneapolisArrivalInfo" | "MnDuluthCargoOffice"
                 | "MnStPaulFreightOffice" | "MnRochesterFossilLab" | "MnSoudanDryHouse"
         )
@@ -356,7 +383,9 @@ pub(crate) fn local_fixture(
             && p.cell(x / 2, z / 2).is_some_and(|(id, role)| {
                 // The paired gate desks and their woven runner span partial
                 // blocks. Keep their floor under the same phase checks.
-                id == block && (bank == "gate" || matches!(role, b'W' | b'C' | b'D' | b'S'))
+                id == block && (bank == "gate" || matches!(role, b'W' | b'C' | b'D' | b'S')
+                    || (bank == "mn_capitol_library" && matches!(role, b'V' | b'R'))
+                    || (bank == "mn_shore_bakery" && role == b'f'))
             })
     })
 }
@@ -389,6 +418,8 @@ impl Plan {
         };
         let role = if self.style == "clinic-modern" {
             clinic::role(x, z, b[2])
+        } else if self.map == "MnMinneapolisCommunityLibrary" && b[2] == b'.' && &b[..2] == b"09" {
+            community_library::additional_role(x, z)
         } else {
             b[2]
         };
@@ -735,7 +766,7 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
-        if matches!(plans()[self.plot.plan].style.as_str(), "workshop" | "rochester-home") {
+        if matches!(plans()[self.plot.plan].style.as_str(), "workshop" | "rochester-home" | "shore-bakery") {
             // Fittings span several source quarters and are placed as a unit below.
             return;
         }
@@ -968,6 +999,7 @@ pub(super) fn finish_scene(
 ) {
     floor_material::append(mesh, frame, grid);
     gate_exhibits::runner(mesh, frame, grid);
+    shore_bakery::landing(mesh, frame, grid);
     link::legacy_rear(mesh,frame,grid);
     marked_decks::detroit(mesh,frame,grid);
     duluth_shops::floor(mesh,frame,grid);
@@ -1038,6 +1070,8 @@ pub(super) fn append(
         if p.style == "rochester-home" {
             rochester::carpet(&mut k, p);
             rochester::trim(&mut k,p);
+        } else if p.style == "shore-bakery" {
+            shore_bakery::boards(&mut k);
         }
         let first_s = k.mesh.solid.positions.len();
         let first_t = k.mesh.textured.positions.len();
@@ -1200,6 +1234,7 @@ pub(super) fn append(
     quilt_house::append(mesh,grid,plots);
     camera_house::append(mesh,grid,plots);
     rochester::append(mesh, grid, plots);
+    shore_bakery::append(mesh, grid, plots);
     sailor_club::append(mesh,grid,plots);
     signal_charts::append(mesh,grid,plots);
     boat_club::append(mesh,grid,plots);
@@ -1233,6 +1268,7 @@ pub(super) fn append(
     campus_library::append(mesh,grid,plots);
     grain_exchange::append(mesh,grid,plots);
     community_library::append(mesh,grid,plots);
+    capitol_archives::append(mesh, grid, plots);
     transmitter_fixtures::append(mesh,grid,plots);
     broadcast_line::append(mesh,grid,plots);
     studio_fixtures::append(mesh,grid,plots);

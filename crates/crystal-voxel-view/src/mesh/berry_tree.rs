@@ -154,7 +154,8 @@ fn bunch(mesh: &mut SurfaceMeshData, tree: BerryTree, at: Vec3, heading: f32) {
             fruit(at - side * 0.057 - Vec3::Y * 0.041, 0.062, 0.134);
             fruit(at + side * 0.057, 0.064, 0.110);
         }
-        Berry::Thimbleberry | Berry::Raspberry | Berry::Cloudberry => {
+        Berry::Thimbleberry | Berry::Raspberry | Berry::Cloudberry
+        | Berry::BlackRaspberry | Berry::ArcticRaspberry | Berry::Blackberry | Berry::Dewberry => {
             // A broad, shallow cap of small rounded drupelets.
             fruit(at + Vec3::Y * 0.042, 0.081, 0.077);
             for i in 0..5 {
@@ -164,12 +165,14 @@ fn bunch(mesh: &mut SurfaceMeshData, tree: BerryTree, at: Vec3, heading: f32) {
                 fruit(at - Vec3::Y * 0.064, 0.071, 0.052);
             }
         }
-        Berry::Blueberry | Berry::Juneberry => {
+        Berry::Blueberry | Berry::Juneberry | Berry::BlackCurrant | Berry::RedCurrant
+        | Berry::Buffaloberry | Berry::Nannyberry | Berry::Bunchberry | Berry::Chokeberry => {
             fruit(at - side * 0.073, 0.077, 0.077);
             fruit(at + side * 0.065 + Vec3::Y * 0.025, 0.081, 0.081);
             fruit(at + radial(heading) * 0.036 - Vec3::Y * 0.079, 0.068, 0.068);
         }
-        Berry::Gooseberry | Berry::Cranberry => {
+        Berry::Gooseberry | Berry::Cranberry | Berry::WildStrawberry | Berry::Lingonberry
+        | Berry::Hackberry | Berry::Bearberry | Berry::Wintergreen | Berry::Partridgeberry => {
             fruit(at - side * 0.067, 0.086, 0.093);
             fruit(at + side * 0.074 + Vec3::Y * 0.029, 0.074, 0.081);
         }
@@ -180,6 +183,10 @@ pub(crate) fn mesh(tree: BerryTree) -> SurfaceMeshData {
     let mut mesh = SurfaceMeshData::default();
     let (height, spread) = match tree.fruit {
         Berry::Blueberry | Berry::Cranberry | Berry::Cloudberry => (0.58, 0.29),
+        Berry::Dewberry | Berry::Bearberry | Berry::Partridgeberry => (0.36, 0.40),
+        Berry::WildStrawberry | Berry::Bunchberry | Berry::Lingonberry | Berry::ArcticRaspberry
+        | Berry::Wintergreen => (0.40, 0.28),
+        Berry::Hackberry | Berry::Nannyberry | Berry::BlackCurrant | Berry::RedCurrant => (0.88, 0.28),
         Berry::Haskap | Berry::Juneberry => (0.82, 0.24),
         _ => (0.69, 0.32),
     };

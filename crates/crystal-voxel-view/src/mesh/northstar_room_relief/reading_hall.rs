@@ -100,12 +100,22 @@ fn shell_source(p: &Plan) -> bool {
         })
 }
 fn bulkhead(k: &mut Kit<'_>) {
-    // The original library uses the patterned limestone-and-cream frame,
-    // not a screen-sized external backdrop. Rear wall follows row one.
+    // Continuous cornice and reading lights over the limestone dado.
     k.block([0., 16., 0., 2.0, 4.5, 15.9], SILL);
     k.block([0., 16., 2.0, 19.35, 4.5, 15.2], PANEL);
-    k.block([0., 16., 19.35, 20.9, 4.0, 15.8], SILL);
-    k.block([0., 16., 20.9, 21.3, 4.0, 15.85], PALE);
+    k.block([0., 16., 19.35, 28.3, 4.5, 15.2], PANEL);
+    k.block([0., 16., 28.3, 29., 4.0, 15.8], GOLD);
+    k.block([0., 16., 29., 30.6, 4.0, 15.85], WOOD);
+    k.block([0., 16., 6.65, 7.2, 15.2, 15.84], WOOD);
+    if k.plot.x % 2 == 0 {
+        k.block([0., 1., 7.2, 28.3, 15.2, 15.85], WOOD);
+        k.block([0., 1.7, 26.2, 28.3, 15.85, 16.], GOLD);
+    }
+    if matches!(k.plot.x, 3 | 8 | 12 | 15 | 20 | 23) {
+        k.block([4.8, 11.2, 17.7, 26.9, 15.2, 15.54], WOOD);
+        k.block([5.7, 10.3, 18.6, 26., 15.54, 15.76], GOLD);
+        k.block([6.4, 9.6, 19.1, 25.5, 15.76, 16.], [1., 0.86, 0.51]);
+    }
     for y in [2.0, 6.15] {
         k.block([0., 16., y, y + 0.5, 15.2, 15.8], PALE);
     }
@@ -190,104 +200,6 @@ fn books(k: &mut Kit<'_>, x0: f32, x1: f32, y: f32, z: f32, count: usize) {
         }
     }
 }
-fn bookcase(k: &mut Kit<'_>, wide: bool) {
-    k.block([0.35, 15.65, 0., 0.6, 0.7, 15.3], DARK);
-    // Hollow compartments, baseboard, thick top cornice and real lips.
-    for x in [0.65, 7.8, 15.0] {
-        k.block([x, x + 0.35, 0.6, 9.4, 0.9, 14.9], WOOD);
-    }
-    k.block([0.9, 15.1, 0.6, 9.4, 0.9, 1.6], WOOD);
-    for y in [1.1, 4.45, 7.8] {
-        k.block([0.7, 15.3, y, y + 0.35, 1.25, 15.0], GOLD);
-    }
-    let n = if wide { 10 } else { 6 };
-    for (a, b) in [(1.1, 7.6), (8.35, 14.8)] {
-        for y in [1.45, 4.8, 8.15] {
-            books(k, a, b, y, 12.95, n);
-        }
-    }
-    k.block([0.4, 15.6, 10.9, 11.45, 0.55, 15.45], GOLD);
-    for x in [0.7, 7.75, 15.0] {
-        k.block([x, x + 0.35, 9.4, 10.9, 0.9, 14.9], WOOD);
-    }
-}
-fn rear_books(k: &mut Kit<'_>) {
-    bookcase(k, true);
-    // Actual old wall open volume above the records at the west side.
-    k.block([1.0, 4.7, 11.45, 13.5, 1.15, 1.75], GOLD);
-    for (x, x2) in [(1.15, 2.8), (2.85, 4.55)] {
-        k.block([x, x2, 11.6, 13.35, 1.75, 1.86], PAPER);
-        for y in [11.95, 12.45, 12.95] {
-            k.block([x + 0.18, x2 - 0.18, y, y + 0.10, 1.86, 1.91], WOOD);
-        }
-    }
-}
-fn rope_books(k: &mut Kit<'_>) {
-    bookcase(k, false);
-    for x in [4.0, 7.3, 10.6] {
-        k.face(
-            [
-                [x - 0.14, 11.45, 2.0],
-                [x + 0.14, 11.45, 2.0],
-                [x + 0.72, 14.0, 2.0],
-                [x + 0.50, 14.0, 2.0],
-            ],
-            GOLD,
-        );
-        k.face(
-            [
-                [x - 0.14, 11.45, 2.02],
-                [x + 0.14, 11.45, 2.02],
-                [x - 0.50, 14.0, 2.02],
-                [x - 0.72, 14.0, 2.02],
-            ],
-            PAPER,
-        );
-    }
-}
-fn table(k: &mut Kit<'_>) {
-    for x in [1., 15.] {
-        for z in [1., 15.] {
-            k.block([x - 0.33, x + 0.33, 0., 4.6, z - 0.33, z + 0.33], WOOD);
-        }
-    }
-    k.block([0.45, 15.55, 4.6, 5.1, 0.45, 15.55], WOOD);
-    k.block([0.7, 15.3, 5.1, 5.5, 0.7, 15.3], GOLD);
-}
-fn folio(k: &mut Kit<'_>, x: f32, z: f32, w: f32, h: f32) {
-    k.block([x, x + w, 5.5, 5.77, z, z + h], BLUE);
-    k.block(
-        [x + 0.15, x + w - 0.15, 5.77, 5.93, z + 0.20, z + h - 0.20],
-        PAPER,
-    );
-    for j in 0..4 {
-        let b = z + h * (j as f32 + 1.) / 5.;
-        k.block([x + 0.32, x + w - 0.32, 5.93, 5.97, b, b + 0.12], WOOD);
-    }
-}
-fn reading_table(k: &mut Kit<'_>) {
-    table(k);
-    folio(k, 1.9, 1.8, 5.5, 9.6);
-    folio(k, 8.6, 1.8, 5.5, 9.6);
-}
-fn study_desk(k: &mut Kit<'_>) {
-    table(k);
-    for (x, z) in [(1.9, 9.1), (8.35, 9.1), (8.35, 1.6)] {
-        folio(k, x, z, 5.5, 4.7);
-    }
-    k.ring(
-        [4.0, 3.8],
-        &[
-            (1.4, 5.5, DARK),
-            (1.4, 5.75, GOLD),
-            (0.35, 5.8, GOLD),
-            (0.35, 8.65, GOLD),
-            (1.8, 8.65, GOLD),
-            (0.95, 10.25, PAPER),
-            (0., 10.25, PAPER),
-        ],
-    );
-}
 fn drawers(k: &mut Kit<'_>, single: bool) {
     k.block([0.65, 15.35, 0., 0.6, 0.7, 15.3], DARK);
     k.block([0.85, 15.15, 0.6, 5.8, 0.95, 15.05], WOOD);
@@ -317,9 +229,6 @@ fn drawers(k: &mut Kit<'_>, single: bool) {
         );
     }
 }
-fn append_shelf(k: &mut Kit<'_>) {
-    bookcase(k, true);
-}
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
     let Some(p) = plots.first().map(|p| &plans()[p.plan]) else {
         return;
@@ -334,15 +243,23 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let mut k = link::model(mesh, g, &group, finish(&p.style));
         let start = k.mesh.solid.positions.len();
         match i {
-            0 => rear_books(&mut k),
-            1 => rope_books(&mut k),
-            2 | 3 | 6 => append_shelf(&mut k),
-            4 => study_desk(&mut k),
+            0 => stacks::case(&mut k, stacks::Aisle::South, 14.4),
+            1 => stacks::case(&mut k, stacks::Aisle::EastWest, 13.65),
+            2 => stacks::case(&mut k, stacks::Aisle::East, 18.6),
+            3 | 6 => stacks::case(&mut k, stacks::Aisle::South, 18.6),
+            4 => stacks::manuscripts(&mut k, 3),
             5 => drawers(&mut k, true),
-            7 => reading_table(&mut k),
+            7 => stacks::manuscripts(&mut k, 2),
             _ => drawers(&mut k, false),
         }
         k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+        match i {
+            0 => stacks::object(&mut k, "book", [4., 14.56, 8.], 1.12),
+            1 => stacks::object(&mut k, "letters", [8., 13.81, 8.], 0.98),
+            4 => stacks::object(&mut k, "lamp", [11., 8.47, 4.6], 0.92),
+            8 | 9 => stacks::object(&mut k, "stack", [6., 6.3, 8.], 0.94),
+            _ => {}
+        }
         let end = k.mesh.solid.positions.len();
         k.mesh.solid.cutaway_ranges.push(start..end);
     }

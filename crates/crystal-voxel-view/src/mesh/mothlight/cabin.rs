@@ -66,6 +66,9 @@ pub(super) fn part(map: &str, cell: &VisualTileSource) -> Option<Part> {
             windows::assemble(pane).map(Part::Panorama)
         }
         Some((Fixture::Window, ..)) if map == "MnRyansHouse" => None,
+        Some((Fixture::Kitchen, 0, 0)) if map == "MnNorthShoreSmokehouse" => {
+            arrangement(map, Fixture::Kitchen).map(Part::WestKitchen)
+        }
         Some((fixture, 0, 0)) => Some(Part::Cabin(fixture, arrangement(map, fixture)?)),
         Some(_) => None,
         None => rooms::part(cell),
@@ -124,6 +127,31 @@ pub(super) fn panorama(bay: &mut Joinery<'_>, opening: windows::Opening) {
 }
 
 impl Arrangement {
+    // The smokehouse has a single-cell-deep service bay. Mount the flue
+    // against the west wall and keep the kettle round on the front burner.
+    pub(super) fn west_kitchen(self, bench: &mut Joinery<'_>) {
+        let Self::Set(models) = self else { return };
+        bench.floor(2, 4);
+        let unit = housewares::unit(&bench.grid);
+        let turn = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let depth = 0.64;
+        let at = Vec3::from_array(bench.point([2. * depth, 0., 2.]));
+        let out = &mut bench.mesh.solid;
+        let first = out.positions.len();
+        for &Prop(suite, name, [x, y, z], angle, scale) in models {
+            let offset = Vec3::new(x, y, (z - 8.) * depth);
+            let size = if name == "Kitchen" { Vec3::new(1., 1., depth) } else { Vec3::ONE };
+            suite.attach(
+                out,
+                name,
+                at + unit * (turn * offset),
+                unit * size * scale,
+                turn * Quat::from_rotation_y(angle),
+            );
+        }
+        out.cutaway_ranges.push(first..out.positions.len());
+    }
+
     pub(super) fn install(self, bench: &mut Joinery<'_>, depth: usize) {
         match self {
             Self::Window(opening) => windows::install(bench, opening),
@@ -213,6 +241,7 @@ mod tests {
                 &mut mesh,
                 MAP,
                 [0, 0],
+                None,
                 &tiles.iter().collect::<Vec<_>>(),
                 &grid,
                 &mut claimed,

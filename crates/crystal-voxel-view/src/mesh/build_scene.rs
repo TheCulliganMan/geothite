@@ -1335,6 +1335,7 @@ fn build_terrain_mesh_internal_with_background(
             &mut mesh,
             &frame.map_id,
             frame.grid_origin.to_array(),
+            frame.source_map_size_core_tiles,
             &original_cells,
             &geometry,
             &mut claimed_by_building,
@@ -2917,8 +2918,10 @@ fn build_terrain_mesh_internal_with_background(
             frame.grid_origin.to_array(),
             profiles,
         );
-        modeled_interiors::append_room_perimeter(
-            &mut mesh, frame, &original_cells, &geometry, &interior_placements, &dungeon_placements, images, profiles);
+        if !northstar_room_relief::append_bakery_walls(&mut mesh, &geometry, &northstar_room_plots) {
+            modeled_interiors::append_room_perimeter(
+                &mut mesh, frame, &original_cells, &geometry, &interior_placements, &dungeon_placements, images, profiles);
+        }
     }
     if authored_enabled && let Some(images) = images {
         seafoam_palette::finish(&mut mesh,&frame.map_id,&original_cells,images);

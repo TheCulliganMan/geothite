@@ -6,6 +6,9 @@
 mod mankato_quarry_ink;
 #[path = "minneapolis_mill_ink.rs"]
 mod minneapolis_mill_ink;
+#[cfg(any(test, feature = "voxel-view"))]
+#[path = "residential_fixtures.rs"]
+mod residential_fixtures;
 
 use std::collections::HashMap;
 #[cfg(any(test, feature = "voxel-view"))]
@@ -374,6 +377,15 @@ impl Room {
         images: &mut Assets<Image>,
     ) -> Self {
         let width = usize::from(source.map.attributes.width);
+        #[cfg(any(test, feature = "voxel-view"))]
+        let residence = residential_fixtures::Plan::for_room(
+            &source.map.map_name,
+            &source.map.attributes.tileset_name,
+            [width * 2, usize::from(source.map.attributes.height) * 2],
+            &interior,
+        );
+        #[cfg(not(any(test, feature = "voxel-view")))]
+        let residence: Option<()> = None;
         // A Classic::Only illustration historically served the 2D view
         // while older 3D fixtures used their stock bank. Our explicitly
         // mapped native relief consumes the complete painted wall/floor art
@@ -448,7 +460,9 @@ impl Room {
                 let bay = bays.get(y / 2 * width + x / 2).copied().flatten();
                 #[cfg(not(any(test, feature = "voxel-view")))]
                 let bay: Option<u16> = None;
-                let base = if cell.classic_only() {
+                let base = if residence.is_some() {
+                    Some(flat)
+                } else if cell.classic_only() {
                     (modeled_native_art || bay.is_some()).then_some(flat)
                 } else if cell.has_finish() || border.is_some() || plank != classic_plank {
                     Some(draw(cell.glyphs(), &plank).0)
@@ -468,13 +482,15 @@ impl Room {
                     #[cfg(any(test, feature = "voxel-view"))]
                     fixture: if bay.is_some() {
                         bay
+                    } else if let Some(plan) = residence {
+                        plan.fixture([x, y], cell, collision)
                     } else if private_room {
                         crystal_render_api::timber::room_drawing(cell.name, collision)
                     } else {
                         crystal_render_api::timber::furniture(cell.name)
                     },
                     #[cfg(any(test, feature = "voxel-view"))]
-                    authored_shape: !cell.classic_only() || bay.is_some(),
+                    authored_shape: residence.is_some() || !cell.classic_only() || bay.is_some(),
                 })
             })
             .collect::<Vec<_>>();
@@ -493,7 +509,9 @@ impl Room {
             cells,
             drawings,
             #[cfg(any(test, feature = "voxel-view"))]
-            sheet: interior.sheet.map(Arc::from),
+            sheet: interior.sheet.map(Arc::from).or_else(|| {
+                residence.map(|_| Arc::from("mn_home_house_studio_timber"))
+            }),
             #[cfg(any(test, feature = "voxel-view"))]
             goods: shelves(source, art),
             #[cfg(any(test, feature = "voxel-view"))]
@@ -968,7 +986,12 @@ impl Cache {
         #[cfg(feature = "voxel-view")]
         // Gate counters can still be on their original block here. Protect
         // their complete four-square runs before the generic sheet remap below.
-        if (source.map.attributes.tileset_name == "gate"
+        if (matches!(source.map.attributes.tileset_name.as_str(), "gate" | "mn_shore_bakery")
+            // These library cases span multiple walking squares. Keep the
+            // live identity even when the painted donor has the same ID.
+            || matches!(source.map.map_name.as_str(),
+                "MnMinneapolisCommunityLibrary" | "MnDuluthReadingHall1F"
+                | "MnDuluthReadingHall2F" | "MnStCloudCampusLibrary" | "MnStPaulCapitolLibrary")
             || tile.metatile_id != raw_block
             || tile.tileset_id.as_ref() != source.map.attributes.tileset_name)
             && crystal_voxel_view::native_room_fixture(
