@@ -20,7 +20,7 @@ PUBLIC = "https://geothite.ryanculligan.com/"
 # Fail closed if a web deployment replaces the reviewed Pop transaction.
 GUARDS = {
     "deploy.py": "af70022fe2f957bd7b215ba90931ca119ae85e0a64c8a9ee840ce42572d81da4",
-    "rollout-web.py": "5b28af4aff9c229c9d0e47237dab795c03e980b819ce0110f901fcee695727b5",
+    "rollout-web.py": "2e02f8f0a632dacfaaa7737fd60a1b6624ca648232d895129b1342816c3fb8ea",
     "secure-candidate.py": "30816e66e1ef3d0dcbc32531d1d5e638676c10e7beafc34f5a81c0b6fcf053d8",
 }
 
@@ -59,14 +59,13 @@ def prepare(old, stage, new, job, plan, pre):
         "audio-retention-receipt.json",
     ):
         os.link(old / name, new / name)
-    for name in ("content", "world", "source", "image"):
+    for name in ("content", "image"):
         shutil.copytree(old / name, new / name, copy_function=os.link, symlinks=True)
     image = new / "image"
     web = image / "web"
     shutil.rmtree(web / "downloads")
     shutil.copytree(stage / "downloads", web / "downloads", copy_function=os.link)
-    for name in ("northstar-release.json", "source/tools/northstar-release.json"):
-        replace(new / name, (stage / "northstar-release.json").read_bytes())
+    shutil.copyfile(stage / "northstar-release.json", new / "northstar-release.json")
     shutil.copyfile(stage / "source.json", new / "desktop-build.json")
     for page in web.rglob("*.html"):
         before = page.read_bytes()
@@ -76,41 +75,36 @@ def prepare(old, stage, new, job, plan, pre):
             compressed = page.with_suffix(".html.gz")
             if compressed.exists():
                 replace(compressed, gzip.compress(after, mtime=0))
-    source = read(new / "source.json")
-    env = dict(
-        os.environ,
-        NORTHSTAR_MAP_DIR=str(new / "world"),
-        NORTHSTAR_MAP_SOURCE=source["source_commit"],
-        CRYSTAL_NORTHSTAR_RELEASE="1",
-        CRYSTAL_SOURCE_COMMIT=source["source_commit"],
-        CRYSTAL_SOURCE_TREE=source["source_tree"],
-        CRYSTAL_SOURCE_PACK=str(new / "input.crystalpack"),
-        CRYSTAL_HOSTED_PACK=str(new / "hosted.crystalpack"),
-    )
-    for name in ("policy", "release"):
-        (image / "input" / (name + ".json")).unlink()
-    subprocess.run(
-        ["node", "source/tools/northstar-policy.mjs", "image/web", "image/input/policy.json"],
-        cwd=new,
-        env=env,
-        check=True,
-    )
-    subprocess.run(
-        [
-            "node",
-            "source/tools/northstar-release.mjs",
-            "check",
-            "image/web",
-            "--record",
-            "image/input/release.json",
-            "image/input/policy.json",
-            "image/crystal-web-server",
-        ],
-        cwd=new,
-        env=env,
-        check=True,
-        stdout=subprocess.DEVNULL,
-    )
+    # Web-only rollouts retain the compiled site and its server receipt, not build sources.
+    policy_path = image / "input/policy.json"
+    record_path = image / "input/release.json"
+    record = read(record_path)
+    source = record["source"]
+    require(record["release"]["rendererSha256"] == plan["rendererSha256"], "Renderer changed")
+    require(hashlib.sha256(policy_path.read_bytes()).hexdigest() == record["policySha256"], "Policy changed")
+    policy = read(policy_path)
+    assets = {k: v for k, v in record["assets"].items() if not k.startswith("downloads/")}
+    for path in web.rglob("*"):
+        if not path.is_file():
+            continue
+        name = path.relative_to(web).as_posix()
+        if name.startswith("downloads/") or name.endswith((".html", ".html.gz")):
+            with path.open("rb") as stream:
+                digest = hashlib.sha256()
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+                assets[name] = digest.hexdigest()
+    require(set(assets) == {p.relative_to(web).as_posix() for p in web.rglob("*") if p.is_file()},
+            "Unexpected site files")
+    policy["files"] = sorted("/" + name for name in assets if not name.endswith(".gz"))
+    replace(policy_path, json.dumps(policy, separators=(",", ":")).encode())
+    record["policySha256"] = hashlib.sha256(policy_path.read_bytes()).hexdigest()
+    record["release"]["desktop"] = plan["desktop"]
+    record["release"]["installers"]["macos"] = assets["downloads/" + PKG]
+    record["assets"] = dict(sorted(assets.items()))
+    encoded = json.dumps(record["assets"], ensure_ascii=False, separators=(",", ":")).encode()
+    record["assetsSha256"] = hashlib.sha256(encoded).hexdigest()
+    replace(record_path, json.dumps(record, separators=(",", ":")).encode())
     labels = inspect(pre["Image"])["Config"]["Labels"].copy()
     labels.update(
         {
@@ -130,8 +124,8 @@ def prepare(old, stage, new, job, plan, pre):
         PREVIOUS=old.name,
         OLD_IMAGE=pre["Config"]["Image"],
         OLD_ID=pre["Image"],
-        COMMIT=source["source_commit"],
-        TREE=source["source_tree"],
+        COMMIT=source["commit"],
+        TREE=source["tree"],
         HOSTED=plan["hosted"],
         CONTENT=plan["content"],
         MAC=job["source_commit"],

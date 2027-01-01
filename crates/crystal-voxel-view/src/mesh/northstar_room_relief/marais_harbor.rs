@@ -2,9 +2,10 @@
 //! cold storage, shipping and buying stations. No invented wildlife.
 use super::super::*;
 use super::Kind;
+use crate::mesh::park_fountain_basin;
 const DARK:Paint=[0.09,0.14,0.18];const WOOD:Paint=[0.48,0.29,0.17];
 const OAK:Paint=[0.71,0.48,0.26];const STEEL:Paint=[0.35,0.46,0.52];
-const LIGHT:Paint=[0.68,0.78,0.80];const WATER:Paint=[0.16,0.45,0.64];
+const LIGHT:Paint=[0.68,0.78,0.80];
 const CYAN:Paint=[0.54,0.80,0.88];const ICE:Paint=[0.81,0.94,0.96];
 const RED:Paint=[0.74,0.17,0.13];const WHITE:Paint=[0.91,0.89,0.76];
 const ROPE:Paint=[0.72,0.59,0.36];const AMBER:Paint=[0.79,0.52,0.23];
@@ -34,22 +35,28 @@ fn catch(k:&mut Kit<'_>) {
     for (i,x) in [4.1,11.9].into_iter().enumerate() {
         let (l,r)=(x-3.3,x+3.3);
         k.block([l,r,5.85,6.18,2.0,14.0],STEEL);
-        k.block([l+0.25,r-0.25,6.18,6.52,2.28,13.72],if i==0{CYAN}else{WATER});
         for xx in [l,r-0.34] {k.block([xx,xx+0.34,6.18,9.15,2.0,14.0],LIGHT);}
         for z in [2.0,13.66] {k.block([l+0.34,r-0.34,6.18,9.15,z,z+0.34],LIGHT);}
         if i==0 {
+            k.block([l+0.25,r-0.25,6.18,6.52,2.28,13.72],CYAN);
             for (dx,z,r) in [(-1.8,4.0,0.77),(-0.1,6.8,0.92),(1.5,4.5,0.78),(-1.5,10.6,0.72),(0.5,11.2,0.75),(1.9,8.7,0.68)] {ice(k,x+dx,z,6.52,r);}
-        } else {
-            for (dx,z) in [(-1.35,4.6),(0.8,8.4),(-0.8,11.7)] {
-                k.block([x+dx,x+dx+1.05,6.52,6.56,z,z+0.12],CYAN);
-            }
-            k.ring([x+2.2,3.0],&[(0.38,6.52,DARK),(0.40,6.65,STEEL),(0.16,6.70,DARK),(0.01,6.71,DARK)]);
         }
     }
     // A true brass tap and return hose fitted to the basin's rear.
     k.ring([14.9,2.7],&[(0.28,9.15,AMBER),(0.33,9.35,LIGHT),(0.28,12.0,STEEL),(0.02,12.05,AMBER)]);
     k.block([12.85,14.9,11.65,12.0,2.48,2.92],AMBER);
     k.block([12.65,13.05,10.75,11.65,2.48,2.92],AMBER);
+}
+
+fn holding_basin(k: &mut Kit<'_>) {
+    // The tap discharges inside the deep return tray, clear of the ice.
+    let corners = [[8.94,2.34], [8.94,13.66], [14.86,13.66], [14.86,2.34]]
+        .map(|[x,z]| k.point([x,8.31,z]));
+    let start = Vec3::from_array(k.point([12.87,10.86,2.82]));
+    let end = Vec3::from_array(k.point([12.61,8.24,3.24]));
+    let unit = k.scale[1];
+    park_fountain_basin::basin_surface(&mut k.mesh.solid, corners, [end.x,end.z], 16. * unit);
+    park_fountain_basin::spillway(&mut k.mesh.solid, start, end, 0.32 * unit, 3.);
 }
 fn buoys(k:&mut Kit<'_>) {
     table(k,4.1,OAK);
@@ -107,8 +114,10 @@ fn cold(k:&mut Kit<'_>) {
             k.block([l-0.17,r+0.17,9.4,10.12,1.79,14.21],LIGHT);
             k.block([l,r,10.12,10.31,2.0,14.0],CYAN);
         }
-        k.block([x-0.85,x+0.85,7.2,7.75,14.0,14.43],DARK);
-        k.block([x-0.60,x+0.60,7.31,7.65,14.43,14.55],LIGHT);
+        // The scale occupies the south approach. Open all three bins
+        // from the clear cross aisle along their north edge.
+        k.block([x-0.85,x+0.85,7.2,7.75,1.57,2.0],DARK);
+        k.block([x-0.60,x+0.60,7.31,7.65,1.45,1.57],LIGHT);
     }
 }
 fn crates(k:&mut Kit<'_>) {
@@ -145,5 +154,8 @@ pub(super) fn fixture(k:&mut Kit<'_>,kind:Kind)->bool {
     let start=k.mesh.solid.positions.len();
     match kind {Kind::MaraisCatch=>catch(k),Kind::MaraisBuoys=>buoys(k),Kind::MaraisCold=>cold(k),Kind::MaraisCrates=>crates(k),Kind::MaraisDesk=>desk(k),_=>return false}
     k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+    if matches!(kind, Kind::MaraisCatch) {
+        holding_basin(k);
+    }
     true
 }

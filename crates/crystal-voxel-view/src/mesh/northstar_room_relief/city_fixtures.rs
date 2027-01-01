@@ -20,6 +20,8 @@ mod ely_portage;
 mod moorhead_grain;
 #[path="marais_harbor.rs"]
 mod marais_harbor;
+#[path = "waterfront.rs"]
+mod waterfront;
 #[path="millwright_hall.rs"]
 mod millwright_hall;
 #[path="river_library.rs"]
@@ -292,7 +294,14 @@ fn owns(f:&Fixture,x:usize,z:usize,role:u8)->bool {
     };
     role==expected && (l..l+w).contains(&x) && (t..t+h).contains(&z)
 }
-pub(super) fn wall(k:&mut Kit<'_>,role:u8)->bool {warming_house::back_wall(k,role)||river_cabin::back_wall(k,role)||river_library::wall(k,role)||border_cafe::back_wall(k,role)||logging_gallery::back_wall(k,role)}
+pub(super) fn wall(k: &mut Kit<'_>, role: u8) -> bool {
+    waterfront::wall(k, role)
+        || warming_house::back_wall(k, role)
+        || river_cabin::back_wall(k, role)
+        || river_library::wall(k, role)
+        || border_cafe::back_wall(k, role)
+        || logging_gallery::back_wall(k, role)
+}
 pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
     if fixtures(&plans()[k.plot.plan].map).iter().any(|f| owns(f,k.plot.x,k.plot.z,role)) {
         // The weather station has a source-local physical flooring base.
@@ -333,6 +342,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
     let Some(p) = plots.first().map(|p| &plans()[p.plan]) else {
         return;
     };
+    waterfront::equipment(mesh, g, plots, &p.map);
     for f in fixtures(&p.map) {
         let members=if matches!(f.kind,Kind::WarmingSupply|Kind::TackleNets|Kind::RiverChest|Kind::MillwrightModel|Kind::LibraryRearBooks|Kind::LibraryReadingDesk|Kind::CafeDrinks|Kind::CafeCheckout|Kind::CafeBread|Kind::CafeTea|Kind::MuseumCatalogue) {
             // Supply cupboard and net shelf use mixed display/bookshelf
@@ -352,6 +362,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         } else {
             signature::field_fixture(&mut k, f.kind, f.rect[2], f.rect[3], f.donor);
         }
+        waterfront::face_aisle(&mut k, f.kind, first_s);
         k.mesh
             .solid
             .cutaway_ranges

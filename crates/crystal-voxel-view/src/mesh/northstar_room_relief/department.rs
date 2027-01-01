@@ -22,41 +22,42 @@ fn index(p: &Plan) -> Option<usize> {
     }
 }
 fn palette(i:usize)->(Paint,Paint){[([0.42,0.28,0.16],[0.27,0.48,0.55]),([0.50,0.67,0.67],[0.20,0.47,0.52]),([0.47,0.31,0.15],[0.43,0.30,0.54]),([0.38,0.48,0.27],[0.58,0.68,0.34]),([0.38,0.49,0.55],[0.12,0.36,0.52])][i]}
-pub(super) fn wall(k:&mut Kit<'_>,p:&Plan)->bool{
-    let Some(i)=index(p) else{return false;};
-    if k.plot.role!=b'W'{return false;}
-    let (body,trim)=palette(i);
-    let rear=k.plot.z<2;
-    let front=k.plot.z+2>=p.height;
-    let h=if rear{if k.plot.z==0{28.}else{25.}}else if front{2.5}else{5.4};
-    let start=k.mesh.solid.positions.len();
-    k.block([0.,16.,0.,1.4,0.,16.],DARK);
-    k.block([0.,16.,1.4,h-0.65,0.35,15.65],body);
-    k.block([0.,16.,h-0.65,h,0.,16.],trim);
-    if rear{
-        // The actual native sign, shelf or window picture stays readable
-        // on the rear-facing wall, with a proper raised brass sill.
-        k.block([0.6,15.4,7.3,23.1,15.65,15.85],DARK);
-        if k.plot.z==1 && k.plot.row>=2 && p.role(k.plot.x,0)==b'W' {
-            let (u0,_,v0,_)=k.grid.uv(k.plot.column,k.plot.row-2);
-            let (_,u1,_,v1)=k.grid.uv(k.plot.column+1,k.plot.row+1);
-            let pts=[[1.,8.,15.87],[15.,8.,15.87],[15.,22.5,15.87],[1.,22.5,15.87]].map(|v|k.point(v));
-            append_quad(&mut k.mesh.textured,pts,[0.,0.,1.],[[u0,v1],[u1,v1],[u1,v0],[u0,v0]],[1.;4]);
-        }else{k.front([1.,15.,8.0,22.5,15.87]);}
-        for x in [0.2,15.0]{k.block([x,x+0.65,6.8,23.55,15.65,15.99],BRASS);}
-        k.block([0.,16.,6.8,7.4,15.6,15.99],IVORY);
-    }else{
-        k.block([0.,16.,1.8,2.4,15.66,15.96],BRASS);
+#[path = "department_hall.rs"]
+mod hall;
+
+pub(super) fn wall(k: &mut Kit<'_>, p: &Plan) -> bool {
+    let Some(level) = index(p) else { return false };
+    if k.plot.role != b'W' {
+        return false;
     }
-    k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+    hall::wall(k, level);
     true
 }
 pub(super) fn floor(k:&mut Kit<'_>,p:&Plan)->bool{
     if index(p).is_none()||!matches!(k.plot.role,b'C'|b'D'|b'S'){return false;}
+    if entrance_apron(p, k.plot.x, k.plot.z) {
+        let x = k.plot.x;
+        let start = k.mesh.solid.positions.len();
+        k.block([0.,16.,-0.12,0.,0.,16.],DARK);
+        if matches!(x, 7 | 8) {
+            k.block([0.,16.,0.,0.17,0.,16.], [0.42,0.16,0.14]);
+            let edge = if x == 7 { 1. } else { 14. };
+            k.block([edge,edge+1.,0.17,0.2,0.,16.],BRASS);
+        } else {
+            let edge = if x == 6 { 12. } else { 0. };
+            k.block([edge,edge+4.,0.,2.5,0.,16.],DARK);
+            k.block([edge,edge+4.,2.5,3.,0.,16.],BRASS);
+        }
+        k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+        return true;
+    }
     // A complete case run gets its real display below. The source artwork
     // remains as fallback if a camera crops a whole fixture's extent.
     k.top(0.025);
     true
+}
+fn entrance_apron(p: &Plan, x: usize, z: usize) -> bool {
+    index(p) == Some(0) && (6..10).contains(&x) && (8..10).contains(&z)
 }
 #[derive(Clone,Copy)]
 struct Group {rect:[usize;4],role:u8}
@@ -95,17 +96,17 @@ const LEVELS: [Department; 5] = [
     Department {
         placard: "Level3",
         samples: ["magnets", "mplsCarbon", "storeChest", "toolbox"],
-        companion: ["mplsCarbon", "nest", "storePack", "storeRolls"],
+        companion: ["mplsCarbon", "magnets", "storePack", "storeRolls"],
     },
     Department {
         placard: "Level4",
-        samples: ["Balance", "Mortar", "Vitamins", "storePreserves"],
-        companion: ["storeFlasks", "Vitamins", "storeRolls", "tins"],
+        samples: ["Balance", "Mortar", "Vitamins", "vials"],
+        companion: ["storeFlasks", "Vitamins", "medicine", "tins"],
     },
     Department {
         placard: "Level5",
         samples: ["discs", "mplsCases", "storeLetters", "mplsCases"],
-        companion: ["mplsCases", "discs", "discs", "storeChest"],
+        companion: ["mplsCases", "discs", "storeLetters", "storeChest"],
     },
 ];
 
@@ -149,18 +150,29 @@ fn furnishing(p: &Plan, level: usize, plot: &Plot) -> Option<(Stand, Quat)> {
         (2, 15, 6) => "storeRolls",
         (3, 6 | 13, 4 | 6) => "Mortar",
         (3, 12, 6) => "storeFlasks",
-        (3, 7 | 14, 4 | 6) => "storeRolls",
+        (3, 7 | 14, 4 | 6) => "Vitamins",
         (3, 15, 6) => "Vitamins",
         (_, _, 1) => stock.samples[x % 4],
-        _ if plot.role == b'S' => stock.companion[(x + z) % 4],
-        _ => stock.samples[(x + z) % 4],
+        _ if plot.role == b'S' || (x / 2 + z / 2) % 2 == 1 => stock.companion[(x + z / 2) % 4],
+        _ => stock.samples[(x / 2 + x + z) % 4],
     };
-    let turn = match (level, x, z) {
-        (1, 3 | 7, 4 | 5) | (2, 5, 4..=7) => -FRAC_PI_2,
-        (1, 15, 5 | 6) => FRAC_PI_2,
-        _ => 0.,
+    let (turn, low) = match (level, x, z) {
+        (_, _, 1) => (0., false),
+        (1, 3, 4 | 5) => (FRAC_PI_2, z == 5),
+        (1, 7, 4 | 5) | (2, 5, 4..=7) => (-FRAC_PI_2, z % 2 == 1),
+        (1, 15, 5 | 6) => (FRAC_PI_2, true),
+        // Long banks of cases face the two side aisles. Keep each pair
+        // back to back, with clear access down both sides.
+        (1, 24 | 25, 4..=7) => (-FRAC_PI_2, x == 24),
+        (3, 18 | 19 | 22 | 23, 4..=7) | (2, 20 | 21, 6..=9) => {
+            (if x % 2 == 0 { -FRAC_PI_2 } else { FRAC_PI_2 }, z % 2 == 1)
+        }
+        (2, 12 | 13, 8 | 9) | (4, 22 | 23, 8 | 9) => (FRAC_PI_2, x % 2 == 1),
+        (_, _, 8 | 9) => (PI, z == 8),
+        _ if z > 0 && p.role(x, z - 1) == b'.' => (PI, true),
+        _ => (0., z % 2 == 1),
     };
-    let stand = Stand::stocked(&p.map, name, z == 1, z != 1 && z % 2 == 1)?;
+    let stand = Stand::stocked(&p.map, name, z == 1, low)?;
     Some((stand, Quat::from_rotation_y(turn)))
 }
 
@@ -169,15 +181,26 @@ pub(super) fn append(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots: &[P
     let Some(level) = index(p) else { return };
     let floor = &LEVELS[level];
     let unit = housewares::unit(grid);
+    hall::entrances(mesh, grid, plots, p, level);
     for group in groups(p) {
         let Some(parts) = link::group(mesh, grid, plots, group.role, group.rect) else { continue };
         let [x, z, width, depth] = group.rect;
-        if group.role == b'D' && width == 2 && depth == 2 {
+        if entrance_apron(p,x,z) {
+            continue;
+        }
+        // Cover the flat stock drawing only under a complete matching
+        // group. The low plinth stays in place when a tall display fades.
+        let mut base = link::model(mesh, grid, &parts, finish(&p.style));
+        let start = base.mesh.solid.positions.len();
+        base.block([0.,16.,0.028,0.05,0.,16.], DARK);
+        base.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+        // One numbered feature stand per floor, clear of the front return.
+        let display = [(20,4), (18,4), (22,4), (18,4), (18,4)][level];
+        if group.role == b'D' && width == 2 && depth == 2 && (x,z) == display {
             let start = mesh.solid.positions.len();
             let k = link::model(mesh, grid, &parts, finish(&p.style));
             let at = Vec3::from_array(k.point([8., 0.051, 8.]));
-            let samples = if (x + z) % 4 == 0 { floor.companion } else { floor.samples };
-            if Stand::island(&mut k.mesh.solid, at, unit, floor.placard, samples) {
+            if Stand::island(&mut k.mesh.solid, at, unit, floor.placard, floor.samples) {
                 k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
                 continue;
             }
