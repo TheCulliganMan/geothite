@@ -35,6 +35,7 @@ mod travel;
 mod turn_steps;
 
 use crate::footing::actor_ground_point;
+use crate::grass_rustle::GroundContact;
 use crate::{
     TerrainRevisionCache, VOXEL_RENDER_LAYER, VoxelMaterial,
     VoxelViewStatus, actor_foot, resolved_footing_height, visual_point_to_voxel,
@@ -847,6 +848,7 @@ pub(crate) struct ModeledActors {
     actor_warmup: crate::actor_worker::browser::Warmup,
     pub(crate) people_gpu: crate::open_people_skin::PeopleGpu,
     field_materials: crate::open_people_skin::FigureMaterials,
+    pub(super) grass_contacts: Vec<GroundContact>,
     flight: formation::Formation,
     canoe_meshes: Option<canoe::BoatMeshes>,
     bike_meshes: Option<crate::bicycle::BikeMeshes>,
@@ -1980,6 +1982,8 @@ pub(crate) fn sync(
     let regional = frame.map_id.starts_with("Mn");
     let expressive_turns = regional && !reduce_motion;
     let battle = battle.as_deref().filter(|battle| battle.active);
+    state.grass_contacts.clear();
+    let track_grass = !reduce_motion && battle.is_none() && footing.grass_material.is_some();
     let battle_kinds = battle
         .into_iter()
         .flat_map(|battle| battle.trainers.iter().flatten())
@@ -2470,6 +2474,19 @@ pub(crate) fn sync(
             (Vec2::ZERO, 0.)
         };
         let lift = cruise + climb + hop.map_or(0., crystal_render_api::VisualCompanionHop::lift);
+        // This pass also sees wild visitors that aren't map objects. Only
+        // living, grounded creatures can brush the grass at their support.
+        if track_grass
+            && rig.is_some()
+            && !swimming
+            && lift == 0.
+            && span.is_none()
+            && matches!(actor.id, VisualActorId::Object(_))
+        {
+            state
+                .grass_contacts
+                .push(GroundContact::new(actor, render_foot, height));
+        }
         let grade = if regional && !swimming && tabletop.is_none() && span.is_none()
             && (rig.is_some() || kind.is_bicycle())
         {
@@ -2875,6 +2892,7 @@ pub(crate) fn sync(
         } else {
             height
         };
+        let immersion = swimmer_depth(&frame, actor, kind);
         let height = height
             + surf_seat.map_or(0., |(seat, scale)| seat.point.y * scale)
             + if paddling {
@@ -2882,7 +2900,7 @@ pub(crate) fn sync(
             } else {
                 0.
             }
-            - swimmer_depth(&frame, actor, kind);
+            - immersion;
         let uniform = regional_people::costume(&actor.source_id)
             .map(|look| look.color)
             .or_else(|| crate::npc_uniform::source_color(kind, images.get(&actor.texture)));
@@ -2914,8 +2932,8 @@ pub(crate) fn sync(
                 });
                 serde_json::json!({"map":frame.map_id.as_ref(),"id":format!("{:?}",actor.id),
                     "source":actor.source_id.as_ref(),"point":actor_ground_point(&frame,actor).to_array(),
-                    "support":height + swimmer_depth(&frame,actor,kind),
-                    "root":height,"immersion":swimmer_depth(&frame,actor,kind),"scale":scale,
+                    "support":height + immersion,
+                    "root":height,"immersion":immersion,"scale":scale,
                     "cell":cell.map(|c|c.to_array()),"tile":tile.map(|t|format!("{:?}",t.source)),
                     "shape":tile.map(|t|format!("{:?}",crate::shape_for_source(&t.source)))})
             });
@@ -2931,6 +2949,15 @@ pub(crate) fn sync(
         let hop_step = traversal.as_ref().and_then(|t| t.step)
             .filter(|_| hop_weight > 0.)
             .map(|step| (step.progress, hop_weight));
+        if track_grass
+            && !riding
+            && immersion == 0.
+            && seat.is_none()
+            && matches!(actor.id, VisualActorId::Object(_))
+        {
+            let foot = actor_ground_point(&frame, actor);
+            state.grass_contacts.push(GroundContact::new(actor, foot, ground));
+        }
         let grade = if regional && !riding && hop_weight == 0. && cast.is_none() && seat.is_none() {
             crate::mesh::ridge_steps::Grade::near(
                 &frame,
@@ -4292,6 +4319,39 @@ mod tests {
                 Some(&Visibility::Inherited)
             );
         }
+    }
+
+    #[test]
+    fn grass_contacts_include_people_and_living_creatures_but_skip_displays() {
+        let mut app = actor_test_app();
+        let mut npc = actor();
+        npc.id = VisualActorId::Object(1);
+        let mut partner = actor();
+        partner.id = VisualActorId::Object(1 << 16);
+        partner.source_id = "species:TOTODILE:icon_monster".into();
+        let mut doll = actor();
+        doll.id = VisualActorId::Object(2);
+        doll.source_id = "display:PIKACHU:icon_pikachu".into();
+        app.world_mut().resource_mut::<VisualWorldFrame>().actors =
+            vec![actor(), npc, partner, doll];
+        app.world_mut()
+            .resource_mut::<TerrainRevisionCache>()
+            .grass_material = Some(Handle::default());
+        app.update();
+        let state = app.world().resource::<ModeledActors>();
+        assert_eq!(
+            state.grass_contacts.len(),
+            2,
+            "only the NPC and partner should supply model contacts"
+        );
+        app.insert_resource(crate::ReducedMotion(true));
+        app.update();
+        assert!(
+            app.world()
+                .resource::<ModeledActors>()
+                .grass_contacts
+                .is_empty()
+        );
     }
 
     #[test]

@@ -268,7 +268,7 @@ fn leaf_color(rgba: vec4<f32>, code: u32) -> vec4<f32> {
 
 // XY is the slope in world XZ, Z is compression under the sole. Sample
 // undeformed positions so a gust can't carry the footprint across the field.
-fn grass_pressure(xz: vec2<f32>, root_y: f32) -> vec3<f32> {
+fn grass_pressure(xz: vec2<f32>, root_y: f32, height: f32) -> vec3<f32> {
     let bounds = grass.trail.bounds;
     if any(xz < bounds.xy) || any(xz > bounds.zw) {
         return vec3<f32>(0.0);
@@ -297,7 +297,11 @@ fn grass_pressure(xz: vec2<f32>, root_y: f32) -> vec3<f32> {
         let falloff = (1.0 - smoothstep(0.12, 1.0, sqrt(d2)))
             * (1.0 - smoothstep(0.16, 0.48, level));
         let force = falloff * mix(response.x, response.y, t);
-        let sweep = 1.40 * spread + forward * (1.08 - 0.58 * dot(spread, spread));
+        // A running trainer has a wider reach than a walking neighbor.
+        // Scale each bend by its own footprint before blending overlaps.
+        let tip = smoothstep(0.0, 1.0, height * response.z);
+        let sweep = (1.40 * spread + forward * (1.08 - 0.58 * dot(spread, spread)))
+            * (0.54 + 0.46 * tip);
         let press = (1.0 - smoothstep(0.01, 0.29, d2)) * max(force, 0.0);
 
         // Blend directions at corners without multiplying the pressure when
@@ -531,13 +535,11 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
         if grass.wind.w > 0.0 && height > 0.0 {
             sweep = native_leaf_wind(world, time-frame_delta) * (0.036 + 0.137 * flex);
         }
-        let inverse_radius = grass.trail.response[0].z;
-        if inverse_radius > 0.0 && rise > 0.0 {
-            let brush = grass_pressure(world.xz, world.y - height * world_scale);
+        if grass.trail.response[0].z > 0.0 && rise > 0.0 {
+            let full_height = height * world_scale;
+            let brush = grass_pressure(world.xz, world.y - full_height, full_height);
             if any(brush != vec3<f32>(0.0)) {
-                let tip = smoothstep(0.0, 1.0, height * world_scale * inverse_radius);
-                let bend = brush.xy * (0.54 + 0.46 * tip);
-                tilt = normalize(vec3<f32>(bend.x, 1.0, bend.y));
+                tilt = normalize(vec3<f32>(brush.x, 1.0, brush.y));
                 // Let the wind return smoothly as the sole lifts. Rotation
                 // preserves length even when the grass bends downwind.
                 sweep *= 1.0 - 0.82 * brush.z;
