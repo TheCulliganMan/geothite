@@ -2648,7 +2648,7 @@ impl GameDataSet {
     pub fn validate_saved_flag_references(&self, flags: &EventFlagMemory) -> Result<()> {
         core_validate_saved_flag_references(
             flags,
-            |flag| self.saved_event_flag_exists(flag),
+            |flag| self.is_mankato_road_receipt(flag) || self.saved_event_flag_exists(flag),
             |flag| self.saved_engine_flag_exists(flag),
         )
         .map_err(|error| anyhow::anyhow!("{error}"))

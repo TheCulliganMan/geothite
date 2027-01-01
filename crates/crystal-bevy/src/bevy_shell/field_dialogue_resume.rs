@@ -3,6 +3,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use super::{
     BevyRuntimeShell, MenuCursor, VisibleFieldTextReveal, arm_visible_active_script_cursor,
@@ -269,6 +270,24 @@ fn restore_choice(shell: &mut BevyRuntimeShell) -> Result<()> {
     Ok(())
 }
 
+// A save on a later page contains the entire old conversation. Only restart
+// the printer for the two exact versions that mentioned the north road gift.
+fn retired_mankato_page(map: &str, page: &SavedPage) -> bool {
+    let expected = match (map, page.label.as_str()) {
+        ("MnMankato", "MnWayPrairieCoachText") => {
+            "1604121147a5536c4d136a59bf6531fa69687fce6db1d92658042df5332e9072"
+        }
+        ("MnMankatoGym", "MnMankatoGymLeaderGiftText") => {
+            "3824bdad866830f56064ae78713feb4d4bae7489311f7da3e5fdc478f9ba403b"
+        }
+        _ => return false,
+    };
+    page.text.split('\u{1e}').nth(page.page_index).is_some_and(|old| {
+        page.visible_chars <= old.chars().count()
+            && format!("{:x}", Sha256::digest(page.text.as_bytes())) == expected
+    })
+}
+
 fn restore_page(shell: &mut BevyRuntimeShell) -> Result<()> {
     let Some(encoded) = shell
         .shell
@@ -280,7 +299,7 @@ fn restore_page(shell: &mut BevyRuntimeShell) -> Result<()> {
     else {
         return Ok(());
     };
-    let page: SavedPage =
+    let mut page: SavedPage =
         serde_json::from_str(encoded).context("decode saved field dialogue page")?;
     let snapshot = shell.shell.presentation_snapshot()?;
     let text = snapshot
@@ -290,12 +309,18 @@ fn restore_page(shell: &mut BevyRuntimeShell) -> Result<()> {
         .context("saved field dialogue has no script text")?;
     let pages =
         visible_field_dialog_pages(&snapshot, shell).context("saved dialogue has no pages")?;
+    let current = pages.join("\u{1e}");
+    if page.text != current && retired_mankato_page(&snapshot.overworld.map_name, &page) {
+        page.text.clone_from(&current);
+        page.page_index = 0;
+        page.visible_chars = 0;
+    }
     ensure!(
         page.version == 1
             && snapshot.ui.text_window_open
             && snapshot.battle.is_none()
             && page.label == text.label
-            && page.text == pages.join("\u{1e}")
+            && page.text == current
             && page.page_index < pages.len()
             && page.visible_chars <= pages[page.page_index].chars().count(),
         "saved field dialogue page does not match its native text owner"

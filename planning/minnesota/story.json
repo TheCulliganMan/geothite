@@ -8973,7 +8973,7 @@
     },
     "MnMankato": {
       "MnWayGardenCoachText": ["bb04e7bdc1f016c31a5eea8ebc8d75521976d156e278b740cb74b962d889db8a", [["GYM's up the hill."], ["See the lab?"], ["Check the notebook", "east of it."], ["I could swear", "those 6s were 7s."]]],
-      "MnWayPrairieCoachText": ["d1f95a582242169bb34ef53a293e8299cf108a22050e1f0f4f16218d451fc886", [["MINNEAPOLIS?"], ["North road."], ["TORVEN leaves", "a SUPER POTION"], ["up there for", "GYM winners."]]],
+      "MnWayPrairieCoachText": ["d1f95a582242169bb34ef53a293e8299cf108a22050e1f0f4f16218d451fc886", [["MINNEAPOLIS?"], ["Take ROUTE 3", "north out of town."]]],
       "MnMKGymSignText": ["858496c98da88d53808a94a85ec60792bc44106e4aec7ced984e6ed1f06b99ef", [["MANKATO GYM", "West of this sign."], ["BLUE EARTH QUARRY", "TORVEN / GROUND"], ["PRAIRIE BADGE Mind", "the drops!"], ["No climbing back!"]]],
       "MN_MK_GARDENERJourneyAftermathText": ["9a01cd34735ce6482666ac94ec064f14b8e226b409c60c1d3f27325c576cf042", [["I can put the pots", "out again."], ["Look, there's", "mud under them!"], ["The notebook's", "still on the left."]]],
       "MN_MK_GARDENERText": ["7d712d719581223da54a132548688d9ff73b1dc48d70918dbebfb51a8edd0d59", [["The ditch", "went dry."], ["I checked", "that notebook"], ["on the left."], ["Both 6s used", "to be 7s."]]],
@@ -8986,7 +8986,7 @@
     },
     "MnMankatoGym": {
       "MnMankatoGymGuideText": ["1f1b8c58364b19957c7f1f6c026d6c46befb7d3f2e7573a41ac6f6b0ac798da6", [["GUIDE: TORVEN digs", "GROUND types!"], ["Try GRASS moves on", "MUDNIP."], ["It's WATER and", "GROUND."], ["Both weak to", "GRASS!"]]],
-      "MnMankatoGymLeaderGiftText": ["b26c056698dc832db3c7d59ad1248aecc1cfbcd03e7af60f3b706754654763e1", [["TORVEN: You won", "the PRAIRIE BADGE!"], ["Here's my TM for", "MUD-SLAP."], ["A radio crackles."], ["...ROUTE 4 bridge", "signal out..."], ["TORVEN: Odd. They", "always call from"], ["RAIL DISPATCH in", "MINNEAPOLIS first."], ["Going north?"], ["I left you a SUPER", "POTION on ROUTE 3."]]],
+      "MnMankatoGymLeaderGiftText": ["b26c056698dc832db3c7d59ad1248aecc1cfbcd03e7af60f3b706754654763e1", [["TORVEN: You won", "the PRAIRIE BADGE!"], ["Here's my TM for", "MUD-SLAP."], ["A radio crackles."], ["...ROUTE 4 bridge", "signal out..."], ["TORVEN: Odd. They", "always call from"], ["RAIL DISPATCH in", "MINNEAPOLIS first."]]],
       "MnMankatoGymLeaderFullText": ["02d92821a1ec2b56ec1de4b492c42de2309b04467bbb654ba7da5e0709116ec2", [["TORVEN: You won", "the PRAIRIE BADGE!"], ["Make room for", "my MUD-SLAP TM."], ["Need HM CUT?"], ["ROUTE 2 east to", "the river bridge."], ["Cross it. Look", "for the TOOL SHED"], ["in the southeast."], ["For MINNEAPOLIS,"], ["take ROUTE 3", "north."]]],
       "MN_GYM_2_TRAINER_1AfterVisit0Text": ["05eff83577654693facc2e9738bcd02040e9bbad4416ef11f7cff4b98d11d2a5", [["CALDREN:", "See that dirt"], ["under SODCALF's", "hoof?"], ["It's moving."], ["...Wrong hoof."]]],
       "MN_GYM_2_TRAINER_2AfterText": ["5a4e84fe1163e5fc3305cbc6e6fdd68c78b910ff9258bb5007463fe24e5751f0", [["JOREL: East", "stairs to TORVEN."], ["If you hear", "that knock,"], ["MUDNIP's digging."], ["Time for a", "FLYING type!"]]],
@@ -30889,9 +30889,8 @@
           ["The gardener had", "to move his pots."]
         ],
         "MnWayPrairieCoachText": [
-          ["MINNEAPOLIS? Take", "the north road."],
-          ["TORVEN leaves a", "SUPER POTION"],
-          ["there for GYM", "winners."]
+          ["MINNEAPOLIS?"],
+          ["Take ROUTE 3", "north out of town."]
         ]
       },
       "MnR09Cave1F": {
@@ -65724,9 +65723,8 @@
           "id": "MnWayPrairieCoach",
           "after": "EVENT_MN_GYM_2_DEFEATED",
           "pages": [
-            ["MINNEAPOLIS? Take", "the north road."],
-            ["TORVEN leaves a", "SUPER POTION"],
-            ["there for GYM", "winners."]
+            ["MINNEAPOLIS?"],
+            ["Take ROUTE 3", "north out of town."]
           ],
           "until": "EVENT_MN_GYM_3_DEFEATED"
         },

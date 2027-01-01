@@ -4740,6 +4740,7 @@ impl CrystalRuntime {
         crate::save_compatibility::restore_trail_checkpoint(self.data(), &mut state);
         crate::save_compatibility::restore_craft_house_landing(self.data(), &mut state);
         crate::save_compatibility::restore_exhibit_aisle(self.data(), &mut state);
+        self.data().restore_mankato_road(&mut state);
         self.data().restore_mankato_valley_landing(&mut state);
         self.data().restore_river_valley_landing(&mut state);
         self.data().restore_neighborhood_landing(&mut state);

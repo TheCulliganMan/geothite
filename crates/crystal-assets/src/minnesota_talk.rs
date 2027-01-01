@@ -25,6 +25,8 @@ mod glacier_home;
 mod itasca_station;
 #[path = "kettle_trail.rs"]
 mod kettle_trail;
+#[path = "mankato_road_save.rs"]
+mod mankato_road_save;
 #[path = "mankato_valley.rs"]
 pub(crate) mod mankato_valley;
 #[path = "neighborhood_homes.rs"]
@@ -45,8 +47,6 @@ mod league_lobby;
 mod minneapolis_streets;
 #[path = "mill_clinic.rs"]
 mod mill_clinic;
-#[path = "prairie_gift.rs"]
-mod prairie_gift;
 #[path = "st_cloud_neighborhoods.rs"]
 mod st_cloud_neighborhoods;
 #[path = "st_paul_fair_gate.rs"]
@@ -99,7 +99,6 @@ impl GameDataSet {
         self.materialize_minneapolis_streets()?;
         self.materialize_st_cloud_neighborhoods()?;
         self.materialize_st_paul_streets()?;
-        self.materialize_prairie_gift()?;
         let mut portraits = Vec::new();
         self.materialize_rose_walk(&mut portraits)?;
         self.materialize_city_challenges()?;
