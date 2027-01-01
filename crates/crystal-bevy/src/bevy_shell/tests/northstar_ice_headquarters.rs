@@ -13,7 +13,7 @@ use super::super::{
     complete_visible_smoke_player_name_if_needed, initialize_bevy_runtime_shell,
     mark_runtime_snapshot_dirty,
 };
-use super::northstar_ice_lair::{choice, event, page, path, save, talk};
+use super::northstar_ice_lair::{actions, choice, event, page, path, save, talk};
 use super::winona::{at, finish, load, press, travel};
 
 const KEY: &str = "EVENT_MN_ICE_HQ_CARD_RECEIVED";
@@ -588,14 +588,9 @@ pub(super) fn play_chapter(
         "MN_REED_RELAY",
         "EVENT_MN_REED_RELAY_DEFEATED"
     ));
-    if c.snapshot()
-        .expect("Reed aftermath")
-        .ui
-        .pending_yes_no
-        .is_some()
-    {
-        page(&mut c, "MnBlueSlipAskText");
-        choice(&mut c, false);
+    let aftermath = c.snapshot().expect("Reed aftermath").ui;
+    if aftermath.pending_yes_no.is_some() || aftermath.menu.is_some() {
+        actions::SLIP.pick(&mut c, "KEEP SLIP");
     }
     finish(&mut c);
     assert!(!event(&c, POWER));
@@ -695,8 +690,7 @@ fn finish_from_relay(
         .scripts
         .contains_key("MnAssistCell")
     {
-        page(&mut c, "MnAssistCellAskText");
-        choice(&mut c, false);
+        actions::CELL.pick(&mut c, "GO ALONE");
     }
     finish(&mut c);
     assert!(event(&c, RESCUED));

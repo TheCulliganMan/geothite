@@ -220,10 +220,11 @@ pub(super) fn capitol() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         super::super::northstar_ice_lair::page(&mut c, "MnNSTPMinaQuestText");
         assert!(!event(&c, MANIFEST));
         if r.data().maps[DEPOT].scripts.contains_key("MnBlueRollAsk") {
-            super::super::northstar_ice_lair::page(&mut c, "MnBlueRollAskText");
+            use super::super::northstar_ice_lair::actions;
+            actions::ROLL.show(&mut c);
             assert!(event(&c, MANIFEST));
             assert!(!event(&c, "EVENT_MN_ROLL_DECIDED"));
-            super::super::northstar_ice_lair::choice(&mut c, false);
+            actions::ROLL.pick(&mut c, "12A AND 12B");
             super::super::northstar_ice_lair::page(&mut c, "MnBlueNumbersText");
         }
         finish(&mut c);

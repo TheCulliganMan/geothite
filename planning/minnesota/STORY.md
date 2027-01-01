@@ -117,6 +117,33 @@ or observing a controller session.
 | MnLeagueChampion | Casey, object 1 | MnLeagueChampionChallenge 18 and MnLeagueChampionBattleStart 2 | The partner's cue |
 | MnLeagueHallOfFame | Family, object 2 | MnBlueHall 0–4 and MnBlueHallVisit0 or MnBlueHallVisit1 1–4 | The family hears the chosen call |
 
+### Choices with two outcomes
+
+The [field menus](../../crates/crystal-assets/src/character_continuity/story_choices.rs)
+use the prompts in `scene_dialogue`. Keep each outcome on its own row. A
+save made during a previous prompt can finish it at the original script
+and step. Mina needs an explicit answer because the manifest is already
+signed. Cancelling her menu keeps the choice open. Ellis can play the
+tape again without changing the broadcast decision.
+
+These are static [guide](https://geothite.ryanculligan.com/guide/v1/index.json)
+references for the original prompts in release `2026123003`, source
+`984cb6f16872f6893f1f9bb51d2d7789818882d7`.
+
+| Map | Actor or trigger | Script and steps | Current choices |
+| --- | --- | --- | --- |
+| MnIceRelayFloor | Reed, object 2 | MnBlueSlipAsk 0–3 | Give back or keep slip |
+| MnStPaulUnionDepot | Mina, objects 6 and 7 | MnBlueRollAsk 0–3 | Names or 12A and 12B |
+| MnMinneapolisDispatcherHouse | Ellis, object 2 | MnBlueInterview 4–7 | Broadcast or keep private |
+| MnFairGrandstand | Dad, object 1 | MnGrandFirst, MnGrandSecond and MnGrandHold 2–5, MnGrandSilence 0–3 | Nod or wait, open the hand or keep it closed, sing with her or stay quiet |
+| MnBoundarySafariC01R01 | Dorothy, object 3 | BWS_ROOT_BEER_LADYRootBeerServiceChoices 0–6 and BWS_ROOT_BEER_LADYRootBeerServiceShop 0–7 | Rest team, buy root beer or leave |
+| MnMinneapolisDispatchOffice | Latch, trigger 2 | MnAssistCell 0–5 | Ask a partner or go alone |
+| MnLakeItasca | Bank, triggers 0 and 4 | MnAssistBank 0–5 | Ask a partner or go alone |
+| MnBoundaryIntake | Snagged rope, trigger 20 | MnAssistRope 0–5 | Ask a partner or go alone |
+
+With several eligible partners, the player can send the named partner,
+see the next one or go alone in a single menu.
+
 ### Stories off the main route
 
 At the fair, June raises both hands for quiet. When Totlit crosses the

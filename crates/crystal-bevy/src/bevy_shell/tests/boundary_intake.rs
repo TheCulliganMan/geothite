@@ -3,7 +3,7 @@ use crystal_core::input::GameButton;
 use crystal_runtime::CrystalRuntime;
 
 use super::super::minnesota_research_access::choices;
-use super::super::northstar_ice_lair::{choice, event, page, save, talk, walk};
+use super::super::northstar_ice_lair::{actions, choice, event, page, save, talk, walk};
 use super::super::winona::{at, finish, press, travel};
 use super::{setup, won};
 use crate::bevy_shell::{VisibleShellController, visible_field_dialogue_is_entirely_consumed};
@@ -144,10 +144,10 @@ fn boundary_intake_radio_controls_escape_and_return() {
     assert!(!event(&c, RELEASED));
     page(&mut c, "MnEchoesCurrentText");
     assert!(event(&c, RELEASED));
-    page(&mut c, "MnAssistRopeAskText");
+    actions::ROPE.show(&mut c);
     actor_at(&c, "MN_ARC_INTAKE_IVY", (9, 15));
     actor_at(&c, "MN_ARC_INTAKE_FINN", (11, 15));
-    choice(&mut c, false);
+    actions::ROPE.pick(&mut c, "GO ALONE");
     lift_step(&mut c);
     page(&mut c, "MnLifeHaulText");
     page(&mut c, "MnArcIntakeCrewText");

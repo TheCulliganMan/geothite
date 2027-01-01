@@ -67,7 +67,7 @@ fn scripted(map: &str, script: &str) -> Option<&'static games::Game> {
         }
         "MnFairGrandstand"
             if matches!(
-                script,
+                script.strip_suffix("Menu").unwrap_or(script),
                 "MnGrandFirst" | "MnGrandSecond" | "MnGrandEarly" | "MnGrandLate"
                     | "MnGrandBow" | "MnGrandHold" | "MnGrandHum" | "MnGrandSilence"
                     | "MnGrandSolo" | "MnGrandDuet" | "MnGrandSky"

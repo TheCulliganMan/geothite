@@ -1,5 +1,6 @@
 //! Dialogue, choices and character staging for live Northstar.
 pub(crate) mod fossil_choice;
+mod story_choices;
 
 use crate::runtime_script_authoring::{command as c, preserve_dialogue_commands, scene_dialogue};
 use crate::{GameDataSet, MapModule};
@@ -376,7 +377,8 @@ impl GameDataSet {
         for (name, updates) in character_dialogue()? {
             edit(self, &name, updates)?;
         }
-        crate::world_quests_north::edit(self, "MnR01C00R00", fossil_choice::install)
+        crate::world_quests_north::edit(self, "MnR01C00R00", fossil_choice::install)?;
+        story_choices::install(self)
     }
 }
 

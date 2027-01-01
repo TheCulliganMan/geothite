@@ -1,4 +1,7 @@
 //! Explicit local setup, then native recruitment, dungeon, battles and rescue.
+#[path = "story_choices.rs"]
+pub(super) mod actions;
+
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::PathBuf;
 
@@ -616,8 +619,7 @@ fn dispatch_latch_requires_both_and_rescue_is_final() -> anyhow::Result<()> {
         assert!(!event(&c, RESCUED) && !event(&c, NOTE));
         talk(&mut c, Right);
         choice(&mut c, true);
-        page(&mut c, "MnAssistCellAskText");
-        choice(&mut c, false);
+        actions::CELL.pick(&mut c, "GO ALONE");
         page(&mut c, "MnFlowEllisAtDeskText");
         c = super::minneapolis::capture(c, "CRYSTAL_RESCUE_CAPTURE", "ellis-bridge")?;
         finish(&mut c);

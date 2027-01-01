@@ -11,7 +11,7 @@ use super::super::{
     mark_runtime_snapshot_dirty, visible_start_menu_options,
 };
 use super::interior_life;
-use super::northstar_ice_lair::{choice, event, page, talk, walk};
+use super::northstar_ice_lair::{actions, choice, event, page, talk, walk};
 use super::r10_gallery::{continue_save, settle};
 use super::winona::press;
 
@@ -191,15 +191,15 @@ fn grandstand_beacon_illustrated_cues() {
     let mut stage = setup(SHOW, (5, 10), &[FIDDLE, CHORUS]);
     talk(&mut stage, Up);
     answer(&mut stage, "MnGrandStartText", true);
-    page(&mut stage, "MnGrandFirstText");
+    actions::FIRST.show(&mut stage);
     stage = capture(stage, out, "show-cue.png");
-    choice(&mut stage, false);
-    answer(&mut stage, "MnGrandSecondText", true);
+    actions::FIRST.pick(&mut stage, "WAIT");
+    actions::SECOND.pick(&mut stage, "NOD");
     page(&mut stage, "MnGrandBowText");
     photo(&mut stage, Some(16));
     stage = capture(stage, out, "show-fiddle.png");
-    answer(&mut stage, "MnGrandHoldText", true);
-    answer(&mut stage, "MnGrandSilenceText", true);
+    actions::HOLD.pick(&mut stage, "OPEN HAND");
+    actions::SOLO.pick(&mut stage, "SING WITH HER");
     page(&mut stage, "MnGrandSkyText");
     photo(&mut stage, Some(17));
     stage = capture(stage, out, "show-finale.png");
@@ -404,23 +404,23 @@ fn grandstand_missed_cues_duet_continue_and_solo_replay() {
             true,
         );
         if duet {
-            answer(&mut c, "MnGrandFirstText", true);
+            actions::FIRST.pick(&mut c, "NOD");
             answer(&mut c, "MnGrandEarlyText", true);
-            answer(&mut c, "MnGrandFirstText", false);
-            answer(&mut c, "MnGrandSecondText", false);
+            actions::FIRST.pick(&mut c, "WAIT");
+            actions::SECOND.pick(&mut c, "WAIT");
             answer(&mut c, "MnGrandLateText", true);
             assert!(!event(&c, ENCORE));
         }
-        answer(&mut c, "MnGrandFirstText", false);
-        answer(&mut c, "MnGrandSecondText", true);
+        actions::FIRST.pick(&mut c, "WAIT");
+        actions::SECOND.pick(&mut c, "NOD");
         page(&mut c, "MnGrandBowText");
         photo(&mut c, Some(16));
         if duet {
-            answer(&mut c, "MnGrandHoldText", false);
+            actions::HOLD.pick(&mut c, "KEEP CLOSED");
             answer(&mut c, "MnGrandHumText", true);
         }
-        answer(&mut c, "MnGrandHoldText", true);
-        answer(&mut c, "MnGrandSilenceText", duet);
+        actions::HOLD.pick(&mut c, "OPEN HAND");
+        actions::SOLO.pick(&mut c, if duet { "SING WITH HER" } else { "STAY QUIET" });
         page(
             &mut c,
             if duet {

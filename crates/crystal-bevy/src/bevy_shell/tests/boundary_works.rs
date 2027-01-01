@@ -18,7 +18,7 @@ use super::super::{
 };
 use super::minnesota_gyms::northstar_arc_campaign::switch_lead;
 use super::minnesota_research_access::choices;
-use super::northstar_ice_lair::{choice, event, page, path, save, talk, walk};
+use super::northstar_ice_lair::{actions, choice, event, page, path, save, talk, walk};
 use super::winona::{at, finish, press, travel};
 use super::{boundary_waters, interior_life, minneapolis, rochester_earned};
 
@@ -1244,9 +1244,9 @@ fn rescue(
     for clue in ["wave crest sags","clean current","Both horns rise","KETTLURK is free","DEVIL'S KETTLE","north road out of GRAND MARAIS","stone steps","CEDAR APPROACH","ranger by the falls"] {
         assert!(actual.contains(clue),"actual mandatory escape did not say {clue}: {actual}");
     }
-    page(&mut c, "MnAssistRopeAskText");
+    actions::ROPE.show(&mut c);
     assert!(event(&c, RELEASED) && !event(&c, RESTORED));
-    choice(&mut c, false);
+    actions::ROPE.pick(&mut c, "GO ALONE");
     page(&mut c, "MnLifeBootAskText");
     for _ in 0..16 {
         c.wait_frames(128)?;

@@ -22,9 +22,9 @@ use super::authored_route_fixture::{
     Point, RouteGrid, RouteSpec, indoor_walk, neighbors, opposite, position,
 };
 use super::boundary_waters::{
-    answer, assert_no_expedition, blocked_water, checkout_one, close_service,
-    decline_rest_and_shop, drink_gift, drink_quantity, gift_flag, mount_surf, open_shop, press,
-    prompt, step,
+    answer, assert_no_expedition, blocked_water, buy_root_beer, checkout_one, close_service,
+    decline_rest_and_shop, drink_gift, drink_quantity, gift_flag, mount_surf, press, prompt,
+    rest_team, services, step,
 };
 
 const CABIN: &str = "MnBoundaryRootBeerCabin";
@@ -377,7 +377,7 @@ fn expanded_safari_controller_actual_relocated_root_beer_gift_drink_rest_shop_an
     prompt(&mut c, SERVICE, 5);
     assert!(!gift_flag(&c));
     answer(&mut c, true);
-    prompt(&mut c, &format!("{SERVICE}Choices"), 1);
+    services(&mut c);
     assert!(gift_flag(&c));
     assert_eq!(drink_quantity(&c, &runtime), 1);
     assert_eq!(c.shell.shell.session().state().money, 1000);
@@ -394,9 +394,7 @@ fn expanded_safari_controller_actual_relocated_root_beer_gift_drink_rest_shop_an
     assert_eq!(partner.hp, initial_hp + 60);
     assert_eq!(partner.moves[0].current_pp, 0);
     dorothy(&mut c, &l);
-    prompt(&mut c, &format!("{SERVICE}Choices"), 1);
-    answer(&mut c, true);
-    prompt(&mut c, &format!("{SERVICE}Shop"), 1);
+    rest_team(&mut c);
     let state = c.shell.shell.session().state();
     let partner = state.storage.party.pokemon[0]
         .as_ref()
@@ -404,8 +402,7 @@ fn expanded_safari_controller_actual_relocated_root_beer_gift_drink_rest_shop_an
     assert_eq!(partner.hp, partner.max_hp);
     assert_eq!(partner.status, None);
     assert_eq!(partner.moves[0].current_pp, runtime.data().moves["SURF"].pp);
-    answer(&mut c, true);
-    open_shop(&mut c);
+    buy_root_beer(&mut c);
     checkout_one(&mut c);
     assert_eq!(drink_quantity(&c, &runtime), 1);
     assert_eq!(c.shell.shell.session().state().money, 700);

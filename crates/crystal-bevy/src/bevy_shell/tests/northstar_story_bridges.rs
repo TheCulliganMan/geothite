@@ -7,7 +7,7 @@ use super::super::{
     complete_visible_smoke_player_name_if_needed, initialize_bevy_runtime_shell,
     mark_runtime_snapshot_dirty,
 };
-use super::northstar_ice_lair::{choice, event, page, save, talk};
+use super::northstar_ice_lair::{actions, choice, event, page, save, talk};
 use super::winona::{finish, load};
 
 const QUEST: &str = "EVENT_MN_DEEP_BORE_MANIFEST_READ";
@@ -150,9 +150,9 @@ fn depot_worker_witnesses_courier_then_offers_retryable_acknowledged_quest() {
         .scripts
         .contains_key("MnBlueRollAsk")
     {
-        page(&mut c, "MnBlueRollAskText");
+        actions::ROLL.show(&mut c);
         assert!(event(&c, QUEST));
-        choice(&mut c, true);
+        actions::ROLL.pick(&mut c, "NAMES");
         page(&mut c, "MnBlueNamesText");
     }
     finish(&mut c);

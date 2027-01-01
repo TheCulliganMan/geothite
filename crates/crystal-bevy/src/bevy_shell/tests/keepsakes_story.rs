@@ -10,7 +10,7 @@ use crystal_runtime::CrystalRuntime;
 use super::super::{VisibleShellController, mark_runtime_snapshot_dirty};
 use super::interior_life;
 use super::native_city_ports::city_port;
-use super::northstar_ice_lair::{choice, event, page, talk, walk};
+use super::northstar_ice_lair::{actions, choice, event, page, talk, walk};
 use super::r10_gallery::{continue_save, settle};
 use super::winona::{at, press, travel};
 
@@ -163,8 +163,13 @@ fn keepsakes_story_slip_choice_survives_continue_without_unlocking_the_cell() {
         if give {
             page(&mut c, "MnBluePawText");
         }
-        page(&mut c, "MnBlueSlipAskText");
-        choice(&mut c, give);
+        if !give && actions::installed(&c, "MnBlueSlipMenu") {
+            actions::SLIP.cancel(&mut c);
+            settle(&mut c, "leave the slip undecided");
+            assert!(!event(&c, SLIP) && !event(&c, RETURNED));
+            talk(&mut c, GameButton::Up);
+        }
+        actions::SLIP.pick(&mut c, if give { "GIVE BACK" } else { "KEEP SLIP" });
         page(
             &mut c,
             if give {
@@ -215,8 +220,12 @@ fn keepsakes_story_date_from_either_direction_keeps_the_evidence_and_changes_the
         talk(&mut c, GameButton::Up);
         choice(&mut c, true);
         page(&mut c, intro);
-        page(&mut c, "MnBlueRollAskText");
-        choice(&mut c, names);
+        if !names && actions::installed(&c, "MnBlueRollMenu") {
+            actions::ROLL.cancel(&mut c);
+            actions::ROLL.show(&mut c);
+            assert!(event(&c, date) && !event(&c, ROLL) && !event(&c, NAMES));
+        }
+        actions::ROLL.pick(&mut c, if names { "NAMES" } else { "12A AND 12B" });
         page(
             &mut c,
             if names {
@@ -273,8 +282,14 @@ fn keepsakes_story_ellis_can_play_either_count_or_an_older_tape_without_changing
         choice(&mut c, true);
         page(&mut c, opening);
         page(&mut c, "MnBlueTapeReedText");
-        page(&mut c, "MnBlueTapeAskAirText");
-        choice(&mut c, air);
+        if air && actions::installed(&c, "MnBlueTapeMenu") {
+            actions::TAPE.cancel(&mut c);
+            settle(&mut c, "leave the tape undecided");
+            assert!(!event(&c, TAPE) && !event(&c, AIRED));
+            talk(&mut c, GameButton::Up);
+            choice(&mut c, true);
+        }
+        actions::TAPE.pick(&mut c, if air { "BROADCAST" } else { "KEEP PRIVATE" });
         page(
             &mut c,
             if air {
@@ -471,7 +486,7 @@ fn roll_call_tape_recalls_the_rescue_on_first_play_and_replay() {
         flags.extend(memory);
         let mut c = enter("MnMinneapolis", HOUSE, (7, 6), &flags);
         for (ask, end, replay) in [
-            ("MnBlueTapeAskText", "MnBlueTapeAskAirText", false),
+            ("MnBlueTapeAskText", actions::TAPE.label(&c), false),
             ("MnBlueReplayText", "MnBlueFinalText", true),
         ] {
             talk(&mut c, GameButton::Up);
@@ -484,7 +499,7 @@ fn roll_call_tape_recalls_the_rescue_on_first_play_and_replay() {
             next_tape_passage(&mut c, cue.unwrap_or(REED), end);
             assert_eq!(event(&c, TAPE), replay);
             if !replay {
-                choice(&mut c, false);
+                actions::TAPE.pick(&mut c, "KEEP PRIVATE");
                 page(&mut c, "MnBluePrivateText");
             }
             settle(&mut c, "private recording");

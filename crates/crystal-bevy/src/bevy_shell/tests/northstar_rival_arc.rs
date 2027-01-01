@@ -12,7 +12,7 @@ use super::super::{
     mark_runtime_snapshot_dirty,
 };
 use super::minnesota_gyms::northstar_arc_campaign::intake_controls;
-use super::northstar_ice_lair::{choice, event, page, save, talk, walk};
+use super::northstar_ice_lair::{actions, choice, event, page, save, talk, walk};
 use super::winona::{at, finish, load, press, travel};
 
 fn setup(
@@ -249,10 +249,10 @@ fn rival_arc_depot_win_does_not_accept_minas_request_three_starters() {
         assert!(!event(&c, "EVENT_MN_DEEP_BORE_MANIFEST_READ"));
         if r.data().maps["MnStPaulUnionDepot"].scripts.contains_key("MnBlueRollAsk") {
             // Accepting the date never decides whether to publish the names.
-            page(&mut c, "MnBlueRollAskText");
+            actions::ROLL.show(&mut c);
             assert!(event(&c, "EVENT_MN_DEEP_BORE_MANIFEST_READ"));
             assert!(!event(&c, "EVENT_MN_ROLL_DECIDED"));
-            choice(&mut c, false);
+            actions::ROLL.pick(&mut c, "12A AND 12B");
             page(&mut c, "MnBlueNumbersText");
         }
         finish(&mut c);

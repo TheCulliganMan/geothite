@@ -23,6 +23,8 @@ use super::super::{
 use super::authored_route_fixture::{
     Point, RouteGrid, RouteSpec, finish_text, indoor_walk, neighbors, position,
 };
+use super::minnesota_research_access::choices;
+use super::northstar_ice_lair::actions;
 
 const SERVICE: &str = "BWS_ROOT_BEER_LADYRootBeerService";
 const CABIN: &str = "MnBoundaryRootBeerCabin";
@@ -360,12 +362,44 @@ pub(super) fn drink_quantity(controller: &VisibleShellController, runtime: &Crys
         .quantity(&runtime.data().items[ROOT_BEER_ITEM_ID])
 }
 
-pub(super) fn decline_rest_and_shop(controller: &mut VisibleShellController) {
-    prompt(controller, &format!("{SERVICE}Choices"), 1);
-    answer(controller, false);
-    prompt(controller, &format!("{SERVICE}Shop"), 1);
-    answer(controller, false);
-    close_service(controller);
+pub(super) fn services(c: &mut VisibleShellController) {
+    if actions::installed(c, "MnDorothyMenu") {
+        assert_eq!(actions::wait(c), ["REST TEAM", "BUY ROOT BEER", "LEAVE"]);
+    } else {
+        prompt(c, &format!("{SERVICE}Choices"), 1);
+    }
+}
+
+pub(super) fn rest_team(c: &mut VisibleShellController) {
+    services(c);
+    if actions::installed(c, "MnDorothyMenu") {
+        choices::select(c, Some("REST TEAM"));
+        services(c);
+    } else {
+        answer(c, true);
+        prompt(c, &format!("{SERVICE}Shop"), 1);
+    }
+}
+
+pub(super) fn buy_root_beer(c: &mut VisibleShellController) {
+    if actions::installed(c, "MnDorothyMenu") {
+        choices::select(c, Some("BUY ROOT BEER"));
+    } else {
+        answer(c, true);
+    }
+    open_shop(c);
+}
+
+pub(super) fn decline_rest_and_shop(c: &mut VisibleShellController) {
+    services(c);
+    if actions::installed(c, "MnDorothyMenu") {
+        choices::select(c, Some("LEAVE"));
+    } else {
+        answer(c, false);
+        prompt(c, &format!("{SERVICE}Shop"), 1);
+        answer(c, false);
+    }
+    close_service(c);
 }
 
 #[test]
@@ -715,7 +749,7 @@ fn boundary_waters_controller_actual_outside_gift_drink_rest_shop_and_continue()
     prompt(&mut controller, SERVICE, 5);
     assert!(!gift_flag(&controller));
     answer(&mut controller, true);
-    prompt(&mut controller, &format!("{SERVICE}Choices"), 1);
+    services(&mut controller);
     assert!(gift_flag(&controller));
     assert_eq!(drink_quantity(&controller, &runtime), 1);
     assert_eq!(controller.shell.shell.session().state().money, 1000);
@@ -739,9 +773,7 @@ fn boundary_waters_controller_actual_outside_gift_drink_rest_shop_and_continue()
     assert_no_expedition(&controller);
 
     dorothy(&mut controller);
-    prompt(&mut controller, &format!("{SERVICE}Choices"), 1);
-    answer(&mut controller, true);
-    prompt(&mut controller, &format!("{SERVICE}Shop"), 1);
+    rest_team(&mut controller);
     let state = controller.shell.shell.session().state();
     let partner = state.storage.party.pokemon[0]
         .as_ref()
@@ -750,8 +782,7 @@ fn boundary_waters_controller_actual_outside_gift_drink_rest_shop_and_continue()
     assert_eq!(partner.status, None);
     assert_eq!(partner.moves[0].current_pp, runtime.data().moves["SURF"].pp);
     assert_no_expedition(&controller);
-    answer(&mut controller, true);
-    open_shop(&mut controller);
+    buy_root_beer(&mut controller);
     checkout_one(&mut controller);
     assert_eq!(drink_quantity(&controller, &runtime), 1);
     assert_eq!(controller.shell.shell.session().state().money, 700);

@@ -19,7 +19,7 @@ use super::super::{
 };
 use super::duluth_story::press;
 use super::interior_life::fixture_at_tile;
-use super::northstar_ice_lair::{choice, event, page};
+use super::northstar_ice_lair::{actions, choice, event, page};
 use super::r10_gallery::settle;
 
 struct Review {
@@ -283,8 +283,9 @@ fn ellis_leaves_the_cell() -> Result<()> {
     page(&mut c, "MnMPCellReadyText");
     actor(&c, ellis, Some((15, 5)))?;
     choice(&mut c, true);
-    page(&mut c, "MnAssistCellAskText");
-    review.decision(&mut c, "02-choice", "YES")?;
+    actions::CELL.show(&mut c);
+    let ask = if actions::installed(&c, "MnCellHelp") { "ASK PARTNER" } else { "YES" };
+    review.decision(&mut c, "02-choice", ask)?;
     page(&mut c, "MnAssistCellElectricText");
     check_staging(&c, &[("PIPULSE", 11, 7)])?;
     review.save(&mut c, "03-spark")?;
@@ -360,8 +361,9 @@ fn kettlurk_escapes_and_the_crew_crosses() -> Result<()> {
     actor(&c, "MN_ARC_INTAKE_IVY", Some((9, 15)))?;
     actor(&c, "MN_ARC_INTAKE_FINN", Some((11, 15)))?;
     review.save(&mut c, "05-crew")?;
-    page(&mut c, "MnAssistRopeAskText");
-    review.decision(&mut c, "06-choice", "YES")?;
+    actions::ROPE.show(&mut c);
+    let ask = if actions::installed(&c, "MnRopeHelp") { "ASK PARTNER" } else { "YES" };
+    review.decision(&mut c, "06-choice", ask)?;
     page(&mut c, "MnAssistRopeElectricText");
     check_staging(&c, &[("SPRITE_SAILOR", 10, 17), ("PIPULSE", 12, 15)])?;
     review.save(&mut c, "07-loop")?;
