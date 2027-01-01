@@ -6311,15 +6311,32 @@ fn spawn_scene_dialog(
             spawn_scene_dialog_text_content(commands, snapshot, runtime_shell,
                 rendered_art, asset_root, images)?;
         }
-        let width = f32::from(right - left + 1);
-        let height = f32::from(bottom - top + 1);
+        // Northstar's scripted choices share the prompt's edges, even when
+        // a compiled menu header reserves the last column of the screen.
+        let rows = vertical.options.len();
+        let paired = rendered_art.northstar_windows.active
+            && snapshot.ui.text_window_open
+            && (left, top) == (0, 0)
+            && (FIELD_TEXT_BOX_VISIBLE_ROWS..=4).contains(&rows);
+        let (width, height) = if paired {
+            (FIELD_TEXT_BOX_WIDTH_TILES, northstar_window::field_height(rows))
+        } else {
+            (f32::from(right - left + 1), f32::from(bottom - top + 1))
+        };
         let (left, top) = rendered_art.choice_origin(f32::from(left), f32::from(top), width, height);
-        spawn_mart_window(commands, rendered_art, asset_root, images, left, top, width, height, 4.3);
+        if paired && rendered_art.selected_window_frame_id == 1 {
+            commands.spawn((
+                rendered_art.northstar_windows.dialogue(images, top, rows, 4.3),
+                SceneDialogMarker,
+            ));
+        } else {
+            spawn_mart_window(commands, rendered_art, asset_root, images, left, top, width, height, 4.3);
+        }
         let selected = strict_readonly_cursor_index(&runtime_shell.menu_cursor,
             &vertical_menu_surface_id(menu, vertical), vertical.options.len())
             .context("visible vertical menu has no valid cursor")?;
         for (index, option) in vertical.options.iter().enumerate() {
-            let y_tile = top + 2.0 + index as f32 * 2.0;
+            let y_tile = top + 2.0 + index as f32 * FIELD_TEXT_BOX_ROW_SPACING_TILES;
             let (x, y) = battle_hud_tile_origin(left + 2.0, y_tile);
             spawn_scene_dialog_bitmap_text(commands, rendered_art, asset_root, images,
                 crate::visible_script_menu_option_label(menu, option), x, y, 4.4);
@@ -9782,7 +9799,9 @@ fn spawn_scene_dialog_text_box(
 ) {
     if rendered_art.northstar_windows.active && rendered_art.selected_window_frame_id == 1 {
         commands.spawn((
-            rendered_art.northstar_windows.dialogue(images, z),
+            rendered_art.northstar_windows.dialogue(
+                images, FIELD_TEXT_BOX_TOP_TILE, FIELD_TEXT_BOX_VISIBLE_ROWS, z,
+            ),
             SceneDialogMarker,
             SceneDialogWindowFrameMarker,
             SceneDialogTextBoxBackgroundMarker,
@@ -11336,11 +11355,12 @@ fn scene_dialog_frames(
     images: &mut Assets<Image>,
     text: &str,
 ) -> Vec<SpriteFrame> {
-    if text == "▼"
-        && rendered_art.northstar_windows.active
-        && rendered_art.selected_window_frame_id == 1
-    {
-        return vec![rendered_art.northstar_windows.advance(images)];
+    if rendered_art.northstar_windows.active && rendered_art.selected_window_frame_id == 1 {
+        match text {
+            "▼" => return vec![rendered_art.northstar_windows.advance(images)],
+            "▶" => return vec![rendered_art.northstar_windows.pointer(images)],
+            _ => {}
+        }
     }
     bitmap_text_frames(rendered_art, asset_root, images, text)
 }

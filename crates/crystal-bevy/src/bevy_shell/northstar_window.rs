@@ -3,7 +3,11 @@
 use bevy::prelude::{Assets, Handle, Image, Sprite, Transform, Vec2};
 
 use super::battle_panel::{GOLD, Ink, MINT, NIGHT, PAPER, Panel};
-use super::{SpriteFrame, TILE_SIZE, WindowFrameArt, field_window_center};
+use super::{
+    FIELD_TEXT_BOX_HEIGHT_TILES, FIELD_TEXT_BOX_LEFT_TILE, FIELD_TEXT_BOX_ROW_SPACING_TILES,
+    FIELD_TEXT_BOX_VISIBLE_ROWS, FIELD_TEXT_BOX_WIDTH_TILES, SOURCE_TILE_SIZE, SpriteFrame, TILE_SIZE,
+    WindowFrameArt, field_window_center,
+};
 
 const INK: Ink = [5, 13, 32];
 const BRASS: Ink = [186, 117, 54];
@@ -65,7 +69,9 @@ fn partner_station(starter: Starter) -> Vec<u8> {
 #[derive(Default)]
 pub(super) struct Windows {
     pub(super) active: bool,
-    dialogue: Option<Handle<Image>>,
+    // Speech and two-option menus share the same texture. Longer choices
+    // extend the paper by one line at a time without stretching the frame.
+    dialogue: [Option<Handle<Image>>; 3],
     speakers: std::collections::HashMap<String, Handle<Image>>,
     #[cfg(feature = "voxel-view")]
     pub(super) portrait_plate: Option<(
@@ -88,23 +94,44 @@ pub(super) struct Windows {
     )>; 2],
     scenes: std::collections::HashMap<Scene, Handle<Image>>,
     advance: Option<Handle<Image>>,
+    pointer: Option<Handle<Image>>,
     menu: Option<WindowFrameArt>,
 }
 
 impl Windows {
     pub(super) fn advance(&mut self, images: &mut Assets<Image>) -> SpriteFrame {
-        let handle = match &self.advance {
+        Self::arrow(images, &mut self.advance, false)
+    }
+
+    pub(super) fn pointer(&mut self, images: &mut Assets<Image>) -> SpriteFrame {
+        Self::arrow(images, &mut self.pointer, true)
+    }
+
+    fn arrow(
+        images: &mut Assets<Image>,
+        texture: &mut Option<Handle<Image>>,
+        right: bool,
+    ) -> SpriteFrame {
+        let handle = match texture.as_ref() {
             Some(handle) if images.contains(handle) => handle.clone(),
             _ => {
                 let mut arrow = Panel::new(8, 8);
+                let mut band = |inset, depth, width, ink| {
+                    let span = 8 - 2 * inset;
+                    if right {
+                        arrow.rect(depth + 1, inset, width, span, ink);
+                    } else {
+                        arrow.rect(inset, depth + 2, span, width, ink);
+                    }
+                };
                 for i in 0..4 {
-                    arrow.rect(i, i + 2, 8 - 2 * i, 3, INK);
+                    band(i, i, 3, INK);
                 }
-                for i in 0..3 {
-                    arrow.rect(i + 1, i + 3, 6 - 2 * i, 1, GOLD);
+                for i in 1..4 {
+                    band(i, i, 1, GOLD);
                 }
-                arrow.rect(2, 3, 4, 1, PAPER);
-                arrow.texture(images, &mut self.advance)
+                band(2, 1, 1, PAPER);
+                arrow.texture(images, texture)
             }
         };
         SpriteFrame {
@@ -113,14 +140,23 @@ impl Windows {
         }
     }
 
-    pub(super) fn dialogue(&mut self, images: &mut Assets<Image>, z: f32) -> (Sprite, Transform) {
-        let image = match &self.dialogue {
+    pub(super) fn dialogue(
+        &mut self,
+        images: &mut Assets<Image>,
+        top: f32,
+        rows: usize,
+        z: f32,
+    ) -> (Sprite, Transform) {
+        let height = field_height(rows);
+        let texture = &mut self.dialogue[rows - FIELD_TEXT_BOX_VISIBLE_ROWS];
+        let image = match texture.as_ref() {
             Some(handle) if images.contains(handle) => handle.clone(),
-            _ => field_paper().texture(images, &mut self.dialogue),
+            _ => field_paper(height as usize * SOURCE_TILE_SIZE).texture(images, texture),
         };
-        let (x, y) = field_window_center(0., 12., 20., 6.);
+        let (x, y) =
+            field_window_center(FIELD_TEXT_BOX_LEFT_TILE, top, FIELD_TEXT_BOX_WIDTH_TILES, height);
         let mut sprite = Sprite::from_image(image);
-        sprite.custom_size = Some(Vec2::new(20., 6.) * TILE_SIZE);
+        sprite.custom_size = Some(Vec2::new(FIELD_TEXT_BOX_WIDTH_TILES, height) * TILE_SIZE);
         (sprite, Transform::from_xyz(x, y, z))
     }
 
@@ -277,39 +313,51 @@ fn sky(panel: &mut Panel) {
 /// Paint the common inlaid rim, leaving the upper band free for the scene
 /// or the current opponent. The advance glyph sits on top of the lower rim.
 pub(super) fn paper(right: usize, top: usize) -> Panel {
-    let mut p = Panel::new(160, 48);
-    for y in 0usize..48 {
-        let inset = [4, 2, 1, 1].get(y.min(47 - y)).copied().unwrap_or(0);
+    paper_with_height(right, top, 48)
+}
+
+fn paper_with_height(right: usize, top: usize, height: usize) -> Panel {
+    let mut p = Panel::new(160, height);
+    let bottom = height - 1;
+    for y in 0..height {
+        let inset = [4, 2, 1, 1].get(y.min(bottom - y)).copied().unwrap_or(0);
         p.rect(inset, y, 160 - 2 * inset, 1, INK);
-        if (1..47).contains(&y) {
+        if (1..bottom).contains(&y) {
             p.rect(inset + 1, y, 158 - 2 * inset, 1, NIGHT);
         }
     }
-    p.rect(5, top, right - 6, 44 - top, BRASS);
-    p.rect(6, top, right - 8, 43 - top, PAPER);
-    p.rect(5, top + 1, right - 6, 41 - top, PAPER);
+    p.rect(5, top, right - 6, height - 4 - top, BRASS);
+    p.rect(6, top, right - 8, height - 5 - top, PAPER);
+    p.rect(5, top + 1, right - 6, height - 7 - top, PAPER);
     p.rect(7, top - 1, right - 10, 1, GOLD);
     for x in [2, right + 1] {
-        p.rect(x, 10, 1, 29, PINE);
-        p.rect(x, 14, 1, 21, MINT);
-        for y in [10, 39] {
+        let lower_star = height - 9;
+        p.rect(x, 10, 1, lower_star - 10, PINE);
+        p.rect(x, 14, 1, lower_star - 18, MINT);
+        for y in [10, lower_star] {
             p.rect(x - 1, y, 3, 1, GOLD);
             p.rect(x, y - 1, 1, 3, GOLD);
             p.rect(x, y, 1, 1, PAPER);
         }
     }
     let center = right / 2 + 2;
+    let rim = height - 3;
     for x in [9, center + 9] {
-        p.rect(x, 45, center - 18, 1, PINE);
+        p.rect(x, rim, center - 18, 1, PINE);
     }
-    p.rect(center - 5, 45, 11, 1, MINT);
-    p.rect(center - 1, 44, 3, 3, GOLD);
-    p.rect(center, 45, 1, 1, PAPER);
+    p.rect(center - 5, rim, 11, 1, MINT);
+    p.rect(center - 1, rim - 1, 3, 3, GOLD);
+    p.rect(center, rim, 1, 1, PAPER);
     p
 }
 
-fn field_paper() -> Panel {
-    let mut p = paper(156, 9);
+pub(super) fn field_height(rows: usize) -> f32 {
+    FIELD_TEXT_BOX_HEIGHT_TILES
+        + (rows - FIELD_TEXT_BOX_VISIBLE_ROWS) as f32 * FIELD_TEXT_BOX_ROW_SPACING_TILES
+}
+
+fn field_paper(height: usize) -> Panel {
+    let mut p = paper_with_height(156, 9, height);
     sky(&mut p);
     p
 }
@@ -321,7 +369,7 @@ mod tests {
 
     #[test]
     fn both_lines_have_opaque_paper_and_the_rim_survives_arrow_blinks() {
-        let panel = field_paper();
+        let panel = field_paper(48);
         for y in 16..48 {
             for x in (if y < 40 { 8 } else { 144 })..152 {
                 let start = (y * 160 + x) * 4;
@@ -337,12 +385,25 @@ mod tests {
     }
 
     #[test]
-    fn page_turns_reuse_one_image() {
+    fn choices_share_the_dialogue_frame_and_extend_only_the_body() {
+        let speech = field_paper(48);
+        let stride = speech.width * 4;
+        for height in [64, 80] {
+            let choices = field_paper(height);
+            assert_eq!(choices.width, speech.width);
+            assert_eq!(choices.pixels[..12 * stride], speech.pixels[..12 * stride]);
+            assert_eq!(choices.pixels[(height - 10) * stride..], speech.pixels[38 * stride..]);
+        }
+    }
+
+    #[test]
+    fn speech_and_two_choices_reuse_one_image() {
         let mut images = Assets::default();
         let mut windows = Windows::default();
-        let (a, _) = windows.dialogue(&mut images, 4.);
-        let (b, _) = windows.dialogue(&mut images, 4.);
+        let (a, _) = windows.dialogue(&mut images, 12., 2, 4.);
+        let (b, _) = windows.dialogue(&mut images, 0., 2, 4.);
         assert_eq!(a.image, b.image);
+        assert_eq!(a.custom_size, b.custom_size);
         assert_eq!(images.len(), 1);
         let arrow = windows.advance(&mut images);
         assert_eq!(windows.advance(&mut images).handle, arrow.handle);
