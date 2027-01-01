@@ -72,6 +72,7 @@ mod capitol_mall;
 mod minnesota_banks;
 mod minnesota_fair;
 pub(crate) mod berry_tree;
+pub(crate) mod field_props;
 mod minnesota_gardens;
 mod minnesota_route_art;
 pub(crate) mod north_shore_life;

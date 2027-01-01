@@ -36,10 +36,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             Some(note_at(
                 Town("BOUNDARY WATERS"),
                 Pines,
-                "THE LOST ANCHOR",
+                "THE SURVEY NET",
                 if has("EVENT_MN_WATCH_NET") {
                     [
-                        "THE ANCHOR IS UNTIED.",
+                        "YOU PULLED UP THE NET.",
                         "FIND BARBELISK WEST OF",
                         "THE DOCK BY THE SHORE.",
                         "FACE IT AND PRESS A.",
@@ -47,9 +47,9 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 } else if has("EVENT_MN_WATCH_DOCK") {
                     [
                         "THE FISH IS STILL PINNED.",
-                        "FIND THE ORANGE ANCHOR",
+                        "FIND THE ORANGE FLOATS",
                         "JUST WEST OF ANJA.",
-                        "FACE IT, PRESS A, YES.",
+                        "PULL UP THE NET.",
                     ]
                 } else {
                     [
@@ -71,28 +71,28 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                     has("EVENT_MN_WATCH_EAST"),
                 ) {
                     (_, true, true) => [
-                        "BOTH MARKERS ARE GONE.",
+                        "YOU HAVE BOTH CORDS.",
                         "LOOBIT LANDED BETWEEN",
                         "THE TWO MARKER SITES.",
-                        "APPROACH FROM EAST, A.",
+                        "APPROACH FROM THE EAST.",
                     ],
                     (_, true, false) => [
-                        "NORTH CORD IS GONE.",
-                        "EAST MARKER IS STILL ON",
-                        "THE EAST POOL BY ANJA.",
-                        "FACE IT, PRESS A, YES.",
+                        "YOU HAVE THE NORTH CORD.",
+                        "FIND THE GREEN FLAG",
+                        "AT THE POOL BY ANJA.",
+                        "TAKE DOWN THE EAST CORD.",
                     ],
                     (_, false, true) => [
-                        "EAST CORD IS GONE.",
+                        "YOU HAVE THE EAST CORD.",
                         "FOLLOW THE DRY PATH",
-                        "NORTHWEST TO NORTH RIB.",
-                        "FACE MARKER, A, YES.",
+                        "NORTHWEST TO A RED FLAG.",
+                        "TAKE THE NORTH CORD.",
                     ],
                     (true, false, false) => [
-                        "EAST MARKER WEST OF ANJA.",
-                        "OTHER IS NORTHWEST ON",
-                        "NORTH RIB. FACE EACH",
-                        "PRESS A, ANSWER YES.",
+                        "TAKE DOWN BOTH CORDS.",
+                        "THE GREEN FLAG IS WEST",
+                        "OF ANJA. THE RED FLAG",
+                        "IS FARTHER NORTHWEST.",
                     ],
                     (false, false, false) => [
                         "ANJA OFFERS A FEN RIDE.",
@@ -608,17 +608,17 @@ mod tests {
     fn watershed_notes_follow_each_actual_rescue_receipt() {
         let mut state = flags(&["LEAGUE_CHAMPION"]);
         for (receipt, heading, phrase) in [
-            ("WATCH_BRIEF", "THE LOST ANCHOR", "TALK TO HER FIRST"),
-            ("WATCH_DOCK", "THE LOST ANCHOR", "ORANGE ANCHOR"),
-            ("WATCH_NET", "THE LOST ANCHOR", "THE ANCHOR IS UNTIED"),
+            ("WATCH_BRIEF", "THE SURVEY NET", "TALK TO HER FIRST"),
+            ("WATCH_DOCK", "THE SURVEY NET", "ORANGE FLOATS"),
+            ("WATCH_NET", "THE SURVEY NET", "PULLED UP THE NET"),
             ("WATCH_FISH", "NESTING LANE", "ANJA OFFERS A FEN RIDE"),
-            ("WATCH_FEN", "NESTING LANE", "EAST MARKER WEST OF ANJA"),
-            ("WATCH_EAST", "NESTING LANE", "NORTHWEST TO NORTH RIB"),
+            ("WATCH_FEN", "NESTING LANE", "THE GREEN FLAG IS WEST"),
+            ("WATCH_EAST", "NESTING LANE", "NORTHWEST TO A RED FLAG"),
             ("WATCH_NORTH", "NESTING LANE", "LOOBIT LANDED BETWEEN"),
             ("WATCH_BIRD", "STILLROOT RESCUE", "ANJA OFFERS A GROVE RIDE"),
             ("WATCH_GROVE", "STILLROOT RESCUE", "SAY YES TO HIS BATTLE"),
             ("WATCH_SOREN", "STILLROOT RESCUE", "FACE THE BIRD, PRESS A"),
-            ("WATCH_RESCUED", "WATERSHED STEWARD", "REGISTER YOUR RESCUES"),
+            ("WATCH_RESCUED", "WATERSHED STEWARD", "NET AND BOTH CORDS"),
             ("WATCH_DONE", "WATERSHED STEWARD", "LUCKY EGG"),
         ] {
             state.insert(format!("EVENT_MN_{receipt}"));
@@ -631,7 +631,7 @@ mod tests {
                 let mut reverse = state.clone();
                 reverse.insert("EVENT_MN_WATCH_NORTH".into());
                 let page = lead(&reverse, &badges(8)).expect("east marker remains");
-                assert!(page.body.join(" ").contains("EAST MARKER IS STILL ON"));
+                assert!(page.body.join(" ").contains("TAKE DOWN THE EAST CORD"));
                 assert!(page.body.iter().all(|line| line.len() <= 25));
             }
         }

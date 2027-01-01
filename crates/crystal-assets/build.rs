@@ -130,6 +130,13 @@ fn main() -> Result<()> {
     // The Basin scenes and the opening share native page boundaries. Keep
     // the rest of the story source out of the runtime dialogue table.
     let mut characters = story["character_dialogue"].clone();
+    // These two clues are baked into the Gallery by different pack revisions.
+    // Refresh the active archive from the same pages as a new pack.
+    let gallery = "MnDriftlessLampGallery";
+    characters[gallery]["MnLampEastShelfText"] =
+        story["beacon_dialogue"][gallery]["MnLampEastShelfText"].clone();
+    characters[gallery]["MnLampCacheBagFullText"] =
+        story["voices"]["dialogue"][gallery]["MnLampCacheBagFullText"].clone();
     prepare_postcards(&story, &mut characters, &out)?;
     prepare_partners(&story, &mut characters)?;
     let returns = story["postgame_starter_dialogue"]

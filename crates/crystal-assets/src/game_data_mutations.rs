@@ -951,6 +951,10 @@ impl GameDataSet {
                 RuntimeMutationResult::SpecialRoutineApplied(outcome)
             }
             RuntimeMutationCommand::RegisterKeyItem(command) => {
+                anyhow::ensure!(
+                    !crystal_core::northstar::quest_items::is_quest_item(&command.item_id),
+                    "quest items cannot be registered"
+                );
                 self.validate_saved_item_reference("registered_key_item", &command.item_id)?;
                 if !matches!(state.bag.key_items.get(&command.item_id), Some(quantity) if *quantity > 0)
                 {
@@ -3275,6 +3279,10 @@ impl GameDataSet {
                 })
             }
             RuntimeMutationCommand::DepositBagItemToPc(command) => {
+                anyhow::ensure!(
+                    !crystal_core::northstar::quest_items::is_quest_item(&command.item_id),
+                    "quest items must stay in the pack"
+                );
                 let mut staged = state.clone();
                 let item = self
                     .items
@@ -3396,6 +3404,10 @@ impl GameDataSet {
                 )?)
             }
             RuntimeMutationCommand::GiveBagItemToPartyPokemon(command) => {
+                anyhow::ensure!(
+                    !crystal_core::northstar::quest_items::is_quest_item(&command.item_id),
+                    "quest items must stay in the pack"
+                );
                 let mut staged_state = state.clone();
                 let item = self
                     .items

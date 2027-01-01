@@ -234,10 +234,11 @@ fn finn_climbs_from_the_ladder() -> Result<()> {
         assert!(maps["MnGrandRapids"].events.warps.iter().any(|w|
             (w.x,w.y)==(21,23) && w.target_map_constant=="MN_GRAND_RAPIDS_SURVEY_DEPOT"));
         super::winona::cinematic_read(&mut c,"MnNDrillMeterQuestText",&[
-            "both pump starts", "HALE sent REED", "bury the proof",
-            "ROUTE 9", "trail EAST", "RECLAIMED QUARRY", "Cross the railway",
-            "east exit", "GRAND RAPIDS", "clock-front SURVEY DEPOT"]);
+            "both pump starts", "HALE sent REED", "SURVEY DEPOT in GRAND RAPIDS",
+            "ROUTE 9 east", "RECLAIMED QUARRY", "Cross the railway",
+            "east into town", "clock over the door"]);
         assert!(event(&c, "EVENT_MN_MINE_INSTRUMENT_RECOVERED"));
+        assert_eq!(c.shell.shell.session().state().bag.key_items.get("FINN_METER"), Some(&1));
         assert!(!event(&c,"EVENT_MN_DEPOT_CLEARED"));
         return review.save(&mut c, "07-safe");
     }

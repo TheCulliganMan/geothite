@@ -2210,13 +2210,16 @@ fn begin_visible_pc_item_quantity(runtime_shell: &mut BevyRuntimeShell) -> Resul
         .property
         .split('|')
         .any(|flag| flag.trim() == "CANT_TOSS");
-    if action == VisiblePlayerPcAction::TossItem {
-        if !has_quantity {
-            runtime_shell.pc_notice=Some(visible_pc_item_source_text(runtime_shell,&snapshot,
-                "_ItemsTooImportantText",&item_display_name(&snapshot,&item_id),1)?);
-            mark_runtime_snapshot_dirty(runtime_shell);
-            return Ok(());
-        }
+    if (action == VisiblePlayerPcAction::TossItem && !has_quantity)
+        || (action == VisiblePlayerPcAction::DepositItem
+            && crystal_core::northstar::quest_items::is_quest_item(&item_id))
+    {
+        runtime_shell.pc_notice = Some(visible_pc_item_source_text(
+            runtime_shell, &snapshot, "_ItemsTooImportantText",
+            &item_display_name(&snapshot, &item_id), 1,
+        )?);
+        mark_runtime_snapshot_dirty(runtime_shell);
+        return Ok(());
     }
     let (stack_index, available) = if action == VisiblePlayerPcAction::DepositItem {
         let pocket = active_visible_field_pack_pocket(runtime_shell);
@@ -2405,7 +2408,10 @@ fn commit_visible_pc_item_quantity(runtime_shell: &mut BevyRuntimeShell) -> Resu
                 ),
                 // ReceiveKeyItem appends one slot, even for a duplicate key.
                 "KEY_ITEM" => u16::from(
-                    snapshot.bag.key_items.len() < crate::core::models::KEY_ITEM_POCKET_CAPACITY,
+                    snapshot.bag.key_items.len() < crystal_core::models::bag::key_item_capacity(
+                        snapshot.bag.key_items.iter().map(|entry| entry.item_id.as_str())
+                            .chain([pending.item_id.as_str()]),
+                    ),
                 ),
                 "TM_HM" => crate::core::models::MAX_ITEM_STACK.saturating_sub(
                     snapshot

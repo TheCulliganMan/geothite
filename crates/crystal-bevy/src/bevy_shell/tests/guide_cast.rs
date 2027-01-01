@@ -64,7 +64,7 @@ pub(super) fn export(root: &AssetRoot, runtime: &CrystalRuntime, out: &Path) -> 
                 _ if art.is_none() => "missing",
                 _ if design.is_some() => "design",
                 Some(northstar_field::Look::Legend(_)) => "legend",
-                Some(northstar_field::Look::Pickup) => "pickup",
+                Some(northstar_field::Look::Pickup(prop)) => prop.source(),
                 _ => "pack",
             };
             let frames = if let Some(art) = art {

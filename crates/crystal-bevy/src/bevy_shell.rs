@@ -4723,6 +4723,7 @@ enum FieldPackPocket {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum FieldPackAction {
     Use,
+    Info,
     Give,
     Toss,
     Select,

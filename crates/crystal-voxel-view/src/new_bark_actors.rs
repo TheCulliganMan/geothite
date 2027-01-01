@@ -1724,7 +1724,7 @@ fn model_transform(
 fn prop_foot(frame: &VisualWorldFrame, actor: &VisualActor, kind: actor_props::PropKind) -> Vec2 {
     // The ball occupies the middle eight pixels of its sixteen-pixel sprite.
     // Its lower edge sits inside the gameplay tile, unlike a person's feet.
-    if kind == actor_props::PropKind::PokeBall {
+    if matches!(kind, actor_props::PropKind::PokeBall | actor_props::PropKind::Field(_)) {
         actor.center - Vec2::new(0.0, actor.size.y * 0.25)
     } else if kind.pokemon_model().is_some()
         || kind.is_bicycle()

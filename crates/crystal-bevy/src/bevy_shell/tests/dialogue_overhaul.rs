@@ -337,6 +337,9 @@ pub(super) fn opening(index: usize) -> (AssetRoot, CrystalRuntime, VisibleShellC
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_STARTER_RECEIVED"));
     assert!(event(&c, "EVENT_MN_R01_PARCEL_RECEIVED"));
+    if r.data().items.contains_key("RIVER_CHART") {
+        assert_eq!(c.shell.shell.session().state().bag.key_items.get("RIVER_CHART"), Some(&1));
+    }
     // The installed Opening Flow gives supplies during the actual assignment
     // before the rival, so losing that first battle cannot strand the player.
     // The older opening granted them from the aide near the exit.
@@ -455,12 +458,15 @@ pub(super) fn delivery(index: usize) -> (AssetRoot, CrystalRuntime, VisibleShell
         super::winona::cinematic_read(
             &mut c,
             "MnN2SouthIvyReportText",
-            &["TAMARACK", "WINONA", "Route 1"],
+            &["Take my report to TAMARACK", "WINONA", "ROUTE 1"],
         );
         assert!(event(&c, "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"));
         assert!(event(&c, "EVENT_MN_N2_IVY_REPORT_SENT"));
         assert!(!event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
         continue_in_place(&mut c, &root, &r, "cinematic-ivy-report");
+        let keys = &c.shell.shell.session().state().bag.key_items;
+        assert!(keys.get("RIVER_CHART").is_none());
+        assert_eq!(keys.get("IVY_REPORT"), Some(&1));
         return (root, r, c);
     }
     indoor_walk(&mut c, &r, (3, 3));

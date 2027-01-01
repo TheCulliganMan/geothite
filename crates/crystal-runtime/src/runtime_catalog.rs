@@ -248,6 +248,7 @@ impl CrystalRuntime {
             data.materialize_woodland_hollows()?;
             data.materialize_route11_agatot()?;
             data.materialize_trail_meeting()?;
+            data.materialize_quest_items()?;
         }
         data.materialize_fictional_organizations(basin)?;
         data.materialize_trail_names();
@@ -4764,7 +4765,10 @@ impl CrystalRuntime {
         self.data().restore_route_berry_landing(&mut state)?;
         crate::save_compatibility::restore_species_typings(self.data(), &mut state);
         self.validate_save_state_for_runtime_pack(&state)?;
-        if crystal_assets::lakecountry_lessons::restore_owned_moves(self.data(), &mut state) {
+        let handoffs = self.data().restore_quest_items(&mut state)?;
+        if crystal_assets::lakecountry_lessons::restore_owned_moves(self.data(), &mut state)
+            || handoffs
+        {
             self.validate_save_state_for_runtime_pack(&state)?;
         }
         Ok(state)

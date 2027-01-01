@@ -947,14 +947,13 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
         c,
         "MnN2SouthDebriefText",
         "02-winona-debrief",
-        &["Two rivers. Both dropped at dawn", "dry spell", "TORVEN in MANKATO",
-            "farm pumps", "west on ROUTE 1", "Need a voucher?", "NELSON FARM", "North of ROUTE 1",
-            "Talk to LENA", "Beat two ROUTE 1 trainers", "bluff west of the farm", "VAREL",
-            "ROCHESTER GYM", "ROUTE 2 west", "MANKATO GYM"],
+        &["IVY's report", "Both rivers fell at dawn", "TORVEN", "pumps in MANKATO",
+            "ROCHESTER", "VAREL", "CARE BADGE"],
         &["MN_W_AIDE", "MN_W_TAMARACK"],
         true,
     )?;
     assert!(event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
+    assert!(c.shell.shell.session().state().bag.key_items.get("IVY_REPORT").is_none());
     assert_actor(&c, "MN_W_AIDE", 2, 9)?;
     assert_actor(&c, "MN_W_TAMARACK", 5, 2)?;
     let c = continued(c, &root, &r, "acted-reading-return");

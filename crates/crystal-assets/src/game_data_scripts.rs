@@ -3025,8 +3025,12 @@ impl GameDataSet {
         let command = self
             .script_flag_command(map_name, source_script, command_index)?
             .clone();
+        let quest_bag = self.quest_bag(state, Some(&command))?;
         let outcome = core_apply_script_flag_mutation(state, command)
             .map_err(|error| anyhow::anyhow!("apply script flag mutation: {error:?}"))?;
+        if let Some(bag) = quest_bag {
+            state.bag = bag;
+        }
         session.sync_event_flag_memory(&state.flags);
         Ok(outcome)
     }

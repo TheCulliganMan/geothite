@@ -16,6 +16,7 @@ use bevy::prelude::{Assets, Image, Vec2};
 use crystal_assets::AssetRoot;
 use crystal_core::map::ObjectEvent;
 use crystal_core::northstar::berries::{Berry, BerryTree};
+use crystal_core::northstar::field_props::FieldProp;
 use crystal_core::player_appearance::PlayerAppearance;
 use crystal_core::systems::field_items::fruit_tree_collected_flag;
 use crystal_render_api::northstar_cast::Design;
@@ -44,7 +45,7 @@ pub(super) enum Look<'a> {
     CampStone(camp_stone::Stone),
     LinkStaff(&'static Design),
     Person { design: &'a Design, skin: Option<Skin> },
-    Pickup,
+    Pickup(FieldProp),
     Legend(legends::Sheet),
 }
 
@@ -86,12 +87,8 @@ impl<'a> Look<'a> {
         if let Some(stone) = camp_stone::Stone::for_actor(map, object) {
             return Some(Self::CampStone(stone));
         }
-        // Scripted choices and decorations also use the ball sheet.
-        if map.starts_with("Mn")
-            && object.object_type == "OBJECTTYPE_ITEMBALL"
-            && object.sprite == "SPRITE_POKE_BALL"
-        {
-            return Some(Self::Pickup);
+        if let Some(prop) = FieldProp::for_object(map, &object.sprite, &object.script) {
+            return Some(Self::Pickup(prop));
         }
         if let Some(design) = north_bell::uniform(map, &object.script) {
             return Some(Self::Person { design, skin: None });
@@ -161,7 +158,7 @@ pub(super) struct Cache {
     original: HashMap<String, bool>,
     portraits: HashMap<(bool, Portrait), bool>,
     characters: HashMap<(&'static str, Option<Skin>), Character>,
-    pickups: HashMap<String, SpriteArt>,
+    pickups: HashMap<(FieldProp, String), SpriteArt>,
     trees: HashMap<(BerryTree, String), SpriteArt>,
     stones: HashMap<(camp_stone::Stone, String), SpriteArt>,
     legends: HashMap<legends::Sheet, SpriteArt>,
@@ -331,15 +328,14 @@ pub(super) fn art<'a>(
     }
     // Custom sheets and Tamarack's new hand-drawn poses at both field
     // stations go through the pack loader with their own palettes.
-    if let Some(Look::Pickup) = look
-        && bitmap == "poke_ball"
-        && tileset.northstar_field.original(root, bitmap)
+    if let Some(Look::Pickup(prop)) = look
+        && (bitmap == "poke_ball" || bitmap == prop.source())
     {
         let views = tileset
             .northstar_field
             .pickups
-            .entry(time.to_owned())
-            .or_insert_with(|| field_pickups::loose(time, images));
+            .entry((prop, time.to_owned()))
+            .or_insert_with(|| field_pickups::loose(prop, time, images));
         return Some(Art { views, strides: None });
     }
     if let Some(Look::LinkStaff(design)) = look {
@@ -496,7 +492,6 @@ fn shared_sheet(bitmap: &str) -> Option<u64> {
         "mom" => 0x0799a8388a7fc91e,
         "nurse" => 0x0924a8b724f5f80e,
         "officer" => 0xca8b2a8fbdabc82a,
-        "poke_ball" => 0xa1abdf936eefd9df,
         "pokefan_f" => 0x8060106346b28566,
         "pokefan_m" => 0x352c435d724b0805,
         "receptionist" => 0xa0a4711b626fa316,

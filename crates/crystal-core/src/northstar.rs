@@ -7,6 +7,8 @@ pub mod boundary_tents;
 mod cabin;
 pub use cabin::{Cabin, Furniture};
 mod family;
+pub mod field_props;
+pub mod quest_items;
 pub mod frontier;
 pub mod harbor_props;
 pub mod shiner;

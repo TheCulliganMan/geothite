@@ -481,6 +481,7 @@ mod route_berries;
 mod woodland_hollows;
 mod route_hidden_items_south;
 pub mod world_quests_south;
+mod quest_items;
 mod runtime_script_authoring;
 mod champion_second_act;
 mod watershed_watch;

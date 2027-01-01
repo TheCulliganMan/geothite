@@ -95,7 +95,7 @@ fn watershed_watch_earned_rescues_battle_reward_and_continue() -> Result<()> {
     c = capture(c, "watch-02-boundary-net-brief")?;
     finish(&mut c);
     assert!(event(&c, DOCK));
-    // Try fish before anchor, then reject and confirm the actual anchor choice.
+    // Try the fish first, then decline and accept the net pickup.
     move_talk(&mut c, &r, (15, 16), Left);
     page(&mut c, "MnWatchFishWaitText");
     finish(&mut c);
@@ -104,11 +104,13 @@ fn watershed_watch_earned_rescues_battle_reward_and_continue() -> Result<()> {
     choice(&mut c, false);
     finish(&mut c);
     assert!(!event(&c, NET));
+    assert!(c.shell.shell.session().state().bag.key_items.get("SURVEY_NET").is_none());
     move_talk(&mut c, &r, (17, 17), Left);
     choice(&mut c, true);
     finish(&mut c);
     assert!(event(&c, NET));
-    c = continued(c, &root, &r, "watch-anchor");
+    c = continued(c, &root, &r, "watch-net");
+    assert_eq!(c.shell.shell.session().state().bag.key_items.get("SURVEY_NET"), Some(&1));
     move_talk(&mut c, &r, (15, 16), Left);
     page(&mut c, "MnWatchFishFreeText");
     c = capture(c, "watch-03-barbelisk-freed")?;
@@ -129,7 +131,7 @@ fn watershed_watch_earned_rescues_battle_reward_and_continue() -> Result<()> {
     page(&mut c, "MnWatchFenText");
     c = capture(c, "watch-04-fen-nesting-lane")?;
     super::winona::cinematic_read(&mut c,"MnWatchFenText",
-        &["just west of me","east pool","farther northwest","press A","Say YES","clearing between them"]);
+        &["green flag", "just west of me", "east pool", "red one's northwest"]);
     assert!(event(&c, FEN));
     assert!(!event(&c,EAST) && !event(&c,NORTH) && !event(&c,BIRD));
     // Independent order: east first, north second. No progress merely entering.
@@ -137,19 +139,24 @@ fn watershed_watch_earned_rescues_battle_reward_and_continue() -> Result<()> {
     choice(&mut c, true);
     finish(&mut c);
     assert!(event(&c, EAST) && !event(&c, NORTH) && !event(&c, BIRD));
+    assert_eq!(c.shell.shell.session().state().bag.key_items.get("EAST_CORD"), Some(&1));
+    assert!(c.shell.shell.session().state().bag.key_items.get("NORTH_CORD").is_none());
     move_talk(&mut c, &r, (29, 15), Up);
     choice(&mut c, true);
     page(&mut c, "MnWatchFenBothText");
     c = capture(c, "watch-05-both-markers")?;
     super::winona::cinematic_read(&mut c,"MnWatchFenBothText",
-        &["between the two marker sites","from the east","press A"]);
+        &["KEY ITEMS", "LOOBIT landed in the clearing", "from the east"]);
     assert!(event(&c, NORTH) && !event(&c,BIRD));
     c = continued(c, &root, &r, "watch-both-markers");
+    for key in ["SURVEY_NET", "NORTH_CORD", "EAST_CORD"] {
+        assert_eq!(c.shell.shell.session().state().bag.key_items.get(key), Some(&1));
+    }
     move_talk(&mut c, &r, (34, 15), Left);
     page(&mut c, "MnWatchFenFreeText");
     c = capture(c, "watch-06-loobit-safe")?;
     super::winona::cinematic_read(&mut c,"MnWatchFenFreeText",
-        &["Stillroot Grove","back to me at the east entrance","crew can take us there"]);
+        &["STILLROOT GROVE", "east entrance", "ride to the grove"]);
     assert!(event(&c, BIRD));
     move_talk(&mut c, &r, (38, 16), Down);
     choice(&mut c, true);
@@ -194,6 +201,9 @@ fn watershed_watch_earned_rescues_battle_reward_and_continue() -> Result<()> {
         finish(&mut c);
     }
     assert!(event(&c, DONE));
+    for key in ["SURVEY_NET", "NORTH_CORD", "EAST_CORD"] {
+        assert!(c.shell.shell.session().state().bag.key_items.get(key).is_none());
+    }
     assert!(
         event(&c, GIFT),
         "genuine earned bag must accept prize or retry after freeing slot"

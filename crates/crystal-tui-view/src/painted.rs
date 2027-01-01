@@ -642,6 +642,12 @@ impl PaintedRenderer {
                 .variable_sprites
                 .get(&object.sprite)
                 .unwrap_or(&object.sprite);
+            if let Some(prop) = crystal_core::northstar::field_props::FieldProp::for_object(
+                &s.overworld.map_name, sprite, &object.script,
+            ) {
+                actors.insert((tile.x, tile.y), prop.pixels().to_vec());
+                continue;
+            }
             let facing = s
                 .visible_object_facings
                 .get(id)

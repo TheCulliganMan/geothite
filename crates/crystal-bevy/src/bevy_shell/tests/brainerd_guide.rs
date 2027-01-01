@@ -102,6 +102,15 @@ pub(super) fn capture(
     directory: Option<&Path>,
     name: &str,
 ) -> VisibleShellController {
+    capture_at(controller, directory, name, 4)
+}
+
+pub(super) fn capture_at(
+    controller: VisibleShellController,
+    directory: Option<&Path>,
+    name: &str,
+    divisor: u32,
+) -> VisibleShellController {
     let Some(directory) = directory else {
         return controller;
     };
@@ -127,9 +136,9 @@ pub(super) fn capture(
     let lcd = app
         .world_mut()
         .resource_scope(|world, images: Mut<Assets<Image>>| {
-            pokemon_overworld_context_canvas_scaled(world, &images, 4)
+            pokemon_overworld_context_canvas_scaled(world, &images, divisor)
         });
-    assert_eq!(lcd.dimensions(), (160, 144));
+    assert_eq!(lcd.dimensions(), (640 / divisor, 576 / divisor));
     std::fs::create_dir_all(directory).expect("native camera capture directory");
     lcd.save(directory.join(name)).expect("save native camera");
     VisibleShellController {

@@ -382,7 +382,8 @@ fn execute_visible_battle_pack_action(runtime_shell: &mut BevyRuntimeShell) -> R
             mark_runtime_snapshot_dirty(runtime_shell);
             Ok(())
         }
-        FieldPackAction::Give | FieldPackAction::Toss | FieldPackAction::Select => {
+        FieldPackAction::Give | FieldPackAction::Toss | FieldPackAction::Select
+        | FieldPackAction::Info => {
             anyhow::bail!(
                 "battle Pack generated field-only action {} for {item_id}",
                 visible_field_pack_action_record_id(action)
@@ -496,6 +497,15 @@ fn execute_visible_field_pack_action(runtime_shell: &mut BevyRuntimeShell) -> Re
         FieldPackAction::Use => {
             close_visible_field_pack_action_menu(runtime_shell);
             use_visible_field_bag_item_by_id(runtime_shell, item_id)
+        }
+        FieldPackAction::Info => {
+            let snapshot = runtime_shell.shell.snapshot()?;
+            let item = snapshot.items.iter().find(|item| item.item_id == item_id)
+                .context("selected quest item")?;
+            close_visible_field_pack_action_menu(runtime_shell);
+            runtime_shell.field_notice = Some(item.description.clone());
+            mark_runtime_snapshot_dirty(runtime_shell);
+            Ok(())
         }
         FieldPackAction::Select => {
             close_visible_field_pack_action_menu(runtime_shell);
@@ -702,6 +712,9 @@ fn visible_selected_pack_item_actions(
             vec![FieldPackAction::Quit]
         });
     }
+    if crystal_core::northstar::quest_items::is_quest_item(&item_id) {
+        return Ok(vec![FieldPackAction::Info, FieldPackAction::Quit]);
+    }
     let cant_toss = item
         .property
         .split('|')
@@ -739,6 +752,7 @@ fn visible_field_pack_action_labels(actions: &[FieldPackAction]) -> Vec<&'static
 fn visible_field_pack_action_label(action: FieldPackAction) -> &'static str {
     match action {
         FieldPackAction::Use => "USE",
+        FieldPackAction::Info => "INFO",
         FieldPackAction::Give => "GIVE",
         FieldPackAction::Toss => "TOSS",
         FieldPackAction::Select => "SEL",
@@ -749,6 +763,7 @@ fn visible_field_pack_action_label(action: FieldPackAction) -> &'static str {
 fn visible_field_pack_action_record_id(action: FieldPackAction) -> &'static str {
     match action {
         FieldPackAction::Use => "use",
+        FieldPackAction::Info => "info",
         FieldPackAction::Give => "give",
         FieldPackAction::Toss => "toss",
         FieldPackAction::Select => "sel",

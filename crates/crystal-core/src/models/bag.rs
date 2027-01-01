@@ -12,6 +12,16 @@ pub const BALL_POCKET_CAPACITY: usize = 12;
 pub const KEY_ITEM_POCKET_CAPACITY: usize = 25;
 pub const PC_ITEM_CAPACITY: usize = 50;
 
+/// Each story item in the pocket reserves exactly one extra slot, including
+/// the item about to be received. Other keys retain their original limit.
+pub fn key_item_capacity<'a>(ids: impl Iterator<Item = &'a str> + Clone) -> usize {
+    let reserved = crate::northstar::quest_items::ITEMS.iter().map(|item| item.id);
+    KEY_ITEM_POCKET_CAPACITY
+        + reserved
+            .filter(|id| ids.clone().any(|held| held == *id))
+            .count()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PocketStack {
@@ -60,7 +70,7 @@ impl PocketInventory {
         self.0.iter().map(|stack| (&stack.item_id, &stack.quantity))
     }
 
-    pub fn keys(&self) -> impl Iterator<Item = &String> {
+    pub fn keys(&self) -> impl Iterator<Item = &String> + Clone {
         self.0.iter().map(|stack| &stack.item_id)
     }
 
@@ -215,13 +225,12 @@ impl Bag {
                 MAX_ITEM_STACK,
                 Some(BALL_POCKET_CAPACITY),
             ),
-            ITEM_POCKET_KEY_ITEM => add_to_inventory(
-                &mut self.key_items,
-                &definition.script_name,
-                1,
-                1,
-                Some(KEY_ITEM_POCKET_CAPACITY),
-            ),
+            ITEM_POCKET_KEY_ITEM => {
+                let capacity = key_item_capacity(
+                    self.key_items.keys().map(String::as_str).chain([definition.script_name.as_str()]),
+                );
+                add_to_inventory(&mut self.key_items, &definition.script_name, 1, 1, Some(capacity))
+            }
             ITEM_POCKET_TM_HM => self.add_tmhm(definition, quantity),
             other => add_to_custom_pocket(
                 &mut self.custom_pockets,
@@ -412,7 +421,8 @@ impl Bag {
         validate_inventory(&self.items, MAX_ITEM_STACK, ITEM_POCKET_CAPACITY, "items")?;
         validate_inventory(&self.pc_items, MAX_ITEM_STACK, PC_ITEM_CAPACITY, "pc_items")?;
         validate_inventory(&self.balls, MAX_ITEM_STACK, BALL_POCKET_CAPACITY, "balls")?;
-        validate_inventory(&self.key_items, 1, KEY_ITEM_POCKET_CAPACITY, "key_items")?;
+        let capacity = key_item_capacity(self.key_items.keys().map(String::as_str));
+        validate_inventory(&self.key_items, 1, capacity, "key_items")?;
         validate_custom_pockets(&self.custom_pockets)?;
         if let Some((index, quantity)) = self
             .tm_hm
@@ -979,6 +989,30 @@ mod tests {
                     .to_string()
             ),
         );
+    }
+
+    #[test]
+    fn quest_handoffs_preserve_a_full_legacy_key_pocket() {
+        let mut bag = Bag::default();
+        let ordinary = item("BICYCLE", item_pocket("KEY_ITEM"));
+        for _ in 0..KEY_ITEM_POCKET_CAPACITY {
+            assert!(bag.add_item(&ordinary, 1).expect("legacy key"));
+        }
+        let original = bag.clone();
+        let reserved = crate::northstar::quest_items::ITEMS.iter()
+            .map(|quest| quest.id);
+        for id in reserved.clone() {
+            let key = item(id, item_pocket("KEY_ITEM"));
+            assert!(bag.add_item(&key, 1).expect("reserved slot"));
+            assert!(!bag.add_item(&key, 1).expect("no second reservation"));
+            assert!(!bag.add_item(&ordinary, 1).expect("ordinary limit unchanged"));
+            bag.validate().expect("valid expanded key pocket");
+        }
+        for id in reserved {
+            assert!(bag.remove_item(&item(id, item_pocket("KEY_ITEM")), 1).expect("return key"));
+            bag.validate().expect("valid remaining keys");
+        }
+        assert_eq!(bag, original);
     }
 
     #[test]

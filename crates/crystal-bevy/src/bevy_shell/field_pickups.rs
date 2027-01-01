@@ -2,6 +2,7 @@
 //! and keep the native facing interaction and Itemfinder receipt.
 
 use bevy::prelude::{Assets, Image};
+use crystal_core::northstar::field_props::FieldProp;
 use image::{Rgba, RgbaImage};
 
 use super::{
@@ -10,25 +11,11 @@ use super::{
     SpriteArt, TILE_SIZE, northstar_cast, place_pixels,
 };
 
-// Ink, vermilion enamel, shaded steel, reflected light and the rim of the lid.
-const COLORS: [[u8; 3]; 5] = [
+const COLORS: [[u8; 3]; 4] = [
     [49, 35, 54],
     [247, 65, 49],
     [156, 173, 194],
     [255, 251, 231],
-    [165, 41, 58],
-];
-
-const LOOSE: [&str; 9] = [
-    "...000...",
-    ".0011100.",
-    ".0311110.",
-    "013111140",
-    "041000440",
-    "000030000",
-    ".0333320.",
-    ".0022200.",
-    "...000...",
 ];
 
 // The bottom of the shell disappears into the surrounding snow, soil or stone.
@@ -44,20 +31,19 @@ const BURIED: [&str; 8] = [
     "................",
 ];
 
-pub(super) fn loose(time: &str, images: &mut Assets<Image>) -> SpriteArt {
+pub(super) fn loose(prop: FieldProp, time: &str, images: &mut Assets<Image>) -> SpriteArt {
     // Retain a 16px frame so the contact point stays centered on the event.
     let mut pixels = RgbaImage::new(16, 16);
-    let colors = COLORS.map(|c| place_pixels::pigment(c, time));
-    for (y, row) in LOOSE.iter().enumerate() {
-        for (x, ink) in row.bytes().enumerate() {
-            if ink.is_ascii_digit() {
-                let [r, g, b] = colors[usize::from(ink - b'0')];
-                pixels.put_pixel(x as u32 + 3, y as u32 + 5, Rgba([r, g, b, 255]));
-            }
+    for (pixel, color) in pixels.pixels_mut().zip(prop.pixels()) {
+        if let Some(color) = color {
+            let [r, g, b] = place_pixels::pigment(color, time);
+            *pixel = Rgba([r, g, b, 255]);
         }
     }
-    for x in 5..=11 {
-        pixels.put_pixel(x, 14, Rgba([32, 22, 44, 84]));
+    if prop != FieldProp::Kite {
+        for x in 5..=11 {
+            pixels.put_pixel(x, 14, Rgba([32, 22, 44, 84]));
+        }
     }
     let pose = OverworldDirectionArt {
         standing: northstar_cast::upload(pixels, TILE_SIZE / SOURCE_TILE_SIZE as f32, images),
@@ -114,7 +100,7 @@ pub(super) fn paint(
     data: &mut [u8],
     tiles: &mut [BattleTransitionTile],
 ) {
-    let colors = [0, 1, 2, 3].map(|i| place_pixels::pigment(COLORS[i], time));
+    let colors = COLORS.map(|c| place_pixels::pigment(c, time));
     let [west, north] = start.map(|p| i32::from(p) - i32::from(CLASSIC_SCROLL_HALO_TILES));
     let width = CLASSIC_SCROLL_TILES_X as i32;
     for &[x, y] in visible {

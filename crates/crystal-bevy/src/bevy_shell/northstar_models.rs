@@ -64,7 +64,11 @@ pub(super) fn story_actor<'a>(
     bitmap: &str,
     fallback: &'a str,
 ) -> &'a str {
-    if map == "MnDuluthOreHold"
+    if let Some(prop) = crystal_core::northstar::field_props::FieldProp::for_object(
+        map, visible_sprite, &object.script,
+    ) {
+        prop.source()
+    } else if map == "MnDuluthOreHold"
         && object.object_identifier.as_deref() == Some("MN_N2_LATE_FREIGHTGUARD")
         && object.script == "MnN2LateFreightGuardActor"
         && object.sprite == "SPRITE_ROCKET"

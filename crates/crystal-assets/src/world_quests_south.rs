@@ -247,10 +247,9 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
         )
     })?;
     edit(data, "MnWinonaNetHouse", |m| {
-        clue(m, "MN_W_NET_MENDER", "MnSouthKiteMender", KITE, KITE_DONE, KITE_CLUE, true)
+        clue(m, "MN_W_NET_MENDER", "MnSouthKiteMender", KITE, KITE_FOUND, KITE_CLUE, true)
     })?;
-    // An angler at the middle of a two-wide dock. No new
-    // inventory burden or obstruction on the required route.
+    // Leave the second lane of the dock clear.
     let mut m = data.maps.get(BUNDLE_ROOM).context("kite dock")?.clone();
     let (x, y) = BUNDLE_TILE;
     let free = |x, y| {
@@ -271,11 +270,13 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
         );
     }
     // Retain the quest identifier, object index and receipt for existing saves.
-    let (mut fisher, _) = crate::minnesota_talk::street_homes::resident(
-        BUNDLE, "SPRITE_FISHER", (x, y), "UP",
+    data.sprite_palette_defaults.insert("SPRITE_MN_BLUE_KITE".into(), 0);
+    let (mut kite, _) = crate::minnesota_talk::street_homes::resident(
+        BUNDLE, "SPRITE_MN_BLUE_KITE", (x, y), "DOWN",
     );
-    fisher.event_flag = KITE_FOUND.into();
-    m.objects.push(fisher);
+    kite.sprite_has_facings = false;
+    kite.event_flag = KITE_FOUND.into();
+    m.objects.push(kite);
     scene_line(&mut m, "MnSouthKiteUnclaimed")?;
     scene_line(&mut m, "MnSouthKiteNoClue")?;
     scene_text(&mut m, "MnSouthKiteFoundText")?;

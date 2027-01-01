@@ -215,9 +215,12 @@ fn northern_grand_rapids_meter_is_read_on_real_depot_entry() {
             && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m==target)));
     }
     super::winona::cinematic_read(&mut c,"MnN2NorthMnGrandRapidsSurveyDepotArrivalText",
-        &["Two pump starts","before ICE's survey began","WINONA and ROCHESTER gauges fell","minute that first pump started","no dry spell","freight invoice","NORTH BELL","ROUTE 10 east to DULUTH","main street east","north of the harbor canal",
-            "HARBOR WORKSHOP","south of the main POKEMON CENTER","pump numbers"]);
+        &["keep FINN's meter", "two pump starts", "before ICE began its survey",
+            "WINONA and ROCHESTER fell that same minute", "freight invoice", "NORTH BELL",
+            "ROUTE 10 east to DULUTH", "HARBOR WORKSHOP", "south of the main POKEMON CENTER",
+            "pump numbers"]);
     assert!(event(&c, "EVENT_MN_DEPOT_CLEARED"));
+    assert!(c.shell.shell.session().state().bag.key_items.get("FINN_METER").is_none());
     assert!(event(&c, "EVENT_MN_N2_DULUTH_WITNESS_CALL"));
     assert_eq!(
         c.shell
@@ -740,7 +743,7 @@ fn cinematic_ivy_ward_actual_loobit_and_report_before_tamarack() -> anyhow::Resu
         .map(|line| line.trim_matches('"')).collect::<Vec<_>>().join(" ");
     assert!(report.contains("found this LOOBIT"));
     assert!(report.contains("where the river used to be"));
-    assert!(report.contains("Take my readings to TAMARACK"));
+    assert!(report.contains("Take my report to TAMARACK"));
     assert!(!report.contains("VAREL"));
     assert!(!report.contains("GILLPUP"), "the visible ward actor is the current Loobit");
     let live = c.snapshot()?;
@@ -1094,7 +1097,8 @@ fn northern_rapids_guide_points_to_actual_depot_from_both_route_nine_lanes() {
             c.save(dir.join(format!("{name}.crystalsave"))).expect("actual local direction");
             c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR",&name).expect("native frame");
         }
-        super::winona::cinematic_read(&mut c,"MnN2NorthMnGrandRapidsArrivalText",&["SURVEY DEPOT","clock-front","NORTH","EAST","Pokemon Center"]);
+        super::winona::cinematic_read(&mut c,"MnN2NorthMnGrandRapidsArrivalText",
+            &["SURVEY DEPOT", "clock over the door", "north side", "east of the POKEMON CENTER"]);
         assert!(event(&c,HEARD));assert!(!event(&c,CLEARED));
         continue_in_place(&mut c,&root,&r,"rapids-route-nine-direction");
         assert!(event(&c,HEARD));assert!(!c.snapshot().expect("Continue no replay").ui.text_window_open);

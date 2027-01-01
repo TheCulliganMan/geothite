@@ -153,7 +153,7 @@ fn dispatch_street_cast_and_lake_fisher() -> Result<()> {
             Some(northstar_field::Look::Person { design, .. }) => {
                 format!("{},{:06x},{:06x}", design.source, design.skin, design.top)
             }
-            Some(northstar_field::Look::Pickup) => "pickup,,".into(),
+            Some(northstar_field::Look::Pickup(prop)) => format!("{},,", prop.source()),
             _ => "pack,,".into(),
         };
         inventory.push_str(&format!(

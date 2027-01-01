@@ -24,30 +24,30 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                 (
                     Town("WINONA"),
                     [
-                        "THE KITE IS HOME.",
-                        "TWO GOOD KNOTS NOW",
-                        "KEEP IT IN THE SKY.",
-                        "THE LUCKY CLIP IS YOURS.",
+                        "YOU RETURNED THE KITE",
+                        "TO THE KID IN WINONA.",
+                        "YOU GOT A QUICK CLAW.",
+                        "LET A POKEMON HOLD IT.",
                     ],
                 )
             } else if has(q::KITE_FOUND) {
                 (
                     Town("WINONA"),
                     [
-                        "RETURN EAST TO WINONA.",
-                        "KITE KID SOUTHWEST OF",
-                        "THE FIELD STATION.",
-                        "LEAVE ITEM SLOT FREE.",
+                        "RETURN IT TO THE KID",
+                        "SOUTHWEST OF WINONA'S",
+                        "FIELD STATION.",
+                        "KEEP AN ITEM SLOT FREE.",
                     ],
                 )
             } else if has(q::KITE_CLUE) {
                 (
                     Road(1),
                     [
-                        "ROUTE 1 SOUTH OF BLUFF.",
-                        "DOCK WEST OF CREEK KID.",
-                        "TALK TO THE ANGLER",
-                        "ON THE DOCK.",
+                        "TAKE ROUTE 1 WEST.",
+                        "GO SOUTH AT THE BLUFF.",
+                        "PICK UP THE BLUE KITE",
+                        "ON THE CREEK DOCK.",
                     ],
                 )
             } else if has(q::KITE) {
@@ -57,17 +57,17 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                         "WINONA NET HOUSE IS SE",
                         "OF THE POKEMON CENTER.",
                         "ASK THE NET MENDER",
-                        "ABOUT THE BROKEN CORD.",
+                        "ABOUT THE BLUE KITE.",
                     ],
                 )
             } else {
                 (
                     Town("WINONA"),
                     [
-                        "A KITE FLEW AWAY!",
-                        "TALK TO THE KITE KID",
-                        "IN WINONA, BY THE",
-                        "SOUTH PATH.",
+                        "A KID LOST A BLUE KITE.",
+                        "LOOK SOUTHWEST OF THE",
+                        "FIELD STATION IN WINONA.",
+                        "ASK IF YOU CAN HELP.",
                     ],
                 )
             };
@@ -317,8 +317,8 @@ mod tests {
     fn southern_notes_name_native_landmarks_and_track_both_seed_board_orders() {
         for (i, receipts, expected) in [
             (0, &[q::KITE][..], "NET HOUSE IS SE OF THE POKEMON CENTER"),
-            (0, &[q::KITE, q::KITE_CLUE][..], "DOCK WEST OF CREEK KID"),
-            (0, &[q::KITE, q::KITE_FOUND][..], "KITE KID SOUTHWEST OF THE FIELD STATION"),
+            (0, &[q::KITE, q::KITE_CLUE][..], "PICK UP THE BLUE KITE"),
+            (0, &[q::KITE, q::KITE_FOUND][..], "KID SOUTHWEST OF WINONA'S FIELD STATION"),
             (1, &[q::SEED][..], "LIND FARM BOARD SE OF FARMHOUSE ON WEST BANK"),
             (1, &[q::SEED, q::SEED_LOW][..], "NURSERY BOARD NORTH OF TOOL SHED"),
             (1, &[q::SEED, q::SEED_HIGH][..], "LIND FARM BOARD SE OF WEST BANK FARMHOUSE"),

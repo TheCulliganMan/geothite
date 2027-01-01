@@ -1,11 +1,14 @@
 //! Localized optional adventure checkpoints, not a campaign traversal.
-use super::super::brainerd_guide::capture;
+use super::super::brainerd_guide::{capture, capture_at};
 use super::north_shore_story::choice;
 use super::{
     VisibleShellController, choose, controller, event, finish, interact, load,
     mark_runtime_snapshot_dirty,
 };
 use crystal_assets::{AssetRoot, world_quests_south as q};
+use crystal_core::models::ITEM_POCKET_CAPACITY;
+use crystal_core::models::item::{ITEM_POCKET_ITEM, is_mail_item_id};
+use crystal_core::northstar::field_props::FieldProp;
 use crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS;
 use crystal_runtime::CrystalRuntime;
 use serde_json::{Value, json};
@@ -75,6 +78,53 @@ fn checkpoint(
 }
 
 #[test]
+#[ignore = "current external Minnesota pack via CRYSTAL_GYM_TEST_PACK; static objects only"]
+fn minnesota_scripted_props_have_distinct_art() {
+    let (root, runtime, design) = load();
+    let maps = &runtime.data().maps;
+    for (map, script, prop) in [
+        ("MnR01C00R00", "MnSouthKiteBundle", FieldProp::Kite),
+        ("MnR09Cave1F", "MN_R09_SURVEY_CACHE", FieldProp::MeterCase),
+        ("MnWinonaFieldStation", "MN_NSE_EGG_CASE", FieldProp::EggCase),
+        ("MnDriftlessLampGallery", "MN_LAMP_GALLERY_CACHE", FieldProp::Candy),
+        ("MnBoundaryWaters", "MnWatchNet", FieldProp::Net),
+        ("MnLayeredFen", "MnWatchNorthMarker", FieldProp::NorthCord),
+        ("MnLayeredFen", "MnWatchEastMarker", FieldProp::EastCord),
+    ] {
+        let object = maps[map].objects.iter().find(|o| o.script == script).expect(script);
+        assert_eq!(FieldProp::from_sprite(&object.sprite), Some(prop), "{map}/{script}");
+        assert_eq!(FieldProp::from_source(prop.source()), Some(prop));
+        assert!(!object.sprite_has_facings, "{map}/{script}");
+    }
+    for (map, room) in maps.iter().filter(|(name, _)| name.starts_with("Mn")) {
+        for object in &room.objects {
+            if object.sprite == "SPRITE_POKE_BALL" && object.object_type == "OBJECTTYPE_SCRIPT" {
+                assert!(
+                    map == "MnWinonaFieldStation"
+                        && matches!(object.script.as_str(), "MN_W_CHIKORITA" | "MN_W_CYNDAQUIL" | "MN_W_TOTODILE"),
+                    "scripted object {map}/{} needs its own art", object.script
+                );
+            }
+        }
+    }
+    if let Some(directory) = std::env::var_os("NORTHSTAR_SOUTH_QUEST_FRAMES").map(PathBuf::from) {
+        let watch = ["EVENT_MN_LEAGUE_CHAMPION", "EVENT_MN_WATCH_BRIEF", "EVENT_MN_WATCH_DOCK",
+            "EVENT_MN_WATCH_NET", "EVENT_MN_WATCH_FISH", "EVENT_MN_WATCH_FEN"];
+        for (map, script, flags, file) in [
+            ("MnR09Cave1F", "MN_R09_SURVEY_CACHE", &watch[..0], "survey-case.png"),
+            ("MnBoundaryWaters", "MnWatchNet", &watch[..3], "survey-net.png"),
+            ("MnLayeredFen", "MnWatchEastMarker", &watch[..], "marker-cords.png"),
+        ] {
+            let (mut c, _) = checkpoint(&root, &runtime, &design, map, script, 0, flags);
+            c.shell.shell.apply_current_map_setup_callbacks("MAPSETUP_WARP")
+                .expect("refresh the map's object visibility");
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            let _ = capture_at(c, Some(&directory), file, 1);
+        }
+    }
+}
+
+#[test]
 #[ignore = "current external Minnesota pack via CRYSTAL_GYM_TEST_PACK; localized only"]
 fn southern_lost_kite_native_checkpoints() {
     let (root, r, design) = load();
@@ -103,13 +153,13 @@ fn southern_lost_kite_native_checkpoints() {
         assert!(route.objects.iter().any(|o|(o.x,o.y)==point && o.script==script));
     }
     assert!(route.objects.iter().any(|o| o.script == "MnSouthKiteBundle"
-        && o.sprite == "SPRITE_FISHER"));
+        && o.sprite == "SPRITE_MN_BLUE_KITE" && !o.sprite_has_facings));
     let (mut c, p) = checkpoint(&root, &r, &design, "MnWinona", "MN_W_KITE_KID", 0, &[]);
     interact(&mut c, &r, p);
-    c = capture(c, frames.as_deref(), "01-kite-offer.png");
+    c = capture_at(c, frames.as_deref(), "01-kite-offer.png", 1);
     choice(&mut c, true);
     super::super::winona::cinematic_read(&mut c,"MnSouthKiteKidStartText",
-        &["NET HOUSE southeast of the POKEMON CENTER","river street"]);
+        &["net mender", "NET HOUSE southeast of the POKEMON CENTER"]);
     assert!(event(&c, q::KITE));
     assert!(!event(&c, q::KITE_FOUND));
     let (mut c, p) = checkpoint(
@@ -123,7 +173,7 @@ fn southern_lost_kite_native_checkpoints() {
     );
     interact(&mut c, &r, p);
     super::super::winona::cinematic_read(&mut c,"MnSouthKiteMenderText",
-        &["An angler found", "ROUTE 1 west", "dock west of the creek kid"]);
+        &["blue kite on the dock", "ROUTE 1", "south at the bluff", "west of the creek"]);
     assert!(event(&c, q::KITE_CLUE));
     let (mut c, p) = checkpoint(
         &root,
@@ -134,11 +184,33 @@ fn southern_lost_kite_native_checkpoints() {
         0,
         &[q::KITE, q::KITE_CLUE],
     );
+    c = capture_at(c, frames.as_deref(), "kite-on-dock.png", 1);
     interact(&mut c, &r, p);
-    c = capture(c, frames.as_deref(), "02-kite-dock.png");
+    c = capture_at(c, frames.as_deref(), "02-kite-dock.png", 1);
     super::super::winona::cinematic_read(&mut c,"MnSouthKiteFoundText",
-        &["Here's the kite", "kid by the FIELD STATION"]);
+        &["picked up the BLUE KITE", "KEY ITEMS"]);
     assert!(event(&c, q::KITE_FOUND));
+    assert_eq!(c.shell.shell.session().state().bag.key_items.get("BLUE_KITE"), Some(&1));
+    if let Some(directory) = frames.as_deref() {
+        use crystal_core::input::GameButton::{A, Down, Right, Start};
+
+        // Keep this capture in the pickup session. The next checkpoint
+        // intentionally simulates a pre-inventory save with only the flags.
+        super::press(&mut c, Start);
+        let entries = super::super::super::visible_start_menu_entries(&c.shell).expect("Start");
+        let pack = entries.iter().position(|row| row.trim_start_matches('>').trim() == "PACK")
+            .expect("Pack entry");
+        for _ in 0..entries.len() {
+            if c.shell.start_menu_cursor.as_ref().expect("Start cursor").option_index == pack {
+                break;
+            }
+            super::press(&mut c, Down);
+        }
+        for button in [A, Right, Right] {
+            super::press(&mut c, button);
+        }
+        let _ = capture_at(c, Some(directory), "kite-key-items.png", 1);
+    }
     let (mut c, p) = checkpoint(
         &root,
         &r,
@@ -148,9 +220,31 @@ fn southern_lost_kite_native_checkpoints() {
         0,
         &[q::KITE, q::KITE_CLUE, q::KITE_FOUND],
     );
+    // This checkpoint predates physical quest items and only has the flags.
+    let state = c.shell.shell.session_mut().state_mut();
+    assert!(r.data().restore_quest_items(state).expect("restore missing kite"));
+    assert!(!r.data().restore_quest_items(state).expect("second Continue"));
+    assert_eq!(state.bag.key_items.get("BLUE_KITE"), Some(&1));
+    let original = std::mem::take(&mut state.bag.items);
+    for other in r.data().items.values()
+        .filter(|item| item.pocket == ITEM_POCKET_ITEM && item.script_name != "QUICK_CLAW"
+            && !is_mail_item_id(&item.script_name))
+        .take(ITEM_POCKET_CAPACITY)
+    {
+        assert!(state.bag.add_item(other, 1).expect("fill ordinary pocket"));
+    }
+    let full = state.bag.clone();
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    interact(&mut c, &r, p);
+    finish(&mut c);
+    assert!(!event(&c, q::KITE_DONE));
+    assert_eq!(c.shell.shell.session().state().bag, full);
+    c.shell.shell.session_mut().state_mut().bag.items = original;
+    mark_runtime_snapshot_dirty(&mut c.shell);
     interact(&mut c, &r, p);
     finish(&mut c);
     assert!(event(&c, q::KITE_DONE));
+    assert!(c.shell.shell.session().state().bag.key_items.get("BLUE_KITE").is_none());
     let item = &r.data().items["QUICK_CLAW"];
     assert_eq!(c.shell.shell.session().state().bag.quantity(item), 1);
     interact(&mut c, &r, p);

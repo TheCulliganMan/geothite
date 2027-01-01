@@ -5454,7 +5454,8 @@ fn object_uses_item_ball_priority(object: &crate::core::map::ObjectEvent) -> boo
     // Elm's starter balls are OBJECTTYPE_SCRIPT in the ASM so their scripts
     // can run the starter-choice flow, but they still use ordinary item-ball
     // OAM priority and must remain visible over the desk's priority tiles.
-    object.object_type == "OBJECTTYPE_ITEMBALL" || object.sprite == "SPRITE_POKE_BALL"
+    object.object_type == "OBJECTTYPE_ITEMBALL"
+        || crystal_core::northstar::field_props::FieldProp::from_sprite(&object.sprite).is_some()
 }
 
 fn map_tile_collision_token<'a>(

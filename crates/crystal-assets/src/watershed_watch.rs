@@ -112,7 +112,7 @@ fn actor(
     );
     room.objects.push(ObjectEvent {
         sprite: sprite.into(),
-        sprite_has_facings: sprite != "SPRITE_POKE_BALL",
+        sprite_has_facings: !matches!(label, NET_ACTOR | NORTH_ACTOR | EAST_ACTOR),
         x,
         y,
         spritemovedata: "SPRITEMOVEDATA_STANDING_DOWN".into(),
@@ -304,7 +304,7 @@ fn dock(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         data,
         room,
         NET_ACTOR,
-        "SPRITE_POKE_BALL",
+        "SPRITE_MN_SURVEY_NET",
         16,
         17,
         &[(DOCK, true), (NET, false)],
@@ -401,7 +401,7 @@ fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         data,
         room,
         NORTH_ACTOR,
-        "SPRITE_POKE_BALL",
+        "SPRITE_MN_NORTH_CORD",
         29,
         14,
         &[(FEN, true), (NORTH, false)],
@@ -410,7 +410,7 @@ fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         data,
         room,
         EAST_ACTOR,
-        "SPRITE_POKE_BALL",
+        "SPRITE_MN_EAST_CORD",
         35,
         17,
         &[(FEN, true), (EAST, false)],
@@ -710,6 +710,9 @@ impl GameDataSet {
                 m.global.insert(f.into(), i64::from(n)).is_none(),
                 "Watch flag duplicate {f}"
             );
+        }
+        for sprite in ["SPRITE_MN_SURVEY_NET", "SPRITE_MN_NORTH_CORD", "SPRITE_MN_EAST_CORD"] {
+            self.sprite_palette_defaults.insert(sprite.into(), 0);
         }
         let class = register(self, portraits)?;
         edit(self, "MnLeagueHallOfFame", |_, room| {
