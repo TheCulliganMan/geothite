@@ -30,6 +30,7 @@ impl GameDataSet {
             &command,
             RuntimeMutationCommand::ResolveBlackoutToLastSpawn
                 | RuntimeMutationCommand::ResolvePoisonBlackoutToLastSpawn
+                | RuntimeMutationCommand::RingBlueBell { .. }
         ) {
             let mut next_state = state.clone();
             let mut next_session = session.clone();
@@ -1226,6 +1227,9 @@ impl GameDataSet {
                 RuntimeMutationResult::FieldRepelUsed(
                     self.use_bag_repel_in_field(state, &command.item_id)?,
                 )
+            }
+            RuntimeMutationCommand::RingBlueBell { natural } => {
+                RuntimeMutationResult::BlueBell(self.ring_blue_bell(state, session, natural)?)
             }
             RuntimeMutationCommand::UseBagBicycleInField(command) => {
                 RuntimeMutationResult::FieldBicycleUsed(self.use_bag_bicycle_in_field(

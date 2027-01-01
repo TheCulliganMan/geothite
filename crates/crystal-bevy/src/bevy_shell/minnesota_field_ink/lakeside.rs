@@ -89,7 +89,7 @@ impl Tile {
         *row = (*row & !(15 << shift)) | (color << shift);
     }
 
-    fn index(&self, x: usize, y: usize) -> usize {
+    pub(super) fn index(&self, x: usize, y: usize) -> usize {
         ((self.rows[y] >> (4 * x)) & 15) as usize
     }
 

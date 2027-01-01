@@ -68,7 +68,16 @@ pub(super) fn sculpt(m: &mut Model) {
                 .iter()
                 .map(|n| Vec3::from_array(*n).normalize_or(Vec3::Y).to_array()),
         );
-        m.mesh.colors.extend(p.pigments.iter().map(|w| {
+        let ice = p.name == "great upward crescent ivory ox horn";
+        m.mesh.colors.extend(p.pigments.iter().enumerate().map(|(i, w)| {
+            // The rig blends snow, cobalt and deep blue. Alternate bright
+            // faces with blue edges and taper to clear ice at each tip.
+            if ice {
+                let tip = ((p.positions[i][1] - 86.0) / 28.0).clamp(0.0, 1.0);
+                let glint = if p.normals[i][1] > 0.35 { 0.26 } else { 0.0 };
+                let white = (0.21 + 0.52 * tip + glint).min(0.98);
+                return [white, 1.0 - white, 0.0, 1.0];
+            }
             let w = Vec3::from_array(*w).clamp(Vec3::ZERO, Vec3::ONE);
             (w / w.element_sum().max(1.)).extend(1.).to_array()
         }));

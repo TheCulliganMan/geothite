@@ -58,7 +58,7 @@ impl Ground {
         if map == "MnStillrootGrove" || snow_cover(time) {
             return Self::Snow;
         }
-        match time.current_date.month {
+        match time.landscape_date().month {
             3..=5 => Self::Spring,
             9 => Self::EarlyFall,
             10..=11 => Self::LateFall,

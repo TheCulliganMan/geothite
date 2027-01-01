@@ -377,7 +377,7 @@ impl<'a> Art<'a> {
 /// lowland, fern/moss headwaters, shallow shore lichen, woodland needles and
 /// elongated border sedge. A stable map-family salt makes distinct parks and
 /// routes unique while preserving the entire connected section coordinate.
-fn mark(region: Region, salt: i32, x: i32, y: i32) -> u8 {
+pub(super) fn mark(region: Region, salt: i32, x: i32, y: i32) -> u8 {
     let (seed, sx, sy, threshold, leaf) = match region {
         Region::Civic => (19, 62, 29, 151, 9),
         Region::Prairie => (177, 59, 19, 155, 12),

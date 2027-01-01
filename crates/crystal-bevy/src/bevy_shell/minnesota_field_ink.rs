@@ -15,6 +15,7 @@ mod fishing;
 mod garden;
 mod grove;
 mod lakeside;
+mod lake_verge;
 mod harbor;
 mod lake;
 mod lake_lip;
@@ -426,6 +427,7 @@ pub(super) struct Sheet<'a> {
     garden: Option<landscape::Light>,
     mankato: Option<landscape::Light>,
     woods: Option<(landscape::Light, scenery::Field<'a>)>,
+    verge: Option<lake_verge::Art<'a>>,
     snow: bool,
     ground_ink: Vec<Option<u8>>,
     landscape: Option<landscape::Landscape<'a>>,
@@ -477,6 +479,7 @@ impl<'a> Sheet<'a> {
             garden: None,
             mankato: None,
             woods: None,
+            verge: None,
             preserve: None,
             snow: false,
             ground_ink: Vec::new(),
@@ -576,6 +579,9 @@ pub(super) fn sheet<'a>(
     classic.steps = stone_steps::Flights::new(source, tiles, layout, classic.snow);
     classic.woods = grove::northwoods(source)
         .map(|light| (light, scenery::Field { map: source.map, tileset: source.tileset }));
+    if let Some((light, _)) = &classic.woods {
+        classic.verge = lake_verge::Art::new(source, layout, &classic.tiles, *light, classic.snow);
+    }
     classic.mouths = cave_mouth::entrances(source, classic.snow);
     classic.minneapolis = minneapolis::Streets::new(source, &classic.tiles, layout, classic.snow);
     classic.snow_paving = classic.snow.then(|| winter_streets::Native::new(source, layout)).flatten();
@@ -737,9 +743,11 @@ enum Fill<'a> {
     Tile,
     Lake(lake::Ripples, lake::WaterMask),
     MaskedLake(lake::Ripples, lake::WaterMask, &'a BattleTransitionTile),
+    IceHole([i32; 2], Palette),
     Meadow(u8, &'a BattleTransitionTile),
     Cave(&'a [Color; 64]),
     Trees(lakeside::Tile),
+    Verge(&'a lake_verge::Art<'a>, [i32; 2], lake_verge::Layer),
     Street(minneapolis::Ground),
 }
 
@@ -1008,8 +1016,8 @@ pub(super) fn seasonal_water_paint<'a>(
             return Some(Paint { slot, fill: Fill::Lake(lake::Ripples::at(position), lake::WaterMask::OPEN) });
         }
         frame.palette = if hole {
-            if night { [[104,122,176],[65,88,133],[55,95,153],[26,55,98]] }
-                else { [[228,245,251],[146,191,219],[95,184,225],[34,113,178]] }
+            if night { [ice[0],[65,88,133],[55,95,153],[26,55,98]] }
+                else { [ice[0],[146,191,219],[95,184,225],[34,113,178]] }
         } else { ice };
         // World-space phase is shared by the connected numbered route
         // sections. Keep collision-local coordinates for the exact hole.
@@ -1035,7 +1043,13 @@ pub(super) fn seasonal_water_paint<'a>(
             world_art_south::river_ice_edge(source, position, frame);
         }
         frame.priority_from_row = None;
-        return Some(Paint { slot, fill: Fill::Tile });
+        let fill = if hole {
+            let origin = [(position[0] + chart[0]) * 8, (position[1] + chart[1]) * 8];
+            Fill::IceHole(origin, ice)
+        } else {
+            Fill::Tile
+        };
+        return Some(Paint { slot, fill });
     }
     None
 }
@@ -1126,6 +1140,13 @@ impl Sheet<'_> {
             return Some(Paint { slot, fill: Fill::Tile });
         }
         let mut painted = self.place_native(slot, glyph, block, position, animated, frame);
+        if !animated && frame.priority_from_row.is_none()
+            && let Some(art) = &self.verge
+            && let Some(layer) = art.layer(position, block, glyph, painted.map(|p| p.fill))
+        {
+            art.project(position, layer, frame);
+            return Some(Paint { slot, fill: Fill::Verge(art, position, layer) });
+        }
         if let (Some(floor), Some(paint)) = (&self.preserve, &mut painted) {
             floor.finish(position, glyph, frame, paint);
         }
@@ -1405,6 +1426,10 @@ pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &m
     let width = CLASSIC_SCROLL_TILES_X as usize;
     for &Paint { slot, fill } in slots {
         let tile = &tiles[slot];
+        let verge = match fill {
+            Fill::Verge(art, position, layer) => Some(art.pixels(position, layer, tile)),
+            _ => None,
+        };
         let left = slot % width * 8;
         let top = slot / width * 8;
         for (y, row) in tile.indices.as_chunks::<8>().0.iter().enumerate() {
@@ -1412,7 +1437,14 @@ pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &m
             let (pixels, _) = data[start..start + 32].as_chunks_mut::<4>();
             for (x, (&ink, dst)) in row.iter().zip(pixels).enumerate() {
                 if dst[3] != 0 {
+                    if let Some(drawing) = &verge {
+                        dst[..3].copy_from_slice(&drawing[y * 8 + x]);
+                        continue;
+                    }
                     let color = match fill {
+                        Fill::IceHole([gx, gy], ice) if ink == 0 => {
+                            ice[usize::from(dynamic_ice::ink(gx + x as i32, gy + y as i32))]
+                        }
                         Fill::Lake(ripples, mask) if mask.wet(x, y) => {
                             ripples.color(x, y, ink, mask.palette(&tile.palette))
                         }

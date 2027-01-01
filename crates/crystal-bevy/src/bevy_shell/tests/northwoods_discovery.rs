@@ -239,6 +239,46 @@ fn approach(c: &mut VisibleShellController, r: &CrystalRuntime, species: &str) {
     walk(c, r, beside);
 }
 
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Basin runtime"]
+fn blue_bell_legacy_gift_select_and_continue() {
+    use crystal_core::models::bag::BLUE_BELL;
+    use crystal_core::northstar::winter_water;
+    use crystal_core::systems::time::BellSeason;
+
+    let (root, runtime, mut prior) = setup(MAP, (3, 34));
+    let state = prior.shell.shell.session_mut().state_mut();
+    state.flags.set_event_flag("EVENT_MN_N2_TAMARACK_DEBRIEF", true).expect("prior report");
+    assert!(state.bag.add_item(&runtime.data().items["BICYCLE"], 1).expect("bike"));
+    state.registered_key_item = Some("BICYCLE".into());
+    assert!(state.bag.key_items.get(BLUE_BELL).is_none());
+
+    let mut player = continued(&mut prior, &root, &runtime, "blue-bell-legacy");
+    let state = player.shell.shell.session().state();
+    assert_eq!(state.registered_key_item.as_deref(), Some("BICYCLE"));
+    assert_eq!(state.bag.key_items.get(BLUE_BELL), Some(&1));
+    assert_eq!(state.time.bell_season, None);
+    let first = if winter_water::snow_cover(&state.time) {
+        BellSeason::Summer
+    } else {
+        BellSeason::Winter
+    };
+    player.shell.shell.register_key_item(BLUE_BELL).expect("register the gift");
+    mark_runtime_snapshot_dirty(&mut player.shell);
+    press(&mut player, GameButton::Select);
+    assert_eq!(player.shell.shell.session().state().time.bell_season, Some(first));
+    settle(&mut player, "first Blue Bell ring");
+    let mut loaded = continued(&mut player, &root, &runtime, "blue-bell-season");
+    let state = loaded.shell.shell.session().state();
+    assert_eq!(state.registered_key_item.as_deref(), Some(BLUE_BELL));
+    assert_eq!(state.bag.key_items.get(BLUE_BELL), Some(&1));
+    assert_eq!(state.time.bell_season, Some(first));
+    press(&mut loaded, GameButton::Select);
+    let state = loaded.shell.shell.session().state();
+    assert_eq!(winter_water::snow_cover(&state.time), first == BellSeason::Summer);
+    at(&mut loaded, MAP, (3, 34));
+}
+
 fn encounter(c: &mut VisibleShellController, r: &CrystalRuntime, species: &str) {
     let party: Vec<_> = c
         .shell
@@ -252,11 +292,12 @@ fn encounter(c: &mut VisibleShellController, r: &CrystalRuntime, species: &str) 
         .flatten()
         .cloned()
         .collect();
+    let level = if species == "BABEHEMOTH" { 50 } else { 60 };
     let expected_levels: Vec<_> = r.data().wild_challenge.map_or_else(
-        || vec![60],
+        || vec![level],
         |rules| {
             (0..=rules.level_spread * 2)
-                .map(|variation| rules.encounter_level(&party, 60, variation))
+                .map(|variation| rules.encounter_level(&party, level, variation))
                 .collect()
         },
     );
@@ -268,6 +309,10 @@ fn encounter(c: &mut VisibleShellController, r: &CrystalRuntime, species: &str) 
     for _ in 0..128 {
         if let Some(b) = c.snapshot().expect("native encounter").battle {
             assert_eq!(b.enemy_pokemon.species.id, species);
+            if species == "BABEHEMOTH" {
+                assert_eq!(b.enemy_pokemon.species.type1, "ICE");
+                assert_eq!(b.enemy_pokemon.species.type2, "FAIRY");
+            }
             assert!(
                 expected_levels.contains(&b.enemy_pokemon.level),
                 "native encounter must retain the authored floor and active party scaling"

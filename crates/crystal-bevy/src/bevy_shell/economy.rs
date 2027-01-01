@@ -383,7 +383,7 @@ fn execute_visible_battle_pack_action(runtime_shell: &mut BevyRuntimeShell) -> R
             Ok(())
         }
         FieldPackAction::Give | FieldPackAction::Toss | FieldPackAction::Select
-        | FieldPackAction::Info => {
+        | FieldPackAction::Calendar | FieldPackAction::Info => {
             anyhow::bail!(
                 "battle Pack generated field-only action {} for {item_id}",
                 visible_field_pack_action_record_id(action)
@@ -506,6 +506,10 @@ fn execute_visible_field_pack_action(runtime_shell: &mut BevyRuntimeShell) -> Re
             runtime_shell.field_notice = Some(item.description.clone());
             mark_runtime_snapshot_dirty(runtime_shell);
             Ok(())
+        }
+        FieldPackAction::Calendar => {
+            close_visible_field_pack_action_menu(runtime_shell);
+            ring_visible_blue_bell(runtime_shell, true)
         }
         FieldPackAction::Select => {
             close_visible_field_pack_action_menu(runtime_shell);
@@ -737,6 +741,9 @@ fn visible_selected_pack_item_actions(
     if !cant_select {
         actions.push(FieldPackAction::Select);
     }
+    if item_id == crystal_core::models::bag::BLUE_BELL {
+        actions.push(FieldPackAction::Calendar);
+    }
     actions.push(FieldPackAction::Quit);
     Ok(actions)
 }
@@ -753,6 +760,7 @@ fn visible_field_pack_action_label(action: FieldPackAction) -> &'static str {
     match action {
         FieldPackAction::Use => "USE",
         FieldPackAction::Info => "INFO",
+        FieldPackAction::Calendar => "AUTO",
         FieldPackAction::Give => "GIVE",
         FieldPackAction::Toss => "TOSS",
         FieldPackAction::Select => "SEL",
@@ -764,11 +772,50 @@ fn visible_field_pack_action_record_id(action: FieldPackAction) -> &'static str 
     match action {
         FieldPackAction::Use => "use",
         FieldPackAction::Info => "info",
+        FieldPackAction::Calendar => "auto",
         FieldPackAction::Give => "give",
         FieldPackAction::Toss => "toss",
         FieldPackAction::Select => "sel",
         FieldPackAction::Quit => "quit",
     }
+}
+
+fn ring_visible_blue_bell(runtime_shell: &mut BevyRuntimeShell, natural: bool) -> Result<()> {
+    use crate::assets::RuntimeMutationCommand;
+    use crate::assets::blue_bell::Ring;
+
+    let outcome = runtime_shell.shell.apply_runtime_mutation_command(
+        RuntimeMutationCommand::RingBlueBell { natural },
+    )?;
+    let RuntimeMutationResult::BlueBell(ring) = outcome.result else {
+        anyhow::bail!("unexpected Blue Bell result");
+    };
+    let shortcut = !visible_field_pack_is_open(runtime_shell);
+    if matches!(ring, Ring::Summer | Ring::Winter | Ring::Calendar) {
+        runtime_shell.bell_cue = true;
+        queue_visible_shell_sound_effect(runtime_shell, "SFX_HEAL_BELL")?;
+        close_visible_field_pack_without_log(runtime_shell);
+    }
+    let notice = match ring {
+        Ring::Winter => "BLUE BELL rang!\nWinter settled in.",
+        Ring::Summer => "BLUE BELL rang!\nSummer returned.",
+        Ring::Calendar => "The seasons follow\nthe calendar.",
+        Ring::Shore => "Stand on dry land\nto ring the bell.",
+        Ring::Sheltered => "Try ringing it\noutside.",
+        Ring::Stillroot => "The grove keeps\nits ancient frost.",
+    };
+    let session = runtime_shell.shell.session();
+    // A registered ring already has a full-screen acknowledgement. Reserve
+    // a text stop for a local discovery, refusal or explicit Pack action.
+    let observation = ring.observation(&session.overworld().map.name, session.state())?;
+    runtime_shell.field_notice = if shortcut && matches!(ring, Ring::Winter | Ring::Summer) {
+        observation
+    } else {
+        Some(observation.unwrap_or_else(|| notice.into()))
+    };
+    set_shell_action_status(runtime_shell, format!("BLUE BELL {ring:?}"));
+    mark_runtime_snapshot_dirty(runtime_shell);
+    Ok(())
 }
 
 fn use_visible_field_bag_item_by_id(
@@ -799,6 +846,9 @@ fn use_visible_field_bag_item_by_id(
         return Ok(());
     }
     record_visible_runtime_action(runtime_shell, format!("field:item:{item_id}"))?;
+    if item_id == crystal_core::models::bag::BLUE_BELL {
+        return ring_visible_blue_bell(runtime_shell, false);
+    }
     if selected_is_tmhm {
         return open_visible_tmhm_teach_prompt(runtime_shell);
     }

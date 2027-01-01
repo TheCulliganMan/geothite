@@ -560,7 +560,8 @@ pub fn item_payload_issues_with_known_field_rules(
 }
 
 fn has_intrinsic_field_item_payload(item: &Item) -> bool {
-    item.repel_steps.is_some()
+    (item.script_name == crate::models::bag::BLUE_BELL && item.effect == "BLUE_BELL")
+        || item.repel_steps.is_some()
         || item.escape_rope_mode.is_some()
         || item.rare_candy_level_gain.is_some()
         || item.effect == "EVO_STONE"

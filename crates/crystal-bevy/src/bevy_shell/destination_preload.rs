@@ -789,7 +789,7 @@ fn compose_source_frame(
     let revision = visual_terrain_revision(identity.finish(), (x, y), &tiles);
     let mut frame = crystal_render_api::VisualWorldFrame {
         canopy_stage: if map.map_name.starts_with("Mn") {
-            let date = runtime.shell.session().state().time.current_date;
+            let date = runtime.shell.session().state().time.landscape_date();
             crystal_render_api::CanopySeason::at(date.month, date.day).stage
         } else {
             Default::default()

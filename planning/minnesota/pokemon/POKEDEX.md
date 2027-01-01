@@ -4646,27 +4646,42 @@ Egg moves: PIN_MISSILE, PURSUIT, MEAN_LOOK.
 
 Catch rate 45; base EXP 252; GROWTH_SLOW; egg groups EGG_BUG/EGG_BUG; hatch cycles 40.
 
-## MN_F044: Babehemoth
+## MN_F044 Babehemoth
 
-Babe the Blue Ox: enormous cobalt ox with crescent horns, white shoulder fur and lake-shaped hoofprints.
+An enormous cobalt ox with crescent horns of lake ice and a snowy white mantle.
+On the way back from Rochester, Babehemoth leaves the Blue Bell on Route 1.
+Follow the Tall Tale Trail near Bemidji for an optional battle in Blue Clay Hollow.
 
-Habitat: northwoods.
+### MN_095 Babehemoth — ICE/FAIRY
 
-Proposed encounter location: Logging trail near Bemidji.
+Blue Ox Pokémon. 12 feet tall and 1,800 lb. Base stats 115 / 135 / 110 / 70 / 55 / 95 (total 580).
 
-### MN_095 Babehemoth — GROUND/FIGHTING
+Rain filled its hoofprints to make our lakes. Its breath turns them to ice. Its bell calls summer.
 
-Blue Ox Pokémon. 12′0″; 1800 lb. Stats: 115 / 135 / 110 / 70 / 55 / 95 (total 580).
+| Level | Move |
+| --- | --- |
+| 1 | Horn Attack, Growl |
+| 5 | Ice Shard |
+| 9 | Stomp |
+| 13 | Focus Energy |
+| 17 | Double Kick |
+| 22 | Take Down |
+| 24 | Dig |
+| 27 | Rock Smash |
+| 30 | Roar |
+| 31 | Earthquake |
+| 32 | Prairie Beat |
+| 33 | Endure |
+| 34 | Body Slam |
+| 35 | Reversal |
+| 36 | Double-Edge |
+| 37 | Icicle Crash |
+| 41 | Play Rough |
+| 46 | High Horsepower |
+| 50 | Glacial Stomp |
 
-According to old tales, the lakes were made when rain filled the footprints of this giant ox.
-
-Level moves: 1: HORN_ATTACK; 1: GROWL; 5: MUD_SLAP; 9: STOMP; 13: FOCUS_ENERGY; 17: DOUBLE_KICK; 22: TAKE_DOWN; 24: DIG; 27: ROCK_SMASH; 30: ROAR; 34: BODY_SLAM; 37: EARTHQUAKE; 41: ENDURE; 46: REVERSAL; 50: DOUBLE_EDGE.
-
-TM/HM/tutor: EARTHQUAKE, ROCK_SMASH, STRENGTH, HEADBUTT, ROAR, RETURN, ENDURE, PROTECT, REST.
-
-Egg moves: none.
-
-Catch rate 3; base EXP 255; GROWTH_SLOW; egg groups EGG_NONE/EGG_NONE; hatch cycles 120.
+Compatible machines teach Earthquake, Rock Smash, Strength, Headbutt, Roar, Return, Endure, Protect and Rest.
+No egg moves. Catch rate 3, base EXP 255, slow growth, no egg groups, 120 hatch cycles.
 
 ## MN_F045: Kettlurk
 

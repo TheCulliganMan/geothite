@@ -1609,6 +1609,9 @@ fn integrate_visible_script_mutation_outcome(
             set_shell_action_status(runtime_shell, "PHONE");
         }
         RuntimeMutationResult::ScriptFlagMutated(flag) => {
+            if flag.source_script == "MnBellReturn" && flag.value {
+                runtime_shell.bell_cue = true;
+            }
             runtime_shell.last_audio_events.push(format!(
                 "script flag {}={} engine={}",
                 flag.flag_id, flag.value, flag.engine_flag

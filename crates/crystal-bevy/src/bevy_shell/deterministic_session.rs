@@ -137,6 +137,11 @@ fn apply_keyboard_input(
     mut runtime_shell: ResMut<BevyRuntimeShell>,
     mut timer: ResMut<RuntimeTickTimer>,
 ) {
+    if runtime_shell.bell_cut.is_some() {
+        cancel_latched_overworld_a(&mut runtime_shell);
+        timer.stage_presentation_ticks(0);
+        return;
+    }
     #[cfg(feature = "voxel-view")]
     let _input_trace = crystal_voxel_view::loading_trace::span("frame.controller", || serde_json::json!({}));
     #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
@@ -3829,7 +3834,6 @@ fn update_visible_stationary_movement_frame(runtime_shell: &mut BevyRuntimeShell
 
 /// Cancel only the pending ordinary-field A receipt, not an unrelated modal
 /// key or direction. An overlay takes input ownership before the source tick.
-#[cfg(any(test, all(feature = "standalone", not(target_arch = "wasm32"))))]
 fn cancel_latched_overworld_a(runtime_shell: &mut BevyRuntimeShell) {
     if std::mem::take(&mut runtime_shell.pending_overworld_a_press) {
         runtime_shell.pending_ui_button_presses.retain(|key| *key != KeyCode::KeyZ);
@@ -4022,6 +4026,9 @@ fn apply_runtime_hotkeys(
     mut timer: ResMut<RuntimeTickTimer>,
     mut runtime_shell: ResMut<BevyRuntimeShell>,
 ) {
+    if runtime_shell.bell_cut.is_some() {
+        return;
+    }
     #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
     if desktop.is_some_and(|prefs| prefs.block_game) {
         return;

@@ -17,6 +17,7 @@ impl GameDataSet {
             ("PORTABEAU", 262, "WATER", "NORMAL") => ("WATER", "WATER"),
             ("MILLIMP", 280, "NORMAL", "GROUND") => ("NORMAL", "NORMAL"),
             ("CASTOROCK", 300, "ROCK", "NORMAL") => ("ROCK", "ROCK"),
+            ("BABEHEMOTH", 346, "GROUND", "FAIRY") => ("ICE", "FAIRY"),
             ("TACONIB", 352, "ROCK", "DRAGON") => ("STEEL", "DRAGON"),
             ("SILKSOD", 359, "BUG", "GROUND") => ("BUG", "BUG"),
             ("CACHEEK", 362, "DARK", "GROUND") => ("NORMAL", "DARK"),
@@ -39,11 +40,11 @@ impl GameDataSet {
         true
     }
 
-    /// A newly evolved Water/Steel Pikeman learns a modest Steel attack at
-    /// the actual evolution level. Retain older partners' learned moves and
-    /// later Iron Tail, and retain the original fighting coverage elsewhere.
+    /// Update natural lessons in the catalog without rewriting moves already
+    /// learned by partners in a saved game.
     pub fn northstar_species_lesson<'a>(species: &str, level: u8, move_id: &'a str) -> &'a str {
         match (species, level, move_id) {
+            ("BABEHEMOTH", 5, "MUD_SLAP") => "ICE_SHARD",
             ("PIKEMAN", 25, "LOW_KICK") => "METAL_CLAW",
             _ => move_id,
         }
@@ -52,6 +53,21 @@ impl GameDataSet {
     pub fn normalize_northstar_species(&mut self) {
         for species in self.pokemon.values_mut() {
             Self::normalize_northstar_species_record(species);
+        }
+        if self.pokemon.get("BABEHEMOTH").is_some_and(|s| s.int_id == 346 && s.type1 == "ICE") {
+            if let Some(entry) = self.pokedex_entries.get_mut("BABEHEMOTH") {
+                entry.pages = vec![
+                    "Rain filled its @ hoofprints to @ make our lakes.".into(),
+                    "Its breath turns @ them to ice. Its @ bell calls summer.".into(),
+                ];
+            }
+            if self.moves.contains_key("ICE_SHARD")
+                && let Some(rows) = self.learnsets.get_mut("BABEHEMOTH")
+            {
+                for row in rows {
+                    row.1 = Self::northstar_species_lesson("BABEHEMOTH", row.0, &row.1).to_owned();
+                }
+            }
         }
         if self
             .pokemon
