@@ -173,6 +173,22 @@ fn packed_full(roles: &[String], g: &[u8]) -> bool {
         && g.len() == 16
         && g.iter().all(|&v| packed_tree(v))
 }
+
+// The east edge of Rochester also uses the round half of the packed
+// windbreak. The lower-left quadrant can be a separate mushroom bed.
+fn rochester_crowns(block: usize, g: &[u8]) -> Option<[bool; 4]> {
+    if g[..8] != [0xe4, 0xe3, 0xe2, 0xe1, 0xe0, 0xd3, 0xd2, 0xd1] {
+        return None;
+    }
+    match (block, &g[8..]) {
+        (0x9d, [0xd0, 0xcf, 0xd2, 0xd1, 0xce, 0xcd, 0xcc, 0xcb]) => Some([true; 4]),
+        (0xa1, [0xc9, 0xc8, 0xd2, 0xd1, 0xc7, 0xc6, 0xcc, 0xcb])
+        | (0xa2, [0xc5, 0xc4, 0xd2, 0xd1, 0xc3, 0xc2, 0xcc, 0xcb]) => {
+            Some([true, true, false, true])
+        }
+        _ => None,
+    }
+}
 // d4 native thaw banks relocate both tall pines and packed woodland
 // crowns. These per-glyph 64-index signatures guard exact original forms,
 // and actual wall collision remains the sole authority for painting.
@@ -515,6 +531,12 @@ impl<'a> Art<'a> {
                     let a=q/2*8+q%2*2;
                     [g[a],g[a+1],g[a+4],g[a+5]].into_iter().all(|id| native.get(usize::from(id)).is_some_and(|t|t.priority_from_row.is_none()))
                 };
+                if packed && name == "MnRochester"
+                    && roles.is_some_and(|r| r.iter().map(String::as_str).eq(["WALL"; 4]))
+                    && let Some(crowns) = rochester_crowns(id, g)
+                {
+                    return std::array::from_fn(|q| crowns[q] && whole(q));
+                }
                 if roles.is_some_and(|r| {
                     recipe(bank, r, g)
                         || name == "MnR19C00R00"
@@ -607,7 +629,7 @@ impl<'a> Art<'a> {
             canopy_clearings: super::super::building_pixels::canopy_clearings(source.map,source.tileset),
         })
     }
-    fn is_forest(&self, x: i32, y: i32) -> bool {
+    pub(super) fn is_forest(&self, x: i32, y: i32) -> bool {
         let (w, h) = (self.width * 2, self.height * 2);
         if y < 0 && !self.joins[0]
             || x >= w && !self.joins[1]
@@ -661,6 +683,14 @@ impl<'a> Art<'a> {
         }
         let outside = |u: i32, v: i32| u < 0 || v < 0 || u >= self.width || v >= self.height;
         let margin = outside(a, b);
+        if !margin && self.name == "MnRochester" && matches!(block, 0xa1 | 0xa2)
+            && x % 4 < 2 && y % 4 >= 2
+            && self.blocks.get((b * self.width + a) as usize) == Some(&block)
+            && self.forest.get(usize::from(block)) == Some(&[true, true, false, true])
+        {
+            super::world_art_south::rochester_mushrooms(t, [x, y], block, self.ground, self.light, self.snow);
+            return Some(super::Fill::Tile);
+        }
         if margin {
             // The compositor has already resolved connected maps. Only
             // extend a complete, known four-wall border drawing into the

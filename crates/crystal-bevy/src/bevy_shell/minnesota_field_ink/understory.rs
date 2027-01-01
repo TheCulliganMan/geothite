@@ -296,6 +296,12 @@ pub(super) struct Drift {
 }
 
 impl Drift {
+    pub(super) fn translated(mut self, dx: i32, dy: i32) -> Self {
+        self.x += dx;
+        self.y += dy;
+        self
+    }
+
     pub(super) fn paint(&self, tick: usize, night: bool, put: &mut Pen<'_>) {
         let t = tick + self.seed;
         let phase = (t % 96) as f32 * std::f32::consts::TAU / 96.0;

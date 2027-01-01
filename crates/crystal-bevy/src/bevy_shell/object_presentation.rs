@@ -3,14 +3,108 @@
 //! The gameplay object roster still owns movement, interaction, and RNG.
 //! Distant actors retain their last loaded pose only in the presentation view.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
+use crystal_assets::MapModule;
+use crystal_core::map::ObjectEvent;
 use crystal_core::world::map::{Direction, TilePosition};
 use crystal_core::world::session::OverworldSession;
 use crystal_runtime::RuntimeShellSnapshot;
 
 use super::BevyRuntimeShell;
+
+/// A read-only roster for a map whose gameplay session is not active.
+pub(super) struct Neighbor<'a> {
+    pub world: OverworldSession,
+    pending: HashSet<&'a str>,
+}
+
+impl<'a> Neighbor<'a> {
+    pub fn new(runtime: &'a BevyRuntimeShell, map: &str) -> Result<Self> {
+        let data = runtime.shell.runtime().data();
+        let state = runtime.shell.session().state();
+        let module = data.map_module(map)?;
+        let mut world = OverworldSession::with_events_and_objects(
+            data.overworld_map(map)?,
+            module.events.clone(),
+            module.objects.clone(),
+            data.tileset_collision(&module.attributes.tileset_name)?,
+            TilePosition::new(0, 0),
+        );
+        world.frame = runtime.shell.session().overworld().frame;
+        world.set_time(state.time.registers.hours, state.time.time_of_day);
+        world.sync_event_flag_memory(&state.flags);
+        data.apply_saved_overworld_overrides(&mut world, state)?;
+        data.sync_seasonal_water(state, &mut world)?;
+        let pending = if state.map_object_overrides.contains_key(map) {
+            HashSet::new()
+        } else {
+            callback_targets(module)
+        };
+        Ok(Self { world, pending })
+    }
+
+    pub fn visible(&self, object: &ObjectEvent) -> bool {
+        self.world.is_object_visible(object)
+            && !object.object_identifier.as_deref().is_some_and(|id| {
+                self.pending.contains(id)
+                    || self.world.invisible_object_struct_identifiers.contains(id)
+            })
+    }
+}
+
+// Don't execute a neighboring map's callbacks or guess their branches. Only
+// withhold actors they can change. Route 1's Josie callbacks, for example,
+// have no bearing on its trainers or fruit trees.
+fn callback_targets(module: &MapModule) -> HashSet<&str> {
+    let mut pending = Vec::new();
+    for command in &module.map_script_section_commands {
+        if let [phase, label, ..] = command.args.as_slice()
+            && phase == "MAPCALLBACK_OBJECTS"
+        {
+            pending.push(label.as_str());
+        }
+    }
+    let mut reached = HashSet::new();
+    while let Some(label) = pending.pop() {
+        if reached.insert(label) {
+            for branch in &module.script_control_commands {
+                if branch.source_script == label
+                    && let Some(target) = branch
+                        .resolved_target_script
+                        .as_deref()
+                        .or(branch.target_label.as_deref())
+                {
+                    pending.push(target);
+                }
+            }
+        }
+    }
+    module
+        .script_object_commands
+        .iter()
+        .filter(|command| reached.contains(command.source_script.as_str()))
+        .filter_map(|command| command.object_id.as_deref())
+        .collect()
+}
+
+pub(super) fn sprite_source<'a>(
+    snapshot: &'a RuntimeShellSnapshot,
+    source: &'a str,
+) -> Option<&'a str> {
+    let resident = match source {
+        "SPRITE_DAY_CARE_MON_1" => &snapshot.day_care.man,
+        "SPRITE_DAY_CARE_MON_2" => &snapshot.day_care.lady,
+        _ => return Some(source),
+    };
+    resident
+        .pokemon
+        .as_ref()
+        .filter(|_| resident.active)
+        .map(|pokemon| pokemon.species.id.as_str())
+}
 
 const TORVEN: &str = "MnN2SouthTorvenStreet";
 const CAPTAIN: &str = "MnN2SouthConvoyCaptain";

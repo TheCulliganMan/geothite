@@ -141,6 +141,7 @@ pub(super) use harbor::HarborView;
 pub(super) use loobit::Loobit;
 pub(super) use motion::{Motion, animate};
 pub(super) use surface::Surface;
+pub(super) use world_art_south::RochesterJoin;
 
 use super::{
     BattleTransitionTile, CLASSIC_SCROLL_TILES_X, Palette, ResolvedRenderSource, seasonal_palette,

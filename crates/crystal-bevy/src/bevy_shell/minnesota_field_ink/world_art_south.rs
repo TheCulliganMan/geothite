@@ -5,8 +5,11 @@ mod limestone;
 mod outcrop;
 mod park;
 mod red_river_winter;
+mod rochester;
 mod understory;
 
+pub(in crate::bevy_shell) use rochester::RochesterJoin;
+pub(super) use understory::rochester_mushrooms;
 use self::understory::Plant;
 use super::landscape::{self, Light};
 use super::{BattleTransitionTile, Palette, ResolvedRenderSource, grove};
@@ -286,7 +289,7 @@ impl<'a> Art<'a> {
                 || (self.terrace_panels.get(usize::from(b)) == Some(&true)
                     && matches!(self.glyph(x, y), Some(0x1e | 0x1f | 0x2e | 0x2f | 0x3e | 0x3f))))
     }
-    fn forest(&self, x: i32, y: i32) -> bool {
+    pub(super) fn forest(&self, x: i32, y: i32) -> bool {
         // At a reciprocal section seam the adjacent full tree stand
         // continues instead of leaving a straight strip of bare roots.
         // Never extend the paint into the other section's actual walking
@@ -1062,8 +1065,11 @@ fn forest_recipe(bank: &str, id: u16, glyphs: &[u8]) -> bool {
     legacy
         || match bank {
             "mn_outdoor_johto_stairs" => {
-                matches!(id, 0xa5 | 0xa6 | 0xb0..=0xb5)
-                    && glyphs.iter().all(|g| matches!(g,0x9d..=0x9f|0xc8..=0xcb))
+                crystal_core::northstar::tree_seasons::route19::exact_recipe(id, glyphs)
+                    || id == 0x8e && glyphs == [
+                        0xe5, 0xe4, 0xd5, 0xd4, 0xe3, 0xe2, 0xd3, 0xd2,
+                        0xe1, 0xe0, 0xd1, 0xd0, 0xd7, 0xd6, 0xcd, 0xcc,
+                    ]
             }
             "mn_outdoor_headwaters_stairs"
             | "mn_headwaters"

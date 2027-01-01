@@ -624,6 +624,7 @@ fn sync_visible_object_sprites(
     timer: Option<Res<RuntimeTickTimer>>,
     mut rendered: ResMut<RenderedViewport>,
     mut objects: Query<(&VisibleObjectSprite, &mut Sprite)>,
+    mut neighbors: Query<(&field_life::NeighborPose, &mut Sprite), Without<VisibleObjectSprite>>,
     mut life: field_life::Presentation,
 ) {
     let walking_phase = (runtime_shell.object_walk_frame_ticks > 0
@@ -648,6 +649,12 @@ fn sync_visible_object_sprites(
             });
     rendered.object_sprite_walking = Some(walking_phase);
     let scene = life.scene(&runtime_shell, &rendered);
+    for (actor, mut sprite) in &mut neighbors {
+        let next = life.neighbor(&scene, actor);
+        if sprite.image.id() != next.id() {
+            sprite.image = next.clone();
+        }
+    }
     let subframe = timer.as_ref().map_or(0.0, |timer| timer.presentation_subframe());
     for (frames, mut sprite) in &mut objects {
         if let Some(second) = &frames.alternate_walking {

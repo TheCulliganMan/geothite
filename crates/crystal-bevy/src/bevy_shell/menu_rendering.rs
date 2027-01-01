@@ -4290,6 +4290,7 @@ struct RenderEntityQueries<'w, 's> {
     tiles: Query<'w, 's, Entity, With<PlayfieldTile>>,
     map_base_surfaces: Query<'w, 's, Entity, (With<PlayfieldTile>, Without<PlayfieldPriorityTile>, Without<PlayfieldBridgeTile>)>,
     classic_seam_actors: Query<'w, 's, Entity, With<classic_seam_actors::Projected>>,
+    seam_history: Local<'s, classic_seam_actors::History>,
     bridge_surfaces: Query<'w, 's, Entity, With<PlayfieldBridgeTile>>,
     map_priority_surfaces: Query<'w, 's, (), (With<PlayfieldTile>, With<PlayfieldPriorityTile>)>,
     map_sprites: Query<
@@ -4761,6 +4762,7 @@ fn render_playfield(
         tiles,
         map_base_surfaces,
         classic_seam_actors,
+        mut seam_history,
         map_priority_surfaces,
         bridge_surfaces,
         mut map_sprites,
@@ -6833,6 +6835,11 @@ fn render_playfield(
             .collect();
         #[cfg(feature = "voxel-view")]
         crystal_voxel_view::loading_trace::phase(&mut field_phase, "frame.prepare_lcd");
+        let rochester = LazyCell::new(|| {
+            let (_, town) = source_art_by_map.get("MnRochester")?;
+            let (_, route) = source_art_by_map.get("MnR01C00R00")?;
+            minnesota_field_ink::RochesterJoin::new(&render_sources, town, route)
+        });
         let mut field_slots = Vec::new();
         let mut field_priority = Vec::new();
         let mut banks = Vec::new();
@@ -7175,10 +7182,23 @@ fn render_playfield(
                                 [source_x, source_y], &art.metatile_layout, &mut tile,
                             ).or_else(|| minnesota_field_ink::room_margin(
                                 source, source_x, source_y, transition_tiles.len(), &mut tile,
-                            )).or_else(|| classic.place(
-                                transition_tiles.len(), source_tile_index, block,
-                                [source_x, source_y], animated, &mut tile,
-                            ))
+                            )).or_else(|| {
+                                let paint = classic.place(
+                                    transition_tiles.len(), source_tile_index, block,
+                                    [source_x, source_y], animated, &mut tile,
+                                );
+                                if !animated && !priority
+                                    && (source.map.map_name == "MnRochester" && source_x >= source.width - 12
+                                        || source.map.map_name == "MnR01C00R00" && source_x < 2)
+                                    && let Some(join) = rochester.as_ref()
+                                {
+                                    return join.draw(
+                                        transition_tiles.len(), &source.map.map_name,
+                                        [source_x, source_y], block, source_tile_index, &mut tile,
+                                    ).or(paint);
+                                }
+                                paint
+                            })
                         {
                             field_slots.push(paint);
                             if priority {
@@ -7538,13 +7558,15 @@ fn render_playfield(
                 if minnesota {
                     let ely_layout = source_art_by_map.get("MnElyShorePass").map(|(art, _)| art.metatile_layout.as_slice());
                     place_pixels::paint(&render_sources, start_x, start_y, data, &mut transition_tiles, active_frozen, snow, ely_layout);
-                    if surface.outdoors()
-                        && let Some((art, _)) = source_art_by_map.get(map.map_name.as_str())
-                    {
-                        surface.scenery.bind(
-                            map, tileset, [start_x, start_y], effective_time_of_day, snow, active_frozen,
-                            art, &transition_tiles, &rendered.building_pixels, data,
-                        );
+                    if surface.outdoors() {
+                        for source in &render_sources {
+                            let Some((art, _)) = source_art_by_map.get(source.map.map_name.as_str())
+                            else { continue };
+                            surface.scenery.bind(
+                                &render_sources, source, [start_x, start_y], snow, active_frozen,
+                                art, &transition_tiles, &rendered.building_pixels, data,
+                            );
+                        }
                     }
                     surface.scenery.landmarks.draw(&render_sources, [start_x, start_y], data, snow);
                     if !buried.is_empty() {
@@ -7884,6 +7906,7 @@ fn render_playfield(
         }
         if (!visual_world_enabled || classic_visible) && let Some(parent) = map_base_surfaces.iter().next() {
             classic_seam_actors::spawn(
+                &mut seam_history,
                 &mut commands, parent, &runtime_shell, &snapshot, &render_sources,
                 (start_x, start_y), &mut tileset_art, &mut images,
             );
@@ -7935,6 +7958,7 @@ fn render_playfield(
             )).id();
             if !visual_world_enabled || classic_visible {
                 classic_seam_actors::spawn(
+                    &mut seam_history,
                     &mut commands, base, &runtime_shell, &snapshot, &render_sources,
                     (start_x, start_y), &mut tileset_art, &mut images,
                 );

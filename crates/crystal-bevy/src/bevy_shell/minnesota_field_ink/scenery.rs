@@ -3,7 +3,8 @@
 //! reversible compositing so each frame uncovers the exact previous ground.
 use super::super::{
     BevyRuntimeShell, CLASSIC_SCROLL_HALO_TILES, CLASSIC_SCROLL_TILES_X, CLASSIC_SCROLL_TILES_Y,
-    TilesetArt, building_pixels, place_pixels::legends, tileset_collision_tokens,
+    ResolvedRenderSource, TilesetArt, building_pixels, place_pixels::legends,
+    resolved_render_source_at, tileset_collision_tokens,
 };
 use super::landscape::{Light, variation};
 use super::{BattleTransitionTile, cascade, fishing, understory, wildlife};
@@ -102,41 +103,63 @@ pub(in crate::bevy_shell) struct Scenery {
 impl Scenery {
     pub(in crate::bevy_shell) fn bind(
         &mut self,
-        map: &RuntimeMapCatalogSnapshot,
-        tileset: &RuntimeTilesetCatalogSnapshot,
+        sources: &[ResolvedRenderSource<'_>],
+        source: &ResolvedRenderSource<'_>,
         start: [i16; 2],
-        time: &str,
         snow: bool,
-        frozen: bool,
+        active_frozen: bool,
         atlas: &TilesetArt,
         viewport: &[BattleTransitionTile],
         buildings: &building_pixels::Cache,
         data: &mut [u8],
     ) {
-        let window = Window::new(start, time);
-        self.window = window;
+        let active = std::ptr::eq(source, &sources[0]);
+        let map = source.map;
+        let tileset = source.tileset;
+        let time = source.art_key.time_of_day.as_str();
+        let mut window = Window::new(start, time);
+        if active {
+            self.window = window;
+        } else {
+            if !map.map_name.starts_with("Mn")
+                || !matches!(map.attributes.environment.as_deref(), Some("TOWN" | "ROUTE" | "FOREST" | "WATER"))
+            {
+                return;
+            }
+            window.left -= source.origin_x * 8;
+            window.top -= source.origin_y * 8;
+            if !window.sees([-32, -32], source.width * 8 + 112, source.height * 8 + 64) {
+                return;
+            }
+        }
+        let frozen = if active {
+            active_frozen
+        } else {
+            snow && crystal_core::northstar::winter_water::seasonal_water_map(&map.map_name)
+        };
         let Some(light) = Light::for_time(time) else { return };
         let field = Field { map, tileset };
-        self.morning = matches!(light, Light::Morning);
+        let morning = matches!(light, Light::Morning);
         let mut put = |x, y, c, a| window.paint(data, x, y, c, a);
-        if map.map_name == "MnR11C00R01"
+        if active && map.map_name == "MnR11C00R01"
             && window.sees([62 * 16, 18 * 16], 32, 32)
             && field.block(62, 18) == Some(0x0a)
             && map.events.bg_events.iter().any(|e| e.script == "MnR11BlackBeachSign")
         {
             agates::iron_point(snow, &mut put);
         }
-        split_rock::paint(&field, window, snow, &mut put);
-        agates::scatter(&field, window, snow, &mut put);
-        // Draft skiffs and bobbing rod tackle are open-water scenery.
-        // The native moorings/deck remain visible when the lake freezes.
-        if !frozen { self.docks = fishing::docks(&field, window, &mut put); }
+        if active {
+            self.morning = morning;
+            split_rock::paint(&field, window, snow, &mut put);
+            agates::scatter(&field, window, snow, &mut put);
+            if !frozen { self.docks = fishing::docks(&field, window, &mut put); }
+        }
         // Include anchors just outside the texture. Otherwise half a branch
         // or the end of a Pokémon's run would pop in on a camera step.
         let end_x = ((window.left + W + 32) / 16).min(i32::from(map.attributes.width) * 2 - 1);
         let end_y = ((window.top + H + 32) / 16).min(i32::from(map.attributes.height) * 2 - 1);
         let plants = understory::Plants::new(
-            &field, &atlas.metatile_layout, &atlas.transition_tiles, snow, self.morning,
+            &field, &atlas.metatile_layout, &atlas.transition_tiles, snow, morning,
         );
         // Sample the staggered crowns already drawn in the scrolling window,
         // including its halo. A building may have replaced a forest square.
@@ -150,13 +173,19 @@ impl Scenery {
         };
         for y in (window.top - 32).max(0) / 16..=end_y {
             for x in (window.left - 80).max(0) / 16..=end_x {
+                // Overlapping route sections must agree with terrain ownership.
+                if !active && !std::ptr::eq(source, resolved_render_source_at(
+                    sources, source.origin_x + x * 2, source.origin_y + y * 2,
+                ).0) {
+                    continue;
+                }
                 let Some(cell) = field.cell(x, y) else { continue };
                 if frozen && cell == "WATER"
                     && crystal_core::northstar::winter_water::seasonal_basin(
                         &map.map_name, crystal_core::world::map::TilePosition::new(x as i16,y as i16))
                 { continue; }
                 let seed = variation(x, y);
-                if cell == "FLOOR"
+                if active && cell == "FLOOR"
                     && crystal_core::northstar::agatot::stone(&map.map_name, x, y)
                     && let Some(event) = map.events.bg_events.iter().find(|e| {
                         (i32::from(e.x), i32::from(e.y)) == (x, y)
@@ -169,11 +198,11 @@ impl Scenery {
                     });
                     continue;
                 }
-                if cell == "WATERFALL" {
+                if active && cell == "WATERFALL" {
                     self.falls.push(cascade::Falls::at(&field, x, y));
                     continue;
                 }
-                if matches!(cell, "TALL_GRASS" | "WATER")
+                if active && matches!(cell, "TALL_GRASS" | "WATER")
                     && let Some(home) = wildlife::Range::at(&field, x, y, cell)
                 {
                     self.visitors.push(home);
@@ -181,7 +210,7 @@ impl Scenery {
                 if !field.reserved(x, y)
                     && let Some(drift) = plants.draw(&field, [x, y], cell, seed, tile_at, &mut put)
                 {
-                    self.drifts.push(drift);
+                    self.drifts.push(drift.translated(source.origin_x * 8, source.origin_y * 8));
                 }
             }
         }

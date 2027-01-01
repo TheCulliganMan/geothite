@@ -7,12 +7,11 @@ use anyhow::{Context, Result, ensure};
 use bevy::prelude::{Assets, IVec2, Image, UVec2, Vec2};
 use crystal_core::state::EventFlagMemory;
 use crystal_core::world::encounters::TimeOfDay;
-use crystal_core::world::session::OverworldSession;
 use crystal_render_api::{VisualActor, VisualActorId, VisualSourceRegion, VisualWorldFrame};
 use crystal_runtime::{RuntimeMapCatalogSnapshot, RuntimePresentationCatalogSnapshot};
 
 use super::{
-    BevyRuntimeShell, Direction, RenderedTilesetArt, RuntimeShellSnapshot, TilePosition,
+    BevyRuntimeShell, Direction, RenderedTilesetArt, RuntimeShellSnapshot, object_presentation,
     northstar_field, northstar_models, object_event_initial_facing, resolve_visible_object_palette,
     resolve_visible_object_sprite_asset_id, visible_effective_map_time_of_day,
     visible_map_object_model_palette, visual_actor_intersects_grid, visual_facing,
@@ -112,7 +111,8 @@ fn unchanged_neighbor(runtime: &BevyRuntimeShell, map: &str) -> bool {
 }
 
 fn day_care_sources(snapshot: &RuntimeShellSnapshot) -> [Option<&str>; 2] {
-    ["SPRITE_DAY_CARE_MON_1", "SPRITE_DAY_CARE_MON_2"].map(|source| sprite_source(snapshot, source))
+    ["SPRITE_DAY_CARE_MON_1", "SPRITE_DAY_CARE_MON_2"]
+        .map(|source| object_presentation::sprite_source(snapshot, source))
 }
 
 impl History {
@@ -162,7 +162,6 @@ pub(super) fn append(
     if snapshot.overworld.map_name != window.map_id.as_ref() {
         return Ok(());
     }
-    let data = runtime.shell.runtime().data();
     let state = runtime.shell.session().state();
     // Entering a town can update its Fly and scene flags. Invalidate only
     // rosters whose own resident eligibility changed; unrelated flags must
@@ -279,28 +278,8 @@ pub(super) fn append(
             }
             continue;
         }
-        let module = data.map_module(&map.map_name)?;
-        // An unvisited object callback has no presented outcome yet. Never
-        // speculate its script execution, visibility changes or random input.
-        if !state.map_object_overrides.contains_key(&map.map_name)
-            && module
-                .map_script_section_commands
-                .iter()
-                .any(|command| command.args.iter().any(|arg| arg == "MAPCALLBACK_OBJECTS"))
-        {
-            continue;
-        }
-        let mut roster = OverworldSession::with_events_and_objects(
-            data.overworld_map(&map.map_name)?,
-            module.events.clone(),
-            module.objects.clone(),
-            data.tileset_collision(&module.attributes.tileset_name)?,
-            TilePosition::new(0, 0),
-        );
-        roster.frame = runtime.shell.session().overworld().frame;
-        roster.set_time(state.time.registers.hours, state.time.time_of_day);
-        roster.sync_event_flag_memory(&state.flags);
-        data.apply_saved_overworld_overrides(&mut roster, state)?;
+        let neighbor = object_presentation::Neighbor::new(runtime, &map.map_name)?;
+        let roster = &neighbor.world;
         let period = match snapshot.progression.time.time_of_day {
             crystal_core::world::encounters::TimeOfDay::Morning => "morn",
             crystal_core::world::encounters::TimeOfDay::Day => "day",
@@ -308,7 +287,7 @@ pub(super) fn append(
         };
         let period = visible_effective_map_time_of_day(map, period, false);
         for (index, object) in roster.objects.iter().enumerate() {
-            if !roster.is_object_visible(object)
+            if !neighbor.visible(object)
                 || super::object_presentation::hide_mankato_actor(
                     &map.map_name,
                     object.object_identifier.as_deref(),
@@ -330,7 +309,7 @@ pub(super) fn append(
             {
                 continue;
             }
-            let Some(sprite) = sprite_source(snapshot, &object.sprite) else {
+            let Some(sprite) = object_presentation::sprite_source(snapshot, &object.sprite) else {
                 continue;
             };
             let sprite_id = resolve_visible_object_sprite_asset_id(
@@ -461,19 +440,6 @@ fn identifier(map: usize, slot: usize) -> Result<VisualActorId> {
     Ok(VisualActorId::Object(0x8000_0000 | map << 16 | slot))
 }
 
-fn sprite_source<'a>(snapshot: &'a RuntimeShellSnapshot, source: &'a str) -> Option<&'a str> {
-    let resident = match source {
-        "SPRITE_DAY_CARE_MON_1" => &snapshot.day_care.man,
-        "SPRITE_DAY_CARE_MON_2" => &snapshot.day_care.lady,
-        _ => return Some(source),
-    };
-    resident
-        .pokemon
-        .as_ref()
-        .filter(|_| resident.active)
-        .map(|pokemon| pokemon.species.id.as_str())
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -482,7 +448,7 @@ mod tests {
     use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
     use crystal_runtime::CrystalRuntime;
 
-    use super::super::{BevyShellConfig, BevyShellStart, initialize_bevy_runtime_shell};
+    use super::super::{BevyShellConfig, BevyShellStart, TilePosition, initialize_bevy_runtime_shell};
     use super::*;
 
     #[test]

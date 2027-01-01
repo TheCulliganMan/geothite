@@ -6,6 +6,9 @@ mod afterglow_games;
 mod afterglow_story;
 #[path = "tests/badge_trails.rs"]
 mod badge_trails;
+#[cfg(all(feature = "fullscreen-scaling", not(target_arch = "wasm32")))]
+#[path = "tests/rochester_crossing.rs"]
+mod rochester_crossing;
 #[path = "tests/paired_crossings.rs"]
 mod paired_crossings;
 #[path = "tests/beacon_hall.rs"]

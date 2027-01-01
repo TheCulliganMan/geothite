@@ -161,6 +161,9 @@ pub(in crate::bevy_shell) fn draw(
     sheets: Res<RenderedTilesetArt>,
     ground: Query<&Transform, Ground>,
     actors: Query<(&Transform, &Sprite, &Visibility, Option<&VisibleObjectSprite>, Has<Companion>), Actors>,
+    neighbors: Query<(&Transform, &Sprite), (
+        With<super::NeighborPose>, With<super::super::classic_seam_actors::Projected>, Without<Piece>,
+    )>,
     mut pieces: Query<(Entity, &mut Piece, &mut Transform, &Sprite)>,
     mut images: ResMut<Assets<Image>>,
     time: Res<Time>,
@@ -255,6 +258,14 @@ pub(in crate::bevy_shell) fn draw(
             let reflection = Reflection::at(world, coords, sprite, tick);
             let depth = if transform.translation.z < 0.8 { 0.32 } else { 0.88 };
             show(Drawing::Contact { narrow, reflection }, foot - Vec2::Y * (5. * SCALE), depth);
+        }
+        // Neighbor transforms are relative to the scrolling terrain. Their
+        // water collision belongs to another map, so only draw ground contact.
+        for (transform, sprite) in &neighbors {
+            let Some(size) = sprite.custom_size else { continue };
+            let center = terrain.translation.truncate() + transform.translation.truncate();
+            let shadow = center - Vec2::Y * (size.y * 0.5 + 5. * SCALE);
+            show(Drawing::Contact { narrow: false, reflection: None }, shadow, 0.88);
         }
         cache.trail.step(&shell, &sheets, now, still);
         cache.trail.draw(origin, now, &mut show);

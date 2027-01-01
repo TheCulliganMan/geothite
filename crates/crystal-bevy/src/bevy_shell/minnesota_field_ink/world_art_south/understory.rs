@@ -17,9 +17,13 @@ pub(super) fn beds(
     art: &[u8; 16],
     roles: &[String],
 ) -> Option<[Option<Plant>; 4]> {
-    if !roles.iter().map(String::as_str).eq(["WALL"; 4])
-        || !art[..8].iter().all(|g| matches!(g, 0xf0..=0xfe))
-    {
+    if !roles.iter().map(String::as_str).eq(["WALL"; 4]) {
+        return None;
+    }
+    if bank == "mn_outdoor_johto_stairs" {
+        return driftless_beds(block, art);
+    }
+    if !art[..8].iter().all(|g| matches!(g, 0xf0..=0xfe)) {
         return None;
     }
     let mut plants = [None; 4];
@@ -55,6 +59,44 @@ pub(super) fn beds(
     Some(plants)
 }
 
+// Route 1 packs the same staggered boughs as the solid stands, with
+// one or both lower quadrants replaced by a clump of mushrooms.
+fn driftless_beds(block: u16, art: &[u8; 16]) -> Option<[Option<Plant>; 4]> {
+    use Plant::{GoldCaps, RedCaps};
+
+    let (reversed, left, right) = match block {
+        0xa7 => (false, Some(GoldCaps), None),
+        0xa8 => (false, None, Some(RedCaps)),
+        0xa9 => (true, Some(RedCaps), Some(RedCaps)),
+        0xaa => (true, Some(RedCaps), None),
+        0xab => (false, Some(RedCaps), None),
+        0xac => (false, None, Some(GoldCaps)),
+        0xad => (true, Some(GoldCaps), None),
+        0xae => (false, Some(RedCaps), Some(RedCaps)),
+        0xaf => (true, None, Some(GoldCaps)),
+        _ => return None,
+    };
+    let tops = if reversed {
+        [0xcb, 0xca, 0xcb, 0xc9]
+    } else {
+        [0xcb, 0xc9, 0xcb, 0xca]
+    };
+    if art[..4] != tops || art[4..8] != [0xc8, 0x9f, 0xc8, 0x9f] {
+        return None;
+    }
+    for (col, plant) in [(0, left), (2, right)] {
+        let expected = match plant {
+            Some(RedCaps) => [0x7f, 0x7e, 0x7d, 0x7c],
+            Some(GoldCaps) => [0x7b, 0x7a, 0x7d, 0x7c],
+            _ => [0xc8, 0x9f, 0x9e, 0x9d],
+        };
+        if [art[8 + col], art[9 + col], art[12 + col], art[13 + col]] != expected {
+            return None;
+        }
+    }
+    Some([None, None, left, right])
+}
+
 const CAPS: [&[u8; 16]; 16] = [
     b"0000000000000000",
     b"0000333300000000",
@@ -73,6 +115,22 @@ const CAPS: [&[u8; 16]; 16] = [
     b"0000000010000000",
     b"0000000000000000",
 ];
+
+pub(in crate::bevy_shell::minnesota_field_ink) fn rochester_mushrooms(
+    frame: &mut BattleTransitionTile,
+    position: [i32; 2],
+    block: u16,
+    lawn: Color,
+    light: Light,
+    snow: bool,
+) {
+    let plant = if block == 0xa1 {
+        Plant::GoldCaps
+    } else {
+        Plant::RedCaps
+    };
+    mushrooms(frame, position, plant, lawn, light, snow);
+}
 
 pub(super) fn mushrooms(
     frame: &mut BattleTransitionTile,
@@ -99,4 +157,28 @@ pub(super) fn mushrooms(
         let u = left + i % 8;
         CAPS[top + i / 8][if mirrored { 15 - u } else { u }] - b'0'
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Plant, beds};
+
+    #[test]
+    fn route_one_mixed_pines_preserve_the_mushroom_quadrants() {
+        const BANK: &str = "mn_outdoor_johto_stairs";
+        let mut roles = ["WALL"; 4].map(String::from);
+        let mut glyphs = [
+            0xcb, 0xca, 0xcb, 0xc9, 0xc8, 0x9f, 0xc8, 0x9f, 0x7f, 0x7e, 0x7f, 0x7e, 0x7d, 0x7c,
+            0x7d, 0x7c,
+        ];
+        let caps = Some(Plant::RedCaps);
+        assert!(beds(BANK, 0xa9, &glyphs, &roles) == Some([None, None, caps, caps]));
+        glyphs[10..12].copy_from_slice(&[0xc8, 0x9f]);
+        glyphs[14..].copy_from_slice(&[0x9e, 0x9d]);
+        assert!(beds(BANK, 0xaa, &glyphs, &roles) == Some([None, None, caps, None]));
+        assert!(beds(BANK, 0xa9, &glyphs, &roles).is_none());
+        assert!(beds("johto_modern", 0xaa, &glyphs, &roles).is_none());
+        roles[3] = "FLOOR".into();
+        assert!(beds(BANK, 0xaa, &glyphs, &roles).is_none());
+    }
 }

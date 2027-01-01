@@ -10,12 +10,12 @@ use std::collections::hash_map::Entry;
 
 use bevy::asset::AssetId;
 use bevy::ecs::system::SystemParam;
-use bevy::prelude::{Assets, Handle, Image, Local, Res, ResMut, Time};
+use bevy::prelude::{Assets, Component, Handle, Image, Local, Res, ResMut, Time};
 use crystal_core::map::ObjectEvent;
 use crystal_core::world::collision::{permissions, sample_collision};
 use crystal_core::world::map::{Direction, TilePosition};
 use crystal_core::world::session::OverworldSession;
-use crystal_render_api::northstar_cast::{Facing, Gesture, Outerwear};
+use crystal_render_api::northstar_cast::{Design, Facing, Gesture, Outerwear};
 
 use super::{
     BevyRuntimeShell, RenderedViewport, VisibleObjectSprite, northstar_field, northstar_opening,
@@ -28,8 +28,29 @@ pub(super) struct Scene<'a> {
     idle_tick: Option<u64>,
     street: Option<street::Street>,
     family: Option<northstar_field::Skin>,
+    idle: bool,
+    slots: &'a [usize],
     objects: &'a [ObjectEvent],
     world: Option<&'a OverworldSession>,
+}
+
+/// Costume inputs for a neighboring resident. Use their home street and map
+/// slot, never the similarly numbered object on the player's current map.
+#[derive(Component, Clone)]
+pub(super) struct NeighborPose {
+    pub standing: Handle<Image>,
+    pub person: Person<String>,
+    pub by_water: bool,
+}
+
+#[derive(Clone)]
+pub(super) struct Person<S> {
+    pub design: &'static Design,
+    pub direction: Direction,
+    pub slot: usize,
+    pub street: Option<street::Street>,
+    pub script: S,
+    pub identifier: Option<S>,
 }
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
@@ -113,6 +134,8 @@ impl Presentation<'_, '_> {
             idle_tick: (idle && !self.cache.still).then_some((now.as_millis() / 100) as u64),
             street: idle.then(|| street::Street::at(map, shell.shell.session().state())).flatten(),
             family: (map == "MnWinonaHome1F").then(|| northstar_field::family_skin(&snapshot.trainer)),
+            idle,
+            slots: &snapshot.visible_object_slots,
             objects: &snapshot.visible_objects,
             world: Some(shell.shell.session().overworld()),
         }
@@ -137,64 +160,26 @@ impl Presentation<'_, '_> {
         // Only the fingerprint-matched regional cast has alternate strides.
         // A same-name private field sheet must keep its own costume.
         if let Some(design) = actor.field_design {
-            let facing = match direction {
-                Direction::Left | Direction::Right => Facing::Profile,
-                Direction::Up => Facing::Back,
-                Direction::Down => Facing::Front,
-            };
+            // Expanded-field actors are appended to the drawing snapshot
+            // only. Resolve those residents against their home map, too.
             let i = actor.object_index;
-            // A static representative pose still marks shift changes when
-            // ambient animation is disabled. Avoid changing species poses.
-            let pose_time = tick.or_else(|| street.map(|_| 9 + (i as u64 % 5)));
-            let gesture = pose_time.map_or(Gesture::Rest, |t| {
-                let t = street.map_or(t, |s| s.work_time(t));
-                let local = design.gesture(facing, t);
-                let Some(object) = scene.objects.get(actor.object_index) else {
-                    return local;
-                };
-                if matches!(local, Gesture::Reel(_))
-                    && !scene.world.is_some_and(|world| {
-                        facing_water(world, actor.object_index, object, direction)
+            let resident = scene.slots.get(i).copied().zip(scene.objects.get(i))
+                .or_else(|| {
+                    let id = actor.object_identifier.as_deref()?;
+                    scene.world?.objects.iter().enumerate().find(|(_, object)| {
+                        object.object_identifier.as_deref() == Some(id)
                     })
-                {
-                    return Gesture::Rest;
-                }
-                // A porter rests between lifts. Falling through to the generic
-                // station script would hand them a broom between parcels.
-                if design.source.starts_with("mn_duty_") || design.source.starts_with("mn_local_") {
-                    return job(design.semantic_source(), t).unwrap_or(local);
-                }
-                job(&object.script, t)
-                    .or_else(|| job(object.object_identifier.as_deref()?, t))
-                    .unwrap_or(local)
-            });
-            let (gesture, prop) = if let (Some(street), Some(t)) = (street, pose_time) {
-                street.routine(design.semantic_source(), i, t, gesture, scene.outerwear)
-            } else {
-                (gesture, street::Prop::None)
+                });
+            let slot = resident.map_or(i, |(slot, _)| slot);
+            let person = Person {
+                design, direction, slot, street,
+                script: resident.map_or("", |(_, object)| object.script.as_str()),
+                identifier: actor.object_identifier.as_deref(),
             };
-            let settle = prop == street::Prop::None && matches!(gesture, Gesture::Rest | Gesture::Blink)
-                && tick.is_some_and(|t| t % (34 + actor.object_index as u64 % 9) < 9);
-            if scene.outerwear == Outerwear::Fair && gesture == Gesture::Rest && !settle && prop == street::Prop::None {
-                return source;
-            }
-            let skin = if design.source == "mn_resident_mom" { scene.family } else { None };
-            let mirror = direction == Direction::Right;
-            return self.detail(source, Layer::Person(scene.outerwear, gesture, prop, settle, mirror), |pixels| {
-                let ink = design.field_details(facing, scene.outerwear, gesture, skin);
-                for (i, color) in ink.as_chunks::<4>().0.iter().enumerate() {
-                    if color[3] != 0 {
-                        let at = if mirror { i ^ 15 } else { i };
-                        pixels[at] = *color;
-                    }
-                }
-                prop.paint(pixels, facing, mirror, design.skin);
-                if settle {
-                    // Let the exhale compress one row of the waist. Hair,
-                    // eyes, scarf and shoulders stay registered to each other.
-                    pixels.copy_within(..16 * 12, 16);
-                    pixels[..16].fill([0; 4]);
-                }
+            return self.person(scene, source, &person, moving, || {
+                scene.world.zip(resident).is_some_and(|(world, (slot, object))| {
+                    facing_water(world, slot, object, direction)
+                })
             });
         }
         if let Some(tick) = tick
@@ -237,6 +222,80 @@ impl Presentation<'_, '_> {
         source
     }
 
+    pub(super) fn neighbor<'a>(
+        &'a mut self,
+        scene: &Scene<'_>,
+        actor: &'a NeighborPose,
+    ) -> &'a Handle<Image> {
+        self.person(scene, &actor.standing, &actor.person, false, || actor.by_water)
+    }
+
+    fn person<'a>(
+        &'a mut self,
+        scene: &Scene<'_>,
+        source: &'a Handle<Image>,
+        person: &Person<impl AsRef<str>>,
+        moving: bool,
+        by_water: impl FnOnce() -> bool,
+    ) -> &'a Handle<Image> {
+        let design = person.design;
+        let direction = person.direction;
+        let i = person.slot;
+        let street = person.street.filter(|_| scene.idle && !moving);
+        let tick = scene.idle_tick.filter(|_| !moving).map(|t| t + i as u64 * 17);
+        let facing = match direction {
+            Direction::Left | Direction::Right => Facing::Profile,
+            Direction::Up => Facing::Back,
+            Direction::Down => Facing::Front,
+        };
+        // A static representative pose still marks shift changes when
+        // ambient animation is disabled. Avoid changing species poses.
+        let pose_time = tick.or_else(|| street.map(|_| 9 + (i as u64 % 5)));
+        let gesture = pose_time.map_or(Gesture::Rest, |t| {
+            let t = street.map_or(t, |s| s.work_time(t));
+            let local = design.gesture(facing, t);
+            if matches!(local, Gesture::Reel(_)) && !by_water() {
+                return Gesture::Rest;
+            }
+            // A porter rests between lifts. Falling through to the generic
+            // station script would hand them a broom between parcels.
+            if design.source.starts_with("mn_duty_") || design.source.starts_with("mn_local_") {
+                return job(design.semantic_source(), t).unwrap_or(local);
+            }
+            job(person.script.as_ref(), t)
+                .or_else(|| job(person.identifier.as_ref()?.as_ref(), t))
+                .unwrap_or(local)
+        });
+        let (gesture, prop) = if let (Some(street), Some(t)) = (street, pose_time) {
+            street.routine(design.semantic_source(), i, t, gesture, scene.outerwear)
+        } else {
+            (gesture, street::Prop::None)
+        };
+        let settle = prop == street::Prop::None && matches!(gesture, Gesture::Rest | Gesture::Blink)
+            && tick.is_some_and(|t| t % (34 + i as u64 % 9) < 9);
+        if scene.outerwear == Outerwear::Fair && gesture == Gesture::Rest && !settle && prop == street::Prop::None {
+            return source;
+        }
+        let skin = if design.source == "mn_resident_mom" { scene.family } else { None };
+        let mirror = direction == Direction::Right;
+        self.detail(source, Layer::Person(scene.outerwear, gesture, prop, settle, mirror), |pixels| {
+            let ink = design.field_details(facing, scene.outerwear, gesture, skin);
+            for (i, color) in ink.as_chunks::<4>().0.iter().enumerate() {
+                if color[3] != 0 {
+                    let at = if mirror { i ^ 15 } else { i };
+                    pixels[at] = *color;
+                }
+            }
+            prop.paint(pixels, facing, mirror, design.skin);
+            if settle {
+                // Let the exhale compress one row of the waist. Hair,
+                // eyes, scarf and shoulders stay registered to each other.
+                pixels.copy_within(..16 * 12, 16);
+                pixels[..16].fill([0; 4]);
+            }
+        })
+    }
+
     // The current map owns a few small immutable variants. Reuse them for
     // all actors wearing the same outfit and for both passes of a gesture.
     fn detail<'a>(
@@ -267,7 +326,7 @@ impl Presentation<'_, '_> {
 
 // Only cast out over water. An angler can turn to face the player, walk away
 // from the pier, or appear indoors. Use the live tile for moving residents.
-fn facing_water(
+pub(super) fn facing_water(
     world: &OverworldSession,
     index: usize,
     object: &ObjectEvent,
