@@ -249,7 +249,9 @@ impl CrystalRuntime {
             data.materialize_route_berries()?;
             data.materialize_woodland_hollows()?;
             data.materialize_route11_agatot()?;
+            data.materialize_trail_meeting()?;
         }
+        data.materialize_trail_names();
         northstar_balls::stock_outfitters(&mut data);
         finish_files(&mut runtime_files)?;
         let audio_manifest = if audio_compression.is_none()

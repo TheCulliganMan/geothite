@@ -41,8 +41,11 @@ const DEPARTURES: [Departure; 8] = [
         around: &[
             (Right, 1),
             (Down, 2),
-            (Left, 9),
-            (Up, 2),
+            // Rejoin above the fruit tree at (53,25).
+            (Left, 7),
+            (Up, 1),
+            (Left, 2),
+            (Up, 1),
             (Left, 2),
             (Up, 4),
             (Left, 1),
@@ -136,7 +139,7 @@ impl GameDataSet {
     }
 }
 
-fn steps(path: Path) -> Value {
+pub(crate) fn steps(path: &[(Direction, u8)]) -> Value {
     let mut rows = Vec::new();
     for &(direction, count) in path {
         let token = crate::direction_script_token(direction);
@@ -157,7 +160,20 @@ impl Departure {
             return Ok(());
         };
         let hide = json!({"command":"disappear", "args":[self.actor]});
-        let Some(index) = rows.iter().position(|row| row == &hide) else {
+        // Current packs keep the photographer on site for repeat directions.
+        // Restore the two opening exits without moving any dialogue cursors.
+        let mut source = rows.clone();
+        let index = if let Some(index) = rows.iter().position(|row| row == &hide) {
+            index
+        } else if STOPS[..2].iter().any(|stop| {
+            stop.actor == self.actor && rows.ends_with(&[
+                json!({"command":"setevent","args":[stop.done]}),
+                json!({"command":"end","args":[]}),
+            ])
+        }) {
+            source.insert(rows.len() - 1, hide.clone());
+            rows.len() - 1
+        } else {
             return Ok(());
         };
         if rows[..index]
@@ -184,7 +200,6 @@ impl Departure {
         }
         // Replace just the one opcode. In particular, a saved return cursor
         // for the conversation after a fight still addresses the same row.
-        let mut source = rows.clone();
         source[index] = json!({"command":"scall", "args":[leave]});
         install(
             room,

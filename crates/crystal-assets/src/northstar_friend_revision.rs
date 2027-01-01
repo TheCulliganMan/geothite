@@ -30,7 +30,7 @@ const LOCATIONS: [(&str, [u16; 2]); STOPS.len()] = [
     ("MnWinona", [24, 18]),
 ];
 
-/// Build the standard and hosted campaigns with Josie's field test and photo trip.
+/// Build the standard and hosted campaigns with Lena's field test and photo trip.
 ///
 /// # Errors
 /// Rejects an unrecognized parent, occupied actor or script, unavailable team,
@@ -49,7 +49,7 @@ pub fn build_northstar_friend_revision(
 
 fn install(pack: &mut CompiledGamePack, dialogue: &Dialogue) -> Result<()> {
     // Ice-Out and the live Lakelight release are sibling editions of Harbor.
-    // Keep all 21 additional moves and lessons before choosing Josie's team.
+    // Keep all 21 additional moves and lessons before choosing Lena's team.
     crate::northstar_battles_revision::install_moves(pack)?;
     crate::lakelight_revision::install(pack)?;
     teams::install(pack)?;
@@ -114,7 +114,7 @@ fn install(pack: &mut CompiledGamePack, dialogue: &Dialogue) -> Result<()> {
         .into_iter()
         .chain([("MnRochesterGym", [0; 2]), ("MnRochester", [0; 2])])
     {
-        ensure!(dialogue.contains_key(id), "missing Josie dialogue on {id}");
+        ensure!(dialogue.contains_key(id), "missing Lena dialogue on {id}");
     }
     Ok(())
 }

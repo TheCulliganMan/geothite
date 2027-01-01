@@ -1,4 +1,4 @@
-//! Merge Josie's current stop into an older checkpoint without rerunning room callbacks.
+//! Merge Lena's current stop into an older checkpoint without rerunning room callbacks.
 
 use anyhow::{Result, ensure};
 use crystal_assets::{GameDataSet, northstar_friend};
@@ -39,7 +39,7 @@ pub(super) fn reconcile(data: &GameDataSet, state: &mut GameState) -> Result<()>
     room.set_time(state.time.registers.hours, state.time.time_of_day);
     room.sync_event_flag_memory(&state.flags);
     data.apply_saved_overworld_overrides(&mut room, state)?;
-    // Continue restores a live roster. Repeat only Josie's object masks, even
+    // Continue restores a live roster. Repeat only Lena's object masks, even
     // when two of her visits use different tiles of the same route.
     for id in stops {
         room.delete_loaded_object_struct(id);

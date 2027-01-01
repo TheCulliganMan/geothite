@@ -63,13 +63,13 @@ pub(super) fn farm(room: &mut MapModule) {
     put(room, stop.actor, visit);
 }
 
-// If Brook lost, either Lena or Pat suffices. Otherwise both must have lost.
+// If Brook lost, either Josie or Pat suffices. Otherwise both must have lost.
 pub(super) fn practice(room: &mut MapModule, rows: &mut Vec<Value>, ready: &str) {
-    let [brook, lena, pat] = PRACTICE;
+    let [brook, josie, pat] = PRACTICE;
     rows.extend([
         c("checkevent", &[brook]),
         c("iffalse", &["MnJosieBoth"]),
-        c("checkevent", &[lena]),
+        c("checkevent", &[josie]),
         c("iftrue", &[ready]),
         c("checkevent", &[pat]),
         c("iffalse", &["MnJosiePractice"]),
@@ -78,7 +78,7 @@ pub(super) fn practice(room: &mut MapModule, rows: &mut Vec<Value>, ready: &str)
         room,
         "MnJosieBoth",
         vec![
-            c("checkevent", &[lena]),
+            c("checkevent", &[josie]),
             c("iffalse", &["MnJosiePractice"]),
             c("checkevent", &[pat]),
             c("iftrue", &[ready]),

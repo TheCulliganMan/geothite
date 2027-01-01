@@ -54,12 +54,12 @@ In the [Route 1 practice edition](docs/game-content.md#route-1-practice),
 levels 2–4. Walk up to a trainer for a battle, or pass on either side.
 Nelson Farm heals the whole team for free.
 
-**Josie's field test** starts on Route 1. Your childhood friend picks the
+**Lena's field test** starts on Route 1. Your childhood friend picks the
 starter with an advantage over yours. Meet her at Nelson Farm, beat any two
 of Brook, Lena and Pat, then climb the steps west of the farm. In the browser
-game, beating Josie on the bluff earns a paw stamp on photo 02. That's your
+game, beating Lena on the bluff earns a paw stamp on photo 02. That's your
 Rochester Gym voucher. Entry is automatic. Deliver the envelope to Ivy at
-the clinic before challenging Varel. Open **Start → Journal → Josie** to
+the clinic before challenging Varel. Open **Start → Journal → Lena** to
 find her next stop or browse the photos. Her team grows with yours through the League and a
 rematch back home. See [the Friend edition](docs/game-content.md#josies-field-test).
 
@@ -68,7 +68,7 @@ In [Nightfall](docs/minnesota-score.md#rebuilding-nightfall), open
 `/#sounds/MUSIC_MN_MOTHLIGHT_LODGE` to hear **No One at the Piano**,
 the slow dance in the dining room north of Grand Marais.
 In [First Light](docs/minnesota-score.md#rebuilding-first-light), listen for
-Josie’s whistle in **Six Frames Left** and its return in **Hold Still!**.
+Lena’s whistle in **Six Frames Left** and its return in **Hold Still!**.
 Grand Marais has **Canvas Sails**. The Elite Four share **Four Fronts**.
 The opening film, title, character editor and Professor Tamarack each have
 their own track. Find Reed under **Second Guess** and **Dare You Twice**.

@@ -88,7 +88,7 @@ impl Sprite {
     }
 
     // A working press under the hayloft. Leave the gate aligned with
-    // the lane along the west side of Josie's porch.
+    // the lane along the west side of Lena's porch.
     pub(super) fn nelson_farm(&mut self) {
         self.depth = WALL;
         self.yard(94);

@@ -59,7 +59,7 @@ fn install(pack: &mut CompiledGamePack) -> Result<()> {
     let trainers: [Practice; 12] = serde_json::from_str(PRACTICE)?;
     ensure!(map.trainer_scripts.len() == 3, "unexpected Route 1 roster");
 
-    // Keep each original actor, conversation and victory flag. Lena now
+    // Keep each original actor, conversation and victory flag. Josie now
     // brings only her duck, so a short practice fight cannot leave poison.
     for (id, species, level) in [
         ("MN_R01_T01", "NIBBIN", 2),

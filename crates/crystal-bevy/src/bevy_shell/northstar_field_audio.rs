@@ -27,7 +27,7 @@ impl JosieHeal {
 }
 
 // Take the music channel after the battle reload has drained its map music.
-// The nurse resumes by script. Josie releases the channel at the end of the
+// The nurse resumes by script. Lena releases the channel at the end of the
 // same jingle so normal dialogue or map music can resume without a text wait.
 pub(super) fn play_josie_heal(shell: &mut BevyRuntimeShell) -> Result<bool> {
     match shell.josie_heal {

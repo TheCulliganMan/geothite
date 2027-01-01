@@ -143,14 +143,14 @@ mod tests {
                 .expect("Rochester voucher pages");
                 let text = pages.concat().join(" ").to_ascii_uppercase();
                 assert!(text.contains("GYM VOUCHER"), "{source}/{label}");
-                assert!(!text.contains("JOSIE"), "{source}/{label}");
+                assert!(!text.contains("LENA"), "{source}/{label}");
                 if source == "character_dialogue" {
                     assert!(!text.contains("NELSON") && !text.contains("BLUFF"), "{label}");
                 }
             }
         }
         for label in ["MnJosieSignText", "MnWayCareCourtText"] {
-            assert!(!speech("MnRochester", label).contains("JOSIE"), "{label}");
+            assert!(!speech("MnRochester", label).contains("LENA"), "{label}");
         }
         let label = "MnWinonaCousinStPaulVisit1Text";
         let pages: Vec<Vec<String>> =

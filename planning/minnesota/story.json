@@ -99,19 +99,19 @@
       "MnOverhaulOtherStarter1Text": [["KINDLIT scoots", "along the bench."], ["TAMARACK sits in", "the warm spot."]]
     },
     "MnR01C00R00": {
-      "MnJosieFarmPracticeText": [["JOSIE: Two wins", "on ROUTE 1 first."], ["Beat any two!", "Old wins count."], ["BROOK's south of", "the farm. LENA's"], ["by the creek.", "PAT's east of us."], ["Check your", "JOURNAL."]],
-      "MnJosieFarmSeenText": [["JOSIE: TAPDUCK,", "remember our plan?"], ["You battle."], ["I hold the camera."], ["That's my lunch.", "Let go."]],
-      "MnJosieFarmWonText": [["JOSIE: You knew", "I'd switch!"], ["How'd you know?"]],
+      "MnJosieFarmPracticeText": [["LENA: Two wins", "on ROUTE 1 first."], ["Beat any two!", "Old wins count."], ["BROOK's south of", "the farm. JOSIE's"], ["by the creek.", "PAT's east of us."], ["Check your", "JOURNAL."]],
+      "MnJosieFarmSeenText": [["LENA: TAPDUCK,", "remember our plan?"], ["You battle."], ["I hold the camera."], ["That's my lunch.", "Let go."]],
+      "MnJosieFarmWonText": [["LENA: You knew", "I'd switch!"], ["How'd you know?"]],
       "MnR01TrailRumorText": [["DRIPTIP shrugged", "off my NORMAL hit."], ["It's a ROCK type."], ["Try the grass up", "above the cave."], ["East orchard,", "north of the road."], ["See that red spot", "past the sapling?"], ["An apple with", "a latch?"]],
       "MnFossilSlabText": [["I went to clear", "the cave steps."], ["My shovel hit", "something hard."], ["Two fossils!"], ["The ROCHESTER lab", "can revive one."], ["Want a fossil?"]],
-      "MnJosieNextBluffText": [["JOSIE: Paw on the", "back of photo 02."], ["Show that stamp", "at ROCHESTER GYM."], ["After CARE BADGE,", "meet me"], ["on the ROUTE 2", "bridge!"]],
-      "MnJosieTrailWaitText": [["JOSIE: I'll wait."], ["Go pick a partner"], ["at the", "FIELD STATION."], ["I want to meet", "you both at once."]],
+      "MnJosieNextBluffText": [["LENA: Paw on the", "back of photo 02."], ["Show that stamp", "at ROCHESTER GYM."], ["After CARE BADGE,", "meet me"], ["on the ROUTE 2", "bridge!"]],
+      "MnJosieTrailWaitText": [["LENA: I'll wait."], ["Go pick a partner"], ["at the", "FIELD STATION."], ["I want to meet", "you both at once."]],
       "MnJosieTrailKINDLITText": [["POUCHID!", "I got KINDLIT"], ["at the nursery."], ["Fire beats Grass."], ["See those leaves?"], ["He keeps trying", "to warm them up."]],
       "MnJosieTrailBIRCHITText": [["KINDLIT!", "I got BIRCHIT"], ["at the nursery."], ["Water beats Fire."], ["I'd stand back", "if I were you."], ["She sneezes."]],
       "MnJosieTrailPOUCHIDText": [["BIRCHIT!", "I got POUCHID"], ["at the nursery."], ["Grass beats Water."], ["Try telling them."], ["They're sharing", "a puddle."]],
-      "MnJosieFarmOfferText": [["JOSIE: Two wins.", "I owe you a match."], ["Ready to try", "for the paw stamp?"]],
-      "MnJosieFarmDeclineText": [["JOSIE: NELSON", "at the farm"], ["can heal", "your team."], ["I'll be", "right here."], ["TAPDUCK, give me", "the lens cap."]],
-      "MnJosieFarmLostText": [["JOSIE: Got you!"], ["Try the grass", "on the bluff."], ["A new partner", "could do it."], ["I'll wait."]],
+      "MnJosieFarmOfferText": [["LENA: Two wins.", "I owe you a match."], ["Ready to try", "for the paw stamp?"]],
+      "MnJosieFarmDeclineText": [["LENA: NELSON", "at the farm"], ["can heal", "your team."], ["I'll be", "right here."], ["TAPDUCK, give me", "the lens cap."]],
+      "MnJosieFarmLostText": [["LENA: Got you!"], ["Try the grass", "on the bluff."], ["A new partner", "could do it."], ["I'll wait."]],
       "MN_R01_T01Seen": [["BROOK!"], ["That's me."], ["NIBBIN, that's", "my sandwich!"], ["Quick! A battle!"], ["While I have", "some lunch left."]],
       "MN_R01_T01Won": [["You win."], ["I get the crust."]],
       "MN_R01_T01Lost": [["We won!"], ["NIBBIN!", "Drop my half!"]],
@@ -121,8 +121,8 @@
       "MN_R01_BLUFF_WALKERText": [["I took an apple", "up the cave steps."], ["DRIPTIP liked it."], ["A ROCK type takes", "a NORMAL hit well."], ["That apple didn't", "stand a chance."]]
     },
     "MnR01Farmhouse": {
-      "MnJosieNelsonVisitText": [["JOSIE: The shell", "came out sharp."], ["That blur's my", "thumb."], ["Two wins against", "ROUTE 1 trainers,"], ["then a match", "on the bluff!"], ["Beat me there for", "a GYM VOUCHER."], ["Climb the steps", "by the cave west"], ["of here. NELSON", "heals for free."]],
-      "MnJosieNextNelsonText": [["JOSIE: Beat any", "two on ROUTE 1."], ["Your JOURNAL", "keeps the score."], ["Then take", "the steps"], ["by the cave", "west of here."], ["I'll have the paw"], ["stamp up", "on the bluff."]],
+      "MnJosieNelsonVisitText": [["LENA: The shell", "came out sharp."], ["That blur's my", "thumb."], ["Two wins against", "ROUTE 1 trainers,"], ["then a match", "on the bluff!"], ["Beat me there for", "a GYM VOUCHER."], ["Climb the steps", "by the cave west"], ["of here. NELSON", "heals for free."]],
+      "MnJosieNextNelsonText": [["LENA: Beat any", "two on ROUTE 1."], ["Your JOURNAL", "keeps the score."], ["Then take", "the steps"], ["by the cave", "west of here."], ["I'll have the paw"], ["stamp up", "on the bluff."]],
       "MnFieldworkFarmRestedText": [["NELSON: Healed up!"], ["ROCHESTER's west."], ["Pull the gate", "till it clicks."]],
       "MnFieldworkFarmDeclinedText": [["NELSON: No rest?"], ["Give that gate", "a tug, will you?"], ["It sticks."]]
     },
@@ -383,11 +383,11 @@
       "MN_ST_CLOUD_OVERLOOK_ARTISTVisit1Text": [["Tried again."], ["River first."], ["By the time I'd", "mixed the blue,"], ["there was another", "foot of bank."]]
     },
     "MnBrainerd": {
-      "MnCharacterJosieLakeReply": [["JOSIE: I got the", "boat in the shot."], ["That little mark", "below the hull?"], ["That's the top", "of your boot."], ["RANGER: Leave me", "a print, will you?"]],
-      "MnJosieLakeOfferText": [["JOSIE: Can we", "have a match?"], ["Like we did up", "on the bluff?"]],
-      "MnJosieLakeWonText": [["JOSIE: You got me."], ["Hey. Look."], ["My hands", "are steady."]],
-      "MnJosieLakeLostText": [["JOSIE:", "I needed that."], ["Stay for another", "one if you like."]],
-      "MnJosieNextLakeText": [["JOSIE: Win", "the PINE BADGE"], ["and come", "to DULUTH."], ["Meet me", "on the pier."], ["I hope they got", "the picture."]],
+      "MnCharacterJosieLakeReply": [["LENA: I got the", "boat in the shot."], ["That little mark", "below the hull?"], ["That's the top", "of your boot."], ["RANGER: Leave me", "a print, will you?"]],
+      "MnJosieLakeOfferText": [["LENA: Can we", "have a match?"], ["Like we did up", "on the bluff?"]],
+      "MnJosieLakeWonText": [["LENA: You got me."], ["Hey. Look."], ["My hands", "are steady."]],
+      "MnJosieLakeLostText": [["LENA:", "I needed that."], ["Stay for another", "one if you like."]],
+      "MnJosieNextLakeText": [["LENA: Win", "the PINE BADGE"], ["and come", "to DULUTH."], ["Meet me", "on the pier."], ["I hope they got", "the picture."]],
       "MnShiftBrainerdLakeDayTalkText": [["First day on", "lake patrol!"], ["Practiced my wave", "in the mirror."], ["How's this?"]],
       "MnShiftBrainerdLakeNightTalkText": [["A boat", "from LEECH LAKE"], ["sent a note", "for the new kid."], ["'All six of us", "waved back.'"]],
       "MnShiftCohesionBrainerdWestDayTalkText": [["I walk ROUTE 15"], ["with a litter", "sack."], ["Guess what I find."], ["Left gloves."], ["Always the left."]],
@@ -397,8 +397,8 @@
       "MnBrainerdRangerRepeatText": [["RANGER: HALE says", "my gauge broke."], ["I know what", "a boat sounds"], ["like when it", "hits mud."], ["Ask the keeper", "at LAKE ITASCA."], ["Bring her reading", "east to BEMIDJI's"], ["field officer."]],
       "MN_BRAINERD_RANGERText": [["RANGER: My boat"], ["hit mud right", "under me."], ["HALE blamed", "the gauge."], ["I wrote down", "the date."], ["Find out when", "the water fell"], ["at LAKE ITASCA."], ["North through", "LEECH LAKE"], ["to BEMIDJI,"], ["then west."], ["Take what you", "learn back"], ["to the officer"], ["in BEMIDJI."]],
       "MnSurveyRangerEarlyText": [["RANGER: You've", "been to ITASCA?"], ["Same day my boat", "hit mud!"], ["HALE blamed", "a bad gauge."], ["He ought to see", "my keel."], ["Take your marks", "to the field"], ["officer", "in BEMIDJI."]],
-      "MnJosieLakeWaitText": [["JOSIE: I'm", "saving this end"], ["of the pier", "for us."], ["Beat the ST PAUL"], ["GYM, then let's", "have our match."]],
-      "MnJosieLakeDeclineText": [["JOSIE: Then let's", "sit a minute."], ["I saved you", "the dry end."]],
+      "MnJosieLakeWaitText": [["LENA: I'm", "saving this end"], ["of the pier", "for us."], ["Beat the ST PAUL"], ["GYM, then let's", "have our match."]],
+      "MnJosieLakeDeclineText": [["LENA: Then let's", "sit a minute."], ["I saved you", "the dry end."]],
       "MnCaseyRememberText": [["CASEY: Remember", "that hill?"], ["GREYTAG still", "comes back for me."], ["Every single lap."]],
       "MnCaseyTiedText": [["CASEY: All set!"], ["Ask the ranger", "about the drop."], ["I'm on the bus to", "GRAND MARAIS next."], ["After badge seven,", "meet me there."], ["By the harbor."]],
       "MnCaseyPierText": [["CASEY: Grab that", "line, will you?"], ["Dock duty. Even", "for the CHAMPION."], ["Yesterday I took", "one step aboard."], ["Today I had to", "jump down."], ["What if it drops", "again tonight?"]],
@@ -538,17 +538,17 @@
     },
     "MnEly": {
       "MnAfterChampionReedText": [["REED called from", "ST CLOUD STATION."], ["He wants to face", "the CHAMPION."], ["He asked twice", "if we'd put"], ["a win in writing", "for HALE."]],
-      "MnJosieLeagueOfferText": [["JOSIE: Six each,", "if you've got six."], ["One last match", "before the doors?"]],
-      "MnJosieLeagueDeclineText": [["JOSIE: Good. I can", "try the timer."], ["...How long", "have you got?"]],
-      "MnJosieLeagueWonText": [["JOSIE: I knew you", "could beat them."], ["I just hoped you", "couldn't beat ME."]],
-      "MnJosieLeagueLostText": [["JOSIE: Got you!"], ["I'm saving", "that last frame."], ["Come back", "for another go."]],
+      "MnJosieLeagueOfferText": [["LENA: Six each,", "if you've got six."], ["One last match", "before the doors?"]],
+      "MnJosieLeagueDeclineText": [["LENA: Good. I can", "try the timer."], ["...How long", "have you got?"]],
+      "MnJosieLeagueWonText": [["LENA: I knew you", "could beat them."], ["I just hoped you", "couldn't beat ME."]],
+      "MnJosieLeagueLostText": [["LENA: Got you!"], ["I'm saving", "that last frame."], ["Come back", "for another go."]],
       "MnElyFirstLapText": [["CASEY:", "Look at them."], ["All the way", "to the doors."], ["My first time,", "I went out there"], ["and forgot", "my own name."], ["Here. I'll", "hold the mic."]],
       "MnElyCrewLapText": [["For the crew!"], ["NELL keys", "her radio."], ["NELL: You hear", "that down there?"], ["A laugh. Two taps."], ["Then a whole shift", "answers at once."], ["HERE!"]],
       "MnElyOvationText": [["GREYTAG: WAAAK!"], ["CASEY: There", "goes my coach."], ["Look where he's", "drawn the line."], ["Right", "by your toes."]],
       "MnElyHomeLapText": [["For WINONA!"], ["A voice comes", "over the radio."], ["'That's", "my cousin!'"], ["Somebody", "drops a pan."], ["MOM: I meant", "to do that!"]],
       "MnElyTeamLapText": [["For my team!"], ["CASEY reads the", "names one by one."], ["The crowd gives", "each one back."], ["At the last name", "they go right back"], ["to the first."]],
       "MnElyForWhomText": [["CASEY: Who gets", "your first cheer?"]],
-      "MnJosieLeagueWaitText": [["JOSIE: I want", "a picture"], ["of the team"], ["that beat", "eight GYMS."], ["Still need HARBOR?"], ["See NOREK", "in DULUTH."], ["I'll be here", "for our match."]],
+      "MnJosieLeagueWaitText": [["LENA: I want", "a picture"], ["of the team"], ["that beat", "eight GYMS."], ["Still need HARBOR?"], ["See NOREK", "in DULUTH."], ["I'll be here", "for our match."]],
       "MnElyNellText": [["NELL: FINN packed", "my lunch for the"], ["ride up here."], ["See what he wrote", "on the bag?"], ["'Cheer for two.'"]],
       "MnElyNellAfterText": [["NELL: FINN called."], ["Said he heard me", "all the way down"], ["the line."]],
       "MnElyRangerText": [["Sign in at the", "LEAGUE desk."], ["Stamp the snow off", "your boots first."], ["Last one in left", "a puddle."], ["First one out", "skated."]],
@@ -720,11 +720,11 @@
       "MnBlueHallVisit1Text": [["They called 12B", "on the tape."], ["Dad sat up", "in his chair."], ["Want to know what", "else does that?"]]
     },
     "MnR02C00R00": {
-      "MnJosiePrairieWaitText": [["JOSIE: Come back", "with a CARE BADGE."], ["VAREL's east", "of here"], ["in ROCHESTER GYM."], ["I'll keep an eye", "on the bridge."]],
-      "MnJosiePrairieDeclineText": [["JOSIE: Good. One", "more thing to try."], ["TAPDUCK, pretend", "you're winning."]],
-      "MnJosiePrairieWonText": [["JOSIE: I looked", "at the BALL"], ["again, didn't I?"], ["Right before", "the switch."]],
-      "MnJosiePrairieLostText": [["JOSIE: I kept", "my eyes on you!"], ["We'll see if it", "works twice."], ["Meet me here."]],
-      "MnJosieNextPrairieText": [["JOSIE: Now they", "all want a print."], ["Meet me after", "you beat BRANNIC"], ["at ST PAUL GYM."], ["Fishing pier.", "East BRAINERD."], ["I'll bring", "the extras."]],
+      "MnJosiePrairieWaitText": [["LENA: Come back", "with a CARE BADGE."], ["VAREL's east", "of here"], ["in ROCHESTER GYM."], ["I'll keep an eye", "on the bridge."]],
+      "MnJosiePrairieDeclineText": [["LENA: Good. One", "more thing to try."], ["TAPDUCK, pretend", "you're winning."]],
+      "MnJosiePrairieWonText": [["LENA: I looked", "at the BALL"], ["again, didn't I?"], ["Right before", "the switch."]],
+      "MnJosiePrairieLostText": [["LENA: I kept", "my eyes on you!"], ["We'll see if it", "works twice."], ["Meet me here."]],
+      "MnJosieNextPrairieText": [["LENA: Now they", "all want a print."], ["Meet me after", "you beat BRANNIC"], ["at ST PAUL GYM."], ["Fishing pier.", "East BRAINERD."], ["I'll bring", "the extras."]],
       "MN_R02_T01Seen": [["See the dent", "in that barn?"], ["Last throw."], ["Let's try", "an underhand toss."]],
       "MN_R02_T01Won": [["I watched", "my hand again!"]],
       "MN_R02_T01Lost": [["Right on target!"], ["Sis? It's safe", "to come out!"]],
@@ -736,16 +736,16 @@
       "MnR02TrailRumorText": [["Hop down west", "to the bridge."], ["High lane east", "coming back."], ["I carry seedlings.", "I know every bump."], ["One by the west", "hedge went CLINK."], ["Right at the bend", "above the bank."]]
     },
     "MnDuluth": {
-      "MnJosieHarborOfferText": [["JOSIE: GREYTAG!", "Out of there."], ["Got time", "for a match?"]],
-      "MnJosieHarborDeclineText": [["JOSIE: Fine,", "back in you go."], ["...Well,", "that was fast."]],
-      "MnJosieHarborWonText": [["JOSIE: I kept", "my eyes on you."], ["My whole team", "leaned left."]],
-      "MnJosieHarborLostText": [["JOSIE: We lean", "the way we turn."], ["Watch for it", "next time!"], ["Rematch here", "on the pier."]],
+      "MnJosieHarborOfferText": [["LENA: GREYTAG!", "Out of there."], ["Got time", "for a match?"]],
+      "MnJosieHarborDeclineText": [["LENA: Fine,", "back in you go."], ["...Well,", "that was fast."]],
+      "MnJosieHarborWonText": [["LENA: I kept", "my eyes on you."], ["My whole team", "leaned left."]],
+      "MnJosieHarborLostText": [["LENA: We lean", "the way we turn."], ["Watch for it", "next time!"], ["Rematch here", "on the pier."]],
       "MnShiftDuluthRangeDayTalkText": [["That red dust", "in my cuffs?"], ["A week on the road", "crew out"], ["by GRAND RAPIDS."]],
       "MnShiftDuluthRangeNightTalkText": [["I shake out", "the crew's coats"], ["before I go home."], ["Got a white rug."], ["Well, I used to."]],
       "MnShiftDuluthShoreDayTalkText": [["Watch the harbor."], ["When a freighter", "comes in,"], ["even people born", "here stop to look."]],
       "MnShiftDuluthShoreNightTalkText": [["Dad woke me up", "for every ship."], ["Now I call him", "from up here."], ["He answers", "on the first ring."]],
-      "MnJosieNextHarborText": [["JOSIE: One", "shot left."], ["Eight BADGES, OK?"], ["Meet me in ELY,"], ["left of the LEAGUE", "doors."]],
-      "MnJosieHarborWaitText": [["JOSIE: GREYTAG", "and I want to see"], ["a PINE BADGE", "up close."], ["Try ORLIS at the", "BEMIDJI GYM."], ["I'll save our", "match till then."]],
+      "MnJosieNextHarborText": [["LENA: One", "shot left."], ["Eight BADGES, OK?"], ["Meet me in ELY,"], ["left of the LEAGUE", "doors."]],
+      "MnJosieHarborWaitText": [["LENA: GREYTAG", "and I want to see"], ["a PINE BADGE", "up close."], ["Try ORLIS at the", "BEMIDJI GYM."], ["I'll save our", "match till then."]],
       "MN_DULUTH_X_LAKEWALK_FISHERVisit0Text": [["Two horns at", "eight. Sure."], ["Made rings on the", "water clear out"], ["to my float."], ["Never saw a boat."]],
       "MN_DULUTH_X_POINT_WALKERVisit0Text": [["Walked both sides", "of the canal."], ["Got home."], ["Took the job."], ["Tomorrow I get", "to see my house"], ["from the water!"]],
       "MnDuluth_MN_DULUTH_BRIDGE_KEEPERVisit0Text": [["I heard the horn", "at eight."], ["Could you see", "the bridge lift?"], ["Me neither."], ["I was on it."]],
@@ -760,13 +760,13 @@
       "MnDuluth_MN_DULUTH_HILL_WALKERText": [["East ramp up", "to the GYM."], ["Ledges only", "go down."], ["Heard a yell all", "the way down at"], ["the pier?"], ["That was me."]]
     },
     "MnWinona": {
-      "MnJosieHomeWaitText": [["JOSIE: I'm after", "one more print."], ["Come back when", "you're CHAMP."]],
-      "MnJosieHomeOfferText": [["JOSIE: You and me?"], ["Right here,", "like old times?"]],
-      "MnJosieHomeAgainText": [["JOSIE:", "I brought all six."], ["Did you bring", "that look you get"], ["before you win?"], ["Ready to battle?"]],
-      "MnJosieHomeDeclineText": [["JOSIE: Good."], ["We can sit till", "the light goes."]],
-      "MnJosieHomeWonText": [["JOSIE: That's", "my best friend."], ["I get to say that", "about the CHAMP."]],
-      "MnJosieHomeLostText": [["JOSIE: Mom!"], ["...She's a little", "far away."], ["I beat the", "CHAMPION!"]],
-      "MnJosieHomeAfterText": [["JOSIE:", "Keep the tin."], ["I made a set", "for me, too."], ["One day", "we'll forget"], ["whose boots", "those are."], ["Want another", "match?"], ["I'll be here", "by the river."]],
+      "MnJosieHomeWaitText": [["LENA: I'm after", "one more print."], ["Come back when", "you're CHAMP."]],
+      "MnJosieHomeOfferText": [["LENA: You and me?"], ["Right here,", "like old times?"]],
+      "MnJosieHomeAgainText": [["LENA:", "I brought all six."], ["Did you bring", "that look you get"], ["before you win?"], ["Ready to battle?"]],
+      "MnJosieHomeDeclineText": [["LENA: Good."], ["We can sit till", "the light goes."]],
+      "MnJosieHomeWonText": [["LENA: That's", "my best friend."], ["I get to say that", "about the CHAMP."]],
+      "MnJosieHomeLostText": [["LENA: Mom!"], ["...She's a little", "far away."], ["I beat the", "CHAMPION!"]],
+      "MnJosieHomeAfterText": [["LENA:", "Keep the tin."], ["I made a set", "for me, too."], ["One day", "we'll forget"], ["whose boots", "those are."], ["Want another", "match?"], ["I'll be here", "by the river."]],
       "MN_W_TRAIL_GUIDEVisit1Text": [["Egg duty, eh?"], ["I whispered", "by the nest."], ["TAMARACK said", "I could sing."], ["Everyone", "else voted"], ["for whispers."]],
       "MnWayClinicRunText": [["FIELD STATION", "Hand delivery"], ["IVY, ROCHESTER", "POKEMON CENTER"], ["ROUTE 1 west"], ["Compare the times", "the rivers fell."]],
       "MnWTrailWardenText": [["Hold up! Wild", "POKEMON ahead."], ["Pick a partner", "before you go."], ["See TAMARACK at", "the FIELD STATION."]],
@@ -2760,7 +2760,7 @@
     "MnRCDeliveryAfterText": [["IVY: VAREL knows", "you're on a call."], ["Take my report to", "the FIELD STATION"], ["in WINONA.", "Route 1, east."]],
     "MnN2SouthIvyAfterDebriefText": [["IVY: TAMARACK", "got my report."], ["VAREL's waiting", "at the GYM."], ["Our little diver", "ate this morning."], ["Then it tried to", "dive in the bowl."]],
     "MnNSETamarackQuestText": [["TAMARACK: There.", "It's warm again."], ["Take my chart", "to IVY"], ["at ROCHESTER", "POKEMON CENTER."], ["I'll stay with", "the EGG."]],
-    "MnN2SouthDebriefText": [["TAMARACK: Put", "IVY's chart here."], ["Slide it over", "mine. See that?"], ["Two rivers. Both", "dropped at dawn."], ["I blamed the dry", "spell."], ["But a dry spell", "can't tell time."], ["I'll call TORVEN", "in MANKATO."], ["He can check the", "farm pumps."], ["Take my reply west", "on ROUTE 1."], ["Show VAREL at", "ROCHESTER GYM."], ["Need a voucher?", "Try NELSON FARM."], ["North of ROUTE 1.", "Talk to JOSIE."], ["Beat two ROUTE 1", "trainers, then"], ["JOSIE on the bluff", "west of the farm."], ["After her badge,", "take ROUTE 2 west"], ["to MANKATO GYM.", "Ask for TORVEN."]],
+    "MnN2SouthDebriefText": [["TAMARACK: Put", "IVY's chart here."], ["Slide it over", "mine. See that?"], ["Two rivers. Both", "dropped at dawn."], ["I blamed the dry", "spell."], ["But a dry spell", "can't tell time."], ["I'll call TORVEN", "in MANKATO."], ["He can check the", "farm pumps."], ["Take my reply west", "on ROUTE 1."], ["Show VAREL at", "ROCHESTER GYM."], ["Need a voucher?", "Try NELSON FARM."], ["North of ROUTE 1.", "Talk to LENA."], ["Beat two ROUTE 1", "trainers, then"], ["LENA on the bluff", "west of the farm."], ["After her badge,", "take ROUTE 2 west"], ["to MANKATO GYM.", "Ask for TORVEN."]],
     "MnN2SouthAideReadingText": [["AIDE: Professor!"], ["I marked the river", "gauge in chalk."], ["Look how far", "down it is now."], ["IVY's chart..."], ["That's the very", "same drop!"]],
     "MnN2SouthVarelWaitText": [["VAREL: IVY called."], ["We can battle", "any time."], ["She needs you", "in WINONA now."], ["Take ROUTE 1 east."], ["Give TAMARACK", "her report"], ["at the FIELD", "STATION."], ["I'll be right here", "at ROCHESTER GYM."]],
     "MnN2SouthVarelCueText": [["VAREL: See that?"], ["Your partner knew", "what you wanted"], ["before you even", "said it."], ["TAMARACK called."], ["TORVEN's fields", "are drying up."], ["Take Route 2", "west to MANKATO."], ["Find TORVEN", "at his GYM."], ["Tell him she", "sent you."]],
@@ -2794,9 +2794,9 @@
     "MnN2SouthMinaBoardText": [["MINA: There."], ["Northbound. Next", "stop, ST CLOUD."], ["REED said he was", "going there."], ["FINN was", "on the lift"], ["when it jammed."], ["SERA saw it."], ["I want to hear", "it from her."]],
     "MnN2SouthMinaTipText": [["RUNNER:", "MINA sent me!"], ["ICE has", "another pump"], ["at UNION DEPOT."], ["One like it", "flooded her crew."], ["Bring your sketch", "of the split O."], ["Look in northwest", "ST. PAUL."], ["She won't let", "that pump leave!"]],
     "MnN2SouthWinonaAideText": [["AIDE:", "IVY's report?"], ["Good! I just took", "another reading."], ["TAMARACK's at the", "FIELD STATION."], ["South street,", "east of the MART."]],
-    "MnJosieTrailHelloText": [["JOSIE: Hold it..."], ["Click!"], ["Remember the roll", "of film we hid"], ["in our old fort?"], ["Six shots left.", "Well, five now."], ["See that shell?"], ["We used to swim", "right over it."]],
-    "MnJosieTrailPlanText": [["JOSIE: IVY's at", "ROCHESTER CENTER."], ["Want to see the", "print first?"], ["Meet me inside", "NELSON FARM,"], ["north of the road."], ["Win two ROUTE 1", "trainer battles."], ["Then beat me for", "a GYM VOUCHER!"]],
-    "MnJosieFarmAfterText": [["JOSIE: Photo 02!", "There's the fort."], ["Behind that beak."], ["Turn it over."], ["That paw stamp's", "your GYM VOUCHER."], ["Show VAREL at", "ROCHESTER GYM."], ["If IVY gave you", "a report, take it"], ["back to TAMARACK", "in WINONA first."]],
+    "MnJosieTrailHelloText": [["LENA: Hold it..."], ["Click!"], ["Remember the roll", "of film we hid"], ["in our old fort?"], ["Six shots left.", "Well, five now."], ["See that shell?"], ["We used to swim", "right over it."]],
+    "MnJosieTrailPlanText": [["LENA: IVY's at", "ROCHESTER CENTER."], ["Want to see the", "print first?"], ["Meet me inside", "NELSON FARM,"], ["north of the road."], ["Win two ROUTE 1", "trainer battles."], ["Then beat me for", "a GYM VOUCHER!"]],
+    "MnJosieFarmAfterText": [["LENA: Photo 02!", "There's the fort."], ["Behind that beak."], ["Turn it over."], ["That paw stamp's", "your GYM VOUCHER."], ["Show VAREL at", "ROCHESTER GYM."], ["If IVY gave you", "a report, take it"], ["back to TAMARACK", "in WINONA first."]],
     "MnN2SouthBrannicWitnessText": [["BRANNIC: You have", "the CAPITOL BADGE."], ["Here's something I", "learned in court."], ["A stamp can't", "say who held it."], ["We need a witness."]],
     "MnN2SouthBrannicRescueText": [["BRANNIC: ELLIS", "saw the orders."], ["ICE is holding him", "at RAIL DISPATCH."], ["West bank of", "MINNEAPOLIS."], ["Get him out first."]],
     "MnN2SouthBrannicSketchText": [["BRANNIC:", "ELLIS is safe."], ["Head back to", "MINNEAPOLIS."], ["RAIL DISPATCH,", "west bank."], ["Inspect his desk"], ["just left of the", "entrance aisle."], ["Sketch the", "broken ring."]],
@@ -2847,7 +2847,7 @@
     "MN_HARBOR_RECEIVERText": [["ENGINEER:", "Last digit..."], ["It's a match", "for FINN's meter."], ["Those are the", "pumps taking water"], ["from our lakes."], ["Listen", "to the coastal"], ["rescue frequency!"]],
     "MnOverhaulHarborDirectionsText": [["ENGINEER: Stay up", "on the steps, IVY!"], ["GALE", "in GRAND MARAIS"], ["can reach", "our skipper."], ["Take ROUTE 11", "north"], ["past SPLIT ROCK."], ["Don't turn", "west onto"], ["ELY SHORE PASS."], ["Keep north,", "then turn east"], ["along the coast", "to GRAND MARAIS."], ["GALE will meet you", "as you enter town."]],
     "MN_HARBOR_RECEIVERDoneText": [["ENGINEER: IVY and", "FINN are cut off."], ["GALE's on the", "rescue line."], ["She'll meet you as", "you enter town."], ["ROUTE 11 north", "past SPLIT ROCK."], ["Pass", "ELY SHORE PASS,"], ["then turn east", "along the coast"], ["to GRAND MARAIS."]],
-    "MnN2LateHarborAlarmActiveText": [["ENGINEER:", "That fake dam"], ["warning is still", "on air!"], ["Find MINA at UNION", "DEPOT, ST. PAUL."], ["JOSIE offered", "a ride from the"], ["GRAND MARAIS", "Pokemon Center."], ["Clear the air,"], ["then return", "to GALE."]],
+    "MnN2LateHarborAlarmActiveText": [["ENGINEER:", "That fake dam"], ["warning is still", "on air!"], ["Find MINA at UNION", "DEPOT, ST. PAUL."], ["LENA offered", "a ride from the"], ["GRAND MARAIS", "Pokemon Center."], ["Clear the air,"], ["then return", "to GALE."]],
     "MnHarborIntakeReturnText": [["ENGINEER: Our boat", "hit bottom."], ["Try CEDAR TACKLE", "on the east shore"], ["of the BOUNDARY", "WATERS camp lake."], ["They moved", "the paddle rack."], ["Take the southeast", "stairs"], ["inside to B1", "FREIGHT LANDING."], ["Follow", "the crew down"], ["to the intake."]],
     "MnN2LateHarborRadioClearText": [["ENGINEER:", "Radio's clear."], ["Missed GALE?"], ["She said she", "will meet you"], ["when you return", "to GRAND MARAIS."], ["Take the north", "road."], ["Go WEST through", "the shore gate"], ["to ROUTE 12."], ["At the ranger", "hut take"], ["the north fork."], ["CANOE LANDING"], ["leads west to", "BOUNDARY WATERS."], ["Try CEDAR TACKLE,", "east of the lake."]],
     "MnN2LateMaraisShoreWitnessText": [["STUDENT:", "A dam broke?"], ["Grandpa is at the", "shore station!"], ["Wait! There's GALE", "from shore rescue."], ["She'll know if the", "warning is real."]],
@@ -2905,11 +2905,11 @@
     "MnDuluthGymSunText": [["HARBOR ICE COURSE"], ["Dry mats grip."], ["On ice you may", "slide a step."]],
     "MnDuluthGymMoonText": [["UPPER RINK Two"], ["trainers here."], ["Three wins open", "the court."]],
     "MnDuluthGymStarText": [["FINAL COURT"], ["Dry battle floor."], ["NOREK waits."]],
-    "MnN2LateAlarmJosieText": [["JOSIE: MINA", "gave me a lift"], ["last spring."], ["She sneezed all", "the way home."], ["My photo shows", "the dam's intact."], ["I'll get you", "a ride to ST PAUL."], ["Meet me by the", "POKEMON CENTER."], ["Find MINA at", "UNION DEPOT!"]],
+    "MnN2LateAlarmJosieText": [["LENA: MINA", "gave me a lift"], ["last spring."], ["She sneezed all", "the way home."], ["My photo shows", "the dam's intact."], ["I'll get you", "a ride to ST PAUL."], ["Meet me by the", "POKEMON CENTER."], ["Find MINA at", "UNION DEPOT!"]],
     "MnN2LateGaleHandoffText": [["GALE: Your message", "got through."], ["With that false", "alarm off the air,"], ["the rangers", "are returning."], ["One station", "hasn't answered."], ["BOUNDARY WATERS."], ["I saw pipes below", "CEDAR TACKLE."], ["ICE wanted those", "shores empty."], ["No one left to see"], ["the intake", "at work."], ["Take the NORTH", "road out"], ["of GRAND MARAIS."], ["Go WEST", "through the shore"], ["gate to ROUTE 12,"], ["not up", "the Kettle steps."], ["Take", "the north fork"], ["by the ranger hut."], ["Follow the CANOE", "LANDING sign west."], ["Find HALE", "at CEDAR TACKLE"], ["on the EAST shore."], ["I'll keep trying."]],
     "MnArcIntakeDoneText": [["IVY: That's", "all of us."], ["IVER: Count", "us again."], ["IVY takes his hand", "and starts at one."], ["FINN: Listen."], ["Water under", "the steps."], ["Just water."], ["Come see me at", "the mill bell."], ["GRAND RAPIDS,", "past the CENTER."], ["IVY: Look for", "TAMARACK"], ["inside the", "FIELD STATION"], ["whenever you visit", "WINONA."], ["She saved you", "a MASTER BALL."], ["No need to turn", "back now."], ["A radio crackles."], ["NOREK: Boats are", "afloat again!"], ["DULUTH GYM", "is open!"], ["IVY: Read", "CLEAN BYPASS again"], ["for the lift up", "to CEDAR TACKLE."], ["Ask the clerk for", "a ride to DULUTH."], ["Win your eighth", "badge there."], ["Then head north", "to ELY."]],
     "MnN2LateHomeText": [["TAMARACK: I took", "a reading at dawn."], ["The river's back", "at the old mark."], ["I had to paddle", "to that nest."], ["I haven't enjoyed", "a wet sock"], ["so much in years."], ["Welcome home,", "CHAMPION."], ["If you haven't", "picked it up yet,"], ["your reward's at", "the FIELD STATION."]],
-    "MnN2LateHomeJosieText": [["JOSIE: Stand here."], ["See the shell in", "photo 01?"], ["Right about where", "your shadow is."], ["I can't see"], ["it under all", "that water."], ["Put the photo", "away."], ["Let's stay a bit."]],
+    "MnN2LateHomeJosieText": [["LENA: Stand here."], ["See the shell in", "photo 01?"], ["Right about where", "your shadow is."], ["I can't see"], ["it under all", "that water."], ["Put the photo", "away."], ["Let's stay a bit."]],
     "MnN2LateDepotText": [["MINA: My father's", "at the bus stop."], ["He said I told", "him to run."], ["That's my voice", "on that warning!"], ["REED opened the", "WEST mail stairs."], ["ICE took the", "studio below."], ["Put the real", "warning on air"], ["so the rangers", "can go back."], ["Find the sorting", "clerk downstairs."], ["I'll stay with", "the passengers."]],
     "MnN2LateFreightText": [["VOSS: LODE wants"], ["the ore beneath", "the lakes."], ["ICE wants the", "shore houses"], ["empty. One pump", "does both."], ["Off my ship."]],
     "MnN2LateFreightWon": [["VOSS: Keep it.", "The first pumps"], ["are already", "drawing water."], ["They won't stop"], ["for a piece", "of paper."]],
@@ -2921,7 +2921,7 @@
     "MnQualityTubeRookText": [["B2 BREAKER OFF"], ["Use east breaker."], ["Gate shut?"], ["Take LIFT", "C from B1."]],
     "MnQualityTubePowerText": [["B2 STUDIO POWER"], ["ON Dividing", "gate open."], ["Take B3 stair", "at north center."], ["B4 to LINE ROOM."]],
     "MnRadioHeadsetAfterText": [["KEEPER: I'll stay", "on the line."], ["REC glows green."], ["Take the southwest"], ["studio stair", "back to B4."], ["Beyond the", "shutters,"], ["take the northeast", "MAIL YARD stair."]],
-    "MnRadioHeadsetReadyText": [["JOSIE: That's it."], ["All three lamps!"], ["Press REC", "on the northeast"], ["master recorder."]],
+    "MnRadioHeadsetReadyText": [["LENA: That's it."], ["All three lamps!"], ["Press REC", "on the northeast"], ["master recorder."]],
     "MnRadioHeadsetTwoText": [["KEEPER: Hello?"], ["Is somebody there?"], ["Decks 2 and 3 lit."], ["Preview on LEFT", "deck 1."]],
     "MnRadioHeadsetOneText": [["The tape is still."], ["Only deck", "2 is lit."], ["Connect the keeper", "on RIGHT deck 3."]],
     "MnRadioHeadsetLockedText": [["A key rattles", "in the lock."], ["Beat TOVA to use", "the controls."]],
@@ -4065,8 +4065,8 @@
     "MnCedarOpenedText": [["The assistant", "pulls"], ["the rack aside."], ["Cold spray beads", "on the paddles."], ["Take the southeast", "stairs down to B1"], ["FREIGHT LANDING."]],
     "MnShelterRadioBelowText": [["IVY: Can you", "hear me now?"], ["Past the turbine."], ["We're", "at the intake."], ["Find the stairs", "below the paddles!"]],
     "MnWayStopDriveText": [["CLERK: The boat's", "stuck on a rock."], ["Take the stairs by", "the paddle rack,"], ["southeast,", "down to B1"], ["FREIGHT LANDING."]],
-    "MnRadioAlarmText": [["The radio chirps."], ["MINA: That's", "my voice! Listen!"], ["RADIO: Dam break!"], ["All shore stations", "evacuate at once!"], ["...Achoo!"], ["RADIO: Dam break!"], ["All shore stations", "evacuate at once!"], ["...Achoo!"], ["MINA: I had a cold"], ["the day we did", "that drill."], ["ICE cut off", "the first words!"], ["REED let them down", "the mail stairs."], ["Find me at UNION", "DEPOT in ST PAUL."], ["JOSIE's by GRAND", "MARAIS CENTER."], ["She can get", "you a ride."]],
-    "MnRadioPhotoText": [["JOSIE: See the dam", "in this shot?"], ["It's sound."], ["The patrol left."], ["Five LODE barges", "went right by."], ["I'll get", "the keeper"], ["on the radio."], ["MINA's", "at UNION DEPOT."], ["Want a lift", "to ST PAUL?"]],
+    "MnRadioAlarmText": [["The radio chirps."], ["MINA: That's", "my voice! Listen!"], ["RADIO: Dam break!"], ["All shore stations", "evacuate at once!"], ["...Achoo!"], ["RADIO: Dam break!"], ["All shore stations", "evacuate at once!"], ["...Achoo!"], ["MINA: I had a cold"], ["the day we did", "that drill."], ["ICE cut off", "the first words!"], ["REED let them down", "the mail stairs."], ["Find me at UNION", "DEPOT in ST PAUL."], ["LENA's by GRAND", "MARAIS CENTER."], ["She can get", "you a ride."]],
+    "MnRadioPhotoText": [["LENA: See the dam", "in this shot?"], ["It's sound."], ["The patrol left."], ["Five LODE barges", "went right by."], ["I'll get", "the keeper"], ["on the radio."], ["MINA's", "at UNION DEPOT."], ["Want a lift", "to ST PAUL?"]],
     "MnRadioPilotText": [["PILOT: SILOHAWK", "can take one more."], ["Fly back", "to GRAND MARAIS?"]],
     "MnRadioMinaText": [["MINA: REED", "let ICE in."], ["Take the WEST", "mail stairs"], ["by the wall."], ["The sorting clerk"], ["downstairs knows", "those old lifts."], ["Get my whole", "warning"], ["on the air."]],
     "MnRadioMinaSafeText": [["MINA: Dad called."], ["This time he", "heard all of it."], ["He wants his bus", "fare back."], ["The pilot outside"], ["can fly you to", "GRAND MARAIS."]],
@@ -4092,11 +4092,11 @@
     "MnRadioOrderText": [["A patch diagram is", "taped to the desk."], ["2 STOP TAPE 3 LAKE"], ["LINE 1 PREVIEW"], ["Count from left."], ["MIDDLE,", "RIGHT, LEFT."], ["Then REC."]],
     "MnRadioMiddleText": [["The tape slows."], ["MINA: This is", "a DRILL..."], ["A snip of white", "tape covers"], ["that word."], ["Deck 2 lights up."], ["Patch the RIGHT", "deck, 3."]],
     "MnRadioRightText": [["A voice cuts", "through the hiss."], ["KEEPER:", "The dam's safe!"], ["Can you get me"], ["through to", "the patrol?"], ["Deck 3 lights up."], ["Preview on LEFT", "deck 1."]],
-    "MnRadioLeftText": [["JOSIE: Loud", "and clear!"], ["Stay on the line."], ["All three", "lamps are lit."], ["Press REC on the", "MASTER recorder"], ["in the northeast."]],
+    "MnRadioLeftText": [["LENA: Loud", "and clear!"], ["Stay on the line."], ["All three", "lamps are lit."], ["Press REC on the", "MASTER recorder"], ["in the northeast."]],
     "MnRadioResetText": [["A buzz."], ["All three", "lamps go dark."], ["Start over."], ["MIDDLE 2,", "RIGHT 3, LEFT 1."]],
     "MnRadioLitText": [["This deck is lit."]],
-    "MnRadioMasterText": [["JOSIE: I've got"], ["the dam", "keeper live."], ["The whole drill", "tape's ready."], ["Patch both to B8?"]],
-    "MnRadioPatchText": [["The master lamp", "turns green."], ["Two shutters rise", "in the line room."], ["JOSIE: BELL's", "still on the air!"], ["Take the stair"], ["in the southwest", "corner"], ["to the line", "room, B4."], ["Go through", "the shutters."], ["Take the northeast", "MAIL YARD stair."]],
+    "MnRadioMasterText": [["LENA: I've got"], ["the dam", "keeper live."], ["The whole drill", "tape's ready."], ["Patch both to B8?"]],
+    "MnRadioPatchText": [["The master lamp", "turns green."], ["Two shutters rise", "in the line room."], ["LENA: BELL's", "still on the air!"], ["Take the stair"], ["in the southwest", "corner"], ["to the line", "room, B4."], ["Go through", "the shutters."], ["Take the northeast", "MAIL YARD stair."]],
     "MnRadioRecordedText": [["Lake line", "patched through."], ["Take the southwest"], ["studio stair", "back to B4."], ["Past the shutters,"], ["take the northeast", "MAIL YARD stair."]],
     "MnRadioBELLSeenText": [["BELL: Two barges", "still in sight"], ["of the patrol."], ["HALE pays", "by the minute."], ["Take your time."]],
     "MnRadioBELLWonText": [["BELL: Cut the mic!"]],
@@ -4104,10 +4104,10 @@
     "MnRadioBellText": [["BELL: My orders", "were to keep"], ["those shores", "empty."], ["HALE wanted", "the pumps"], ["on till the last", "boat left."], ["REED! Get", "the tape away"], ["from that", "microphone!"]],
     "MnRadioUnreadyText": [["BELL's hand is", "still on the dial."]],
     "MnRadioMicText": [["The dam keeper is", "on the lake line."], ["Play the full tape"], ["and put him", "on air?"]],
-    "MnRadioLiveText": [["MINA: This is", "a DRILL."], ["I repeat,", "this is a DRILL."], ["...Achoo!"], ["KEEPER:", "The dam is safe!"], ["Patrol, come back!"], ["PATROL: Two barges", "off the point!"], ["JOSIE: Look!"], ["They're turning", "around!"], ["IVY: Hello?", "Can you hear me?"], ["HALE's", "in CEDAR TACKLE,"], ["BOUNDARY WATERS."], ["There's a motor", "under the lake!"]],
+    "MnRadioLiveText": [["MINA: This is", "a DRILL."], ["I repeat,", "this is a DRILL."], ["...Achoo!"], ["KEEPER:", "The dam is safe!"], ["Patrol, come back!"], ["PATROL: Two barges", "off the point!"], ["LENA: Look!"], ["They're turning", "around!"], ["IVY: Hello?", "Can you hear me?"], ["HALE's", "in CEDAR TACKLE,"], ["BOUNDARY WATERS."], ["There's a motor", "under the lake!"]],
     "MnRadioReturnText": [["MINA:", "We heard you!"], ["CEDAR still", "hasn't called in."], ["Tell GALE", "in GRAND MARAIS."], ["South to UPLINK."], ["Take its", "southwest stair"], ["to MAIL YARD."], ["South to LINE", "ROOM."], ["South to VAULT."], ["Take the northwest", "lift to SORTING."], ["South again", "to UNION DEPOT."], ["The pilot outside", "waits just west"], ["of its entrance."], ["Say YES for the", "ride north."]],
     "MnRadioQuietMicText": [["The lake line", "is clear."], ["South to UPLINK."], ["Take its", "southwest stair"], ["to MAIL YARD."], ["South to LINE", "ROOM, then VAULT."], ["Northwest lift", "to SORTING."], ["South", "to UNION DEPOT."], ["The pilot outside", "waits just west"], ["of its entrance."], ["Ask for a ride", "to GALE."]],
-    "MnRadioStandbyText": [["MINA: ICE has", "the studio!"], ["The west stairs"], ["at UNION DEPOT", "are open."], ["JOSIE's by GRAND", "MARAIS CENTER."], ["Ask for a ride", "to ST PAUL."]],
+    "MnRadioStandbyText": [["MINA: ICE has", "the studio!"], ["The west stairs"], ["at UNION DEPOT", "are open."], ["LENA's by GRAND", "MARAIS CENTER."], ["Ask for a ride", "to ST PAUL."]],
     "MnRadioStudioDoorText": [["UNION RADIO STAFF", "ONLY A chain"], ["holds the mail", "stairs shut."]],
     "MnRadioSorterText": [["SORTER: The vault", "stairs leave"], ["you behind bars."], ["Take the northwest", "stair marked B2."], ["At Exchange,", "find LIFT A,"], ["far northwest."], ["In the upper", "annex, take LIFT B"], ["on the east wall."], ["PAX has your pass."]],
     "MnRadioSorterPassText": [["SORTER:", "A CREW PASS!"], ["That opens", "the southeast"], ["red shutter."], ["Take LIFT C to the", "east Exchange bay."], ["Battle ROOK", "by the breaker."]],
@@ -6406,12 +6406,12 @@
     }
   },
   "field_album": [
-    ["SEE THE SHELL BY YOUR", "BOOT? WE USED TO SWIM", "RIGHT OVER IT.", "- JOSIE"],
-    ["ROCHESTER / TEST PASSED", "TAPDUCK GOT THE FRONT.", "I STAMPED THE BACK.", "- JOSIE"],
-    ["THE KIDS COULD TOUCH", "THAT TOP STRIPE WITH", "THEIR TOES LAST SUMMER.", "- JOSIE"],
-    ["THAT BLUR IS MY JACKET.", "COUNT THE LITTLE BILLS.", "EVERY ONE MADE IT.", "- JOSIE"],
-    ["GREYTAG HAS THREE", "BASKETS TO HIMSELF.", "HE STILL WANTS MINE.", "- JOSIE"],
-    ["THE STRAP HID OUR EYES.", "LOOK AT THOSE GRINS.", "MY FAVORITE ONE.", "- JOSIE"]
+    ["SEE THE SHELL BY YOUR", "BOOT? WE USED TO SWIM", "RIGHT OVER IT.", "- LENA"],
+    ["ROCHESTER / TEST PASSED", "TAPDUCK GOT THE FRONT.", "I STAMPED THE BACK.", "- LENA"],
+    ["THE KIDS COULD TOUCH", "THAT TOP STRIPE WITH", "THEIR TOES LAST SUMMER.", "- LENA"],
+    ["THAT BLUR IS MY JACKET.", "COUNT THE LITTLE BILLS.", "EVERY ONE MADE IT.", "- LENA"],
+    ["GREYTAG HAS THREE", "BASKETS TO HIMSELF.", "HE STILL WANTS MINE.", "- LENA"],
+    ["THE STRAP HID OUR EYES.", "LOOK AT THOSE GRINS.", "MY FAVORITE ONE.", "- LENA"]
   ],
   "field_memories": [
     ["BEFORE I LEFT", "I CAN TIE MY OWN BOOTS.", "I LET HER DO IT."],
@@ -8390,7 +8390,7 @@
     },
     "MnR01Farmhouse": {
       "MN_SMALL_INTERIOR_R01_FARM_CHILDInteriorText": ["6c4ce44b72172673b3b651e150bcdcc1e9dcb876abeaf0861adae0811b0fe8d6", [["'One more row,'", "Dad says."], ["I hid a BERRY", "at the end of his."], ["NIBBIN did", "that row first."]]],
-      "MnJosieNelsonVisitText": ["342eccb5e0bd97a4b6841eff7b03fc891d934349da0469551c70ea5c08c66298", [["JOSIE: That dirt", "on your boot?"], ["Look closer.", "It's all shells!"], ["We used to swim", "there!"], ["Now for the test.", "Beat two trainers"], ["on ROUTE 1. Old", "wins count!"], ["Then beat me for", "a GYM VOUCHER!"], ["I'll be up on the", "bluff. Take the"], ["steps by the cave", "west of here."], ["NELSON heals your", "team for free!"]]]
+      "MnJosieNelsonVisitText": ["342eccb5e0bd97a4b6841eff7b03fc891d934349da0469551c70ea5c08c66298", [["LENA: That dirt", "on your boot?"], ["Look closer.", "It's all shells!"], ["We used to swim", "there!"], ["Now for the test.", "Beat two trainers"], ["on ROUTE 1. Old", "wins count!"], ["Then beat me for", "a GYM VOUCHER!"], ["I'll be up on the", "bluff. Take the"], ["steps by the cave", "west of here."], ["NELSON heals your", "team for free!"]]]
     },
     "MnR02Farmhouse": {
       "MN_R02_FARMERText": ["661db285100f033ef168c05723473803cddca46071272c8d1f2ce76c298d0b97", [["Name's LIND."], ["Bean cart", "on the bridge"], ["west to MANKATO?"], ["Mine."], ["Give SODCALF room."], ["Turns wide."]]],
@@ -9452,8 +9452,8 @@
       "MN_BRAINERD_GYM_SPECTATORText": ["de9e9fca2d8639a59b28d41fe784f3d52e71eac34273b512b8ad26451847bcb8", [["SIVREN dropped", "an oar."], ["One of her team", "caught the blade."], ["Another caught", "the handle!"]]],
       "MnBrainerdRangerFullText": ["f2cd01ce6fabe2e0656e09d2185ce0620a0c19b623058986b94fdbe9c6d8fd07", [["RANGER: Your TM/HM", "pocket's full."], ["Make room", "for SURF."], ["The shore", "trail's open."]]],
       "MnOverhaulRangerComparedText": ["cbf4bd99849d4acfe78521536881f477de68bc3c473de09ef5dabcbde007a6ba", [["RANGER: Run a nail", "down this post."], ["Feel the notch?"], ["That's how", "low we got."]]],
-      "MnJosieLakeSeenText": ["a38ada87ba3b030849a363f99b33e48966da58bf6df9d546adc7f7093e033714", [["JOSIE:", "The ranger saw"], ["my bridge print."], ["We went out to", "check the nests."], ["One blew right", "off a post."], ["I dropped", "the camera."], ["We caught it", "in my jacket."], ["Every LOOBIT", "is safe."], ["Look at my hands."], ["I can't get", "them to stop."]]],
-      "MnJosieLakeAfterText": ["5bc7b46fb471d158c17409dc7ccda894e5a934ab6d781cf8c0a33418a19ee000", [["JOSIE: All healed."], ["That brown blur?", "My best jacket."], ["DARTDUCK hit", "the button"], ["with her beak."], ["I got the whole", "thing."], ["The ranger sent", "a print to DULUTH."], ["We need baskets", "for the LOOBIT."], ["Win the PINE", "BADGE."], ["Meet me on the", "pier in DULUTH."]]]
+      "MnJosieLakeSeenText": ["a38ada87ba3b030849a363f99b33e48966da58bf6df9d546adc7f7093e033714", [["LENA:", "The ranger saw"], ["my bridge print."], ["We went out to", "check the nests."], ["One blew right", "off a post."], ["I dropped", "the camera."], ["We caught it", "in my jacket."], ["Every LOOBIT", "is safe."], ["Look at my hands."], ["I can't get", "them to stop."]]],
+      "MnJosieLakeAfterText": ["5bc7b46fb471d158c17409dc7ccda894e5a934ab6d781cf8c0a33418a19ee000", [["LENA: All healed."], ["That brown blur?", "My best jacket."], ["DARTDUCK hit", "the button"], ["with her beak."], ["I got the whole", "thing."], ["The ranger sent", "a print to DULUTH."], ["We need baskets", "for the LOOBIT."], ["Win the PINE", "BADGE."], ["Meet me on the", "pier in DULUTH."]]]
     },
     "MnBrainerdGym": {
       "MN_GYM_6_TRAINER_1LostText": ["0a8eb5313f4d20dee3feb53323a6bd4470e48202630948f3ff75e0a7d6524762", [["LORLA: We won!"], ["Tell BRAVEL"], ["he can have his", "float back."], ["After one", "more race."]]],
@@ -9499,8 +9499,8 @@
       "MN_DULUTH_X_UNION_READERVisit0Text": ["15a73429bb1a6d9b012264d3e08eaffbfdf9e868bd401dc7747238d2dae7395b", [["The band", "downstairs"], ["stopped playing."], ["We heard", "every crew"], ["name up there."], ["Then the drummer", "called one more."]]],
       "MnDuluth_MN_DULUTH_ISLAND_ARTISTText": ["c2b3abae602d33206b71d13b20bec6f97ab07f144e3e12940e6395e939c772b7", [["I come to paint", "LOOBIT diving."], ["A week here and", "all I've painted"], ["is the dry end", "of the pier."]]],
       "MnDuluth_MN_DULUTH_PIER_FISHERVisit0Text": ["6800550656e34ff13ae0119d567e4f7c094e129bfc753b7f95ef698438fa8eea", [["The JIGLET", "are back!"], ["Hundreds under", "the pier!"], ["I came out here", "an hour ago."], ["Haven't cast once."]]],
-      "MnJosieHarborAfterText": ["dbc6d69fc8fdd45a3e1122b345d8bc8425979bb5975148610d57d0fb70fd0a0a", [["JOSIE: All healed!"], ["Photo 05."], ["One GREYTAG.", "Three baskets."], ["And look where", "he's looking."], ["Right at mine."], ["One shot left."], ["Get eight BADGES."], ["Meet me in ELY,"], ["just left of the", "LEAGUE doors!"]]],
-      "MnJosieHarborSeenText": ["43dd73a9e6945fbd06b223d3f444b068501bb3c54db89b4c422c2b6c89f5ed92", [["JOSIE: They pinned", "my nest photo"], ["by the time clock."], ["First shift gave", "us six baskets."], ["By lunch", "we had enough"], ["for every nest", "on the pier."], ["Three to spare."], ["Guess who", "found those?"]]],
+      "MnJosieHarborAfterText": ["dbc6d69fc8fdd45a3e1122b345d8bc8425979bb5975148610d57d0fb70fd0a0a", [["LENA: All healed!"], ["Photo 05."], ["One GREYTAG.", "Three baskets."], ["And look where", "he's looking."], ["Right at mine."], ["One shot left."], ["Get eight BADGES."], ["Meet me in ELY,"], ["just left of the", "LEAGUE doors!"]]],
+      "MnJosieHarborSeenText": ["43dd73a9e6945fbd06b223d3f444b068501bb3c54db89b4c422c2b6c89f5ed92", [["LENA: They pinned", "my nest photo"], ["by the time clock."], ["First shift gave", "us six baskets."], ["By lunch", "we had enough"], ["for every nest", "on the pier."], ["Three to spare."], ["Guess who", "found those?"]]],
       "MnTownPainterAfterText": ["0c9a141b2620320b16f373e7a9f3cbd5f0d5e6342d13da397d0975ca51ee83dc", [["LOOBIT's diving", "in the inlet"], ["just north", "of here!"], ["Pass the blue", "paint!"]]]
     },
     "MnDuluthHillsideHostel1F": {
@@ -9518,9 +9518,9 @@
       "MN_ELY_CHALLENGERJourneyAftermathText": ["49c9f21890b4a48dce5e8ccac2a2dfeb19223d5122b945ffa539d35c823e8985", [["I sneezed into", "my scarf."], ["FERN said,", "'Bless you.'"], ["So did the whole", "front row."]]],
       "MnElyHillAgainText": ["5506ec85126f315669c7f708759a7a74f1e15765f7b171eacd8d6a68c3f57441", [["GREYTAG sets a paw"], ["on a crack", "in the ice."], ["A starting line!"], ["Just like the race", "in MANKATO."]]],
       "MnElyTagText": ["5ba025f3499e464b550b5d813a8f58c191c8c0cdd7ab0bc3154b4492bb435629", [["GREYTAG runs a lap", "around CASEY."], ["And another."], ["CASEY turns very,", "very slowly."]]],
-      "MnJosieLeagueAfterText": ["f4e32870b6309a774963c2d602b28477cb2589ab5f09c3d74d2191db16ea8e1c", [["JOSIE: All healed!"], ["Ten seconds.", "Get in here!"], ["Nine, eight...", "Click!"], ["...I set", "it to two."], ["The strap's over", "both our eyes."], ["Look at our grins,", "though."], ["Mom found an old", "photo of us."], ["Win the title."], ["Meet me by the", "river in WINONA,"], ["east of the lab."]]],
-      "MnJosieLeagueSeenText": ["e3c58d37005fbe0e3865946e5e4547b65ac382ab32a468725373cced673b88ac", [["JOSIE: A shell,", "a beak, a bridge,"], ["a blur and a", "basket thief."], ["Five prints. No", "sign of you or me."], ["One shot left."], ["Let's get both", "teams in it, too!"]]],
-      "MnJosieNextLeagueText": ["f62f1819741da4e4501eff7bcd67101f9ac9c9201cb70c6d9189a1e7f6333209", [["JOSIE: I can", "hear us laughing"], ["just looking", "at that print."], ["Win the title and", "come to WINONA."], ["By the river,"], ["east of the", "FIELD STATION."]]]
+      "MnJosieLeagueAfterText": ["f4e32870b6309a774963c2d602b28477cb2589ab5f09c3d74d2191db16ea8e1c", [["LENA: All healed!"], ["Ten seconds.", "Get in here!"], ["Nine, eight...", "Click!"], ["...I set", "it to two."], ["The strap's over", "both our eyes."], ["Look at our grins,", "though."], ["Mom found an old", "photo of us."], ["Win the title."], ["Meet me by the", "river in WINONA,"], ["east of the lab."]]],
+      "MnJosieLeagueSeenText": ["e3c58d37005fbe0e3865946e5e4547b65ac382ab32a468725373cced673b88ac", [["LENA: A shell,", "a beak, a bridge,"], ["a blur and a", "basket thief."], ["Five prints. No", "sign of you or me."], ["One shot left."], ["Let's get both", "teams in it, too!"]]],
+      "MnJosieNextLeagueText": ["f62f1819741da4e4501eff7bcd67101f9ac9c9201cb70c6d9189a1e7f6333209", [["LENA: I can", "hear us laughing"], ["just looking", "at that print."], ["Win the title and", "come to WINONA."], ["By the river,"], ["east of the", "FIELD STATION."]]]
     },
     "MnElyMart": {
       "MN_INTERIOR_ELY_SHELTER_RUNNERInteriorText": ["6682327f0b86faba535d9c5443b193c170967c7db3cb2761942bc75d87e73f3a", [["Dad kept", "the fire going"], ["through every", "LEAGUE match."], ["My turn this year."], ["KINDLIT got", "the best seat."]]],
@@ -9698,17 +9698,17 @@
       "MN_R01_T02AfterVisit0Text": ["5a7cc20bdfa98619c0dbc75f144c05b281adab9df8b048957fe4770cec6dd4e2", [["ROCHESTER's west", "around the creek."], ["See that red", "kite overhead?"], ["Mine!"]]],
       "MN_R01_T02Lost": ["ec4e7b4319ff4a9d6bb8e99654fb1082d0a2ac6bc5982de24d3e00e2a89c9b7e", [["Go the long way", "around the creek."], ["Better wind", "for kites."]]],
       "MN_R01_T02ReturnText": ["ea859d11f48460c32e8606589e2bd6922816d2b06175cc631b79ecbdb9c41c70", [["Follow the creek", "west to ROCHESTER."], ["I took a shortcut."], ["Listen to", "my shoes."], ["Squish. Squish."]]],
-      "MN_R01_T02Seen": ["a731ccc803f12b822625cbc50d0c7d1252d499e21896933e25c135c318eb1d94", [["I'm LENA."], ["That's my kite", "drying"], ["on the grass."], ["It took a dive", "in the creek."], ["One match?"]]],
+      "MN_R01_T02Seen": ["a731ccc803f12b822625cbc50d0c7d1252d499e21896933e25c135c318eb1d94", [["I'm JOSIE."], ["That's my kite", "drying"], ["on the grass."], ["It took a dive", "in the creek."], ["One match?"]]],
       "MN_R01_T02Won": ["74f6b58837ca8b61971361f92a4a0d584adeb49e89505ccb04a83d9b8e29e650", [["Hey, look!", "It's up!"], ["One win today."]]],
       "MN_R01_T03Lost": ["16babb887effcfd84db92697779e696818f5fdbd71ed6d94d2373c1231e1fd82", [["Nice try!"], ["Look in the", "bluff grass."], ["You might find", "a new teammate."]]],
       "MN_R01_T03ReturnText": ["5634190e38fbf97d80d42d4c8164375f1a548b7adc34347ea830301acd04cd1b", [["STRING SHOT", "cuts SPEED."], ["Switch partners", "to shake it off."]]],
       "MN_R01_T03Seen": ["92717430014a211727994d3f2d7f03d9382829e7176a411eca92b3a9b24a0ff0", [["I'm PAT."], ["TESSLARV tied this", "knot in my net"], ["with STRING SHOT."], ["Race her if", "you dare!"]]],
       "MnDiscoveryR01ClueText": ["e014a07333c4153a6671c22063af0fabdc2cf0c166c8171fe18890c508becee9", [["I used to fish", "where I'm sitting."], ["See the bottle", "in the flowers"], ["above the bridge?"], ["Get an OLD ROD", "from the guru."], ["Try the bend."], ["It's still deep."]]],
-      "MnJosieFarmAfterText": ["343b5ea6fe7aedf2428374848e896765207c86e17d592568accba648fe3049c4", [["JOSIE: All healed!", "Print 02... Beak!"], ["See my paw stamp", "on the back?"], ["Your GYM VOUCHER!", "Show the JOURNAL"], ["at ROCHESTER GYM."], ["The bridge kids", "found shells too!"], ["Win the CARE BADGE", "and meet me"], ["at the ROUTE 2", "bridge!"]]],
-      "MnJosieFarmSeenText": ["847580142cd648e69bac36a474ff122a06df30ce3ee22e4d4c88d8de22f256f4", [["JOSIE: I followed", "those shells"], ["all the way to our", "fort. On foot!"], ["Let's get it in", "the picture."], ["TAPDUCK! Move!"], ["He always goes", "first!"]]],
-      "MnJosieNextTrailText": ["70703f746ca1febe8270122309f709d589583b58843382f60541e1effedbcab7", [["JOSIE: Come watch", "the shell appear."], ["I'll print"], ["it inside NELSON", "FARM."], ["West through the", "grass, then north."]]],
-      "MnJosieTrailHelloText": ["82c124ec844346ce3e25c440001cae25cd3b6d51e7b7c60861c199c0f526fd2e", [["JOSIE: Hold still!", "Click!"], ["I got your boot.", "And... a shell?"], ["I found our old", "film in the fort."], ["Five shots left!"], ["How far can we", "get on one roll?"]]],
-      "MnJosieTrailPlanText": ["8ab724d27bd8da367f4c08a0e36a4a00a094a622239cc620782aeac220aa429a", [["JOSIE: See this", "little paw stamp?"], ["VAREL lent", "it to me."], ["I'm running", "his ROUTE 1 test!"], ["Want a shot at", "the CARE BADGE?"], ["I'll print", "that photo"], ["inside NELSON", "FARM. Come see!"], ["West through the", "grass, then north."]]]
+      "MnJosieFarmAfterText": ["343b5ea6fe7aedf2428374848e896765207c86e17d592568accba648fe3049c4", [["LENA: All healed!", "Print 02... Beak!"], ["See my paw stamp", "on the back?"], ["Your GYM VOUCHER!", "Show the JOURNAL"], ["at ROCHESTER GYM."], ["The bridge kids", "found shells too!"], ["Win the CARE BADGE", "and meet me"], ["at the ROUTE 2", "bridge!"]]],
+      "MnJosieFarmSeenText": ["847580142cd648e69bac36a474ff122a06df30ce3ee22e4d4c88d8de22f256f4", [["LENA: I followed", "those shells"], ["all the way to our", "fort. On foot!"], ["Let's get it in", "the picture."], ["TAPDUCK! Move!"], ["He always goes", "first!"]]],
+      "MnJosieNextTrailText": ["70703f746ca1febe8270122309f709d589583b58843382f60541e1effedbcab7", [["LENA: Come watch", "the shell appear."], ["I'll print"], ["it inside NELSON", "FARM."], ["West through the", "grass, then north."]]],
+      "MnJosieTrailHelloText": ["82c124ec844346ce3e25c440001cae25cd3b6d51e7b7c60861c199c0f526fd2e", [["LENA: Hold still!", "Click!"], ["I got your boot.", "And... a shell?"], ["I found our old", "film in the fort."], ["Five shots left!"], ["How far can we", "get on one roll?"]]],
+      "MnJosieTrailPlanText": ["8ab724d27bd8da367f4c08a0e36a4a00a094a622239cc620782aeac220aa429a", [["LENA: See this", "little paw stamp?"], ["VAREL lent", "it to me."], ["I'm running", "his ROUTE 1 test!"], ["Want a shot at", "the CARE BADGE?"], ["I'll print", "that photo"], ["inside NELSON", "FARM. Come see!"], ["West through the", "grass, then north."]]]
     },
     "MnR02C00R00": {
       "MN_R02_T01ReturnText": ["6ce92baebb4780c60e29592307460ecd788058c20c9b401dc7af5a5e5f311c96", [["Coach said,", "'Watch the BALL.'"], ["I watched my hand."], ["That's my mark", "on the barn."]]],
@@ -9719,10 +9719,10 @@
       "MN_R02_T03ReturnText": ["3907b5b99517b1be32c43c76dc1ae0da118142af0c2d1dc037fe830f14273b72", [["TAPDUCK hides", "in the corn."], ["I pretend I can't", "see that tail."]]],
       "MN_R02_T03Seen": ["df156b888333e0043bf3ef1c01ba8085cbb75e7343de751345da4d8c15d7921d", [["TAPDUCK, come on", "out of the corn!"], ["Yes, you."], ["Battle time!"]]],
       "MN_R02_T03Won": ["04b8b4b19e3c906c91e3af9a16c6c6d5331fd013a364f4e3ec88d1673eb1d466", [["Oh! I was standing", "in your way!"]]],
-      "MnJosiePrairieAfterText": ["09aa9313a12b8831162315ddc3569a9224dfa2ff3f23c9708fc0bdf67612ffb0", [["JOSIE: Next time,", "eyes shut."], ["All healed up!"], ["One print for you."], ["One for the kids."], ["One for the ranger", "in BRAINERD."], ["Beat the ST", "PAUL GYM."], ["Meet me at the", "fishing pier"], ["in BRAINERD."]]],
-      "MnJosiePrairieSeenText": ["4d03f74f99e1c11b2d7b78b15b3466e99aaddfff3149d40ee3751f2917527612", [["JOSIE: I aimed for", "a row of shells."], ["BURROWBILL went", "under the tripod."], ["Click!"], ["I got the bottom", "of the bridge."], ["See those stripes?"], ["The kids say", "the creek"], ["used to hit", "the top one."]]],
+      "MnJosiePrairieAfterText": ["09aa9313a12b8831162315ddc3569a9224dfa2ff3f23c9708fc0bdf67612ffb0", [["LENA: Next time,", "eyes shut."], ["All healed up!"], ["One print for you."], ["One for the kids."], ["One for the ranger", "in BRAINERD."], ["Beat the ST", "PAUL GYM."], ["Meet me at the", "fishing pier"], ["in BRAINERD."]]],
+      "MnJosiePrairieSeenText": ["4d03f74f99e1c11b2d7b78b15b3466e99aaddfff3149d40ee3751f2917527612", [["LENA: I aimed for", "a row of shells."], ["BURROWBILL went", "under the tripod."], ["Click!"], ["I got the bottom", "of the bridge."], ["See those stripes?"], ["The kids say", "the creek"], ["used to hit", "the top one."]]],
       "MnR02GardenOfferText": ["ab7c9e3b227c10aa6f4ee23bac11c14eeaf16551b21ffe67d02a81dcf94349e5", [["Here. One twist..."], ["A ripe BERRY!"], ["Give it to a", "tired partner."]]],
-      "MnJosiePrairieOfferText": ["55786883546b76a29b675bbec938f92ec92614eff9d0a2cd0bfd5f46fa09b0a4", [["JOSIE: I've been", "working"], ["on my poker face."], ["Want a rematch?"]]]
+      "MnJosiePrairieOfferText": ["55786883546b76a29b675bbec938f92ec92614eff9d0a2cd0bfd5f46fa09b0a4", [["LENA: I've been", "working"], ["on my poker face."], ["Want a rematch?"]]]
     },
     "MnR03C00R01": {
       "MN_R03_T01AfterVisit0Text": ["87a9a3236382d18ec446432483a58351a74d8a1a46d0c3c6e2805c045923d319", [["Fished", "our old post"], ["out of the river!"], ["Knew it by my", "brother's name"], ["cut into the wood."]]],
@@ -10112,8 +10112,8 @@
     },
     "MnWinona": {
       "MN_W_RIVER_WATCHERText": ["e8d1ffdf8ae02ad8601292b2b8b64ba52d0acd0a918502552a6fee71c95377c7", [["My kid walked off", "the last step."], ["I ran to grab him."], ["Dry sand all the", "way to the bar."]]],
-      "MnJosieHomeRematchText": ["044a8ee12cb793f48496c13655edc815289630b7db565d26f38dfd042a6d53db", [["JOSIE: All healed!"], ["We both blinked."], ["Good enough", "for the fridge."], ["Come back for", "another match."]]],
-      "MnJosieHomeSeenText": ["b01eb3a31d73ef2c964f57b174268ef33846bd668cf6fe80155fd0c535ebf915", [["JOSIE: Lift out", "the top print."], ["Mom took this", "the day we met."], ["Two kids", "in a fort."], ["On the back,", "in her writing..."], ["'Best pals."], ["Terrible", "at holding still.'"], ["Six shots got us", "all the way home."], ["I put in a", "new roll."], ["Your turn."]]],
+      "MnJosieHomeRematchText": ["044a8ee12cb793f48496c13655edc815289630b7db565d26f38dfd042a6d53db", [["LENA: All healed!"], ["We both blinked."], ["Good enough", "for the fridge."], ["Come back for", "another match."]]],
+      "MnJosieHomeSeenText": ["b01eb3a31d73ef2c964f57b174268ef33846bd668cf6fe80155fd0c535ebf915", [["LENA: Lift out", "the top print."], ["Mom took this", "the day we met."], ["Two kids", "in a fort."], ["On the back,", "in her writing..."], ["'Best pals."], ["Terrible", "at holding still.'"], ["Six shots got us", "all the way home."], ["I put in a", "new roll."], ["Your turn."]]],
       "MnRestoreWinonaWatcherText": ["6edb3d34966da0909c42a835f4fcc46bc2913c0ba83abf73c430f3b37adef135", [["Look under", "the steps!"], ["The river's back."], ["My kid wants", "to mark the water"], ["level again."], ["This time I get", "to hold his hand."]]]
     },
     "MnWinonaFieldStation": {
@@ -13408,20 +13408,20 @@
           ["frying pan?"]
         ],
         "MnJosieLakeWaitText": [
-          ["JOSIE: Let's have", "our next match"],
+          ["LENA: Let's have", "our next match"],
           ["here after you", "beat the"],
           ["ST PAUL GYM."]
         ],
         "MnJosieLakeOfferText": [
-          ["JOSIE: Battle me", "like we did"],
+          ["LENA: Battle me", "like we did"],
           ["up on the bluff?"]
         ],
         "MnJosieLakeWonText": [
-          ["JOSIE: You win!", "Look, my hands"],
+          ["LENA: You win!", "Look, my hands"],
           ["have stopped", "shaking."]
         ],
         "MnJosieLakeAfterText": [
-          ["JOSIE: Your team's", "all healed up."],
+          ["LENA: Your team's", "all healed up."],
           ["That smudge on my", "photo? That's us"],
           ["running to catch", "the nest!"],
           ["TAPDUCK pecked the", "button again."],
@@ -13429,7 +13429,7 @@
           ["the PINE BADGE."]
         ],
         "MnJosieLakeSeenText": [
-          ["JOSIE: I was about", "to take a photo"],
+          ["LENA: I was about", "to take a photo"],
           ["when a nest blew", "off a post."],
           ["I dropped the", "camera. The ranger"],
           ["and I caught it in", "my jacket."],
@@ -13932,7 +13932,7 @@
           ["Just the one", "flash."]
         ],
         "MnJosieHarborAfterText": [
-          ["JOSIE: Got it! One", "GREYTAG taking up"],
+          ["LENA: Got it! One", "GREYTAG taking up"],
           ["three baskets.", "Here, your team's"],
           ["all patched up."],
           ["You know what I", "miss? Taking the"],
@@ -13941,16 +13941,16 @@
           ["left of the doors", "at ELY LEAGUE."]
         ],
         "MnJosieHarborLostText": [
-          ["JOSIE: We lean the", "way we're going"],
+          ["LENA: We lean the", "way we're going"],
           ["to turn. Watch for", "it next time!"],
           ["Rematch here on", "the pier."]
         ],
         "MnJosieHarborOfferText": [
-          ["JOSIE: GREYTAG's", "ready to give up"],
+          ["LENA: GREYTAG's", "ready to give up"],
           ["that basket for a", "bit. Battle us?"]
         ],
         "MnJosieHarborWaitText": [
-          ["JOSIE: I'm saving", "our next match"],
+          ["LENA: I'm saving", "our next match"],
           ["for after you win", "the PINE BADGE."],
           ["See ORLIS at the", "GYM in BEMIDJI."],
           ["I'll be here with", "GREYTAG."]
@@ -14807,7 +14807,7 @@
           ["crew is safe."]
         ],
         "MnJosieLeagueAfterText": [
-          ["JOSIE: 10 seconds!", "Get in close!"],
+          ["LENA: 10 seconds!", "Get in close!"],
           ["Click! Oh no. The", "strap's across"],
           ["both our faces.", "You know what?"],
           ["That's the one."],
@@ -14817,16 +14817,16 @@
           ["something for you."]
         ],
         "MnJosieLeagueLostText": [
-          ["JOSIE: We got you", "this time! I'm"],
+          ["LENA: We got you", "this time! I'm"],
           ["saving that last", "frame for us."],
           ["Come back for", "another match."]
         ],
         "MnJosieLeagueOfferText": [
-          ["JOSIE: Six each if", "you've got them."],
+          ["LENA: Six each if", "you've got them."],
           ["Battle me here by", "the doors?"]
         ],
         "MnJosieLeagueSeenText": [
-          ["JOSIE: One photo", "left!"],
+          ["LENA: One photo", "left!"],
           ["I got a shell, a", "GREYTAG and a"],
           ["crooked bridge."],
           ["I'm just a blur in", "a jacket!"],
@@ -14834,7 +14834,7 @@
           ["in the picture!"]
         ],
         "MnJosieLeagueWaitText": [
-          ["JOSIE: I want to", "meet the team that"],
+          ["LENA: I want to", "meet the team that"],
           ["beat eight GYMS.", "Still missing"],
           ["HARBOR? NOREK's in", "DULUTH."],
           ["Come back with the", "badge for"],
@@ -17923,7 +17923,7 @@
           ["Try the bend.", "Still deep."]
         ],
         "MN_R01_T01Seen": [
-          ["BROOK here!", "JOSIE asked me"],
+          ["BROOK here!", "LENA asked me"],
           ["to test new teams.", "NIBBIN! Give me"],
           ["back that lunch.", "We've got a match!"]
         ],
@@ -17932,7 +17932,7 @@
           ["Wind's better for", "kites over there."]
         ],
         "MN_R01_T02Seen": [
-          ["Name's LENA. My", "kite took a dive"],
+          ["Name's JOSIE. My", "kite took a dive"],
           ["in the creek."],
           ["One match while it", "dries?"]
         ],
@@ -17956,30 +17956,30 @@
           ["and leave one spot", "on your team."]
         ],
         "MnJosieFarmDeclineText": [
-          ["JOSIE: NELSON can", "heal your team"],
+          ["LENA: NELSON can", "heal your team"],
           ["at the farm. I'll", "try to get a photo"],
           ["without TAPDUCK's", "beak in it!"]
         ],
         "MnJosieFarmLostText": [
-          ["JOSIE: Try", "adding a partner"],
+          ["LENA: Try", "adding a partner"],
           ["from the", "bluff grass."],
           ["I'll be up here", "for a rematch!"]
         ],
         "MnJosieFarmPracticeText": [
-          ["JOSIE: Two", "wins on ROUTE 1"],
+          ["LENA: Two", "wins on ROUTE 1"],
           ["before we battle.", "VAREL's rule!"],
-          ["BROOK's south of", "the farm, LENA's"],
+          ["BROOK's south of", "the farm, JOSIE's"],
           ["by the creek", "and PAT's up here."],
           ["Any two trainers.", "I'll wait!"]
         ],
         "MnJosieFarmSeenText": [
-          ["JOSIE: We used to", "swim to our fort."],
+          ["LENA: We used to", "swim to our fort."],
           ["Now I can walk", "there. All sand!"],
           ["TAPDUCK! Out of", "the picture!"],
           ["He always goes", "first!"]
         ],
         "MnJosieFarmWonText": [
-          ["JOSIE: Oh, I know", "that grin! I gave"],
+          ["LENA: Oh, I know", "that grin! I gave"],
           ["away my next move", "again, didn't I?"]
         ],
         "MnJosieTrailBIRCHITText": [
@@ -18001,7 +18001,7 @@
           ["teach me to lose", "gracefully. Again."]
         ],
         "MnJosieTrailPlanText": [
-          ["JOSIE: You're off", "to see IVY? I'm"],
+          ["LENA: You're off", "to see IVY? I'm"],
           ["going west too!"],
           ["VAREL runs the", "ROCHESTER GYM."],
           ["She asked me to", "test new teams for"],
@@ -18047,7 +18047,7 @@
           ["at the end.", "That did it!"]
         ],
         "MnJosieNelsonVisitText": [
-          ["JOSIE: Look at the", "shells!"],
+          ["LENA: Look at the", "shells!"],
           ["We swam there!"],
           ["Beat two trainers", "on ROUTE 1."],
           ["Old wins count!"],
@@ -18085,14 +18085,14 @@
           ["Show 'em how we", "turn in the corn."]
         ],
         "MnJosiePrairieAfterText": [
-          ["JOSIE: You always", "gave me a hint!"],
+          ["LENA: You always", "gave me a hint!"],
           ["All healed up!"],
           ["One print for you,", "one for the kids."],
           ["Beat the ST PAUL", "GYM and meet me"],
           ["at the BRAINERD", "fishing pier!"]
         ],
         "MnJosiePrairieOfferText": [
-          ["JOSIE: I caught a", "new pal out here."],
+          ["LENA: I caught a", "new pal out here."],
           ["Want to battle us?"]
         ],
         "MnR02GardenOfferText": [
@@ -22171,15 +22171,15 @@
           ["down. Come back", "when you're ready."]
         ],
         "MnJosieHomeAgainText": [
-          ["JOSIE: I brought", "all six partners"],
+          ["LENA: I brought", "all six partners"],
           ["for our match.", "Ready to battle?"]
         ],
         "MnJosieHomeLostText": [
-          ["JOSIE: I beat the", "CHAMPION! Mom's"],
+          ["LENA: I beat the", "CHAMPION! Mom's"],
           ["going to hear", "this one."]
         ],
         "MnJosieHomeAfterText": [
-          ["JOSIE: Look at us", "in that photo!"],
+          ["LENA: Look at us", "in that photo!"],
           ["We both fit."],
           ["Keep the tin. I", "kept copies. I'll"],
           ["be here for a", "rematch."]
@@ -22880,7 +22880,7 @@
     },
     "MnR01C00R00": {
       "MnJosieTrailPlanText": [
-        ["JOSIE: You're off", "to see IVY? I'm"],
+        ["LENA: You're off", "to see IVY? I'm"],
         ["going west too!"],
         ["VAREL runs the", "ROCHESTER GYM."],
         ["She asked me to", "test new teams for"],
@@ -22892,14 +22892,14 @@
         ["show you the shot!"]
       ],
       "MnJosieFarmPracticeText": [
-        ["JOSIE: I need to", "see you handle two"],
+        ["LENA: I need to", "see you handle two"],
         ["different teams", "before we battle."],
         ["Beat any two on", "ROUTE 1. BROOK's"],
-        ["south of the farm,", "LENA's by the"],
+        ["south of the farm,", "JOSIE's by the"],
         ["creek and PAT's up", "here with me."]
       ],
       "MnJosieFarmAfterText": [
-        ["JOSIE: All healed!", "Wait. Grass in"],
+        ["LENA: All healed!", "Wait. Grass in"],
         ["your ear. There!"],
         ["I sent the photo", "to VAREL. You"],
         ["passed the field", "test!"],
@@ -22921,7 +22921,7 @@
         ["bend. Still deep."]
       ],
       "MN_R01_T01Seen": [
-        ["I told JOSIE I'd", "test new teams."],
+        ["I told LENA I'd", "test new teams."],
         ["Help me get this", "lunch away from"],
         ["mine first!"]
       ],
@@ -22930,7 +22930,7 @@
         ["left for me."]
       ],
       "MN_R01_T02Seen": [
-        ["Name's LENA. My", "kite took a dive"],
+        ["Name's JOSIE. My", "kite took a dive"],
         ["in the creek."],
         ["One match while it", "dries?"]
       ],
@@ -22958,7 +22958,7 @@
         ["long walk now.", "Rest your team?"]
       ],
       "MnJosieNelsonVisitText": [
-        ["JOSIE: Look at the", "shells!"],
+        ["LENA: Look at the", "shells!"],
         ["We swam there!"],
         ["Beat two trainers", "on ROUTE 1."],
         ["Old wins count!"],
@@ -22976,7 +22976,7 @@
         ["She'll want to see", "that right away."]
       ],
       "MnWayCareCourtText": [
-        ["Passed JOSIE's", "ROUTE 1 test?"],
+        ["Passed LENA's", "ROUTE 1 test?"],
         ["Beat TAVEL at the", "GYM for a shot at"],
         ["VAREL. She's the", "one up the stairs."]
       ]
@@ -22993,14 +22993,14 @@
       "MnJosieGymTrailText": [
         ["GUIDE: VAREL asks", "who looks out for"],
         ["your team on a", "long walk."],
-        ["JOSIE runs the", "field test."],
-        ["Take ROUTE 1 east.", "Look for JOSIE"],
+        ["LENA runs the", "field test."],
+        ["Take ROUTE 1 east.", "Look for LENA"],
         ["just west of", "WINONA."]
       ],
       "MnJosieGymNelsonText": [
         ["GUIDE: A match is", "over in minutes."],
         ["On a long walk,", "who gets to rest?"],
-        ["JOSIE tests that", "for VAREL. Go east"],
+        ["LENA tests that", "for VAREL. Go east"],
         ["on ROUTE 1. She's", "in NELSON FARM."]
       ],
       "MnJosieGymBluffText": [
@@ -24486,14 +24486,14 @@
     }
   },
   "friend_arc": {
-    "name": "Josie",
+    "name": "Lena",
     "goal": "Use the last six frames of the roll the two friends hid in their old fort. The first photo shows a shell they used to swim over. At the end, stand in the same place long enough to realize why they cannot see it anymore.",
-    "progression": "Josie wants a picture of the fort. Tapduck fills the frame. The paw stamp on the back makes photo 02 a Gym Voucher after the farm visit, two Route 1 wins and the bluff battle. Varel made the stamp from Crookit's muddy paw. The guide checks the stamp. Meeting places stay between the friends and the Journal. Later invitations are optional. Josie keeps her starter and Tapduck, notices the intact dam in her photograph and connects the dam keeper to the studio. Back home she puts the camera away."
+    "progression": "Lena wants a picture of the fort. Tapduck fills the frame. The paw stamp on the back makes photo 02 a Gym Voucher after the farm visit, two Route 1 wins and the bluff battle. Varel made the stamp from Crookit's muddy paw. The guide checks the stamp. Meeting places stay between the friends and the Journal. Later invitations are optional. Lena keeps her starter and Tapduck, notices the intact dam in her photograph and connects the dam keeper to the studio. Back home she puts the camera away."
   },
   "friend_dialogue": {
     "MnR01C00R00": {
       "MnJosieTrailHelloText": [
-        ["JOSIE: Hold it!", "Click!"],
+        ["LENA: Hold it!", "Click!"],
         ["Got a shell."],
         ["You moved!"],
         ["Found our old film", "in the fort."],
@@ -24519,45 +24519,45 @@
         ["teach me to lose", "gracefully. Again."]
       ],
       "MnJosieTrailPlanText": [
-        ["JOSIE: VAREL put", "me on field duty"],
+        ["LENA: VAREL put", "me on field duty"],
         ["for the CARE", "BADGE. I get to"],
         ["test you! Meet me", "in NELSON FARM."],
         ["Go west through", "the grass, then"],
         ["north. I'll show", "you the photo."]
       ],
       "MnJosieTrailWaitText": [
-        ["JOSIE: Get your", "partner at the"],
+        ["LENA: Get your", "partner at the"],
         ["field station.", "I'll wait here."]
       ],
       "MnJosieFarmPracticeText": [
-        ["JOSIE: Two wins on", "ROUTE 1 first."],
-        ["BROOK's south of", "the farm. LENA's"],
+        ["LENA: Two wins on", "ROUTE 1 first."],
+        ["BROOK's south of", "the farm. JOSIE's"],
         ["by the creek. PAT", "is up here."],
         ["Any two. I'll be", "right here."]
       ],
       "MnJosieFarmSeenText": [
-        ["JOSIE: We used to", "swim to our fort."],
+        ["LENA: We used to", "swim to our fort."],
         ["Now I can walk", "there. All sand!"],
         ["TAPDUCK! Out of", "the picture!"],
         ["He always goes", "first!"]
       ],
       "MnJosieFarmOfferText": [
-        ["JOSIE: Two wins!", "Ready for my team?"]
+        ["LENA: Two wins!", "Ready for my team?"]
       ],
       "MnJosieFarmDeclineText": [
-        ["JOSIE: The farmer", "will patch you up."],
+        ["LENA: The farmer", "will patch you up."],
         ["I'll try getting", "one with no beak."]
       ],
       "MnJosieFarmWonText": [
-        ["JOSIE: Oh! I know", "that grin."],
+        ["LENA: Oh! I know", "that grin."],
         ["You knew I'd", "switch, huh?"]
       ],
       "MnJosieFarmLostText": [
-        ["JOSIE: Bring a pal", "from the grass."],
+        ["LENA: Bring a pal", "from the grass."],
         ["I'll be on the", "bluff. Try again!"]
       ],
       "MnJosieFarmAfterText": [
-        ["JOSIE: Hold still.", "Grass in your ear!"],
+        ["LENA: Hold still.", "Grass in your ear!"],
         ["There. I sent the", "photo to VAREL."],
         ["That's your field", "test. You passed!"],
         ["Make sure IVY has", "the envelope. Then"],
@@ -24568,7 +24568,7 @@
     },
     "MnR01Farmhouse": {
       "MnJosieNelsonVisitText": [
-        ["JOSIE: Look at the", "shells!"],
+        ["LENA: Look at the", "shells!"],
         ["We swam there!"],
         ["Beat two trainers", "on ROUTE 1."],
         ["Old wins count!"],
@@ -24581,11 +24581,11 @@
     },
     "MnR02C00R00": {
       "MnJosiePrairieWaitText": [
-        ["JOSIE: Get your", "CARE BADGE first."],
+        ["LENA: Get your", "CARE BADGE first."],
         ["I'm waiting for", "the light anyway."]
       ],
       "MnJosiePrairieSeenText": [
-        ["JOSIE: I promised", "the kids next door"],
+        ["LENA: I promised", "the kids next door"],
         ["a picture of their", "bridge."],
         ["Look. BURROWBILL", "dug up the tripod."],
         ["All I got was the", "underside of the"],
@@ -24595,22 +24595,22 @@
         ["I think I'll keep", "this one too."]
       ],
       "MnJosiePrairieOfferText": [
-        ["JOSIE: Want to see", "who I caught here?"]
+        ["LENA: Want to see", "who I caught here?"]
       ],
       "MnJosiePrairieDeclineText": [
-        ["JOSIE: Fine. Hold", "the tripod?"],
+        ["LENA: Fine. Hold", "the tripod?"],
         ["Oh. You've got", "your hands full."]
       ],
       "MnJosiePrairieWonText": [
-        ["JOSIE: Did I do", "that thing again?"],
+        ["LENA: Did I do", "that thing again?"],
         ["I look at a BALL", "before I switch."]
       ],
       "MnJosiePrairieLostText": [
-        ["JOSIE: I kept my", "eyes on you!"],
+        ["LENA: I kept my", "eyes on you!"],
         ["Meet me here for", "another try."]
       ],
       "MnJosiePrairieAfterText": [
-        ["JOSIE: You always", "gave me a hint!"],
+        ["LENA: You always", "gave me a hint!"],
         ["All healed up!"],
         ["One print for you,", "one for the kids."],
         ["Beat the ST PAUL", "GYM and meet me"],
@@ -24619,11 +24619,11 @@
     },
     "MnBrainerd": {
       "MnJosieLakeWaitText": [
-        ["JOSIE: I promised", "you a match after"],
+        ["LENA: I promised", "you a match after"],
         ["ST. PAUL GYM.", "I'll wait here."]
       ],
       "MnJosieLakeSeenText": [
-        ["JOSIE: I had the", "perfect shot."],
+        ["LENA: I had the", "perfect shot."],
         ["A nest hanging off", "the end of a post."],
         ["Then the wind got", "under it."],
         ["I put the camera", "down. We caught it"],
@@ -24632,21 +24632,21 @@
         ["we know by heart?"]
       ],
       "MnJosieLakeOfferText": [
-        ["JOSIE: Same rules", "as the bluff?"]
+        ["LENA: Same rules", "as the bluff?"]
       ],
       "MnJosieLakeDeclineText": [
-        ["JOSIE: Let's just", "sit a minute."],
+        ["LENA: Let's just", "sit a minute."],
         ["I saved you the", "dry end."]
       ],
       "MnJosieLakeWonText": [
-        ["JOSIE: That's it.", "Hands steady now."]
+        ["LENA: That's it.", "Hands steady now."]
       ],
       "MnJosieLakeLostText": [
-        ["JOSIE: I needed", "that. Come back."],
+        ["LENA: I needed", "that. Come back."],
         ["We'll go again."]
       ],
       "MnJosieLakeAfterText": [
-        ["JOSIE: I thought", "I'd missed it."],
+        ["LENA: I thought", "I'd missed it."],
         ["See that smudge?", "It's us, running."],
         ["TAPDUCK used to", "peck the button."],
         ["Still does. Just", "a bigger bill now."],
@@ -24656,11 +24656,11 @@
     },
     "MnDuluth": {
       "MnJosieHarborWaitText": [
-        ["JOSIE: I'm saving", "a match for after"],
+        ["LENA: I'm saving", "a match for after"],
         ["your PINE BADGE", "in BEMIDJI."]
       ],
       "MnJosieHarborSeenText": [
-        ["JOSIE: REED saw", "the nest picture."],
+        ["LENA: REED saw", "the nest picture."],
         ["He asked how much", "I got for it."],
         ["I said, a jacket", "full of straw."],
         ["The dock crew put", "it by the clock."],
@@ -24669,22 +24669,22 @@
         ["Guess who got the", "first one?"]
       ],
       "MnJosieHarborOfferText": [
-        ["JOSIE: GREYTAG's", "ready. Are you?"]
+        ["LENA: GREYTAG's", "ready. Are you?"]
       ],
       "MnJosieHarborDeclineText": [
-        ["JOSIE: I'll be by", "the baskets."],
+        ["LENA: I'll be by", "the baskets."],
         ["GREYTAG's claimed", "the big one."]
       ],
       "MnJosieHarborWonText": [
-        ["JOSIE: My whole", "team leaned left."],
+        ["LENA: My whole", "team leaned left."],
         ["You knew we'd go", "that way!"]
       ],
       "MnJosieHarborLostText": [
-        ["JOSIE: Watch which", "way we lean."],
+        ["LENA: Watch which", "way we lean."],
         ["Try me again here", "on the pier."]
       ],
       "MnJosieHarborAfterText": [
-        ["JOSIE: Click!"],
+        ["LENA: Click!"],
         ["A wall of baskets.", "One GREYTAG"],
         ["big enough to fill", "three of them."],
         ["You know what I", "miss? Taking the"],
@@ -24695,11 +24695,11 @@
     },
     "MnEly": {
       "MnJosieLeagueWaitText": [
-        ["JOSIE: 8 badges", "for this one."],
+        ["LENA: 8 badges", "for this one."],
         ["I want your best", "team out here."]
       ],
       "MnJosieLeagueSeenText": [
-        ["JOSIE: One photo", "left!"],
+        ["LENA: One photo", "left!"],
         ["I got a shell, a", "GREYTAG and a"],
         ["crooked bridge."],
         ["I'm just a blur in", "a jacket!"],
@@ -24707,23 +24707,23 @@
         ["in the picture!"]
       ],
       "MnJosieLeagueOfferText": [
-        ["JOSIE: Six each if", "you've got them."],
+        ["LENA: Six each if", "you've got them."],
         ["Give it a shot?"]
       ],
       "MnJosieLeagueDeclineText": [
-        ["JOSIE: I'll get", "the timer working."],
+        ["LENA: I'll get", "the timer working."],
         ["Take your time."]
       ],
       "MnJosieLeagueWonText": [
-        ["JOSIE: Every time", "I got better,"],
+        ["LENA: Every time", "I got better,"],
         ["you went and got", "better too!"]
       ],
       "MnJosieLeagueLostText": [
-        ["JOSIE: I'm keeping", "that frame open."],
+        ["LENA: I'm keeping", "that frame open."],
         ["Come back for me."]
       ],
       "MnJosieLeagueAfterText": [
-        ["JOSIE: 10 seconds!", "Get in close!"],
+        ["LENA: 10 seconds!", "Get in close!"],
         ["Click!"],
         ["Oh no. The strap."],
         ["It's right across", "both our faces."],
@@ -24735,11 +24735,11 @@
     },
     "MnWinona": {
       "MnJosieHomeWaitText": [
-        ["JOSIE: Still got a", "print to finish."],
+        ["LENA: Still got a", "print to finish."],
         ["Come back when", "you're CHAMP."]
       ],
       "MnJosieHomeSeenText": [
-        ["JOSIE: I put the", "prints in our tin."],
+        ["LENA: I put the", "prints in our tin."],
         ["That last one's", "on top. Lift it."],
         ["There's a photo of", "two little kids"],
         ["in a fort with an", "old camera."],
@@ -24750,29 +24750,29 @@
         ["shot this time."]
       ],
       "MnJosieHomeOfferText": [
-        ["JOSIE: One more", "for old times?"]
+        ["LENA: One more", "for old times?"]
       ],
       "MnJosieHomeDeclineText": [
-        ["JOSIE: That's OK.", "We have all day."]
+        ["LENA: That's OK.", "We have all day."]
       ],
       "MnJosieHomeWonText": [
-        ["JOSIE: That's my", "best friend!"]
+        ["LENA: That's my", "best friend!"]
       ],
       "MnJosieHomeLostText": [
-        ["JOSIE: Ha! I'm", "telling your mom."],
+        ["LENA: Ha! I'm", "telling your mom."],
         ["Same spot for a", "rematch?"]
       ],
       "MnJosieHomeAfterText": [
-        ["JOSIE: Look at us.", "We both fit."],
+        ["LENA: Look at us.", "We both fit."],
         ["You keep the tin.", "I kept copies."],
         ["I'll be here when", "you want a match."],
         ["Next time you pick", "the long way home."]
       ],
       "MnJosieHomeAgainText": [
-        ["JOSIE: Six on my", "side. You in?"]
+        ["LENA: Six on my", "side. You in?"]
       ],
       "MnJosieHomeRematchText": [
-        ["JOSIE: All healed!"],
+        ["LENA: All healed!"],
         ["Got another shot."],
         ["We both blinked!"],
         ["I'll be here when", "you want to"],
@@ -24782,11 +24782,11 @@
     "MnRochesterGym": {
       "MnJosieGymTrailText": [
         ["GUIDE: CARE BADGE", "field test first!"],
-        ["Find JOSIE on", "ROUTE 1, just west"],
+        ["Find LENA on", "ROUTE 1, just west"],
         ["of WINONA. She has", "a camera."]
       ],
       "MnJosieGymNelsonText": [
-        ["GUIDE: See JOSIE", "inside NELSON FARM"],
+        ["GUIDE: See LENA", "inside NELSON FARM"],
         ["on ROUTE 1 east.", "She runs the CARE"],
         ["BADGE field test."]
       ],
@@ -24810,7 +24810,7 @@
         ["ROCHESTER GYM", "VAREL "],
         [" NORMAL"],
         ["CARE BADGE", "Ace Lv. 12"],
-        ["Field test first.", "Ask JOSIE on"],
+        ["Field test first.", "Ask LENA on"],
         ["ROUTE 1 east,", "near NELSON FARM."]
       ]
     }
@@ -25799,7 +25799,7 @@
         "EVENT_MN_STARTER_RECEIVED"
       ],
       "steps": [
-        "On Route 1, Josie takes the first picture. Meet her inside Nelson Farm. Win two road battles and the bluff match for a paw stamp on photo 02.",
+        "On Route 1, Lena takes the first picture. Meet her inside Nelson Farm. Win two road battles and the bluff match for a paw stamp on photo 02.",
         "At the Rochester clinic, give Ivy the chart. Both rivers fell at dawn. The Loobit in her care tried to dive into a pool that had vanished.",
         "Carry Ivy's report east to Tamarack on Route 1. The aide has a fresh reading. A dry spell cannot tell time.",
         "Bring the report back to Rochester. The Gym guide checks the voucher on the photo. Earn Varel's Care Badge and follow the failing farm pumps west."
@@ -25887,7 +25887,7 @@
         "BADGE_5"
       ],
       "steps": [
-        "The ranger can walk under a boat that floated here last night. Josie sees movement in the last shallow rut. The ranger dates the drop for Mina.",
+        "The ranger can walk under a boat that floated here last night. Lena sees movement in the last shallow rut. The ranger dates the drop for Mina.",
         "Win Sivren's Lake Badge. The ranger has HM Surf at the east pier. The land route remains open.",
         "Take Route 7 to Leech Lake. Elle tends a Loobit and remembers when the pump started. Carry her time north on Route 8 to Mina in Bemidji."
       ],
@@ -26023,7 +26023,7 @@
         "Reach Ely with all eight badges and the rescue complete. Register for the League.",
         "Face four League trainers and Casey. Casey wants to see the small signal a partner reads before a move.",
         "Record the winning party in the Hall of Fame. A saved rescue note can name the partner who actually helped.",
-        "Go home to Winona. The professor needed her canoe again. Josie can point to the shell in photo 01 but the river covers it now. Rematches, the station and Devil's Kettle remain optional."
+        "Go home to Winona. The professor needed her canoe again. Lena can point to the shell in photo 01 but the river covers it now. Rematches, the station and Devil's Kettle remain optional."
       ],
       "sets": [
         "EVENT_MN_LEAGUE_CHAMPION"
@@ -27667,7 +27667,7 @@
   "narrative": {
     "tone": "A kid carrying a folded chart can notice what a director thought nobody would compare. Keep the scale close enough to feel in wet socks, a LOOBIT's muddy bill or a hand waiting for another hand. Give people jobs, bad jokes and plans for tomorrow. Let the people who made the decisions speak plainly about them.",
     "logline": "Yesterday the professor paddled out to a nest. Today she walks. A trainer and an old friend follow the missing water from Winona to the Boundary Waters, where a captive Pokemon is pulling an entire lake through a cage.",
-    "player_stake": "Josie photographs a shell the two friends once swam over. In Rochester a Loobit keeps trying to dive into a pool that has dried up. By the time the player knows whose pumps did it, two workers share a number on a rescue list. How do you count everybody when the first answer can hide the second?",
+    "player_stake": "Lena photographs a shell the two friends once swam over. In Rochester a Loobit keeps trying to dive into a pool that has dried up. By the time the player knows whose pumps did it, two workers share a number on a rescue list. How do you count everybody when the first answer can hide the second?",
     "public_cover": "A crew arrives to repair farm pumps. A worker helps load the first one. The trucks leave with the entire lot. A copied signature puts a different destination on the same rail car. Hale offers steady work on a copper and nickel seam and a promotion to anyone who keeps the drill turning.",
     "true_plan": "Director Hale runs DEEP BORE for Team Lode. He relabels a survey, pays Team ICE to empty the shore and keeps a drill running over a stranded crew. Copper and nickel lie under the lakebeds. The pulse pumps draw on Kettlurk's returning current. Its cage forces the water into the pipes whenever it tries to bring the current home. Voss wants the families gone and the shore under ICE control. His counterfeit officers seize valid papers, abduct people and cut an evacuation drill into a false alarm. Hale knows what the red marks on his map stand for. He authorizes every stage.",
     "legendary": {
@@ -27707,7 +27707,7 @@
         "role": "Voss commands Team ICE. He pockets a valid permit and hands Reed a counterfeit badge. His officers target residents by accent, conduct sham immigration raids and split up families. He uses the forged manifest and the evacuation order to get the shore emptied. Give him short orders that leave somebody else to live with the consequences."
       }
     ],
-    "ending": "The radio brings the shore crews back. The player beats Hale and reaches Ivy on the shelter receiver, then frees the sluice, raises the pontoon and returns both creeks to the lake. Reed loses his grip on the switch. The player still has to stop the drive, close the dirty outlet and open the clean bypass. Kettlurk swims free. Iver asks Ivy to count again. A hull knocks against the Duluth pier for the first time in days. After the League, Josie looks for the shell in photo 01. There is too much water to see it.",
+    "ending": "The radio brings the shore crews back. The player beats Hale and reaches Ivy on the shelter receiver, then frees the sluice, raises the pontoon and returns both creeks to the lake. Reed loses his grip on the switch. The player still has to stop the drive, close the dirty outlet and open the clean bypass. Kettlurk swims free. Iver asks Ivy to count again. A hull knocks against the Duluth pier for the first time in days. After the League, Lena looks for the shell in photo 01. There is too much water to see it.",
     "geography_rule": "Itasca supplies a separately dated observation. The common ink blot exposes a reused instrument log. The clocks agree in Winona and Rochester even though the rivers run through different watersheds. The returning current and pulse machinery are fiction.",
     "sources": [
       {
@@ -48271,7 +48271,7 @@
           ]
         ],
         "MN_R01_T02Seen": [
-          ["Name's LENA. My", "kite took a dive"],
+          ["Name's JOSIE. My", "kite took a dive"],
           ["in the creek."],
           ["One match while it", "dries?"]
         ],
@@ -82896,10 +82896,10 @@
         ["VAREL / NORMAL", "CARE BADGE"],
         ["Ace Lv. 12"],
         ["Field test first!", "ROUTE 1, east."],
-        ["Check the JOURNAL", "for JOSIE's stop."]
+        ["Check the JOURNAL", "for LENA's stop."]
       ],
       "MnWayCareCourtText": [
-        ["Passed JOSIE's", "ROUTE 1 test?"],
+        ["Passed LENA's", "ROUTE 1 test?"],
         ["Beat TAVEL at the", "GYM. Take the"],
         ["right stairs and", "beat ELVIK too."],
         ["Then you're up", "against VAREL!"]
@@ -82984,7 +82984,7 @@
       ],
       "MnRochesterGymLeaderAfterText": [
         ["VAREL: Go west on", "PRAIRIE FARM ROAD"],
-        ["to MANKATO.", "JOSIE went ahead."],
+        ["to MANKATO.", "LENA went ahead."],
         ["If she gets a shot", "of you running,"],
         ["ask for a print.", "I keep mine here."]
       ],
@@ -97227,48 +97227,48 @@
   "current_travel": {
     "MnR01C00R00": {
       "MnJosieNextTrailText": [
-        ["JOSIE: I'll print", "that shell photo"],
+        ["LENA: I'll print", "that shell photo"],
         ["at NELSON FARM."],
         ["Come see it! Go", "west through the"],
         ["grass, then north", "to the farmhouse."]
       ],
       "MnJosieNextBluffText": [
-        ["JOSIE: Take the", "envelope to IVY at"],
+        ["LENA: Take the", "envelope to IVY at"],
         ["the clinic. Then", "try VAREL's GYM."],
         ["I'll be at the", "ROUTE 2 bridge."]
       ]
     },
     "MnR01Farmhouse": {
       "MnJosieNextNelsonText": [
-        ["JOSIE: I'll climb", "the steps west of"],
+        ["LENA: I'll climb", "the steps west of"],
         ["here. Beat two", "trainers on ROUTE"],
         ["1, then meet me up", "on the bluff!"]
       ]
     },
     "MnR02C00R00": {
       "MnJosieNextPrairieText": [
-        ["JOSIE: I'm taking", "the bus north."],
+        ["LENA: I'm taking", "the bus north."],
         ["After the ST PAUL", "GYM, find me by"],
         ["the fishing pier", "in BRAINERD."]
       ]
     },
     "MnBrainerd": {
       "MnJosieNextLakeText": [
-        ["JOSIE: Off to the", "coast after this!"],
+        ["LENA: Off to the", "coast after this!"],
         ["Get the PINE BADGE", "and meet me on the"],
         ["pier in DULUTH."]
       ]
     },
     "MnDuluth": {
       "MnJosieNextHarborText": [
-        ["JOSIE: I'm riding", "up to ELY next."],
+        ["LENA: I'm riding", "up to ELY next."],
         ["Eight BADGES, OK?", "Meet me left of"],
         ["the LEAGUE doors."]
       ]
     },
     "MnEly": {
       "MnJosieNextLeagueText": [
-        ["JOSIE: Win the", "title, then meet"],
+        ["LENA: Win the", "title, then meet"],
         ["me in WINONA."],
         ["I'll be by the", "river, east of"],
         ["the FIELD STATION."],
@@ -100012,20 +100012,20 @@
         ["Heal up before you", "take on VAREL."]
       ],
       "MnJosieGymTrailText": [
-        ["GUIDE: JOSIE", "runs VAREL's"],
+        ["GUIDE: LENA", "runs VAREL's"],
         ["field test."],
         ["Go east on ROUTE 1", "all the way"],
         ["toward WINONA."],
-        ["Look for JOSIE", "near the WINONA"],
+        ["Look for LENA", "near the WINONA"],
         ["end of the trail."],
         ["Talk to her to", "start the test."]
       ],
       "MnJosieGymNelsonText": [
-        ["GUIDE: JOSIE's", "at NELSON FARM."],
+        ["GUIDE: LENA's", "at NELSON FARM."],
         ["Take ROUTE 1 east", "toward WINONA."],
         ["Go past the bluff", "to the farmhouse"],
         ["north of the road."],
-        ["Talk to JOSIE", "inside to continue"],
+        ["Talk to LENA", "inside to continue"],
         ["your test."]
       ],
       "MnJosieGymBluffText": [
@@ -100762,7 +100762,7 @@
         ["STATION first."]
       ],
       "MnJosieHomeAfterText": [
-        ["JOSIE: Mom got", "both of us"],
+        ["LENA: Mom got", "both of us"],
         ["in the photo.", "Mud and all."],
         ["Keep the tin.", "I made copies."],
         ["Want a rematch?", "Talk to me here"],
@@ -100776,7 +100776,7 @@
         ["while I open it?"]
       ],
       "MnJosieHomeRematchText": [
-        ["JOSIE: All healed!"],
+        ["LENA: All healed!"],
         ["Got another shot."],
         ["We both blinked!"],
         ["I'll be here when", "you want to"],
@@ -101939,20 +101939,20 @@
     },
     "MnR01C00R00": {
       "MnJosieFarmAfterText": [
-        ["JOSIE: All healed!", "Grass in your ear."],
+        ["LENA: All healed!", "Grass in your ear."],
         ["There. I sent the", "photo to VAREL!"],
         ["Still got the", "chart? IVY's at"],
         ["the clinic. After", "the GYM, meet me"],
         ["at ROUTE 2 bridge!"]
       ],
       "MnJosieTrailPlanText": [
-        ["JOSIE: VAREL put", "me in charge of"],
+        ["LENA: VAREL put", "me in charge of"],
         ["the CARE BADGE", "field test!"],
         ["Meet me inside", "NELSON FARM. West"],
         ["through the grass,", "then north."]
       ],
       "MnJosieTrailHelloText": [
-        ["JOSIE: Hold it!", "Click!"],
+        ["LENA: Hold it!", "Click!"],
         ["Got a shell."],
         ["You moved!"],
         ["Found our old film", "in the fort."],
@@ -101960,7 +101960,7 @@
         ["How far can we get", "on one roll?"]
       ],
       "MN_R01_T02Seen": [
-        ["Name's LENA. My", "kite took a dive"],
+        ["Name's JOSIE. My", "kite took a dive"],
         ["in the creek."],
         ["One match while it", "dries?"]
       ],
@@ -101991,7 +101991,7 @@
         ["Take the SPIRE", "FOSSIL?"]
       ],
       "MnJosieFarmSeenText": [
-        ["JOSIE: We used to", "swim to our fort."],
+        ["LENA: We used to", "swim to our fort."],
         ["Now I can walk", "there. All sand!"],
         ["TAPDUCK! Out of", "the picture!"],
         ["He always goes", "first!"]
@@ -102001,16 +102001,16 @@
         ["One win today."]
       ],
       "MnJosieNextTrailText": [
-        ["JOSIE: I'll print", "that shell photo"],
+        ["LENA: I'll print", "that shell photo"],
         ["at NELSON FARM."],
         ["Come see it! Go", "west through the"],
         ["grass, then north", "to the farmhouse."]
       ],
       "MnJosieFarmPracticeText": [
-        ["JOSIE: Beat any", "two trainers"],
+        ["LENA: Beat any", "two trainers"],
         ["on ROUTE 1 first."],
         ["BROOK's south", "of NELSON FARM."],
-        ["LENA's", "by the creek"],
+        ["JOSIE's", "by the creek"],
         ["south of here."],
         ["PAT's on this", "bluff, just"],
         ["east of me."],
@@ -102018,7 +102018,7 @@
         ["you beat them", "before we met."]
       ],
       "MnJosieNextBluffText": [
-        ["JOSIE: You passed!", "I sent VAREL"],
+        ["LENA: You passed!", "I sent VAREL"],
         ["the picture. Head", "west to ROCHESTER."],
         ["Still got the", "chart? Find IVY at"],
         ["the clinic. Try", "VAREL's GYM, too!"],
@@ -102048,7 +102048,7 @@
         ["Just for that."]
       ],
       "MnJosiePrairieSeenText": [
-        ["JOSIE: I promised", "the kids next door"],
+        ["LENA: I promised", "the kids next door"],
         ["a picture of their", "bridge. BURROWBILL"],
         ["dug up the tripod.", "I got a great shot"],
         ["of the underside!", "Pale bands on the"],
@@ -102062,14 +102062,14 @@
         ["Those carts take", "the bend wide."]
       ],
       "MnJosiePrairieWaitText": [
-        ["JOSIE: Got your", "CARE BADGE yet?"],
+        ["LENA: Got your", "CARE BADGE yet?"],
         ["Beat VAREL", "at the ROCHESTER"],
         ["GYM east of here."],
         ["I'll be on this", "bridge when"],
         ["you get back."]
       ],
       "MnJosieNextPrairieText": [
-        ["JOSIE: The", "bridge kids each"],
+        ["LENA: The", "bridge kids each"],
         ["want a print."],
         ["I was afraid", "they'd ask"],
         ["for a new bridge!"],
@@ -103457,7 +103457,7 @@
         ["Every single time."]
       ],
       "MnJosieLakeWonText": [
-        ["JOSIE: You win!"],
+        ["LENA: You win!"],
         ["My hands stopped", "shaking halfway"],
         ["through that", "match."]
       ]
@@ -104593,7 +104593,7 @@
         ["Rest your team?"]
       ],
       "MnJosieNelsonVisitText": [
-        ["JOSIE: Look at the", "shells!"],
+        ["LENA: Look at the", "shells!"],
         ["We swam there!"],
         ["Beat two trainers", "on ROUTE 1."],
         ["Old wins count!"],
@@ -104604,7 +104604,7 @@
         ["NELSON heals your", "team for free!"]
       ],
       "MnJosieNextNelsonText": [
-        ["JOSIE: Win two", "battles against"],
+        ["LENA: Win two", "battles against"],
         ["the trainers", "on ROUTE 1."],
         ["Try BROOK south of", "the farm and PAT"],
         ["up on the bluff."],
@@ -104863,7 +104863,7 @@
     },
     "MnEly": {
       "MnJosieNextLeagueText": [
-        ["JOSIE: Win the", "title, then meet"],
+        ["LENA: Win the", "title, then meet"],
         ["me in WINONA."],
         ["I'll be by the", "river, east of"],
         ["the FIELD STATION."],
@@ -105382,7 +105382,7 @@
   "voucher_dialogue": {
     "MnR01C00R00": {
       "MnJosieTrailPlanText": [
-        ["JOSIE: Look what", "VAREL lent me!"],
+        ["LENA: Look what", "VAREL lent me!"],
         ["A little paw stamp", "for the GYM."],
         ["I'm running the", "ROUTE 1 test!"],
         ["Want a shot at the", "CARE BADGE?"],
@@ -105390,7 +105390,7 @@
         ["West through the", "grass, then north."]
       ],
       "MnJosieNextTrailText": [
-        ["JOSIE: I'll print", "that shell photo"],
+        ["LENA: I'll print", "that shell photo"],
         ["at NELSON FARM."],
         ["Come see it! Go", "west through the"],
         ["grass, then north", "to the farmhouse."]
@@ -105401,19 +105401,19 @@
         ["Quick, give us a", "match!"]
       ],
       "MnJosieFarmPracticeText": [
-        ["JOSIE: Two wins on", "ROUTE 1 first."],
+        ["LENA: Two wins on", "ROUTE 1 first."],
         ["They go in your", "JOURNAL."],
         ["BROOK takes lunch", "south of the farm."],
-        ["LENA's down by the", "creek. PAT's just"],
+        ["JOSIE's by the", "creek. PAT's just"],
         ["east of us on this", "bluff."],
         ["Earlier wins count", "too!"]
       ],
       "MnJosieFarmOfferText": [
-        ["JOSIE: Let me see.", "Two wins!"],
+        ["LENA: Let me see.", "Two wins!"],
         ["Ready to battle", "for that stamp?"]
       ],
       "MnJosieFarmAfterText": [
-        ["JOSIE: All healed!", "Here's print two."],
+        ["LENA: All healed!", "Here's print two."],
         ["TAPDUCK got the", "whole front!"],
         ["I'll stamp the", "back. Thump!"],
         ["That's your GYM", "VOUCHER. Keep it"],
@@ -105422,7 +105422,7 @@
         ["meet me by the", "ROUTE 2 bridge!"]
       ],
       "MnJosieNextBluffText": [
-        ["JOSIE: Turn the", "second print over."],
+        ["LENA: Turn the", "second print over."],
         ["See the paw?", "That's your pass"],
         ["to the GYM in", "ROCHESTER."],
         ["See you by the", "ROUTE 2 bridge"],
@@ -105431,7 +105431,7 @@
     },
     "MnR01Farmhouse": {
       "MnJosieNelsonVisitText": [
-        ["JOSIE: Look at the", "shells!"],
+        ["LENA: Look at the", "shells!"],
         ["We swam there!"],
         ["Beat two trainers", "on ROUTE 1."],
         ["Old wins count!"],
@@ -105442,7 +105442,7 @@
         ["NELSON heals your", "team for free!"]
       ],
       "MnJosieNextNelsonText": [
-        ["JOSIE: Beat any", "two on ROUTE 1."],
+        ["LENA: Beat any", "two on ROUTE 1."],
         ["Check the wins in", "your JOURNAL."],
         ["Then climb the", "bluff to the west."],
         ["Take the steps by", "the cave."],

@@ -24,10 +24,10 @@
 ### 03. Route 1 • a friendly face
 - **Map:** route-1
 - **Status:** Existing core, proposed staging
-- **Trigger:** FIRST ROUTE ENTRY; encounter Josie on ordinary path, no detour needed.
-- **Scene:** Josie runs toward a stranded nest, camera out. She sees the player, waves and walks toward Nelson Farm, where a farmer helps move the nest. Nelson welcomes the trainer. Josie offers practice and explains Varel's test aloud.
-- **Player and next step:** Rest at farm; complete current two-trainer and bluff challenge to get the voucher. On success Josie accompanies you to the road and says where Ivy is. No searching for a note or guessing a precise tile.
-- **Proposed line:** JOSIE: “Ivy's at the Rochester Center. Let's practice before you go.”
+- **Trigger:** FIRST ROUTE ENTRY; encounter Lena on ordinary path, no detour needed.
+- **Scene:** Lena runs toward a stranded nest, camera out. She sees the player, waves and walks toward Nelson Farm, where a farmer helps move the nest. Nelson welcomes the trainer. Lena offers practice and explains Varel's test aloud.
+- **Player and next step:** Rest at farm; complete current two-trainer and bluff challenge to get the voucher. On success Lena accompanies you to the road and says where Ivy is. No searching for a note or guessing a precise tile.
+- **Proposed line:** LENA: “Ivy's at the Rochester Center. Let's practice before you go.”
 - **State and gate:** JOSIE_MET → FARM_VISIT → BLUFF_WON; existing first gym voucher.
 
 ### 04. Rochester • Ivy's alarm
@@ -61,7 +61,7 @@
 - **Map:** route-2
 - **Status:** New or expanded cue
 - **Trigger:** ENTER ROUTE 2 after Care Badge (if visited early, play on first eligible crossing).
-- **Scene:** Two field workers pass with empty water pails; a truck-like cargo crate sits by the channel, stamped with an unfamiliar split ring. Josie waves the player over, says she saw uniformed people moving equipment. They head toward Mankato. Optional battle with Josie remains offered.
+- **Scene:** Two field workers pass with empty water pails; a truck-like cargo crate sits by the channel, stamped with an unfamiliar split ring. Lena waves the player over, says she saw uniformed people moving equipment. They head toward Mankato. Optional battle with Lena remains offered.
 - **Player and next step:** Follow the main route to Mankato. The workers leave after one brief scene; no hidden document, no detour and no new required battle.
 - **Proposed line:** WORKER: “Those crews took our pumps. Torven told us to get everyone back to town.”
 - **State and gate:** NEW N2_ROUTE2_WITNESS seen only; player has visible cause to visit Mankato.
@@ -173,7 +173,7 @@
 - **Map:** brainerd
 - **Status:** New or expanded cue
 - **Trigger:** FIRST BRAINERD ARRIVAL after Wind (old visits replay only when eligible).
-- **Scene:** A ranger blows a whistle by the pier. The camera briefly follows a boat stranded on mud. Children and an angler shift away. Josie runs in and holds up the Winona photo; the ranger says the lake also dropped suddenly. Sivren arrives and offers help, but needs the player to be ready for the north trail.
+- **Scene:** A ranger blows a whistle by the pier. The camera briefly follows a boat stranded on mud. Children and an angler shift away. Lena runs in and holds up the Winona photo; the ranger says the lake also dropped suddenly. Sivren arrives and offers help, but needs the player to be ready for the north trail.
 - **Player and next step:** Sivren tells you to challenge the lake gym and then meet the ranger at departure. No optional notebook or hidden gauge as mandatory path. Healing and boating remain accessible.
 - **Proposed line:** RANGER: “It fell in minutes. First Winona, then this lake. The old gauge at Itasca can tell us when.”
 - **State and gate:** NEW N2_BRAINERD_CRISIS; Lake gym unchanged; Brainerd date automatically granted in visible encounter for new journey.
@@ -191,7 +191,7 @@
 - **Map:** leech-lake
 - **Status:** New or expanded cue
 - **Trigger:** FIRST ELIGIBLE LANDING after Lake badge; Elle at normal shore path, approach from any entry.
-- **Scene:** Elle kneels by an injured water Pokémon; its partner cries from the inlet and another reflection shows low water. Josie arrives a few steps behind, helps Elle, then points north. Elle saw trucks headed through Bemidji, and introduces the field officer by name. This is a brief witnessed scene, not a required fishing puzzle.
+- **Scene:** Elle kneels by an injured water Pokémon; its partner cries from the inlet and another reflection shows low water. Lena arrives a few steps behind, helps Elle, then points north. Elle saw trucks headed through Bemidji, and introduces the field officer by name. This is a brief witnessed scene, not a required fishing puzzle.
 - **Player and next step:** Follow Route 8 to Bemidji. Elle keeps optional canoe/echo challenge for later. A first-time player literally hears where to go without finding a sign.
 - **Proposed line:** ELLE: “They took the old road north. Orlis can get you to the survey crew in Bemidji.”
 - **State and gate:** NEW N2_LEECH_HANDOFF. Existing Elle side rewards remain optional.
@@ -283,8 +283,8 @@
 - **Map:** grand-marais
 - **Status:** Existing core, proposed staging
 - **Trigger:** FIRST ELIGIBLE ARRIVAL with Pine + LIGHTHOUSE_SIGNAL; queue from any entrance including Fly, clinic, walk.
-- **Scene:** An ordinary harbor scene is interrupted by radio static and a siren. Several townspeople run for the clinic. The lighthouse keeper runs toward Gale saying the dam is holding but warning says evacuate. Josie recognizes the depot frequency. A pan follows villagers toward shelter. Gale directs you to help stop the broadcast, not hunt for a radio.
-- **Player and next step:** Josie offers direct flight to St. Paul; no menu-based clue or optional lighthouse repair requirement. Cedar Tackle is temporarily closed for hazardous operations, not public road. Repeat lead from Gale or pilot if you decline flight.
+- **Scene:** An ordinary harbor scene is interrupted by radio static and a siren. Several townspeople run for the clinic. The lighthouse keeper runs toward Gale saying the dam is holding but warning says evacuate. Lena recognizes the depot frequency. A pan follows villagers toward shelter. Gale directs you to help stop the broadcast, not hunt for a radio.
+- **Player and next step:** Lena offers direct flight to St. Paul; no menu-based clue or optional lighthouse repair requirement. Cedar Tackle is temporarily closed for hazardous operations, not public road. Repeat lead from Gale or pilot if you decline flight.
 - **Proposed line:** GALE: “The dam is holding! That's a false evacuation warning. The signal is coming from Union Depot!”
 - **State and gate:** RADIO_ICE_ALERT with Pine + signal. Late Depot stairs open, Cedar operation blocked until all-clear.
 
@@ -328,7 +328,7 @@
 - **Map:** room-mnicetransmitter
 - **Status:** Existing core, proposed staging
 - **Trigger:** ENTER TRANSMITTER after feed and train; Bell scene auto starts on approach; loss permits retry.
-- **Scene:** Bell orders another false alert. Player confronts him, wins battle, but microphone light still red. The technician walks in behind the player and explicitly tells you to broadcast. After use, cut to Mina hearing the real all-clear; guards withdraw outside. Josie and pilot wait at exit.
+- **Scene:** Bell orders another false alert. Player confronts him, wins battle, but microphone light still red. The technician walks in behind the player and explicitly tells you to broadcast. After use, cut to Mina hearing the real all-clear; guards withdraw outside. Lena and pilot wait at exit.
 - **Player and next step:** Use microphone physically, then return to Grand Marais via direct pilot or normal travel. No broadcast puzzle and no additional key. Cedar staff hear the real warning.
 - **Proposed line:** BELL: “We needed the shore empty! The equipment's already running.” TECH: “Use the microphone. Tell them it's safe!”
 - **State and gate:** RADIO_ICE_BELL → RADIO_ICE_CLEAR. Crew can resume rescue.
@@ -419,8 +419,8 @@
 ### 46. Winona • the river again
 - **Map:** winona-river-mouth
 - **Status:** New or expanded cue
-- **Trigger:** FIRST RETURN WINONA after Hall of Fame; Tamarack/ Josie approach airport landing, road or field station; no auto warp forced.
-- **Scene:** A quiet echo of the opening camera. Tamarack and Josie lead player down to the riverbank. The original nest is back over water; show first and last photo side by side. Mom arrives with lunch. Tamarack says recovery will take time, but the river is flowing. No speech about destiny.
+- **Trigger:** FIRST RETURN WINONA after Hall of Fame; Tamarack/ Lena approach airport landing, road or field station; no auto warp forced.
+- **Scene:** A quiet echo of the opening camera. Tamarack and Lena lead player down to the riverbank. The original nest is back over water; show first and last photo side by side. Mom arrives with lunch. Tamarack says recovery will take time, but the river is flowing. No speech about destiny.
 - **Player and next step:** Talk and enjoy farewell, then explore freely. Other starters become available, Stillroot legendary opens post-League, Reed remains a rival at St. Cloud. No mandatory capture or end-game errand.
 - **Proposed line:** TAMARACK: “Look! The nest is over water again. Come back any time.”
 - **State and gate:** Postgame title gates untouched; NEW N2_HOME_FINALE_SEEN presentation only.

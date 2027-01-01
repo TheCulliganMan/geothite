@@ -170,15 +170,15 @@ and Headwaters `2026122007`, hosted SHA-256
 Recheck the linked IDs when the release changes.
 
 **High priority for a design review — practice choice on Route 1.**
-[Josie on the bluff](https://geothite.ryanculligan.com/#maps?map=route-1&guide=audit&audit=MnR01C00R00%3Ascript%3AMN_FRIEND_BLUFF)
+[Lena on the bluff](https://geothite.ryanculligan.com/#maps?map=route-1&guide=audit&audit=MnR01C00R00%3Ascript%3AMN_FRIEND_BLUFF)
 checks wins at steps 3, 5 and 7. With the bluff victory unset, four of eight
-combinations reach `MnJosieFarmReady`. Any two of Brook, Lena and Pat work.
+combinations reach `MnJosieFarmReady`. Any two of Brook, Josie and Pat work.
 `MnRochesterGymLeader` checks `EVENT_MN_JOSIE_BLUFF_WON` at step 5.
 The 67-step Winona–Rochester walk meets the photo trigger at step 3, Brook
-at 25 and Lena at 38. Neither individual bypass was found in this snapshot.
+at 25 and Josie at 38. Neither individual bypass was found in this snapshot.
 A player following the road may miss the choice the dialogue promises.
 Inspect the bluff approaches before changing requirements. Point out Pat
-before the first sightline. At 100% [Lena's red kite](https://geothite.ryanculligan.com/#maps?map=route-1&guide=audit&audit=MnR01C00R00%3Atext%3AMN_R01_T02AfterVisit0Text)
+before the first sightline. At 100% [Josie's red kite](https://geothite.ryanculligan.com/#maps?map=route-1&guide=audit&audit=MnR01C00R00%3Atext%3AMN_R01_T02AfterVisit0Text)
 is difficult to identify around (27,25). Place a visible kite by the fork
 or name the landmark the player can already see.
 

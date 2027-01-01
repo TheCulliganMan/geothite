@@ -1,13 +1,17 @@
 //! Main-journey cinematics. These flags record heard dialogue separately
 //! from existing battle, item and quest outcomes.
 use crate::minnesota_talk::street_homes::resident;
+use crate::npc_walks::steps;
 use crate::runtime_script_authoring::{command as c, scene_text};
 use crate::{GameDataSet, MapModule};
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::{CoordEvent, MapEventSectionCommand, MapScene, MapScriptSectionCommand};
+use crystal_core::world::map::Direction::{Down, Left, Right, Up};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
+const AT_STAIRS: &str = "EVENT_MN_LENA_AT_STAIRS";
+const CLIMBED: &str = "EVENT_MN_LENA_CLIMBED_BLUFF";
 const IVY: &str = "EVENT_MN_N2_IVY_REPORT_SENT";
 const DEBRIEF: &str = "EVENT_MN_N2_TAMARACK_DEBRIEF";
 const B1: &str = "EVENT_MN_N2_B1_HANDOFF";
@@ -377,7 +381,6 @@ impl GameDataSet {
             ),
             ("MnWinonaFieldStation", station),
             ("MnWinona", town_winona),
-            ("MnR01C00R00", route_one),
             ("MnRochesterPokecenter1F", clinic),
             ("MnRochesterGym", gym),
             ("MnR02C00R00", witness),
@@ -2040,30 +2043,133 @@ fn town_winona(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     open_scene(data, room, "MnN2SouthWinonaEntry");
     Ok(())
 }
+impl GameDataSet {
+    /// Install Lena's introduction and one-time climb after the other scenes
+    /// have allocated their event IDs, keeping existing save addresses stable.
+    ///
+    /// # Errors
+    /// Returns an error if the route, event slot or scene data is unavailable.
+    pub fn materialize_trail_meeting(&mut self) -> Result<()> {
+        let constants = &mut self.story_event_script_constants;
+        if constants.global.contains_key(CLIMBED) {
+            return Ok(());
+        }
+        let last = constants.global.iter()
+            .chain(constants.maps.values().flatten())
+            .filter(|(name, _)| name.starts_with("EVENT_"))
+            .map(|(_, id)| *id)
+            .max()
+            .context("missing story events")?;
+        let next = u16::try_from(last)?.checked_add(1).context("event capacity")?;
+        let climbed = next.checked_add(1).context("event capacity")?;
+        constants.global.insert(AT_STAIRS.into(), i64::from(next));
+        constants.global.insert(CLIMBED.into(), i64::from(climbed));
+
+        let original = self.maps.get("MnR01C00R00").context("Route 1")?.clone();
+        let mut room = original.clone();
+        conclude(&mut room);
+        route_one(self, &mut room)?;
+        sync(self, original, room)
+    }
+}
+
 fn route_one(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     scene_text(room, "MnJosieTrailHelloText")?;
     scene_text(room, "MnJosieTrailPlanText")?;
     scene_text(room, "MnJosieFarmAfterText")?;
-    put(
-        room,
-        "MnN2SouthJosieEntry",
-        vec![
-            c("checkevent", &["EVENT_MN_JOSIE_MET"]),
-            c("iftrue", &[DONE]),
-            c("checkevent", &["EVENT_MN_STARTER_RECEIVED"]),
-            c("iffalse", &[DONE]),
-            c("turnobject", &["MN_FRIEND_TRAIL", "RIGHT"]),
+    let [trail, farm, bluff, ..] = &crate::northstar_friend::STOPS;
+    let actor = trail.actor;
+    // Both Winona lanes meet Lena one tile west of the player. Leave the
+    // photo triggers intact for saves already inside the route.
+    put(room, "MnN2SouthJosieEntry", vec![
+        c("checkevent", &[trail.done]),
+        c("iftrue", &["MnN2SouthFarmExit"]),
+        c("checkevent", &["EVENT_MN_STARTER_RECEIVED"]),
+        c("iffalse", &[DONE]),
+        c("readvar", &["VAR_XCOORD"]),
+        c("ifnotequal", &["63", DONE]),
+        c("readvar", &["VAR_YCOORD"]),
+        c("ifequal", &["24", "MnN2SouthPhoto24"]),
+        c("ifequal", &["25", "MnN2SouthPhoto25"]),
+        end(),
+    ]);
+    for (lane, distance) in [(24, 1), (25, 2)] {
+        let scene = format!("MnN2SouthPhoto{lane}");
+        let approach = format!("{scene}Approach");
+        let leave = format!("{scene}Leave");
+        room.scripts.insert(approach.clone(), steps(&[(Right, 1), (Down, distance), (Right, 1)]));
+        // Join the farm lane at (52,24), clear of the tree at (53,25).
+        room.scripts.insert(leave.clone(), steps(&[
+            (Up, distance - 1), (Left, 10), (Up, 1), (Left, 2),
+            (Up, 4), (Left, 1), (Up, 4),
+        ]));
+        put(room, &scene, vec![
+            c("applymovement", &[actor, &approach]),
+            c("faceobject", &["PLAYER", actor]),
             c("opentext", &[]),
             c("writetext", &["MnJosieTrailHelloText"]),
             c("promptbutton", &[]),
             c("writetext", &["MnJosieTrailPlanText"]),
             c("waitbutton", &[]),
             c("closetext", &[]),
-            c("setevent", &["EVENT_MN_JOSIE_MET"]),
+            c("setevent", &[trail.done]),
+            c("applymovement", &[actor, &leave]),
+            c("disappear", &[actor]),
             end(),
-        ],
-    );
-    speaker(room, "MnN2SouthJosieEntry", "MN_FRIEND_TRAIL")?;
+        ]);
+        speaker(room, &scene, actor)?;
+    }
+
+    // Wait beside the stairway so the climb is visible when the player
+    // catches up. Keep (39,18) free for walkers and route planning.
+    put(room, "MnN2SouthFarmExit", vec![
+        c("checkevent", &[farm.done]),
+        c("iffalse", &[DONE]),
+        c("checkevent", &[bluff.done]),
+        c("iftrue", &[DONE]),
+        c("checkevent", &[CLIMBED]),
+        c("iftrue", &[DONE]),
+        c("checkevent", &[AT_STAIRS]),
+        c("iftrue", &["MnN2SouthWaitAtStairs"]),
+        c("readvar", &["VAR_XCOORD"]),
+        c("ifnotequal", &["49", DONE]),
+        c("readvar", &["VAR_YCOORD"]),
+        c("ifequal", &["15", "MnN2SouthLeaveFarm"]),
+        c("ifnotequal", &["16", DONE]),
+        c("sjump", &["MnN2SouthLeaveFarm"]),
+    ]);
+    put(room, "MnN2SouthLeaveFarm", vec![
+        c("moveobject", &[bluff.actor, "50", "17"]),
+        c("applymovement", &[bluff.actor, "MnN2SouthToStairs"]),
+        c("writeobjectxy", &[bluff.actor]),
+        c("turnobject", &[bluff.actor, "DOWN"]),
+        c("setevent", &[AT_STAIRS]),
+        end(),
+    ]);
+    room.scripts.insert("MnN2SouthToStairs".into(), steps(&[
+        (Down, 5), (Left, 11), (Up, 4), (Right, 1),
+    ]));
+    put(room, "MnN2SouthWaitAtStairs", vec![
+        c("moveobject", &[bluff.actor, "40", "18"]),
+        c("turnobject", &[bluff.actor, "DOWN"]),
+        end(),
+    ]);
+
+    // Cross below Pat and take the last two steps north to the battle tile.
+    coordinate(room, 39, 19, "MnN2SouthClimb");
+    room.scripts.insert("MnN2SouthBluffSteps".into(), steps(&[
+        (Left, 1), (Up, 3), (Left, 10), (Up, 2),
+    ]));
+    put(room, "MnN2SouthClimb", vec![
+        c("checkevent", &[AT_STAIRS]),
+        c("iffalse", &[DONE]),
+        c("applymovement", &[bluff.actor, "MnN2SouthBluffSteps"]),
+        c("writeobjectxy", &[bluff.actor]),
+        c("turnobject", &[bluff.actor, "DOWN"]),
+        c("clearevent", &[AT_STAIRS]),
+        c("setevent", &[CLIMBED]),
+        end(),
+    ]);
     open_scene(data, room, "MnN2SouthJosieEntry");
     Ok(())
 }

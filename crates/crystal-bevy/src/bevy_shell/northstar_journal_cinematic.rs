@@ -524,7 +524,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             ));
         }
         // A previously delivered legacy parcel cannot retrigger Ivy's report.
-        // The existing Josie/Varel objectives and gate accept that old receipt.
+        // The existing Lena/Varel objectives and gate accept that old receipt.
         return None;
     }
     if delivered && badges[0] && !badges[1] && !rescued && !joined {

@@ -70,7 +70,7 @@ Coordinates below use 16px gameplay tiles. Authoring dimensions and terrain stro
 | Creek dock | Entry core x=20–21, y=34–35 through the bank rail. Native deck, north/south rails and closed west end prevent walking into water. Poké Ball `(13,35)` rewards the short spur. Water remains below the south rail. |
 | Rochester arrival | West gate `(2,24)`, landing `(6,24)`. No Cut, Surf or badge is needed on this starter route. |
 
-There are three optional trainers (Brook: Sentret 2; Lena: Caterpie 3/Pidgey 3; Pat: Rattata 4), two outdoor residents, five signs, two outdoor rewards and two interior rewards. Reserved trainer flags 04–06 remain unused. The route condition remains `EVENT_MN_STARTER_RECEIVED`; Nelson does not grant Q01's parcel or advance the first gym. Actual Winona/Rochester ports and the earned Q01 journey remain integration work.
+There are three optional trainers (Brook: Sentret 2; Josie: Caterpie 3/Pidgey 3; Pat: Rattata 4), two outdoor residents, five signs, two outdoor rewards and two interior rewards. Reserved trainer flags 04–06 remain unused. The route condition remains `EVENT_MN_STARTER_RECEIVED`; Nelson does not grant Q01's parcel or advance the first gym. Actual Winona/Rochester ports and the earned Q01 journey remain integration work.
 
 Forty-four unchanged Johto metatile varieties supply the terrain. Source `57` provides actual directional collision, `74` the actual ramp, `43` open water under rails, `41`/`49` north/south rails and `44` the dock end/bank fence. Actors and sign anchors use their real passable approach quadrants. Source artifacts and generated packs remain ignored.
 

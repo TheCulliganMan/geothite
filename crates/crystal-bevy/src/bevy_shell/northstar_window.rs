@@ -137,7 +137,7 @@ impl Windows {
         let width = (text_width + 12).max(62);
         let handle = self.speakers.entry(name.to_owned()).or_insert_with(|| {
             let (trim, face) = match name {
-                "MOM" | "JOSIE" | "NURSE" => ([255, 164, 137], [81, 42, 63]),
+                "MOM" | "LENA" | "NURSE" => ([255, 164, 137], [81, 42, 63]),
                 "REED" | "CASEY" | "WARDEN" => (GOLD, [70, 47, 55]),
                 "FERN" | "FLINT" | "VEIL" | "HALDEN" => ([204, 183, 255], [53, 43, 85]),
                 "TAMARACK" | "AIDE" | "GUIDE" => (MINT, [17, 65, 67]),

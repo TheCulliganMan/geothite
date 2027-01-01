@@ -23,7 +23,7 @@ Read the Sun, Moon and Star on each gym wall. The first two light up for the two
 
 ## Rochester
 
-Varel wants teams to learn to pace themselves before the two heats and the final. Meet Josie at Nelson Farm on Route 1. Beat any two of Brook, Lena and Pat, then beat Josie on the bluff west of the farm. She stamps the back of photo 02 in **Journal → Josie**. Bring Ivy’s report back to Tamarack in Winona before the Gym battle. Varel recognizes the stamp automatically. The guide can explain the stamp. Your Journal keeps track of where you agreed to meet.
+Varel wants teams to learn to pace themselves before the two heats and the final. Meet Lena at Nelson Farm on Route 1. Beat any two of Brook, Josie and Pat, then beat Lena on the bluff west of the farm. She stamps the back of photo 02 in **Journal → Lena**. Bring Ivy’s report back to Tamarack in Winona before the Gym battle. Varel recognizes the stamp automatically. The guide can explain the stamp. Your Journal keeps track of where you agreed to meet.
 
 Cross the red lane in front of Tavel. Beat him to open the gate. Follow the heartbeat stripe to the east stairs for Elvik. Varel waits on the raised green track. After the badge, walk down the middle where Varel lowers the rail.
 

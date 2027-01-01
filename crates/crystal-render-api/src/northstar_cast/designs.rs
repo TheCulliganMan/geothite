@@ -892,7 +892,7 @@ pub const CAST: &[Design] = &[
         ],
         (Hair::Pony, Hat::Knit, Cut::Track, Mark::Pack),
     ),
-    // Josie carries the same camera on the trail and in her challenge pose.
+    // Lena carries the same camera on the trail and in her challenge pose.
     look(
         "mn_trail_photographer",
         true,

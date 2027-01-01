@@ -1,4 +1,4 @@
-//! A farm photobomb caught in Josie's viewfinder and stamped on the print.
+//! A farm photobomb caught in Lena's viewfinder and stamped on the print.
 use super::super::landscape;
 use super::{Canvas, Portrait, portrait};
 

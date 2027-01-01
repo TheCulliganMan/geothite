@@ -34,7 +34,7 @@ return to Ely, see [Battles and fishing](revisions/polish-v01/battles.md).
 ## Beacon field choices
 
 In **Start → Journal**, Left and Right change sections. The counter beside
-the arrows includes local pages, such as the Fair Passport. On Josie's
+the arrows includes local pages, such as the Fair Passport. On Lena's
 assignment, READY counts developed prints. Use Up and Down to browse them.
 
 At Team ICE headquarters, face a lettered pad and press A to check its
@@ -201,7 +201,7 @@ the two sheets Hale submitted.
 | Stop | Main actions | Progression contract |
 | --- | --- | --- |
 | Winona | Visit Mom, choose Pouchid, Kindlit or Birchit at level 5, and take Ivy's envelope and five Poké Balls from Tamarack before Reed's challenge. | The starter opens Route 1. The aide still holds the Poké Balls if your Pack was full. The Loobit egg is optional. |
-| Driftless Trail | Meet Josie on Route 1 and inside Nelson Farm. Beat any two of Brook, Lena and Pat, then challenge Josie on the bluff. | Old wins count. Josie stamps the back of photo 02 in the Journal. The voucher and Ivy's delivery can be handled on the same journey. |
+| Driftless Trail | Meet Lena on Route 1 and inside Nelson Farm. Beat any two of Brook, Josie and Pat, then challenge Lena on the bluff. | Old wins count. Lena stamps the back of photo 02 in the Journal. The voucher and Ivy's delivery can be handled on the same journey. |
 | Rochester | Meet Ivy and Loobit in the Center. Take Ivy's report east to Tamarack in Winona. Bring the reply west to Varel. | Return to the Gym with the stamped photo. Beat Tavel and Elvik before Varel. Route 2 leads west to Mankato. |
 | Mankato | Defeat Torven and check the optional notebook | Visit the Prairie Lab garden and help Casey time Greytag on the hill before the fourth badge. |
 | Minneapolis | Ask Jo about Ellis, witness Reed's recruitment and free Ellis. Beat Avrin for the Current Badge. | Defeat Voss, switch off the holding relay and open the cell. Inspect Ellis's desk just left of the Rail Dispatch entrance aisle to sketch the broken pump ring. Show the courier at Union Depot. |

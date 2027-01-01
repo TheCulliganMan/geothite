@@ -31,7 +31,7 @@ const fn approach(from: (i16, i16), step: GameButton, flags: &'static [&'static 
 
 const SOUTH_HEDGE: &str = "EVENT_MN_GYM_7_CUT_SOUTH_HEDGE_PRUNED";
 const LIVRA: &str = "EVENT_MN_GYM_8_TRAINER_1_DEFEATED";
-const JOSIE: &str = "EVENT_MN_JOSIE_BLUFF_WON";
+const LENA: &str = "EVENT_MN_JOSIE_BLUFF_WON";
 
 // In badge order, then native trainer number. Each approach crosses the
 // outermost square in the lane. The first two Duluth approaches start on
@@ -40,8 +40,8 @@ const GYMS: [(&str, &[Approach]); 8] = [
     (
         "MnRochesterGym",
         &[
-            approach((14, 15), Up, &[JOSIE]),
-            approach((14, 8), Up, &[JOSIE, "EVENT_MN_GYM_1_TRAINER_1_DEFEATED"]),
+            approach((14, 15), Up, &[LENA]),
+            approach((14, 8), Up, &[LENA, "EVENT_MN_GYM_1_TRAINER_1_DEFEATED"]),
         ],
     ),
     (
@@ -143,7 +143,7 @@ fn every_leader_rechecks_each_trainer_before_the_first_challenge() {
             }
             let flags = &mut c.shell.shell.session_mut().state_mut().flags;
             let prerequisites: &[&str] = match slot {
-                1 => &[JOSIE, "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"],
+                1 => &[LENA, "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"],
                 3 => &[
                     "EVENT_MN_GYM_3_V2_WEST_FEED_ON",
                     "EVENT_MN_GYM_3_V2_EAST_FEED_ON",
@@ -218,7 +218,7 @@ fn guides_distinguish_the_last_match_from_an_open_court() {
             let mut c = fixture(&root, &runtime, map, (position.0 - 1, position.1));
             let (state, world) = c.shell.shell.session_mut().state_and_overworld_mut();
             if slot == 1 {
-                state.flags.set_event_flag(JOSIE, true).expect("field test");
+                state.flags.set_event_flag(LENA, true).expect("field test");
             }
             for student in 1..=count {
                 let won = format!("EVENT_MN_GYM_{slot}_TRAINER_{student}_DEFEATED");
@@ -260,7 +260,7 @@ fn gym_trainer_alert_follows_the_visible_object_only_during_shock() {
         .shell
         .session_mut()
         .state_and_overworld_mut();
-    state.flags.set_event_flag(JOSIE, true).expect("field test");
+    state.flags.set_event_flag(LENA, true).expect("field test");
     assert!(state.storage.party.add_pokemon(partner));
     state.sync_party_from_storage();
     world.set_player_facing(Direction::Up);

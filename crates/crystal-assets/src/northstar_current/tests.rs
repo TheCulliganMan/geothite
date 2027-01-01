@@ -185,7 +185,7 @@ fn josie_stays_for_repeat_dialogue_until_the_next_arrival() -> Result<()> {
         let (mut state, mut session) = enter(data, map, entry, &before)?;
         assert!(visible(&session, &actor)?, "{stop} on arrival");
         let room = &data.maps[map];
-        let script = room.scripts[scene].as_array().context("Josie's scene")?;
+        let script = room.scripts[scene].as_array().context("Lena's scene")?;
         let index = script
             .iter()
             .position(|op| op == &c("setevent", &[&flag]))
@@ -195,7 +195,7 @@ fn josie_stays_for_repeat_dialogue_until_the_next_arrival() -> Result<()> {
         assert!(state.flags.is_event_flag_set(&flag)?);
         let greeting = room.scripts[&actor]
             .as_array()
-            .context("Josie's greeting")?;
+            .context("Lena's greeting")?;
         assert!(greeting.starts_with(&[c("checkevent", &[&flag]), c("iftrue", &[&next])]));
         let label = format!("{next}Text");
         assert_eq!(room.scripts[&next][0], c("jumptextfaceplayer", &[&label]));

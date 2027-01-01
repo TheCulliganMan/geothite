@@ -184,7 +184,7 @@ export function trainerGuide(index, element) {
     choice.setAttribute('aria-label', 'Battle or starter variant');
     const party = element('div', 'party');
     const labels = { first: 'First battle', workshop: 'First battle · Workshop', rematch: 'Leader rematch' };
-    p.teams.forEach((t, i) => choice.add(new Option(labels[t.kind] || 'Josie’s starter · ' + title(t.kind), i)));
+    p.teams.forEach((t, i) => choice.add(new Option(labels[t.kind] || 'Lena’s starter · ' + title(t.kind), i)));
     function fill() {
       const team = p.teams[choice.selectedIndex];
       summarize(team);
@@ -208,7 +208,7 @@ export function trainerGuide(index, element) {
         party.append(element('p', '', 'Levels scale with your strongest party member within the range shown.'));
       }
       if (p.role === 'friend') {
-        party.append(element('p', '', 'Example lineup. Josie keeps her starter and can adapt to your party.'));
+        party.append(element('p', '', 'Example lineup. Lena keeps her starter and can adapt to your party.'));
       }
     }
     choice.onchange = fill;

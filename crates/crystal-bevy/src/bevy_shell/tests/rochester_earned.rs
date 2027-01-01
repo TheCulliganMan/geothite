@@ -1506,7 +1506,7 @@ fn train_for_care(
     );
 }
 
-/// The existing registration clerk will refuse the first gym until Josie's
+/// The existing registration clerk will refuse the first gym until Lena's
 /// actual Nelson Farm visit and bluff battle are finished. Following her
 /// visible directions is part of the earned journey, not a gym fixture flag.
 pub(super) fn visit_nelson(c: &mut VisibleShellController, r: &CrystalRuntime) {
@@ -1541,7 +1541,7 @@ pub(super) fn visit_nelson(c: &mut VisibleShellController, r: &CrystalRuntime) {
         let world = c.shell.shell.session().overworld();
         world
             .object_runtime_tile_by_id("MN_FRIEND_NELSON")
-            .expect("loaded Josie at Nelson Farm")
+            .expect("loaded Lena at Nelson Farm")
     };
     super::minnesota_gyms::interact(c, r, (actor.x as u16, actor.y as u16));
     super::northstar_ice_lair::page(c, "MnJosieNelsonVisitText");
@@ -1589,13 +1589,18 @@ fn earn_josie_bluff(
             indoor_walk(c, r, (38, 18));
             travel(c, GameButton::Right, "MnR01C00R00", (0, 24));
         }
+        if event(c, "EVENT_MN_LENA_AT_STAIRS") {
+            trail(c, r, (39, 19));
+            finish(c);
+            assert!(event(c, "EVENT_MN_LENA_CLIMBED_BLUFF"));
+        }
         let actor = c
             .shell
             .shell
             .session()
             .overworld()
             .object_runtime_tile_by_id("MN_FRIEND_BLUFF")
-            .expect("native Josie bluff actor");
+            .expect("native Lena bluff actor");
         trail(c, r, (actor.x, actor.y + 1));
         super::northstar_ice_lair::talk(c, GameButton::Up);
         super::northstar_ice_lair::page(c, "MnJosieFarmOfferText");
@@ -1605,7 +1610,7 @@ fn earn_josie_bluff(
             .snapshot()
             .expect("accepted real bluff challenge")
             .battle
-            .expect("native Josie battle");
+            .expect("native Lena battle");
         let RuntimeBattleKind::Trainer { trainer_id, .. } = battle.kind else {
             panic!("bluff challenge must be a trainer")
         };
@@ -1621,7 +1626,7 @@ fn earn_josie_bluff(
     }
     assert!(
         event(c, WON),
-        "actual Josie victory is mandatory for Rochester admission"
+        "actual Lena victory is mandatory for Rochester admission"
     );
     assert!(!c.shell.shell.session().state().badges.johto[0]);
 }
@@ -1663,7 +1668,7 @@ pub(super) fn care_badge() -> (
         travel(&mut c, GameButton::Left, "MnR01C00R00", (63, 24));
     }
     // Legacy opening drivers also owe this actual conversation whenever the
-    // installed gym has Josie's voucher registration.
+    // installed gym has Lena's voucher registration.
     visit_nelson(&mut c, &r);
     for (tile, facing, id, win) in [
         (
@@ -1799,7 +1804,7 @@ pub(super) fn care_badge() -> (
             clinic_exit(&mut c, &r);
             indoor_walk(&mut c, &r, gym_front(&r));
             northstar_earned_gyms::enter(&mut c, 1);
-            finish(&mut c); // resolve actual Josie registration before movement.
+            finish(&mut c); // resolve actual Lena registration before movement.
             assert_eq!(
                 c.snapshot()
                     .expect("earned gym admission")

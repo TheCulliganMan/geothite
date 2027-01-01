@@ -9,7 +9,7 @@ use crate::{
     northstar_friend, northstar_journey_revision, northstar_score,
 };
 
-/// Refresh the map and event music and add both of Josie's cues.
+/// Refresh the map and event music and add both of Lena's cues.
 /// The caller supplies the regional album in the same order as the Explorer.
 ///
 /// # Errors

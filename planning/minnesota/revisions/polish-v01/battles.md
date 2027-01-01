@@ -5,7 +5,7 @@
 Brook introduces Nibbin. On the bluff, Pat's level 4 Tesslarv can use String
 Shot to slow your partner. Its Rock type resists Normal attacks. Switching
 clears a Speed drop. Beating any two of the three practice trainers still
-counts toward Josie's assignment.
+counts toward Lena's assignment.
 
 In Rochester, Tavel leads with Curdlet and follows with Bristub. Both can
 raise Defense with Defense Curl. A special attack like Ember gets around

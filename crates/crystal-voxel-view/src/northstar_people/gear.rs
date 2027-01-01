@@ -146,7 +146,7 @@ fn field_net(m: &mut Figure) {
 }
 
 // The clips attach to the daypack straps. Weight the camera to the chest so
-// that the lens stays with the vest when Josie reaches out to give a command.
+// that the lens stays with the vest when Lena reaches out to give a command.
 fn camera(m: &mut Figure) {
     for side in [-1., 1.] {
         m.line(

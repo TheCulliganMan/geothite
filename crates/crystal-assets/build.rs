@@ -324,7 +324,7 @@ fn main() -> Result<()> {
         let hashes = vec![old.fingerprint()?, indexed.fingerprint()?];
         ensure!(portraits.insert(id, hashes).is_none(), "duplicate portrait");
     }
-    // Josie joined after Cast, with only one native bank and a transparent
+    // Lena joined after Cast, with only one native bank and a transparent
     // companion made from the same three visible inks.
     let friend: Portrait =
         cast_sources::read(&npcs.join(

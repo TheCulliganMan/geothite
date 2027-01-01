@@ -1,4 +1,4 @@
-//! Rebuild Josie's challenge from the same party on battle start and save load.
+//! Rebuild Lena's challenge from the same party on battle start and save load.
 
 use std::collections::BTreeSet;
 
@@ -15,7 +15,7 @@ impl GameDataSet {
     /// Returns an error for incomplete trainer, move or type data.
     pub(crate) fn adapt_friend_team(&self, trainer: &mut Trainer, party: &Party) -> Result<()> {
         let team = &mut trainer.party;
-        let (ace, others) = team.split_last_mut().context("missing Josie's starter")?;
+        let (ace, others) = team.split_last_mut().context("missing Lena's starter")?;
         // Adjusted campaign teams have a distinct recorded ace. Keep their
         // travelling partners fixed even if a weak catch adds a weakness.
         // Authored saves, postgame and collection scaling still use counters.
@@ -28,7 +28,7 @@ impl GameDataSet {
             return Ok(());
         }
         ensure_starter_attack(self, ace)?;
-        let (duck, slots) = others.split_first_mut().context("missing Josie's duck")?;
+        let (duck, slots) = others.split_first_mut().context("missing Lena's duck")?;
 
         // Species survive switching, fainting and temporary changes in battle.
         // Do not use current HP, PP, player level or the order of the party.
@@ -103,11 +103,11 @@ fn coverage(
     let species = data
         .pokemon
         .get(&member.species)
-        .context("Josie's partner")?;
+        .context("Lena's partner")?;
     let mut hits = 0;
     let mut stab = 0;
     for learned in &member.moves {
-        let attack = data.moves.get(&learned.name).context("Josie's move")?;
+        let attack = data.moves.get(&learned.name).context("Lena's move")?;
         if attack.power <= 1 {
             continue;
         }

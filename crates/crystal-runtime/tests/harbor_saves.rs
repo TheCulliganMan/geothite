@@ -1065,7 +1065,7 @@ fn friend_preserves_ice_out_starter_choice_and_earned_badges() -> Result<()> {
     assert_eq!(target.load_save(&destination)?, expected);
     assert_eq!(fs::read(&previous)?, before);
 
-    // A player could previously save on Josie's exact Route 1 tile. Continue
+    // A player could previously save on Lena's exact Route 1 tile. Continue
     // must leave the player beside her and keep her later bluff visit hidden.
     let map = "MnR01C00R00";
     let first = northstar_friend::STOPS[0].actor;
@@ -1075,8 +1075,8 @@ fn friend_preserves_ice_out_starter_choice_and_earned_badges() -> Result<()> {
         .objects
         .iter()
         .find(|actor| actor.object_identifier.as_deref() == Some(first))
-        .context("Josie's Route 1 introduction")?;
-    let at = session::object_tile_position_checked(actor).context("Josie's tile")?;
+        .context("Lena's Route 1 introduction")?;
+    let at = session::object_tile_position_checked(actor).context("Lena's tile")?;
     let (mut route, _) = parent.data().start_overworld_session_at_runtime_tile(
         map,
         at,
@@ -1140,7 +1140,7 @@ fn first_light_preserves_friend_and_inherits_josie_reconciliation() -> Result<()
     let destination = slots.0.join("first-light.crystalsave");
 
     // Skipping the Friend release must still move a player standing on
-    // Josie's tile exactly as continuing into Friend would have done.
+    // Lena's tile exactly as continuing into Friend would have done.
     let map = "MnR01C00R00";
     let actor = friend
         .data()
@@ -1148,8 +1148,8 @@ fn first_light_preserves_friend_and_inherits_josie_reconciliation() -> Result<()
         .objects
         .iter()
         .find(|actor| actor.object_identifier.as_deref() == Some(northstar_friend::STOPS[0].actor))
-        .context("Josie's Route 1 introduction")?;
-    let at = session::object_tile_position_checked(actor).context("Josie's tile")?;
+        .context("Lena's Route 1 introduction")?;
+    let at = session::object_tile_position_checked(actor).context("Lena's tile")?;
     let (mut route, _) = ice_out.data().start_overworld_session_at_runtime_tile(
         map,
         at,

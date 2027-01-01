@@ -80,7 +80,7 @@ pub(super) fn install(room: &mut MapModule, slot: usize) -> Result<()> {
 
 // A parent can carry disconnected switch programs, hints and empty gates.
 // Walk the native scene, callback and event references before publishing both
-// the local and global script tables. This includes Josie's entry scene.
+// the local and global script tables. This includes Lena's entry scene.
 fn retain_live_programs(room: &mut MapModule) -> Result<()> {
     crate::grand_marais_modpack::authoring::refresh_event_section(room);
     let mut pending: Vec<_> = room

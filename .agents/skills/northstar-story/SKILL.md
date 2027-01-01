@@ -41,7 +41,7 @@ an already compiled parent. Keep the pages in the story source.
   "records", "copies" and "logs" to Tamarack, Bemidji and the depot evidence.
 - People are not omnipotent trail guides. Nobody blocks a road just to give
   directions; NPCs only know what they could plausibly know.
-- The Rochester guide checks a paw stamp on photo 02. Josie and the player's
+- The Rochester guide checks a paw stamp on photo 02. Lena and the player's
   Journal know the meeting places. Keep names out of the numbers-only roll
   call and keep the private tape off the air. Check phone and radio lines
   when changing who learns something.

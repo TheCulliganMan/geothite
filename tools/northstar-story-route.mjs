@@ -12,7 +12,7 @@ const detours = {
   20: [9, 'rainy-river-icefields', 'boundary-waters', 'optional'],
 };
 const notes = {
-  1: 'Meet Josie, visit the farm and return for the field test.',
+  1: 'Meet Lena, visit the farm and return for the field test.',
   5: 'Return west through the park to Minneapolis, then take the north road. The Fair is a side trip from St. Paul.',
   9: 'Meet the foreman in the Route 9 cave. Bring the meter to the survey depot.',
   10: 'Send the lighthouse signal at the harbor workshop.',
@@ -25,7 +25,7 @@ const notes = {
 };
 
 const cinematicNotes = {
-  1:'Meet Josie and visit Nelson. After Ivy receives the parcel in Rochester, return to Tamarack in Winona before Varel’s challenge.',
+  1:'Meet Lena and visit Nelson. After Ivy receives the parcel in Rochester, return to Tamarack in Winona before Varel’s challenge.',
   2:'A worker warns about stolen pumps. Torven at Mankato Gym explains the convoy blocking the north road.',
   3:'Win the Mankato badge, watch ICE leave, challenge the trailing grunt and meet Jo on arrival in Minneapolis.',
   4:'After rescuing Ellis and reuniting him with Jo, challenge Avrin and follow Mina’s lead to Union Depot.',
@@ -243,11 +243,11 @@ export function storyRoute(world, spatial, practice) {
     'MnWinonaFieldStation', 'MnNSEReedEncounter', 'REED_FIRST_MET', [], {automatic:true});
   stage(1, 'warden', 'Leave Winona for Route 1', 'MnWinona', 'MnWTrailWardenNorth',
     [], ['STARTER_RECEIVED'], {via:['MnWTrailWardenSouth']});
-  stage(1, 'trail', 'Meet Josie on Route 1', 'MnR01C00R00', 'MN_FRIEND_TRAIL', 'JOSIE_MET', [],
+  stage(1, 'trail', 'Meet Lena on Route 1', 'MnR01C00R00', 'MN_FRIEND_TRAIL', 'JOSIE_MET', [],
     {via:['MnJosieTrailPlan']});
   stage(1, 'farm', 'Find Nelson in the farmhouse', 'MnR01Farmhouse', 'MN_FRIEND_NELSON',
     'JOSIE_FARM_VISIT', ['JOSIE_MET'], {via:['MnJosieNelsonActors']});
-  stage(1, 'field-test', 'Win two practice battles and challenge Josie', 'MnR01C00R00', 'MN_FRIEND_BLUFF',
+  stage(1, 'field-test', 'Win two practice battles and challenge Lena', 'MnR01C00R00', 'MN_FRIEND_BLUFF',
     'JOSIE_BLUFF_WON', ['JOSIE_FARM_VISIT'], {via:['MnJosieFarmActors', 'MnJosieFarmVictory'],
       practice:practice && {any:practice.any, of:practice.of}});
   if (cinematic) {
@@ -273,7 +273,7 @@ export function storyRoute(world, spatial, practice) {
     scene(2,'mankato-blockade','Torven warns that Team Ice has blocked the north road','MnMankato','MnN2SouthMankatoEntry',
       'N2_R3_CONVOY_ACTIVE',[badgeFlags[0]],{via:['MnN2SouthMankatoWarning']});
   }
-  stage(2, 'prairie', 'Challenge Josie on Route 2', 'MnR02C00R00', 'MN_FRIEND_PRAIRIE',
+  stage(2, 'prairie', 'Challenge Lena on Route 2', 'MnR02C00R00', 'MN_FRIEND_PRAIRIE',
     'JOSIE_PRAIRIE_WON', ['JOSIE_BLUFF_WON', 'GYM_1_DEFEATED'],
     {category:'optional', via:['MnJosiePrairieActors', 'MnJosiePrairieVictory']});
   stage(2, 'notebook', 'Collect a sample for the ink comparison', 'MnMankato', 'MN_MANKATO_NOTEBOOK',
@@ -479,7 +479,7 @@ export function storyRoute(world, spatial, practice) {
       flight:{from:room.view, to:jump.toView, kind:'flight', actor:actor.id, position:[actor.x, actor.y],
         script:offer, at:jump.at, landing:[jump.x, jump.y]}});
   }
-  flight('south', 'Fly to St. Paul with Josie at the Grand Marais clinic', marais,
+  flight('south', 'Fly to St. Paul with Lena at the Grand Marais clinic', marais,
     'MN_RADIO_JOSIE', 'MnRadioFlightSouth');
   if(cinematic) late(8,'depot-arrival','Mina points out the newly opened west mail stairs',station,'Depot',
     'N2_DEPOT_INTRO_SEEN',['RADIO_ICE_ALERT']);
@@ -730,7 +730,7 @@ export function storyRoute(world, spatial, practice) {
     [10, 'Winona', 'Home', 'LEAGUE', null],
   ]) {
     const name = photo.toUpperCase();
-    stage(chapter, 'josie-' + photo.toLowerCase(), 'Meet Josie in ' + city, 'Mn' + city,
+    stage(chapter, 'josie-' + photo.toLowerCase(), 'Meet Lena in ' + city, 'Mn' + city,
       'MN_FRIEND_' + (badge ? name : 'WINONA'), 'JOSIE_' + name + '_WON',
       ['JOSIE_' + previous + '_WON', badge ? 'GYM_' + badge + '_DEFEATED' : 'LEAGUE_CHAMPION'],
       {category:badge ? 'optional' : 'postgame', via:['MnJosie' + photo + 'Actors', 'MnJosie' + photo + 'Victory']});

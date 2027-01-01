@@ -1,4 +1,4 @@
-//! Josie's trail portraits and six field teams, keyed to the original Winona choice.
+//! Lena's trail portraits and six field teams, keyed to the original Winona choice.
 
 use anyhow::{Context, Result, ensure};
 use crystal_core::models::{Dv, TrainerPartyPokemon};
@@ -20,7 +20,7 @@ pub(super) const CHOICES: [(&str, &str); 3] = [
     ("EVENT_MN_WINONA_TOTODILE", "POUCHID"),
 ];
 
-// Josie keeps every find from the farm through the League.
+// Lena keeps every find from the farm through the League.
 // Resolve the most advanced eligible form from the active roster.
 const FAMILIES: [&str; 5] = ["GREYTAG", "BANKWING", "PADDARRAY", "TRAPNACK", "REVERLOON"];
 const LEVELS: [(u8, &[u8]); 6] = [
@@ -36,18 +36,18 @@ pub(super) fn trainer_id(stage: &str, partner: &str) -> String {
     format!("MN_JOSIE_{}_{partner}", stage.to_ascii_uppercase())
 }
 
-/// Adds Josie's private class, matching artwork and starter-specific teams.
+/// Adds Lena's private class, matching artwork and starter-specific teams.
 /// Rejects occupied identities, missing assets, inactive partners and illegal moves.
 pub(super) fn install(pack: &mut CompiledGamePack) -> Result<()> {
     ensure!(
         !pack.data.trainer_class_names.contains_key(TRAINER_CLASS)
             && !pack.data.sprite_palette_defaults.contains_key(SPRITE),
-        "Josie's trainer class or field sprite is occupied"
+        "Lena's trainer class or field sprite is occupied"
     );
     for (path, bytes) in minnesota_native_npc::compile_with_alpha(ART)? {
         ensure!(
             !pack.runtime_files.contains_key(&path),
-            "occupied Josie art {path}"
+            "occupied Lena art {path}"
         );
         pack.runtime_files.insert(path, bytes);
     }
@@ -63,10 +63,10 @@ pub(super) fn install(pack: &mut CompiledGamePack) -> Result<()> {
         .trainers
         .values()
         .find(|t| t.trainer_class == "COOLTRAINERF")
-        .context("native trainer AI for Josie")?
+        .context("native trainer AI for Lena")?
         .clone();
     let dvs = template.party.first().context("trainer DVs")?.dvs;
-    template.name = "JOSIE".into();
+    template.name = "LENA".into();
     template.trainer_class = TRAINER_CLASS.into();
     template.items.clear();
     template.win_quote.clear();
@@ -215,6 +215,7 @@ mod tests {
     fn installed_friend_teams_preserve_choice_and_grow() -> Result<()> {
         let path = PathBuf::from(std::env::var_os("MN_FRIEND_PACK").context("friend pack")?);
         let mut pack = crate::read_verified_compiled_game_pack(path)?;
+        pack.data.materialize_trail_names();
         pack.data.minnesota_trainer_scaling = true;
         let data = pack.data();
         let roster = RegionalRoster::current()?;
@@ -239,7 +240,7 @@ mod tests {
             for (index, stop) in northstar_friend::STOPS[2..].iter().enumerate() {
                 let id = trainer_id(stop.name, line[0]);
                 let trainer = data.trainers.get(&id).with_context(|| id.clone())?;
-                assert_eq!(trainer.name, "JOSIE");
+                assert_eq!(trainer.name, "LENA");
                 assert_eq!(trainer.trainer_class, TRAINER_CLASS);
                 assert_eq!(trainer.party.len(), (index + 2).min(6));
                 let ace = trainer.party.last().context("counter starter")?;

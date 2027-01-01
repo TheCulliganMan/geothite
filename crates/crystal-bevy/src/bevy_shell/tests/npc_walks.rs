@@ -237,7 +237,7 @@ fn farmhouse_turns_and_steps_reach_both_renderers() {
     runtime
         .data()
         .apply_map_setup_callbacks(state, world, room, "MAPSETUP_WARP")
-        .expect("place Josie");
+        .expect("place Lena");
     mark_runtime_snapshot_dirty(&mut c.shell);
     let mut app = menu_render_test_app(c.shell);
     app.init_resource::<VisualWorldFrame>()

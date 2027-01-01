@@ -16,7 +16,7 @@ pub(crate) struct CampaignBattle {
 /// Highest opponent levels in the current Journal assignments.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct OpeningLevels {
-    /// Josie's test at the bluff.
+    /// Lena's test at the bluff.
     pub josie: u8,
     /// The next unearned badge's leader, if a first challenge is available.
     pub leader: Option<u8>,
@@ -24,7 +24,7 @@ pub struct OpeningLevels {
 
 impl GameDataSet {
     /// Returns the bluff and next leader levels for the current party.
-    /// The three Josie starter variants share a lesson.
+    /// The three Lena starter variants share a lesson.
     pub fn opening_levels(&self, party: &Party, badges: &[bool; 8]) -> Option<OpeningLevels> {
         let level = |id: &str| {
             let trainer = self.trainers.get(id)?;
@@ -50,7 +50,7 @@ impl GameDataSet {
         })
     }
 
-    // Opening lessons, optional Josie matches and the previous fixed aces.
+    // Opening lessons, optional Lena matches and the previous fixed aces.
     // The latter reconstruct in-progress battles saved before journey_teams.
     pub(crate) fn campaign_battle(&self, id: &str) -> Option<CampaignBattle> {
         if !self.competitive_battles || self.minnesota_trainer_scaling || self.trainer_rematches {

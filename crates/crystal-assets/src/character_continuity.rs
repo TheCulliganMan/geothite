@@ -7,6 +7,69 @@ use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
+// Earlier packs use the opposite display names. Keep script labels, trainer
+// IDs and event flags stable for saves and for the original portrait bindings.
+fn update_name(text: &mut String, creek: bool, practice: bool) {
+    if creek {
+        if text.contains("LENA") {
+            *text = text.replace("LENA", "JOSIE");
+        }
+    } else if practice && text.contains("LENA") {
+        *text = text.replace("LENA's down by the", "JOSIE's by the").replace("LENA", "JOSIE");
+    } else if text.contains("JOSIE") || text.contains("Josie") {
+        *text = text.replace("JOSIE", "LENA").replace("Josie", "Lena");
+    }
+}
+
+impl GameDataSet {
+    /// Apply the current Route 1 names to dialogue inherited from existing packs.
+    pub fn materialize_trail_names(&mut self) {
+        if !self.maps.contains_key("MnR01C00R00") {
+            return;
+        }
+        for (id, trainer) in &mut self.trainers.trainers {
+            if id.starts_with("MN_JOSIE_") {
+                trainer.name = "LENA".into();
+            } else if id == "MN_R01_T02" {
+                trainer.name = "JOSIE".into();
+            }
+        }
+        for room in self.maps.values_mut().filter(|room| room.id.starts_with("Mn")) {
+            for (label, body) in &mut room.script_text_bodies {
+                let creek = label == "MN_R01_T02Seen";
+                let practice = label == "MnJosieFarmPracticeText";
+                if practice && body.commands.iter().flat_map(|row| &row.args)
+                    .any(|line| line.contains("LENA:"))
+                {
+                    continue;
+                }
+                for row in &mut body.commands {
+                    for (index, line) in row.args.iter_mut().enumerate() {
+                        if !line.contains("JOSIE") && !line.contains("Josie")
+                            && !((creek || practice) && line.contains("LENA"))
+                        {
+                            continue;
+                        }
+                        update_name(line, creek, practice);
+                        for scripts in [&mut room.scripts, &mut self.map_scripts] {
+                            if let Some(args) = scripts.get_mut(label)
+                                .and_then(|rows| rows.get_mut(row.command_index))
+                                .and_then(|entry| entry.get_mut("args"))
+                            {
+                                if args.is_string() {
+                                    *args = Value::String(line.clone());
+                                } else if let Some(arg) = args.get_mut(index) {
+                                    *arg = Value::String(line.clone());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 type Dialogue = BTreeMap<String, BTreeMap<String, Value>>;
 
 fn character_dialogue() -> Result<Dialogue> {

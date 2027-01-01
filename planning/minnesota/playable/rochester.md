@@ -142,7 +142,7 @@ below. A later run legitimately blacked out at Varel and failed that audit;
 repeatability, retry coverage and early-party balance remain open.
 
 The earned audit starts with the level-5 Cyndaquil from the actual opening,
-delivers the originals, walks to Brook/Lena/Pat, collects the existing bluff
+delivers the originals, walks to Brook/Josie/Pat, collects the existing bluff
 Potion and earns Tavel/Elvik's victories. It buys eight Potions (and conditionally
 two more) at the real mart, with exact money/item assertions. Before Varel it
 searches the existing R01 grass for an ordinary level-8-or-higher Rattata,

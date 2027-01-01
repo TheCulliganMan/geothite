@@ -1,4 +1,4 @@
-//! Live field assignment and the six prints from Josie's roll of film.
+//! Live field assignment and the six prints from Lena's roll of film.
 
 use std::collections::BTreeSet;
 
@@ -36,7 +36,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
             "A FRIEND WITH A CAMERA",
             [
                 "LEAVE WINONA TO THE WEST.",
-                "MEET JOSIE ON ROUTE 1",
+                "MEET LENA ON ROUTE 1",
                 "BY THE FIRST GRASS.",
                 "VAREL'S FIELD TEST.",
             ],
@@ -49,7 +49,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 "VAREL'S FIELD TEST",
                 "GO WEST FROM WINONA.",
                 "HEAD NORTH AT THE GRASS.",
-                "FIND JOSIE IN THE FARM.",
+                "FIND LENA IN THE FARM.",
             ],
         ),
         2 => {
@@ -63,7 +63,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                     [
                         "WEST OF NELSON FARM,",
                         "CLIMB THE BLUFF STEPS.",
-                        "BEAT JOSIE'S TEAM.",
+                        "BEAT LENA'S TEAM.",
                         "REST FREE AT THE FARM.",
                     ],
                 )
@@ -74,9 +74,9 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                     "ROUTE 1 / WIN TWO",
                     [
                         "BROOK SOUTH OF THE FARM",
-                        "LENA BY THE CREEK",
+                        "JOSIE BY THE CREEK",
                         "PAT UP ON THE BLUFF",
-                        "THEN JOSIE ON THE BLUFF.",
+                        "THEN LENA ON THE BLUFF.",
                     ],
                 );
                 for (line, won) in practice.body.iter_mut().zip([brook, lena, pat]) {
@@ -93,7 +93,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
             [
                 "AFTER THE CARE BADGE,",
                 "TAKE ROUTE 2 WEST FROM",
-                "ROCHESTER. FIND JOSIE",
+                "ROCHESTER. FIND LENA",
                 "AT THE BRIDGE.",
             ],
         ),
@@ -103,7 +103,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
             "THE NEST",
             [
                 "AFTER THE ST. PAUL GYM,",
-                "MEET JOSIE WHERE THE",
+                "MEET LENA WHERE THE",
                 "BRAINERD FISHING PIER",
                 "MEETS THE SHORE.",
             ],
@@ -115,7 +115,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
             [
                 "AFTER THE PINE BADGE,",
                 "FIND THE FISHER ON THE",
-                "DULUTH PIER. JOSIE IS",
+                "DULUTH PIER. LENA IS",
                 "JUST NORTH.",
             ],
         ),
@@ -125,7 +125,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
             "ONE FRAME LEFT",
             [
                 "EARN ALL EIGHT BADGES.",
-                "MEET JOSIE AT ELY,",
+                "MEET LENA AT ELY,",
                 "LEFT OF THE LEAGUE",
                 "ENTRANCE.",
             ],
@@ -137,7 +137,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
             [
                 "ALL SIX PRINTS ARE HERE.",
                 "UP OR DOWN TO BROWSE.",
-                "REMATCH JOSIE IN WINONA",
+                "REMATCH LENA IN WINONA",
                 "EAST OF THE LAB. LV 60",
             ],
         ),
@@ -148,7 +148,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
             [
                 "AFTER YOU WIN THE LEAGUE,",
                 "GO HOME TO WINONA.",
-                "JOSIE IS BY THE RIVER",
+                "LENA IS BY THE RIVER",
                 "EAST OF THE LAB. LV 60",
             ],
         ),
@@ -161,7 +161,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
             [
                 "CHOOSE A PARTNER AT",
                 "THE FIELD STATION IN",
-                "WINONA. JOSIE WILL BE",
+                "WINONA. LENA WILL BE",
                 "ON ROUTE 1 TO THE WEST.",
             ],
         );
@@ -205,7 +205,7 @@ pub(super) fn page(flags: &BTreeSet<String>, index: usize, pack: &str) -> Entry 
                 "THE FORT IS A SPECK.",
                 "THE BEAK FILLS HALF",
                 "THE PICTURE.",
-                "- JOSIE",
+                "- LENA",
             ],
         ),
         3 => note(Farm, "03 / UNDER THE BRIDGE", PRINTS[2]),
@@ -274,9 +274,9 @@ mod tests {
             assert!(!field_test_due(&flags, &[true; 8], MANIFEST));
             if stop.actor == "MN_FRIEND_BLUFF" {
                 flags.insert(PRACTICE[1].into());
-                assert!(assignment(&flags).body[1].starts_with("+ LENA"));
+                assert!(assignment(&flags).body[1].starts_with("+ JOSIE"));
                 flags.insert(PRACTICE[2].into());
-                assert_eq!(assignment(&flags).body[2], "BEAT JOSIE'S TEAM.");
+                assert_eq!(assignment(&flags).body[2], "BEAT LENA'S TEAM.");
             }
             flags.insert(stop.done.into());
         }

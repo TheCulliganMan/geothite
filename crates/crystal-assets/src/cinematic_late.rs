@@ -1111,16 +1111,16 @@ impl GameDataSet {
                 .scripts
                 .get_mut("MnN2LateMaraisAlert")
                 .and_then(Value::as_array_mut)
-                .context("alarm Josie handoff")?;
+                .context("alarm Lena handoff")?;
             let at = alert
                 .iter()
                 .position(|row| row == &c("scall", &["MnN2LateAlarmJosieStage"]))
-                .context("alarm Josie staging")?;
+                .context("alarm Lena staging")?;
             alert.insert(at, c("disappear", &["MN_RADIO_JOSIE"]));
             let at = alert
                 .iter()
                 .position(|row| row == &c("disappear", &["MN_N2_LATE_ALARMJOSIE"]))
-                .context("alarm Josie exit")?;
+                .context("alarm Lena exit")?;
             alert.insert(at + 1, c("appear", &["MN_RADIO_JOSIE"]));
             resident_reaction(
                 data,
@@ -1712,16 +1712,16 @@ impl GameDataSet {
                 .scripts
                 .get_mut("MnN2LateHomeScene")
                 .and_then(Value::as_array_mut)
-                .context("home Josie handoff")?;
+                .context("home Lena handoff")?;
             let at = finale
                 .iter()
                 .position(|row| row == &c("scall", &["MnN2LateHomeJosieStage"]))
-                .context("home Josie staging")?;
+                .context("home Lena staging")?;
             finale.insert(at, c("disappear", &["MN_FRIEND_WINONA"]));
             let at = finale
                 .iter()
                 .position(|row| row == &c("disappear", &["MN_N2_LATE_HOMEJOSIE"]))
-                .context("home Josie exit")?;
+                .context("home Lena exit")?;
             finale.insert(at + 1, c("scall", &["MnN2LateHomeJosieRestore"]));
             Ok(())
         })?;

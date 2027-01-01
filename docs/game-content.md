@@ -315,7 +315,7 @@ cargo test --locked -p crystal-assets --lib --features test-fixtures \
 ## Route 1 practice
 
 This revision branches from the Mothlight Wilds web campaign. Brook,
-Lena and Pat keep their original positions and victory flags. Twelve
+Josie and Pat keep their original positions and victory flags. Twelve
 new trainers each have a separate flag. They give 750 XP together.
 Clearing all 15 with one level 5 starter earns 868 XP and reaches level 12.
 Only the tile directly in front of each trainer starts an automatic battle.
@@ -340,10 +340,10 @@ Use the standard output for `core-modular.browser.crystalpack` in the
 [web build](#local-staging). The served `/realtime-clock.browser.crystalpack`
 should match the hosted output byte for byte.
 
-## Josie's field test
+## Lena's field test
 
 Use the standard and hosted [Ice-Out Wilds pair](minnesota-score.md#rebuilding-the-ice-out-editions)
-as the two inputs. The publisher adds the Lakelight lessons, Josie's eight
+as the two inputs. The publisher adds the Lakelight lessons, Lena's eight
 stops and the Rochester field test. It checks the parent identities, rebuilds
 the hosted overlays, and reads back both outputs. Choose fresh, ignored
 output paths. Keep the original packs and saves.
@@ -356,7 +356,7 @@ cargo run --locked --profile test -p crystal-assets --bin pack_northstar_friend 
   content-packs/minnesota-friend-v02.hosted.crystalpack
 ```
 
-For the scored release, use both v02 outputs above. First Light adds Josie's
+For the scored release, use both v02 outputs above. First Light adds Lena's
 conversation and battle themes. Both tracks are available in the linked
 Music and Cry Explorer when exported from this edition.
 
@@ -379,24 +379,26 @@ clock and customization overlays. Compare the resulting
 progress, the current slot takes priority, then the matching Friend checkpoint
 and the previous live Harbor Lakelight release. The original slot stays intact.
 
-| Your first partner | Josie's partner | Advantage |
+| Your first partner | Lena's partner | Advantage |
 | --- | --- | --- |
 | Kindlit | Birchit | Water over Fire |
 | Birchit | Pouchid | Grass over Water |
 | Pouchid | Kindlit | Fire over Grass |
 
-Boxing or evolving your starter keeps that first choice intact. Josie's duck
+Boxing or evolving your starter keeps that first choice intact. Lena's duck
 opens each match. Her other recruits use damaging attacks against the types
 in your current party, taking both types into account. A solo player faces
 Tapduck and her level 8 starter on the bluff. If you bring company she can
 bring a third partner. Reed keeps Crookit.
 
-Meet Josie on Route 1 and inside Nelson Farm. Beat any two of Brook, Lena
-and Pat, then win on the bluff west of the farm. Previous trainer wins
+Lena walks up to you on Route 1 and heads to Nelson Farm after the photo.
+Talk to her inside, then follow her west to the stairs by the cave. She
+waits there until you catch up and climbs to the bluff. Beat any two of
+Brook, Josie and Pat, then win against Lena on the bluff. Previous trainer wins
 count. You still need to deliver Ivy's envelope. Earning the Care Badge
 before upgrading keeps Rochester open. After that first test, the five
 later matches are optional. Each requires the previous win and the story
-milestone shown below. Open Journal → Josie for your next goal.
+milestone shown below. Open Journal → Lena for your next goal.
 Use Up and Down to browse the six photos.
 
 | Match | Available after | Starter level |
@@ -493,7 +495,7 @@ Use the standard output for the [local desktop build](#minnesota-in-3d).
 Continue imports compatible Beacon progress into a separate slot. These
 files stay local until a separate release.
 
-* The Journal shows the levels Josie and Varel will use against your party.
+* The Journal shows the levels Lena and Varel will use against your party.
   At Dispatch, in the mine and at the intake, press Down for a clue and
   again for exact directions. Up hides a hint. ICE Evidence tracks six
   optional discoveries. After the rescue, tell Jo at home what you found.
@@ -878,7 +880,7 @@ cargo run --locked -p crystal-assets --bin pack_northstar_dialogue_revision -- \
 The publisher installs the [revised conversations](../planning/minnesota/STORY.md#who-knows-what)
 and adds both Trails identities to save policy 38. The browser client
 supplies the matching Journal, phone calls and radio bulletins.
-The existing bluff victory unlocks the stamp on **Journal → Josie → 02**
+The existing bluff victory unlocks the stamp on **Journal → Lena → 02**
 and admits the trainer to Rochester Gym. There's no Pack slot to clear or
 item to use. Trainers who already passed keep the stamp, and the Care Badge
 still grants entry independently. Ivy's delivery is checked at Varel's court.

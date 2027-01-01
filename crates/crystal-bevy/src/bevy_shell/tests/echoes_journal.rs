@@ -14,7 +14,7 @@ use super::super::{
 use super::interior_life;
 
 #[test]
-#[ignore = "requires CRYSTAL_KEEPSAKES_PACK with Josie's album and the fair"]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK with Lena's album and the fair"]
 fn journal_navigation_counts_local_pages_and_prints() -> anyhow::Result<()> {
     use crystal_assets::northstar_friend::STOPS;
 
@@ -37,7 +37,7 @@ fn journal_navigation_counts_local_pages_and_prints() -> anyhow::Result<()> {
             .progression
             .active_event_flags
             .insert(stop.done.into());
-        // Meeting Josie starts the assignment. Each subsequent visit adds a print.
+        // Meeting Lena starts the assignment. Each subsequent visit adds a print.
         let status = album.entry(&snapshot).lines().join(" ");
         assert!(status.contains(&format!("{index}/6 READY")), "{status}");
     }
@@ -71,7 +71,7 @@ fn journal_navigation_counts_local_pages_and_prints() -> anyhow::Result<()> {
             "{text}"
         );
         match section {
-            Section::Trail => assert!(text.contains("NEXT JOSIE"), "{text}"),
+            Section::Trail => assert!(text.contains("NEXT LENA"), "{text}"),
             Section::Gyms => assert!(text.contains("NEXT LAST POST"), "{text}"),
             Section::Mail if evidence => assert!(text.contains("NEXT ICE EVIDENCE"), "{text}"),
             Section::Mail => assert!(text.contains("NEXT SIDE TRIPS"), "{text}"),
@@ -80,7 +80,7 @@ fn journal_navigation_counts_local_pages_and_prints() -> anyhow::Result<()> {
             _ => {}
         }
     }
-    // Without Josie's page the longer GYM CIRCUIT hint must leave the
+    // Without Lena's page the longer GYM CIRCUIT hint must leave the
     // whole FIELD NOTES title intact, including the last two columns.
     snapshot.overworld.map_name = "MnWinona".into();
     let with_album = Section::Trail.entry(&snapshot).render();

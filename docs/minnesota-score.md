@@ -30,8 +30,8 @@ they appear and carry it across the lake. Search for **Reed** to hear
 | Character creation and naming | First Page |
 | Professor Tamarack and Jiglet | Then It Winked |
 | Bedroom | Screen Door Morning |
-| Josie’s photo stops | Six Frames Left |
-| Josie’s battles | Hold Still! |
+| Lena’s photo stops | Six Frames Left |
+| Lena’s battles | Hold Still! |
 | Grand Marais and the shore gate | Canvas Sails |
 | Lighthouse and artist’s house | Harbor Lights |
 | Mothlight Lodge dining room | No One at the Piano |
@@ -220,7 +220,7 @@ to check the lodge, the other map cues and an isolated save upgrade.
 Start with the standard and hosted [Friend v02 packs](game-content.md#josies-field-test).
 Choose new ignored filenames for `RAW` and `HOSTED` and an empty directory
 outside the checkout for `LISTEN`. The publisher verifies both parent
-identities. Use the same client revision for Josie's cues and save migration.
+identities. Use the same client revision for Lena's cues and save migration.
 
 ```sh
 cargo build --locked -p crystal-assets --features pack-authoring --bin pack_northstar_harbor --example sound_explorer

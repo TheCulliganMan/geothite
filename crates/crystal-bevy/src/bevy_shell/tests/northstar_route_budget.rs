@@ -24,7 +24,7 @@ use std::{env, fs, path::PathBuf};
 // plus a puzzle. The sun puzzle replaces the third garden student.
 // Relay powers the cell, the depot supplies the manifest, Reed
 // blocks drill shutdown and the intake bypass. Ely checks all eight badges
-// and survey restoration. No guard sightline or optional Josie award assumed.
+// and survey restoration. No guard sightline or optional Lena award assumed.
 const ROUTE: &[&str] = &[
     "REED_WINONA",
     "first",

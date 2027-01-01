@@ -78,7 +78,7 @@ pub(super) fn install(pack: &mut CompiledGamePack, pages: &Value) -> Result<()> 
         ensure!(
             rows.ends_with(&[c("disappear", &[&actor]), c("end", &[])])
                 && rows.contains(&c("setevent", &[&event])),
-            "Josie's departure at {map}"
+            "Lena's departure at {map}"
         );
         rows.remove(rows.len() - 2);
         script(room, &actor)?.splice(0..0, [c("checkevent", &[&event]), c("iftrue", &[&next])]);

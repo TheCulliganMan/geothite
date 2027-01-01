@@ -151,7 +151,7 @@ The exporter compares source IDs, classes and names against the pack after
 applying the runtime map and trainer changes,
 matches every outdoor trainer object to a post and compares ordered party
 slots against both endpoints. Each endpoint calls the game's battle setup
-with one temporary Kindlit. Josie's teams illustrate the three starter
+with one temporary Kindlit. Lena's teams illustrate the three starter
 variants and can adapt to the player's actual party. Field Line tiers show
 the ace range returned by the phone directory. A fixed rematch party
 would be misleading for these contacts.
@@ -159,7 +159,7 @@ would be misleading for these contacts.
 The website defaults to Places. Trainers replaces the landmark pins with
 numbered posts, groups nearby pins and opens a portrait on selection.
 Search covers all maps. The spoiler setting reveals first battles reaching
-level 30 and Josie's later appearances. Teams require a separate action.
+level 30 and Lena's later appearances. Teams require a separate action.
 Neither reveal state travels in a shared link. The badge selector follows
 the Journal and can distinguish the two journeys through Route 4.
 

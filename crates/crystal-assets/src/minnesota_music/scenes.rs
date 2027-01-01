@@ -149,7 +149,7 @@ pub const HEAL: MinnesotaTune = MinnesotaTune {
     wave: 0,
 };
 
-/// Josie's six photographs and her field test.
+/// Lena's six photographs and her field test.
 pub const FRIEND: MinnesotaTune = MinnesotaTune {
     map: "",
     id: "MUSIC_MN_FRIEND",
@@ -160,7 +160,7 @@ pub const FRIEND: MinnesotaTune = MinnesotaTune {
     wave: 0,
 };
 
-/// Josie's optional battles, including all three starter choices.
+/// Lena's optional battles, including all three starter choices.
 pub const FRIEND_BATTLE: MinnesotaTune = MinnesotaTune {
     map: "",
     id: "MUSIC_MN_FRIEND_BATTLE",

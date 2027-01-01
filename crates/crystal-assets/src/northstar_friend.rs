@@ -1,4 +1,4 @@
-//! Josie's itinerary shared by the pack compiler, journal and save migration.
+//! Lena's itinerary shared by the pack compiler, journal and save migration.
 
 /// Campaign marker for editions containing the photography trip.
 pub const MANIFEST: &str = "northstar-friend-v1";

@@ -29,7 +29,7 @@ way to a short pixel-art scene. The scene follows the encounter in this order.
 
 | Encounter | Scene |
 | --- | --- |
-| Josie | Tapduck jumps into a farm photo just before the shutter closes. |
+| Lena | Tapduck jumps into a farm photo just before the shutter closes. |
 | Fern | Hatchrush races through the tape under the stadium lights. |
 | Flint | One raised finger signals a sandstorm at the mine. |
 | Veil | Gloamowl follows a hummed tune over snowy tracks. |
@@ -48,8 +48,8 @@ or meeting over a gold compass and racing stripes. Each group of four uses
 all four scenes, even on the same route. The animation finishes before the
 trainers slide onto the battlefield with their names and party counts.
 
-Gym leaders, Team Ice, Josie and the Elite Four have separate VS cards
-that appear after their signature animations. Josie and the Elite Four
+Gym leaders, Team Ice, Lena and the Elite Four have separate VS cards
+that appear after their signature animations. Lena and the Elite Four
 keep their scenes on rematches. These encounters and wild battles leave
 the four-scene rotation unchanged.
 

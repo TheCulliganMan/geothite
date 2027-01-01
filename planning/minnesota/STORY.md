@@ -5,7 +5,7 @@ ties a double knot in a bootlace and sends a new trainer down to the river.
 Tamarack gives them a chart to carry to Ivy and one question. What time did
 the water fall?
 
-Out on Route 1, Josie uses the first of six photos on a shell beside that
+Out on Route 1, Lena uses the first of six photos on a shell beside that
 boot. The two friends used to swim over it.
 
 In Rochester a Loobit keeps diving off Ivy's wrist. She has to catch it in a
@@ -24,7 +24,7 @@ for the gates and [Gym profiles](GYMS.md) for the courses. Earlier editions
 below describe how the external parents were built. Their publication
 records apply to those releases only.
 
-- Josie shows the player where to meet. The Journal remembers. The Rochester
+- Lena shows the player where to meet. The Journal remembers. The Rochester
   Gym knows the Route 1 field test and the paw on the back of photo 02.
   Varel made that stamp from Crookit's muddy footprint.
 - Voss takes Ellis's valid permit. Reed sees the lock go on and asks what
@@ -51,7 +51,7 @@ existing pack, `regional_talk` checks the original map, label and text
 fingerprint. `inherited_talk` points to existing story pages. The acted
 sequences use `scene_dialogue`, the broadcast uses `ice_broadcast`, and
 `character_dialogue` supplies the other live character revisions. Use
-`field_calls` and `field_radio` for calls and radio. Josie's six prints are
+`field_calls` and `field_radio` for calls and radio. Lena's six prints are
 in `field_album`. The player's album uses `field_memories`, indexed by
 illustration ID, with a title and two lines per photo. At the Ely induction
 Tamarack's three `hall_rating` responses depend on the regional Dex.
@@ -91,7 +91,7 @@ or observing a controller session.
 | MnWinona | Trail guide, object 2 | MN_W_TRAIL_GUIDE 6 | The usual morning paddle is off |
 | MnWinonaHome1F | Mom, object 1 | MnWinonaReturnForSupper 0–3 | Family supper changes with the tape decision |
 | MnWinonaHome2F | Cousin, object 1 | MnWinonaCousinStPaulVisit1 0 | Two pages for two numbers |
-| MnR01C00R00 | Josie, object 9 | MnN2SouthJosieEntry 7, 9 | First print and invitation |
+| MnR01C00R00 | Lena, object 9 | MnN2SouthJosieEntry 7, 9 | First print and invitation |
 | MnMinneapolisDispatchOffice | Reed and Voss, triggers 0 and 1 | MnN2SouthJoinLeft and MnN2SouthJoinRight 10, 18, 22, 26 | Reed's choice |
 | MnMinneapolisDispatchOffice | Desk, trigger 3 | MnMPDispatchCopy 9 | Sketch of the split seal |
 | MnMinneapolisDispatcherHouse | Jo, object 1 | MnSurveyJoSketch 0 | Ellis is home. His stamp is still at work. |
@@ -111,7 +111,7 @@ or observing a controller session.
 | MnBoundaryWatersSurveyShelter | Hale, object 1 | MN_SURVEY_CHIEFOnAir 6, 11 | Cost of the pumps |
 | MnBoundaryIntake | Reed, object 1 | MN_ARC_INTAKE_REED 6 | Guarding the drive |
 | MnBoundaryIntake | Clean bypass, trigger 20 | MnVerdigrimBypass 38, 43, 60, 61, 63, 68, 75 | Gate, escape, rope and crew count |
-| MnEly | Josie, object 6 | MnJosieLeagueReady 3 and MnJosieLeagueVictory 3 | Last frame |
+| MnEly | Lena, object 6 | MnJosieLeagueReady 3 and MnJosieLeagueVictory 3 | Last frame |
 | MnEly | Crew, object 11 | MnElyCrewLapReplay 0 | A cheer everybody can answer on either roll call |
 | MnLeagueRoom2 | Flint, object 1 | MnLeagueRoom2AfterVisit1 0, 3 | Return conversation independent of the broadcast |
 | MnLeagueChampion | Casey, object 1 | MnLeagueChampionChallenge 18 and MnLeagueChampionBattleStart 2 | The partner's cue |
@@ -421,7 +421,7 @@ Mom heard the call from the station. The falling river has left nests on dry
 ground. Tamarack stays to look after the chicks and asks the trainer to take
 her chart west on Route 1. Ivy can compare it with the clinic's readings in
 Rochester. If both rivers fell at dawn, other towns need to check their nests.
-Keep that question in the journal through Reed's interruption. Josie's field
+Keep that question in the journal through Reed's interruption. Lena's field
 test has its own page. It becomes the lead assignment after the delivery if
 the trainer still needs to finish it.
 
@@ -572,7 +572,7 @@ Use the same builder with fresh output paths.
 | Finn | Sera's brother, trapped below the drill with a meter that caught both pump starts | Climbs out at shutdown and gives the player the meter. Back home he rings the mill bell. |
 | Sera | Saw the lift jam | Gets past Reed to warn Nell and teaches the crew the knock Finn uses at home |
 | Iver | Shares a work number with Reed | Asks to be counted again and wants to know whether the player made it out |
-| Josie | Shares a roll of film from the old fort | Connects six photos to the people who can help and saves the last frame for the two friends |
+| Lena | Shares a roll of film from the old fort | Connects six photos to the people who can help and saves the last frame for the two friends |
 | Casey | Trains with Greytag and meets the player away from the League | Notices how the player and their partner talk to each other without words |
 | Reed | Wants a strong team, paid work and authority over other people | Repeatedly chooses ICE and Lode despite seeing whom they harm |
 | Captain Voss | Leads the ICE operation at Rail Dispatch | Takes Ellis's permit and recruits Reed to defend the lock |
@@ -661,7 +661,7 @@ workers who expose the operation are the people it puts in danger.
 
 | Chapter | What changes | What the player does |
 | --- | --- | --- |
-| Winona and Rochester | Ivy's Loobit needs water and two charts show the same drop at dawn | Choose Pouchid, Kindlit or Birchit. Meet Josie, finish the Route 1 test, take Ivy's report home and show Varel the stamped print. |
+| Winona and Rochester | Ivy's Loobit needs water and two charts show the same drop at dawn | Choose Pouchid, Kindlit or Birchit. Meet Lena, finish the Route 1 test, take Ivy's report home and show Varel the stamped print. |
 | Mankato and Minneapolis | Farm pumps disappear. Jo's partner Ellis is in ICE custody. | Reach Rail Dispatch, cut holding power, open the cell and sketch the pump seal at the desk. |
 | St. Paul and St. Cloud | Mina recognizes the replacement pump. Reed threatens Sera with a counterfeit badge. | Stop the shipment, hear Mina out and intervene for Sera. The roll call and interview have separate choices. |
 | Brainerd, Leech Lake, Bemidji and Itasca | A dock hangs over mud. A bird has to drag itself to water. | Bring the river book back from Itasca. Compare the stations and obtain the signature. The Mankato notebook is optional. |
@@ -684,7 +684,7 @@ entry is required. The Devil's Kettle encounter is a separate invitation.
 
 Casey wants to know how a partner knows when to move. One look answers
 the question. The recorder takes every name. Back in Winona, Tamarack
-has wet socks and Josie wants to stand at the bend in the river. The
+has wet socks and Lena wants to stand at the bend in the river. The
 shell in the first print is underwater. For once the camera stays down.
 
 Use persisted `EVENT_MN_*` events and production battle results. Refusal, a

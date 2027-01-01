@@ -229,7 +229,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
         return first_steps(flags, badges);
     }
     if !badges[0] || !badges[1] {
-        // Leave Josie's field test on top of the first badge instructions.
+        // Leave Lena's field test on top of the first badge instructions.
         if !badges[0] && super::friend::field_test_due(flags, badges, pack) {
             return super::friend::assignment(flags);
         }
@@ -457,7 +457,7 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "THE RECORDER",
             [
-                "JOSIE CAN HEAR YOU.",
+                "LENA CAN HEAR YOU.",
                 "NE STUDIO: RED REC TAG.",
                 "FACE RECORDER FROM BELOW.",
                 "PRESS A, YES TO SEND.",
@@ -561,7 +561,7 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "ST. PAUL UNION DEPOT",
             [
-                "JOSIE: MARAIS CENTER RIDE",
+                "LENA: MARAIS CENTER RIDE",
                 "DEPOT WEST STAIRS TO B1.",
                 "NW STAIR, LIFT A THEN B.",
                 "BEAT PAX FOR CREW PASS.",

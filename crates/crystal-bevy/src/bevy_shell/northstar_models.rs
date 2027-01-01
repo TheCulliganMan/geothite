@@ -521,7 +521,7 @@ mod tests {
             })
             .count();
         assert!(matches!(masters, 0 | 8));
-        // Josie has eight placements and three starter-specific teams at
+        // Lena has eight placements and three starter-specific teams at
         // each of her six battle stops in the Friend and later editions.
         let friend = usize::from(humans.contains("mn_trail_photographer"));
         assert_eq!(

@@ -339,7 +339,7 @@ impl Section {
             Self::Trail | Self::Hint(_) => "FIELD NOTES",
             Self::Trails(_) => "TRAILS",
             Self::Evidence(_) => "ICE EVIDENCE",
-            Self::Photos(_) => "JOSIE",
+            Self::Photos(_) => "LENA",
             Self::Gyms => "GYM CIRCUIT",
             Self::Mail => "LAST POST",
             Self::Detours(_) => "SIDE TRIPS",
@@ -429,7 +429,7 @@ impl Section {
                     || (friend::field_test_due(flags, badges, &snapshot.boot.modpack_id)
                         && flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL")))
             {
-                page.body[2] = format!("BEAT JOSIE'S TEAM. LV {}", levels.josie);
+                page.body[2] = format!("BEAT LENA'S TEAM. LV {}", levels.josie);
             }
             if self == Self::Gyms
                 && let Some(leader) = levels.leader
@@ -525,7 +525,7 @@ fn note(view: Landscape, heading: &str, lines: [&str; 4]) -> Entry {
     }
 }
 
-// Josie already has a separate page. Keep the reason for carrying the chart
+// Lena already has a separate page. Keep the reason for carrying the chart
 // on the first page until Ivy actually receives it, even after a field win.
 fn field_notes(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entry {
     if current::enabled(pack) {
@@ -1146,7 +1146,7 @@ fn gym_circuit(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entr
     let mut page = gyms(flags, badges);
     if friend::field_test_due(flags, badges, pack) {
         page.body[2] = "FIELD TEST ON ROUTE 1".into();
-        page.body[3] = "SEE JOSIE'S JOURNAL PAGE.".into();
+        page.body[3] = "SEE LENA'S JOURNAL PAGE.".into();
     }
     if !pack.split('+').any(|part| part == "northstar-halls-v1") {
         return page;

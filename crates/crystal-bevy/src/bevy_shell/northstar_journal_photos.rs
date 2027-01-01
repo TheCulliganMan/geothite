@@ -1,4 +1,4 @@
-//! Josie's close-ups sit over the same landscapes as her trail assignments.
+//! Lena's close-ups sit over the same landscapes as her trail assignments.
 
 use super::{BLUE, CORAL, Canvas, MINT, NAVY, OCHRE, PAPER, RUST};
 

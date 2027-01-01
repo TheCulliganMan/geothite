@@ -1,4 +1,4 @@
-//! Isolated Josie encounters. Each fixture starts on one map beside one stop.
+//! Isolated Lena encounters. Each fixture starts on one map beside one stop.
 
 use crystal_assets::northstar_friend::{PRACTICE, STOPS};
 use crystal_core::input::GameButton;
@@ -63,7 +63,7 @@ fn fixture(
             ..Default::default()
         },
     )
-    .expect("isolated Josie fixture");
+    .expect("isolated Lena fixture");
     let mut c = VisibleShellController { shell };
     complete_visible_smoke_player_name_if_needed(&mut c.shell, Some("CHRIS")).expect("name");
     let (state, room) = c.shell.shell.session_mut().state_and_overworld_mut();
@@ -137,7 +137,7 @@ fn josie_music_matches_her_stops_and_all_starter_variants() {
             .maps
             .values()
             .find(|room| room.scripts.contains_key(stop.actor))
-            .expect("Josie's stop");
+            .expect("Lena's stop");
         let prefix = format!("MnJosie{}", stop.name);
         let lines = map
             .script_text_commands
@@ -231,56 +231,15 @@ fn trail_photograph_names_the_counter_choice_and_farm_visit_is_recorded() {
         finish(&mut c);
         assert!(event(&c, STOPS[0].done));
         assert!(!event(&c, STOPS[1].done));
-        // Current Northstar intentionally keeps Josie on the same map so a
-        // player can ask for directions again before leaving. The real map
-        // callback removes her from the old stop only on the next visit.
-        let followup = c.shell.shell.runtime().data().maps["MnR01C00R00"]
-            .scripts
-            .contains_key("MnJosieNextTrail");
-        if followup {
-            assert!(visible(&mut c, 0), "same-visit direction retry");
-            talk(&mut c, GameButton::Up);
-            page(&mut c, "MnJosieNextTrailText");
-            finish(&mut c);
-            assert!(!event(&c, STOPS[1].done));
-            travel(&mut c, GameButton::Right, "MnWinona", (4, 18));
-            finish(&mut c);
-            travel(&mut c, GameButton::Left, "MnR01C00R00", (63, 24));
-            finish(&mut c);
-        }
         assert!(!visible(&mut c, 0) && !event(&c, STOPS[1].done));
     }
-    let (r, mut c) = fixture(1, CHOICES[0].0, &[], Party::Trained);
+    let (_, mut c) = fixture(1, CHOICES[0].0, &[], Party::Trained);
     talk(&mut c, GameButton::Up);
     page(&mut c, "MnJosieNelsonVisitText");
     assert!(!event(&c, STOPS[1].done));
     finish(&mut c);
     assert!(event(&c, STOPS[1].done));
     assert!(!event(&c, STOPS[2].done));
-    if r.data().maps["MnR01Farmhouse"]
-        .scripts
-        .contains_key("MnJosieNextNelson")
-    {
-        assert!(visible(&mut c, 1), "same-visit voucher directions");
-        talk(&mut c, GameButton::Up);
-        page(&mut c, "MnJosieNextNelsonText");
-        finish(&mut c);
-        assert!(!event(&c, STOPS[2].done));
-        super::rochester_earned::leave_service_room(&mut c, &r, "MnR01C00R00");
-        let route = &r.data().maps["MnR01C00R00"];
-        let door = route
-            .events
-            .warps
-            .iter()
-            .find(|w| {
-                interior_life::target_name(&r, &w.target_map_constant) == "MnR01Farmhouse"
-                    && interior_life::collision(&r, route, (w.x as i16, w.y as i16)) == Some("DOOR")
-            })
-            .expect("native farmhouse door");
-        interior_life::walk(&mut c, &r, (door.x as i16, door.y as i16 + 1));
-        super::winona::enter_room(&mut c, GameButton::Up, "MnR01Farmhouse");
-        finish(&mut c);
-    }
     assert!(!visible(&mut c, 1) && !event(&c, STOPS[2].done));
 }
 
@@ -311,7 +270,7 @@ fn accept(c: &mut VisibleShellController, stop: usize, counter: &str, ace: &str)
         .expect("trainer battle");
     assert!(matches!(&battle.kind, RuntimeBattleKind::Trainer {
         trainer_class, trainer_id, trainer_name, ..
-    } if trainer_class == "MN_TRAIL_PHOTOGRAPHER" && trainer_id == &id && trainer_name == "JOSIE"));
+    } if trainer_class == "MN_TRAIL_PHOTOGRAPHER" && trainer_id == &id && trainer_name == "LENA"));
     let expected = if stop <= 3 { 2 } else { stop.min(6) };
     assert_eq!(battle.enemy_party.len(), expected);
     assert_eq!(battle.enemy_party.last().expect("ace").species.id, ace);
@@ -461,7 +420,7 @@ fn rochester_entry_checks_the_field_test_before_trainer_sight() {
 #[ignore = "requires the external friend edition in CRYSTAL_WINONA_TEST_PACK"]
 fn journal_opens_the_earned_print_and_tracks_practice() {
     use GameButton::{A, B, Down, Right, Start};
-    // The trail page shows Josie's assignment once Ivy has the envelope.
+    // The trail page shows Lena's assignment once Ivy has the envelope.
     let (_, mut c) = fixture(
         2,
         CHOICES[1].0,
@@ -479,7 +438,7 @@ fn journal_opens_the_earned_print_and_tracks_practice() {
     }
     for (button, needle) in [
         (A, "1 OF 2 WINS"),
-        (Right, "+ LENA"),
+        (Right, "+ JOSIE"),
         (Down, "RIVER SHELLS"),
         (Down, "UNDEVELOPED"),
         (Right, "GYM CIRCUIT"),

@@ -107,7 +107,7 @@ fn cinematic_harbor_distress_cue_sends_gale_before_radio_and_intake() -> Result<
     let stages=[
         (vec![],"MnOverhaulHarborDirectionsText",&["GALE","ROUTE 11 north","SPLIT ROCK","Don't turn west onto ELY SHORE PASS","turn east along the coast to GRAND MARAIS","GALE will meet you as you enter town"][..]),
         (vec![SIGNAL],"MN_HARBOR_RECEIVERDoneText",&["GALE","meet you as you enter town","ROUTE 11 north","turn east along the coast to GRAND MARAIS"][..]),
-        (vec![SIGNAL,ALERT],"MnN2LateHarborAlarmActiveText",&["fake dam warning","MINA at UNION DEPOT","JOSIE","return to GALE"][..]),
+        (vec![SIGNAL,ALERT],"MnN2LateHarborAlarmActiveText",&["fake dam warning","MINA at UNION DEPOT","LENA","return to GALE"][..]),
         (vec![SIGNAL,ALERT,CLEAR],"MnN2LateHarborRadioClearText",&["she will meet you when you return to GRAND MARAIS","WEST through the shore gate","ROUTE 12","north fork","CANOE LANDING","CEDAR TACKLE"][..]),
         (vec![SIGNAL,ALERT,CLEAR,LINK],"MnHarborIntakeReturnText",&["CEDAR TACKLE","east shore","paddle rack","southeast","B1 FREIGHT LANDING"][..]),
         (vec![SIGNAL,ALERT,CLEAR,LINK,RESTORED],"MnHarborSurveyReturnText",&[][..]),

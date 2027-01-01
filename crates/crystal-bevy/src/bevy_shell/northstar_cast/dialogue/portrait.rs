@@ -29,7 +29,7 @@ pub(super) const CAST: &[(&str, &str)] = &[
     ("NELL", "battle-trainer:mn_portrait_pokefan_f"),
     ("IVER", "battle-trainer:mn_portrait_hiker"),
     ("COUSIN", "battle-trainer:mn_portrait_schoolboy"),
-    ("JOSIE", "battle-trainer:mn_trail_photographer"),
+    ("LENA", "battle-trainer:mn_trail_photographer"),
     ("OFFICER", "battle-trainer:mn_portrait_officer"),
     ("REED", "battle-trainer:mn_rival_reed"),
     ("VAREL", "battle-trainer:mn_leader_varel"),

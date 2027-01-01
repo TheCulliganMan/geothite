@@ -35,7 +35,7 @@ fn face(name: &str) -> Option<Face> {
         "HALDEN" => ((21, 27, 7), (25, 11), (24, 10), (23, 11), [253, 186, 126]),
         "CASEY" => ((25, 31, 13), (31, 16), (29, 15), (30, 16), [255, 193, 141]),
         "REED" => ((26, 32, 14), (31, 17), (29, 16), (30, 17), [255, 193, 141]),
-        "JOSIE" => ((23, 29, 14), (29, 17), (27, 16), (29, 17), [255, 193, 141]),
+        "LENA" => ((23, 29, 14), (29, 17), (27, 16), (29, 17), [255, 193, 141]),
         "OFFICER" => ((24, 29, 10), (27, 14), (24, 13), (27, 14), [254, 201, 148]),
         _ => return None,
     };
@@ -61,7 +61,7 @@ fn smile_eyes(actor: &mut Panel, name: &str, face: &Face) {
     // Some eyes have a second row of lashes or a fourth pixel of sclera.
     // Erase those in the local complexion before drawing the closed lids.
     match name {
-        "JOSIE" => {
+        "LENA" => {
             actor.rect(23, 16, 2, 1, face.skin);
             actor.rect(28, 13, 4, 3, face.skin);
         }
@@ -139,7 +139,7 @@ fn expression(actor: &mut Panel, name: &str, face: &Face, reaction: Reaction) {
             actor.rect(x - 2 + dx, y + dy, 1, 1, ink);
         }
     }
-    if matches!(name, "JOSIE" | "SIVREN") {
+    if matches!(name, "LENA" | "SIVREN") {
         actor.rect(x - 2, y + 2, 4, 1, face.skin);
     }
 }

@@ -16,7 +16,7 @@ use crate::bevy_shell::{minnesota_badges, northstar_journal::glyph};
 pub(super) enum Card {
     Gym(u8),
     Relay(usize),
-    Josie,
+    Lena,
     Fern,
     Flint,
     Veil,
@@ -124,7 +124,7 @@ impl Card {
                     (
                         "FARM" | "PRAIRIE" | "LAKE" | "HARBOR" | "LEAGUE" | "HOME",
                         "BIRCHIT" | "KINDLIT" | "POUCHID",
-                    ) => Some(Self::Josie),
+                    ) => Some(Self::Lena),
                     _ => None,
                 }
             }
@@ -153,7 +153,7 @@ impl Card {
 
     pub(super) fn partner(self) -> Option<&'static str> {
         match self {
-            Self::Josie => Some("TAPDUCK"),
+            Self::Lena => Some("TAPDUCK"),
             Self::Fern => Some("HATCHRUSH"),
             Self::Veil => Some("GLOAMOWL"),
             _ => None,
@@ -170,7 +170,7 @@ impl Card {
                 0x28536c,
                 0x9ce7ed,
             ),
-            Self::Josie => ("JOSIE", "TRAIL FRIEND", 0x432744, 0xaa4257, 0xffcd78),
+            Self::Lena => ("LENA", "TRAIL FRIEND", 0x432744, 0xaa4257, 0xffcd78),
             Self::Fern => ("FERN", "ELITE FOUR", 0x143c3b, 0x278365, 0xc1fa73),
             Self::Flint => ("FLINT", "ELITE FOUR", 0x462239, 0xb45436, 0xffc364),
             Self::Veil => ("VEIL", "ELITE FOUR", 0x272044, 0x6854ad, 0xeabaff),
@@ -191,7 +191,7 @@ impl Card {
         match self {
             Self::Gym(slot) => vignette::draw(canvas, slot, frame),
             Self::Relay(_) => relay::draw(canvas, frame),
-            Self::Josie => josie::draw(canvas, frame, partner),
+            Self::Lena => josie::draw(canvas, frame, partner),
             Self::Fern => fern::draw(canvas, frame, partner),
             Self::Flint => flint::draw(canvas, frame),
             Self::Veil => veil::draw(canvas, frame, partner),
@@ -260,7 +260,7 @@ pub(super) fn draw(canvas: &mut Canvas, card: Card, art: &Matchup, frame: u16, s
     let scenic = !matches!(card, Card::Gym(_) | Card::Relay(_));
     if scenic {
         // Keep Tapduck in the print. The runners and fliers exit on the cut.
-        let photo = if card == Card::Josie {
+        let photo = if card == Card::Lena {
             art.partner.as_ref()
         } else {
             None
@@ -333,7 +333,7 @@ pub(super) fn draw(canvas: &mut Canvas, card: Card, art: &Matchup, frame: u16, s
             let x = center + side * (half - 16);
             if matches!(card, Card::Relay(_)) {
                 relay::meter(canvas, x, top + 14, 4);
-            } else if card == Card::Josie {
+            } else if card == Card::Lena {
                 josie::camera(canvas, x, top + 10);
             } else {
                 let rank = match card {
@@ -505,7 +505,7 @@ mod tests {
         for stop in ["FARM", "PRAIRIE", "LAKE", "HARBOR", "LEAGUE", "HOME"] {
             for partner in ["BIRCHIT", "KINDLIT", "POUCHID"] {
                 let id = format!("MN_JOSIE_{stop}_{partner}");
-                assert_eq!(Card::for_battle(&id, "MnRoute1"), Some(Card::Josie));
+                assert_eq!(Card::for_battle(&id, "MnRoute1"), Some(Card::Lena));
             }
         }
         for (card, first, returning) in [

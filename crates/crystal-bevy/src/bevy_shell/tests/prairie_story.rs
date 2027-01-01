@@ -949,7 +949,7 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
         "02-winona-debrief",
         &["Two rivers. Both dropped at dawn", "dry spell", "TORVEN in MANKATO",
             "farm pumps", "west on ROUTE 1", "Need a voucher?", "NELSON FARM", "North of ROUTE 1",
-            "Talk to JOSIE", "Beat two ROUTE 1 trainers", "bluff west of the farm", "VAREL",
+            "Talk to LENA", "Beat two ROUTE 1 trainers", "bluff west of the farm", "VAREL",
             "ROCHESTER GYM", "ROUTE 2 west", "MANKATO GYM"],
         &["MN_W_AIDE", "MN_W_TAMARACK"],
         true,

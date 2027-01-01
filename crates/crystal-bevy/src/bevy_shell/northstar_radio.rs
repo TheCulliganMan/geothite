@@ -259,7 +259,7 @@ mod tests {
         let mut events = BTreeSet::from(["EVENT_MN_R01_PARCEL_RECEIVED".to_owned()]);
         let desk = gym_desk(&report(&events)).join(" ");
         assert!(desk.contains("FIELD TEST STARTS ON ROUTE 1"));
-        for detail in ["JOSIE", "IVY", "CHART"] {
+        for detail in ["LENA", "IVY", "CHART"] {
             assert!(!desk.contains(detail), "{desk}");
         }
         let news = river_wire(&report(&events));

@@ -314,7 +314,7 @@ async function check(mobile) {
       await sounds.waitForFunction(() => document.querySelector('#seek').valueAsNumber > 0.12);
       await press(score.locator('#exitScore'));
     }
-    console.log(firstLight ? 'First Light openings passed, including Josie, Grand Marais and the Elite Four' :
+    console.log(firstLight ? 'First Light openings passed, including Lena, Grand Marais and the Elite Four' :
       'Film, creator, professor, rival, approaches, legendary, credits and healing passed');
   }
 

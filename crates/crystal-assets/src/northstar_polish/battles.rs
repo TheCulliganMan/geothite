@@ -28,7 +28,7 @@ pub(super) fn apply(pack: &mut CompiledGamePack, story: &Value) -> Result<()> {
 
 fn practice(pack: &mut CompiledGamePack, roster: &RegionalRoster) -> Result<()> {
     // Pat's bluff lesson uses Tesslarv's two natural moves at the actual
-    // opening level. Keep the trainer ID and flag used for Josie's challenge.
+    // opening level. Keep the trainer ID and flag used for Lena's challenge.
     minnesota_biome_ecology::validate_species(pack, roster, "TESSLARV", 4)?;
     let data = &mut pack.data;
     let trainer = data.trainers.get("MN_R01_T03").context("Pat")?;

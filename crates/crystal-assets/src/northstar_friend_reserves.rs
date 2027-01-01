@@ -1,4 +1,4 @@
-//! Partners Josie can rotate into her field team to answer the player's party.
+//! Partners Lena can rotate into her field team to answer the player's party.
 
 use anyhow::{Context, Result, ensure};
 use crystal_core::models::{Dv, LearnedMove, Move, TrainerPartyPokemon};
@@ -27,7 +27,7 @@ const FAMILIES: [&str; 17] = [
     "REKINK",
 ];
 
-/// Builds Josie's reserves at the actual level of the open slot. The index of
+/// Builds Lena's reserves at the actual level of the open slot. The index of
 /// each family stays constant across levels, including after evolution.
 /// Returns an error for a missing regional form, learnset or move.
 pub(crate) fn candidates(
@@ -40,7 +40,7 @@ pub(crate) fn candidates(
         let species = data.rematch_evolved_species(family, level)?;
         ensure!(
             data.minnesota_dex_members().any(|name| name == species),
-            "inactive Josie partner {species}"
+            "inactive Lena partner {species}"
         );
         partners.push(TrainerPartyPokemon {
             moves: moves(data, &species, level)?,
@@ -63,7 +63,7 @@ pub(crate) fn ensure_starter_attack(
     let element = data
         .pokemon
         .get(&starter.species)
-        .context("Josie's starter")?
+        .context("Lena's starter")?
         .type1
         .as_str();
     let counters = |m: &LearnedMove| {

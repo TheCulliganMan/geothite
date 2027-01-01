@@ -35,16 +35,16 @@ const SCENES: &[catalog::Track] = &[
     catalog::Track {
         cue: northstar_score::FRIEND,
         title: "Six Frames Left",
-        place: "Josie’s photo trip",
+        place: "Lena’s photo trip",
         section: "MN · Story",
-        note: "Two clicks and a little bent note. Josie whistles the tune and her friend finishes it.",
+        note: "Two clicks and a little bent note. Lena whistles the tune and her friend finishes it.",
     },
     catalog::Track {
         cue: northstar_score::FRIEND_BATTLE,
         title: "Hold Still!",
-        place: "Josie’s photo battles",
+        place: "Lena’s photo battles",
         section: "MN · Battles",
-        note: "Josie’s whistle turns into a guitar riff. Listen for the camera shutter just before the band comes back.",
+        note: "Lena’s whistle turns into a guitar riff. Listen for the camera shutter just before the band comes back.",
     },
     catalog::Track {
         cue: northstar_score::GRAND_MARAIS,
