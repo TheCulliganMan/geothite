@@ -131,6 +131,13 @@ const SCENES: &[catalog::Track] = &[
         note: "Four notes drop from B to D. The second guitar takes them under a high, held note. Listen for the bass playing the drop before the whole band climbs back upstream.",
     },
     catalog::Track {
+        cue: MinnesotaTune::RYAN_BATTLE,
+        title: "Louder Than the Falls",
+        place: "Ryan · Baptism River",
+        section: "MN · Battles",
+        note: "Ryan lifts two fingers. Six heads turn. Solo the second pulse in bars 2–4 to hear RYAN in Morse, then the lead in bars 69–71.",
+    },
+    catalog::Track {
         cue: northstar_score::LONG_WAY_HOME,
         title: "Long Way Home",
         place: "End credits",

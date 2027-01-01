@@ -74,14 +74,14 @@ struct Revision {
     midi: OnceLock<Result<String>>,
 }
 
-/// A wild battle score available even when the installed regional pack predates it.
-pub struct WildTheme {
+/// A battle score available even when the installed regional pack predates it.
+pub struct BattleTheme {
     tune: MinnesotaTune,
     recording: Recording,
     midi: OnceLock<Result<String>>,
 }
 
-impl WildTheme {
+impl BattleTheme {
     const fn new(tune: MinnesotaTune, recording: Recording) -> Self {
         Self {
             tune,
@@ -103,28 +103,42 @@ impl WildTheme {
     }
 }
 
-static WILD_THEMES: [WildTheme; 4] = [
-    WildTheme::new(
+static WILD_THEMES: [BattleTheme; 4] = [
+    BattleTheme::new(
         MinnesotaTune::CAVE_BATTLE,
         Recording::new("b62e9e8d", 59_068, 1_712_980),
     ),
-    WildTheme::new(
+    BattleTheme::new(
         MinnesotaTune::FISHING_BATTLE,
         Recording::new("fc777e51", 70_882, 1_772_048),
     ),
-    WildTheme::new(
+    BattleTheme::new(
         MinnesotaTune::CANOE_BATTLE,
         Recording::new("6d8aa359", 70_882, 1_772_048),
     ),
-    WildTheme::new(
+    BattleTheme::new(
         MinnesotaTune::TREE_BATTLE,
         Recording::new("3693f1b5", 59_068, 1_712_980),
     ),
 ];
 
 /// Look up a wild theme when the pack supplies no recording of its own.
-pub fn wild_theme(id: &str) -> Option<&'static WildTheme> {
+pub fn wild_theme(id: &str) -> Option<&'static BattleTheme> {
     WILD_THEMES.iter().find(|theme| theme.tune.id == id)
+}
+
+static RYAN_THEME: BattleTheme = BattleTheme::new(
+    MinnesotaTune::RYAN_BATTLE,
+    Recording::new("7aab0eed", 118_137, 2_764_395),
+);
+
+/// Look up a built-in battle theme for playback when the pack lacks that program.
+pub fn battle_theme(id: &str) -> Option<&'static BattleTheme> {
+    if id == RYAN_THEME.tune.id {
+        Some(&RYAN_THEME)
+    } else {
+        wild_theme(id)
+    }
 }
 
 // Only compile a score when requested. The browser can poll the same request
@@ -332,21 +346,25 @@ pub fn listening_recordings(
     assets: &[crate::ModpackAudioAsset],
 ) -> Result<Vec<crate::ModpackAudioAsset>> {
     let mut result = games::additional_recordings(assets)?;
-    if crate::minnesota_cues::has_wild_music(assets) {
-        for theme in &WILD_THEMES {
-            let id = theme.tune.id;
-            if assets.iter().any(|asset| asset.id == id) {
-                continue;
-            }
-            let recording = theme.recording;
-            result.push(crate::minnesota_audio::midi_asset(
-                id,
-                &theme.tune.program()?,
-                recording.hash.to_owned(),
-                recording.frames,
-                recording.loop_start,
-            )?);
+    let wild = crate::minnesota_cues::has_wild_music(assets);
+    let ryan = crate::minnesota_cues::has_ryan_music(assets);
+    for theme in WILD_THEMES
+        .iter()
+        .filter(|_| wild)
+        .chain(ryan.then_some(&RYAN_THEME))
+    {
+        let id = theme.tune.id;
+        if assets.iter().any(|asset| asset.id == id) {
+            continue;
         }
+        let recording = theme.recording;
+        result.push(crate::minnesota_audio::midi_asset(
+            id,
+            &theme.tune.program()?,
+            recording.hash.to_owned(),
+            recording.frames,
+            recording.loop_start,
+        )?);
     }
     for revision in &REVISIONS {
         let Some(asset) = assets.iter().find(|asset| asset.id == revision.tune.id) else {
@@ -402,13 +420,14 @@ mod tests {
     ];
 
     #[test]
-    fn new_wild_themes_skip_the_intro_and_rejoin_the_first_riff() -> Result<()> {
-        for theme in &super::WILD_THEMES {
+    fn built_in_battles_skip_the_intro_and_rejoin_the_first_riff() -> Result<()> {
+        for theme in super::WILD_THEMES.iter().chain([&super::RYAN_THEME]) {
             let id = theme.tune.id;
-            let song = pcm::decode_program_source(theme.source()?)?;
+            let source = super::battle_theme(id).expect("built-in battle").source()?;
+            let song = pcm::decode_program_source(source)?;
             let recording = theme.recording;
-            let intro = recording.loop_start.expect("wild themes have a pickup");
-            let (start, end) = song.loop_range.expect("wild battles loop");
+            let intro = recording.loop_start.expect("battle themes have a pickup");
+            let (start, end) = song.loop_range.expect("battles loop");
             assert_eq!(song.samples.len(), 2 * recording.frames, "{id}");
             assert_eq!(end - start, recording.frames - intro, "{id}");
             assert!(recording.frames - end <= 256, "{id}");

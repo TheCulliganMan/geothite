@@ -2942,7 +2942,7 @@ fn visible_music_playback(
 ) -> Result<(ModpackAudioPlaybackMode, bool)> {
     let catalog = runtime.audio();
     if !catalog.contains_music(id)
-        && (crystal_assets::music_revisions::wild_theme(id).is_some()
+        && (crystal_assets::music_revisions::battle_theme(id).is_some()
             || crystal_assets::music_revisions::games::find(id).is_some())
     {
         return Ok((ModpackAudioPlaybackMode::RawPcm, true));

@@ -11,6 +11,15 @@ pub(crate) fn has_wild_music(assets: &[ModpackAudioAsset]) -> bool {
     })
 }
 
+// The post-League challenge originally used the Champion recording.
+pub(crate) fn has_ryan_music(assets: &[ModpackAudioAsset]) -> bool {
+    assets.iter().any(|asset| {
+        asset.kind == ModpackAudioKind::Music
+            && (asset.id == MinnesotaTune::NORTH_STAR.id
+                || asset.id == MinnesotaTune::RYAN_BATTLE.id)
+    })
+}
+
 struct TrainerMusic {
     approach: &'static str,
     battle: &'static str,
@@ -84,11 +93,13 @@ impl GameDataSet {
         class: &str,
         id: &str,
     ) -> Option<&'static str> {
+        if id == crate::ryans_challenge::TRAINER {
+            return (map.starts_with("Mn") && has_ryan_music(&self.audio))
+                .then_some(MinnesotaTune::RYAN_BATTLE.id);
+        }
         let theme = match class {
-            "CHAMPION" | "RED" => "MUSIC_MN_NORTH_STAR",
-            _ if matches!(id, "MN_CHAMPION" | crate::ryans_challenge::TRAINER) => {
-                "MUSIC_MN_NORTH_STAR"
-            }
+            "CHAMPION" | "RED" => MinnesotaTune::NORTH_STAR.id,
+            _ if id == "MN_CHAMPION" => MinnesotaTune::NORTH_STAR.id,
             "MN_ELITE_FERN" | "MN_ELITE_FLINT" | "MN_ELITE_VEIL" | "MN_ELITE_HALDEN" => {
                 "MUSIC_MN_FOUR_FRONTS"
             }
@@ -197,6 +208,32 @@ mod tests {
             );
         }
         Ok(())
+    }
+
+    #[test]
+    fn ryans_challenge_has_its_own_theme_in_existing_and_new_packs() {
+        for packed in [false, true] {
+            let mut ids = vec![MinnesotaTune::NORTH_STAR.id, MinnesotaTune::WHITECAPS.id];
+            if packed {
+                ids.push(MinnesotaTune::RYAN_BATTLE.id);
+            }
+            let data = with_music(&ids);
+            let theme = |map, class, id| data.minnesota_trainer_theme(map, class, id);
+            let ryan = crate::ryans_challenge::TRAINER;
+            assert_eq!(
+                theme("MnRyansHouse", "FISHER", ryan),
+                Some(MinnesotaTune::RYAN_BATTLE.id)
+            );
+            assert_eq!(
+                theme("MnRyansHouse", "FISHER", "MN_OTHER"),
+                Some(MinnesotaTune::WHITECAPS.id)
+            );
+            assert_eq!(
+                theme("MnLeague", "CHAMPION", "MN_CHAMPION"),
+                Some(MinnesotaTune::NORTH_STAR.id)
+            );
+            assert_eq!(theme("Route29", "FISHER", ryan), None);
+        }
     }
 
     #[test]

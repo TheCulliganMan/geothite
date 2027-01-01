@@ -1122,7 +1122,7 @@ fn source_for_visible_audio_command(
     command: &BevyAudioCommand,
 ) -> Result<AudioProgramSource> {
     if command.kind == ModpackAudioKind::Music && !runtime.audio().contains_music(&command.audio_id) {
-        if let Some(theme) = crystal_assets::music_revisions::wild_theme(&command.audio_id) {
+        if let Some(theme) = crystal_assets::music_revisions::battle_theme(&command.audio_id) {
             return theme.source();
         }
         if let Some(game) = crystal_assets::music_revisions::games::find(&command.audio_id) {

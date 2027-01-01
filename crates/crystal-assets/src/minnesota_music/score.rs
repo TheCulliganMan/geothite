@@ -358,6 +358,17 @@ impl Tune {
         wave: 3,
     };
 
+    /// Louder Than the Falls • Ryan's post-League challenge on the Baptism River.
+    pub const RYAN_BATTLE: Self = Self {
+        map: "",
+        id: "MUSIC_MN_RYAN_BATTLE",
+        score: include_str!("ryan_battle.score"),
+        frames_per_tick: 5,
+        lead_duty: 2,
+        answer_duty: 1,
+        wave: 3,
+    };
+
     /// Whitecaps • Battle for fishers, sailors and swimmers.
     pub const WHITECAPS: Self = Self {
         map: "",

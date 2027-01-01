@@ -37,6 +37,8 @@ they appear and carry it across the lake. Search for **Reed** to hear
 | Mothlight Lodge dining room | No One at the Piano |
 | Gym Leaders and rematches | No Ground Given |
 | Elite Four | Four Fronts |
+| Champion | Polaris Unbound |
+| Ryan’s post-League challenge and rematches | Louder Than the Falls |
 | Wild encounters on foot outdoors, morning and day | Something in the Grass! |
 | Wild encounters on foot outdoors at night | At the Owl Hour |
 | Wild encounters on foot in caves at any hour | Something Answers! |
@@ -55,6 +57,27 @@ In **The River Runs Both Ways**, listen for B, A, F sharp and D. The lower
 guitar picks up that fall under a sustained high line. When the bass gets
 the tune, the guitars leave space for it. On the way back up, the four
 notes run in reverse. The legendary theme stays in **MN · Battles**.
+
+### Louder Than the Falls
+
+Ryan lifts two fingers on the porch above the Baptism River. Two low
+strikes bring six notes tumbling down. In **MN · Battles**, open **Score**
+and isolate the second pulse in bars 2–4. The short and long notes spell
+**RYAN** in Morse (`.-.  -.--  .-  -.`). The lead sends the same signal
+back in bars 69–71.
+
+Each partner gets sixteen bars. The music runs continuously through switches.
+
+| First pass | Partner | Listen for |
+| --- | --- | --- |
+| 0:05 | Paddarray | Two low strikes launch a leap to high C. |
+| 0:27 | Gloamowl | A lower voice follows two steps behind, then gets ahead. |
+| 0:48 | Mosquitan | The six falling notes run uphill in triplets. |
+| 1:08 | Waywolf | A long call rises over the quick bass. |
+| 1:29 | Borealynx | The signal flashes above a faster beat. |
+| 1:46 | Crappeller | The bass takes the opening riff and the band falls in behind it. |
+
+At 2:05 the riff returns without replaying the four-bar introduction.
 
 ### Six Frames Left
 
@@ -251,10 +274,10 @@ BIN="${CARGO_TARGET_DIR:-target}/debug"
 "$BIN/examples/mothlight_session" "$RAW" "$LISTEN/No One at the Piano.wav"
 ```
 
-The Explorer plays the four-channel game version. It adds the four wild
-themes and the minigame collection to the 84 Nightfall tracks. The last
-command checks the written cue against the pack before rendering a separate
-ensemble performance.
+The Explorer plays the four-channel game version. It adds Ryan’s battle,
+the four wild themes and the minigame collection to the 84 Nightfall tracks.
+The last command checks the written cue against the pack before rendering
+a separate ensemble performance.
 For each edition set `CRYSTAL_NIGHTFALL_PARENT` and `CRYSTAL_NIGHTFALL_TARGET`
 to matching Nightfall and Curtain archives. Run
 `cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored nightfall_`
@@ -276,8 +299,9 @@ BIN="${CARGO_TARGET_DIR:-target}/debug"
 "$BIN/examples/sound_explorer" --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
 ```
 
-The First Light pack supplies 83 tracks. The linked export adds the four
-wild themes and the minigame collection alongside 225 cries and 176 effects.
+The First Light pack supplies 83 tracks. The linked export adds Ryan’s
+battle, the four wild themes and the minigame collection alongside 225 cries
+and 176 effects.
 To build just the Sounds directory for a separate Northstar preview, use a
 fresh destination.
 
@@ -378,8 +402,8 @@ route-number order. Routes 1, 2, 6, 7, 9 and 15 share their clocks and
 instruments with the player through `src/minnesota_music/score.rs`.
 When changing these scores, update the corresponding recording hashes,
 frame counts and loop points in `src/minnesota_music/revisions.rs`.
-The seven extended battle themes and four new wild themes also share
-their settings in `score.rs`.
+Ryan’s battle, the seven extended battle themes and four new wild themes
+also share their settings in `score.rs`.
 Keep their canonical recordings in `revisions.rs` and their playback
 adjustments in `playback_loop.rs`. Move both markers earlier by the same
 number of stereo frames to keep the beat and loop length intact.

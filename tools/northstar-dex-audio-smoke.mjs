@@ -270,9 +270,9 @@ async function check(mobile) {
     assert.ok(games.every(t => t.chart && t.loopStart > 0 && t.loopStart < t.loopEnd &&
       t.loopEnd <= t.frames && t.frames - t.loopEnd <= 256));
     const campaignTracks = overture ? 90 : nightfall ? 84 : firstLight ? 83 : 80;
-    const wildThemes = ['CAVE', 'FISHING', 'CANOE', 'TREE'];
-    assert.equal(songs.length - games.length, campaignTracks + wildThemes.length);
-    for (const cue of wildThemes) {
+    const extraBattles = ['CAVE', 'FISHING', 'CANOE', 'TREE', 'RYAN'];
+    assert.equal(songs.length - games.length, campaignTracks + extraBattles.length);
+    for (const cue of extraBattles) {
       const theme = songs.find(t => t.id === `MUSIC_MN_${cue}_BATTLE`);
       assert.ok(theme?.chart && theme.loopStart > 0 && theme.loopStart < theme.loopEnd, cue);
     }
@@ -288,6 +288,7 @@ async function check(mobile) {
       ['PROFESSOR', 'Then It Winked', true],
       ['REED', 'Second Guess', true],
       ['DARE_YOU_TWICE', 'Dare You Twice', true],
+      ['RYAN_BATTLE', 'Louder Than the Falls', true],
       ['EYES_UP', 'Eyes Up', true],
       ['CHALLENGE', 'Across the Tracks', true],
       ['LEGENDARY', 'The River Runs Both Ways', true],
