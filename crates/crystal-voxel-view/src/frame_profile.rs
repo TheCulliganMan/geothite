@@ -165,6 +165,7 @@ const OPERATIONS: &[&str] = &[
     "region.worker",
     "region.acquire_window",
     "region.grade",
+    "region.grade_evidence",
     "region.installed_grade",
     "region.grade_connected",
     "region.grade_sources",

@@ -183,6 +183,62 @@ pub(super) fn datum<'a>(
 }
 
 #[cfg(feature = "voxel-view")]
+struct GradeSheet<'a> {
+    layout: &'a [u8],
+    collision: crystal_core::world::collision::TilesetCollision,
+    blocks: Vec<Option<Box<GradeBlock>>>,
+}
+
+#[cfg(feature = "voxel-view")]
+struct GradeBlock {
+    glyphs: [u8; 16],
+    shapes: [crystal_render_api::VisualTileSource; 16],
+    land: [bool; 4],
+}
+
+#[cfg(feature = "voxel-view")]
+impl<'a> GradeSheet<'a> {
+    fn load(runtime: &'a CrystalRuntime, atlas: &str) -> Result<Self> {
+        let collision = runtime.data().tileset_collision(atlas)?;
+        let layout = runtime
+            .runtime_file(&format!("data/tilesets/{atlas}_metatiles.bin"))
+            .with_context(|| format!("missing terrace source layout {atlas}"))?;
+        let mut blocks = Vec::new();
+        blocks.resize_with(collision.metatiles.len(), || None);
+        Ok(Self { layout, collision, blocks })
+    }
+
+    fn block<'s>(
+        &mut self,
+        atlas: &'s str,
+        block: u16,
+        projection: &mut authored_visual_sources::Projection<'s>,
+    ) -> Result<&GradeBlock> {
+        use crystal_core::world::collision::{Terrain, allows_ledge_direction, describe_collision};
+
+        let id = usize::from(block);
+        let slot = self.blocks.get_mut(id)
+            .with_context(|| format!("missing terrace collision {atlas}/{block}"))?;
+        if slot.is_none() {
+            let glyphs: [u8; 16] = self.layout.get(id * 16..id * 16 + 16)
+                .with_context(|| format!("missing terrace source metatile {atlas}/{block}"))?
+                .try_into()?;
+            let shapes = std::array::from_fn(|i| {
+                projection.tile(atlas, block, i % 4, i / 4, glyphs[i])
+            });
+            let land = self.collision.metatiles[id].collision.map(|permission| {
+                describe_collision(permission).terrain == Terrain::Land
+                    || [Direction::Up, Direction::Down, Direction::Left, Direction::Right]
+                        .into_iter()
+                        .any(|d| allows_ledge_direction(permission, d))
+            });
+            *slot = Some(Box::new(GradeBlock { glyphs, shapes, land }));
+        }
+        Ok(slot.as_deref().expect("initialized grade drawing"))
+    }
+}
+
+#[cfg(feature = "voxel-view")]
 fn source_regions<'a>(
     sources: &[ResolvedRenderSource<'a>],
     runtime: &CrystalRuntime,
@@ -191,55 +247,49 @@ fn source_regions<'a>(
     let Some(primary) = sources.first() else {
         return Ok(Vec::new());
     };
-    let mut regions = Vec::new();
+    let _trace = crystal_voxel_view::loading_trace::span("region.grade_evidence", || {
+        serde_json::json!({"map": primary.map.map_name, "sources": sources.len()})
+    });
+    let mut sheets = HashMap::new();
+    let mut regions = Vec::with_capacity(sources.len() + 1);
     // The active map wins; connected rectangles use the renderer's reverse
     // lookup order (nearest connections precede second-ring continuations).
     for source in sources.iter().take(1).chain(sources.iter().skip(1).rev()) {
         let mut cells = Vec::with_capacity((source.width * source.height) as usize);
         let atlas = &source.tileset.tileset_id;
-        let collision = runtime.data().tileset_collision(atlas)?;
-        let layout = runtime
-            .runtime_file(&format!("data/tilesets/{atlas}_metatiles.bin"))
-            .ok_or_else(|| anyhow::anyhow!("missing terrace source layout {atlas}"))?;
+        let sheet = match sheets.entry(atlas.as_str()) {
+            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(GradeSheet::load(runtime, atlas)?)
+            }
+        };
+        // Preserve row-major ownership. Project each distinct 4x4 drawing
+        // once, then apply location-dependent shoreline overrides per cell.
         for y in 0..source.height {
-            for x in 0..source.width {
-                let block = source.map.blocks
-                    [(y as usize / 4) * source.map.attributes.width as usize + x as usize / 4];
-                let tile = *layout
-                    .get(block as usize * 16 + (y as usize % 4) * 4 + x as usize % 4)
-                    .ok_or_else(|| anyhow::anyhow!("missing terrace source metatile {block}"))?;
-                let permission = collision.metatiles[block as usize].collision
-                    [(y as usize % 4 / 2) * 2 + x as usize % 4 / 2];
-                let land = crystal_core::world::collision::describe_collision(permission).terrain
-                    == crystal_core::world::collision::Terrain::Land
-                    || [
-                        Direction::Up,
-                        Direction::Down,
-                        Direction::Left,
-                        Direction::Right,
-                    ]
-                    .into_iter()
-                    .any(|d| crystal_core::world::collision::allows_ledge_direction(permission, d));
-                let mut shape = projection.tile(atlas, block, x as usize % 4, y as usize % 4, tile);
-                authored_visual_sources::shore_support(
-                    &source.map.map_name,
-                    atlas,
-                    [x, y],
-                    block,
-                    tile,
-                    &mut shape,
-                );
-                cells.push((
-                    IVec2::new(source.origin_x + x, source.origin_y + y),
-                    shape,
-                    land,
-                ));
+            let row = y as usize % 4;
+            let offset = y as usize / 4 * usize::from(source.map.attributes.width);
+            for left in (0..source.width).step_by(4) {
+                let block = source.map.blocks[offset + left as usize / 4];
+                let drawing = sheet.block(atlas, block, projection)?;
+                for column in 0..(source.width - left).min(4) as usize {
+                    let x = left + column as i32;
+                    let index = row * 4 + column;
+                    let mut shape = drawing.shapes[index].clone();
+                    authored_visual_sources::shore_support(
+                        &source.map.map_name, atlas, [x, y], block, drawing.glyphs[index], &mut shape,
+                    );
+                    cells.push((
+                        IVec2::new(source.origin_x + x, source.origin_y + y),
+                        shape,
+                        drawing.land[row / 2 * 2 + column / 2],
+                    ));
+                }
             }
         }
         // The padding belongs to this map's live border drawing. A route
         // beside a lake can have a line of trees backed by open water.
         let border = u16::from(source.map.attributes.border_block);
-        let forest_border = layout
+        let forest_border = sheet.layout
             .get(usize::from(border) * 16..)
             .and_then(|bytes| bytes.get(..16))
             .is_some_and(|drawing| {
@@ -259,7 +309,7 @@ fn source_regions<'a>(
             edges: from_map(
                 source.map.attributes.width,
                 &source.map.blocks,
-                &collision,
+                &sheet.collision,
                 IVec2::new(source.origin_x, source.origin_y),
             )?
             .to_vec(),
@@ -269,32 +319,27 @@ fn source_regions<'a>(
         // Include adjacent source border water at the complete perimeter so
         // a clipped camera cannot leave that water beneath a raised dry terrace.
         // Native maps always retain ownership, including connected-map overlaps.
-        let mut perimeter = std::collections::BTreeSet::new();
+        let mut perimeter = Vec::new();
         for source in sources {
-            for y in source.origin_y - 1..=source.origin_y + source.height {
-                for x in source.origin_x - 1..=source.origin_x + source.width {
-                    if x != source.origin_x - 1
-                        && x != source.origin_x + source.width
-                        && y != source.origin_y - 1
-                        && y != source.origin_y + source.height
-                    {
-                        continue;
-                    }
-                    if sources.iter().any(|s| {
-                        (s.origin_x..s.origin_x + s.width).contains(&x)
-                            && (s.origin_y..s.origin_y + s.height).contains(&y)
-                    }) {
-                        continue;
-                    }
-                    perimeter.insert((y, x));
-                }
+            let left = source.origin_x - 1;
+            let right = source.origin_x + source.width;
+            let top = source.origin_y - 1;
+            let bottom = source.origin_y + source.height;
+            for x in left..=right {
+                perimeter.push((top, x));
+                perimeter.push((bottom, x));
+            }
+            for y in top + 1..bottom {
+                perimeter.push((y, left));
+                perimeter.push((y, right));
             }
         }
+        perimeter.sort_unstable();
+        perimeter.dedup();
         let mut border_water = Vec::new();
         for (y, x) in perimeter {
-            // A synthetic perimeter must use its adjacent native map's border,
-            // otherwise crossing into a watery route lowers the neighbor's
-            // existing cliff corners during shoreline fitting.
+            // A distance of zero means a native rectangle already owns the
+            // cell. Otherwise use the nearest border with the same name tie-break.
             let source = sources
                 .iter()
                 .min_by_key(|s| {
@@ -303,11 +348,12 @@ fn source_regions<'a>(
                     (dx + dy, s.map.map_name.as_str())
                 })
                 .expect("primary source exists");
-            let atlas = &source.tileset.tileset_id;
-            let layout = runtime
-                .runtime_file(&format!("data/tilesets/{atlas}_metatiles.bin"))
-                .ok_or_else(|| anyhow::anyhow!("missing border terrace source layout {atlas}"))?;
             let (local_x, local_y) = (x - source.origin_x, y - source.origin_y);
+            if (0..source.width).contains(&local_x) && (0..source.height).contains(&local_y) {
+                continue;
+            }
+            let atlas = &source.tileset.tileset_id;
+            let layout = sheets[atlas.as_str()].layout;
             let block = exterior_border_block(
                 &source.map.map_name,
                 &source.map.attributes.tileset_name,
@@ -345,13 +391,20 @@ pub(super) fn collect(
     data: &crystal_assets::GameDataSet,
 ) -> anyhow::Result<std::sync::Arc<[VisualJumpLedge]>> {
     let mut edges = Vec::new();
+    let mut collisions = HashMap::new();
     for source in sources {
-        let collision = data.tileset_collision(&source.tileset.tileset_id)?;
+        let name = source.tileset.tileset_id.as_str();
+        let collision = match collisions.entry(name) {
+            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(data.tileset_collision(name)?)
+            }
+        };
         append_map(
             &mut edges,
             source.map.attributes.width,
             &source.map.blocks,
-            &collision,
+            collision,
             IVec2::new(source.origin_x, source.origin_y),
         )?;
     }
