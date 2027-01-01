@@ -159,7 +159,17 @@ same short action. Pass the newer capture first.
 ```powershell
 py -3 -B tools/compare-frame-profiles.py $profilePath --baseline $baselinePath --worst 3
 py -3 -B tools/compare-frame-profiles.py $profilePath --scene battle_entry --worst 8
+py -3 -B tools/compare-frame-profiles.py $profilePath --crossings --map MnDuluthMart --baseline $baselinePath
 ```
+
+For a doorway, `--crossings` separates the maximum render interval during
+the last 750 ms on the outgoing map, the first frame on the new map, and
+the maximum interval starting in the next 500 ms. The preload column is
+the peak `world.prepare_sources` time on approach. Scan is the first
+frame's `frame.visual_source_scan` time. Each delta compares the same
+ordered map pair, window dimensions and occurrence number. Use the same
+walk for both runs. The movement log can sample before rendering finishes,
+so use the frame file to identify the actual render interval.
 
 The tool groups intervals by map, presentation state and pixel dimensions.
 A positive Δp99 means a slower tail. A dash means there is no matching

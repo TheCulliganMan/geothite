@@ -1,7 +1,7 @@
 """Summarize native frame captures and compare matching scenes across builds."""
 
 import argparse
-from collections import defaultdict
+from collections import defaultdict, deque
 import heapq
 import json
 import math
@@ -178,6 +178,63 @@ def report_entries(entries, old_entries):
             print(f"    {name:<16} {timing_summary(values, previous, 95)}  max {max(values):.2f}")
 
 
+def crossings(path, selected_map):
+    """Keep the two sides of a field transition distinct from the first render interval."""
+    recent = deque()
+    results = defaultdict(list)
+    active = None
+    for row in records(path):
+        if row["type"] != "frame":
+            continue
+        if row["scene"] != "field" or not row["map"] or row["interval_ms"] is None:
+            recent.clear()
+            active = None
+            continue
+        now = row["elapsed_ms"]
+        if recent and recent[-1]["map"] != row["map"]:
+            previous = recent[-1]
+            active = None
+            if (not selected_map or selected_map == row["map"]) and previous["id"] + 1 == row["id"]:
+                # Anchor the approach to the last outdoor interval. A long first
+                # frame should not push all of the approach out of the sample.
+                key = (previous["map"], row["map"], tuple(row.get("window_px") or ()))
+                active = {
+                    "id": row["id"], "start": now, "first": row["interval_ms"],
+                    "before": max(frame["interval_ms"] for frame in recent),
+                    "preload": max(frame["main_phases_ms"].get("world.prepare_sources", 0)
+                                   for frame in recent),
+                    "scan": row["main_phases_ms"].get("frame.visual_source_scan", 0),
+                    "after": None,
+                }
+                results[key].append(active)
+            recent.clear()
+        elif active:
+            if now - row["interval_ms"] >= active["start"] + 500:
+                active = None
+            else:
+                active["after"] = max(active["after"] or 0, row["interval_ms"])
+        recent.append(row)
+        while now - recent[0]["elapsed_ms"] > 750:
+            recent.popleft()
+    return results
+
+
+def report_crossings(options):
+    current = crossings(options.capture, options.map)
+    if not current:
+        return
+    previous = crossings(options.baseline, options.map) if options.baseline else {}
+    print("\nMap changes in ms   approach and following columns show maximum intervals")
+    print("   frame   approach   first   following   preload   scan   Δfirst   route")
+    for key, events in current.items():
+        old = previous.get(key, [])
+        for index, event in enumerate(events):
+            delta = f"{event['first'] - old[index]['first']:+.2f}" if index < len(old) else "—"
+            after = f"{event['after']:.2f}" if event["after"] is not None else "—"
+            print(f"{event['id']:8} {event['before']:10.2f} {event['first']:7.2f} {after:>11}"
+                  f" {event['preload']:9.2f} {event['scan']:6.2f} {delta:>8}   {key[0]} → {key[1]}")
+
+
 def report(options):
     adapter, groups, entries, waits, preparation, terrain_cells, worst = summarize(options.capture, options)
     baseline = {}
@@ -197,6 +254,8 @@ def report(options):
         delta = f"{p99 - percentile(baseline[key], 99):+.2f}" if key in baseline else "—"
         print(f"{len(values):7} {median:8.2f} {p95:8.2f} {p99:8.2f} {values[-1]:8.2f}"
               f" {misses:9.1%} {severe:7} {delta:>8}   {key}")
+    if options.crossings and options.scene in (None, "field"):
+        report_crossings(options)
     if entries and options.scene in (None, "battle_entry", "battle_ready"):
         report_entries(entries, old_entries)
     if waits:
@@ -222,6 +281,7 @@ if __name__ == "__main__":
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--map")
     parser.add_argument("--scene")
+    parser.add_argument("--crossings", action="store_true", help="show field transitions into the selected map")
     parser.add_argument("--worst", type=int, default=5, help="number of intervals to explain, zero for summaries only")
     args = parser.parse_args()
     if args.worst < 0:
