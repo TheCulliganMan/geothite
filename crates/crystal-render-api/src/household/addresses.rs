@@ -104,7 +104,6 @@ pub(super) fn lookup(name: &str, size: [usize;2]) -> Option<Room> {
         "MnMinneapolisRiverFamilyHome" => (16, 8, [6, 2, 4, 2], Heart, Fern),
         "MnMinneapolisRiverNaturalist" => (8, 8, [1, 2, 3, 2], Leaf, Spruce),
         "MnMinneapolisToolFlat" => (14, 8, [4, 2, 3, 2], Hammer, Peacock),
-        "MnMothlightLoft" => (16, 12, [5, 6, 4, 3], Moon, Plum),
         "MnPineCountryFishingGuruHouse" => (8, 8, [3, 2, 3, 2], Fish, Fern),
         "MnR01Farmhouse" => (12, 10, [4, 2, 4, 2], Leaf, Indigo),
         "MnR02Farmhouse" => (10, 10, [7, 2, 2, 3], Leaf, Wine),

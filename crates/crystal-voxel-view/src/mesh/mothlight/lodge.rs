@@ -8,6 +8,7 @@ use crystal_render_api::timber::Pane;
 use crystal_render_api::timber::mothlight::Setting;
 
 use super::{Joinery, Part, windows};
+use crate::mesh::SurfaceMeshData;
 use crate::mesh::housewares::{self, Prop, Suite};
 
 fn panel(name: &'static str, yaw: f32) -> Option<Part> {
@@ -93,13 +94,20 @@ pub(super) fn loft(cell: &VisualTileSource, x: i32, z: i32) -> Option<Part> {
         0x42 | 0x4a if z == 20 => return panel("Sill", PI),
         0x42 => return panel("Star", 0.),
         0x4a => return panel("Mullion", if z == 0 { 0. } else { turn }),
-        0x41 if z == 4 => return casement(match x {
-            0 => "isleView2x0",
-            8 => "isleView2x1",
-            16 => "isleView2x2",
-            24 => "isleView2x3",
-            _ => "isleView2x4",
-        }, 0.),
+        0x41 if z == 4 => {
+            let (view, nook) = match x {
+                8 => ("isleView2x1", Nook::Reader),
+                16 => ("isleView2x2", Nook::Traveler),
+                24 => ("isleView2x3", Nook::Writer),
+                0 => return casement("isleView2x0", 0.),
+                _ => return casement("isleView2x4", 0.),
+            };
+            let opening = windows::assemble(Pane { view, width: 2, column: 0 })?;
+            if !Suite::Eaves.has("Brace") || !nook.pieces().iter().all(Prop::ready) {
+                return casement(view, 0.);
+            }
+            Part::Hall(Feature::Bedside(opening, nook))
+        }
         0x41 => return casement(if x == 0 { "isleView2x5" } else { "isleView2x6" }, turn),
         _ => return None,
     })
@@ -168,6 +176,52 @@ impl Joinery<'_> {
 }
 
 #[derive(Clone, Copy)]
+pub(super) enum Nook {
+    Reader,
+    Traveler,
+    Writer,
+}
+
+impl Nook {
+    fn pieces(self) -> [Prop; 4] {
+        let left = [-8., 0., 8.];
+        let right = [8., 0., 8.];
+        match self {
+            Self::Reader => [
+                Prop::new(Suite::Cabinetry, "walnutDrawers", left),
+                Prop::new(Suite::Study, "lamp", [-8., 10.1, 8.]),
+                Prop::new(Suite::Library, "LowBooks", right),
+                Prop::new(Suite::Library, "book", [8., 9.6, 8.]).turned(-0.2, 1.),
+            ],
+            Self::Traveler => [
+                Prop::new(Suite::Cabinetry, "travelChest", left),
+                Prop::new(Suite::Cabinetry, "sideboard", right),
+                Prop::new(Suite::Florist, "rose", [5., 10.1, 7.]).turned(0.3, 1.15),
+                Prop::new(Suite::Stoneware, "mug", [12., 10.1, 10.]).turned(-0.2, 0.75),
+            ],
+            Self::Writer => [
+                Prop::new(Suite::Library, "LowMixed", left),
+                Prop::new(Suite::Library, "letters", [-8., 9.6, 8.]).turned(0.17, 1.),
+                Prop::new(Suite::Cabinetry, "walnutDrawers", right),
+                Prop::new(Suite::Study, "clock", [8., 10.1, 8.]).turned(-0.18, 0.9),
+            ],
+        }
+    }
+
+    fn install(self, out: &mut SurfaceMeshData, opening: windows::Opening, center: Vec3, unit: Vec3) {
+        // Recess the window into the back 16px of the solid 32px bay.
+        // The fronts of both cabinets end before the aisle beside the quilt.
+        let at = center - unit * Vec3::Z * 8.;
+        let brace = unit * Vec3::new(1., 1., 1. / 3.);
+        Suite::Eaves.attach(out, "Brace", at, brace, Quat::IDENTITY);
+        opening.place(out, at, unit, Quat::IDENTITY);
+        for prop in self.pieces() {
+            prop.install(out, center, unit);
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
 pub(super) enum Feature {
     Gallery { lakeside: bool },
     Vault,
@@ -175,6 +229,7 @@ pub(super) enum Feature {
     Steps(&'static str),
     Pair,
     Window(windows::Opening, f32),
+    Bedside(windows::Opening, Nook),
     Panel(&'static str, f32),
     Corner,
 }
@@ -185,7 +240,8 @@ impl Feature {
             Self::Gallery { .. } => (20, 12),
             Self::Vault => (12, 12),
             Self::Pair => (16, 8),
-            Self::Rug(..) | Self::Steps(_) | Self::Window(..) | Self::Panel(..) | Self::Corner => (4, 4),
+            Self::Rug(..) | Self::Steps(_) | Self::Window(..) | Self::Bedside(..)
+            | Self::Panel(..) | Self::Corner => (4, 4),
         }
     }
 
@@ -200,7 +256,7 @@ impl Feature {
         let (w, d) = self.size();
         let unit = housewares::unit(&frame.grid);
         let center = Vec3::from_array(frame.point([w as f32 * 0.5, 0., d as f32 * 0.5]));
-        if matches!(self, Self::Rug(..) | Self::Pair | Self::Steps(_)) {
+        if matches!(self, Self::Rug(..) | Self::Pair | Self::Steps(_) | Self::Bedside(..)) {
             frame.floor(w, d);
         }
         let out = &mut frame.mesh.solid;
@@ -226,6 +282,7 @@ impl Feature {
                 Suite::Eaves.attach(out, "Sill", sill, unit, Quat::from_rotation_y(PI));
                 Suite::Eaves.attach(out, "Cap", post, unit, Quat::IDENTITY);
             }
+            Self::Bedside(opening, nook) => nook.install(out, opening, center, unit),
             Self::Window(_, yaw) | Self::Panel(_, yaw) => {
                 let turn = Quat::from_rotation_y(yaw);
                 let at = center + turn * Vec3::Z * unit * 8.;

@@ -620,41 +620,16 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         "MnMothlightLodge" => (
             HONEY,
             &[
-                (MOTHOSAIC, &[(5, 10), (20, 10), (5, 18), (20, 18)]),
-                (
-                    WING,
-                    &[
-                        (6, 10),
-                        (7, 9),
-                        (19, 10),
-                        (18, 9),
-                        (6, 18),
-                        (7, 17),
-                        (19, 18),
-                        (18, 17),
-                    ],
-                ),
-                (
-                    STITCH,
-                    &[
-                        (6, 26),
-                        (7, 26),
-                        (8, 26),
-                        (9, 26),
-                        (16, 26),
-                        (17, 26),
-                        (18, 26),
-                        (19, 26),
-                    ],
-                ),
+                // A single flight toward the painted wings by the hearth.
+                (MOTHOSAIC, &[(5, 10)]),
+                (WING, &[(6, 10), (7, 9)]),
+                (RIPPLE, &[(19, 10), (20, 10)]),
+                (STITCH, &[(7, 26), (8, 26), (9, 26), (16, 26), (17, 26), (18, 26)]),
             ],
         ),
         "MnMothlightLoft" => (
             ROSE,
-            &[
-                (MOTHOSAIC, &[(4, 5), (8, 5), (12, 5)]),
-                (STITCH, &[(5, 5), (9, 5), (13, 5)]),
-            ],
+            &[(QUILT_STAR, &[(4, 5)]), (PINE, &[(8, 5)]), (WAVE, &[(12, 5)])],
         ),
         "MnNorthShorePieShop" => (
             ROSE,
