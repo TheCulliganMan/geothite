@@ -63,6 +63,7 @@ impl Flight {
         person: &Person,
         progress: f32,
         opponent_distance: Option<f32>,
+        to_partner: bool,
     ) -> Option<Transform> {
         if progress >= 1. {
             return None;
@@ -90,7 +91,11 @@ impl Flight {
             let height = person.rig.height * person.model_scale.y;
             let remaining = ((1. - age) * (10. / 3.)).clamp(0., 1.);
             let size = remaining * remaining * (3. - 2. * remaining);
-            Transform::from_translation(arc(start.translation, height, opponent_distance, age))
+            let mut point = arc(start.translation, height, opponent_distance, age);
+            if to_partner && let Some(distance) = opponent_distance {
+                point.z = start.translation.z + (distance - start.translation.z) * age;
+            }
+            Transform::from_translation(point)
                 .with_rotation(spin * start.rotation)
                 .with_scale(Vec3::splat(size))
         };

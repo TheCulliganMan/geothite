@@ -49,9 +49,11 @@ impl TrainerPose {
         let follow = pulse(p, 0.43, 0.754, 1.19);
         let snap = pulse(p, 0.55, 0.682, 0.92);
         // Lift before moving the shoe. Plant on frame 12, four ticks
-        // before release, and stay over that mark through recovery.
-        let lift = pulse(p, 4. / 26., 8. / 26., 12. / 26.);
-        let plant = ease((26. * p - 7.) / 5.);
+        // before release, then recover to the persistent battle stance.
+        let recovery = ease((1. - p) * 26. / 7.);
+        let lift = pulse(p, 4. / 26., 8. / 26., 12. / 26.)
+            + 0.46 * pulse(p, 19. / 26., 22. / 26., 1.);
+        let plant = ease((26. * p - 7.) / 5.) * recovery;
         let grip = 1. - ease((p - 0.559) / 0.096);
         let arm = swing(p);
         let roll = 0.36 * pulse(p, 0.155, 0.445, 0.62) - 0.65 * snap;
@@ -59,10 +61,10 @@ impl TrainerPose {
         Some(Delivery {
             entry: entry(p),
             step: vec3(0.016 * plant, 0.086 * lift, 0.095 * plant - 0.048 * lift),
-            hip_turn: -0.29 * load + 0.40 * stride,
+            hip_turn: (-0.29 * load + 0.40 * stride) * recovery,
             heel: 0.59 * pulse(p, 0.371, 0.67, 0.995),
-            forward: -0.066 * load + 0.129 * stride + 0.059 * follow,
-            lean: -0.09 * load + 0.073 * stride + 0.295 * follow,
+            forward: (-0.066 * load + 0.129 * stride + 0.059 * follow) * recovery,
+            lean: (-0.09 * load + 0.073 * stride + 0.295 * follow) * recovery,
             arm,
             wrist: Quat::from_rotation_x(flex) * Quat::from_axis_angle(arm[1], roll),
             grip,
@@ -76,7 +78,7 @@ fn pulse(p: f32, start: f32, peak: f32, end: f32) -> f32 {
 }
 
 fn entry(progress: f32) -> f32 {
-    ease(progress * 26. / 5.)
+    ease(progress * 26. / 5.) * ease((1. - progress) * 26. / 7.)
 }
 
 /// Dialogue can release the throw during the first command or after it

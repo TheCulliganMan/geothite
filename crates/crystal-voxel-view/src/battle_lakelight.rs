@@ -48,20 +48,6 @@ impl Signature {
         })
     }
 
-    /// Orbit, dip (degrees), and the point in the cue where the camera
-    /// crosses the establishing angle. Keep a high view of ground markings.
-    pub(in crate::battle_view) fn shot(self) -> (f32, f32, f32) {
-        match self {
-            Self::Rivet | Self::Fang => (9., 5., 0.48),
-            Self::Flare | Self::Star => (11., 7., 0.53),
-            Self::Bank | Self::Tag => (13., 3., 0.37),
-            Self::Echo | Self::Chord => (8., 4., 0.50),
-            Self::Herd => (9., 8., 0.45),
-            Self::Veil => (12., 4., 0.51),
-            Self::Stomp | Self::Trail => (10., 1., 0.44),
-        }
-    }
-
     pub(super) fn formation(self, frame: u16, progress: f32) -> Formation {
         // First traveling cel and first hit star in the corresponding pack
         // script. Pole Star gathers light well before the bolt leaves.

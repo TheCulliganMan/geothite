@@ -7,12 +7,8 @@ pub(super) fn shot(
     bodies: [Option<BattleBody>; 2],
     frame: &VisualBattleFrame,
 ) -> BattleSceneLayout {
-    // A faint is a short, source-timed picture-bank drop. Keep its established
-    // camera steady rather than adding a rapid orbit around the disappearance.
-    if frame
-        .cues
-        .iter()
-        .any(|cue| cue.kind == VisualBattleCueKind::Faint)
+    if frame.map_id.starts_with("Mn")
+        || frame.cues.iter().any(|cue| cue.kind == VisualBattleCueKind::Faint)
     {
         return base.clone();
     }
@@ -56,12 +52,6 @@ pub(super) fn shot(
         return base.clone();
     }
     let progress = cue.progress.clamp(0.0, 1.0);
-    // A visible HP tween can start almost anywhere on the health bar.
-    // Northstar lets the rig play its recoil while the camera stays settled.
-    let regional = frame.map_id.starts_with("Mn");
-    if regional && cue.kind == VisualBattleCueKind::Impact {
-        return base.clone();
-    }
     // Ease into a low attacking angle, track across the pair at impact, then
     // return to the establishing shot. Remain on one side of the action axis.
     let envelope = (PI * progress).sin().powi(2);
@@ -80,22 +70,8 @@ pub(super) fn shot(
         VisualBattleCueKind::Faint => (8.0, -8.0),
         _ => return base.clone(),
     };
-    let (sweep, dip) = if regional && cue.kind == VisualBattleCueKind::Move {
-        // Sweep with the release, then coast back to the same framing. Keep
-        // short gestures tame. The layout still has final say on body fit.
-        let (arc, dip, release) = flourish::shot(cue);
-        let t = ((progress - release) / 0.6 + 0.5).clamp(0., 1.);
-        let track = t * t * (3. - 2. * t);
-        (
-            direction * (track * 2. - 1.) * arc * envelope,
-            dip * envelope,
-        )
-    } else {
-        (
-            direction * (progress * 2.0 - 1.0) * orbit * envelope,
-            lowering * envelope,
-        )
-    };
+    let sweep = direction * (progress * 2.0 - 1.0) * orbit * envelope;
+    let dip = lowering * envelope;
     let axis = (base.origins[1] - base.origins[0]) * Vec3::new(1.0, 0.0, 1.0);
     let Some(axis) = axis.try_normalize() else {
         return base.clone();
@@ -111,19 +87,7 @@ pub(super) fn shot(
     let Some(angular) = base.battle_shot(bodies, yaw + sweep.to_radians(), shot_elevation) else {
         return base.clone();
     };
-    // No new timer or action trigger: during an actual move or sendout
-    // use the same source envelope to dolly into a verified two-body shot.
-    // Impact (HP tween) and faint remain at the shared establishing camera.
-    if regional
-        && matches!(
-            cue.kind,
-            VisualBattleCueKind::Move | VisualBattleCueKind::SendOut
-        )
-    {
-        angular.action_dolly(bodies, envelope * 0.88)
-    } else {
-        angular
-    }
+    angular
 }
 
 /// Stay as close as possible to the requested shot along its angular path.
@@ -154,41 +118,6 @@ pub(super) fn constrain_shot(
     };
     let start = angles(base);
     let end = angles(requested);
-    // A rejected dolly may still have a perfectly valid angular shot. Ease
-    // back along the same camera ray/translation before sacrificing the
-    // angle, so approaching foreground scenery cannot abruptly snap wide.
-    if bodies
-        .iter()
-        .flatten()
-        .all(|body| body.regional && body.modeled)
-        && let Some(mut angular) = base.battle_shot(bodies, end.x, end.y)
-        && angular
-            .camera
-            .translation
-            .distance(requested.camera.translation)
-            > 0.0001
-        && accept(&mut angular)
-    {
-        let mut chosen = angular.clone();
-        let (mut low, mut high) = (0.0, 1.0);
-        for _ in 0..8 {
-            let fraction = (low + high) * 0.5;
-            let mut trial = angular.clone();
-            trial.camera.translation = angular
-                .camera
-                .translation
-                .lerp(requested.camera.translation, fraction);
-            trial.distance = angular.distance + (requested.distance - angular.distance) * fraction;
-            trial.far = angular.far.max(requested.far);
-            if accept(&mut trial) {
-                low = fraction;
-                chosen = trial;
-            } else {
-                high = fraction;
-            }
-        }
-        return accept(&mut chosen).then_some(chosen);
-    }
     let yaw = end.x - start.x;
     let delta = Vec2::new(yaw.sin().atan2(yaw.cos()), end.y - start.y);
     let (mut low, mut high) = (0.0, 1.0);
@@ -248,36 +177,17 @@ mod tests {
         (base, bodies, frame)
     }
     #[test]
-    fn signature_shots_rejoin_the_base_and_ignore_hp_bar_progress() {
+    fn northstar_keeps_a_single_lens_through_send_out_and_moves() {
         let (base, bodies, mut frame) = fixture();
         frame.map_id = Arc::from("MnDevilsKettle");
-        let catalog = flourish::tests::lakelight_catalog();
-        let signatures = catalog["moves"]
-            .as_array()
-            .expect("Lakelight moves")
-            .iter()
-            .map(|entry| entry["id"].as_str().expect("move ID"));
-        for name in ["PADDLE_SWEEP", "SLIPPER_WALTZ", "RIMEBRAND"]
-            .into_iter()
-            .chain(signatures)
-        {
-            frame.cues[0].move_id = Arc::from(name);
-            let mut previous = base.camera;
+        for kind in [VisualBattleCueKind::SendOut, VisualBattleCueKind::Move,
+            VisualBattleCueKind::Impact, VisualBattleCueKind::Withdraw] {
+            frame.cues[0].kind = kind;
             for tick in 0..=60 {
                 frame.cues[0].progress = tick as f32 / 60.;
-                let view = shot(&base, bodies, &frame);
-                if tick == 0 || tick == 60 {
-                    assert_eq!(view, base);
-                } else if tick == 30 {
-                    assert_ne!(view.camera, base.camera);
-                }
-                assert!(view.camera.rotation.angle_between(previous.rotation) < 0.04);
-                previous = view.camera;
+                assert_eq!(shot(&base, bodies, &frame), base);
             }
         }
-        frame.cues[0].kind = VisualBattleCueKind::Impact;
-        frame.cues[0].progress = 0.53;
-        assert_eq!(shot(&base, bodies, &frame), base);
     }
 
     #[test]

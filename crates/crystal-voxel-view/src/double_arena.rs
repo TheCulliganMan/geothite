@@ -167,7 +167,11 @@ pub(super) fn layout(
             .as_ref()
             .and_then(|t| trainers::body(&t.source_id))
         {
-            points.extend(body.corners(Transform::from_translation(origin).with_scale(body.scale)));
+            let mark = if frame.map_id.starts_with("Mn") {
+                layout.origins = [0,1].map(|i| (origins[i] + origins[i+2])*0.5);
+                trainers::station(&layout, side)
+            } else { origin };
+            points.extend(body.corners(Transform::from_translation(mark).with_scale(body.scale)));
         }
     }
     layout.fit_formation(viewport, bounds, &points);

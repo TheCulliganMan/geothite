@@ -14,22 +14,6 @@ mod formation;
 mod lakelight;
 use formation::Formation;
 
-pub(super) fn shot(cue: &VisualBattleCue) -> (f32, f32, f32) {
-    if let Some(signature) = lakelight::Signature::for_move(cue) {
-        return signature.shot();
-    }
-    Formation::for_move(cue).map_or_else(
-        || {
-            if cue.damaging {
-                (7., 4., 0.48)
-            } else {
-                (4., 2., 0.6)
-            }
-        },
-        |formation| formation.motion.shot(),
-    )
-}
-
 #[path = "battle_trail_surface.rs"]
 pub(super) mod surface;
 

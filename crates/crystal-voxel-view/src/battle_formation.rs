@@ -63,23 +63,6 @@ pub(super) enum Motion {
     Trap,
 }
 
-impl Motion {
-    pub(super) fn shot(self) -> (f32, f32, f32) {
-        match self {
-            Self::Rush => (13., 3., 0.40),
-            Self::Arch => (10., 8., 0.52),
-            Self::Stamp => (9., 1., 0.42),
-            Self::Fan => (14., 6., 0.48),
-            Self::Volley => (10., 4., 0.45),
-            Self::Echo => (8., 4., 0.53),
-            Self::Draw => (10., 5., 0.58),
-            Self::Ward => (6., 2., 0.56),
-            Self::Weather => (6., 7., 0.50),
-            Self::Trap => (8., 1., 0.54),
-        }
-    }
-}
-
 /// Four staggered ranks of eight. The same indices carry a continuous
 /// trajectory through gathering, travel and the final drift or return.
 #[derive(Clone, Copy)]

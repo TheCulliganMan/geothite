@@ -987,7 +987,20 @@ fn presented_battler_pose(
 ) -> Transform {
     let mut pose = base;
     pose.translation += battler_displacement(frame, battler, layout, bounds, base);
-    if normal_send_out_reveal(frame, battler) && bounds.is_some() {
+    if frame.map_id.starts_with("Mn") && bounds.is_some()
+        && let Some(source) = frame.source.as_ref().filter(|s| s.frame <= 14)
+        && frame.cues.iter().any(|cue| cue.kind == VisualBattleCueKind::SendOut
+            && cue.side == battler.side && cue.move_id.as_ref() == "SEND_OUT"
+            && cue.progress < 0.4)
+    {
+        // Keep the original smoke and reveal tick. Grow from the release
+        // mark through the following frames without moving the feet or lens.
+        let t = ((source.frame as f32 - 3.) / 11.).clamp(0., 1.);
+        let factor = 0.12 + 0.88 * t * t * (3. - 2. * t);
+        let mark = layout.origins[battler.side.index()];
+        pose.translation = mark + (pose.translation - mark) * factor;
+        pose.scale *= factor;
+    } else if normal_send_out_reveal(frame, battler) && bounds.is_some() {
         let tick = frame.source.as_ref().expect("send-out source frame").frame;
         let tiles = match (battler.side, tick) {
             (VisualBattleSide::Player, 4) => 2.,
@@ -1130,6 +1143,8 @@ fn sync_battle_layout(
     mut pending: Local<PendingBattleCameraFit>,
 ) {
     if !frame.active || frame.use_source_scene || frame.validate().is_err() {
+        *previous = None;
+        *establishing = None;
         #[cfg(not(target_arch = "wasm32"))]
         {
             pending.task = None;
@@ -1163,7 +1178,7 @@ fn sync_battle_layout(
             }
             BattleBody::source_card(battler.texture_size.x / battler.texture_size.y)
         });
-        let native=!frame.use_source_scene && !frame.uses_source_scanlines() && frame.capture.is_none()
+        let native=!frame.map_id.starts_with("Mn") && !frame.use_source_scene && !frame.uses_source_scanlines() && frame.capture.is_none()
             && frame.trainers.iter().flatten().all(|trainer|!trainer.visible)
             && (0..4).all(|slot|frame.actor(slot).is_some_and(|battler|
                 battler.allow_species_model && !uses_source_picture(&frame,battler)
@@ -1482,6 +1497,7 @@ fn sync_battle_layout(
             next
         };
         let next = if !scenery.accepted()
+            && frame.trainers.iter().all(Option::is_none)
             && frame.map_id.starts_with("Mn")
             && shot_bodies
                 .iter()
@@ -1503,9 +1519,29 @@ fn sync_battle_layout(
         } else {
             next
         };
+        let next = if frame.map_id.starts_with("Mn") {
+            // Keep the same source-safe lens even on a quiet command frame.
+            // Reusing the action proof also keeps the floor and fog stable.
+            let mut steady = if next.has_retained_motion_lens() || next.has_native_crop() {
+                next.native_source_safety(shot_bodies)
+            } else {
+                next
+            };
+            let mut staged = steady.clone();
+            trainers::compose(&mut staged, &frame, shot_bodies);
+            if !scenery.accepted() || scenery.constrain_camera(&mut staged, shot_bodies, viewport) {
+                staged
+            } else {
+                scenery.constrain_layout(&mut steady, shot_bodies, viewport);
+                steady
+            }
+        } else { next };
         *establishing = Some(next.clone());
         layout.set_if_neq(next);
         *previous = Some(key);
+    }
+    if frame.map_id.starts_with("Mn") {
+        return;
     }
     if let Some(base) = establishing.as_ref() {
         let shot_bodies = if scenery.accepted() {
@@ -1526,7 +1562,7 @@ fn sync_battle_layout(
             || (base.has_retained_motion_lens() && (literal_picture || retained_source_lens_phase(&frame))))
             .then(|| base.native_source_safety(shot_bodies));
         let base = literal_safety.as_ref().unwrap_or(base);
-        let next = if frame.map_id.starts_with("Mn") && reduced.as_deref().is_some_and(|v| v.0) {
+        let next = if reduced.as_deref().is_some_and(|v| v.0) {
             base.clone()
         } else {
             battle_camera::shot(base, shot_bodies, &frame)
@@ -2389,8 +2425,9 @@ fn sync_battle_scene(
         frame
             .trainers
             .iter()
-            .flatten()
-            .filter(|trainer| trainer.visible)
+            .enumerate()
+            .filter(|(index, _)| trainers::present(&frame, *index))
+            .filter_map(|(_, trainer)| trainer.as_ref())
             .filter(|trainer| trainers::kind(&trainer.source_id).is_some())
             .map(|trainer| trainer.source_id.to_string())
             .collect()

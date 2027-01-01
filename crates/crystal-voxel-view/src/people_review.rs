@@ -941,7 +941,7 @@ fn capture(
             );
             if let Some(ball) = &ball
                 && let Some(progress) = trainer.and_then(TrainerPose::release_progress)
-                && let Some(pose) = flight.sample(&person, progress, None)
+                && let Some(pose) = flight.sample(&person, progress, None, false)
             {
                 let entity = ball.spawn(&mut commands, root, VOXEL_RENDER_LAYER);
                 commands.entity(entity).insert((pose, Visibility::Inherited));

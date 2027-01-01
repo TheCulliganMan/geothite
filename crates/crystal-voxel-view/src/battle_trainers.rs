@@ -68,8 +68,7 @@ pub(super) fn body(source: &str) -> Option<BattleBody> {
     ))
 }
 
-/// Reserve trainer height throughout the encounter so narration cannot refit
-/// the camera when a trainer replaces a Pokémon at the same checked contact.
+/// Reserve the full release gesture, including the follow-through.
 pub(super) fn reserve(mut body: BattleBody, source: &str) -> BattleBody {
     let Some(kind) = kind(source) else {
         return body;
@@ -105,6 +104,58 @@ pub(super) fn reserve(mut body: BattleBody, source: &str) -> BattleBody {
     let (old_min, old_max) = body.source_bank_bounds.unwrap_or((body.min, body.max));
     body.source_bank_bounds = Some((old_min.min(min), old_max.max(max)));
     body
+}
+
+/// Reuse the authenticated participants throughout a Northstar encounter.
+/// The portrait flag still drives the source presentation and other regions.
+pub(super) fn present(frame: &VisualBattleFrame, index: usize) -> bool {
+    frame.trainers[index].as_ref().is_some_and(|t| t.visible || frame.map_id.starts_with("Mn"))
+}
+
+/// Offset the coach along the team's own end of the lane. When looking
+/// almost straight down that lane, stagger the two coaches to opposite
+/// sides to keep the partner visible. The same mark drives fit and draw.
+pub(super) fn station(layout: &BattleSceneLayout, index: usize) -> Vec3 {
+    let origin = layout.origins[index];
+    let axis = ((origin - layout.origins[1-index]) * Vec3::new(1.,0.,1.)).normalize_or_zero();
+    let across = axis.cross(Vec3::Y);
+    let right = *layout.camera.right();
+    let lateral = across.dot(right);
+    let sign = if index == 0 { -1. } else { 1. };
+    let offset = sign * lateral * 0.78 * WORLD_UNITS_PER_METER;
+    origin + axis * layout.trainer_setback[index] + across * offset
+}
+
+/// Compose once from the complete motion, card and trainer envelopes.
+/// A throw, recoil or HP update cannot select a different lens.
+pub(super) fn compose(
+    layout: &mut BattleSceneLayout,
+    frame: &VisualBattleFrame,
+    bodies: [Option<BattleBody>; 2],
+) {
+    let mut points = Vec::with_capacity(32);
+    for index in 0..2 {
+        if let (Some(mut body), Some(pose)) = (bodies[index], layout.body_poses[index]) {
+            points.extend(body.corners(pose));
+            // A large partner's tail can extend farther than a whole trainer
+            // stride. Measure the resting model, never a changing attack pose.
+            body.visual_bounds = None;
+            let origin = layout.origins[index];
+            let axis = ((origin - layout.origins[1-index]) * Vec3::new(1.,0.,1.)).normalize_or_zero();
+            let rear = body.corners(pose).into_iter().map(|p| (p-origin).dot(axis)).fold(0., f32::max);
+            layout.trainer_setback[index] = layout.trainer_setback[index].max(rear + 0.78 * WORLD_UNITS_PER_METER);
+        }
+        if let Some(trainer) = &frame.trainers[index]
+            && let Some(human) = body(&trainer.source_id)
+        {
+            let pose = Transform::from_translation(station(layout,index)).with_scale(human.scale);
+            points.extend(reserve(human, &trainer.source_id).corners(pose));
+        }
+    }
+    let mut candidate = layout.clone();
+    if candidate.fit_native_formation(&points) {
+        *layout = candidate;
+    }
 }
 
 struct Instance {
@@ -228,11 +279,11 @@ pub(super) fn sync(
         };
         // Preparation renders to the hidden battle image, warming the real
         // skin/material pipelines before the field wipe exposes this camera.
-        let visible =
-            (status.active || status.prepared) && trainer.is_some_and(|trainer| trainer.visible);
+        let visible = (status.active || status.prepared) && present(&frame, index);
         let look = crate::npc_appearance::look(kind);
-        let origin = layout.origins[index];
-        let direction = layout.origins[1 - index] - origin;
+        let staged = frame.map_id.starts_with("Mn");
+        let origin = if staged { station(&layout, index) } else { layout.origins[index] };
+        let direction = layout.origins[if staged { index } else { 1-index }] - origin;
         let rotation = Quat::from_rotation_y(direction.x.atan2(direction.z));
         let rig = if let Some(instance) = &state.instances[index] {
             instance.person.rig.clone()
@@ -278,6 +329,7 @@ pub(super) fn sync(
                         &instance.person,
                         p,
                         Some(direction.x.hypot(direction.z) / WORLD_UNITS_PER_METER),
+                        staged,
                     )
                 {
                     let entity = *instance.release_ball.get_or_insert_with(|| {
