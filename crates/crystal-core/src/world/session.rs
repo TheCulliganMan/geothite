@@ -3595,6 +3595,24 @@ impl OverworldSession {
             .is_some_and(|until_frame| self.frame < *until_frame)
     }
 
+    /// Whether the tile has both an authored warp and an entrance facing this
+    /// approach. Occupancy, admission and entry still use the normal step.
+    pub fn is_door_approach(&self, tile: TilePosition, direction: Direction) -> bool {
+        let Some(sample) = sample_collision(&self.map, &self.tileset, tile) else {
+            return false;
+        };
+        let door = matches!(
+            sample.permission,
+            permissions::DOOR | permissions::DOOR_75 | permissions::DOOR_79 | permissions::DOOR_7D
+        );
+        (door || directional_warp_facing(sample.permission) == Some(direction))
+            && self
+                .map_events
+                .warps
+                .iter()
+                .any(|warp| warp_tile_position_checked(warp) == Some(tile))
+    }
+
     pub fn check_warp_checked(&self) -> Result<Option<WarpTrigger>, OverworldEventCoordinateError> {
         self.check_warp_with_directional_policy(true)
     }

@@ -130,6 +130,22 @@ fn button(direction: Direction) -> GameButton {
     }
 }
 
+// A turn can leave the capsule straddling a door jamb. If the direct step
+// succeeded but the footprint hit the jamb, spend the blocked motion sliding
+// inward. The next tick probes the doorway again before moving forward.
+fn doorway_motion(vector: Vec2, offset: [f32; 2], axis: usize) -> Vec2 {
+    let across = 1 - axis;
+    if offset[across].abs() <= 0.22
+        || offset[axis] * vector[axis].signum() < 0.22
+        || vector[across].abs() > 0.2 * vector[axis].abs()
+    {
+        return vector;
+    }
+    let mut slide = Vec2::ZERO;
+    slide[across] = -offset[across].signum() * vector.length();
+    slide
+}
+
 /// Called only after the production input owner releases field movement.
 pub(super) fn prepare(
     shell: &mut BevyRuntimeShell,
@@ -227,6 +243,7 @@ pub(super) fn prepare(
     let mut adjacent_modes = [world.player.mode; 4];
     let forward = vector_direction(vector);
     let mut forward_mode = world.player.mode;
+    let mut forward_step = None;
     for (index, direction) in directions.into_iter().enumerate() {
         let mut player = world.player;
         let result = probe(&mut player, direction)?;
@@ -235,6 +252,7 @@ pub(super) fn prepare(
             adjacent_modes[index] = player.mode;
             if Some(direction) == forward {
                 forward_mode = player.mode;
+                forward_step = Some((index, player.tile));
             }
         }
         if let StepOutcome::BlockedByObject {
@@ -336,10 +354,21 @@ pub(super) fn prepare(
         shell.natural_movement.facing = Some(Vec2::new(vector.x, -vector.y).normalize());
     }
     let before = shell.natural_movement.position.offset;
+    let motion = if let Some((index, tile)) = forward_step
+        && !open[index]
+        && world.player.mode == MovementMode::Normal
+        && forward_mode == MovementMode::Normal
+        && world.map.name.starts_with("Mn")
+        && world.is_door_approach(tile, directions[index])
+    {
+        doorway_motion(vector, before, index / 2)
+    } else {
+        vector
+    };
     let next = shell
         .natural_movement
         .position
-        .advance(vector.to_array(), speed, open);
+        .advance(motion.to_array(), speed, open);
     shell.natural_movement.travel =
         Vec2::from_array(shell.natural_movement.position.offset) - Vec2::from_array(before);
     shell.natural_movement.gait = if next.is_none() && shell.natural_movement.position.offset == before {
@@ -387,6 +416,40 @@ mod tests {
     use super::*;
     include!("tests/continuous_connections.rs");
     include!("tests/mouse_movement.rs");
+
+    #[test]
+    fn held_forward_clears_either_jamb_before_stepping_through() {
+        for side in [-1., 1.] {
+            let mut position = FreeMovement {
+                offset: [side * 0.375, -0.22],
+            };
+            for _ in 0..2 {
+                let input = doorway_motion(Vec2::NEG_Y, position.offset, 1);
+                assert_eq!(
+                    position.advance(input.to_array(), 0.125, [true, true, false, true]),
+                    None
+                );
+            }
+            assert!(position.offset[0].abs() <= 0.22);
+            assert_eq!(position.offset[1], -0.22);
+            for _ in 0..2 {
+                assert_eq!(position.advance([0., -1.], 0.125, [true; 4]), None);
+            }
+            assert_eq!(
+                position.advance([0., -1.], 0.125, [true; 4]),
+                Some(Direction::Up)
+            );
+        }
+    }
+
+    #[test]
+    fn door_slide_preserves_sideways_intent_and_analog_speed() {
+        let diagonal = Vec2::new(-0.5, -0.5);
+        assert_eq!(doorway_motion(diagonal, [-0.375, -0.22], 1), diagonal);
+        let stick = Vec2::new(0.5, 0.);
+        assert_eq!(doorway_motion(stick, [0.22, 0.375], 0), Vec2::new(0., -0.5));
+        assert_eq!(doorway_motion(stick, [0., 0.375], 0), stick);
+    }
 
     #[test]
     fn display_motion_stays_continuous_when_the_cell_origin_changes() {

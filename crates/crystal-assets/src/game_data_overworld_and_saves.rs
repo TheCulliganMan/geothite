@@ -1128,17 +1128,7 @@ impl GameDataSet {
         ) else {
             return false;
         };
-        declared(target)
-            && permission_at(target).is_some_and(|permission| {
-                matches!(
-                    permission,
-                    permissions::DOOR
-                        | permissions::DOOR_75
-                        | permissions::DOOR_79
-                        | permissions::DOOR_7D
-                ) || crystal_core::world::collision::directional_warp_facing(permission)
-                    == Some(direction)
-            })
+        session.is_door_approach(target, direction)
     }
 
     pub fn apply_overworld_input<S>(
