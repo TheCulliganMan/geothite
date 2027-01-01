@@ -843,8 +843,9 @@ fn advance_visible_send_out_animation(runtime_shell: &mut BevyRuntimeShell) -> R
     if finished {
         runtime_shell.visible_send_out_animation = None;
         if wild_entrance {
-            if runtime_shell.shell.snapshot()?.trainer.options.battle_scene == BattleScene::On {
-                start_visible_enemy_frontpic_animation(runtime_shell, 0)?;
+            let snapshot = cached_runtime_snapshot(runtime_shell)?;
+            if snapshot.trainer.options.battle_scene == BattleScene::On {
+                start_visible_enemy_frontpic_animation(runtime_shell, &snapshot, 0)?;
             }
             mark_runtime_presentation_dirty(runtime_shell);
             return Ok(());
@@ -859,7 +860,7 @@ fn advance_visible_send_out_animation(runtime_shell: &mut BevyRuntimeShell) -> R
                     RuntimeBattleKind::Wild { .. } | RuntimeBattleKind::StaticWild { .. } => 0,
                 })
                 .unwrap_or(0);
-            start_visible_enemy_frontpic_animation(runtime_shell, speed)?;
+            start_visible_enemy_frontpic_animation(runtime_shell, &snapshot, speed)?;
         }
         if let Some((species_id, reason, _)) = runtime_shell
             .pending_battle_cries_after_messages
@@ -883,9 +884,9 @@ fn visible_send_out_side_is_shiny(
 
 fn start_visible_enemy_frontpic_animation(
     runtime_shell: &mut BevyRuntimeShell,
+    snapshot: &RuntimeShellSnapshot,
     speed: u16,
 ) -> Result<()> {
-    let snapshot = runtime_shell.shell.snapshot()?;
     let species_id = snapshot
         .battle
         .as_ref()
@@ -907,7 +908,6 @@ fn start_visible_enemy_frontpic_animation(
         wait: 0,
         frame: 0,
     });
-    mark_runtime_snapshot_dirty(runtime_shell);
     Ok(())
 }
 
@@ -925,9 +925,8 @@ fn advance_visible_frontpic_animation(runtime_shell: &mut BevyRuntimeShell) -> R
                 "missing exported frontpic animation for {}",
                 animation.species_id
             )
-        })?
-        .clone();
-    if !step_visible_frontpic_animation(&mut animation, &program)? {
+        })?;
+    if !step_visible_frontpic_animation(&mut animation, program)? {
         runtime_shell.visible_frontpic_animation = Some(animation);
     } else {
         expose_visible_switch_text(runtime_shell);

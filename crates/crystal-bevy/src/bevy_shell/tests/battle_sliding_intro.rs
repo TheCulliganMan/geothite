@@ -27,7 +27,12 @@ fn battle_sliding_intro_owns_73_frames_without_dismissing_narration() {
         assert!(!visible_special_vblank_handler_active(&shell));
         press_visible_a_button(&mut shell).expect("A during intro is ignored");
         assert_eq!(shell.battle_messages, messages);
+        let snapshot = cached_runtime_snapshot(&mut shell).expect("battle before slide tick");
         advance_visible_battle_sliding_intro(&mut shell);
+        assert!(Arc::ptr_eq(
+            &snapshot,
+            &cached_runtime_snapshot(&mut shell).expect("battle after slide tick")
+        ));
     }
     assert_eq!(shell.visible_battle_sliding_intro, None);
     // A wild/static encounter keeps ownership for its frontpic animation;

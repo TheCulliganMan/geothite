@@ -30,11 +30,13 @@ fn advance_visible_battle_sliding_intro(shell: &mut BevyRuntimeShell) {
         }
     }
     advance_minnesota_entrance_text(shell);
-    mark_runtime_snapshot_dirty(shell);
+    // The slide and text printer change presentation only. Keep the battle
+    // snapshot shared through all 73 ticks, including the front picture.
+    mark_runtime_presentation_dirty(shell);
 }
 
 fn begin_visible_wild_entrance_animation(shell: &mut BevyRuntimeShell) -> Result<()> {
-    let snapshot = shell.shell.snapshot()?;
+    let snapshot = cached_runtime_snapshot(shell)?;
     let Some(battle) = snapshot.battle.as_ref() else { return Ok(()); };
     if matches!(battle.kind, RuntimeBattleKind::Wild { .. } | RuntimeBattleKind::StaticWild { .. }) {
         // BattleStartMessage requests ANIM_SEND_OUT_MON with parameter 1:
@@ -47,7 +49,7 @@ fn begin_visible_wild_entrance_animation(shell: &mut BevyRuntimeShell) -> Result
             });
             queue_visible_shell_sound_effect(shell, "SFX_SHINE")?;
         } else if snapshot.trainer.options.battle_scene == BattleScene::On {
-            start_visible_enemy_frontpic_animation(shell, 0)?;
+            start_visible_enemy_frontpic_animation(shell, &snapshot, 0)?;
         }
     }
     Ok(())
