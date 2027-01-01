@@ -5930,6 +5930,7 @@ fn reset_visible_battle_presentation(runtime_shell: &mut BevyRuntimeShell) {
     runtime_shell.victory_music_after_messages = None;
     runtime_shell.visible_catch_tutorial = None;
     runtime_shell.visible_battle_transition = None;
+    runtime_shell.wild_entry_hold = Default::default();
     runtime_shell.visible_battle_sliding_intro = None;
     runtime_shell.visible_capture_animation = None;
     runtime_shell.visible_move_animations.clear();

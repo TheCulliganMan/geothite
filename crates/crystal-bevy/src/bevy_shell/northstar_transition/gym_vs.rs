@@ -705,7 +705,7 @@ mod tests {
             ("rotation-bridge", Style::Duel(Intro::LiftBridge)),
             ("wild", Style::Aurora),
         ] {
-            let frame = art::paint(160, 144, style, 0.75, 0.0, false, None);
+            let frame = art::paint((160, 144), style, 0.75, 0.0, false, 0, None);
             image::save_buffer(
                 dir.join(format!("{file}.png")),
                 &frame,

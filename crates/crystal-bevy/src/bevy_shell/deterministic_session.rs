@@ -965,20 +965,23 @@ fn apply_keyboard_input(
             // Boy frames. Consume the complete bounded tick budget so that
             // rendering cost cannot stretch battle entry or make its motion
             // alternate between stalls and single-frame steps.
-            for _ in 0..elapsed_input_ticks {
-                #[cfg(feature = "voxel-view")]
+            for tick in 0..elapsed_input_ticks {
                 if waiting_for_scene
-                    && runtime_shell
-                        .visible_battle_transition
-                        .is_some_and(|transition| {
-                            transition.frame >= northstar_transition::preparation_hold_frame(&runtime_shell,&transition)
-                        })
+                    && let Some(transition) = runtime_shell.visible_battle_transition
+                    && transition.frame >= northstar_transition::preparation_hold_frame(
+                        &runtime_shell, &transition,
+                    )
                 {
-                    // Keep the neutral field after the flashes until the 3D
-                    // target is ready, then play the wipe once. This avoids
-                    // both a long black loading hold and a classic canvas.
+                    // The arena still owns readiness. Only the opaque wild
+                    // illustration consumes the remaining presentation ticks.
+                    if runtime_shell.battle_origin.active.as_deref().is_some_and(|origin| {
+                        northstar_transition::native_wild_duration(origin, &transition).is_some()
+                    }) {
+                        runtime_shell.wild_entry_hold.advance(elapsed_input_ticks - tick);
+                    }
                     break;
                 }
+                runtime_shell.wild_entry_hold.finish();
                 if !waiting_for_scene
                     && northstar_transition::gym_cut_requested(&runtime_shell, false, cel)
                     && let Some(transition) = runtime_shell.visible_battle_transition.as_mut()

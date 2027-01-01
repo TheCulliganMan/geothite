@@ -1,5 +1,5 @@
 //! One camera-sized cel above the live field and the opening battle slide.
-//! The battle controller owns both clocks, including pauses for 3D preparation.
+//! The battle controller owns the timing, including waits for 3D preparation.
 
 mod art;
 mod duel;
@@ -155,6 +155,33 @@ pub(super) fn preparation_hold_frame(
 
 const REVEAL_FRAMES: u8 = 20;
 
+/// Presentation time blocked at the wild reveal, excluding preparation
+/// that overlapped the scheduled intro. Dropping the hold closes its span.
+#[derive(Default)]
+pub(super) struct WildHold {
+    ticks: u64,
+    #[cfg(feature = "voxel-view")]
+    trace: Option<crystal_voxel_view::loading_trace::Span>,
+}
+
+impl WildHold {
+    pub(super) fn finish(&mut self) {
+        if self.ticks != 0 {
+            *self = Self::default();
+        }
+    }
+
+    pub(super) fn advance(&mut self, ticks: u32) {
+        #[cfg(feature = "voxel-view")]
+        if self.ticks == 0 {
+            self.trace = crystal_voxel_view::loading_trace::span("battle.wild_hold", || {
+                serde_json::json!({})
+            });
+        }
+        self.ticks = self.ticks.saturating_add(u64::from(ticks));
+    }
+}
+
 fn entry_card(shell: &BevyRuntimeShell) -> Option<gym_vs::Card> {
     let origin = shell.battle_origin.active.as_deref()?;
     let battle = shell.battle_message_scene.as_deref()?.battle.as_ref()?;
@@ -286,6 +313,7 @@ pub(super) struct Cel {
     size: UVec2,
     frame: u16,
     duration: u16,
+    hold_ticks: u64,
     reveal: u8,
     still: bool,
 }
@@ -294,7 +322,10 @@ impl Cel {
     fn image(self, intros: &TrainerIntros) -> Image {
         #[cfg(feature = "voxel-view")]
         let _trace = crystal_voxel_view::loading_trace::span("battle.overlay", || {
-            serde_json::json!({"frame": self.frame, "width": self.size.x, "height": self.size.y})
+            serde_json::json!({
+                "frame": self.frame, "hold_ticks": self.hold_ticks, "reveal": self.reveal,
+                "width": self.size.x, "height": self.size.y
+            })
         });
         let progress = f32::from(self.frame) / f32::from(self.duration);
         let reveal = f32::from(self.reveal) / f32::from(REVEAL_FRAMES);
@@ -309,12 +340,12 @@ impl Cel {
             )
         } else {
             art::paint(
-                self.size.x as i32,
-                self.size.y as i32,
+                (self.size.x as i32, self.size.y as i32),
                 self.style,
                 progress,
                 reveal,
                 self.still,
+                self.hold_ticks,
                 intros.loobit.as_ref(),
             )
         };
@@ -384,6 +415,7 @@ fn next_cel(
                 frame
             },
             duration,
+            hold_ticks: if still { 0 } else { shell.wild_entry_hold.ticks },
             reveal: 0,
             still,
         });
@@ -401,6 +433,7 @@ fn next_cel(
         .filter(|frame| *frame < REVEAL_FRAMES)?;
     Some(Cel {
         frame: cel.duration,
+        hold_ticks: 0,
         size,
         reveal,
         ..cel

@@ -136,6 +136,7 @@ const OPERATIONS: &[&str] = &[
     "actor.prepare_appearance",
     "actor.animation_envelope",
     "battle.worker_wait",
+    "battle.wild_hold",
     "battle.worker",
     "battle.prepare_models",
     "battle.prepare_pictures",

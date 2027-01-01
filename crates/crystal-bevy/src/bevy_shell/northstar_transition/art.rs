@@ -87,12 +87,12 @@ pub(super) fn paint_card(
 }
 
 pub(super) fn paint(
-    width: i32,
-    height: i32,
+    (width, height): (i32, i32),
     style: Style,
     progress: f32,
     reveal: f32,
     still: bool,
+    hold_ticks: u64,
     loobit: Option<&image::RgbaImage>,
 ) -> Vec<u8> {
     let mut canvas = Canvas {
@@ -117,7 +117,7 @@ pub(super) fn paint(
         if !still {
             super::wild::draw(&mut canvas, style, t);
         }
-        north_star(&mut canvas, center, t);
+        north_star(&mut canvas, center, t, if still { 0 } else { hold_ticks });
     }
     if still {
         let opacity = (progress * 3.0).min(1.0) * (1.0 - reveal);
@@ -139,7 +139,7 @@ pub(super) fn rose(x: i32, y: i32) -> i32 {
     (2 * a + 7 * b).min(6 * a - 3 * b)
 }
 
-fn north_star(canvas: &mut Canvas, (cx, cy): (i32, i32), t: f32) {
+fn north_star(canvas: &mut Canvas, (cx, cy): (i32, i32), t: f32, hold_ticks: u64) {
     let arrival = ((t - 0.22) / 0.35).clamp(0.0, 1.0);
     // A single comet banks into the pole star, then the light gathers for the iris.
     let flight = |p: f32| {
@@ -162,7 +162,19 @@ fn north_star(canvas: &mut Canvas, (cx, cy): (i32, i32), t: f32) {
     let bloom = ((t - 0.46) * 8.0).clamp(0.0, 1.0);
     let settle = ((t - 0.59) * 6.0).clamp(0.0, 1.0);
     let surge = ((t - 0.82).max(0.0) / 0.18).powi(2);
-    let radius = (5.0 + 18.0 * bloom - 9.0 * settle + 14.0 * surge) as i32;
+    let mut radius = (5.0 + 18.0 * bloom - 9.0 * settle + 14.0 * surge) as i32;
+    if hold_ticks != 0 {
+        // Keep the star moving without replaying the wipe, flashing the
+        // field or exposing a partly uploaded arena. Use the LCD tick rate.
+        let phase = (hold_ticks % 120) as f32 * std::f32::consts::TAU / 120.0;
+        radius -= (2.0 * (1.0 - phase.cos())).round() as i32;
+        for i in 0..8 {
+            let angle = phase + i as f32 * std::f32::consts::FRAC_PI_4;
+            let (dy, dx) = angle.sin_cos();
+            let orbit = 34.0 + 5.0 * (3.0 * angle + phase).sin();
+            canvas.glint(x + (dx * orbit) as i32, y + (dy * orbit) as i32, 1 + i % 2, 0xffcc69);
+        }
+    }
     for dy in -radius..=radius {
         for dx in -radius..=radius {
             let d = rose(dx, dy);
@@ -274,7 +286,7 @@ mod tests {
         for (width, height) in [(160, 144), (256, 144), (144, 312), (344, 144)] {
             for style in styles() {
                 let coverage = |t, reveal| {
-                    paint(width, height, style, t, reveal, false, None)
+                    paint((width, height), style, t, reveal, false, 0, None)
                         .as_chunks::<4>()
                         .0
                         .iter()
@@ -295,12 +307,23 @@ mod tests {
     }
 
     #[test]
+    fn wild_hold_moves_without_exposing_the_field() {
+        for style in [Style::Aurora, Style::Beacon, Style::Geode, Style::Eclipse] {
+            let held = |ticks| paint((230, 144), style, 54.0 / 55.0, 0.0, false, ticks, None);
+            let a = held(1);
+            let b = held(2);
+            assert_ne!(a, b);
+            assert!(b.chunks_exact(4).all(|pixel| pixel[3] == 255));
+        }
+    }
+
+    #[test]
     fn reduced_motion_only_changes_opacity() {
         for style in styles() {
-            let still = paint(160, 144, style, 0.5, 0.0, true, None);
-            assert_eq!(still, paint(160, 144, style, 1.0, 0.0, true, None));
+            let still = paint((160, 144), style, 0.5, 0.0, true, 0, None);
+            assert_eq!(still, paint((160, 144), style, 1.0, 0.0, true, 12, None));
             for (t, reveal) in [(0.15, 0.0), (1.0, 0.5)] {
-                let fade = paint(160, 144, style, t, reveal, true, None);
+                let fade = paint((160, 144), style, t, reveal, true, 0, None);
                 for (a, b) in still.as_chunks::<4>().0.iter().zip(fade.as_chunks::<4>().0) {
                     assert_eq!(&a[..3], &b[..3]);
                     assert!(b[3] > 0 && b[3] < a[3]);
