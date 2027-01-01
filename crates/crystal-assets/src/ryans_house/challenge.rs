@@ -43,6 +43,41 @@ pub(crate) fn unlocked(state: &GameState) -> bool {
     state.hall_of_fame.count > 0 || !state.hall_of_fame.entries.is_empty()
 }
 
+fn faced_key(trainer: &str) -> String {
+    format!("GEOTHITE_CABIN_FACED_{trainer}")
+}
+
+// A blackout can skip the scripted victory callback. Record the accepted
+// match at activation so declining or losing never counts as a victory.
+pub(crate) fn remember_match(state: &mut GameState, trainer: &str) {
+    if is_challenger(trainer) {
+        state.script_runtime.memory.insert(faced_key(trainer), "1".into());
+    }
+}
+
+fn invitation(state: &GameState, actor: &str, adena_available: bool) -> Option<&'static str> {
+    let memory = &state.script_runtime.memory;
+    // Saves from before the first-match markers already have win records.
+    let beat_ryan = memory.contains_key(&win_key(HOUSE, TRAINER));
+    match actor {
+        "MN_RYAN" if beat_ryan || memory.contains_key(&faced_key(TRAINER)) => Some(RETURN),
+        "MN_RYAN" => Some(CHALLENGE),
+        ADENA if adena_available => {
+            if memory.contains_key(&faced_key(ADENA_TRAINER))
+                || memory.contains_key(&win_key(HOUSE, ADENA_TRAINER))
+            {
+                Some(ADENA_RETURN)
+            } else if beat_ryan {
+                Some(ADENA_WITNESS)
+            } else {
+                Some(ADENA_FIRST)
+            }
+        }
+        ADENA if beat_ryan => Some(GUEST),
+        _ => None,
+    }
+}
+
 fn challenge_scripts(
     scripts: &mut BTreeMap<String, Value>,
     trainer: &Trainer,
@@ -172,26 +207,44 @@ impl GameDataSet {
         if talk.map_name != HOUSE
             || !matches!(talk.target, OverworldInteractionTarget::Object { .. })
             || !unlocked(state)
-            || !self.maps.get(HOUSE)?.scripts.contains_key(CHALLENGE)
         {
             return None;
         }
-        let won = state.script_runtime.memory.contains_key(&win_key(HOUSE, TRAINER));
-        match talk.script.as_str() {
-            "MN_RYAN" => Some(if won { RETURN } else { CHALLENGE }),
-            ADENA if self.maps.get(HOUSE)?.scripts.contains_key(ADENA_FIRST) => {
-                let beat_adena = state
-                    .script_runtime
-                    .memory
-                    .contains_key(&win_key(HOUSE, ADENA_TRAINER));
-                Some(match (beat_adena, won) {
-                    (true, _) => ADENA_RETURN,
-                    (false, true) => ADENA_WITNESS,
-                    (false, false) => ADENA_FIRST,
-                })
-            }
-            ADENA if won => Some(GUEST),
-            _ => None,
+        let scripts = &self.maps.get(HOUSE)?.scripts;
+        let label = invitation(state, &talk.script, scripts.contains_key(ADENA_FIRST))?;
+        scripts.contains_key(label).then_some(label)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crystal_core::state::GameState;
+
+    use super::{ADENA, ADENA_TRAINER, HOUSE, TRAINER, invitation, remember_match, win_key};
+
+    #[test]
+    fn either_challenger_offers_rematches_without_awarding_a_win() {
+        let mut state = GameState::default();
+        assert_eq!(invitation(&state, ADENA, true), Some("MnAdenaChallenge"));
+        remember_match(&mut state, ADENA_TRAINER);
+        assert_eq!(invitation(&state, ADENA, true), Some("MnAdenaAgain"));
+        assert_eq!(invitation(&state, "MN_RYAN", true), Some("MnRyanChallenge"));
+        remember_match(&mut state, TRAINER);
+        assert_eq!(invitation(&state, "MN_RYAN", true), Some("MnRyanAgain"));
+        assert_eq!(invitation(&state, ADENA, true), Some("MnAdenaAgain"));
+        for id in [TRAINER, ADENA_TRAINER] {
+            assert!(!state.script_runtime.memory.contains_key(&win_key(HOUSE, id)));
         }
+    }
+
+    #[test]
+    fn older_wins_keep_their_rematches_and_witness_dialogue() {
+        let mut state = GameState::default();
+        state.script_runtime.memory.insert(win_key(HOUSE, TRAINER), "1".into());
+        assert_eq!(invitation(&state, "MN_RYAN", true), Some("MnRyanAgain"));
+        assert_eq!(invitation(&state, ADENA, true), Some("MnAdenaWitness"));
+        assert_eq!(invitation(&state, ADENA, false), Some("MnRyanWitness"));
+        state.script_runtime.memory.insert(win_key(HOUSE, ADENA_TRAINER), "1".into());
+        assert_eq!(invitation(&state, ADENA, true), Some("MnAdenaAgain"));
     }
 }

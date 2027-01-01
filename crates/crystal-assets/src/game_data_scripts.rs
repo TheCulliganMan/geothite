@@ -1708,6 +1708,9 @@ impl GameDataSet {
         }
         activate_trainer_battle_start_status(state, &start, &self.items)
             .context("activate scripted trainer battle")?;
+        if let TrainerBattleStartStatus::Started(trainer) = &start {
+            crate::ryans_challenge::remember_match(state, &trainer.trainer_id);
+        }
         Ok(start)
     }
 
