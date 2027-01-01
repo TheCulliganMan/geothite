@@ -2848,7 +2848,7 @@ fn sync_battle_scene(
     let stage_slots = if !regional_stage {
         // The witnessed field already shades its own wet surfaces.
         [None; 3]
-    } else if kettle_stage {
+    } else if desired.kettle {
         [
             Some(ground_material::BRULE_BASALT),
             Some(ground_material::BRULE_SHELF),
