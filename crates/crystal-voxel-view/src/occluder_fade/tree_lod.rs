@@ -20,6 +20,8 @@ pub(super) struct TreeDetail {
     distant: Arc<Mutex<SharedLeaf>>,
     handle: Option<Handle<Mesh>>,
     simplified: bool,
+    /// Reuse the crown projection for the final detail level.
+    pub(super) sprite_height: f32,
 }
 
 pub(super) fn register(app: &mut App) {
@@ -84,6 +86,7 @@ pub(super) fn insert(entity: &mut EntityCommands, leaf: &PreparedLeaf, full: Han
             distant,
             handle: None,
             simplified: false,
+            sprite_height: f32::INFINITY,
         });
     }
 }
@@ -184,6 +187,7 @@ pub(super) fn sync(
         // the expensive screen-size test only follows a camera/shadow view.
         if !visible.get() {
             if detail.simplified {
+                detail.sprite_height = f32::INFINITY;
                 mesh.0 = detail.full.clone();
                 detail.simplified = false;
                 changed += 1;
@@ -199,8 +203,15 @@ pub(super) fn sync(
             let delta = root - player.truncate();
             delta.length_squared() < (player.w * (6. / 0.65)).powi(2)
         });
-        let height = projected_height(bounds, transform, clip).unwrap_or(f32::INFINITY);
+        let height = if protected || near_player {
+            f32::INFINITY
+        } else {
+            projected_height(bounds, transform, clip).unwrap_or(f32::INFINITY)
+        };
         let use_distant = distant(detail.simplified, height, protected || near_player);
+        if use_distant || detail.simplified {
+            detail.sprite_height = if use_distant { height } else { f32::INFINITY };
+        }
         simplified += usize::from(use_distant);
         if detail.simplified == use_distant {
             continue;

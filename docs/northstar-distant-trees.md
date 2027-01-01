@@ -1,10 +1,9 @@
-# Multi-angle impostors for Northstar forests
+# Distant trees and buildings in Northstar
 
-**Recommendation** — Keep the current 3D trees for this camera change. Try a
-single dense spruce crown at the far side of a clearing first. A small, sharp
-outline against water will expose a bad transition quickly. Keep nearby trees,
-ferns, bare twigs, actors and route signs in 3D. This is a proposed comparison.
-The current renderer has no new sprite stage.
+The native 3D renderer uses a shared multi-angle image for small, opaque
+trees and building shells. Nearby scenery keeps its modeled geometry.
+The image is generated locally from the same model and season as the field.
+It does not extend the loaded map or change which tiles are walkable.
 
 ## How the image follows a turn
 
@@ -24,56 +23,39 @@ I found no primary source for GTA VI's exact sampling or switching algorithm.
 The [GTA VI rendering breakdown](https://justcompiled.dev/videos/gta-6-rendering/)
 explicitly describes its analysis as speculative.
 
-## Where it fits
+## When the renderer changes detail
 
-[Forest instances](../crates/crystal-voxel-view/src/forest_instances.rs)
-already share geometry across placements. [Tree detail selection](../crates/crystal-voxel-view/src/occluder_fade/tree_lod.rs)
-switches eligible trees to a simpler mesh below 25% of viewport height and
-restores full detail at 30%. That is 200 and 240 pixels in an 800-pixel
-frame. A tree that large still needs convincing depth and wind.
+[Tree detail selection](../crates/crystal-voxel-view/src/occluder_fade/tree_lod.rs)
+measures the projected height of the original bounds. The final level reuses
+that measurement for trees with a simplified crown. Different thresholds
+on the way in and out keep small camera movements from toggling the model.
 
-| Screen presence | Proposed draw |
-| --- | --- |
-| Near the player, revealing the player, or fading | Keep the existing full mesh and reveal behavior. |
-| Middle distance | Keep the existing shared simplified mesh where available. |
-| Small, distant, dense spruce | Try the impostor below 7% of frame height and restore the mesh at 9% (56 and 72 pixels at 800p). Start with those thresholds only as an experiment. |
+| Geometry | Switch to lower detail | Restore higher detail |
+| --- | ---: | ---: |
+| Full tree to shared simplified tree, when available | Below 25% | At 30% |
+| Tree to image | Below 10.5% | At 13% |
+| Building shell to image | Below 14.5% | At 17% |
 
-Count eligible visible crowns first. If the normal orbit rarely reaches that
-last band, stop there. Impostors cannot cover missing ground or extend the
-[loaded terrain boundary](../crates/crystal-voxel-view/src/camera/northstar.rs).
-
-## Smallest useful comparison
-
-1. Bake one shared prototype in its rest pose with a fixed pivot and bounds.
-   Keep the trunk in 3D and exclude it from the crown capture. Store unlit
-   color and coverage, plus local normals and depth. Give each view padded,
-   coverage-preserving mip levels to keep distant needles from disappearing.
-   Never bake per placement, per turn or while entering 3D.
-2. Use the direction from each crown to the eye in that tree's local space,
-   including its rotation and scale. Even at a fixed pitch, trees near the top
-   and bottom of the screen have different elevation angles. Compare three-view
-   blending alone with a single depth correction per view if tips appear doubled.
-   Apply the scene's lighting, season and wind once. Keep the existing simplified
-   mesh for shadow casting during the comparison so shadows stay fixed as the
-   camera turns. Include that cost.
-3. Handle the switch between geometry and images separately from the blend
-   between angles. Use distinct enter and return thresholds to prevent repeated
-   swaps. If a single switch pops, try a short complementary dither on the two
-   draws only during the change. Inspect for sparkling against water.
-   [Godot's visibility guide](https://docs.godotengine.org/en/stable/tutorials/3d/visibility_ranges.html)
-   explains the trade between hysteresis, fading and visible dither noise.
-4. Compare the same tree at fixed time and weather through a slow full turn,
-   including the wraparound, and across both distance thresholds. Reject
-   floating crowns, doubled outlines, color jumps, moving shadows or any
-   change to collision and cutaways. Compare against the current simplified
-   mesh on Apple Silicon using GPU frame time, memory, first-view delay and
-   overdraw. Fewer triangles alone cannot establish a win.
+[Selection and cache](../crates/crystal-voxel-view/src/occluder_fade/distant.rs)
+use the opaque part of a prepared cutaway group with at least 256 triangles.
+Actor models, signs, facade overlays and collision keep their own geometry.
+A player reveal, fade or blocked sight line restores the model. Each placement
+keeps its original bounds and transform. The separate mesh and image levels
+switch discretely. The three-angle blend happens within the image level.
 
 ## Texture budget
 
-An 8 × 8 trial with 96 × 96 pixels per view and two uncompressed RGBA8
-textures costs 4.5 MiB per prototype before mipmaps, about 6 MiB with a
-full mip chain, excluding padding. Northstar has 12 shape and height variants
-per Minnesota tree family. Giving each a unique pair would cost about 72 MiB
-per family. Start with one shared pair and check the silhouette before sharing
-between height variants. A separate texture per tree would defeat instancing.
+The [background baker](../crates/crystal-voxel-view/src/occluder_fade/distant/bake.rs)
+makes a 9 × 9 grid of upper-hemisphere views. A single RGBA8 atlas stacks
+linear color and coverage above the local normals and depth. Each tree
+view is 96 × 96 pixels and each building view is 128 × 128. The atlas costs
+5.70 MiB per tree prototype or 10.13 MiB per building prototype before
+driver overhead. Instances of a shared prototype reuse the same atlas,
+mesh and material. Up to two jobs can run at once. The cache holds up to
+24 live prototypes and drops entries when the source is no longer in use.
+Other objects keep their existing geometry while waiting for a slot.
+
+The [surface shader](../crates/crystal-voxel-view/src/voxel_surface.wesl)
+corrects each sample once using depth, combines the three neighboring
+directions, and writes surface depth. The shadow pass uses one view.
+A smaller triangle count alone does not establish a frame time improvement.

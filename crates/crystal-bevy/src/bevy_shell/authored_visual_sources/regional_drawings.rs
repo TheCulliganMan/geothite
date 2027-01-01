@@ -193,6 +193,14 @@ fn painted_variant(name: &str, block: u16) -> Option<(&'static str, u16)> {
         | ("mn_iron_sump_rock" | "mn_iron_vent_rock", 0x4c)
         | ("mn_iron_core_rock", 0x48) => Some(("cave", 0x50)),
         ("mn_winter_bemidji" | "mn_winter_grand_rapids", 2 | 5) => Some(("johto_modern", block)),
+        // The western Fen junction pairs the dark, light and snow pines
+        // in three complete wall plots. The fourth drawing continues the
+        // walkable path. Keep all four on the same surfaces as the trail.
+        ("mn_winter_bemidji_northwoods", 0x80..=0x82) => Some(("johto", 5)),
+        ("mn_winter_bemidji_northwoods", 0x83) => Some(("johto", 1)),
+        // A pebble in the last corner of the long shore's lawn changes
+        // the drawing, but uses the same continuous turf as block 83.
+        ("mn_winter_north_shore", 0x8c) => Some(("johto", 2)),
         (
             "mn_winter_bemidji_northwoods"
             | "mn_winter_headwaters"
