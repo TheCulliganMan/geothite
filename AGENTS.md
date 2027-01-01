@@ -6,6 +6,21 @@ For a Mac release use `just publish-mac` on the Mac and the guarded Pop
 transaction. Reuse prepared output and the active Cargo and site caches.
 Use `just release-mac` for preparation without publication. A DMG is optional.
 
+## Never break existing save games
+
+- Every valid save from every released version must continue to load, play,
+  save and reload with progress intact on its supported client. Never require
+  players to start over, clear site data, switch slots or repair files manually.
+- Keep persistent identifiers stable across changes to names, NPCs, maps,
+  scripts, content packs and save formats. When a change affects existing
+  saves, include an automatic migration in the same change. Preserve the
+  originals and validate the migrated state before writing it. Never weaken
+  integrity checks or silently reset progress to make a save load.
+- Block release if compatibility is broken. When deploying a save-affecting
+  change, use an isolated prior-release save covering the affected state for
+  the focused check. Verify Continue, preserved progress, saving and reloading.
+  Reaching New Game or offering a separate slot does not prove compatibility.
+
 ## Current release only
 
 - Never archive releases, old installers, worktrees, build output or scratch
