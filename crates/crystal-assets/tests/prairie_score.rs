@@ -485,7 +485,7 @@ fn first_light_preserves_the_campaign_and_plays_every_opening() -> Result<()> {
     for cue in [
         northstar_score::GRAND_MARAIS,
         northstar_score::FRIEND,
-        northstar_score::FRIEND_BATTLE,
+        MinnesotaTune::FRIEND_BATTLE,
     ] {
         assert!(heard.contains(cue.id));
     }
@@ -502,7 +502,7 @@ fn first_light_preserves_the_campaign_and_plays_every_opening() -> Result<()> {
             if id.starts_with("MN_JOSIE_") {
                 assert_eq!(
                     data.minnesota_trainer_theme(name, "MN_TRAIL_PHOTOGRAPHER", id),
-                    Some(northstar_score::FRIEND_BATTLE.id)
+                    Some(MinnesotaTune::FRIEND_BATTLE.id)
                 );
             }
         }

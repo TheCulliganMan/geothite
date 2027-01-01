@@ -40,11 +40,11 @@ const SCENES: &[catalog::Track] = &[
         note: "A double click closes each of six phrases. Listen for Lena’s whistle in the bass just before the last picture.",
     },
     catalog::Track {
-        cue: northstar_score::FRIEND_BATTLE,
+        cue: MinnesotaTune::FRIEND_BATTLE,
         title: "Hold Still!",
         place: "Lena’s photo battles",
         section: "MN · Battles",
-        note: "Lena’s whistle turns into a guitar riff. Listen for the camera shutter just before the band comes back.",
+        note: "A short G and a long C sing “Hold still!” Listen for the bass whistling Six Frames Left under the riff in bar 43.",
     },
     catalog::Track {
         cue: northstar_score::GRAND_MARAIS,
@@ -135,7 +135,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Louder Than the Falls",
         place: "Ryan · Baptism River",
         section: "MN · Battles",
-        note: "Ryan lifts two fingers. Six heads turn. Solo the second pulse in bars 2–4 to hear RYAN in Morse, then the lead in bars 69–71.",
+        note: "Ryan lifts two fingers. Six heads turn. Solo the second pulse in bars 2–4 to hear RYAN in Morse, then the lead in bars 37–39.",
     },
     catalog::Track {
         cue: northstar_score::LONG_WAY_HOME,

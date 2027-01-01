@@ -237,6 +237,17 @@ impl Tune {
         wave: 0,
     };
 
+    /// Hold Still! • Lena's optional battles with all three starter choices.
+    pub const FRIEND_BATTLE: Self = Self {
+        map: "",
+        id: "MUSIC_MN_FRIEND_BATTLE",
+        score: include_str!("friend_battle.score"),
+        frames_per_tick: 6,
+        lead_duty: 1,
+        answer_duty: 2,
+        wave: 2,
+    };
+
     /// Polaris Unbound • Champion.
     pub const NORTH_STAR: Self = Self {
         map: "",
@@ -363,9 +374,9 @@ impl Tune {
         map: "",
         id: "MUSIC_MN_RYAN_BATTLE",
         score: include_str!("ryan_battle.score"),
-        frames_per_tick: 5,
+        frames_per_tick: 9,
         lead_duty: 2,
-        answer_duty: 1,
+        answer_duty: 2,
         wave: 3,
     };
 

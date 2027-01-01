@@ -152,17 +152,6 @@ pub const HEAL: MinnesotaTune = MinnesotaTune {
 /// Lena's six photographs and her field test.
 pub const FRIEND: MinnesotaTune = MinnesotaTune::FRIEND;
 
-/// Lena's optional battles, including all three starter choices.
-pub const FRIEND_BATTLE: MinnesotaTune = MinnesotaTune {
-    map: "",
-    id: "MUSIC_MN_FRIEND_BATTLE",
-    score: include_str!("friend_battle.score"),
-    frames_per_tick: 5,
-    lead_duty: 1,
-    answer_duty: 2,
-    wave: 2,
-};
-
 /// The town and the approach along the shore. The lighthouse keeps Harbor Lights.
 pub const GRAND_MARAIS: MinnesotaTune = MinnesotaTune {
     map: "MnGrandMarais",

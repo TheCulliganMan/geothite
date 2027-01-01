@@ -129,7 +129,7 @@ pub fn wild_theme(id: &str) -> Option<&'static BattleTheme> {
 
 static RYAN_THEME: BattleTheme = BattleTheme::new(
     MinnesotaTune::RYAN_BATTLE,
-    Recording::new("7aab0eed", 118_137, 2_764_395),
+    Recording::new("1741567d", 212_646, 2_764_395),
 );
 
 /// Look up a built-in battle theme for playback when the pack lacks that program.
@@ -143,7 +143,7 @@ pub fn battle_theme(id: &str) -> Option<&'static BattleTheme> {
 
 // Only compile a score when requested. The browser can poll the same request
 // for several frames while its worker renders and verifies the new PCM.
-static REVISIONS: [Revision; 20] = [
+static REVISIONS: [Revision; 21] = [
     Revision {
         tune: MinnesotaTune::ICE_OUT,
         shipped: &[
@@ -166,6 +166,16 @@ static REVISIONS: [Revision; 20] = [
         tune: MinnesotaTune::FRIEND,
         shipped: &[Recording::new("2ca0a9b5", 47_255, 803_329)],
         current: Recording::new("2849569d", 82_696, 1_571_216),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::FRIEND_BATTLE,
+        // First Light and the later steady-tempo ending share one replacement.
+        shipped: &[
+            Recording::new("f9bc5e81", 59_068, 862_397),
+            Recording::new("6023e1b9", 59_068, 886_024),
+        ],
+        current: Recording::new("ab6f3a79", 70_882, 2_339_104),
         midi: OnceLock::new(),
     },
     Revision {
@@ -461,7 +471,10 @@ mod tests {
                     if extended_battle {
                         assert_eq!(old.loop_start, Some(start), "intro length changed in {id}");
                     }
-                    if extended_battle || id == MinnesotaTune::FRIEND.id {
+                    if extended_battle
+                        || id == MinnesotaTune::FRIEND.id
+                        || id == MinnesotaTune::FRIEND_BATTLE.id
+                    {
                         assert!(expected.frames >= old.frames + 16 * 22_050, "short loop in {id}");
                         // The splice sits just ahead of the attack. Check both channels
                         // at the exclusive playback end, including the pickup adjustment.

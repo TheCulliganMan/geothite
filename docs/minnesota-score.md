@@ -64,18 +64,19 @@ Ryan lifts two fingers on the porch above the Baptism River. Two low
 strikes bring six notes tumbling down. In **MN · Battles**, open **Score**
 and isolate the second pulse in bars 2–4. The short and long notes spell
 **RYAN** in Morse (`.-.  -.--  .-  -.`). The lead sends the same signal
-back in bars 69–71.
+back in bars 37–39.
 
-Each partner gets sixteen bars. The music runs continuously through switches.
+Each partner gets eight bars. The music stays in D minor at about 100 BPM
+and runs continuously through switches.
 
 | First pass | Partner | Listen for |
 | --- | --- | --- |
-| 0:05 | Paddarray | Two low strikes launch a leap to high C. |
-| 0:27 | Gloamowl | A lower voice follows two steps behind, then gets ahead. |
-| 0:48 | Mosquitan | The six falling notes run uphill in triplets. |
-| 1:08 | Waywolf | A long call rises over the quick bass. |
-| 1:29 | Borealynx | The signal flashes above a faster beat. |
-| 1:46 | Crappeller | The bass takes the opening riff and the band falls in behind it. |
+| 0:10 | Paddarray | A gap opens before the leap from A to F. |
+| 0:29 | Gloamowl | A lower voice enters a beat late under a falling line. |
+| 0:48 | Mosquitan | Three heavy chords pull against the snare. |
+| 1:08 | Waywolf | The melody reaches high D as the bass starts its descent. |
+| 1:27 | Borealynx | The hand signal returns over two low strikes per bar. |
+| 1:46 | Crappeller | After one beat of silence the two guitars come back in octaves. |
 
 At 2:05 the riff returns without replaying the four-bar introduction.
 
@@ -84,8 +85,16 @@ At 2:05 the riff returns without replaying the four-bar introduction.
 Lena whistles as soon as the photo dialogue opens. After two bars, the
 camera shutter marks the end of each of six phrases. Listen for the
 second voice taking the tune on the third photo and the bass taking it
-on the fifth. The first pass lasts 1:11. **Hold Still!** keeps the same
-whistle for her battles.
+on the fifth. The first pass lasts 1:11.
+
+### Hold Still!
+
+Lena opens the battle with the same whistle. Two bars in, a short G and
+a long C sing “Hold still!” The two guitars compete for the last beat
+of the bar, then land it together. The lead holds its pitch while the
+second guitar plays the whistle in bar 27. In bar 43 the bass takes it
+two octaves lower. The shutter clicks over the beat as the 64-bar refrain
+comes back around. The first pass lasts 1:46.
 
 ### Wild battles
 
@@ -402,7 +411,7 @@ route-number order. Routes 1, 2, 6, 7, 9 and 15 share their clocks and
 instruments with the player through `src/minnesota_music/score.rs`.
 When changing these scores, update the corresponding recording hashes,
 frame counts and loop points in `src/minnesota_music/revisions.rs`.
-Ryan’s battle, the seven extended battle themes and four new wild themes
+Ryan’s and Lena’s battles, the seven extended themes and four new wild themes
 also share their settings in `score.rs`.
 Keep their canonical recordings in `revisions.rs` and their playback
 adjustments in `playback_loop.rs`. Move both markers earlier by the same

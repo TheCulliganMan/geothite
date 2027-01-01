@@ -45,7 +45,7 @@ pub fn build_northstar_first_light_revision(
     ensure!(ids == original, "album differs from the Friend campaign");
     updates.extend([
         northstar_score::FRIEND,
-        northstar_score::FRIEND_BATTLE,
+        MinnesotaTune::FRIEND_BATTLE,
         northstar_score::GRAND_MARAIS,
     ]);
     northstar_journey_revision::build_pair(
