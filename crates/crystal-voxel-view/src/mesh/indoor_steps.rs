@@ -7,15 +7,18 @@ use super::modeled_interiors::architecture_box;
 use super::{GridGeometry, TerrainMeshData};
 use crate::scenery_finish::ATLAS_PAINT_UV;
 
+mod stairwell;
+
 #[derive(Clone, Copy)]
 enum Flight {
+    Stairwell,
     Up,
     Down,
     Clinic,
 }
 
 fn flight(map: &str, bank: &str, block: u16, x: i32, y: i32) -> Option<Flight> {
-    use Flight::{Clinic, Down, Up};
+    use Flight::{Clinic, Down, Stairwell, Up};
 
     match (bank, block, x, y) {
         (b, 0x12, 0, 7) if b.starts_with("mn_clinic_") => Some(Clinic),
@@ -23,7 +26,8 @@ fn flight(map: &str, bank: &str, block: u16, x: i32, y: i32) -> Option<Flight> {
         ("mn_mothlight_loft", 0x45, 12, 8) => Some(Down),
         ("mn_home_house_stpaulfairexhibitionhall", 0x25, 12, 8) => Some(Down),
         ("mn_home_house_icemythservicepassage", 0x25, 2, 10) => Some(Up),
-        ("mn_home_players_house_duluthhillsidehostel1f", 0x0a, 13, 2) => Some(Up),
+        ("mn_echo_kitchen", 0x41 | 0x51, 9, 0) if map == "MnWinonaHome1F" => Some(Stairwell),
+        ("mn_home_players_house_duluthhillsidehostel1f", 0x0a, 13, 2) => Some(Stairwell),
         ("mn_home_players_house_duluthhillsidehostel2f", 0x0b, 3, 2) => Some(Down),
         (b, 0x25, 12, 2) if b.starts_with("mn_home_house_duluth") && map.ends_with("1F") => {
             Some(Up)
@@ -108,8 +112,16 @@ pub(super) fn append(
         let dark = [0.045, 0.026, 0.031];
         let oak = [0.60, 0.30, 0.11];
         let light = [0.90, 0.56, 0.23];
-        block([0., 16., 0.22, 0., 16.], dark);
+        if !matches!(kind, Flight::Stairwell) {
+            block([0., 16., 0.22, 0., 16.], dark);
+        }
         match kind {
+            Flight::Stairwell => {
+                // Winona's north wall follows the front of the stair tile.
+                // Duluth has two extra squares of backing behind its wall.
+                let wall = if pos.y == 0 { 16. } else { 0. };
+                stairwell::append(mesh, grid, west, north, wall);
+            }
             Flight::Up => {
                 // The north wall ends at the warp. Close the open back of
                 // that gap with a shallow, shadowed oak reveal.

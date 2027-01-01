@@ -7,7 +7,7 @@ const BLUE: Paint = [0.24, 0.47, 0.64];
 const NAVY: Paint = [0.20, 0.31, 0.46];
 const GREEN: Paint = [0.30, 0.46, 0.31];
 const RED: Paint = [0.65, 0.29, 0.23];
-const RECTS: [[usize; 4]; 9] = [
+const RECTS: [[usize; 4]; 11] = [
     [2, 2, 2, 2],
     [6, 2, 2, 2],
     [10, 2, 2, 1],
@@ -17,6 +17,8 @@ const RECTS: [[usize; 4]; 9] = [
     [20, 2, 2, 2],
     [18, 6, 2, 2],
     [20, 6, 2, 2],
+    [4, 2, 2, 1],
+    [12, 2, 1, 1],
 ];
 fn expected(n: usize, x: usize, z: usize) -> u16 {
     match n {
@@ -30,6 +32,8 @@ fn expected(n: usize, x: usize, z: usize) -> u16 {
             _ => 0x0d,
         },
         4 => 0x49,
+        9 => 0x01,
+        10 => 0x0a,
         _ => 0,
     }
 }
@@ -82,15 +86,55 @@ fn pantry(k: &mut Kit<'_>) {
 }
 fn books(k: &mut Kit<'_>) {
     cabinet(k);
-    k.block([0.8, 15.2, 6.3, 13.8, 0.85, 1.65], WOOD);
+    k.block([0.8, 15.2, 6.3, 13.8, 0.85, 1.65], DARK);
+    for x in [0.8, 14.7] {
+        k.block([x, x + 0.5, 6.3, 14., 0.85, 4.2], WOOD);
+    }
+    k.block([0.6, 15.4, 13.6, 14.4, 0.6, 4.4], WOOD);
+    k.block([1.1, 14.9, 6.3, 7.1, 1.65, 4.], WOOD);
     for i in 0..7 {
         let x = 1.3 + i as f32 * 1.9;
         k.block(
             [x, x + 1.55, 7.1, 11.0 - (i % 3) as f32 * 0.32, 1.7, 3.6],
-            if i % 2 == 0 { BLUE } else { RED },
+            [NAVY, RED, GREEN, GOLD][i % 4],
         );
         k.block([x + 0.16, x + 1.39, 7.75, 8.0, 3.6, 3.7], PAPER);
     }
+}
+fn window_bench(k: &mut Kit<'_>) {
+    for x in [1., 14.] {
+        k.block([x, x + 0.9, 0., 4.2, 1.2, 11.8], WOOD);
+    }
+    k.block([0.3, 15.7, 3.7, 4.65, 0.6, 12.2], WOOD);
+    k.block([0.6, 15.4, 4.65, 5.45, 0.9, 11.9], GREEN);
+    for x in [1.2, 10.5] {
+        k.block([x, x + 4., 5.45, 7., 1.3, 7.], PAPER);
+        k.block([x + 0.7, x + 1.2, 5.45, 7.05, 1.25, 7.05], RED);
+    }
+}
+
+fn bell(k: &mut Kit<'_>) {
+    // The cord hangs clear of the stair jamb. The brass lip and clapper
+    // share an axis, with the bracket fixed to the rear post.
+    let bronze = [0.61, 0.27, 0.047];
+    k.block([6.2, 9.8, 15., 23., 0., 1.7], WOOD);
+    k.block([7.35, 8.65, 21., 22.3, 1., 7.], DARK);
+    k.ring(
+        [8., 5.7],
+        &[
+            (0., 14.2, DARK),
+            (3.6, 14.2, bronze),
+            (3.6, 14.9, GOLD),
+            (2.45, 16.4, bronze),
+            (2.1, 19.4, GOLD),
+            (0.65, 20.1, GOLD),
+            (0.52, 21.1, DARK),
+            (0., 21.1, DARK),
+        ],
+    );
+    k.block([7.5, 8.5, 13.4, 14.3, 5.2, 6.2], DARK);
+    k.block([7.8, 8.2, 8.4, 13.4, 5.5, 5.9], RED);
+    k.block([7.4, 8.6, 7.5, 9., 5.1, 6.3], RED);
 }
 fn hearth(k: &mut Kit<'_>) {
     // The actual original north-wall blue-stone fireplace is modeled
@@ -199,9 +243,14 @@ fn luggage(k: &mut Kit<'_>) {
         ],
     );
     for x in [10., 13.] {
-        k.block([x - 1.1, x + 1.1, 6.3, 7.25, 2.6, 9.45], DARK);
-        k.block([x - 1.1, x + 1.1, 7.25, 10.8, 2.6, 6.7], WOOD);
-        k.block([x - 1.22, x + 1.22, 10.8, 11.05, 2.5, 6.8], GOLD);
+        k.block([x - 1.1, x + 1.1, 6.3, 6.69, 3.6, 8.7], DARK);
+        k.block([x - 1.1, x + 1.1, 6.69, 7.6, 3.6, 8.6], WOOD);
+        k.block([x - 1., x + 1., 7.6, 10.2, 3.6, 6.], WOOD);
+        k.block([x - 1.08, x + 1.08, 10.2, 10.6, 3.5, 6.1], GOLD);
+        k.block([x - 0.77, x + 0.77, 10.6, 10.66, 3.8, 5.8], DARK);
+        for y in [8., 8.7, 9.4] {
+            k.block([x - 0.58, x + 0.58, y, y + 0.13, 6., 6.15], PAPER);
+        }
     }
 }
 fn desk(k: &mut Kit<'_>, register: bool) {
@@ -234,7 +283,7 @@ fn desk(k: &mut Kit<'_>, register: bool) {
             ],
             BLUE,
         );
-        for x in [1.8, 10.1] {
+        for x in [2.5, 8.9] {
             k.face(
                 [
                     q(x, 9.0, 0.05),
@@ -244,7 +293,24 @@ fn desk(k: &mut Kit<'_>, register: bool) {
                 ],
                 PAPER,
             );
+            for z in [3.8, 5.05, 6.3, 7.55] {
+                k.face(
+                    [
+                        q(x + 0.6, z + 0.21, 0.1),
+                        q(x + 3.8, z + 0.21, 0.1),
+                        q(x + 3.8, z, 0.1),
+                        q(x + 0.6, z, 0.1),
+                    ],
+                    NAVY,
+                );
+            }
         }
+        k.block([7.4, 8.1, 5.45, 7.55, 2.65, 10.25], RED);
+        k.block([7.32, 8.18, 7.55, 7.74, 2.55, 3.7], GOLD);
+        for x in [0.45, 14.95] {
+            k.block([x, x + 0.6, 5.5, 7.8, 0.9, 14.9], WOOD);
+        }
+        k.block([0.5, 15.5, 5.5, 6.1, 14.9, 15.4], GOLD);
     }
 }
 fn seat(k: &mut Kit<'_>) {
@@ -286,6 +352,8 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             4 => luggage(&mut k),
             5 => desk(&mut k, false),
             7 => desk(&mut k, true),
+            9 => window_bench(&mut k),
+            10 => bell(&mut k),
             _ => seat(&mut k),
         }
         k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
@@ -308,7 +376,7 @@ mod tests {
                 .flat_map(|z| (0..p.width).map(move |x| (x, z)))
                 .filter(|&(x, z)| owns(p, x, z))
                 .count(),
-            34
+            37
         );
         assert!(owns(p, 16, 3));
         for (x, z) in [

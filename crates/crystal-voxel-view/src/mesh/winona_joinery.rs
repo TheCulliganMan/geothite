@@ -7,6 +7,52 @@ use bevy::prelude::Vec3;
 const TEAL: [f32; 3] = [0.017, 0.186, 0.198];
 const BRASS: [f32; 3] = [0.916, 0.527, 0.126];
 
+// The regulator supplies the rim and pendulum. Set the dial inside the
+// brass bezel, with the same three o'clock reading as the kitchen sheet.
+pub(super) fn dial(out: &mut SurfaceMeshData, x: f32, y: f32) {
+    let ink = [0.067, 0.026, 0.036];
+    for i in 0..12 {
+        let (sin, cos) = (i as f32 * std::f32::consts::PI / 6.).sin_cos();
+        let (u, v) = (x + 3.28 * sin, y + 3.28 * cos);
+        let w = if i % 3 == 0 { 0.32 } else { 0.17 };
+        block(out, [u - w, u + w, v - w, v + w, 1.38, 1.55], ink);
+    }
+    block(out, [x - 0.24, x + 0.24, y, y + 2.83, 1.38, 1.62], ink);
+    block(out, [x, x + 2.22, y - 0.31, y + 0.31, 1.38, 1.62], ink);
+    block(out, [x - 0.4, x + 0.4, y - 0.4, y + 0.4, 1.62, 1.82], BRASS);
+}
+
+// The narrow sideboard fills the original cabinet square between the
+// icebox and television. The pot on the island stays clear of its lip.
+pub(super) fn sideboard(out: &mut SurfaceMeshData) {
+    block(out, [48.3, 63.7, 0., 8.4, 0., 14.], WALNUT);
+    block(out, [48.5, 63.5, 1., 8.4, 14., 14.6], TEAL);
+    block(out, [48., 64., 8.4, 9.1, 0., 15.], HONEY);
+    block(out, [53., 59., 6.3, 6.9, 14.6, 15.], BRASS);
+    // Cups turned upside down on a folded tea towel.
+    block(out, [50., 62., 9.1, 9.38, 2., 10.], LINEN);
+    for x in [51., 60.] {
+        block(out, [x, x + 0.6, 9.38, 9.49, 2., 10.], TEAL);
+    }
+    for (x, c) in [(52.4, TEAL), (56.8, [0.61, 0.055, 0.03])] {
+        block(out, [x, x + 2.8, 9.4, 12., 4., 7.], c);
+        block(out, [x + 0.3, x + 2.5, 12., 12.3, 4.3, 6.7], LINEN);
+        block(out, [x + 2.8, x + 3.6, 9.9, 11.5, 5., 6.], c);
+    }
+    // Three herb bundles on a short brass rail.
+    block(out, [49., 63., 24., 24.6, 0.3, 1.2], BRASS);
+    for (x, y) in [(51., 18.), (55., 16.8), (59., 18.6)] {
+        block(out, [x, x + 0.5, y, 24., 0.4, 1.1], OAK);
+        for (dx, dy, rgb) in [
+            (-1., 0.6, [0.065, 0.25, 0.08]),
+            (0.6, 1.2, [0.27, 0.48, 0.11]),
+            (-0.2, 0., [0.13, 0.33, 0.08]),
+        ] {
+            block(out, [x + dx, x + dx + 1.2, y + dy, y + dy + 3.5, 1., 2.2 - dy * 0.4], rgb);
+        }
+    }
+}
+
 // Each raised panel meets the oak backing at -0.3 and stays behind the wall
 // plane. Slope its edges toward the light without adding a second buried box.
 pub(super) fn wainscot(out: &mut SurfaceMeshData, x: f32) {

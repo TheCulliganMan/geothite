@@ -331,6 +331,12 @@ pub(crate) fn local_fixture(
     [x, z]: [i32; 2],
     block: u16,
 ) -> bool {
+    if map == "MnDuluthHillsideHostel1F" && x >= 0 && z >= 0 {
+        return plans().iter().any(|p| {
+            p.map == map && p.bank == bank && p.width == 2 * width && p.height == 2 * height
+                && p.cell(x as usize / 2, z as usize / 2).is_some_and(|(id, _)| id == block)
+        });
+    }
     if bank != "gate"
         && !bank.starts_with("mn_shop_")
         && !pine_camp::owns(map)

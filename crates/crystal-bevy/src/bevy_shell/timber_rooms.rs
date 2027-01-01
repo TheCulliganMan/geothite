@@ -841,7 +841,20 @@ impl Cache {
                     && x >= 0 && y >= 0
                     && home.relief(x as usize / 2, y as usize / 2).is_some()
             });
-        if fitted_home || crystal_core::northstar::workshops::matches_room(
+        // The hostel's pantry, check-in desk and stair share the same
+        // source band. Keep all four phases of each fitted plot together.
+        #[cfg(feature = "voxel-view")]
+        let hostel = map.map_name == "MnDuluthHillsideHostel1F"
+            && crystal_voxel_view::native_room_fixture(
+                &map.map_name,
+                &map.attributes.tileset_name,
+                [usize::from(map.attributes.width), usize::from(map.attributes.height)],
+                [x, y],
+                raw_block,
+            );
+        #[cfg(not(feature = "voxel-view"))]
+        let hostel = false;
+        if fitted_home || hostel || crystal_core::northstar::workshops::matches_room(
             &map.map_name,
             &map.attributes.tileset_name,
             usize::from(map.attributes.width),
