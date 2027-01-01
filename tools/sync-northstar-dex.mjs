@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { JSDOM } from 'jsdom';
-import { loadSpriteCraft, craftSpriteUrl } from './northstar-sprite-craft.mjs';
+import { applySpriteCraft, loadSpriteCraft } from './northstar-sprite-craft.mjs';
 
 const [data, site, output, report] = process.argv.slice(2);
 assert(output, 'Usage: node tools/sync-northstar-dex.mjs RECORD_DIR STAGED_DEX DELTA_DIR|--check [REPORT.json]');
@@ -52,15 +52,9 @@ function page(path) {
   assert(match, 'Missing Northstar guide template in ' + path);
   const root = JSDOM.fragment(match[1]).querySelector('.dex-page');
   assert(root, 'Missing guide content in ' + path);
-  // All card, evolution, and specimen state URLs for these exact stable
-  // species point at the same immutable artwork release as the native edit.
-  for (const image of root.querySelectorAll('img')) {
-    for (const attr of [...image.attributes]) {
-      const revised = craftSpriteUrl(spriteCraft, attr.value);
-      change(path, 'sprite.' + attr.name, attr.value, revised,
-        () => image.setAttribute(attr.name, revised));
-    }
-  }
+  applySpriteCraft(spriteCraft, root, (field, before, after) => {
+    changes.push({ id: path, field, before, after });
+  });
   return { root, save: () => write(path, source.replace(match[0],
     () => match[0].replace(match[1], () => root.outerHTML))) };
 }
@@ -150,6 +144,8 @@ const lines = new Map();
 for (const [i, row] of records.entries()) {
   const { id } = row;
   const species = catalogById.get(id);
+  const normal = spriteCraft.normal.get(id);
+  if (normal) field(id, 'catalog.', species, 'normal_rgb555', normal);
   const { identity, family, profile } = species;
   assert.equal(row.number, i + 1);
   field(id, 'catalog.', identity, 'regional_number', row.number);

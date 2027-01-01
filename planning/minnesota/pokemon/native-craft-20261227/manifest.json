@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source": "Verified 2603 core-modular pack 225 active native sprites; authored native ink edits preserve source CRC and both palettes.",
+  "source": "Native 2603 portrait banks with source-specific four-ink drawings and per-species normal and shiny colors.",
   "views": [
     {
       "species": "mitwist",
@@ -412,8 +412,8 @@
       "source_2bpp_sha256": "e784753a94eab26e5f917ade9647dcc2dd25e137cf9faf826781f217f84cc48f",
       "source_png_sha256": "0ae0d87577eca2db75d4b5b611e942b109a80e4f1e01db7d415eeb391847f600",
       "source_crc32": "1f9ee47b",
-      "finished_crc32": "581a5315",
-      "changed_pixels": 648,
+      "finished_crc32": "7f19395e",
+      "changed_pixels": 773,
       "normal_rgb555": [
         32767,
         8112,
@@ -429,19 +429,12 @@
       "files": [
         {
           "name": "mn-263-front.png",
-          "sha256": "223c3fa20b2b5709d9b344b32baac1ae7e9872b8af2ada9b53dddd4c09f72fab"
+          "sha256": "a13a318dc6b84e97683ed5f08fb41f21f891b04dce7fa6e6bf31e6a19fc9d50e"
         },
         {
           "name": "mn-263-front-shiny.png",
-          "sha256": "a6f473ceb44dd21d5ad7d87d46d2ef083d58a3c024bac1973dd352af90b4eda9"
+          "sha256": "de8b5223643a333711d5f08c0cb83468d8c9c736785b75cf9571a65542b281ad"
         }
-      ],
-      "visible_pixels": 637,
-      "installed_source_normal_rgb555": [
-        32767,
-        16180,
-        9607,
-        0
       ]
     },
     {
@@ -452,8 +445,8 @@
       "source_2bpp_sha256": "e811a23b8d810fced207d69d06fb2373a17bcddf5c2ef8ae46b8c2659924a21b",
       "source_png_sha256": "fc7b9e1e98b11505f97486bd3f040ee95addbe532162c0ff565b20ae4c1b3b25",
       "source_crc32": "2d735536",
-      "finished_crc32": "d626d275",
-      "changed_pixels": 1180,
+      "finished_crc32": "73486d22",
+      "changed_pixels": 1318,
       "normal_rgb555": [
         32767,
         8112,
@@ -469,19 +462,12 @@
       "files": [
         {
           "name": "mn-263-back.png",
-          "sha256": "7974e23f2efbc4222af4f60880ed6281b4cfa2b2d522e36a3f01ccc25da8da5f"
+          "sha256": "f3cf8c2313593f92ca8b4e921e6b560447539524b5c7b92dfe73f00c46a882c9"
         },
         {
           "name": "mn-263-back-shiny.png",
-          "sha256": "b73a3be50bf055a12bc8d818a790fe719c3a93cfcb0070060638b24dd114f7ad"
+          "sha256": "a7c6a5565512367e0d01e60f637801bce7ba50d3c2d76b15aa9a4fc8fa041b11"
         }
-      ],
-      "visible_pixels": 839,
-      "installed_source_normal_rgb555": [
-        32767,
-        16180,
-        9607,
-        0
       ]
     },
     {
@@ -492,8 +478,8 @@
       "source_2bpp_sha256": "9877caea41d02d3dfd97307e362fb5340d622fc8b0fb458099c493722f59b444",
       "source_png_sha256": "85e5e31d320d6a03fd3eb4c32a68807fc19ec49f26aae7f0cf8774416f60aee1",
       "source_crc32": "4b148aa6",
-      "finished_crc32": "e7eb7eeb",
-      "changed_pixels": 1008,
+      "finished_crc32": "0fb2c5c7",
+      "changed_pixels": 965,
       "normal_rgb555": [
         32767,
         3839,
@@ -509,19 +495,12 @@
       "files": [
         {
           "name": "mn-264-front.png",
-          "sha256": "f474fdd35cbd17ce20dcedcdf81dcf4e22127bb0dcaf0a123c6e1ccc756de262"
+          "sha256": "7433ed54b355f1ad0f6fdd119721d48693742ada633fc0db3e9be0f08c315039"
         },
         {
           "name": "mn-264-front-shiny.png",
-          "sha256": "3afa73e2d86d8d6664a3a6f569a7e058d1b4d9014a4c23293091c238c23d2c4b"
+          "sha256": "7ef75e62ee20c68edd2bbaaba7548ab48c051313be56d65cc9c9514d102aedea"
         }
-      ],
-      "visible_pixels": 1099,
-      "installed_source_normal_rgb555": [
-        32767,
-        12983,
-        12645,
-        0
       ]
     },
     {
@@ -532,8 +511,8 @@
       "source_2bpp_sha256": "105af372462e59ea562f6b7c8adb0140459ff83d643105b3e56485dd30ae6117",
       "source_png_sha256": "406fe91c7b852604e9d75d2fe95d7fd8fe4cc36f98bbaa2ece556a51371d7f20",
       "source_crc32": "d6b76d49",
-      "finished_crc32": "cd0bd9f7",
-      "changed_pixels": 916,
+      "finished_crc32": "cdab39fc",
+      "changed_pixels": 941,
       "normal_rgb555": [
         32767,
         3839,
@@ -549,19 +528,12 @@
       "files": [
         {
           "name": "mn-264-back.png",
-          "sha256": "171bba9670cab3c7671acad1abdc8ef59a009fab4d2dcdb45240f33865c208c4"
+          "sha256": "205cbf3c0d02bdef7f99589872e9adf725edd48e45be95d06278ff9cc88840a9"
         },
         {
           "name": "mn-264-back-shiny.png",
-          "sha256": "9f68a6df6a02b5da034a330a1db982f85f3fe363798b3fb68396ddba4090f38c"
+          "sha256": "cff5e54dbe75ad62b77fce3058038bd69e6cae327df2ab2cd85be824ae808c96"
         }
-      ],
-      "visible_pixels": 1124,
-      "installed_source_normal_rgb555": [
-        32767,
-        12983,
-        12645,
-        0
       ]
     },
     {
@@ -572,8 +544,8 @@
       "source_2bpp_sha256": "8a9de5f7aea5077726c84790ac9affb00e211f4640f06632c369ec092d9496a9",
       "source_png_sha256": "53734837f0c58f448a9d7607dc0d12057392cd0a85d8b94aa0cc5150ccf46638",
       "source_crc32": "73858b82",
-      "finished_crc32": "53fbd2dc",
-      "changed_pixels": 1517,
+      "finished_crc32": "ab332127",
+      "changed_pixels": 1521,
       "normal_rgb555": [
         32767,
         32457,
@@ -589,19 +561,12 @@
       "files": [
         {
           "name": "mn-265-front.png",
-          "sha256": "b63af89f6c19a848d71fcc4698fef4f9a82baaa590514a52bf4885745791865a"
+          "sha256": "dc3b02a08d4459e1fee027c2ace358ff160c7d4409b26f92554dcb61d6c59169"
         },
         {
           "name": "mn-265-front-shiny.png",
-          "sha256": "361439d15d13fbd0701297ae95363f4249df69d03d9354e4e78c6abbd933f4d0"
+          "sha256": "036f26f0c137251398bb4d11bb3e9b02545dc58a1bb977779ceef40100029886"
         }
-      ],
-      "visible_pixels": 1505,
-      "installed_source_normal_rgb555": [
-        32767,
-        26356,
-        8521,
-        0
       ]
     },
     {
@@ -612,8 +577,8 @@
       "source_2bpp_sha256": "72e936232f608e4c2402d1c4215b2efcf6f86b191443946d3b13a36537627987",
       "source_png_sha256": "75df5a746c27ae07ae7418ef8e8d9d08a76233d6ad86c0b693f9eb1f8827071b",
       "source_crc32": "057a080b",
-      "finished_crc32": "436178af",
-      "changed_pixels": 1190,
+      "finished_crc32": "99d552f2",
+      "changed_pixels": 1099,
       "normal_rgb555": [
         32767,
         32457,
@@ -629,19 +594,12 @@
       "files": [
         {
           "name": "mn-265-back.png",
-          "sha256": "79d61cd710dea3efdad655e649078547ed491b33ce941fe1476dfb747fa18a09"
+          "sha256": "d772facf764bce0be590e978a233c9f4471d64f91e17e8cd3ccee159a3ed37a6"
         },
         {
           "name": "mn-265-back-shiny.png",
-          "sha256": "c0014fb733da95f1c1f919170c9e06de4cdccc51634506fcf16d0dc6841ad78e"
+          "sha256": "9d0eb2ec6997b95cada1aa1adf73d4caf099130a6701fdd3bc72fee03bc62d4f"
         }
-      ],
-      "visible_pixels": 1485,
-      "installed_source_normal_rgb555": [
-        32767,
-        26356,
-        8521,
-        0
       ]
     },
     {
@@ -839,6 +797,600 @@
         {
           "name": "mn-130-back-shiny.png",
           "sha256": "dfb3072c7c9d8000b5e3aac3c89bc63f2ac750f35944edceedeb5bcf3fbcde93"
+        }
+      ]
+    },
+    {
+      "species": "settkit",
+      "id": "mn-348",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "f0bb0ca0c4b849212e4bc0bda0ebff2394908d473806757993bf9c7acd10fb81",
+      "source_png_sha256": "0d63796758815874d742e7549aacd5dd16d8e10187934a12f7c41d1b4af6da5b",
+      "source_crc32": "d53b19ea",
+      "finished_crc32": "eab13ae5",
+      "changed_pixels": 688,
+      "normal_rgb555": [
+        32767,
+        4895,
+        22821,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        23524,
+        10422,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-348-front.png",
+          "sha256": "0f716ba73532dd0916a806665d0c98e752e19a5a9528a5b79b8504b92eaf9b62"
+        },
+        {
+          "name": "mn-348-front-shiny.png",
+          "sha256": "1c126d14b24ed33de5da147c9952e2e51350abec676b1f442903a672c5fc1429"
+        }
+      ]
+    },
+    {
+      "species": "settkit",
+      "id": "mn-348",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "e7deacb0e552df561535ad79660ad2b6d52af0a6236d8091df05b3af65a24312",
+      "source_png_sha256": "eb349ad7df57ce1c2e9ab5fe8380dd81254bf6768d5af0c1f2f4cee22b5de12d",
+      "source_crc32": "44531878",
+      "finished_crc32": "c71f070c",
+      "changed_pixels": 1061,
+      "normal_rgb555": [
+        32767,
+        4895,
+        22821,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        23524,
+        10422,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-348-back.png",
+          "sha256": "1ce01055c334675defb1251426411e4d2993c4b28c33f230c444e5c8b3f87238"
+        },
+        {
+          "name": "mn-348-back-shiny.png",
+          "sha256": "13a66469aab9fc90ca5cbb393a2730787e60e85d625d0ee4670f96565cd437be"
+        }
+      ]
+    },
+    {
+      "species": "braclaw",
+      "id": "mn-349",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "57c07f3d8dc066fddafbc09cb5a701a0d25715a8c0f5b4ae09f7f0a0e95840f2",
+      "source_png_sha256": "857cd2a845b484f411015b66204fc625d80814827bceec08f3700fbfb9cf8855",
+      "source_crc32": "05b93105",
+      "finished_crc32": "0414a33b",
+      "changed_pixels": 769,
+      "normal_rgb555": [
+        32767,
+        5631,
+        23723,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        14309,
+        5463,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-349-front.png",
+          "sha256": "e7d02e96f14ef5fc48b9f976e7ab19014c8c239e4816905abf03e115f27988cd"
+        },
+        {
+          "name": "mn-349-front-shiny.png",
+          "sha256": "184dfecbcaf0814ade819b61f2621ba7383d180d99334cfe248bc0663dcab640"
+        }
+      ]
+    },
+    {
+      "species": "braclaw",
+      "id": "mn-349",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "1674791b08378d8ac64360b5896dd4af24888e6b33d316799d5aac7c94d15a10",
+      "source_png_sha256": "c874df4a37f3a7dfb35eed7a658980c8ac89e5bbdfff8b55f60e3b56b33a36ef",
+      "source_crc32": "75ca9edc",
+      "finished_crc32": "d164bf36",
+      "changed_pixels": 996,
+      "normal_rgb555": [
+        32767,
+        5631,
+        23723,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        14309,
+        5463,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-349-back.png",
+          "sha256": "9e44ff3b904634aa797ba85a17649a79a24d4e3106f66b84f4020908a0526237"
+        },
+        {
+          "name": "mn-349-back-shiny.png",
+          "sha256": "0c930478aa2236dfe3f71f7e0b12e0c5c10252792f423ebf80730a381e685aa9"
+        }
+      ]
+    },
+    {
+      "species": "riftmaul",
+      "id": "mn-350",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "4ce6ac0e48f16fa16a7d44167f38b87a2e4f6c5058a4b727ce8c600de4844419",
+      "source_png_sha256": "6f2cbd0b94db753411f54470e69cd8d98df3e3329123dc424715bcb4a898f1fc",
+      "source_crc32": "fd51a29d",
+      "finished_crc32": "ef753813",
+      "changed_pixels": 1215,
+      "normal_rgb555": [
+        32767,
+        8575,
+        22697,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        10216,
+        5398,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-350-front.png",
+          "sha256": "15e81d5c3e1cdc2b142d867c0b75442082a1609c885bbe31004227533b3df28b"
+        },
+        {
+          "name": "mn-350-front-shiny.png",
+          "sha256": "52474a48f7022f6f6ac8a707ab1b85ec95c806bfca23e7f099ecd661e948d4db"
+        }
+      ]
+    },
+    {
+      "species": "riftmaul",
+      "id": "mn-350",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "991d996c17cf1a1f3fa5408f4e3551f8edf67a7a7b4a6e53c73f34b6288c7344",
+      "source_png_sha256": "23723a02577d0f425a509edb5a269aec4ec79dc3e915c0b0af70976aa618b2de",
+      "source_crc32": "b3e355bb",
+      "finished_crc32": "5b5e91f5",
+      "changed_pixels": 688,
+      "normal_rgb555": [
+        32767,
+        8575,
+        22697,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        10216,
+        5398,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-350-back.png",
+          "sha256": "7a015d971a54eb1923421fb2b6881fb72fc9172bfc1fcc99945c78274dce1528"
+        },
+        {
+          "name": "mn-350-back-shiny.png",
+          "sha256": "a62fcb90e4b04df4c4286a84f8179ae82b0ff5b775e68ecd27acc133b94c85e9"
+        }
+      ]
+    },
+    {
+      "species": "wadebud",
+      "id": "mn-295",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "d8db2d2a5e55652fc49d30008c6777cfa66a7e4ed993f410efd59b6f3ffa3313",
+      "source_png_sha256": "f0bdc6c82df443833f68eb822c693ba75663cc6834fcb1bf2fce35255588e6ee",
+      "source_crc32": "b1762b66",
+      "finished_crc32": "82910338",
+      "changed_pixels": 785,
+      "normal_rgb555": [
+        32767,
+        6911,
+        5703,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        25144,
+        22985,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-295-front.png",
+          "sha256": "84c9a122782dc3a11e0ed734fec498e17a7b41449372ffaef9a4dbdbba17dd6f"
+        },
+        {
+          "name": "mn-295-front-shiny.png",
+          "sha256": "9fc1c22bffbaca999cf596a29eddea890b9cffd53ed3de82a72b27079afda7f0"
+        }
+      ]
+    },
+    {
+      "species": "wadebud",
+      "id": "mn-295",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "a2dd464252a1761014d34204a8e5fc48af32fd262e07c0e3c5a16b9b11351dda",
+      "source_png_sha256": "adbaebf55d61376f1b71f8eeabeaed65bacd21125feb5736140787d37b445164",
+      "source_crc32": "2cc20c3c",
+      "finished_crc32": "33e1e6a8",
+      "changed_pixels": 1056,
+      "normal_rgb555": [
+        32767,
+        6911,
+        5703,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        25144,
+        22985,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-295-back.png",
+          "sha256": "70c486230b7d795ae1a8fd045e7bc5563f9cc4f2948925d3c022f9f2f794676d"
+        },
+        {
+          "name": "mn-295-back-shiny.png",
+          "sha256": "a0d982ce47d018a6eae710209d1567144785dd60754149d6165a06b0d33226a6"
+        }
+      ]
+    },
+    {
+      "species": "rakehorn",
+      "id": "mn-296",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "270ab13f8fe2961a62eac26dddb0784084683125e977051d902d8cc5ea38242e",
+      "source_png_sha256": "1e988f45ee65a5423fe83109bb197efaaa412d436c842ba3228ffe5c0736076d",
+      "source_crc32": "84eb543a",
+      "finished_crc32": "644aa634",
+      "changed_pixels": 1257,
+      "normal_rgb555": [
+        32767,
+        5047,
+        15841,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        9848,
+        20839,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-296-front.png",
+          "sha256": "cafd8ab46881a113cbc7453533d99f3d549dc4256e13823ad191b069d152a44a"
+        },
+        {
+          "name": "mn-296-front-shiny.png",
+          "sha256": "aea7fa88a3c0f2f18bfabfb0f90865edeb1b24aa2d4471c90225f60824249a3c"
+        }
+      ]
+    },
+    {
+      "species": "rakehorn",
+      "id": "mn-296",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "af392b002867fe0d7b1f6113679060dbc4ca75aedd884608f6c98c5f16366a00",
+      "source_png_sha256": "7ed6ae0882d2406c285074e279ccaf0618f9c07a0107facac4bbb0dc96e282b7",
+      "source_crc32": "11f5cc40",
+      "finished_crc32": "8034ec3c",
+      "changed_pixels": 1203,
+      "normal_rgb555": [
+        32767,
+        5047,
+        15841,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        9848,
+        20839,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-296-back.png",
+          "sha256": "a0774a75972a15891c6588b8f67ee8dd316377c30a9b6aff6759cc88aafe16a8"
+        },
+        {
+          "name": "mn-296-back-shiny.png",
+          "sha256": "bb72fb026ac085eafc6827dad800ccdc880a90a2474b6a88c9ca686efca7c72b"
+        }
+      ]
+    },
+    {
+      "species": "marshrack",
+      "id": "mn-297",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "3585215429205f90b387f9f46b8b5335e7a8ec47ef700b114bac4c3944934caf",
+      "source_png_sha256": "2024c110ebbec928c905bf8806aeea79247ea2cb1409b154f42a62b72a73d248",
+      "source_crc32": "03e6f863",
+      "finished_crc32": "b8e7ed94",
+      "changed_pixels": 1718,
+      "normal_rgb555": [
+        32767,
+        20428,
+        15682,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        28215,
+        16836,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-297-front.png",
+          "sha256": "768e52c90f488d522283a5000c4796db02c900153269e31de21ac1a198c171e5"
+        },
+        {
+          "name": "mn-297-front-shiny.png",
+          "sha256": "78858630bfcd93d4f8acddc970cf44f78e15cf9c3eaaec5b0c598b633b2ab8f8"
+        }
+      ]
+    },
+    {
+      "species": "marshrack",
+      "id": "mn-297",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "b8885b2e4da14c12077e1af680db23024692c633e5362895aaf414c1b341e04e",
+      "source_png_sha256": "77331082be5e1815c89143da631b48fc78d8ba96bf0f2c9faa21499c993d44c5",
+      "source_crc32": "0f66a94b",
+      "finished_crc32": "e82720cb",
+      "changed_pixels": 1053,
+      "normal_rgb555": [
+        32767,
+        20428,
+        15682,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        28215,
+        16836,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-297-back.png",
+          "sha256": "c66ae3cc97d0b32a1976f80425c13bb3a8be56c173db96f67add0831ea0b557f"
+        },
+        {
+          "name": "mn-297-back-shiny.png",
+          "sha256": "b39da9d68d73e9d1eb8a9c403833062a7f277690b34c63afc59e29c87fec7be5"
+        }
+      ]
+    },
+    {
+      "species": "owletch",
+      "id": "mn-325",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "197d2735d11adca84b12e47d69e5ff010b793ab219ac517186e34388980890ab",
+      "source_png_sha256": "d734357cab34f21de6969b284d87af2db34a17649dc5a434a1be413c62cdff01",
+      "source_crc32": "eca49e1e",
+      "finished_crc32": "1cca0399",
+      "changed_pixels": 603,
+      "normal_rgb555": [
+        32767,
+        25087,
+        24939,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        11999,
+        8402,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-325-front.png",
+          "sha256": "ef2d53963c497393942d6875c1339f0e45130564b4b94a98506b1a5d33493731"
+        },
+        {
+          "name": "mn-325-front-shiny.png",
+          "sha256": "ec79af39e34d877d4967ecffd839dab57d77cc53db43a00206355b91b736a8d6"
+        }
+      ]
+    },
+    {
+      "species": "owletch",
+      "id": "mn-325",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "95c50e87d35eca4b0b8cdd849f72a62121aa2852794ab20fbd2613deb70840d4",
+      "source_png_sha256": "5815798d25faae3289d914d1d13dc92ec68fc0f73e821c0f87f90b078bae2417",
+      "source_crc32": "8c43b33d",
+      "finished_crc32": "d9252e82",
+      "changed_pixels": 1064,
+      "normal_rgb555": [
+        32767,
+        25087,
+        24939,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        11999,
+        8402,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-325-back.png",
+          "sha256": "711796ef1e971298d69e400504bb61bd23e65ec7963e2973d69357f3741398db"
+        },
+        {
+          "name": "mn-325-back-shiny.png",
+          "sha256": "0f0b20634d9a5d93694a2ded5835a394329e4faba20762dcfcfd78fef6242745"
+        }
+      ]
+    },
+    {
+      "species": "hollowl",
+      "id": "mn-326",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "d418fb98c68b72cbd4540ae7ae5ec55e02139d16a40ab88cbccfbbfd824ec97c",
+      "source_png_sha256": "13e017e2d358da6dfc38975d921d0ed68c86f8b5921bbc94941741417117ddb6",
+      "source_crc32": "d8d0b47c",
+      "finished_crc32": "95410ebc",
+      "changed_pixels": 1183,
+      "normal_rgb555": [
+        32767,
+        32151,
+        22789,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        10910,
+        9364,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-326-front.png",
+          "sha256": "ccba9a81103c2a822294fb7012704864618f25680eb3d8d8b58aabe4582fe7f1"
+        },
+        {
+          "name": "mn-326-front-shiny.png",
+          "sha256": "50247c60acfdd11256a8510587a4155cf4b8440e7ba95d666d4ecea46847b863"
+        }
+      ]
+    },
+    {
+      "species": "hollowl",
+      "id": "mn-326",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "bf7267eb9ac6d05622e15caa7a15761cdaba1de382a015b00927868ef1d01c84",
+      "source_png_sha256": "11cea4fa6b4c7fbfcb869b23089a66df8b874b29954138de08d13f92bb3b92cf",
+      "source_crc32": "068171a5",
+      "finished_crc32": "445e7a35",
+      "changed_pixels": 1223,
+      "normal_rgb555": [
+        32767,
+        32151,
+        22789,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        10910,
+        9364,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-326-back.png",
+          "sha256": "e9acd3afce12dd2df5229d24c952c04e618929ce7741034dbe8857eb36b89833"
+        },
+        {
+          "name": "mn-326-back-shiny.png",
+          "sha256": "e6505de4d6997882214ede4639d8d8b0ab8ce043cf78ca83bcb7f4d9f0e358d7"
+        }
+      ]
+    },
+    {
+      "species": "gloamowl",
+      "id": "mn-327",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "d0ec8b064b861c86c3ae62cfe0864d81fc55608225387ae8ddfacfc63c539ba0",
+      "source_png_sha256": "7eecf6f462efd597f81aff00be42db582b067d892787cc8aa1be32e46b6b8d54",
+      "source_crc32": "125658f9",
+      "finished_crc32": "3d730cca",
+      "changed_pixels": 1558,
+      "normal_rgb555": [
+        32767,
+        27995,
+        14626,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        9789,
+        10323,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-327-front.png",
+          "sha256": "f05227c5368a0cf67b1a9e9dd9dad66a250969b64d7d8fa0e58b881ae0e165b6"
+        },
+        {
+          "name": "mn-327-front-shiny.png",
+          "sha256": "8e0ae63e35efb48be5e9563fadd782031492e506f6ecd05b5f29ee643e68598d"
+        }
+      ]
+    },
+    {
+      "species": "gloamowl",
+      "id": "mn-327",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "0c7fe7751c9c90ce083d72be44348369132b0e6186d0919a2b9c4eae68d9891a",
+      "source_png_sha256": "b593379d1d9da937a02cbff4b21ec75dcfa9ac6414cc898c7ef608e5d6125ca9",
+      "source_crc32": "5120f3e8",
+      "finished_crc32": "04b45293",
+      "changed_pixels": 1111,
+      "normal_rgb555": [
+        32767,
+        27995,
+        14626,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        9789,
+        10323,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-327-back.png",
+          "sha256": "c3fc58aea7962b2ef87b035c8afd48fc16fb12dbdcff2216d259e4fe5c760d89"
+        },
+        {
+          "name": "mn-327-back-shiny.png",
+          "sha256": "714782adc762ff7257565ee5e9956e6d05011ec29577eeee571e139dd8bcd0e9"
         }
       ]
     }

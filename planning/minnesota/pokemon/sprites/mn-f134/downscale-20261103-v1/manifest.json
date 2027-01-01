@@ -14,14 +14,14 @@
           31
         ],
         [
-          26,
+          31,
           23,
-          16
+          6
         ],
         [
-          10,
-          17,
-          9
+          7,
+          18,
+          5
         ],
         [
           0,
@@ -31,8 +31,8 @@
       ],
       "gbc_rgb555_words": [
         32767,
-        17146,
-        9770,
+        6911,
+        5703,
         0
       ],
       "rgb8": [
@@ -42,14 +42,14 @@
           255
         ],
         [
-          214,
+          255,
           189,
-          132
+          49
         ],
         [
-          82,
-          140,
-          74
+          57,
+          148,
+          41
         ],
         [
           0,
@@ -59,8 +59,8 @@
       ],
       "hex": [
         "#FFFFFF",
-        "#D6BD84",
-        "#528C4A",
+        "#FFBD31",
+        "#399429",
         "#000000"
       ]
     },
@@ -74,14 +74,14 @@
           31
         ],
         [
-          18,
-          25,
-          12
+          23,
+          29,
+          4
         ],
         [
-          5,
-          14,
-          16
+          1,
+          15,
+          15
         ],
         [
           0,
@@ -91,8 +91,8 @@
       ],
       "gbc_rgb555_words": [
         32767,
-        13106,
-        16837,
+        5047,
+        15841,
         0
       ],
       "rgb8": [
@@ -102,14 +102,14 @@
           255
         ],
         [
-          148,
-          206,
-          99
+          189,
+          239,
+          33
         ],
         [
-          41,
-          115,
-          132
+          8,
+          123,
+          123
         ],
         [
           0,
@@ -119,8 +119,8 @@
       ],
       "hex": [
         "#FFFFFF",
-        "#94CE63",
-        "#297384",
+        "#BDEF21",
+        "#087B7B",
         "#000000"
       ]
     },
@@ -134,13 +134,13 @@
           31
         ],
         [
-          21,
-          25,
-          13
+          12,
+          30,
+          19
         ],
         [
-          4,
-          11,
+          2,
+          10,
           15
         ],
         [
@@ -151,8 +151,8 @@
       ],
       "gbc_rgb555_words": [
         32767,
-        14133,
-        15716,
+        20428,
+        15682,
         0
       ],
       "rgb8": [
@@ -162,13 +162,13 @@
           255
         ],
         [
-          173,
-          206,
-          107
+          99,
+          247,
+          156
         ],
         [
-          33,
-          90,
+          16,
+          82,
           123
         ],
         [
@@ -179,8 +179,8 @@
       ],
       "hex": [
         "#FFFFFF",
-        "#ADCE6B",
-        "#215A7B",
+        "#63F79C",
+        "#10527B",
         "#000000"
       ]
     }
@@ -209,14 +209,20 @@
       ],
       "normal_palette_rgb555": [
         32767,
-        17146,
-        9770,
+        6911,
+        5703,
         0
       ],
       "sampling": "source_center",
       "exterior_contour": "source_backed",
       "white_detail_min_samples": 8,
-      "interior_black_min_samples": 32
+      "interior_black_min_samples": 32,
+      "source_palette_rgb555": [
+        32767,
+        17146,
+        9770,
+        0
+      ]
     },
     {
       "id": "mn-295-wadebud-v1",
@@ -235,14 +241,20 @@
       ],
       "normal_palette_rgb555": [
         32767,
-        17146,
-        9770,
+        6911,
+        5703,
         0
       ],
       "sampling": "source_center",
       "exterior_contour": "source_backed",
       "white_detail_min_samples": 8,
-      "interior_black_min_samples": 32
+      "interior_black_min_samples": 32,
+      "source_palette_rgb555": [
+        32767,
+        17146,
+        9770,
+        0
+      ]
     },
     {
       "id": "mn-296-rakehorn-v1",
@@ -261,14 +273,20 @@
       ],
       "normal_palette_rgb555": [
         32767,
-        13106,
-        16837,
+        5047,
+        15841,
         0
       ],
       "sampling": "source_center",
       "exterior_contour": "source_backed",
       "white_detail_min_samples": 8,
-      "interior_black_min_samples": 32
+      "interior_black_min_samples": 32,
+      "source_palette_rgb555": [
+        32767,
+        13106,
+        16837,
+        0
+      ]
     },
     {
       "id": "mn-296-rakehorn-v1",
@@ -287,14 +305,20 @@
       ],
       "normal_palette_rgb555": [
         32767,
-        13106,
-        16837,
+        5047,
+        15841,
         0
       ],
       "sampling": "source_center",
       "exterior_contour": "source_backed",
       "white_detail_min_samples": 8,
-      "interior_black_min_samples": 32
+      "interior_black_min_samples": 32,
+      "source_palette_rgb555": [
+        32767,
+        13106,
+        16837,
+        0
+      ]
     },
     {
       "id": "mn-297-marshrack-v1",
@@ -313,14 +337,20 @@
       ],
       "normal_palette_rgb555": [
         32767,
-        14133,
-        15716,
+        20428,
+        15682,
         0
       ],
       "sampling": "source_center",
       "exterior_contour": "source_backed",
       "white_detail_min_samples": 8,
-      "interior_black_min_samples": 32
+      "interior_black_min_samples": 32,
+      "source_palette_rgb555": [
+        32767,
+        14133,
+        15716,
+        0
+      ]
     },
     {
       "id": "mn-297-marshrack-v1",
@@ -339,14 +369,20 @@
       ],
       "normal_palette_rgb555": [
         32767,
-        14133,
-        15716,
+        20428,
+        15682,
         0
       ],
       "sampling": "source_center",
       "exterior_contour": "source_backed",
       "white_detail_min_samples": 8,
-      "interior_black_min_samples": 32
+      "interior_black_min_samples": 32,
+      "source_palette_rgb555": [
+        32767,
+        14133,
+        15716,
+        0
+      ]
     }
   ],
   "source_sha256": "3976e3e178287b1ed3fec59075d6af568311bf443b42df5afb7441e62beec1e7",

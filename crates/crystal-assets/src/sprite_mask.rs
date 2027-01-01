@@ -399,7 +399,7 @@ mod tests {
     }
 
     #[test]
-    fn native_pike_family_has_authoritative_long_body_and_real_rear_poses() {
+    fn native_pike_family_has_distinct_swimming_and_rear_poses() {
         let cases: [(&str, usize, &[u8], u32, u32, usize); 6] = [
             (
                 "pikeling",
@@ -408,8 +408,8 @@ mod tests {
                     "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/pikeling-front.2bpp"
                 ),
                 0x1f9ee47b,
-                0x581a5315,
-                637,
+                0x7f19395e,
+                782,
             ),
             (
                 "pikeling",
@@ -418,8 +418,8 @@ mod tests {
                     "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/pikeling-back.2bpp"
                 ),
                 0x2d735536,
-                0xd626d275,
-                839,
+                0x73486d22,
+                1397,
             ),
             (
                 "pikeman",
@@ -428,8 +428,8 @@ mod tests {
                     "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/pikeman-front.2bpp"
                 ),
                 0x4b148aa6,
-                0xe7eb7eeb,
-                1099,
+                0x0fb2c5c7,
+                754,
             ),
             (
                 "pikeman",
@@ -438,8 +438,8 @@ mod tests {
                     "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/pikeman-back.2bpp"
                 ),
                 0xd6b76d49,
-                0xcd0bd9f7,
-                1124,
+                0xcdab39fc,
+                976,
             ),
             (
                 "musketunge",
@@ -448,8 +448,8 @@ mod tests {
                     "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/musketunge-front.2bpp"
                 ),
                 0x73858b82,
-                0x53fbd2dc,
-                1505,
+                0xab332127,
+                1559,
             ),
             (
                 "musketunge",
@@ -458,8 +458,8 @@ mod tests {
                     "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/musketunge-back.2bpp"
                 ),
                 0x057a080b,
-                0x436178af,
-                1485,
+                0x99d552f2,
+                1008,
             ),
         ];
         verify_replacement_poses(cases);

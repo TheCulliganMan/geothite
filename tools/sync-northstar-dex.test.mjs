@@ -72,7 +72,7 @@ test('actual native regional order preserves archive, media and idempotent deplo
       assert.deepEqual(published.profile.egg_moves, row.egg_moves);
       assert.deepEqual(published.areas, areas.get(row.id));
       assert.equal(published.family, archived.family);
-      assert.deepEqual(published.normal_rgb555, archived.normal_rgb555);
+      assert.deepEqual(published.normal_rgb555, craft.normal.get(row.id) ?? archived.normal_rgb555);
       assert.deepEqual(published.shiny_rgb555, archived.shiny_rgb555);
       if (!family.has(published.family)) family.set(published.family, row.number);
       assert.equal(c.dataset.number, String(i+1));
@@ -100,7 +100,7 @@ test('actual native regional order preserves archive, media and idempotent deplo
           assert.equal(child.querySelector('strong').textContent,records[i+d].name);
         }
       }
-      // Move clips change with learnsets; only the exact three authorized native art IDs may change.
+      // Move clips change with learnsets. Only registered portrait IDs may change.
       // Compare the immutable portrait controls independently from animation clips.
       assert.deepEqual(media(a.doc.querySelector('.portrait-meta')),media(b.doc.querySelector('.portrait-meta')).map(row => row.map((value, i) => i === 0 && value ? craftSpriteUrl(craft, value) : value)));
       assert.deepEqual(all(a.doc,'.evolution-step img').map(n=>n.getAttribute('src')),
