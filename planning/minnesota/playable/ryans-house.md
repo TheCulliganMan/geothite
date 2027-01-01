@@ -33,9 +33,17 @@ Torrout can use that opening for Swords Dance, then recover with Drain
 Punch. Every partner carries a MiracleBerry to cure its first major status
 condition, including sleep.
 
-Ryan predicts replies from revealed moves and public learnsets. Once the
-opponent has acted, Ryan favors giving his incoming partner a turn before
-switching again. He can still switch to avoid a knockout.
+Ryan predicts replies from revealed moves and public learnsets. A healthy
+partner is more likely to stay in against a new opponent or one that has
+boosted its stats. That puts pressure on a player trying to get a free
+Swords Dance. Ryan also values burns more against physically strong
+opponents, especially while they still have plenty of HP. He can still
+switch to avoid a knockout.
+
+Ryan tends to save his two Full Restores while his active partner is
+healthy. He is more willing to use one if sleep would cost him a turn.
+On his last partner, he spends a Full Restore whenever healing scores
+higher than his chosen move.
 
 Matches already in progress against the Paddarray or Inverveil lineup
 keep the entire original party. Every new challenge starts with all six
@@ -57,13 +65,23 @@ access to individual partners, moves or berries in simulated battles.
 This made a team that depended on one opener or six copies of Spore
 less attractive. None of those handicaps apply in the game.
 
-The finalists then played level 100 singles with the game's turn resolver
-and Ryan's competitive planner. In 96 paired battles against 72 opposing
-teams held out of training, the Bankmaw team and revised AI won 89. The
-Inverveil team and its previous AI won 75 on the same matchups and seeds.
-The scripted opponents could use custom moves, switch, set up and punish
-status. They used held items and had no bag. Players can use their bags
-and choose different counters.
+The finalists played level 100 singles with the game's turn resolver and
+Ryan's competitive planner. In the original team comparison, the Bankmaw
+team won 89 of 96 battles and the Inverveil team won 75 against the same
+72 opposing teams and seeds.
+
+The subsequent AI comparison kept the Bankmaw team fixed. Against 96
+fresh opponents, the tuned AI won 84 battles and the previous AI won 77.
+On turns when the opponent chose Belly Drum or Swords Dance, Ryan
+switched or healed 45 times, down from 69. He used Full Restores on
+consecutive turns three times, down from 16.
+
+In a 20-match subset with the tuned AI, six MiracleBerries won 18 battles.
+Giving Leftovers to Bankmaw, Mosquitan or Taconarch individually yielded
+14, 17 and 17 wins respectively. Giving all three Leftovers won 12.
+Six Itasca Pies won 16. These scripted opponents used held items and
+custom moves, including frequent sleep attacks. They had no bag. Players
+can use their bags and choose different counters.
 
 ## Original map publication
 

@@ -16,7 +16,7 @@ pub(crate) use team::{apply_training, prior_opponent};
 
 #[path = "tactics.rs"]
 mod tactics;
-pub(crate) use tactics::{anticipate_reply, position_value, switch_margin};
+pub(crate) use tactics::{anticipate_reply, position_value, restore_margin, switch_margin};
 
 pub(crate) const TRAINER: &str = "MN_RYAN_FINAL";
 const HOUSE: &str = "MnRyansHouse";
