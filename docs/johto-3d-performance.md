@@ -761,7 +761,22 @@ forest test adjustment was reverted without touching concurrent density work.
 No toggle was added or left behind. The installed grass-material CPU fix is
 unaffected. Shadow receiver-height handling is the next active investigation.
 
-## Rooted-grass material isolation (installed)
+## Walking through 3D grass
+
+The grass material receives up to eight short segments of the player's
+grounded path in `grass_rustle.trail`. Each segment carries the local floor
+height, contact width and pressure at both ends. The renderer combines
+straight sections and retains corners in map coordinates. A landing can
+still trigger a single push from the source rustle cue. Ordinary walking
+and running use the presented position between tile crossings.
+
+Only rooted blades inside the trail bounds evaluate those segments. The
+vertex shader parts stems sideways, presses them forward underfoot and
+rotates the lit folds with them. The trail fades through a small rebound
+over 350 ms. Reduced motion disables the trail. The shadow guards stay
+active through recovery, and retained battle terrain clears the trail.
+
+## Rooted-grass material isolation (earlier release)
 
 Walking springs previously wrote `grass_rustle.contact` to every VoxelMaterial.
 Bevy 0.20's `mark_meshes_as_changed_if_their_materials_changed` marks meshes
@@ -774,8 +789,7 @@ terrain publishes. Only static batches containing a shader-tagged grass vertex
 bind it; buildings and trees keep the static finish, and flowers retain their
 own clock material. Worker preparation records that identity before CPU vertex
 buffers retire, and the worker response carries the bit. Legacy responses
-without the field derive it from their restored UVs. The shader, geometry,
-spring curve, contact coordinates and rebound are unchanged. Cutaway and map
+without the field derive it from their restored UVs. Cutaway and map
 finish updates include the grass material. At destination-cache handoff the
 previous grass material settles once, preventing a hidden spring value from
 keeping the conservative shadow-culling guard active.

@@ -2932,7 +2932,7 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
         material.extension.ground_contacts = default();
         // Terrain pixels include LCD display zoom; battler sculptures do not.
         // Normalize only blade height, leaving source roots, ground and scenery intact.
-        material.extension.grass_rustle.contact = Vec4::ZERO;
+        material.extension.grass_rustle.trail = default();
         material.extension.grass_rustle.wake = Vec4::ZERO;
         material.extension.grass_rustle.height_scale =
             cache.built_frame.as_ref().map_or(Vec4::ZERO, |frame| {

@@ -180,10 +180,9 @@ fn extract_proofs(
                         }
                         if material.is_some_and(|handle| {
                             materials.get(&handle.0).map_or(true, |m| {
-                                let grass = m.extension.grass_rustle;
-                                let active = !grass.contact.is_finite()
+                                let grass = &m.extension.grass_rustle;
+                                let active = grass.trail.active()
                                     || !grass.height_scale.is_finite()
-                                    || (grass.contact.z > 0.0 && grass.contact.w != 0.0)
                                     || (grass.height_scale.x > 0.0 && grass.height_scale.x != 1.0);
                                 active
                                     && meshes.get(&mesh.0).map_or(true, |mesh| {

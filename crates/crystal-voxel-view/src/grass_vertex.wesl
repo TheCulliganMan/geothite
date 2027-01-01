@@ -23,8 +23,13 @@ import bevy_pbr::render::forward_io::{Vertex, UncompressedVertex, VertexOutput, 
 @if(PREPASS_PIPELINE)
 @group(0) @binding(1) var<uniform> prepass_globals: Globals;
 
+struct GrassTrail {
+    bounds: vec4<f32>,
+    segments: array<vec4<f32>, 8>,
+    response: array<vec4<f32>, 8>,
+}
 struct GrassUniform {
-    contact: vec4<f32>, // world X/Z, radius, signed spring amplitude
+    trail: GrassTrail,
     height_scale: vec4<f32>,
     wind: vec4<f32>,
     wake: vec4<f32>,
@@ -261,8 +266,66 @@ fn leaf_color(rgba: vec4<f32>, code: u32) -> vec4<f32> {
     return vec4<f32>(mix(rgba.rgb, min(dyed, vec3<f32>(1.0)), amount), rgba.a);
 }
 
-fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta: f32) -> vec4<f32> {
+// XY is the slope in world XZ, Z is compression under the sole. Sample
+// undeformed positions so a gust can't carry the footprint across the field.
+fn grass_pressure(xz: vec2<f32>, root_y: f32) -> vec3<f32> {
+    let bounds = grass.trail.bounds;
+    if any(xz < bounds.xy) || any(xz > bounds.zw) {
+        return vec3<f32>(0.0);
+    }
+    var sum = vec3<f32>(0.0);
+    var total = 0.0;
+    var peak = 0.0;
+    for (var i = 0u; i < 8u; i++) {
+        let response = grass.trail.response[i];
+        if response.z == 0.0 { break; }
+        let path = grass.trail.segments[i];
+        let stride = (path.zw - path.xy) * response.z;
+        let offset = (xz - path.xy) * response.z;
+        let len2 = max(dot(stride, stride), 0.000001);
+        let t = clamp(dot(offset, stride) / len2, 0.0, 1.0);
+        let delta = offset - t * stride;
+        let d2 = dot(delta, delta);
+        let level = abs(root_y - response.w) * response.z;
+        if d2 >= 1.0 || level >= 0.48 { continue; }
+
+        // Fan out to either side, carrying the center blades forward under
+        // the foot. Never pull them backward as the foot leaves the patch.
+        let forward = stride * inverseSqrt(len2);
+        let side = delta - forward * dot(delta, forward);
+        let spread = side * inverseSqrt(0.036 + dot(side, side));
+        let falloff = (1.0 - smoothstep(0.12, 1.0, sqrt(d2)))
+            * (1.0 - smoothstep(0.16, 0.48, level));
+        let force = falloff * mix(response.x, response.y, t);
+        let sweep = 1.40 * spread + forward * (1.08 - 0.58 * dot(spread, spread));
+        let press = (1.0 - smoothstep(0.01, 0.29, d2)) * max(force, 0.0);
+
+        // Blend directions at corners without multiplying the pressure when
+        // two consecutive segments touch the same blade.
+        let weight = force * force;
+        sum += vec3<f32>(sweep * sign(force), press) * weight;
+        total += weight;
+        peak = max(peak, abs(force));
+    }
+    return vec3<f32>(sum.xy * peak, sum.z) / max(total, 0.00001);
+}
+
+struct GrassVertex {
+    point: vec4<f32>,
+    tilt: vec3<f32>,
+}
+
+// Rotate from vertical to the bent stem. Applying the same rotation to the
+// wind-swept blade and its normal keeps the lit fold attached as it rises.
+fn tilt_blade(v: vec3<f32>, tilt: vec3<f32>) -> vec3<f32> {
+    let along = dot(v.xz, tilt.xz);
+    let lateral = v.xz + tilt.xz * (v.y - along / (1.0 + tilt.y));
+    return vec3<f32>(lateral.x, v.y * tilt.y - along, lateral.y);
+}
+
+fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta: f32) -> GrassVertex {
     var point = world;
+    var tilt = vec3<f32>(0.0, 1.0, 0.0);
 @if(PREPASS_PIPELINE)
     let time = prepass_globals.time;
 @else
@@ -462,19 +525,29 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
         // retain their exact elevation; forward, depth and shadow passes agree.
         point.y -= height * world_scale * (1.0 - scale);
         let rise = height * scale * world_scale;
-        // A cantilever bends most at its tip. Combine the air and contact
-        // displacements first, so opposing forces can straighten the stem.
+        // The wind flexes the tip more than the stem.
         let flex = smoothstep(0.0, 1.35, height * grass.wind.z);
         var sweep = vec2<f32>(0.0);
         if grass.wind.w > 0.0 && height > 0.0 {
             sweep = native_leaf_wind(world, time-frame_delta) * (0.036 + 0.137 * flex);
         }
-        if grass.contact.z > 0.0 {
-            let delta = point.xz - grass.contact.xy;
-            let distance = length(delta);
-            let influence = 1.0 - smoothstep(0.0, grass.contact.z, distance);
-            let direction = delta / max(distance, 0.25);
-            sweep += direction * ((0.11 + 0.15 * flex) * influence * grass.contact.w);
+        let inverse_radius = grass.trail.response[0].z;
+        if inverse_radius > 0.0 && rise > 0.0 {
+            let brush = grass_pressure(world.xz, world.y - height * world_scale);
+            if any(brush != vec3<f32>(0.0)) {
+                let tip = smoothstep(0.0, 1.0, height * world_scale * inverse_radius);
+                let bend = brush.xy * (0.54 + 0.46 * tip);
+                tilt = normalize(vec3<f32>(bend.x, 1.0, bend.y));
+                // Let the wind return smoothly as the sole lifts. Rotation
+                // preserves length even when the grass bends downwind.
+                sweep *= 1.0 - 0.82 * brush.z;
+                let stem = vec3<f32>(sweep.x, 1.0 - 0.5 * dot(sweep, sweep), sweep.y);
+                let bent = tilt_blade(stem, tilt);
+                point.x += bent.x * rise;
+                point.z += bent.z * rise;
+                point.y -= (1.0 - bent.y + 0.24 * brush.z) * rise;
+                return GrassVertex(point, tilt);
+            }
         }
         point.x += sweep.x * rise;
         point.z += sweep.y * rise;
@@ -501,7 +574,7 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
             point.z += bend * 0.45;
         }
     }
-    return point;
+    return GrassVertex(point, tilt);
 }
 
 @if(MORPH_TARGETS)
@@ -633,7 +706,13 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 @if(VERTEX_POSITIONS)
     out.world_position = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0));
 @if(VERTEX_POSITIONS && VERTEX_UVS_A && !VOXEL_MODEL) {
-    out.world_position = grass_position(out.world_position, vertex.uv, length(world_from_local[1].xyz), 0.0);
+    let posed = grass_position(out.world_position, vertex.uv, length(world_from_local[1].xyz), 0.0);
+    out.world_position = posed.point;
+@if(VERTEX_NORMALS && (!PREPASS_PIPELINE || NORMAL_PREPASS_OR_DEFERRED_PREPASS)) {
+    if posed.tilt.y < 1.0 {
+        out.world_normal = tilt_blade(out.world_normal, posed.tilt);
+    }
+}
 }
 @if(VERTEX_POSITIONS)
     out.position = position_world_to_clip(out.world_position.xyz);
@@ -730,7 +809,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     );
 @if(VERTEX_UVS_A && !VOXEL_MODEL) {
     out.previous_world_position = grass_position(out.previous_world_position,
-        prev_vertex.uv, length(prev_model[1].xyz), prepass_globals.delta_time);
+        prev_vertex.uv, length(prev_model[1].xyz), prepass_globals.delta_time).point;
 }
 }
 

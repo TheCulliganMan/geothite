@@ -321,12 +321,9 @@ fn prune(
     });
     // The rooted-grass vertex shader can move a receiver outside its stored
     // Aabb. Until those meshes publish swept bounds, keep stock shadow lists
-    // throughout the spring, including its rebound after the source card ends.
+    // until the last disturbed section of the trail has settled.
     if materials.as_ref().is_some_and(|materials| {
-        materials.iter().any(|(_, material)| {
-            let contact = material.extension.grass_rustle.contact;
-            !contact.is_finite() || (contact.z > 0.0 && contact.w != 0.0)
-        })
+        materials.iter().any(|(_, material)| material.extension.grass_rustle.trail.active())
     }) {
         cache.cascades.clear();
         return;
@@ -738,7 +735,9 @@ mod tests {
             let mut f = fixture();
             let mut materials = Assets::<VoxelMaterial>::default();
             let mut material = crate::solid_terrain_material();
-            material.extension.grass_rustle.contact = Vec4::new(0.0, 0.0, 12.0, spring);
+            let trail = &mut material.extension.grass_rustle.trail;
+            trail.bounds = Vec4::new(-12.0, -12.0, 12.0, 12.0);
+            trail.response[0] = Vec4::new(spring, spring, 1.0 / 12.0, 0.0);
             materials.add(material);
             f.app.insert_resource(materials);
             f.app.update();

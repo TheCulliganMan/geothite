@@ -1589,7 +1589,7 @@ fn person_height(kind: CharacterKind) -> f32 {
     crate::npc_appearance::look(kind).height
 }
 
-fn source_at(frame: &VisualWorldFrame, cell: UVec2) -> Option<&VisualTileSource> {
+pub(super) fn source_at(frame: &VisualWorldFrame, cell: UVec2) -> Option<&VisualTileSource> {
     // Native terrain is row-major. Other valid publishers can present the
     // same unique coordinates in any order, so verify the slot before use.
     let index = u64::from(cell.y) * u64::from(frame.grid_size.x) + u64::from(cell.x);
