@@ -816,14 +816,11 @@ fn enter_northstar_menu_after_sequence(app: &mut App, images: &mut Assets<Image>
                         .find(|(key, _)| key.audio_id == opening_music)
                         .map(|(_, pcm)| pcm)
                         .expect("Minnesota score ready with the first frame");
-                    assert_eq!(score.format.sample_rate_hz, 44_100);
                     assert_eq!(score.format.channels, 2);
                     assert_eq!(
                         keepsakes_movie::FRAMES + northstar_opening::REVEAL_FRAMES,
                         2240
                     );
-                    assert_eq!(score.samples.len(), 1_653_911 * 2);
-                    assert_eq!(score.loop_range, None);
                     assert!(score.samples.iter().any(|s| *s != 0));
                     if shell.runtime.title_music_id().unwrap() == HEADWATERS_MUSIC {
                         let cached = |kind, id| {
@@ -839,6 +836,12 @@ fn enter_northstar_menu_after_sequence(app: &mut App, images: &mut Assets<Image>
                         let song = cached(AudioKind::Music, HEADWATERS_MUSIC);
                         let (start, end) = song.loop_range.expect("repeat after pickup");
                         assert!(start > 0 && start < end && end <= song.samples.len() / 2);
+                        let handoff = 826_956;
+                        assert_eq!(score.format, song.format);
+                        assert_eq!(score.loop_range, Some((handoff + start, handoff + end)));
+                        assert_eq!(&score.samples[2 * handoff..], song.samples.as_ref());
+                        assert!(score.samples[823_264 * 2..handoff * 2].iter().any(|&s| s != 0));
+                        assert_eq!(&score.samples[2 * handoff - 2..2 * handoff + 2], &[0; 4]);
                         let chime = cached(AudioKind::SoundEffect, TITLE_ENTRANCE_CHIME);
                         assert_eq!(chime.loop_range, None);
                         let mut mixed = chime.samples.to_vec();
@@ -846,6 +849,10 @@ fn enter_northstar_menu_after_sequence(app: &mut App, images: &mut Assets<Image>
                         assert!(song.samples.iter().zip(mixed).all(|(&note, bell)| {
                             (i32::from(note) + i32::from(bell)).abs() < 32_767
                         }));
+                    } else {
+                        assert_eq!(score.format.sample_rate_hz, 44_100);
+                        assert_eq!(score.samples.len(), 1_653_911 * 2);
+                        assert_eq!(score.loop_range, None);
                     }
                 }
                 assert!(
@@ -1066,6 +1073,14 @@ fn enter_northstar_menu_after_sequence(app: &mut App, images: &mut Assets<Image>
                     opening_music
                 };
                 assert_eq!(shell.active_music.as_deref(), Some(music), "tick {tick}");
+                if ready && music == HEADWATERS_MUSIC {
+                    assert!(
+                        shell.last_audio_events.iter().all(|event| {
+                            !event.starts_with("played Music MUSIC_MN_HEADWATERS ")
+                        }),
+                        "the handoff must not replay the title call"
+                    );
+                }
                 let chimes = shell
                     .last_audio_events
                     .iter()

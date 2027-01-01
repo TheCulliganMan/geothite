@@ -3,6 +3,10 @@
 #[path = "games.rs"]
 pub mod games;
 
+#[path = "headwaters.rs"]
+mod headwaters;
+pub use headwaters::smooth_headwaters;
+
 use std::sync::OnceLock;
 
 use crate::MinnesotaTune;
@@ -143,6 +147,8 @@ pub fn battle_theme(id: &str) -> Option<&'static BattleTheme> {
     CABIN_THEMES.iter().find(|theme| theme.tune.id == id).or_else(|| wild_theme(id))
 }
 
+const HEADWATERS: Recording = Recording::new("f9daa064", 141_764, 1_417_639);
+
 // Only compile a score when requested. The browser can poll the same request
 // for several frames while its worker renders and verifies the new PCM.
 static REVISIONS: [Revision; 21] = [
@@ -161,7 +167,7 @@ static REVISIONS: [Revision; 21] = [
             Recording::new("1d12f7a1", 141_764, 1_417_639),
             Recording::new("79dfcbf8", 141_764, 1_417_639),
         ],
-        current: Recording::new("f9daa064", 141_764, 1_417_639),
+        current: HEADWATERS,
         midi: OnceLock::new(),
     },
     Revision {
@@ -419,7 +425,7 @@ mod tests {
     use anyhow::Result;
     use crystal_audio::pcm;
 
-    use super::{REVISIONS, music_source};
+    use super::{REVISIONS, music_source, smooth_headwaters};
 
     const EXTENDED_BATTLES: [&str; 7] = [
         MinnesotaTune::NORTH_STAR.id,
@@ -463,12 +469,30 @@ mod tests {
                     Some(MinnesotaTune::HEADWATERS.id),
                     &original,
                 )?;
-                let song = pcm::decode_program_source(source)?;
+                let mut song = pcm::decode_program_source(source)?;
                 if let Some(start) = expected.loop_start {
                     let (begin, end) = song.loop_range.expect("missing music loop");
                     assert_eq!(end - begin, expected.frames - start);
                     assert!(expected.frames - end <= 256);
                     let id = revision.tune.id;
+                    if id == MinnesotaTune::HEADWATERS.id {
+                        let original = song.clone();
+                        assert!(smooth_headwaters(id, &mut song));
+                        assert_eq!(song.loop_range, original.loop_range);
+                        assert_eq!(song.samples.len(), original.samples.len());
+                        // The last 10 ms must continue into the refrain exactly
+                        // as they do on the first pass, on both channels.
+                        assert_eq!(
+                            &song.samples[2 * (end - 220)..2 * end],
+                            &song.samples[2 * (begin - 220)..2 * begin]
+                        );
+                        assert!(song.samples[2 * (end - 220)..].iter().any(|&s| s != 0));
+                        assert_eq!(
+                            &song.samples[2 * (begin + 2_216)..2 * (end - 2_216)],
+                            &original.samples[2 * (begin + 2_216)..2 * (end - 2_216)]
+                        );
+                        assert!(!smooth_headwaters(id, &mut song));
+                    }
                     let extended_battle = EXTENDED_BATTLES.contains(&id);
                     if extended_battle {
                         assert_eq!(old.loop_start, Some(start), "intro length changed in {id}");

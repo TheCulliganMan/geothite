@@ -2764,10 +2764,11 @@ fn sync_runtime_title_music(
         if frame < northstar_opening::REVEAL_FRAMES {
             return;
         }
-        // A cold browser can finish the reveal before Web Audio reaches
-        // the final note. Explicit Start/skip still takes effect immediately.
+        // A joined recording keeps playing through the reveal. Its browser
+        // duration includes the title and must never delay the entrance.
         #[cfg(all(not(test), target_arch = "wasm32"))]
         if matches!(title.source_phase(), VisibleTitlePhase::PressStart)
+            && !runtime_shell.audio_source_cache.contains_key(&opening_key(true))
             && browser_audio.opening_is_playing()
         {
             return;
@@ -2865,26 +2866,43 @@ fn queue_runtime_title_music(runtime_shell: &mut BevyRuntimeShell) -> Result<()>
     {
         return Ok(());
     }
-    if keepsakes_reveal_with_opening_music(runtime_shell).is_some() {
+    let from_film = keepsakes_reveal_with_opening_music(runtime_shell).is_some();
+    if from_film {
         queue_visible_shell_sound_effect(runtime_shell, TITLE_ENTRANCE_CHIME)?;
     }
     if is_silent_music_id(&title_music) {
         stop_visible_silent_music(runtime_shell, &title_music, "audio:music:title:stop")?;
         return Ok(());
     }
-    let command = visible_audio_command(
-        runtime_shell.shell.runtime().audio(),
-        AudioKind::Music,
-        &title_music,
-    )?;
-    enqueue_bevy_audio_command(&mut runtime_shell.pending_audio, command);
-    runtime_shell.pending_music_stop = true;
+    // On a natural reveal the audio device is already playing the right
+    // buffer. Starting the standalone title here would repeat the pickup.
+    // A skipped reveal or an opening still waiting for a browser gesture
+    // needs the standalone start instead.
+    let continuing = from_film
+        && title_music == HEADWATERS_MUSIC
+        && runtime_shell.audio_source_cache.contains_key(&opening_key(true))
+        && runtime_shell.title_menu.as_ref().is_some_and(|title| {
+            matches!(title.source_phase(), VisibleTitlePhase::PressStart)
+        })
+        && !runtime_shell.pending_music_stop
+        && !pending_music_command_is(&runtime_shell.pending_audio, KEEPSAKES_OPENING_MUSIC);
+    if !continuing {
+        let command = visible_audio_command(
+            runtime_shell.shell.runtime().audio(),
+            AudioKind::Music,
+            &title_music,
+        )?;
+        if from_film {
+            runtime_shell.pending_audio.retain(|cue| cue.audio_id != KEEPSAKES_OPENING_MUSIC);
+        }
+        enqueue_bevy_audio_command(&mut runtime_shell.pending_audio, command);
+        runtime_shell.pending_music_stop = true;
+    }
     runtime_shell.active_music = Some(title_music.clone());
     runtime_shell.faded_music = None;
     record_visible_runtime_action(runtime_shell, format!("audio:music:title:{title_music}"))?;
-    runtime_shell
-        .last_audio_events
-        .push(format!("queued title music {title_music}"));
+    let action = if continuing { "continued" } else { "queued" };
+    runtime_shell.last_audio_events.push(format!("{action} title music {title_music}"));
     trim_event_log(&mut runtime_shell.last_audio_events);
     Ok(())
 }
