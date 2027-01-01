@@ -61,10 +61,9 @@ notes run in reverse. The legendary theme stays in **MN · Battles**.
 ### Louder Than the Falls
 
 Ryan lifts two fingers on the porch above the Baptism River. Two low
-strikes bring six notes tumbling down. In **MN · Battles**, open **Score**
-and isolate the second pulse in bars 2–4. The short and long notes spell
-**RYAN** in Morse (`.-.  -.--  .-  -.`). The lead sends the same signal
-back in bars 69–71.
+strikes bring six notes tumbling down. The lead answers with a two-bar
+call. Listen for the brief pause after C, the step back to B and the leap
+up to E. The next bar brings the melody home to A as the bass falls to F.
 
 Each partner gets sixteen bars. The two strikes keep turning up in different
 voices as the battle moves away from A minor and back. The music plays
@@ -72,12 +71,12 @@ continuously through switches.
 
 | First pass | Partner | Listen for |
 | --- | --- | --- |
-| 0:05 | Paddarray | Two low strikes launch the riff. Eight bars later the second pulse takes it over. |
-| 0:27 | Gloamowl | A low echo trails the lead by two steps, then gets ahead of it. |
+| 0:05 | Paddarray | Two low strikes launch the riff. Eight bars later the opening call comes back over it. |
+| 0:27 | Gloamowl | A low echo trails the lead by two steps. At 0:38 it starts answering in the gaps. |
 | 0:48 | Mosquitan | The two strikes turn into triplets and the six falling notes run uphill. |
 | 1:08 | Waywolf | Halfway through the call, the bass descends from A to E by half steps. |
-| 1:29 | Borealynx | The lead spells RYAN while the second pulse fills the gaps. |
-| 1:46 | Crappeller | The bass plays the opening riff. Both pulses take it back in octaves. |
+| 1:29 | Borealynx | The call stretches across four bars in E minor, then fits into two in A minor. |
+| 1:46 | Crappeller | The bass takes the riff. Both pulses sing the call in octaves before the riff returns. |
 
 At 2:05 the riff returns without replaying the four-bar introduction.
 

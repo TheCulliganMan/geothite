@@ -24,7 +24,7 @@ pub fn playback_loop(
     let pickup = match (id, checksum, first, last) {
         // Battles
         ("MUSIC_MN_NORTH_STAR", "51d1c69d", 94_509, 1_984_694) => 31,
-        ("MUSIC_MN_RYAN_BATTLE", "143879c5", 118_137, 2_764_395) => 13,
+        ("MUSIC_MN_RYAN_BATTLE", "c7c0c66d", 118_137, 2_764_395) => 56,
         ("MUSIC_MN_FRIEND_BATTLE", "ab6f3a79", 70_882, 2_339_104) => 2,
         ("MUSIC_MN_FOUR_FRONTS", "e17b3a39", 88_602, 2_037_856) => 5,
         ("MUSIC_MN_DARE_YOU_TWICE", "1ebbf2ad", 94_509, 1_984_694) => 114,
