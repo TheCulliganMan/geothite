@@ -333,6 +333,7 @@ repeated spans of the same name. Avoid adding nested phases together.
 | Battle mesh reuse | `battle.prefetch_mesh` measures speculative CPU work. `battle.publish_prefetched` confirms reuse at entry and includes `battle.actor_upload`. A demand build appears as `battle.prepare_mesh`. |
 | Slow arena preparation | Compare `stage_ms` with dispatch delay for `stage` and the CPU operation `battle.prepare_stage`. The main-thread phase `battle.build_stage` covers publication and any synchronous fallback. |
 | Field texture churn | `frame.source_atlas` includes matching and assembly. `world.source_atlas` distinguishes `prefetched`, `lcd` and `composed` images. `world.present_source_atlas` marks temporary ground texture activation, not GPU completion. |
+| Minnesota walking | `world.source_pixels` times moving and painting the CPU tile image before landmarks. `world.publish_tiles` times preparing the independent 3D tile records. The comparison tool groups each by slide or full rebuild and reports the fraction of cells repainted or cloned. Use `--map` without `--scene` to include these operations. A shared atlas skips pixel assembly. |
 
 The comparison tool lists operation counts, p95 and maximum durations.
 Use unfiltered captures to include worker jobs without a map identity.

@@ -5241,10 +5241,11 @@ struct RenderedViewport {
     /// or consulted by the faithful 2D path.
     #[cfg(feature = "voxel-view")]
     visual_world_texture: Option<Handle<Image>>,
-    /// An atlas borrowed from a preload or the LCD is read-only here.
-    /// The next window must compose into its own storage.
     #[cfg(feature = "voxel-view")]
-    visual_world_texture_shared: bool,
+    visual_world_texture_usage: marais_atlas::Usage,
+    /// Previous terrain revision and the scroll awaiting 3D publication.
+    #[cfg(feature = "voxel-view")]
+    visual_pending_slide: Option<(u64, source_window::Slide)>,
     #[cfg(feature = "voxel-view")]
     visual_world_grid_size: UVec2,
     #[cfg(feature = "voxel-view")]

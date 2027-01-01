@@ -7,29 +7,54 @@ use bevy::math::IVec2;
 
 use super::{
     ResolvedRenderSource, VisualWorldWindow, building_pixels, compose_visual_world_tiles,
-    place_pixels, resolved_visual_render_source_at,
+    place_pixels, resolved_visual_render_source_at, source_window,
 };
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Usage {
+    /// A preload or the LCD owns these pixels.
+    #[default]
+    Shared,
+    /// Reuse the allocation, but repaint missing rows and blended artwork.
+    Repaint,
+    /// Unmodified source tiles at this grid origin can also scroll in place.
+    Plain(IVec2),
+}
+
+pub(super) enum Reuse<'a> {
+    Owned {
+        handle: Handle<Image>,
+        slide: Option<&'a source_window::Slide>,
+    },
+    ReadOnly {
+        handle: &'a Handle<Image>,
+        slide: &'a source_window::Slide,
+    },
+}
 
 pub(super) fn compose(
     tiles: &[crystal_render_api::VisualTile],
     sources: &[ResolvedRenderSource<'_>],
     window: VisualWorldWindow,
     snow: bool,
-    existing: Option<Handle<Image>>,
+    existing: Option<Reuse<'_>>,
     images: &mut Assets<Image>,
-) -> Handle<Image> {
+) -> (Handle<Image>, Usage) {
     let width = window.size.x as usize;
     let height = window.size.y as usize;
-    let texture = compose_visual_world_tiles(
+    let (texture, complete) = compose_visual_world_tiles(
+        sources.first().map_or("", |source| source.map.map_name.as_str()),
         tiles.iter().map(|tile| &tile.texture), width, height, existing, images,
     );
     let Some(mut image) = images.get_mut(&texture) else {
-        return texture;
+        return (texture, Usage::Shared);
     };
     let Some(rgba) = image.data.as_deref_mut() else {
-        return texture;
+        return (texture, Usage::Shared);
     };
-    place_pixels::legends::paint(sources, window.origin.to_array(), [width, height], rgba, snow, None);
+    let mut painted = place_pixels::legends::paint(
+        sources, window.origin.to_array(), [width, height], rgba, snow, None,
+    );
     for source in sources.iter().filter(|s| s.map.map_name == "MnGrandMarais") {
         for (x, y, w, h, rgb) in
             building_pixels::waterfront(source.map, source.tileset, &source.art_key.time_of_day)
@@ -64,11 +89,17 @@ pub(super) fn compose(
                 })
             });
             if owned {
+                painted = true;
                 stamp(rgba, width * 8, local * 8, w, &rgb, sign);
             }
         }
     }
-    texture
+    let usage = if complete && !painted {
+        Usage::Plain(window.origin)
+    } else {
+        Usage::Repaint
+    };
+    (texture, usage)
 }
 
 // The hipped roofs use solid materials. Only the shop signs and the wall

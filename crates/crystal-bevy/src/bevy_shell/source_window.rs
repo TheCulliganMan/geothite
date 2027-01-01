@@ -3,6 +3,9 @@
 //! contributors have been resolved; changed content can rebuild in place.
 use super::VisualWorldWindow;
 
+mod slide;
+pub(super) use slide::Slide;
+
 // Keep this below the resident halo's 32-cell movement reserve. The renderer
 // retains another 16 cells while a replacement window finishes publication.
 const SCROLL_RESERVE: i32 = 16;

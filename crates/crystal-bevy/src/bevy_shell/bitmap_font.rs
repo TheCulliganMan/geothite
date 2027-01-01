@@ -392,15 +392,21 @@ fn compose_tile_grid(
 
 #[cfg(feature = "voxel-view")]
 fn compose_visual_world_tiles<'a>(
+    map: &str,
     tile_handles: impl IntoIterator<Item = &'a Handle<Image>>,
     grid_width: usize,
     grid_height: usize,
-    existing: Option<Handle<Image>>,
+    existing: Option<marais_atlas::Reuse<'_>>,
     images: &mut Assets<Image>,
-) -> Handle<Image> {
+) -> (Handle<Image>, bool) {
     let width = grid_width * SOURCE_TILE_SIZE;
     let height = grid_height * SOURCE_TILE_SIZE;
     let data_len = width * height * 4;
+    let (existing, slide, read_only) = match existing {
+        Some(marais_atlas::Reuse::Owned { handle, slide }) => (Some(handle), slide, None),
+        Some(marais_atlas::Reuse::ReadOnly { handle, slide }) => (None, Some(slide), Some(handle)),
+        None => (None, None, None),
+    };
     let mut data = existing
         .as_ref()
         .and_then(|handle| images.get_mut(handle))
@@ -410,15 +416,43 @@ fn compose_visual_world_tiles<'a>(
         })
         .map(|mut image| image.data.take().unwrap_or_default())
         .unwrap_or_default();
+    // Check the original buffer before resizing. An absent CPU image must
+    // be fully repainted even when the source tile records were retained.
+    let previous = read_only
+        .and_then(|handle| images.get(handle))
+        .filter(|image| image.size() == UVec2::new(width as u32, height as u32))
+        .and_then(|image| image.data.as_deref())
+        .filter(|pixels| pixels.len() == data_len);
+    let slide = slide.filter(|plan| {
+        (data.len() == data_len || previous.is_some()) && plan.matches_size(grid_width, grid_height)
+    });
+    let _trace = crystal_voxel_view::loading_trace::span("world.source_pixels", || {
+        serde_json::json!({
+            "map": map,
+            "cells": grid_width * grid_height,
+            "updated": slide.map_or(grid_width * grid_height, source_window::Slide::refresh_count),
+        })
+    });
+    if let Some(plan) = slide {
+        if let Some(pixels) = previous {
+            data = plan.copy_rgba(pixels, SOURCE_TILE_SIZE);
+        } else {
+            plan.shift_rgba(&mut data, SOURCE_TILE_SIZE);
+        }
+    }
     data.resize(data_len, 0);
-    // Every row is written once. Only missing or incomplete rows need a
-    // clear, even when reusing a multi-megabyte atlas from another window.
+    // Only missing or incomplete rows need a clear.
     const ROW: usize = SOURCE_TILE_SIZE * 4;
     let stride = width * 4;
     let mut handles = tile_handles.into_iter();
+    let mut complete = true;
     for y in 0..grid_height {
         for x in 0..grid_width {
-            let pixels = handles.next()
+            let handle = handles.next();
+            if slide.is_some_and(|plan| !plan.needs_refresh(x, y)) {
+                continue;
+            }
+            let pixels = handle
                 .and_then(|handle| images.get(handle))
                 .and_then(|image| image.data.as_deref())
                 .unwrap_or_default();
@@ -429,6 +463,7 @@ fn compose_visual_world_tiles<'a>(
                 if let Some(source) = pixels.get(row * ROW..(row + 1) * ROW) {
                     target.copy_from_slice(source);
                 } else {
+                    complete = false;
                     target.fill(0);
                 }
             }
@@ -441,7 +476,7 @@ fn compose_visual_world_tiles<'a>(
         {
             image.data = Some(data);
             image.sampler = ImageSampler::nearest();
-            return handle;
+            return (handle, complete);
         }
     }
     let mut image = Image::new(
@@ -456,7 +491,7 @@ fn compose_visual_world_tiles<'a>(
         RenderAssetUsages::default(),
     );
     crystal_render_api::stream_composed_image(&mut image);
-    images.add(image)
+    (images.add(image), complete)
 }
 
 fn compose_priority_viewport_tiles(

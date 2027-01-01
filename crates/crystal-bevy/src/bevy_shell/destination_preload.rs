@@ -608,10 +608,9 @@ pub(super) fn source_frame(
     compose_source_frame(snapshot, runtime, map, arrival, period, cache, images, Request::Door)
 }
 
-#[derive(Clone, Copy)]
-enum Request<'a> {
+enum Request {
     Door,
-    Stream(Option<&'a crystal_render_api::VisualWorldFrame>),
+    Stream(Option<Arc<crystal_render_api::VisualWorldFrame>>),
 }
 
 type Drawing = (bevy::asset::AssetId<Image>, u64);
@@ -621,6 +620,7 @@ type Drawing = (bevy::asset::AssetId<Image>, u64);
 pub(super) struct ArrivalArt {
     door: Option<Drawing>,
     stream: Option<Drawing>,
+    stream_usage: marais_atlas::Usage,
 }
 
 impl ArrivalArt {
@@ -720,7 +720,7 @@ fn compose_source_frame(
     period: &str,
     cache: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
-    request: Request<'_>,
+    request: Request,
 ) -> Result<crystal_render_api::VisualWorldFrame> {
     let _trace = crystal_voxel_view::loading_trace::span("world.compose_preload", || {
         serde_json::json!({"map": map.map_name.as_str()})
@@ -756,16 +756,41 @@ fn compose_source_frame(
     // the classic LCD and must not veto a whole connected 3D terrain window.
     let (w, h) = (window.size.x as i16, window.size.y as i16);
     let source_regions = visual_source_regions(&sources);
+    let ground = outdoor_weather_policy::Ground::at(&map.map_name, &runtime.shell.session().state().time);
+    let drawing = (cfg!(not(target_arch = "wasm32")) && map.map_name.starts_with("Mn"))
+        .then(|| drawing_key(&sources, snapshot, ground));
     // Border filler depends on the complete ordered placement set. Never
     // reuse a cell across a change in ownership, even at identical coordinates.
-    let overlap = match request {
+    let streaming = matches!(&request, Request::Stream(_));
+    let mut overlap = match request {
         Request::Door => None,
-        Request::Stream(old) => old.filter(|old| old.source_regions == source_regions),
+        Request::Stream(old) => old.filter(|old| {
+            old.source_regions == source_regions
+                && drawing.is_none_or(|key| {
+                    cache.arrival_art.stream == Some((old.map_texture.id(), key))
+                })
+        }),
     };
-    let mut tiles = Vec::with_capacity(w as usize * h as usize);
+    let capacity = window.size.element_product() as usize;
+    let slide = overlap.as_ref().and_then(|old| {
+        if drawing.is_none() || old.grid_size != window.size || old.tiles.len() != capacity {
+            return None;
+        }
+        let animated = old.tiles.iter().enumerate()
+            .filter_map(|(slot, tile)| tile.animation_frames.is_some().then_some(slot));
+        source_window::Slide::new(old.grid_origin, window, animated)
+    });
+    // A worker or a resident scene may still hold the old frame. Only move
+    // its records if the outgoing request has exclusive ownership.
+    let reusable = slide.as_ref().and_then(|plan| {
+        let old = Arc::get_mut(overlap.as_mut()?)?;
+        Some((plan, std::mem::take(&mut old.tiles)))
+    });
+    let mut tiles = Vec::with_capacity(
+        reusable.as_ref().map_or(capacity, |(plan, _)| plan.refresh_count()),
+    );
     let mut visual_sources =
         authored_visual_sources::Projection::prepare(runtime.shell.runtime(), &sources);
-    let ground=outdoor_weather_policy::Ground::at(&map.map_name,&runtime.shell.session().state().time);
     let snow=ground==outdoor_weather_policy::Ground::Snow;
     let mut seasonal=std::mem::take(&mut cache.visual_seasonal);
     // A destination may overlap almost entirely with resident tiles. Resolve
@@ -783,7 +808,11 @@ fn compose_source_frame(
         .contains("ENGINE_FOREST_IS_RESTLESS");
     for row in 0..h {
         for column in 0..w {
-            if let Some(old) = overlap {
+            if let Some((plan, _)) = &reusable {
+                if !plan.needs_refresh(column as usize, row as usize) {
+                    continue;
+                }
+            } else if let Some(old) = &overlap {
                 let p = window.origin - old.grid_origin + IVec2::new(column.into(), row.into());
                 if p.min_element() >= 0 && p.as_uvec2().cmplt(old.grid_size).all() {
                     let tile = &old.tiles[p.y as usize * old.grid_size.x as usize + p.x as usize];
@@ -851,6 +880,9 @@ fn compose_source_frame(
     }
     drop(source_art);
     cache.visual_seasonal=seasonal;
+    if let Some((plan, previous)) = reusable {
+        tiles = plan.finish(previous, tiles);
+    }
     let ledges = cache.terrace_cache.edges(&sources, runtime.shell.runtime())?;
     let datum = cache.terrace_cache.resolve(
         &sources,
@@ -865,6 +897,11 @@ fn compose_source_frame(
         tile.texture.id().hash(&mut identity);
     }
     let revision = visual_terrain_revision(identity.finish(), (x, y), &tiles);
+    let pixels = slide.as_ref().zip(overlap.as_ref()).and_then(|(slide, old)| {
+        (cache.arrival_art.stream_usage == marais_atlas::Usage::Plain(old.grid_origin))
+            .then_some(marais_atlas::Reuse::ReadOnly { handle: &old.map_texture, slide })
+    });
+    let (map_texture, usage) = marais_atlas::compose(&tiles, &sources, window, snow, pixels, images);
     let mut frame = crystal_render_api::VisualWorldFrame {
         canopy_stage: if map.map_name.starts_with("Mn") {
             let date = runtime.shell.session().state().time.landscape_date();
@@ -889,7 +926,7 @@ fn compose_source_frame(
         terrace_datum: ready.flatten(),
         terrain_revision: revision,
         grid_origin: window.origin,
-        map_texture: marais_atlas::compose(&tiles, &sources, window, snow, None, images),
+        map_texture,
         center: Vec2::ZERO,
         view_center: Vec2::ZERO,
         viewport_size: Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT),
@@ -904,11 +941,12 @@ fn compose_source_frame(
     frame.anchor_to_map();
     // Room and cave windows use different sizes from outdoor routes. The
     // consumer checks the actual size, crop, contributors and palette.
-    let receipt = (cfg!(not(target_arch = "wasm32")) && map.map_name.starts_with("Mn"))
-        .then(|| (frame.map_texture.id(), drawing_key(&sources, snapshot, ground)));
-    match request {
-        Request::Door => cache.arrival_art.door = receipt,
-        Request::Stream(_) => cache.arrival_art.stream = receipt,
+    let receipt = drawing.map(|key| (frame.map_texture.id(), key));
+    if streaming {
+        cache.arrival_art.stream = receipt;
+        cache.arrival_art.stream_usage = usage;
+    } else {
+        cache.arrival_art.door = receipt;
     }
     Ok(frame)
 }
@@ -1001,6 +1039,7 @@ mod tests {
         let mut art = ArrivalArt {
             door: Some((door.map_texture.id(), 7)),
             stream: Some((stream.map_texture.id(), 7)),
+            ..default()
         };
         let window = VisualWorldWindow { origin: IVec2::ZERO, size: stream.grid_size };
         let picked = art.best(&request, "MnWinona", window, || 7).expect("stream overlap");

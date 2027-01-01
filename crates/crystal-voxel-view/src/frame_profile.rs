@@ -150,6 +150,8 @@ const OPERATIONS: &[&str] = &[
     "battle.prepare_stage",
     "world.prepare_window",
     "world.source_atlas",
+    "world.source_pixels",
+    "world.publish_tiles",
     "world.present_source_atlas",
     "region.worker_wait",
     "region.worker",
@@ -213,6 +215,7 @@ impl Timing {
             for key in [
                 "species", "lineup", "map", "map_id", "kind", "model", "asset", "slot", "side",
                 "trainer", "draw", "doubles", "kettle", "vertex_lighting", "width", "height",
+                "cells", "updated",
             ] {
                 if let Some(value) = args.get(key) {
                     detail[key] = value.clone();

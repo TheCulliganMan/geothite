@@ -144,6 +144,7 @@ impl Foreground {
 }
 
 /// Blend into a tile-aligned RGBA window without changing its alpha.
+/// Return whether any illustration was applied to the source image.
 pub(in crate::bevy_shell) fn paint(
     sources: &[ResolvedRenderSource<'_>],
     [west, north]: [i32; 2],
@@ -151,7 +152,8 @@ pub(in crate::bevy_shell) fn paint(
     data: &mut [u8],
     snow: bool,
     mut coverage: Option<&mut Coverage>,
-) {
+) -> bool {
+    let mut painted = false;
     for source in sources {
         let time = source.art_key.time_of_day.as_str();
         let col = source.origin_x - west;
@@ -197,6 +199,7 @@ pub(in crate::bevy_shell) fn paint(
                 continue;
             }
             let start = (sy as usize * width * 8 + sx as usize) * 8 * 4;
+            painted = true;
             let mask = tile.blend(&mut data[start..], width * 8 * 4, time);
             if let Some(view) = coverage.as_deref_mut() {
                 if view.ink.is_empty() {
@@ -209,6 +212,7 @@ pub(in crate::bevy_shell) fn paint(
             }
         }
     }
+    painted
 }
 
 impl Tile {

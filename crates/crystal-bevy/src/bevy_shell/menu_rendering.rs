@@ -6967,11 +6967,30 @@ fn render_playfield(
         #[cfg(any(test, feature = "voxel-view"))]
         let collect_visual_tiles =
             visual_world_enabled || cfg!(all(test, not(feature = "voxel-view")));
+        #[cfg(feature = "voxel-view")]
+        let reuse_overlap = native_minnesota && !retain_visual_world
+            && retain_walking_viewport
+            && rendered.visual_tiles_revision.is_some()
+            && rendered.map_visual_key == Some(map_visual_key)
+            && rendered.visual_world_grid_size == visual_window.size
+            && rendered.visual_tiles.len() == visual_window.size.element_product() as usize;
+        #[cfg(feature = "voxel-view")]
+        let slide = if reuse_overlap && keep_hidden_lcd {
+            source_window::Slide::new(
+                rendered.visual_world_grid_origin, visual_window,
+                rendered.visual_animation_indices.iter().copied(),
+            )
+        } else {
+            None
+        };
         #[cfg(any(test, feature = "voxel-view"))]
         let mut visual_tiles = if retain_visual_world {
             std::mem::take(&mut rendered.visual_tiles)
         } else if collect_visual_tiles {
-            Vec::with_capacity(visual_window.size.x as usize * visual_window.size.y as usize)
+            let capacity = visual_window.size.element_product() as usize;
+            #[cfg(feature = "voxel-view")]
+            let capacity = slide.as_ref().map_or(capacity, source_window::Slide::refresh_count);
+            Vec::with_capacity(capacity)
         } else {
             Vec::new()
         };
@@ -7035,14 +7054,8 @@ fn render_playfield(
             "map": map.map_name.as_str(), "origin": visual_window.origin.to_array(),
             "scan_min": scan_min.to_array(), "scan_max": scan_max.to_array(),
             "retained": retain_visual_world,
+            "slide_refresh_cells": slide.as_ref().map(source_window::Slide::refresh_count),
         }));
-        #[cfg(feature = "voxel-view")]
-        let reuse_overlap = native_minnesota && !retain_visual_world
-            && retain_walking_viewport
-            && rendered.visual_tiles_revision.is_some()
-            && rendered.map_visual_key == Some(map_visual_key)
-            && rendered.visual_world_grid_size == visual_window.size
-            && rendered.visual_tiles.len() == visual_window.size.element_product() as usize;
         // The arrival worker already projected these source cells. Borrow
         // the immutable tiles directly, leaving animated cells to the live clock.
         #[cfg(feature = "voxel-view")]
@@ -7059,6 +7072,7 @@ fn render_playfield(
         // Do not run the per-cell border and animation tests or walk a hidden LCD.
         #[cfg(feature = "voxel-view")]
         let scan_max = if keep_hidden_lcd
+            && slide.is_none()
             && let Some(frame) = arrival
             && frame.grid_origin == visual_window.origin
             && frame.tiles.iter().all(|tile| tile.animation_frames.is_none())
@@ -7069,8 +7083,19 @@ fn render_playfield(
             scan_max
         };
         let restless = snapshot.progression.active_engine_flags.contains("ENGINE_FOREST_IS_RESTLESS");
+        #[cfg(feature = "voxel-view")]
+        let mut retained_cells = 0;
+        #[cfg(all(test, not(feature = "voxel-view")))]
+        let retained_cells = 0;
         for visual_y in scan_min.y as i16..scan_max.y as i16 {
             for visual_x in scan_min.x as i16..scan_max.x as i16 {
+                #[cfg(feature = "voxel-view")]
+                if let Some(plan) = &slide
+                    && !plan.needs_refresh(visual_x as usize, visual_y as usize)
+                {
+                    retained_cells += 1;
+                    continue;
+                }
                 let x = visual_x - visual_padding_x as i16;
                 let y = visual_y - visual_padding_y as i16;
                 let map_x = i32::from(start_x) + i32::from(x);
@@ -7370,7 +7395,7 @@ fn render_playfield(
                     }else{(tile_handle,false,None)};
                     #[cfg(not(feature = "voxel-view"))]
                     let (seasonal_visual,thaw_frames)=(false,None);
-                    debug_assert_eq!(visual_tiles.len(),visual_y as usize*visual_window.size.x as usize+visual_x as usize,
+                    debug_assert_eq!(visual_tiles.len() + retained_cells,visual_y as usize*visual_window.size.x as usize+visual_x as usize,
                         "visual atlas slot must use its exact map-relative origin");
                     visual_tiles.push(crystal_render_api::VisualTile {
                         column: visual_x as u32,
@@ -7461,6 +7486,10 @@ fn render_playfield(
                 }
                 priority_viewport_tiles.push(priority_spec);
             }
+        }
+        #[cfg(feature = "voxel-view")]
+        if let Some(plan) = &slide {
+            visual_tiles = plan.finish(std::mem::take(&mut rendered.visual_tiles), visual_tiles);
         }
         #[cfg(feature = "voxel-view")]
         crystal_voxel_view::loading_trace::phase(&mut field_phase, "frame.compose_field");
@@ -7781,7 +7810,7 @@ fn render_playfield(
         {
             if !visual_world_enabled && rendered.visual_world_texture.is_some() {
                 rendered.visual_world_texture = None;
-                rendered.visual_world_texture_shared = false;
+                rendered.visual_world_texture_usage = marais_atlas::Usage::Shared;
                 rendered.visual_terrace_datum = None;
                 rendered.pending_terrace = None;
                 rendered.visual_source_regions = Default::default();
@@ -7810,7 +7839,6 @@ fn render_playfield(
                 } else {
                     destination_preload::exact_atlas(arrival, visual_window, &visual_tiles, &images)
                 };
-                let sharing = shared.is_some();
                 let _atlas = crystal_voxel_view::loading_trace::span("world.source_atlas", || {
                     let kind = match &shared {
                         Some(handle) if handle == &viewport_texture => "lcd",
@@ -7819,19 +7847,27 @@ fn render_playfield(
                     };
                     serde_json::json!({"kind": kind, "map": map.map_name.as_str()})
                 });
-                let texture = shared.unwrap_or_else(|| {
+                let (texture, usage) = if let Some(texture) = shared {
+                    (texture, marais_atlas::Usage::Shared)
+                } else {
+                    let usage = rendered.visual_world_texture_usage;
                     let writable = rendered.visual_world_texture.as_ref()
-                        .filter(|handle| !rendered.visual_world_texture_shared && *handle != &viewport_texture)
-                        .cloned();
-                    let texture = marais_atlas::compose(
+                        .filter(|handle| usage != marais_atlas::Usage::Shared && *handle != &viewport_texture)
+                        .map(|handle| marais_atlas::Reuse::Owned {
+                            handle: handle.clone(),
+                            slide: slide.as_ref().filter(|_| {
+                                usage == marais_atlas::Usage::Plain(rendered.visual_world_grid_origin)
+                            }),
+                        });
+                    let (texture, usage) = marais_atlas::compose(
                         &visual_tiles, &render_sources, visual_window, snow, writable, &mut images,
                     );
                     if native_minnesota && let Some(mut source) = images.get_mut(&texture) {
                         crystal_voxel_view::stage_source_atlas(&mut source);
                     }
-                    texture
-                });
-                rendered.visual_world_texture_shared = sharing;
+                    (texture, usage)
+                };
+                rendered.visual_world_texture_usage = usage;
                 rendered.visual_world_texture = Some(texture);
             }
             rendered.visual_world_grid_size =
@@ -7888,6 +7924,7 @@ fn render_playfield(
             if !retain_visual_world {
                 #[cfg(feature = "voxel-view")]
                 {
+                    rendered.visual_pending_slide = rendered.visual_tiles_revision.zip(slide);
                     rendered.visual_animation_groups = None;
                 }
                 rendered.visual_animation_revision = rendered.visual_animation_revision.wrapping_add(1);

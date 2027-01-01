@@ -910,6 +910,33 @@ fn publish_visual_world_frame(
     let mut full_viewport = Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT);
     #[cfg(feature = "location-tester")]
     if runtime_shell.render_test_guide_overview { full_viewport = full_viewport.min(published_grid_size.as_vec2()*TILE_SIZE); }
+    #[cfg(feature = "voxel-view")]
+    let tiles = {
+        // Animation phases live separately. The slide includes every animated
+        // slot, so only static cells carry over from the previous publication.
+        let slide = rendered.visual_pending_slide.as_ref()
+            .filter(|(revision, plan)| {
+                published.active && !published.is_changed()
+                    && published.map_id.as_ref() == map_id
+                    && published.terrain_revision == *revision
+                    && plan.follows(&published, grid_origin)
+            })
+            .map(|(_, plan)| plan);
+        let _trace = crystal_voxel_view::loading_trace::span("world.publish_tiles", || {
+            serde_json::json!({
+                "map": map_id,
+                "cells": rendered.visual_tiles.len(),
+                "updated": slide.map_or(rendered.visual_tiles.len(), source_window::Slide::refresh_count),
+            })
+        });
+        if let Some(plan) = slide {
+            plan.publish(std::mem::take(&mut published.tiles), &rendered.visual_tiles)
+        } else {
+            rendered.visual_tiles.clone()
+        }
+    };
+    #[cfg(not(feature = "voxel-view"))]
+    let tiles = rendered.visual_tiles.clone();
     let next = crystal_render_api::VisualWorldFrame {
         canopy_stage: canopy.stage,
         snow_ground,
@@ -937,9 +964,13 @@ fn publish_visual_world_frame(
         viewport_size: full_viewport,
         tile_size: Vec2::splat(TILE_SIZE),
         grid_size: published_grid_size,
-        tiles: rendered.visual_tiles.clone(),
+        tiles,
         actors,
     };
+    #[cfg(feature = "voxel-view")]
+    if rendered.visual_pending_slide.is_some() {
+        rendered.visual_pending_slide = None;
+    }
     if next.validate().is_ok() {
         *published = next;
         rendered.visual_player_facing = player_facing;

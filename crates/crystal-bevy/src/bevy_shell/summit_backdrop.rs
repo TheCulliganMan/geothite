@@ -226,7 +226,7 @@ pub(super) fn source_maps_budgeted(
             &ledges,
             &mut authored_visual_sources::Projection::default(),
         )?;
-        let texture = compose_visual_world_tiles(&handles, w, h, None, images);
+        let (texture, _) = compose_visual_world_tiles(&source.map.map_name, &handles, w, h, None, images);
         let visual = crystal_render_api::VisualWorldFrame {
             active: true,
             map_id: source.map.map_name.as_str().into(),
@@ -318,7 +318,7 @@ pub(super) fn source_maps_budgeted(
         grid_size: UVec2::new(5, 4),
         tile_size: Vec2::splat(TILE_SIZE),
         viewport_size: Vec2::new(5. * TILE_SIZE, 4. * TILE_SIZE),
-        map_texture: compose_visual_world_tiles(&handles, 5, 4, None, images),
+        map_texture: compose_visual_world_tiles(&source.map.map_name, &handles, 5, 4, None, images).0,
         terrain_revision: revision,
         tiles,
         ..Default::default()

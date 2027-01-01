@@ -37,6 +37,7 @@ def summarize(path, options):
     entries = defaultdict(list)
     waits = defaultdict(list)
     preparation = defaultdict(list)
+    terrain_cells = defaultdict(lambda: [0, 0])
     worst = []
     adapter = None
     lost = (0, 0)
@@ -61,6 +62,13 @@ def summarize(path, options):
             name = row["name"]
             if name in ("world.source_atlas", "world.prepare_window"):
                 name += " / " + detail.get("kind", "unknown")
+            elif name in ("world.source_pixels", "world.publish_tiles"):
+                cells = detail.get("cells", 0)
+                updated = detail.get("updated", cells)
+                if cells:
+                    name += " / slide" if updated < cells else " / full"
+                    terrain_cells[name][0] += updated
+                    terrain_cells[name][1] += cells
             elif name not in ("world.present_source_atlas", "battle.prepare_stage",
                               "battle.prefetch_mesh", "battle.prepare_mesh", "battle.establish_camera"):
                 continue
@@ -84,7 +92,8 @@ def summarize(path, options):
         print(f"Warning — {path} dropped {lost[0]} frame rows and {lost[1]} events", file=sys.stderr)
     for values in groups.values():
         values.sort()
-    return adapter, groups, entries, waits, preparation, [row for _, _, row in sorted(worst, reverse=True)]
+    frames = [row for _, _, row in sorted(worst, reverse=True)]
+    return adapter, groups, entries, waits, preparation, terrain_cells, frames
 
 
 def explain(path, frames):
@@ -164,13 +173,13 @@ def report_entries(entries, old_entries):
 
 
 def report(options):
-    adapter, groups, entries, waits, preparation, worst = summarize(options.capture, options)
+    adapter, groups, entries, waits, preparation, terrain_cells, worst = summarize(options.capture, options)
     baseline = {}
     old_entries = {}
     old_waits = {}
     old_preparation = {}
     if options.baseline:
-        previous, baseline, old_entries, old_waits, old_preparation, _ = summarize(options.baseline, options)
+        previous, baseline, old_entries, old_waits, old_preparation, _, _ = summarize(options.baseline, options)
         if previous != adapter:
             print("Warning — GPU or backend differs between runs", file=sys.stderr)
     print("Render intervals in ms   " + "   ".join(adapter or ("unknown GPU",)))
@@ -193,7 +202,11 @@ def report(options):
         print("\nPreparation and terrain texture operations (ms). Intervals can overlap.")
         for name, values in sorted(preparation.items()):
             timing = timing_summary(values, old_preparation.get(name), 95)
-            print(f"  {name:<36} n {len(values)}  {timing}  max {max(values):.2f}")
+            coverage = ""
+            if name in terrain_cells:
+                updated, cells = terrain_cells[name]
+                coverage = f"  updated {updated:,}/{cells:,} cells ({updated / cells:.1%})"
+            print(f"  {name:<36} n {len(values)}  {timing}  max {max(values):.2f}{coverage}")
     explain(options.capture, worst)
 
 
