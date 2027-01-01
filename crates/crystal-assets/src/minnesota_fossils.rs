@@ -11,6 +11,16 @@ const CHOSEN: &str = "EVENT_MN_FOSSIL_CHOSEN";
 const LENS: &str = "EVENT_MN_FOSSIL_CHOSE_LENS";
 const EXCHANGED: &str = "EVENT_MN_FOSSIL_EXCHANGED";
 
+pub(crate) fn install_bluff_offer(bluff: &mut MapModule) -> Result<()> {
+    crate::character_continuity::fossil_choice::install(bluff)?;
+    crate::authored_dialogue::install_canonical(bluff, "MnFossilDirectionsText")?;
+    bluff.script_menu_definitions =
+        crate::parse_script_menu_definitions(&bluff.id, &bluff.scripts)?;
+    bluff.script_vertical_menus =
+        crate::parse_script_vertical_menus(&bluff.id, &bluff.scripts, &bluff.script_menu_definitions)?;
+    Ok(())
+}
+
 /// Installs the optional paired specimen choice and a first-badge restoration
 /// service. The other specimen becomes available after the regional Champion.
 /// Failed item delivery leaves the choice open. A full party retains the fossil;
@@ -79,41 +89,6 @@ pub fn build_minnesota_fossils(base: &CompiledGamePack) -> Result<CompiledGamePa
     add_actor(&pack, &mut bluff, "MnFossilBluff", [26, 14])?;
     put(
         &mut bluff,
-        "MnFossilBluff",
-        vec![
-            c("faceplayer", &[]),
-            c("checkevent", &[CHOSEN]),
-            c("iftrue", &["MnFossilExchange"]),
-            c("opentext", &[]),
-            c("writetext", &["MnFossilSlabText"]),
-            c("yesorno", &[]),
-            c("iffalse", &["MnFossilClose"]),
-            c("writetext", &["MnFossilLensChoiceText"]),
-            c("yesorno", &[]),
-            c("iffalse", &["MnFossilSpireConfirm"]),
-            c("writetext", &["MnFossilLensConfirmText"]),
-            c("yesorno", &[]),
-            c("iffalse", &["MnFossilClose"]),
-            c("verbosegiveitem", &["LENS_FOSSIL", "1"]),
-            c("iffalse", &["MnFossilBagFull"]),
-            c("setevent", &[LENS]),
-            c("sjump", &["MnFossilChoiceDone"]),
-        ],
-    );
-    put(
-        &mut bluff,
-        "MnFossilSpireConfirm",
-        vec![
-            c("writetext", &["MnFossilSpireConfirmText"]),
-            c("yesorno", &[]),
-            c("iffalse", &["MnFossilClose"]),
-            c("verbosegiveitem", &["SPIRE_FOSSIL", "1"]),
-            c("iffalse", &["MnFossilBagFull"]),
-            c("sjump", &["MnFossilChoiceDone"]),
-        ],
-    );
-    put(
-        &mut bluff,
         "MnFossilChoiceDone",
         vec![
             c("setevent", &[CHOSEN]),
@@ -165,15 +140,7 @@ pub fn build_minnesota_fossils(base: &CompiledGamePack) -> Result<CompiledGamePa
         vec![c("jumptext", &["MnFossilDirectionsText"])],
     );
     common_text(&mut bluff);
-    for label in [
-        "MnFossilSlabText",
-        "MnFossilLensChoiceText",
-        "MnFossilLensConfirmText",
-        "MnFossilSpireConfirmText",
-        "MnFossilDirectionsText",
-    ] {
-        crate::authored_dialogue::install_canonical(&mut bluff, label)?;
-    }
+    install_bluff_offer(&mut bluff)?;
     text(
         &mut bluff,
         "MnFossilExchangeText",

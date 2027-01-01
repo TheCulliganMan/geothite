@@ -103,7 +103,6 @@
       "MnJosieFarmSeenText": [["LENA: TAPDUCK,", "remember our plan?"], ["You battle."], ["I hold the camera."], ["That's my lunch.", "Let go."]],
       "MnJosieFarmWonText": [["LENA: Good match!"], ["Let me heal", "your team."]],
       "MnR01TrailRumorText": [["My NORMAL moves", "barely scratched"], ["DRIPTIP."], ["It's a ROCK type."], ["Try a WATER or", "GRASS move."]],
-      "MnFossilSlabText": [["I went to clear", "the cave steps."], ["My shovel hit", "something hard."], ["Two fossils!"], ["The ROCHESTER lab", "can revive one."], ["Want a fossil?"]],
       "MnJosieNextBluffText": [["LENA: Paw on the", "back of photo 02."], ["Show that stamp", "at ROCHESTER GYM."], ["After CARE BADGE,", "meet me"], ["on the ROUTE 2", "bridge!"]],
       "MnJosieTrailWaitText": [["LENA: I'll wait."], ["Go pick a partner"], ["at the", "FIELD STATION."], ["I want to meet", "you both at once."]],
       "MnJosieTrailKINDLITText": [["POUCHID!", "I got KINDLIT"], ["at the nursery."], ["Fire beats Grass."], ["See those leaves?"], ["He keeps trying", "to warm them up."]],
@@ -2746,6 +2745,8 @@
     }
   },
   "scene_dialogue": {
+    "MnFossilOfferText": [["I dug two fossils", "out of the steps!"], ["The ROCHESTER lab", "can revive one."], ["Which fossil", "would you like?"]],
+    "MnFossilSlabText": [["I went to clear", "the cave steps."], ["My shovel hit", "something hard."], ["Two fossils!"], ["The ROCHESTER lab", "can revive one."], ["Want a fossil?"]],
     "MnHollowsWakeText": [["One last whisker", "slips under."], ["Walk back through", "the willows."], ["You can try again", "when you return."]],
     "MnHollowsSkipperText": [["It went straight", "through the foam?"], ["There's a place", "I can't take my"], ["boat. Go north,", "then west around"], ["the bend."], ["See the low spot", "on the north bank?"], ["Land there. Walk", "under the trees."], ["I'll wait here."]],
     "MnHollowsLandingText": [["My boat won't fit", "under those limbs."], ["Head north, then", "west at the bend."], ["Land in the gap", "on the north bank."], ["Go north on foot."]],
@@ -22938,12 +22939,6 @@
         ["I'm PAT. See this", "knot in my net?"],
         ["TESSLARV did it", "with STRING SHOT."],
         ["Good luck racing", "her!"]
-      ],
-      "MnFossilSlabText": [
-        ["I found two", "fossils clearing"],
-        ["these steps. The", "ROCHESTER lab can"],
-        ["wake them up, but", "I can't leave the"],
-        ["trail like this.", "Want to take one?"]
       ]
     },
     "MnR01Farmhouse": {
@@ -48287,49 +48282,6 @@
           ["I'm PAT. See this", "knot in my net?"],
           ["TESSLARV did it", "with STRING SHOT."],
           ["Good luck racing", "her!"]
-        ],
-        "MnFossilSlabText": [
-          [
-            "Two fossils came",
-            "out of the steps!"
-          ],
-          [
-            "The ROCHESTER lab",
-            "can revive one."
-          ],
-          [
-            "Want to take one?"
-          ]
-        ],
-        "MnFossilLensChoiceText": [
-          [
-            "Say NO for the",
-            "SPIRE FOSSIL."
-          ],
-          [
-            "See the LENS",
-            "FOSSIL first?"
-          ]
-        ],
-        "MnFossilLensConfirmText": [
-          [
-            "Feel the bumps?",
-            "Those are lenses!"
-          ],
-          [
-            "Want the LENS",
-            "FOSSIL?"
-          ]
-        ],
-        "MnFossilSpireConfirmText": [
-          [
-            "See how the",
-            "spiral widens?"
-          ],
-          [
-            "Want the SPIRE",
-            "FOSSIL?"
-          ]
         ],
         "MnFossilDirectionsText": [
           [
@@ -77254,11 +77206,7 @@
         "MN_R01_BLUFF_WALKERText",
         "MnDiscoveryR01ClueText",
         "MnFossilDirectionsText",
-        "MnFossilExchangeText",
-        "MnFossilLensChoiceText",
-        "MnFossilLensConfirmText",
-        "MnFossilSlabText",
-        "MnFossilSpireConfirmText"
+        "MnFossilExchangeText"
       ],
       "MnR01Farmhouse": [
         "MN_R01_FARMERText",
@@ -101981,14 +101929,6 @@
       "MN_R01_SIGN_05Text": [
         ["BLUFF STAIRS", "Climb east to the"],
         ["top. Use the same", "stairs to return."]
-      ],
-      "MnFossilLensConfirmText": [
-        ["These tiny bumps", "are fossil lenses."],
-        ["Take the LENS", "FOSSIL?"]
-      ],
-      "MnFossilSpireConfirmText": [
-        ["The spiral widens", "at the base."],
-        ["Take the SPIRE", "FOSSIL?"]
       ],
       "MnJosieFarmSeenText": [
         ["LENA: We used to", "swim to our fort."],

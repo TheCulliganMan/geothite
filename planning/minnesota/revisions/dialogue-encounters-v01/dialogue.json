@@ -1495,11 +1495,7 @@
     "MN_R01_T03Lost": [["Nice try! Check", "the bluff grass"], ["for a pal."]],
     "MN_R01_T03Seen": [["I'm PAT. See this", "knot in my net?"], ["TESSLARV did it", "with STRING SHOT."], ["Good luck racing", "her!"]],
     "MnFossilDirectionsText": [["Lab's by the","ROCHESTER clinic."],["Bring your CARE","BADGE and leave"],["one spot on","your team."]],
-    "MnFossilExchangeText": [["It woke up? Bring","it by sometime!"],["Want the other","fossil, too?"]],
-    "MnFossilLensChoiceText": [["Say NO to see","the SPIRE FOSSIL."],["Look at the LENS","FOSSIL first?"]],
-    "MnFossilLensConfirmText": [["Feel those bumps?","Each one's a"],["lens. Want","the LENS FOSSIL?"]],
-    "MnFossilSlabText": [["Look what came","out of the steps!"],["Two fossils.","The ROCHESTER lab"],["can wake one up.","Want one?"]],
-    "MnFossilSpireConfirmText": [["Trace the spiral.","See it widen?"],["Take the SPIRE","FOSSIL?"]]
+    "MnFossilExchangeText": [["It woke up? Bring","it by sometime!"],["Want the other","fossil, too?"]]
   },
   "MnR01Cave1F": {
     "MN_CAVE_DRIFTLESS_ROOKIELost": [["We won! Won..."],["Say it again!"]],

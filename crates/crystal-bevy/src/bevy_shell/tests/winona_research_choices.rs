@@ -28,7 +28,7 @@ pub(super) fn start(c: &mut VisibleShellController) {
     press(c, A);
 }
 
-fn menu_rows(c: &mut VisibleShellController) -> Option<Vec<String>> {
+pub(in crate::bevy_shell::tests) fn menu_rows(c: &mut VisibleShellController) -> Option<Vec<String>> {
     let menu = c.snapshot().expect("research menu snapshot").ui.menu?;
     if !menu.window_open || c.shell.menu_cursor.is_none() {
         return None;
@@ -79,7 +79,7 @@ pub(in crate::bevy_shell::tests) fn select(c: &mut VisibleShellController, row: 
         let index = rows
             .iter()
             .position(|label| label == row)
-            .expect("requested species or CANCEL");
+            .expect("requested menu option");
         let before = c
             .shell
             .menu_cursor

@@ -1,6 +1,6 @@
-//! Relationship continuity for live Northstar. Old flags and battle/warp
-//! programs remain authoritative: this pass changes character dialogue and
-//! stages existing actors in two already-required encounters.
+//! Dialogue, choices and character staging for live Northstar.
+pub(crate) mod fossil_choice;
+
 use crate::runtime_script_authoring::{command as c, preserve_dialogue_commands, scene_dialogue};
 use crate::{GameDataSet, MapModule};
 use anyhow::{Context, Result, ensure};
@@ -376,7 +376,7 @@ impl GameDataSet {
         for (name, updates) in character_dialogue()? {
             edit(self, &name, updates)?;
         }
-        Ok(())
+        crate::world_quests_north::edit(self, "MnR01C00R00", fossil_choice::install)
     }
 }
 

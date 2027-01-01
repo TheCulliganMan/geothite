@@ -9,7 +9,7 @@ use crystal_runtime::CrystalRuntime;
 
 use super::authored_route_fixture::indoor_walk;
 use super::interior_life::fixture;
-use super::minnesota_fossils::talk;
+use super::minnesota_fossils::{hunter_approach, leave_bluff, take_fossil, talk};
 use super::r10_gallery::continue_save;
 use super::winona::{at, load, press, travel};
 use crate::bevy_shell::{VisibleShellController, mark_runtime_snapshot_dirty};
@@ -249,8 +249,12 @@ fn postgame_starters_winona_requires_the_title_for_new_and_remaining_offers() {
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK with early research access and Rochester lab"]
 fn early_research_fossils_both_choices_walk_to_lab_restore_both_without_champion() {
     let (root, runtime) = load();
-    for lens in [true, false] {
-        let mut c = fixture(&root, &runtime, "MnR01C00R00", (40, 21));
+    let (approach, facing) = hunter_approach(&runtime);
+    for (fossil, first_item, first, second_item, second) in [
+        ("LENS", "LENS_FOSSIL", "TRILUME", "SPIRE_FOSSIL", "SIPHLET"),
+        ("SPIRE", "SPIRE_FOSSIL", "SIPHLET", "LENS_FOSSIL", "TRILUME"),
+    ] {
+        let mut c = fixture(&root, &runtime, "MnR01C00R00", approach);
         let state = c.shell.shell.session_mut().state_mut();
         state.badges.johto[0] = true;
         state
@@ -266,19 +270,17 @@ fn early_research_fossils_both_choices_walk_to_lab_restore_both_without_champion
         state.sync_party_from_storage();
         mark_runtime_snapshot_dirty(&mut c.shell);
         // Care Badge and escort are declared; all fossils and gifts are earned below.
-        talk(&mut c, GameButton::Left, &[true, lens, true]);
-        let (first_item, first, second_item, second) = if lens {
-            ("LENS_FOSSIL", "TRILUME", "SPIRE_FOSSIL", "SIPHLET")
-        } else {
-            ("SPIRE_FOSSIL", "SIPHLET", "LENS_FOSSIL", "TRILUME")
-        };
+        take_fossil(&mut c, facing, fossil);
         assert_eq!(quantity(&c, first_item), 1);
-        talk(&mut c, GameButton::Left, &[]);
+        talk(&mut c, facing, &[]);
         assert_eq!(
             quantity(&c, second_item),
             0,
             "restore the first fossil before claiming the other"
         );
+        if approach == (26, 15) {
+            leave_bluff(&mut c, &runtime);
+        }
         super::rochester::trail(&mut c, &runtime, (0, 24));
         travel(&mut c, GameButton::Left, "MnRochester", (39, 18));
         indoor_walk(&mut c, &runtime, (23, 10));

@@ -12,6 +12,7 @@ use super::super::{
     visible_start_menu_entries,
 };
 use super::interior_life::fixture;
+use super::minnesota_research_access::choices;
 use super::northstar_dialogue::canonical_pages;
 use super::northstar_ice_lair::choice;
 use super::r10_gallery::continue_save;
@@ -80,7 +81,7 @@ fn restoration_fixture(root: &AssetRoot, runtime: &CrystalRuntime) -> VisibleShe
     }
 }
 
-fn hunter_approach(runtime: &CrystalRuntime) -> ((i16, i16), GameButton) {
+pub(super) fn hunter_approach(runtime: &CrystalRuntime) -> ((i16, i16), GameButton) {
     let hunter = runtime.data().maps["MnR01C00R00"]
         .objects
         .iter()
@@ -90,6 +91,68 @@ fn hunter_approach(runtime: &CrystalRuntime) -> ((i16, i16), GameButton) {
         (26, 14) => ((26, 15), GameButton::Up),
         (39, 21) => ((40, 21), GameButton::Left),
         position => panic!("unreviewed fossil hunter position {position:?}"),
+    }
+}
+
+fn select_fossil(c: &mut VisibleShellController, fossil: Option<&str>) {
+    for _ in 0..16 {
+        c.wait_frames(128).expect("fossil offer");
+        let page = c.snapshot().expect("fossil menu");
+        assert!(page.ui.pending_yes_no.is_none(), "offer both fossils by name");
+        if let Some(rows) = choices::menu_rows(c) {
+            assert_eq!(rows, ["SPIRE", "LENS"]);
+            choices::select(c, fossil);
+            finish(c);
+            return;
+        }
+        press(c, GameButton::A);
+    }
+    panic!("the hunter never offered the two fossils");
+}
+
+pub(super) fn take_fossil(c: &mut VisibleShellController, facing: GameButton, fossil: &str) {
+    press(c, facing);
+    press(c, GameButton::A);
+    select_fossil(c, Some(fossil));
+}
+
+pub(super) fn leave_bluff(c: &mut VisibleShellController, runtime: &CrystalRuntime) {
+    // Retrace the eastern stair. A direct path west crosses the cave at (36, 19).
+    for tile in [(26, 16), (31, 16), (31, 18), (39, 18), (39, 20), (39, 24)] {
+        super::rochester::trail(c, runtime, tile);
+        at(c, "MnR01C00R00", tile);
+    }
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the original Basin fossil offer"]
+fn prior_fossil_prompts_remain_valid_continue_points() {
+    let (_, runtime) = load();
+    let data = runtime.data();
+    for (script, page, label) in [
+        ("MnFossilBluff", 4, "MnFossilSlabText"),
+        ("MnFossilBluff", 7, "MnFossilLensChoiceText"),
+        ("MnFossilBluff", 10, "MnFossilLensConfirmText"),
+        ("MnFossilSpireConfirm", 0, "MnFossilSpireConfirmText"),
+    ] {
+        data.validate_saved_text_reference("active_text_label", label)
+            .expect("saved hunter page");
+        data.validate_saved_script_command_payload_reference(
+            "text_events",
+            script,
+            page,
+            "writetext",
+            &[label.to_owned()],
+        )
+        .expect("saved hunter text command");
+        data.validate_saved_script_command_payload_reference(
+            "pending_yes_no",
+            script,
+            page + 1,
+            "yesorno",
+            &[],
+        )
+        .expect("saved hunter prompt");
     }
 }
 
@@ -128,14 +191,14 @@ fn fossil_hunter_cliff_conversation_and_route_remain_accessible() {
     at(&mut c, "MnR01C00R00", (26, 15));
     press(&mut c, GameButton::Up);
     press(&mut c, GameButton::A);
-    let expected_pages = canonical_pages(&runtime, "MnR01C00R00", "MnFossilSlabText");
+    let expected_pages = canonical_pages(&runtime, "MnR01C00R00", "MnFossilOfferText");
     let speech = expected_pages.join(" ").replace('\n', " ");
     for detail in [
-        "Two fossils",
+        "two fossils",
         "steps",
         "ROCHESTER lab",
         "revive",
-        "Want to take one?",
+        "Which fossil would you like?",
     ] {
         assert!(
             speech.contains(detail),
@@ -156,31 +219,20 @@ fn fossil_hunter_cliff_conversation_and_route_remain_accessible() {
         c.wait_frames(64).expect("fossil page presentation");
         let page = c.snapshot().expect("hunter dialogue");
         let text = page.ui.text.expect("hunter's visible page");
-        assert_eq!(text.label, "MnFossilSlabText");
+        assert_eq!(text.label, "MnFossilOfferText");
         assert_eq!(text.asm_text.as_deref(), Some(expected.as_str()));
         if index + 1 < expected_pages.len() {
             press(&mut c, GameButton::A);
         }
     }
-    choice(&mut c, false);
-    finish(&mut c);
+    select_fossil(&mut c, None);
     assert!(!event(&c, "EVENT_MN_FOSSIL_CHOSEN"));
 
-    talk(&mut c, GameButton::Up, &[true, true, true]);
+    take_fossil(&mut c, GameButton::Up, "LENS");
     assert!(event(&c, "EVENT_MN_FOSSIL_CHOSEN"));
     assert_eq!(quantity(&c, "LENS_FOSSIL"), 1);
-    // Retrace the eastern stair before crossing the lower road. A direct path
-    // west from the terrace enters the second cave mouth at (36, 19).
-    for tile in [
-        (26, 16),
-        (31, 16),
-        (31, 18),
-        (39, 18),
-        (39, 20),
-        (39, 24),
-        (0, 24),
-        (63, 24),
-    ] {
+    leave_bluff(&mut c, &runtime);
+    for tile in [(0, 24), (63, 24)] {
         super::rochester::trail(&mut c, &runtime, tile);
         at(&mut c, "MnR01C00R00", tile);
     }
@@ -193,20 +245,21 @@ fn fossil_hunter_cliff_conversation_and_route_remain_accessible() {
 fn fossils_controller_both_choices_decline_persist_and_restored_exchange() {
     let (root, r) = load();
     let (approach, facing) = hunter_approach(&r);
-    for lens in [true, false] {
+    for (fossil, selected, other) in [
+        ("SPIRE", "SPIRE_FOSSIL", "LENS_FOSSIL"),
+        ("LENS", "LENS_FOSSIL", "SPIRE_FOSSIL"),
+    ] {
         let mut c = fixture(&root, &r, "MnR01C00R00", approach);
-        talk(&mut c, facing, &[false]);
+        press(&mut c, facing);
+        press(&mut c, GameButton::A);
+        select_fossil(&mut c, None);
         assert!(!event(&c, "EVENT_MN_FOSSIL_CHOSEN"));
-        talk(&mut c, facing, &[true, lens, false]);
-        assert!(!event(&c, "EVENT_MN_FOSSIL_CHOSEN"));
-        talk(&mut c, facing, &[true, lens, true]);
-        let (selected, other) = if lens {
-            ("LENS_FOSSIL", "SPIRE_FOSSIL")
-        } else {
-            ("SPIRE_FOSSIL", "LENS_FOSSIL")
-        };
+        assert!(!event(&c, "EVENT_MN_FOSSIL_CHOSE_LENS"));
+        assert_eq!(quantity(&c, selected), 0);
+        assert_eq!(quantity(&c, other), 0);
+        take_fossil(&mut c, facing, fossil);
         assert!(event(&c, "EVENT_MN_FOSSIL_CHOSEN"));
-        assert_eq!(event(&c, "EVENT_MN_FOSSIL_CHOSE_LENS"), lens);
+        assert_eq!(event(&c, "EVENT_MN_FOSSIL_CHOSE_LENS"), fossil == "LENS");
         assert_eq!(quantity(&c, selected), 1);
         assert_eq!(quantity(&c, other), 0);
         c = continue_save(root.clone(), r.clone(), &mut c);

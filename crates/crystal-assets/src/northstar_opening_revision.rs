@@ -1127,15 +1127,7 @@ pub(crate) fn install_r01_cliff_fossil(pack: &mut CompiledGamePack) -> Result<()
     bluff.objects[actor_index].x = 26;
     bluff.objects[actor_index].y = 14;
     bluff.objects[actor_index].spritemovedata = "SPRITEMOVEDATA_STANDING_DOWN".into();
-    for label in [
-        "MnFossilSlabText",
-        "MnFossilLensChoiceText",
-        "MnFossilLensConfirmText",
-        "MnFossilSpireConfirmText",
-        "MnFossilDirectionsText",
-    ] {
-        authored_dialogue::install_canonical(&mut bluff, label)?;
-    }
+    crate::minnesota_fossils::install_bluff_offer(&mut bluff)?;
     publish(pack, bluff)
 }
 
