@@ -1447,6 +1447,7 @@ impl Person {
         let feet = self.trainer_pose.map(|trainer| trainer.footwork).unwrap_or_default();
         let full_stride = walking
             && weight >= 0.999_999
+            && !feet.needs_stance()
             && self.canoe.is_none()
             && self.hop_step.is_none()
             && sitting == 0.;

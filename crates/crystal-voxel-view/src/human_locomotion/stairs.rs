@@ -69,17 +69,6 @@ impl HumanLocomotion {
             return;
         }
 
-        let hips = rig.skin_nodes[rig.hips_joint];
-        let (_, rotation, origin) = world(rig, pose, hips).to_scale_rotation_translation();
-        let bind = world(rig, &rig.nodes, hips).to_scale_rotation_translation().1;
-        let fitted = self.fit_hips_to_feet(
-            origin,
-            rotation * bind.inverse(),
-            feet.map(|(ankle, _)| ankle),
-            0.999,
-            0.002 * units,
-        );
-        let drop = (origin.y - fitted.y).clamp(0., 0.17 * units);
-        self.lower_hips(rig, pose, &feet, drop);
+        self.plant_reachable(rig, pose, feet, units);
     }
 }

@@ -15,7 +15,6 @@ use super::turn_steps::ease;
 pub(super) struct Ground {
     walk_rate: f32,
     run_rate: f32,
-    speed: f32,
     pub(super) travel: Vec2,
     pub(super) width: f32,
     pub(super) stride: f32,
@@ -46,7 +45,6 @@ impl Ground {
             self.run_rate = 0.;
             if *walk == 0. {
                 *run = 0.;
-                self.speed = 0.;
             }
             return;
         }
@@ -59,8 +57,8 @@ impl Ground {
         *run = approach(*run, &mut self.run_rate, target, 20., dt).clamp(0., 1.);
     }
 
-    /// Distance still owns the cycle. For fast travel, spend less of it
-    /// on the floor and leave enough frames to see the knee and arm swing.
+    /// Derive the stance speed from the same distance and phase increment.
+    /// Filtering distance a second time makes the sole lag a speed change.
     pub(super) fn advance(
         &mut self,
         distance: f32,
@@ -68,28 +66,43 @@ impl Ground {
         run: f32,
         natural_arc: f32,
     ) -> f32 {
-        let speed = distance / interval;
-        if self.speed == 0. {
-            self.speed = speed;
-        } else {
-            self.speed += (speed - self.speed) * (1. - (-21. * interval).exp());
-        }
-        // A full left/right cycle, not a single footfall. The cap ramps
-        // with the arms even when the game changes speed in one tick.
         let cycle = cycle_distance(run) * self.stride;
-        // At keyboard walking speed, take quicker steps before sacrificing
-        // support time. Keep the ordinary analog walk and full run intact.
-        let brisk = ease((speed / cycle - 1.62) / 2.);
-        let cadence = 1.62 + 0.88 * run + 0.32 * brisk * (1. - ease(run));
-        self.compression = (self.speed / (cycle * cadence)).clamp(1., 6.);
-        natural_arc.min(interval * TAU * cadence)
+        // Spend more of a brisk walk on the ground by taking quicker
+        // steps. Keep the slow analog cadence and the full running rate.
+        let brisk = ease((distance / (interval * cycle) - 1.62) / 2.);
+        let walk_cadence = 1.62 + 0.68 * brisk;
+        let cadence = walk_cadence + (2.50 - walk_cadence) * run;
+        let arc = natural_arc.min(interval * TAU * cadence);
+        self.compression = (distance * TAU / (cycle * arc)).max(1.);
+        arc
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{TAU, Vec2, VisualGroundGait};
-    use crate::new_bark_actors::{Motion, Travel};
+    use super::{TAU, Vec2, VisualGroundGait, cycle_distance};
+    use crate::human_locomotion::REFERENCE_HEIGHT;
+    use crate::new_bark_actors::{Motion, PLAYER_PRESENTATION_SCALE, Travel};
+    use crystal_core::timing::GB_FRAME_RATE;
+
+    #[test]
+    fn walk_contact_follows_the_published_distance_on_speed_changes() {
+        let scale = PLAYER_PRESENTATION_SCALE * 1.19 / REFERENCE_HEIGHT;
+        let mut motion = Motion::new(Vec2::ZERO, Vec2::X);
+        for hz in [60., 30., 120.] {
+            let dt = 1. / hz;
+            for input in [0.35, 1., 0.45, 0.85] {
+                let distance = input * 0.125 * GB_FRAME_RATE as f32 * dt;
+                let foot = motion.last_world_foot + distance * Vec2::X;
+                let pace = Travel::Foot { gait: Some(VisualGroundGait::Walking), width: 0.99 };
+                motion.advance_with_stride(foot, Some(Vec2::X), scale, dt, 1., pace);
+                let ground = motion.ground.expect("on-foot movement retains the measured stride");
+                let sweep = cycle_distance(motion.run_weight) * ground.compression;
+                let retreat = sweep * (motion.phase_arc / TAU) * scale;
+                assert!((distance - retreat).abs() < 1e-5, "{hz} Hz, input {input}");
+            }
+        }
+    }
 
     #[test]
     fn full_speed_walk_does_not_turn_into_a_run() {
