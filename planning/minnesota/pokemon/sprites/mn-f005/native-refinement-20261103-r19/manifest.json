@@ -262,7 +262,11 @@
       "white_detail_min_samples": 16,
       "interior_black_min_samples": 32,
       "pixel_edits": [
+        { "x": 18, "y": 37, "from": 3, "to": 0 },
+        { "x": 20, "y": 37, "from": 3, "to": 0 },
         { "x": 19, "y": 38, "from": 0, "to": 3 },
+        { "x": 19, "y": 39, "from": 2, "to": 0 },
+        { "x": 20, "y": 39, "from": 3, "to": 0 },
         { "x": 25, "y": 38, "from": 3, "to": 0 },
         { "x": 26, "y": 39, "from": 0, "to": 3 },
         { "x": 27, "y": 40, "from": 3, "to": 0 }
