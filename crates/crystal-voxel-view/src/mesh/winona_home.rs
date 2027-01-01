@@ -154,7 +154,10 @@ pub(super) fn append(
             })
         })
     };
-    if !has_block(window, 0, 0x40) || !has_block(width - 4, 0, 0x41) {
+    let kitchen = atlas == "mn_echo_kitchen";
+    if !(has_block(window, 0, 0x40) || (kitchen && has_block(window, 0, 0x50)))
+        || !(has_block(width - 4, 0, 0x41) || (kitchen && has_block(width - 4, 0, 0x51)))
+    {
         return false;
     }
     let west = g.origin_x + column as f32 * g.tile_width;
@@ -175,14 +178,29 @@ pub(super) fn append(
         window,
         Frame::Window,
     );
-    framed_art(
-        &mut rear,
-        &mut artwork,
-        g,
-        [column, row],
-        width - 4,
-        Frame::Picture,
-    );
+    let open_stair = kitchen && frame.boundary_warps.iter().any(|w| w.x == 9 && w.y == 0);
+    if open_stair {
+        // Both kitchen sheets have their own painted clock. A second dial
+        // behind the modeled case would show through the pendulum.
+        Suite::Loft.attach(
+            &mut rear,
+            "Regulator",
+            Vec3::new(135.5, 22., 0.1),
+            Vec3::splat(0.72),
+            Quat::IDENTITY,
+        );
+        joinery::dial(&mut rear, 135.5, 22.);
+        joinery::sideboard(&mut rear);
+    } else {
+        framed_art(
+            &mut rear,
+            &mut artwork,
+            g,
+            [column, row],
+            width - 4,
+            Frame::Picture,
+        );
+    }
     // Older sheets have a computer and a plain divider at these positions.
     if atlas == "mn_echo_loft" && has_block(4, 0, 0x50) {
         framed_art(&mut rear, &mut artwork, g, [column, row], 4, Frame::Railway);
@@ -225,27 +243,16 @@ pub(super) fn append(
         west,
         stairs,
     );
-    append_section(
-        mesh,
-        &end_wall,
-        &empty,
-        bounds(16.),
-        Edge::North,
-        north,
-        stairs,
-        east,
-    );
-    // This return is inside the room. Only use the normal line-of-sight
-    // cutaway, so looking across the stairwell never hides its far wall.
-    super::copy_section(
-        &mut mesh.solid,
-        &end_wall,
-        bounds(16.),
-        Edge::West,
-        stairs,
-        north - 3. * unit,
-        front,
-    );
+    // The kitchen flight runs north through this interval. Its two cheek
+    // walls belong to the stairwell and continue past the room boundary.
+    if !open_stair {
+        append_section(
+            mesh, &end_wall, &empty, bounds(16.), Edge::North, north, stairs, east,
+        );
+        super::copy_section(
+            &mut mesh.solid, &end_wall, bounds(16.), Edge::West, stairs, north - 3. * unit, front,
+        );
+    }
     let side_bounds = bounds((height - 2) as f32 * 8.);
     append_section(
         mesh,
@@ -264,7 +271,7 @@ pub(super) fn append(
         side_bounds,
         Edge::East,
         east,
-        north - 3. * unit,
+        if open_stair { front } else { north - 3. * unit },
         south,
     );
     for x in (0..width).step_by(2) {

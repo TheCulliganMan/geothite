@@ -18,6 +18,8 @@ mod tin_room_bounds;
 mod vermilion_room;
 #[path = "winona_home.rs"]
 mod winona_home;
+#[path = "hillside_hall.rs"]
+mod hillside_hall;
 pub(super) use home_stair_recess::append as append_home_stair_recess;
 #[path = "cerulean_room.rs"]
 mod cerulean_room;
@@ -572,7 +574,7 @@ pub(in crate::mesh) fn append(
         return;
     }
     if super::super::hall_of_fame_mn::owns_view(frame,cells,g,mesh){return;}
-    if winona_home::append(mesh, frame, cells, g) {
+    if winona_home::append(mesh, frame, cells, g) || hillside_hall::append(mesh, frame, cells, g) {
         return;
     }
     if super::super::lance_terraces::owns_perimeter(frame, cells, g, profiles) {

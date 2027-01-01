@@ -39,7 +39,7 @@ pub(crate) enum StairKind {
 pub(crate) fn stair_local(source: &VisualTileSource) -> Option<(u8, u8, StairKind)> {
     let (origin_column, origin_row, drawing, kind) =
         match (source.tileset_id.as_ref(), source.metatile_id) {
-            ("players_house", 0x0a) | ("mn_echo_kitchen", 0x41 | 0x51) => {
+            ("players_house", 0x0a) => {
                 (2, 0, [[0x4c, 0x4d], [0x5c, 0x5d]], StairKind::UpEast)
             }
             ("players_house", 0x0b) => (2, 0, [[0x4e, 0x4f], [0x5e, 0x5f]], StairKind::DownWest),
