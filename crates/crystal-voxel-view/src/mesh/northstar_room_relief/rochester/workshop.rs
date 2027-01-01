@@ -3,7 +3,9 @@ use super::{
 };
 
 // Spokes, stays, tubes and handlebars in the plane of the wall.
-fn tube(k: &mut Kit<'_>, [x, y]: [f32; 2], [a, b]: [f32; 2], z: f32, r: f32, c: Paint) {
+pub(in crate::mesh::northstar_room_relief) fn tube(
+    k: &mut Kit<'_>, [x, y]: [f32; 2], [a, b]: [f32; 2], z: f32, r: f32, c: Paint,
+) {
     let len = (a - x).hypot(b - y);
     let (u, v) = ((b - y) * r / len, (x - a) * r / len);
     let p = [
@@ -20,7 +22,7 @@ fn tube(k: &mut Kit<'_>, [x, y]: [f32; 2], [a, b]: [f32; 2], z: f32, r: f32, c: 
     }
 }
 
-pub(super) fn bicycle(k: &mut Kit<'_>) {
+pub(in crate::mesh::northstar_room_relief) fn bicycle(k: &mut Kit<'_>) {
     for x in [2., 58.] {
         k.block([x, x + 3., 0., 24., 1., 4.], WALNUT);
         k.block([x - 1., x + 4., 0., 1., 1., 14.], OAK);
@@ -66,7 +68,7 @@ pub(super) fn bicycle(k: &mut Kit<'_>) {
     }
 }
 
-pub(super) fn pump(k: &mut Kit<'_>) {
+pub(in crate::mesh::northstar_room_relief) fn pump(k: &mut Kit<'_>) {
     k.block([1., 15., 0., 4., 0.6, 13.], NAVY);
     k.block([1., 15., 4., 4.7, 0.6, 13.], HONEY);
     k.ring(

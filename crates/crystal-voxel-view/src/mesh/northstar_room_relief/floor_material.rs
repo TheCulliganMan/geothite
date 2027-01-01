@@ -44,6 +44,9 @@ fn uv(kind: u8, x: f32, z: f32) -> [f32; 2] {
 /// painted plinth visible around its feet. Preserve the native collision;
 /// choose the room material, with the authored lounge-pad placement.
 fn furnishing_kind(p: &Plan, x: usize, z: usize, role: u8) -> Option<u8> {
+    if p.style == "trade" {
+        return Some(super::trade_walls::floor(&p.map, x));
+    }
     if p.style == "rochester-home" {
         return Some(match p.map.as_str() {
             "MnRochesterCameraHouse" | "MnRochesterClerkHouse" => 1,

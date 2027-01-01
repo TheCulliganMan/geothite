@@ -302,6 +302,9 @@ pub(super) fn append(
     let Some(size) = frame.source_map_size_core_tiles else { return false };
     let [width, height] = size.as_ivec2().to_array();
     let map = frame.map_id.as_ref();
+    if northstar_room_relief::trade_walls::append(mesh, frame, grid) {
+        return true;
+    }
     if !map.starts_with("Mn") || width < 6 || height < 6
         || matches!(map,
             "MnNorthShorePieShop" | "MnLeagueChampion" | "MnIceCargoBasement"

@@ -6,7 +6,7 @@ use super::{GridGeometry, Kit, Paint, Plan, Plot, TerrainMeshData, finish, link,
 
 mod furniture;
 mod weave;
-mod workshop;
+pub(super) mod workshop;
 pub(super) use weave::carpet;
 
 const IRON: Paint = [0.04, 0.034, 0.065];

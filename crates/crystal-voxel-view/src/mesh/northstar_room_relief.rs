@@ -131,6 +131,9 @@ mod pattern_studio;
 mod community_hall;
 #[path = "northstar_room_relief/mankato_bakery.rs"]
 mod mankato_bakery;
+mod bakehouse;
+mod printworks;
+pub(super) mod trade_walls;
 #[path = "northstar_room_relief/tool_workshop.rs"]
 mod tool_workshop;
 #[path = "northstar_room_relief/field_club.rs"]
@@ -830,7 +833,7 @@ impl Kit<'_> {
             }
         }
         let plan = &plans()[self.plot.plan];
-        if duluth_pottery::fixture(self,plan) || hill_garden::fixture(self,plan) || bookbinder::fixture(self,plan) || stpaul_freight::fixture(self,plan) || south_landing::fixture(self,plan) || east_workshop::fixture(self,plan) || hostel_rest::fixture(self,plan) || hillside_hostel::fixture(self,plan) || duluth_kitchen::fixture(self,plan) || lookout_lodge::fixture(self,plan) || mankato_press::fixture(self,plan) || maritime_repair::fixture(self,plan) || maritime_coop::fixture(self,plan) || river_inn::fixture(self,plan) || westside_community::fixture(self,plan) || field_club::fixture(self,plan) || tool_workshop::fixture(self,plan) || mankato_bakery::fixture(self,plan) || community_hall::fixture(self,plan) || pattern_studio::fixture(self,plan) || summit_exhibition::fixture(self,plan) || ore_warehouse::fixture(self,plan) || rare_books::fixture(self,plan) || reading_hall::fixture(self,plan) || regatta::fixture(self,plan) || boat_club::fixture(self,plan) || signal_charts::fixture(self,plan) || sailor_club::fixture(self,plan) || quilt_house::fixture(self,plan) || net_house::fixture(self,plan) || history_house::fixture(self,plan) || weather_study::fixture(self,plan) || harbor_house::fixture(self,plan) || boat_coop::fixture(self,plan) || music_room::fixture(self,plan) || arts_studio::fixture(self,plan) || boatbuilder::fixture(self,plan) || prairie_lab::fixture(self,plan) || rapids_survey::fixture(self,plan) || boundary_shelter::fixture(self,plan) || boundary_visitor::fixture(self,plan) || brainerd_ranger::fixture(self,plan) || marais_field::fixture(self,plan) || community_kitchen::fixture(self,plan) || battle_club::fixture(self,plan) || duluth_cargo::fixture(self,plan) || arrival_info::fixture(self,plan) || courier_desk::fixture(self,plan) || print_shop::fixture(self,plan) || mankato_campus::fixture(self,plan) || union_halls::fixture(self,plan) || capitol_hall::fixture(self,plan) || campus_library::fixture(self,plan) || grain_exchange::fixture(self,plan) || community_library::fixture(self,plan) || transmitter_fixtures::fixture(self,plan) || broadcast_line::fixture(self,plan) || studio_fixtures::fixture(self,plan) || dispatch_office::fixture(self,plan) || shorecraft::fixture(self,plan) || river_archive::fixture(self,plan) || flow_exchange::fixture(self,plan) || seed_house::fixture(self,plan) || granite_works::fixture(self,plan) || fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
+        if duluth_pottery::fixture(self,plan) || hill_garden::fixture(self,plan) || bookbinder::fixture(self,plan) || stpaul_freight::fixture(self,plan) || south_landing::fixture(self,plan) || east_workshop::fixture(self,plan) || hostel_rest::fixture(self,plan) || hillside_hostel::fixture(self,plan) || duluth_kitchen::fixture(self,plan) || lookout_lodge::fixture(self,plan) || maritime_repair::fixture(self,plan) || maritime_coop::fixture(self,plan) || river_inn::fixture(self,plan) || westside_community::fixture(self,plan) || field_club::fixture(self,plan) || community_hall::fixture(self,plan) || pattern_studio::fixture(self,plan) || summit_exhibition::fixture(self,plan) || ore_warehouse::fixture(self,plan) || rare_books::fixture(self,plan) || reading_hall::fixture(self,plan) || regatta::fixture(self,plan) || boat_club::fixture(self,plan) || signal_charts::fixture(self,plan) || sailor_club::fixture(self,plan) || quilt_house::fixture(self,plan) || net_house::fixture(self,plan) || history_house::fixture(self,plan) || weather_study::fixture(self,plan) || harbor_house::fixture(self,plan) || boat_coop::fixture(self,plan) || music_room::fixture(self,plan) || boatbuilder::fixture(self,plan) || prairie_lab::fixture(self,plan) || rapids_survey::fixture(self,plan) || boundary_shelter::fixture(self,plan) || boundary_visitor::fixture(self,plan) || brainerd_ranger::fixture(self,plan) || marais_field::fixture(self,plan) || community_kitchen::fixture(self,plan) || battle_club::fixture(self,plan) || duluth_cargo::fixture(self,plan) || arrival_info::fixture(self,plan) || courier_desk::fixture(self,plan) || mankato_campus::fixture(self,plan) || union_halls::fixture(self,plan) || capitol_hall::fixture(self,plan) || campus_library::fixture(self,plan) || grain_exchange::fixture(self,plan) || community_library::fixture(self,plan) || transmitter_fixtures::fixture(self,plan) || broadcast_line::fixture(self,plan) || studio_fixtures::fixture(self,plan) || dispatch_office::fixture(self,plan) || shorecraft::fixture(self,plan) || river_archive::fixture(self,plan) || flow_exchange::fixture(self,plan) || seed_house::fixture(self,plan) || granite_works::fixture(self,plan) || fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -1092,7 +1095,7 @@ pub(super) fn append(
         }
         let first_s = k.mesh.solid.positions.len();
         let first_t = k.mesh.textured.positions.len();
-        let authenticated_wall = soudan::fixture(&mut k, p)
+        let authenticated_wall = p.style == "trade" || soudan::fixture(&mut k, p)
             || gate_exhibits::base(&mut k, p)
             || city_fixtures::wall(&mut k, plot.role);
         if authenticated_wall {
@@ -1204,9 +1207,9 @@ pub(super) fn append(
                 | b'T'
                 | b'a'
         ) {
-            mesh.solid
-                .cutaway_ranges
-                .push(first_s..mesh.solid.positions.len());
+            if first_s != mesh.solid.positions.len() {
+                mesh.solid.cutaway_ranges.push(first_s..mesh.solid.positions.len());
+            }
             if first_t != mesh.textured.positions.len() {
                 mesh.textured
                     .cutaway_ranges
@@ -1219,6 +1222,7 @@ pub(super) fn append(
             mesh.footing_heights[i] = 0.;
         }
     }
+    trade_walls::furnish(mesh, grid, plots);
     append_manor_displays(mesh, grid, plots);
     league_lobby::medallion(mesh, grid, plots);
     arena::append(mesh, grid, plots);

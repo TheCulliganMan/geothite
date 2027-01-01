@@ -3,7 +3,7 @@
 
 use bevy::math::{Quat, Vec3};
 
-use super::{GridGeometry, Kit, Plan, Plot, TerrainMeshData, finish, link, plans};
+use super::{GridGeometry, Plan, Plot, TerrainMeshData, finish, link, plans};
 use crate::mesh::housewares::{self, Suite};
 const RECTS: [[usize; 4]; 7] = [
     [8, 0, 2, 2],
@@ -22,18 +22,12 @@ fn source(p: &Plan) -> bool {
             (z..z + h).all(|j| (x..x + w).all(|i| p.cell(i, j) == Some((0x0a, b'D'))))
         })
 }
+#[cfg(test)]
 fn owns(p: &Plan, x: usize, z: usize) -> bool {
     source(p)
         && RECTS
             .iter()
             .any(|&[a, b, w, h]| (a..a + w).contains(&x) && (b..b + h).contains(&z))
-}
-pub(super) fn fixture(k: &mut Kit<'_>, p: &Plan) -> bool {
-    if !owns(p, k.plot.x, k.plot.z) {
-        return false;
-    }
-    k.block([0., 16., 0., 0.08, 0., 16.], [0.71, 0.57, 0.42]);
-    true
 }
 // At the worktop, offsets point across and toward the aisle.
 type Item = (Suite, &'static str, f32, f32, f32);
@@ -42,8 +36,7 @@ fn worktop(station: usize) -> &'static [Item] {
     use Suite::{Library, Pressroom, Stationery};
     match station {
         1 => &[(Pressroom, "Archives", 0., 0., 1.)],
-        2 => &[(Suite::Bindery, "Gilder", 0., 0., 1.)],
-        3 => &[(Stationery, "log", 0., 0., 2.037)],
+        3 => &[(Suite::Bindery, "Gilder", 0., 0., 1.)],
         4 => &[(Library, "paper", -7., -1., 1.212), (Library, "book", 7., 1., 1.073)],
         5 => &[(Library, "ledger", -6., 0., 1.218), (Stationery, "quill", 7.924, -2., 1.21)],
         _ => &[
@@ -63,6 +56,10 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
     }
     let unit = housewares::unit(g);
     for (i, &rect) in RECTS.iter().enumerate() {
+        if i == 0 {
+            super::trade_walls::station(mesh, g, plots, b'D', rect, super::printworks::drying_rack);
+            continue;
+        }
         let Some(group) = link::group(mesh, g, plots, b'D', rect) else {
             continue;
         };
@@ -70,7 +67,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let pivot = Vec3::from_array(k.point([8., 0.08, 8.]));
         let out = &mut k.mesh.solid;
         let start = out.positions.len();
-        if i == 0 {
+        if i == 2 {
             let offset = Vec3::Z * (8. * unit.z);
             Suite::Pressroom.attach(out, "press", pivot - offset, unit, Quat::IDENTITY);
             Suite::Pressroom.attach(out, "Feed", pivot + offset, unit, Quat::IDENTITY);

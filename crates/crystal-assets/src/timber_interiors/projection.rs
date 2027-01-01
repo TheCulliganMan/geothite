@@ -620,6 +620,23 @@ fn resolve_base(
         let chair = art.tiles.get("chairBack").context("missing chair back")?;
         room.seat_tables(width * 2, chair);
     }
+    // Keep the illustrated finish in classic view. The fitted shops use the
+    // installed block address in 3D. A projected bed or cupboard from the
+    // donor house would otherwise split a single counter across two sheets.
+    if let Some(room) = &mut interior
+        && matches!(
+            (map, width, blocks.len()),
+            ("MnMankatoBakery", 12, 72)
+                | ("MnMankatoPress", 11, 44)
+                | ("MnMinneapolisArtsStudio", 10, 40)
+                | ("MnMinneapolisToolWorkshop", 12, 48)
+                | ("MnMinneapolisPrintShop", 8, 32)
+        )
+    {
+        for cell in room.cells.iter_mut().flatten() {
+            *cell = cell.into_classic();
+        }
+    }
     Ok(interior)
 }
 

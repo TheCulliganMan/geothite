@@ -30,6 +30,13 @@ struct Theme {
 }
 fn theme(style: &str) -> Theme {
     let (base, back, lamp, window, radius) = match style {
+        "trade" => (
+            [0.94, 0.88, 0.84],
+            [0.065, 0.044, 0.092],
+            [0.65, 0.29, 0.074],
+            [0.17, 0.32, 0.41],
+            4.6,
+        ),
         "manor" => (
             [0.85, 0.77, 0.80],
             [0.11, 0.075, 0.10],
@@ -154,6 +161,16 @@ struct Anchor {
 }
 fn anchors(p: &Plan, t: Theme) -> Vec<Anchor> {
     let mut out = Vec::new();
+    if p.style == "trade" {
+        for (x, z) in super::trade_walls::openings(&p.map) {
+            out.push(Anchor {
+                at: Vec3::new(x, 1.25, z),
+                tint: t.window,
+                radius: t.radius + 1.,
+                window: true,
+            });
+        }
+    }
     for z in (0..p.height).step_by(2) {
         for x in (0..p.width).step_by(2) {
             let Some((block, role)) = p.cell(x, z) else {
@@ -162,6 +179,12 @@ fn anchors(p: &Plan, t: Theme) -> Vec<Anchor> {
             // Complete authored equipment groups, never ordinary arbitrary floor
             // cells or a dynamic gate. Select actual luminous parts of machines.
             let (y, window, tint, radius) = match p.style.as_str() {
+                "trade" => match (p.map.as_str(), x, z) {
+                    ("MnMankatoBakery", 2, 2) => (0.65, false, t.lamp, 3.5),
+                    ("MnMankatoBakery", 8, 2) => (1.4, false, t.lamp, t.radius),
+                    ("MnMankatoPress", 10, 0) => (1.55, false, t.lamp, t.radius),
+                    _ => continue,
+                },
                 "manor" => match role {
                     b'm' => (0.95, false, t.lamp, t.radius),
                     b'v' => (1.45, true, t.window, t.radius + 1.4),

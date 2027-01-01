@@ -187,7 +187,7 @@ fn rim(k: &mut Kit<'_>, x: f32, y: f32, z: f32, radius: f32, height: f32, paint:
     );
 }
 
-fn pie(k: &mut Kit<'_>, x: f32, y: f32, z: f32, r: f32, filling: Paint) {
+pub(super) fn pie(k: &mut Kit<'_>, x: f32, y: f32, z: f32, r: f32, filling: Paint) {
     k.ring(
         [x, z],
         &[
@@ -230,7 +230,7 @@ fn pie(k: &mut Kit<'_>, x: f32, y: f32, z: f32, r: f32, filling: Paint) {
     }
 }
 
-fn preserve(k: &mut Kit<'_>, x: f32, y: f32, z: f32, color: Paint) {
+pub(super) fn preserve(k: &mut Kit<'_>, x: f32, y: f32, z: f32, color: Paint) {
     k.ring(
         [x, z],
         &[
