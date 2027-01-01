@@ -26,6 +26,7 @@ enum Hill {
     LookoutRim,
     ShoreTrail,
     Lester,
+    DuluthGarden,
     WindTor,
     Oak,
     Garden,
@@ -48,6 +49,7 @@ impl Hill {
             "MnR11C00R00" => Some(Self::LookoutRim),
             "MnR11C00R01" => Some(Self::ShoreTrail),
             "MnR11C00R03" => Some(Self::Lester),
+            "MnDuluth" => Some(Self::DuluthGarden),
             "MnR13C00R00" => Some(Self::WindTor),
             "MnR19C00R00" => Some(Self::Oak),
             "MnBemidji" => Some(Self::Garden),
@@ -61,6 +63,7 @@ impl Hill {
 
     fn extent(self) -> UVec2 {
         match self {
+            Self::DuluthGarden => UVec2::new(256, 184),
             Self::Bench | Self::IronSpur => UVec2::new(128, 80),
             Self::Valley | Self::Garden => UVec2::splat(96),
             _ => UVec2::new(128, 96),
@@ -80,6 +83,7 @@ impl Hill {
     // Grade the wooded shelves over long stretches. Keep full headroom
     // over the arch without carrying a doorway-height wall to every stair.
     fn rise(self, p: IVec2) -> f32 {
+        const SHORE_HEIGHT: f32 = 2.48;
         let pos = self.chart(p.as_vec2());
         let warp = cave_cliff::slab(pos.x * 0.076 + 14., pos.y * 0.086 - 13.);
         let shoulder = cave_cliff::slab(pos.x * 0.131, pos.y * 0.117);
@@ -142,7 +146,9 @@ impl Hill {
                 let t = ((pos.y - 76.) / 6.).clamp(0., 1.);
                 (2.36 + 0.66 * roll) * t * t * (3. - 2. * t)
             }
-            Self::LookoutRim | Self::ShoreTrail => 2.48 + 0.76 * roll,
+            Self::LookoutRim | Self::ShoreTrail => SHORE_HEIGHT + 0.76 * roll,
+            // Keep house foundations level across the planted shelf.
+            Self::DuluthGarden => SHORE_HEIGHT,
             Self::Lester => {
                 // Meet the spring at the high end. Its bank is already
                 // part of the common grade, including under the grass.
@@ -170,6 +176,9 @@ impl Hill {
         let z = cell.y.div_euclid(4);
         match self {
             Self::Bench | Self::Valley | Self::Oak | Self::IronSpur => false,
+            // Inside the continuous rock perimeter. The north and southeast
+            // stair blocks belong to the rim and sample their own landings.
+            Self::DuluthGarden => (19..28).contains(&x) && (14..20).contains(&z),
             Self::Preserve(bluff) => bluff.soil(x, z),
             // The garden narrows by one block beside the northeast
             // return. The cut stone and steps keep their own geometry.
@@ -370,6 +379,7 @@ impl Hill {
             }
             Self::LookoutRim => inside(24, 92, 52, 96),
             Self::ShoreTrail => inside(24, 0, 52, 12) || inside(56, 80, 76, 88),
+            Self::DuluthGarden => inside(72, 52, 116, 84),
             Self::Lester => inside(56, 44, 80, 52) || inside(60, 52, 80, 60),
             Self::WindTor => inside(72, 12, 116, 52),
             Self::Garden => inside(8, 8, 36, 12) || inside(8, 12, 40, 44),
@@ -378,6 +388,11 @@ impl Hill {
                 || inside(48, 68, 52, 84),
         }
     }
+}
+
+/// Cells of the enclosed garden, including its natural rock perimeter.
+pub(super) fn duluth_garden(cell: IVec2) -> bool {
+    Hill::DuluthGarden.rim(cell) && Hill::DuluthGarden.rim(cell + IVec2::ONE)
 }
 
 /// Stone facing at the edge of the two raised gym plazas. Keep boulders
@@ -401,7 +416,9 @@ pub(super) fn planted_edge(map: &str, rock: IVec2, ground: IVec2) -> bool {
 /// wall thickness at this joint reads as a curb around the whole lawn.
 pub(super) fn soil_contact(map: &str, corner: IVec2) -> bool {
     Hill::at(map).is_some_and(|hill| {
-        matches!(hill, Hill::Preserve(_)) && hill.rim(corner) && hill.meets_soil(corner)
+        matches!(hill, Hill::Preserve(_) | Hill::DuluthGarden)
+            && hill.rim(corner)
+            && hill.meets_soil(corner)
     })
 }
 
@@ -436,6 +453,9 @@ pub(super) fn lift_ground(
         let heights = Arc::make_mut(&mut data.levels);
         for (position, _, _) in &region.cells {
             let local = *position - origin;
+            if matches!(hill, Hill::DuluthGarden) && !duluth_garden(local) {
+                continue;
+            }
             let at = *position - data.origin;
             let i = at.y as usize * data.size.x as usize + at.x as usize;
             let corners = [IVec2::ZERO, IVec2::Y, IVec2::ONE, IVec2::X];

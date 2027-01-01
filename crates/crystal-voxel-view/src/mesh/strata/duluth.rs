@@ -8,7 +8,7 @@ use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
 
 use super::Seat;
 use crate::city_lights;
-use crate::mesh::{GridGeometry, SurfaceMeshData, TerrainMeshData, outdoor_mountains};
+use crate::mesh::{GridGeometry, SurfaceMeshData, TerrainMeshData, outdoor_mountains, wooded_terraces};
 use crate::minnesota;
 use crate::model_storage::{include_model, pieces};
 use crate::profile::CellShape;
@@ -17,6 +17,7 @@ use crate::scenery_finish::{ATLAS_PAINT_UV, ATLAS_STONE_UV};
 pub(in crate::mesh) fn hill_street(at: IVec2, source: &VisualTileSource) -> bool {
     (4..=83).contains(&at.y)
         && (4..=243).contains(&at.x)
+        && !wooded_terraces::duluth_garden(at)
         && matches!(source.tileset_id.as_ref(), "johto" | "johto_modern")
         && matches!(source.metatile_id, 0x68..=0x72)
 }

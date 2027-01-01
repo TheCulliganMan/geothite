@@ -177,7 +177,8 @@ pub(super) fn append(
         let map = frame.scenery_map_at(tile.column, tile.row);
         let grid = IVec2::new(tile.column as i32, tile.row as i32);
         let local = grid + frame.scenery_grid_origin_at(tile.column, tile.row);
-        if !minnesota::route(map) && !wooded_terraces::plaza_rim(map, local, &tile.source) {
+        let garden = map == "MnDuluth" && wooded_terraces::duluth_garden(local);
+        if !garden && !minnesota::route(map) && !wooded_terraces::plaza_rim(map, local, &tile.source) {
             continue;
         }
         let chart = local + Vec2::from_array(habitat::origin(map)).as_ivec2();
@@ -222,7 +223,7 @@ pub(super) fn append(
             let contact = Vec2::splat(0.5) + delta.as_vec2() * 0.5;
             let point = local.as_vec2() + contact;
             let snow = minnesota::frame_snow_cover(frame, map, point.to_array());
-            let shield = matches!(minnesota::chunk(map), Some("MnR11" | "MnBoundarySafari"));
+            let shield = garden || matches!(minnesota::chunk(map), Some("MnR11" | "MnBoundarySafari"));
             let meadow = !forest && lawn && upper && !erratic;
             if shield && (forest || meadow) {
                 // Vegetation reaches across the rim in pockets between

@@ -44,14 +44,7 @@ fn owner(
         let open = super::outdoor_mountains::walking_surface(
             frame, bevy::prelude::UVec2::new(t.column, t.row),
         );
-        // The three pours west of the waterfront stair occupy metatiles
-        // (25..=27, 20). Local scenery coordinates have four cells per block.
-        let waterfront_wall = map == "MnDuluth"
-            && t.source.metatile_id == 0x72
-            && (25..=27).contains(&(local.x / 4))
-            && local.y / 4 == 20;
         return match (wall_like, open) {
-            (true, false) if waterfront_wall => Some(Finish::CastConcrete),
             (true, false) => Some(Finish::RetainingWall),
             (false, true) if t.source.tile_index == 0x3c => Some(Finish::Promenade),
             _ => None,
@@ -82,7 +75,6 @@ enum Finish {
     IronShelf,
     Promenade,
     Mine,
-    CastConcrete,
 }
 
 impl Finish {
@@ -92,7 +84,6 @@ impl Finish {
             Self::IronShelf => 200_000.,
             Self::Promenade => 300_000.,
             Self::Mine => 400_000.,
-            Self::CastConcrete => 500_000.,
         };
         [u - offset, v]
     }

@@ -731,30 +731,6 @@ fn retaining_stone(stone: CliffFinish, p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32
     return CliffFinish(paint, stone.slope * (1.0 - 0.51 * amount) + bevel * 0.32 * amount);
 }
 
-// Duluth's south-facing waterfront wall. Project the forms in map space
-// so the joints stay plumb over the sloped return next to the stairs.
-fn cast_concrete(p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, chips: f32,
-    cover: f32) -> CliffFinish {
-    let pixel = max(length(dx.xy), length(dy.xy));
-    let aa = clamp(pixel * 0.46, 0.22, 2.0);
-    let resolved = 1.0 - smoothstep(1.4, 4.8, pixel);
-    let panel = p.x / 64.0;
-    let shade = mineral_hash(vec3<f32>(floor(panel), 7.0, 25.0)) - 0.5;
-    let edge = (fract(panel + 0.5) - 0.5) * 64.0;
-    let joint = 1.0 - smoothstep(0.38 - aa, 0.76 + aa, abs(edge));
-    let lip = (1.0 - smoothstep(0.32, 1.24 + aa, abs(abs(edge) - 1.1))) * sign(edge);
-    let tie = vec2<f32>(abs(edge) - 9.0, (fract(p.y / 40.0) - 0.5) * 40.0);
-    let recess = 1.0 - smoothstep(0.84 - aa, 1.12 + aa, length(tie));
-    let runoff = town_grain(p.xy * vec2<f32>(0.19, 0.017)) - 0.5;
-    let aggregate = town_grain(p.xy * 0.68) - 0.5;
-    let tint = 1.0 + 0.085 * shade + 0.105 * runoff + 0.15 * (chips - 1.0)
-        + (0.11 * aggregate - 0.38 * recess - 0.42 * joint + 0.095 * lip) * resolved;
-    let dry = vec3<f32>(0.32, 0.306, 0.28) * tint;
-    let snow = clamp(cover * (0.9 + 0.2 * runoff), 0.0, 1.0);
-    let paint = mix(dry, vec3<f32>(0.69, 0.78, 0.92), snow);
-    return CliffFinish(paint, vec3<f32>(0.19 * lip * resolved * (1.0 - snow), 0.0, 0.0));
-}
-
 // The narrow public walk is part of the fitted crown. Running bond follows
 // the map across joints and camera crops. Snow persists along mortar edges.
 fn terrace_paving(stone: CliffFinish, p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
@@ -3766,8 +3742,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
         let tag = select(select(select(20000.0, 40000.0, canyon), 60000.0, volcanic), 80000.0, winter);
         // Retain the original projection and player aperture on regional walls.
         let band = select(0.0, floor(-in.uv.x / 100000.0), canyon && !volcanic);
-        let concrete = band == 5.0;
-        let retaining = band == 1.0 || concrete;
+        let retaining = band == 1.0;
         let iron_shelf = band == 2.0 || band == 4.0;
         let promenade = band == 3.0;
         let mine_face = band == 4.0;
@@ -3802,20 +3777,15 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
             let paint = x_layer * weights.x + y_layer * weights.y + z_layer * weights.z;
             let chips = clamp(0.68 + dot(paint, vec3<f32>(0.20, 0.67, 0.07)), 0.73, 1.30);
             let unit = 32.0 / max(terrain.water_enabled.y, 0.001);
-            var stone: CliffFinish;
-            if concrete {
-                stone = cast_concrete(rock * unit, rock_dx * unit, rock_dy * unit, chips, max(0.0, deposit));
-            } else {
-                stone = cliff_finish(rock * unit, rock_dx * unit, rock_dy * unit,
-                    surface.world_normal, kind, deposit, dust, chips, iron_shelf, mine_face);
-                if retaining {
-                    stone = retaining_stone(stone, rock * unit, rock_dx * unit, rock_dy * unit,
-                        surface.world_normal, max(0.0, deposit));
-                }
-                if promenade {
-                    stone = terrace_paving(stone, rock * unit, rock_dx * unit, rock_dy * unit,
-                        max(0.0, deposit));
-                }
+            var stone = cliff_finish(rock * unit, rock_dx * unit, rock_dy * unit,
+                surface.world_normal, kind, deposit, dust, chips, iron_shelf, mine_face);
+            if retaining {
+                stone = retaining_stone(stone, rock * unit, rock_dx * unit, rock_dy * unit,
+                    surface.world_normal, max(0.0, deposit));
+            }
+            if promenade {
+                stone = terrace_paving(stone, rock * unit, rock_dx * unit, rock_dy * unit,
+                    max(0.0, deposit));
             }
             // Preserve dark tunnel interiors and the sculpt's contact shade.
             finished_rock = stone.pigment * min(1.0, value * 1.65);
