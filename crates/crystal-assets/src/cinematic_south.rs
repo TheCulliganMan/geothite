@@ -214,9 +214,7 @@ fn coordinate(room: &mut MapModule, x: u16, y: u16, script: &str) {
         });
     }
     let args = vec![x.to_string(), y.to_string(), "-1".into(), script.into()];
-    // The original Mankato road potion added typed coord rows at runtime
-    // only. Mirror them into the compiled event section as well so any
-    // later map reassembly/Guide reload sees the same traversable trigger.
+    // Mirror the trigger in the compiled section for map reassembly and the Guide.
     if !room
         .map_event_section_commands
         .iter()
@@ -1188,17 +1186,16 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthRoadClear",
         vec![c("disappear", &[CAP]), c("disappear", &[CREW]), end()],
     );
-    // Already through this road in an old save? No new battle or scene.
-    let old = rows(room, "MnPrairieRoadGift")?.clone();
-    put(room, "MnN2SouthPrairieGiftOriginal", old);
+    // Only northbound travel checks the blockade. Badge holders may still
+    // need the convoy departure if they resumed inside Mankato.
     put(
         room,
-        "MnPrairieRoadGift",
+        "MnN2SouthMankatoGate",
         vec![
             c("readvar", &["VAR_FACING"]),
-            c("ifnotequal", &["UP", "MnN2SouthPrairieGiftOriginal"]),
+            c("ifnotequal", &["UP", DONE]),
             c("checkflag", &[PRAIRIE]),
-            c("iftrue", &["MnN2SouthGiftAfterDeparture"]),
+            c("iftrue", &["MnN2SouthMankatoEntry"]),
             c("sjump", &["MnN2SouthPushBack"]),
         ],
     );
@@ -1206,14 +1203,6 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     let mut denied = page("MnN2SouthRoadBlockText");
     denied.extend([c("applymovement", &["PLAYER", "MnN2SouthBackStep"]), end()]);
     put(room, "MnN2SouthPushBack", denied);
-    put(
-        room,
-        "MnN2SouthGiftAfterDeparture",
-        vec![
-            c("scall", &["MnN2SouthMankatoEntry"]),
-            c("sjump", &["MnN2SouthPrairieGiftOriginal"]),
-        ],
-    );
     let cue = rows(room, "MnN2SouthMankatoWarning")?;
     cue.splice(
         0..0,
@@ -1233,7 +1222,7 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     rows(room, "MnN2SouthMankatoEntry")?.insert(0, c("disappear", &[TORVEN]));
     speaker(room, "MnN2SouthMankatoWarning", "MnN2SouthTorvenStreet")?;
     for x in [24, 25] {
-        coordinate(room, x, 1, "MnPrairieRoadGift");
+        coordinate(room, x, 1, "MnN2SouthMankatoGate");
     }
     open_scene(data, room, "MnN2SouthMankatoEntry");
     Ok(())

@@ -447,14 +447,69 @@ fn cinematic_mankato_both_lanes_block_before_prairie_and_legacy_returns_are_safe
         .expect("legacy entry");
     finish(&mut c);
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
-    travel(&mut c, GameButton::Up, "MnMankato", (24, 1));
-    finish(&mut c);
+    let before = c.snapshot().expect("before crossing").bag;
     travel(&mut c, GameButton::Up, "MnR03C00R01", (18, 15));
+    assert_eq!(c.snapshot().expect("northbound").bag, before);
     finish(&mut c);
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"));
     travel(&mut c, GameButton::Down, "MnMankato", (24, 0));
     finish(&mut c);
+    travel(&mut c, GameButton::Down, "MnMankato", (24, 2));
+    assert_eq!(c.snapshot().expect("southbound").bag, before);
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+}
+
+#[test]
+#[ignore = "requires a cinematic pack via CRYSTAL_WINONA_TEST_PACK"]
+fn mankato_road_saves_resume_before_and_after_collection() -> anyhow::Result<()> {
+    use crystal_core::save;
+    use crystal_core::state::{ScriptEndState, ScriptTextWait};
+
+    use super::authored_route_fixture::{cleanup_reached_save, reached_save_path};
+
+    const RECEIPT: &str = "EVENT_MN_PRAIRIE_ROAD_POTION";
+    let (root, r, c) = fixture("MnMankato", (25, 1), true);
+    let potion = &r.data().items["SUPER_POTION"];
+    for collected in [false, true] {
+        let mut old = c.shell.shell.session().state().clone();
+        old.badges.johto[1] = true;
+        old.flags.set_engine_flag("ENGINE_HIVEBADGE", true)?;
+        if collected {
+            old.flags.set_event_flag(RECEIPT, true)?;
+            assert!(old.bag.add_item(potion, 1).expect("collected item"));
+            old.script_runtime.script_ended = Some(ScriptEndState {
+                source_script: "MnN2SouthPrairieGiftOriginal".into(),
+                command_index: 11,
+                callback: false,
+                just_battled_guard: false,
+            });
+        } else {
+            old.script_runtime.text_window_open = true;
+            old.script_runtime.active_text_label = Some("MnPrairieRoadNote".into());
+            old.script_runtime.pending_text_wait = Some(ScriptTextWait {
+                source_script: "MnN2SouthPrairieGiftOriginal".into(),
+                command_index: 6,
+                command: "waitbutton".into(),
+            });
+        }
+        let quantity = old.bag.quantity(potion);
+        let path = reached_save_path(&format!(
+            "mankato-road-{}-{collected}.crystalsave",
+            std::process::id()
+        ));
+        save::write_save_game_for_modpack(&path, old, r.modpack(), &r.pack_identity().content_hash)?;
+        let loaded = VisibleShellController::load_save(root.clone(), r.clone(), path.clone(), None);
+        cleanup_reached_save(&path);
+        let mut resumed = loaded?;
+        assert!(!resumed.snapshot()?.ui.text_window_open);
+        travel(&mut resumed, GameButton::Down, "MnMankato", (25, 2));
+        travel(&mut resumed, GameButton::Up, "MnMankato", (25, 1));
+        assert!(!resumed.snapshot()?.ui.text_window_open);
+        resumed = continued(resumed, &root, &r, "mankato-road-return");
+        assert_eq!(event(&resumed, RECEIPT), collected);
+        assert_eq!(resumed.shell.shell.session().state().bag.quantity(potion), quantity);
+    }
+    Ok(())
 }
 
 // The local fixture declares two earlier badges and a previously heard convoy.
@@ -525,8 +580,6 @@ fn cinematic_tail_loss_blackout_reentry_actual_win() {
     travel(&mut c, GameButton::Down, "MnMankato", outside);
     finish(&mut c);
     indoor_walk(&mut c, &r, (24, 2));
-    travel(&mut c, GameButton::Up, "MnMankato", (24, 1));
-    finish(&mut c);
     travel(&mut c, GameButton::Up, "MnR03C00R01", (18, 15));
     // Entering the southern map normally triggers this fight. If this build
     // arms coord events only on stepping, advance onto the visible approach.

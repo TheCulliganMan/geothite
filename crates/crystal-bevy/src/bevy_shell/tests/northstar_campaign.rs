@@ -137,8 +137,6 @@ fn depart_prairie(c: &mut VisibleShellController, r: &CrystalRuntime, root: &Ass
         care(c, r);
         supplies(c, r);
         walk_to(c, r, (24, 2));
-        travel(c, GameButton::Up, "MnMankato", (24, 1));
-        super::super::winona::finish(c); // Torven's original road potion.
         travel(c, GameButton::Up, "MnR03C00R01", (18, 15));
         if !tail_required || event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED") {
             break;
@@ -217,8 +215,6 @@ fn depart_prairie(c: &mut VisibleShellController, r: &CrystalRuntime, root: &Ass
         care(c, r);
         supplies(c, r);
         walk_to(c, r, (24, 2));
-        travel(c, GameButton::Up, "MnMankato", (24, 1));
-        super::super::winona::finish(c);
         travel(c, GameButton::Up, "MnR03C00R01", (18, 15));
     }
     assert_eq!(

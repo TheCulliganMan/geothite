@@ -92,12 +92,12 @@ export function storyRoute(world, spatial, practice) {
     assert.ok(maps.length, 'Missing road ' + view);
     const gates = maps.flatMap(map => crossing(rooms.get(map), number));
     if (cinematic && number===3) {
-      const city=rooms.get('MnMankato'), script='MnPrairieRoadGift';
+      const city=rooms.get('MnMankato'), script='MnN2SouthMankatoGate';
       const tiles=city.triggers.filter(t=>t.kind==='walk over' && t.script===script).map(t=>[t.x,t.y]);
       const actor=city.objects.find(o=>o.script==='MnN2SouthConvoyCaptain');
       const steps=city.scripts[script];
-      assert.ok(tiles.length && actor && steps.some(o=>o.condition==='does not equal UP')
-        && branchFlags(steps,'true / yes','MnN2SouthGiftAfterDeparture').includes(badgeFlags[1]),'Missing Mankato northbound blockade');
+      assert.ok(tiles.length && actor && steps.some(o=>o.condition==='does not equal UP' && o.target==='MnN2SouthEnd')
+        && branchFlags(steps,'true / yes','MnN2SouthMankatoEntry').includes(badgeFlags[1]),'Missing Mankato northbound blockade');
       gates.push({map:city.id,script,signal:'Team Ice convoy',redirect:'Mankato Gym',
         actor:actor.id,keeper:actor.script,reopened:'MnN2SouthRoadClear',position:[actor.x,actor.y],
         cleared:'MnN2SouthConvoyDepartureText',warning:'MnN2SouthRoadBlockText',
