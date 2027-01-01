@@ -3375,11 +3375,13 @@ enables them. `CRYSTAL_PREVIEW_MUTE=1` can explicitly silence a packaged client.
 Opt-in `CRYSTAL_AUDIO_TRACE=1` records the native sink volume and playback timing.
 The Mac window's title-bar Settings button and native Settings menu expose
 volume (0–100% in 10% steps), mute, the 2D/3D toggle, camera reset,
-fullscreen and Reset Settings. The default Minnesota outdoor camera looks down
-at 52 degrees and frames 16% more at the player's position. The player
-can rotate freely. Approaching a building leaves the lens alone. Near the
-loaded terrain boundary the camera shifts inward before tightening the
-framing, reserving enough ground for a full turn. See the
+fullscreen and Reset Settings. The Minnesota outdoor camera looks down
+at 52 degrees and frames 28% more ground at the player's position than
+the standard lens. Rotation is free. Zoom and pitch input cannot change
+the outdoor framing. The Glacier Line crossing briefly lifts the angle
+for clearance at the same distance. The lens fits a full turn for the
+window size. Near a loaded edge the camera pans just enough to keep
+the ground in view. See the
 [distant scenery guide](northstar-distant-trees.md) for detail changes.
 Minnesota battles keep the same framing through attacks and send-outs.
 Trainers stand behind their partners throughout the encounter.

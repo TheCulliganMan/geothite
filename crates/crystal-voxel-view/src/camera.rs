@@ -101,7 +101,12 @@ impl VoxelCameraControls {
         frame: &crystal_render_api::VisualWorldFrame,
         heights: &[f32],
     ) -> VoxelCameraPose {
-        let mut pose = self.pose(frame.viewport_size);
+        let walking = crate::minnesota::outdoors(&frame.map_id);
+        let mut pose = if walking {
+            northstar::walking_pose(self.rotation_step, frame.viewport_size)
+        } else {
+            self.pose(frame.viewport_size)
+        };
         // The classic viewport clamps at room/map edges. Its center must not
         // become the orbit pivot when the trainer walks away from it.
         let pivot = frame
@@ -114,18 +119,9 @@ impl VoxelCameraControls {
         let origin = crate::footing::visual_point_to_voxel(pivot, 0.);
         pose.eye += origin;
         pose.target += origin;
-        // Apply the wide lens before foreground clearance so a high bank
-        // can still raise the eye. The final aim never moves the eye.
-        let walking = crate::minnesota::outdoors(&frame.map_id)
-            && self.zoom_step == 1. && self.pitch_degrees == 49.;
-        let headroom = if walking {
-            northstar::walking_lens(&mut pose);
-            0.
-        } else {
-            northstar::orbit(&mut pose, self, frame, pivot)
-        };
-        let crossing = northstar::crossing(&mut pose, self, frame, pivot);
-        let headroom = headroom * (1. - crossing);
+        if walking {
+            northstar::crossing(&mut pose, frame, pivot);
+        }
         if let Some(player) = frame
             .actors
             .iter()
@@ -139,7 +135,9 @@ impl VoxelCameraControls {
             .unwrap_or(0.);
             pose.eye.y += height;
             pose.target.y += height;
-            room::compose(&mut pose, self, frame, origin + Vec3::Y * height);
+            if !walking {
+                room::compose(&mut pose, self, frame, origin + Vec3::Y * height);
+            }
             // Look over raised native terrain rather than letting a low
             // orbit bury the trainer behind a complete grass shelf.
             // Keep user yaw, distance and target; only add needed pitch.
@@ -160,7 +158,7 @@ impl VoxelCameraControls {
                     crate::footing::visual_point_to_voxel(foot, height),
                 );
             }
-            if !crate::cave_water::outdoor(&frame.map_id)
+            if !walking && !crate::cave_water::outdoor(&frame.map_id)
                 && let Some(stature) =
                     crate::new_bark_actors::modeled_character_height(frame, player)
             {
@@ -170,11 +168,6 @@ impl VoxelCameraControls {
                 );
                 pose = contain_actor_height(pose, foot, stature);
             }
-        }
-        if headroom > 0. {
-            let forward = pose.target - pose.eye;
-            let right = forward.cross(pose.up).normalize_or_zero();
-            pose.target += right.cross(forward) * headroom;
         }
         if crate::summit_vista::enabled(frame) {
             pose.far = pose
