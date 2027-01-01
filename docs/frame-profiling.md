@@ -151,6 +151,47 @@ scheduling. The last includes readback and presentation work. Avoid adding
 these intervals to their parent or attributing a long wait to GPU execution
 without a matching GPU sample.
 
+## Minnesota Mart doorways
+
+For an isolated native Windows capture, use the queued map renderer and
+the configured Minnesota pack. This starts outside Duluth Mart, walks
+right twice to (79, 40), then steps north into the shop. The synthetic
+walk uses the field controller without loading or writing a player save.
+Run in a fresh PowerShell session from the checkout root.
+
+```powershell
+just build renderer
+if ($LASTEXITCODE -ne 0) { throw 'Map renderer build failed' }
+$exe = (Get-Content .local/builds/ready/renderer.json -Raw | ConvertFrom-Json).path
+$pack = (Get-Content .local/build-config.json -Raw | ConvertFrom-Json).minnesota_pack
+$root = New-Item -ItemType Directory -Path ("target/captures/mn-mart-{0}" -f [guid]::NewGuid())
+$profilePath = Join-Path $root.FullName 'field.jsonl'
+$env:GEOTHITE_FRAME_PROFILE = $profilePath
+$env:GEOTHITE_WATERFALL = '1'
+$env:GEOTHITE_STALL_MS = '22'
+$env:CRYSTAL_RENDER_TEST_HEADLESS = '1'
+$env:CRYSTAL_RENDER_TEST_CAPTURE_TARGET = 'image'
+$env:CRYSTAL_MEASURE_3D_VALIDATION = 'on'
+$env:CRYSTAL_RENDER_TEST_UPDATE_POLICY = 'focused'
+$env:CRYSTAL_RENDER_TEST_WALK_INPUT = 'synthetic'
+$env:CRYSTAL_RENDER_TEST_WALK_STEPS = '1'
+$env:CRYSTAL_RENDER_TEST_ASYNC_WALK_PIPELINES = '1'
+$env:CRYSTAL_TRACE_PIPELINE_INVENTORY = '1'
+$env:CRYSTAL_CLUSTERING = 'cpu'
+$env:CRYSTAL_OPEN_MODEL_ROOT = (Resolve-Path -LiteralPath assets/open-models).ProviderPath
+$env:CRYSTAL_LOADING_TRACE = Join-Path $root.FullName 'loading.json'
+$env:CRYSTAL_LOADING_TRACE_PREFIX = 'movement.,region.,world.,frame.,presentation.,render.frame,render.pipeline_inventory,terrain.,warp.,gameplay.,asset.,actor.'
+$measure = Join-Path $root.FullName 'measurement'
+& $exe --pack $pack --map MnDuluth --x 77 --y 40 --view 3d --hour 12 --date 2026-07-15 --measure $measure --seconds 6 --walk RRU
+py -3 -B tools/compare-frame-profiles.py $profilePath --crossings --map MnDuluthMart --worst 3
+```
+
+Check `walk.movement.csv` in the measurement directory for both
+`runtime_map` and `terrain_map` reaching `MnDuluthMart`. The controller
+can enter the shop while the camera still shows Duluth. Look for
+`world.source_atlas` with `kind=prefetched` on arrival. A terrain hit
+alone does not establish that the rendered image survived the change.
+
 ## Compare two builds
 
 The report tool uses Python's standard library. Use two fresh captures of the
