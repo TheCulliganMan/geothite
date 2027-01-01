@@ -60,7 +60,8 @@ def summarize(path, options):
             if options.map and detail.get("map") != options.map:
                 continue
             name = row["name"]
-            if name in ("world.source_atlas", "world.prepare_window", "world.tileset_decode"):
+            if name in ("world.source_atlas", "world.prepare_window", "world.tileset_decode",
+                        "world.projection_wait", "world.project_preload", "world.bind_preload"):
                 name += " / " + detail.get("kind", "unknown")
             elif name in ("world.source_pixels", "world.publish_tiles"):
                 cells = detail.get("cells", 0)

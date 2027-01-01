@@ -14,6 +14,17 @@ use std::sync::{
 
 const CAPACITY: usize = 131_072;
 
+/// Record the interval from dispatch to the first poll of a terrain prediction.
+/// Queue latency belongs on the outstanding work track, outside frame CPU time.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn projection_started(queued: Instant, map: &str, kind: &str) {
+    if let Some(mut timing) = crate::frame_profile::timing("world.projection_wait") {
+        let started = Instant::now();
+        timing.details(&json!({"map": map, "kind": kind}));
+        timing.finish(queued, started);
+    }
+}
+
 /// An interval sink for native gameplay crates using the same monotonic clock.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn gameplay_sink() -> Option<fn(&'static str, Instant, Instant)> {

@@ -73,7 +73,7 @@ impl TerraceCache {
         sources: &[ResolvedRenderSource<'a>],
         runtime: &CrystalRuntime,
         edges: &[VisualJumpLedge],
-        projection: &mut authored_visual_sources::Projection<'a>,
+        projection: Option<&mut authored_visual_sources::Projection<'a>>,
     ) -> anyhow::Result<crystal_render_api::TerraceJob> {
         let key = placement_key(sources, edges);
         if let Some((_, value)) = self.recent.iter().find(|(id, _)| *id == key) {
@@ -88,7 +88,7 @@ impl TerraceCache {
         // Superseded jobs can populate their own cell, never the current map.
         if cfg!(not(any(test, target_arch = "wasm32")))
             && name.starts_with("Mn")
-            && sources.iter().map(|s| s.width * s.height).sum::<i32>() >= 4096
+            && (projection.is_none() || sources.iter().map(|s| s.width * s.height).sum::<i32>() >= 4096)
             && let Some(pool) = bevy::tasks::AsyncComputeTaskPool::try_get()
         {
             // A grade is on the critical path to accepting a connected
@@ -169,6 +169,14 @@ impl TerraceCache {
             })
             .detach();
         } else {
+            let mut local;
+            let projection = match projection {
+                Some(projection) => projection,
+                None => {
+                    local = authored_visual_sources::Projection::prepare(runtime, sources);
+                    &mut local
+                }
+            };
             let _ = value.set(datum(sources, runtime, edges, projection)?);
         }
         self.recent.push_front((key, value.clone()));

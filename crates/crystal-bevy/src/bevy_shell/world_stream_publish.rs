@@ -67,6 +67,8 @@ pub(super) fn publish(
         );
         Some((map, arrival))
     }) else {
+        #[cfg(not(target_arch = "wasm32"))]
+        cache.arrival_art.stream_job.clear();
         request.stream_frame = None;
         previous.stream_key = None;
         previous.stream_content = None;
@@ -101,6 +103,8 @@ pub(super) fn publish(
     arrival.y.hash(&mut hash);
     let key = hash.finish();
     if previous.stream_key == Some(key) {
+        #[cfg(not(target_arch = "wasm32"))]
+        cache.arrival_art.stream_job.clear();
         return;
     }
     // Only the new request may be paired with this key. The renderer keeps
@@ -113,6 +117,8 @@ pub(super) fn publish(
         Ok(None) => return,
         Ok(Some(frame)) => request.stream_frame = Some(Arc::new(frame)),
         Err(error) => {
+            #[cfg(not(target_arch = "wasm32"))]
+            cache.arrival_art.stream_job.clear();
             bevy::log::warn!("world coverage source unavailable: {error:#}");
             request.stream_frame = None;
         }

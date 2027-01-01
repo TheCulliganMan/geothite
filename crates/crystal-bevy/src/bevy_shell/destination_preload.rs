@@ -1,6 +1,10 @@
 //! Prepare nearby doors and outdoor connections without advancing game state.
 use super::*;
 
+mod projection;
+#[cfg(not(target_arch = "wasm32"))]
+mod workers;
+
 #[path = "world_stream_publish.rs"]
 mod streaming;
 
@@ -253,8 +257,7 @@ fn warm_forward_grade(
     if sources.iter().map(|s| s.width * s.height).sum::<i32>() >= 4096 {
         let runtime = runtime.shell.runtime();
         let ledges = cache.terrace_cache.edges(&sources, runtime)?;
-        let mut projection = authored_visual_sources::Projection::prepare(runtime, &sources);
-        cache.terrace_cache.resolve(&sources, runtime, &ledges, &mut projection)?;
+        cache.terrace_cache.resolve(&sources, runtime, &ledges, None)?;
     }
     Ok(())
 }
@@ -375,9 +378,13 @@ pub(super) fn publish(
         && tileset_images::preload::poll(&runtime.asset_root, &mut cache, &mut images);
     #[cfg(target_arch = "wasm32")]
     let sheets_changed = false;
+    #[cfg(not(target_arch = "wasm32"))]
+    let projection_ready = cache.arrival_art.stream_job.ready() || cache.arrival_art.door_job.ready();
+    #[cfg(target_arch = "wasm32")]
+    let projection_ready = false;
     let stream_changed = previous.stream_target != stream.target;
     let climate_changed=previous.snow_ground!=current.snow_ground;
-    if !snapshot_changed && !stream_changed && !climate_changed && !sheets_changed {
+    if !snapshot_changed && !stream_changed && !climate_changed && !sheets_changed && !projection_ready {
         return;
     }
     previous.snapshot = Some(Arc::clone(snapshot));
@@ -403,6 +410,8 @@ pub(super) fn publish(
         return;
     }
     let Some((map, mut arrival)) = destination(snapshot) else {
+        #[cfg(not(target_arch = "wasm32"))]
+        cache.arrival_art.door_job.clear();
         previous.clear_destination(&mut request);
         return;
     };
@@ -449,6 +458,8 @@ pub(super) fn publish(
         .hash(&mut hash);
     let key = hash.finish();
     if previous.key == Some(key) {
+        #[cfg(not(target_arch = "wasm32"))]
+        cache.arrival_art.door_job.clear();
         if request.frame.is_some() && previous.actor_map != snapshot.overworld.map_name {
             request.actor_sources = lookahead_actor_sources(snapshot, &runtime, map);
             previous.actor_map = snapshot.overworld.map_name.clone();
@@ -506,6 +517,8 @@ pub(super) fn publish(
             previous.anchor = Some((map.map_name.clone(), arrival));
         }
         Err(error) => {
+            #[cfg(not(target_arch = "wasm32"))]
+            cache.arrival_art.door_job.clear();
             previous.clear_destination(&mut request);
             previous.last_error = Some(format!("{error:#}"));
             bevy::log::warn!("outdoor preload source unavailable: {error:#}");
@@ -633,6 +646,10 @@ pub(super) struct ArrivalArt {
     door: Option<Drawing>,
     stream: Option<Drawing>,
     stream_usage: marais_atlas::Usage,
+    #[cfg(not(target_arch = "wasm32"))]
+    door_job: workers::Slot,
+    #[cfg(not(target_arch = "wasm32"))]
+    stream_job: workers::Slot,
 }
 
 impl ArrivalArt {
@@ -746,11 +763,25 @@ fn compose_source_frame(
     )
     .context("destination viewport")?;
     let window = visual_world_map_window(true, IVec2::new(i32::from(x), i32::from(y)), map);
+    let streaming = matches!(&request, Request::Stream { .. });
+    #[cfg(not(target_arch = "wasm32"))]
+    let slot = if streaming {
+        &mut cache.arrival_art.stream_job
+    } else {
+        &mut cache.arrival_art.door_job
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    if slot.active() && !slot.ready() {
+        return Ok(None);
+    }
     let sources = render_sources(snapshot, map, window, period)?;
     #[cfg(not(target_arch = "wasm32"))]
-    if tileset_images::preload::pending(
-        &runtime.asset_root, &map.map_name, &sources, cache, images,
-    )? {
+    if tileset_images::preload::pending(&runtime.asset_root, &map.map_name, &sources, cache, images)? {
+        if streaming {
+            cache.arrival_art.stream_job.clear();
+        } else {
+            cache.arrival_art.door_job.clear();
+        }
         // Leave the previous frame and its receipt together until a replacement
         // can be composed. A job completion wakes prediction without new input.
         return Ok(None);
@@ -779,137 +810,73 @@ fn compose_source_frame(
     let ground = outdoor_weather_policy::Ground::at(&map.map_name, &runtime.shell.session().state().time);
     let drawing = (cfg!(not(target_arch = "wasm32")) && map.map_name.starts_with("Mn"))
         .then(|| drawing_key(&sources, snapshot, ground));
-    // Border filler depends on the complete ordered placement set. Never
-    // reuse a cell across a change in ownership, even at identical coordinates.
-    let streaming = matches!(&request, Request::Stream { .. });
-    let mut overlap = match request {
+    // Use the old frame only for the exact same contributors and drawing.
+    // Keep it installed until the replacement has finished on the worker.
+    let overlap = match &request {
         Request::Door => None,
-        Request::Stream { previous, same_content } => previous.take().filter(|old| {
-            same_content && old.source_regions == source_regions
+        Request::Stream { previous, same_content } => (**previous).as_ref().filter(|old| {
+            *same_content && old.source_regions == source_regions
                 && drawing.is_none_or(|key| {
                     cache.arrival_art.stream == Some((old.map_texture.id(), key))
                 })
         }),
     };
-    let capacity = window.size.element_product() as usize;
-    let slide = overlap.as_ref().and_then(|old| {
-        if drawing.is_none() || old.grid_size != window.size || old.tiles.len() != capacity {
-            return None;
-        }
-        let animated = old.tiles.iter().enumerate()
-            .filter_map(|(slot, tile)| tile.animation_frames.is_some().then_some(slot));
-        source_window::Slide::new(old.grid_origin, window, animated)
-    });
-    // A worker or a resident scene may still hold the old frame. Only move
-    // its records if the outgoing request has exclusive ownership.
-    let reusable = slide.as_ref().and_then(|plan| {
-        let old = Arc::get_mut(overlap.as_mut()?)?;
-        Some((plan, std::mem::take(&mut old.tiles)))
-    });
-    let mut tiles = Vec::with_capacity(
-        reusable.as_ref().map_or(capacity, |(plan, _)| plan.refresh_count()),
-    );
-    let mut visual_sources =
-        authored_visual_sources::Projection::prepare(runtime.shell.runtime(), &sources);
-    let snow=ground==outdoor_weather_policy::Ground::Snow;
-    let mut seasonal=std::mem::take(&mut cache.visual_seasonal);
-    // A destination may overlap almost entirely with resident tiles. Resolve
-    // palette keys once and paint only maps sampled by the uncovered strip.
-    let source_art: std::collections::HashMap<_, _> = sources.iter().map(|source| {
-        let art = cache.cache[&source.art_key].as_ref();
-        let classic = std::cell::LazyCell::new(move || {
-            minnesota_field_ink::sheet(source, &art.transition_tiles, &art.metatile_layout, ground)
-        });
-        (source.map.map_name.as_str(), (art, classic))
-    }).collect();
-    let restless = snapshot
-        .progression
-        .active_engine_flags
-        .contains("ENGINE_FOREST_IS_RESTLESS");
-    for row in 0..h {
-        for column in 0..w {
-            if let Some((plan, _)) = &reusable {
-                if !plan.needs_refresh(column as usize, row as usize) {
-                    continue;
-                }
-            } else if let Some(old) = &overlap {
-                let p = window.origin - old.grid_origin + IVec2::new(column.into(), row.into());
-                if p.min_element() >= 0 && p.as_uvec2().cmplt(old.grid_size).all() {
-                    let tile = &old.tiles[p.y as usize * old.grid_size.x as usize + p.x as usize];
-                    // Resolve animated families against the current LCD clock.
-                    if tile.animation_frames.is_none() {
-                        tiles.push(crystal_render_api::VisualTile {
-                            column: column as u32,
-                            row: row as u32,
-                            ..tile.clone()
-                        });
-                        continue;
-                    }
-                }
-            }
-            let (source, sx, sy) = resolved_visual_render_source_at(
-                &sources,
-                window.origin.x + i32::from(column),
-                window.origin.y + i32::from(row),
-            );
-            let &(art, ref classic) = &source_art[source.map.map_name.as_str()];
-            let (block, sub_x, sub_y, index, texture, priority, _) =
-                source_tile_art(source, art, sx, sy, runtime.lcd_animation_frame, restless)?;
-            let mut shape = visual_sources.source(
-                &runtime.asset_root,
-                &source.tileset.tileset_id,
-                block,
-                sub_x,
-                sub_y,
-                index,
-            )?;
-            art.rooms.shape(source, sx, sy, &mut shape, block, index);
-            visual_sources.duluth_home(&source.map.map_name, [sx, sy], block, index, &mut shape);
-            authored_visual_sources::Projection::farm_plot_source(&source.map.map_name,
-                &source.tileset.tileset_id,sx,sy,block,sub_x,sub_y,index,&mut shape);
-            authored_visual_sources::Projection::fallen_cedar_source(source.map,source.tileset,
-                &art.metatile_layout,sx,sy,block,sub_x,sub_y,index,&mut shape);
-            let (index, texture) = authored_visual_sources::boundary_water(
-                &source.tileset.tileset_id,
-                art,
-                &shape,
-                index,
-                runtime.lcd_animation_frame,
-            )
-            .unwrap_or((index, texture));
-            let phase=if source.map.map_name==snapshot.overworld.map_name && snapshot.seasonal_water!=crystal_core::northstar::winter_water::Phase::Native{snapshot.seasonal_water}else if snow{crystal_core::northstar::winter_water::Phase::Frozen}else{crystal_core::northstar::winter_water::Phase::Open};
-            let painted=art.transition_tiles.get(index as usize).and_then(|tile| seasonal.project(source,classic,tile.clone(),block,sub_x,sub_y,index,[sx,sy],phase,&mut shape,images));
-            let seasonal_visual=painted.is_some();
-            let (texture,thaw_frames)=if shape.tileset_id.as_ref()=="mn_live_water" {
-                let (handle,family)=seasonal.thaw_animation(&source.art_key.time_of_day,runtime.lcd_animation_frame,&runtime.asset_root,images)?;
-                (handle,Some(family))
-            }else{(painted.unwrap_or(texture),None)};
-            tiles.push(crystal_render_api::VisualTile {
-                column: column as u32,
-                row: row as u32,
-                source: shape,
-                texture,
-                priority,
-                animation_frames: thaw_frames.or_else(|| (!seasonal_visual).then_some(art).and_then(|art| art
-                    .animated_tiles
-                    .get(&(index as usize))
-                    .filter(|a| !a.frames.is_empty())
-                    .map(|a| a.frames.clone()))),
-            });
-        }
-    }
-    drop(source_art);
-    cache.visual_seasonal=seasonal;
-    if let Some((plan, previous)) = reusable {
-        tiles = plan.finish(previous, tiles);
-    }
     let ledges = cache.terrace_cache.edges(&sources, runtime.shell.runtime())?;
-    let datum = cache.terrace_cache.resolve(
-        &sources,
-        runtime.shell.runtime(),
-        &ledges,
-        &mut visual_sources,
-    )?;
+    let datum = cache.terrace_cache.resolve(&sources, runtime.shell.runtime(), &ledges, None)?;
+    let sheets: Vec<_> = sources
+        .iter()
+        .map(|source| Arc::clone(&cache.cache[&source.art_key]))
+        .collect();
+    let view = projection::View {
+        window,
+        ground,
+        frame: runtime.lcd_animation_frame,
+        sparse: drawing.is_some() && overlap.is_some_and(|old| Arc::strong_count(old) == 1),
+    };
+    let immediate = |sheets: &[Arc<TilesetArt>]| {
+        projection::build(
+            view, &runtime.asset_root, runtime.shell.runtime(), snapshot, &sources, sheets,
+            overlap.map(Arc::as_ref),
+        )
+    };
+    let kind = if streaming { "stream" } else { "door" };
+    #[cfg(not(target_arch = "wasm32"))]
+    let grid = if !cfg!(test)
+        && let Some(key) = drawing
+        && let Some(pool) = bevy::tasks::AsyncComputeTaskPool::try_get()
+        && let Some((_, shared)) = &runtime.cached_snapshot
+        && std::ptr::eq(snapshot, shared.as_ref())
+    {
+        let job = if streaming {
+            &mut cache.arrival_art.stream_job
+        } else {
+            &mut cache.arrival_art.door_job
+        };
+        let Some(grid) = job.project(
+            pool, runtime, shared, view, &sources, sheets, overlap, period, key, kind,
+        )? else {
+            return Ok(None);
+        };
+        grid
+    } else {
+        immediate(&sheets)?
+    };
+    #[cfg(target_arch = "wasm32")]
+    let grid = immediate(&sheets)?;
+    let mut overlap = match request {
+        Request::Door => None,
+        Request::Stream { previous, .. } => previous.take(),
+    };
+    let (tiles, slide) = {
+        let _bind = crystal_voxel_view::loading_trace::span("world.bind_preload", || {
+            serde_json::json!({"map": map.map_name, "kind": kind, "cells": window.size.element_product()})
+        });
+        grid.publish(
+            overlap.as_mut(), &mut cache.visual_seasonal, images, &runtime.asset_root,
+            runtime.lcd_animation_frame,
+        )?
+    };
+    let snow = ground == outdoor_weather_policy::Ground::Snow;
     let ready = datum.get().cloned();
     let mut identity = std::collections::hash_map::DefaultHasher::new();
     period.hash(&mut identity);

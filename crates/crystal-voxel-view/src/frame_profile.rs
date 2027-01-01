@@ -156,6 +156,9 @@ const OPERATIONS: &[&str] = &[
     "world.tileset_decode",
     "world.tileset_publish",
     "world.room_catalog",
+    "world.projection_wait",
+    "world.project_preload",
+    "world.bind_preload",
     "world.present_source_atlas",
     "region.worker_wait",
     "region.worker",
@@ -237,7 +240,10 @@ impl Timing {
             Self::Operation { index, detail } => {
                 JOBS[index].fetch_sub(1, Ordering::Relaxed);
                 let name = OPERATIONS[index];
-                if matches!(name, "battle.worker_wait" | "world.prepare_window" | "region.worker_wait") {
+                if matches!(
+                    name,
+                    "battle.worker_wait" | "world.prepare_window" | "world.projection_wait" | "region.worker_wait"
+                ) {
                     waterfall::latency(name, start, end, &detail);
                 }
                 if let Ok(sink) = OPERATIONS_OUT.try_read()

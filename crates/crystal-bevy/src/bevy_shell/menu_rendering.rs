@@ -7881,7 +7881,7 @@ fn render_playfield(
                     &render_sources,
                     runtime_shell.shell.runtime(),
                     &rendered.visual_jump_ledges,
-                    &mut visual_sources,
+                    Some(&mut visual_sources),
                 ) {
                     Ok(datum) => datum,
                     Err(error) => {
