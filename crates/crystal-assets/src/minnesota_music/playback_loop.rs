@@ -22,13 +22,21 @@ pub fn playback_loop(
     // Measured in the rendered stereo mix at 22,050 Hz. Rejoin the pickup
     // where amplitude and slope align more closely, leaving the downbeat in place.
     let pickup = match (id, checksum, first, last) {
-        // Spark Plug joins the two filter tails in the rest before the pick.
-        ("MUSIC_MN_SPARK_PLUG", "bf81eb65", 118_137, 1_535_775) => 1_842,
         // Battles
+        ("MUSIC_MN_NORTH_STAR", "51d1c69d", 94_509, 1_984_694) => 31,
+        ("MUSIC_MN_FOUR_FRONTS", "e17b3a39", 88_602, 2_037_856) => 5,
+        ("MUSIC_MN_DARE_YOU_TWICE", "1ebbf2ad", 94_509, 1_984_694) => 114,
+        ("MUSIC_MN_BLACK_ICE", "0a07f959", 53_161, 1_754_328) => 15,
+        ("MUSIC_MN_SPARK_PLUG", "17f94c79", 118_137, 2_008_321) => 160,
+        ("MUSIC_MN_TALL_GRASS", "dbd01101", 59_068, 1_712_980) => 124,
+        ("MUSIC_MN_OWL_HOUR", "610920c9", 59_068, 1_712_980) => 13,
+        ("MUSIC_MN_CAVE_BATTLE", "b62e9e8d", 59_068, 1_712_980) => 10,
+        ("MUSIC_MN_FISHING_BATTLE", "fc777e51", 70_882, 1_772_048) => 8,
+        ("MUSIC_MN_CANOE_BATTLE", "6d8aa359", 70_882, 1_772_048) => 34,
+        ("MUSIC_MN_TREE_BATTLE", "3693f1b5", 59_068, 1_712_980) => 29,
         ("MUSIC_MN_WHITECAPS", "73d79c09", 106_323, 2_870_718) => 83,
         ("MUSIC_MN_SWITCHBACK", "d3efece1", 94_509, 2_740_768) => 23,
         ("MUSIC_MN_JACKRABBIT", "e0da0d61", 118_137, 3_425_960) => 49,
-        ("MUSIC_MN_FOUR_FRONTS", "64cdc271", 88_602, 1_642_098) => 1,
         // Routes
         ("MUSIC_MN_ROUTE_08", "01631589", 103_369, 1_757_281) => 87,
         ("MUSIC_MN_ROUTE_10", "f1e72201", 35_441, 1_169_552) => 7,

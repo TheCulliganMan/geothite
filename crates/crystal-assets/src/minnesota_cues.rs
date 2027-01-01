@@ -1,5 +1,15 @@
 //! Score choices for live events that are independent of map background music.
-use crate::{GameDataSet, ModpackAudioKind};
+use crate::{GameDataSet, MinnesotaTune, ModpackAudioAsset, ModpackAudioKind};
+
+// Either outdoor recording identifies the regional score in older packs.
+pub(crate) fn has_wild_music(assets: &[ModpackAudioAsset]) -> bool {
+    assets.iter().any(|asset| {
+        asset.kind == ModpackAudioKind::Music
+            && (asset.id == MinnesotaTune::TALL_GRASS.id
+                || asset.id == MinnesotaTune::OWL_HOUR.id
+                || crate::music_revisions::wild_theme(&asset.id).is_some())
+    })
+}
 
 struct TrainerMusic {
     approach: &'static str,
@@ -103,7 +113,11 @@ impl GameDataSet {
 
 #[cfg(test)]
 mod tests {
-    use crate::{GameDataSet, ModpackAudioAsset};
+    use crystal_core::models::display_metadata::PokegearLandmark;
+    use crystal_core::world::encounters::{EncounterSurface, TimeOfDay};
+    use crystal_core::world::map::RuntimeMapMetadata;
+
+    use crate::{GameDataSet, MinnesotaTune, ModpackAudioAsset, WildMusic};
 
     fn with_music(ids: &[&str]) -> GameDataSet {
         let mut data = GameDataSet::default();
@@ -114,6 +128,75 @@ mod tests {
             );
         }
         data
+    }
+
+    #[test]
+    fn wild_themes_follow_encounter_and_map_in_a_two_theme_pack() -> anyhow::Result<()> {
+        let mut data = with_music(&[
+            MinnesotaTune::TALL_GRASS.id,
+            MinnesotaTune::OWL_HOUR.id,
+            "MUSIC_JOHTO_WILD_BATTLE",
+            "MUSIC_JOHTO_WILD_BATTLE_NIGHT",
+        ]);
+        data.pokegear_landmarks.landmarks.push(PokegearLandmark {
+            id: 1,
+            constant: "LANDMARK_TEST".into(),
+            label: "Test".into(),
+            name: "Test".into(),
+            x: 1,
+            y: 1,
+            region: "JOHTO".into(),
+        });
+        for (name, environment) in [
+            ("MnMine", "CAVE"),
+            ("MnCaveApproach", "ROUTE"),
+            ("UnionCave1F", "CAVE"),
+        ] {
+            data.pokegear_landmarks
+                .map_to_landmark
+                .insert(name.into(), "LANDMARK_TEST".into());
+            data.runtime_map_metadata.insert(
+                name.into(),
+                RuntimeMapMetadata {
+                    constant: name.into(),
+                    name: name.into(),
+                    group_name: "TEST".into(),
+                    group_id: 1,
+                    map_id: 1,
+                    width: 1,
+                    height: 1,
+                    environment: environment.into(),
+                    phone_service: 0,
+                },
+            );
+        }
+        for time in [TimeOfDay::Morning, TimeOfDay::Day, TimeOfDay::Night] {
+            let (outside, johto) = match time {
+                TimeOfDay::Night => (MinnesotaTune::OWL_HOUR.id, "MUSIC_JOHTO_WILD_BATTLE_NIGHT"),
+                _ => (MinnesotaTune::TALL_GRASS.id, "MUSIC_JOHTO_WILD_BATTLE"),
+            };
+            assert_eq!(
+                data.wild_battle_music_for_map_time("MnMine", time)?,
+                MinnesotaTune::CAVE_BATTLE.id
+            );
+            for (kind, cue) in [
+                (WildMusic::for_step(EncounterSurface::Grass), outside),
+                (
+                    WildMusic::for_step(EncounterSurface::Water),
+                    MinnesotaTune::CANOE_BATTLE.id,
+                ),
+                (WildMusic::Fishing, MinnesotaTune::FISHING_BATTLE.id),
+                (WildMusic::Headbutt, MinnesotaTune::TREE_BATTLE.id),
+            ] {
+                assert_eq!(data.wild_battle_music("MnCaveApproach", time, kind)?, cue);
+                assert_eq!(data.wild_battle_music("UnionCave1F", time, kind)?, johto);
+            }
+            assert_eq!(
+                data.wild_battle_music("MnMine", time, WildMusic::Fishing)?,
+                MinnesotaTune::FISHING_BATTLE.id
+            );
+        }
+        Ok(())
     }
 
     #[test]

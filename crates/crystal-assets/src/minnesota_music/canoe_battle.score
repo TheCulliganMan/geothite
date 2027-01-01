@@ -1,0 +1,74 @@
+// Paddle Hard! • Wild canoe encounters • D major
+// The paddle strikes in groups of three, three and two.
+@drive
+@master 3
+@mix 12 9 1 3
+D4:3! A4:3 D5:2 E5:3! C#5:3 A4:2 | F#3:3 D4:3 F#4:2 A4:3 E4:3 C#4:2 | D2:3 A2:3 D3:2 A2:3 E3:3 C#3:2 | d..ud.n.d..ud.n.
+A4:2 B4 C#5 E5:2 C#5:2 D5:2 B4:2 A4:3 - | E4:2 G4 A4 C#5:2 A4:2 B4:2 G4:2 E4:3 - | A2:2 A2 A2 E3:2 A2:2 G2:2 E3:2 A2:3 - | d.u.d.u.n..gd...
+@loop
+// Jump the wake. The answering pulse follows on the offbeat.
+@mix 13 9 1 3
+F#4:3! A4:3 D5:2 A4:5 F#4 E4:2 | -:2 D4:3 F#4:3 D4:2 A3:2 D4:2 A3:2 | D2:3 A2:3 D3:2 D2:3 A2:3 F#2:2 | d..un.c.d..un.c.
+G4:3 B4:3 E5:2 D5:4 B4:2 G4:2 | -:2 B3:3 G4:3 B4:3 G4 D4:4 | G2:3 D3:3 G3:2 G2:3 D3:3 B2:2 | d..gn.ud..c.n..g
+F#4:3 B4:3 D5:2 F#5:5 E5 D5:2 | -:2 D4:3 F#4:3 D5:2 B4:2 F#4:2 D4:2 | B2:3 F#3:3 B3:2 B2:3 F#3:3 D3:2 | d..un.c.d..un.c.
+C#5:6 E5:2 A4:4 -:2 E4:2 | A4:3 E4:3 C#5:2 E4:2 C#4:2 E4:2 A4:2 | A2:3 E3:3 A3:2 A2:3 E3:3 C#3:2 | d..gn.ud..c.n..g
+F#4:3 A4:3 D5:2 A4:3 D5:3 F#5:2 | D4:3 F#4:3 A4:2 F#4:3 A4:3 D5:2 | D2:3 A2:3 D3:2 D2:3 A2:3 F#2:2 | d..un.c.d..un.c.
+G5:5 F#5 E5:2 D5:4 G4:4 | B4:3 D5:3 B4:2 G4:3 D4 B3:2 D4:2 | G2:3 D3:3 G3:2 G2:3 D3:3 B2:2 | d..gn.ud..c.n..g
+B4:3 G4:3 E4:2 B4:3 E5:3 D5:2 | G4:3 E4:3 B3:2 G4:3 B4:3 G4:2 | E2:3 B2:3 E3:2 E2:3 B2:3 G2:2 | d..ud.n.d..ud.n.
+C#5:4 E5:4 A5:3 G5 E5:2 C#5:2 | E4:2 A4:2 C#5:3 A4 E5:3 C#5 A4:2 E4:2 | A2:3 E3:3 A3:2 A2:3 E3:3 C#3:2 | d.u.n..ud.u.n.gg
+// Under the bow, a faster current. The hook is in the lower part now.
+@pulse 1 2
+@mix 12 10 1 2
+D5:7 C#5 B4:4 F#4:4 | F#3:3 B3:3 D4:2 F#4:5 E4 D4:2 | B2:2 F#3:2 B3:3 F#3 D3:2 F#3:2 B3:3 F#3 | d.c.n..ud.c.n.u.
+A4:4 C#5:2 E5:2 F#5:6 C#5:2 | F#3:3 A3:3 C#4:2 A4:4 F#4:2 C#4:2 | F#2:2 C#3:2 F#3:3 C#3 A2:2 C#3:2 F#3:3 C#3 | d.c.n.u.d..gn.g.
+B4:7 A4 G4:4 B4:4 | G3:3 B3:3 D4:2 G4:5 F#4 D4:2 | G2:2 D3:2 G3:3 D3 B2:2 D3:2 G3:3 D3 | d.c.n..ud.c.n.u.
+A4:4 D5:2 F#5:2 E5:4 D5:4 | F#3:3 A3:3 D4:2 A4:4 F#4:2 D4:2 | D2:2 A2:2 D3:3 A2 F#2:2 A2:2 D3:3 A2 | d.c.n.u.d..gn.g.
+G4:4 B4:2 D5:2 E5:6 D5:2 | E3:3 G3:3 B3:2 G4:3 B4:3 G4:2 | E2:2 B2:2 E3:3 B2 G2:2 B2:2 E3:3 B2 | d.c.n..ud.c.n.u.
+F#5:4 D5:2 B4:2 F#4:4 B4:4 | D4:3 F#4:3 B3:2 D4:4 F#4:4 | B2:2 F#3:2 B3:3 F#3 D3:2 F#3:2 B3:3 F#3 | d.c.n.u.d..gn.g.
+B4:3 D5:3 G5:2 A5:3 E5:3 C#5:2 | G4:3 B4:3 D5:2 E5:3 C#5:3 A4:2 | G2:3 D3:3 B2:2 A2:3 E3:3 C#3:2 | d..ud.n.d..ud.n.
+B4:2 A4:2 E4:4 A4:2 B4:2 C#5:2 E5:2 | E4:2 C#4:2 A3:4 E4:2 G4:2 A4:2 C#5:2 | A2:3 E3:3 A3:2 A2:3 E3:3 C#3:2 | d..ud.n.d.c.n.gg
+// Open lake. Sustain the tops of the leaps across two paddle strokes.
+@pulse 2 1
+@mix 12 10 1 3
+F#5:8= A5:3 F#5 E5:2 D5:2 | D4:2 A4:2 F#4:2 A4:2 D5:3 A4 G4:2 F#4:2 | D2:3 A2:3 D3:2 D2:3 A2:3 F#2:2 | a...n..ud.c.n.u.
+E5:6 C#5:2 A4:4 C#5:4 | C#4:2 A4:2 E4:2 A4:2 E4:3 C#4 E4:2 A4:2 | A2:3 E3:3 A3:2 A2:3 E3:3 C#3:2 | d.c.n..ud.c.n.u.
+D5:8= F#5:3 D5 C#5:2 B4:2 | B3:2 F#4:2 D4:2 F#4:2 B4:3 F#4 E4:2 D4:2 | B2:3 F#3:3 B3:2 B2:3 F#3:3 D3:2 | d..un.c.d..un.c.
+B4:4 A4:2 G4:2 D5:4 B4:4 | B3:2 D4:2 G4:2 D4:2 B4:3 G4 D4:2 G4:2 | G2:3 D3:3 G3:2 G2:3 D3:3 B2:2 | d..gn.ud..c.n..g
+A4:3 D5:3 F#5:2 A5:5 F#5 D5:2 | F#4:3 A4:3 D5:2 F#5:3 D5 A4:2 F#4:2 | D2:3 A2:3 D3:2 D2:3 A2:3 F#2:2 | d..un.c.d..un.c.
+E5:3 C#5:3 A4:2 B4:5 A4 G4:2 | C#5:3 A4:3 E4:2 G4:3 D4 B3:2 D4:2 | A2:3 E3:3 A3:2 G2:3 D3:3 B2:2 | d..gn.ud..c.n..g
+G4:2 B4:2 E5:4 D5:3 B4:3 G4:2 | E4:2 G4:2 B4:4 B4:3 G4:3 D4:2 | E2:3 B2:3 E3:2 G2:3 D3:3 B2:2 | d..ud.n.d..ud.n.
+A4:2 B4:2 C#5:4 E5:3 D5 C#5:2 A4:2 | E4:2 G4:2 A4:4 C#5:3 B4 A4:2 E4:2 | A2:3 E3:3 A3:2 A2:3 E3:3 C#3:2 | d.u.n..ud.u.n.gg
+// Cross the current. Two short replies grow into a running line.
+@pulse 2 0
+@mix 12 10 1 2
+B4:3! F#4:3 -:2 D5:3 B4:3 -:2 | D4:3 B3:3 F#4 D4 F#4:3 D4:3 B4 F#4 | B2:2 F#3:2 B3:3 F#3 D3:2 F#3:2 B3:3 F#3 | d.c.n..ud.c.n.u.
+C#5:3 A4:3 -:2 E5:3 C#5:3 -:2 | E4:3 C#4:3 A4 E4 A4:3 E4:3 C#5 A4 | A2:2 E3:2 A3:3 E3 C#3:2 E3:2 A3:3 E3 | d.c.n.u.d..gn.g.
+B4:3 G4:3 -:2 D5:3 B4:3 -:2 | D4:3 B3:3 G4 D4 G4:3 D4:3 B4 G4 | G2:2 D3:2 G3:3 D3 B2:2 D3:2 G3:3 D3 | d.c.n..ud.c.n.u.
+A4:3 F#4:3 C#5:2 E5:4 C#5:4 | C#4:3 A3:3 A4:2 C#5:2 A4:2 F#4:2 E4:2 | F#2:2 C#3:2 F#3:3 C#3 A2:2 C#3:2 F#3:3 C#3 | d.c.n.u.d..gn.g.
+B4:2 G4:2 E4:2 G4:2 B4:2 D5:2 E5:2 G5:2 | G4:4 B3:4 G4:4 B4:4 | E2:2 B2:2 E3:3 B2 G2:2 B2:2 E3:3 B2 | d.c.n..ud.c.n.u.
+F#5:2 D5:2 B4:2 F#4:2 D4:2 F#4:2 B4:2 D5:2 | B4:4 D4:4 B3:4 F#4:4 | B2:2 F#3:2 B3:3 F#3 D3:2 F#3:2 B3:3 F#3 | d.c.n.u.d..gn.g.
+G5:2 D5:2 B4:2 G4:2 D4:2 G4:2 B4:2 D5:2 | B4:4 D4:4 B3:4 G4:4 | G2:2 D3:2 G3:3 D3 B2:2 D3:2 G3:3 D3 | d.c.n..ud.c.n.u.
+E5:4 C#5:2 A4:2 E4:2 A4:2 C#5:2 E5:2 | C#5:3 A4 E4:2 C#4:2 A3:2 E4:2 A4:2 C#5:2 | A2:2 E3:2 A3:3 E3 C#3:2 E3:2 A3:3 E3 | d.u.n..ud.u.n.gg
+// The answering phrase overtakes the lead, one stroke at a time.
+@pulse 1 2
+@mix 12 10 1 3
+-:3 D5:3 B4:2 G4:6 D5:2 | G3:3 B3:3 D4:2 B3:3 D4:3 G4:2 | G2:3 D3:3 G3:2 G2:3 D3:3 B2:2 | d..ud.n.d..ud.n.
+-:3 F#5:3 D5:2 A4:6 F#4:2 | A3:3 D4:3 F#4:2 D4:3 F#4:3 A3:2 | D2:3 A2:3 D3:2 D2:3 A2:3 F#2:2 | d..ud.n.d..ud.n.
+G4:3 B4:3 -:2 E5:3 B4:3 -:2 | E4:3 G4:3 B4:2 G4:3 E4:3 B3:2 | E2:3 B2:3 E3:2 E2:3 B2:3 G2:2 | d..un.c.d..un.c.
+D5:4 B4:2 A4:2 F#4:3 A4:3 C#5:2 | F#4:4 D4:2 C#4:2 A3:3 F#4:3 A4:2 | B2:3 F#3:3 B3:2 F#2:3 C#3:3 A2:2 | d..gn.ud..c.n..g
+D5:3 G5:3 D5:2 B4:3 A4:3 G4:2 | B4:3 D5:3 B4:2 G4:3 E4:3 D4:2 | G2:3 D3:3 G3:2 G2:3 D3:3 B2:2 | d..ud.n.d..ud.n.
+E5:3 A5:3 E5:2 C#5:3 B4:3 A4:2 | C#5:3 E5:3 C#5:2 A4:3 G4:3 E4:2 | A2:3 E3:3 A3:2 A2:3 E3:3 C#3:2 | d..ud.n.d..ud.n.
+F#5:4 D5:4 B4:3 A4 F#4:2 D4:2 | B4:3 F#4:3 D4:2 F#4:3 D4 B3:2 F#3:2 | B2:3 F#3:3 B3:2 B2:3 F#3:3 D3:2 | d..un.c.d..un.c.
+E4:2 A4:2 C#5:4 E5:3 C#5 A4:2 E4:2 | A3:2 E4:2 A4:4 C#5:3 A4 E4:2 C#4:2 | A2:3 E3:3 A3:2 A2:3 E3:3 C#3:2 | d..ud.n.d.c.n.gg
+// Back in the wake. Land the high D on the last stroke.
+@pulse 2 1
+@mix 13 9 1 3
+F#4:3! A4:3 D5:2 A4:5 F#4 E4:2 | D4:3 F#4:3 A4:2 F#4:3 D4 A3:2 C#4:2 | D2:3 A2:3 D3:2 D2:3 A2:3 F#2:2 | a...n..ud.c.n.u.
+G4:3 B4:3 E5:2 D5:4 B4:2 G4:2 | D4:3 G4:3 B4:2 B4:4 G4:2 D4:2 | G2:3 D3:3 G3:2 G2:3 D3:3 B2:2 | d..gn.ud..c.n..g
+F#4:3 B4:3 D5:2 F#5:5 E5 D5:2 | D4:3 F#4:3 B4:2 D5:3 B4 F#4:2 D4:2 | B2:3 F#3:3 B3:2 B2:3 F#3:3 D3:2 | d..un.c.d..un.c.
+E5:4 C#5:2 A4:2 E5:3 C#5:3 A4:2 | C#5:4 A4:2 E4:2 C#5:3 A4:3 E4:2 | A2:3 E3:3 A3:2 A2:3 E3:3 C#3:2 | d..gn.ud..c.n..g
+B4:4 D5:2 G5:2 B4:3 D5:3 G5:2 | G4:4 B4:2 D5:2 G4:3 B4:3 D5:2 | G2:2 D3:2 G3:3 D3 B2:2 D3:2 G3:3 D3 | d.c.n..ud.c.n.u.
+A5:4 F#5:2 D5:2 A4:3 F#4:3 D5:2 | F#5:4 D5:2 A4:2 F#4:3 D4:3 A4:2 | D2:2 A2:2 D3:3 A2 F#2:2 A2:2 D3:3 A2 | d.c.n.u.d..gn.g.
+@mix 12 9 1 3
+E5:3 B4:3 G4:2 D5:3 B4:3 G4:2 | B4:3 G4:3 E4:2 B4:3 G4:3 D4:2 | E2:3 B2:3 E3:2 G2:3 D3:3 B2:2 | d..ud.n.d..ud.n.
+A4:2 B4 C#5 E5:2 C#5:2 D5:2 B4:2 A4:3 - | E4:2 G4 A4 C#5:2 A4:2 B4:2 G4:2 E4:3 - | A2:2 A2 A2 E3:2 A2:2 G2:2 E3:2 A2:3 - | d.u.d.u.n..gd...

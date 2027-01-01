@@ -226,6 +226,127 @@ impl Tune {
         wave: 2,
     };
 
+    /// Polaris Unbound • Champion.
+    pub const NORTH_STAR: Self = Self {
+        map: "",
+        id: "MUSIC_MN_NORTH_STAR",
+        score: include_str!("north_star.score"),
+        frames_per_tick: 4,
+        lead_duty: 2,
+        answer_duty: 1,
+        wave: 3,
+    };
+
+    /// Four Fronts • Elite Four.
+    pub const FOUR_FRONTS: Self = Self {
+        map: "",
+        id: "MUSIC_MN_FOUR_FRONTS",
+        score: include_str!("four_fronts.score"),
+        frames_per_tick: 5,
+        lead_duty: 1,
+        answer_duty: 2,
+        wave: 2,
+    };
+
+    /// Dare You Twice • Rival.
+    pub const DARE_YOU_TWICE: Self = Self {
+        map: "",
+        id: "MUSIC_MN_DARE_YOU_TWICE",
+        score: include_str!("dare_you_twice.score"),
+        frames_per_tick: 4,
+        lead_duty: 1,
+        answer_duty: 0,
+        wave: 3,
+    };
+
+    /// Black Ice • Team battles.
+    pub const BLACK_ICE: Self = Self {
+        map: "",
+        id: "MUSIC_MN_BLACK_ICE",
+        score: include_str!("black_ice.score"),
+        frames_per_tick: 6,
+        lead_duty: 2,
+        answer_duty: 0,
+        wave: 3,
+    };
+
+    /// Spark Plug • Trainer.
+    pub const SPARK_PLUG: Self = Self {
+        map: "",
+        id: "MUSIC_MN_SPARK_PLUG",
+        score: include_str!("spark_plug.score"),
+        frames_per_tick: 5,
+        lead_duty: 1,
+        answer_duty: 2,
+        wave: 2,
+    };
+
+    /// Something in the Grass! • Wild · day.
+    pub const TALL_GRASS: Self = Self {
+        map: "",
+        id: "MUSIC_MN_TALL_GRASS",
+        score: include_str!("tall_grass.score"),
+        frames_per_tick: 5,
+        lead_duty: 1,
+        answer_duty: 2,
+        wave: 3,
+    };
+
+    /// At the Owl Hour • Wild · night.
+    pub const OWL_HOUR: Self = Self {
+        map: "",
+        id: "MUSIC_MN_OWL_HOUR",
+        score: include_str!("owl_hour.score"),
+        frames_per_tick: 5,
+        lead_duty: 2,
+        answer_duty: 0,
+        wave: 2,
+    };
+
+    /// Something Answers! • Wild encounters in Minnesota caves.
+    pub const CAVE_BATTLE: Self = Self {
+        map: "",
+        id: "MUSIC_MN_CAVE_BATTLE",
+        score: include_str!("cave_battle.score"),
+        frames_per_tick: 5,
+        lead_duty: 2,
+        answer_duty: 1,
+        wave: 3,
+    };
+
+    /// Taking Line! • Wild encounters on a fishing rod.
+    pub const FISHING_BATTLE: Self = Self {
+        map: "",
+        id: "MUSIC_MN_FISHING_BATTLE",
+        score: include_str!("fishing_battle.score"),
+        frames_per_tick: 8,
+        lead_duty: 2,
+        answer_duty: 1,
+        wave: 2,
+    };
+
+    /// Paddle Hard! • Wild encounters while canoeing.
+    pub const CANOE_BATTLE: Self = Self {
+        map: "",
+        id: "MUSIC_MN_CANOE_BATTLE",
+        score: include_str!("canoe_battle.score"),
+        frames_per_tick: 6,
+        lead_duty: 2,
+        answer_duty: 1,
+        wave: 3,
+    };
+
+    /// Look Out Below! • Wild encounters from Headbutt.
+    pub const TREE_BATTLE: Self = Self {
+        map: "",
+        id: "MUSIC_MN_TREE_BATTLE",
+        score: include_str!("tree_battle.score"),
+        frames_per_tick: 5,
+        lead_duty: 2,
+        answer_duty: 1,
+        wave: 3,
+    };
+
     /// Whitecaps • Battle for fishers, sailors and swimmers.
     pub const WHITECAPS: Self = Self {
         map: "",

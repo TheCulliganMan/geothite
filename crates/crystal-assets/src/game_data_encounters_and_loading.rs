@@ -1,3 +1,22 @@
+// Fishing also produces a water roll. Choose the cue at the point where
+// we still know whether the encounter came from a rod or a paddle stroke.
+#[derive(Clone, Copy)]
+enum WildMusic {
+    Map,
+    Canoe,
+    Fishing,
+    Headbutt,
+}
+
+impl WildMusic {
+    fn for_step(surface: EncounterSurface) -> Self {
+        match surface {
+            EncounterSurface::Water => Self::Canoe,
+            EncounterSurface::Grass | EncounterSurface::Rock => Self::Map,
+        }
+    }
+}
+
 impl GameDataSet {
     /// Validate authored catalog records through the production content parsers.
     /// Category order is identical to loading a content pack; no alternate
@@ -1300,7 +1319,11 @@ impl GameDataSet {
             u8::try_from(metadata.map_id).context("wild encounter map number exceeds byte")?,
         );
         let mut candidates = Vec::<(&str, u8)>::new();
-        self.wild_battle_music_for_map_time(&session.map.name, state.time.time_of_day)?;
+        self.wild_battle_music(
+            &session.map.name,
+            state.time.time_of_day,
+            WildMusic::for_step(surface),
+        )?;
         if contest_mode {
             let config = self
                 .bug_contest_config
@@ -1731,8 +1754,12 @@ impl GameDataSet {
         } else if battle_type != "BATTLETYPE_CONTEST" || encounter.map_name.starts_with("Mn") {
             self.equip_special_wild_moves(&mut enemy_pokemon, &encounter.map_name)?;
         }
-        let battle_music =
-            self.wild_battle_music_for_map_time(&encounter.map_name, encounter.time)?;
+        let music = if battle_type == "BATTLETYPE_NORMAL" {
+            WildMusic::for_step(encounter.surface)
+        } else {
+            WildMusic::Map
+        };
+        let battle_music = self.wild_battle_music(&encounter.map_name, encounter.time, music)?;
         let battle = WildBattleStart {
             battle_type: battle_type.to_string(),
             battle_music,
@@ -3321,7 +3348,7 @@ impl GameDataSet {
         self.equip_wild_challenge_moves(&mut enemy_pokemon, map_name)?;
         let battle = WildBattleStart {
             battle_type: "BATTLETYPE_FISH".to_string(),
-            battle_music: self.wild_battle_music_for_map_time(map_name, time)?,
+            battle_music: self.wild_battle_music(map_name, time, WildMusic::Fishing)?,
             encounter: roll,
             enemy_party: vec![enemy_pokemon.clone()],
             enemy_pokemon,
@@ -3426,15 +3453,42 @@ impl GameDataSet {
         )?)
     }
 
+    /// Select the ordinary wild theme for a map and time of day.
+    ///
+    /// # Errors
+    /// Returns an error for a missing landmark, unknown region or missing fallback cue.
     pub fn wild_battle_music_for_map_time(
         &self,
         map_name: &str,
         time: TimeOfDay,
     ) -> Result<String> {
+        self.wild_battle_music(map_name, time, WildMusic::Map)
+    }
+
+    fn wild_battle_music(
+        &self,
+        map_name: &str,
+        time: TimeOfDay,
+        kind: WildMusic,
+    ) -> Result<String> {
         let landmark = self.pokegear_landmark_for_map(map_name)?;
+        if map_name.starts_with("Mn") && crate::minnesota_cues::has_wild_music(&self.audio) {
+            let theme = match kind {
+                WildMusic::Fishing => Some(MinnesotaTune::FISHING_BATTLE),
+                WildMusic::Headbutt => Some(MinnesotaTune::TREE_BATTLE),
+                WildMusic::Canoe => Some(MinnesotaTune::CANOE_BATTLE),
+                WildMusic::Map if matches!(self.map_environment(map_name), Ok("CAVE")) => {
+                    Some(MinnesotaTune::CAVE_BATTLE)
+                }
+                WildMusic::Map => None,
+            };
+            if let Some(theme) = theme {
+                return Ok(theme.id.to_owned());
+            }
+        }
         let regional = match time {
-            TimeOfDay::Night => "MUSIC_MN_OWL_HOUR",
-            TimeOfDay::Morning | TimeOfDay::Day => "MUSIC_MN_TALL_GRASS",
+            TimeOfDay::Night => crate::MinnesotaTune::OWL_HOUR.id,
+            TimeOfDay::Morning | TimeOfDay::Day => crate::MinnesotaTune::TALL_GRASS.id,
         };
         if let Some(theme) = self.minnesota_cue(map_name, regional) {
             return Ok(theme.to_owned());

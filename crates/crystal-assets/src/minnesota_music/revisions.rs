@@ -74,9 +74,62 @@ struct Revision {
     midi: OnceLock<Result<String>>,
 }
 
+/// A wild battle score available even when the installed regional pack predates it.
+pub struct WildTheme {
+    tune: MinnesotaTune,
+    recording: Recording,
+    midi: OnceLock<Result<String>>,
+}
+
+impl WildTheme {
+    const fn new(tune: MinnesotaTune, recording: Recording) -> Self {
+        Self {
+            tune,
+            recording,
+            midi: OnceLock::new(),
+        }
+    }
+
+    /// Compile the score on first use and apply its playback markers.
+    ///
+    /// # Errors
+    /// Returns an error if the score cannot be compiled or encoded.
+    pub fn source(&self) -> Result<AudioProgramSource> {
+        let midi = encoded_score(&self.tune, &self.midi)?;
+        Ok(playback_source(
+            self.tune.id,
+            self.recording.source(midi.to_owned()),
+        ))
+    }
+}
+
+static WILD_THEMES: [WildTheme; 4] = [
+    WildTheme::new(
+        MinnesotaTune::CAVE_BATTLE,
+        Recording::new("b62e9e8d", 59_068, 1_712_980),
+    ),
+    WildTheme::new(
+        MinnesotaTune::FISHING_BATTLE,
+        Recording::new("fc777e51", 70_882, 1_772_048),
+    ),
+    WildTheme::new(
+        MinnesotaTune::CANOE_BATTLE,
+        Recording::new("6d8aa359", 70_882, 1_772_048),
+    ),
+    WildTheme::new(
+        MinnesotaTune::TREE_BATTLE,
+        Recording::new("3693f1b5", 59_068, 1_712_980),
+    ),
+];
+
+/// Look up a wild theme when the pack supplies no recording of its own.
+pub fn wild_theme(id: &str) -> Option<&'static WildTheme> {
+    WILD_THEMES.iter().find(|theme| theme.tune.id == id)
+}
+
 // Only compile a score when requested. The browser can poll the same request
 // for several frames while its worker renders and verifies the new PCM.
-static REVISIONS: [Revision; 12] = [
+static REVISIONS: [Revision; 19] = [
     Revision {
         tune: MinnesotaTune::ICE_OUT,
         shipped: &[
@@ -129,6 +182,48 @@ static REVISIONS: [Revision; 12] = [
         tune: MinnesotaTune::ROUTE_15,
         shipped: &[Recording::new("d52044f5", 41_348, 1_199_086)],
         current: Recording::new("0819d465", 53_161, 1_541_682),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::NORTH_STAR,
+        shipped: &[Recording::new("be61e261", 94_509, 1_606_657)],
+        current: Recording::new("51d1c69d", 94_509, 1_984_694),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::FOUR_FRONTS,
+        shipped: &[Recording::new("64cdc271", 88_602, 1_642_098)],
+        current: Recording::new("e17b3a39", 88_602, 2_037_856),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::DARE_YOU_TWICE,
+        shipped: &[Recording::new("30b88721", 94_509, 1_606_657)],
+        current: Recording::new("1ebbf2ad", 94_509, 1_984_694),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::BLACK_ICE,
+        shipped: &[Recording::new("b9bf6fa5", 53_161, 1_329_036)],
+        current: Recording::new("0a07f959", 53_161, 1_754_328),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::SPARK_PLUG,
+        shipped: &[Recording::new("bf81eb65", 118_137, 1_535_775)],
+        current: Recording::new("17f94c79", 118_137, 2_008_321),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::TALL_GRASS,
+        shipped: &[Recording::new("e5554ac1", 59_068, 1_240_434)],
+        current: Recording::new("dbd01101", 59_068, 1_712_980),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::OWL_HOUR,
+        shipped: &[Recording::new("18e18499", 59_068, 1_240_434)],
+        current: Recording::new("610920c9", 59_068, 1_712_980),
         midi: OnceLock::new(),
     },
     Revision {
@@ -221,7 +316,7 @@ pub fn music_source(
     Ok(playback_source(id, playback))
 }
 
-/// Return new game music and revised opening, title, route and battle tracks for Sound Explorer.
+/// Return new game and wild music plus revised opening, title, route and battle tracks for Sound Explorer.
 /// Keep the original assets intact so their metadata still identifies the source edition.
 ///
 /// # Errors
@@ -231,6 +326,22 @@ pub fn listening_recordings(
     assets: &[crate::ModpackAudioAsset],
 ) -> Result<Vec<crate::ModpackAudioAsset>> {
     let mut result = games::additional_recordings(assets)?;
+    if crate::minnesota_cues::has_wild_music(assets) {
+        for theme in &WILD_THEMES {
+            let id = theme.tune.id;
+            if assets.iter().any(|asset| asset.id == id) {
+                continue;
+            }
+            let recording = theme.recording;
+            result.push(crate::minnesota_audio::midi_asset(
+                id,
+                &theme.tune.program()?,
+                recording.hash.to_owned(),
+                recording.frames,
+                recording.loop_start,
+            )?);
+        }
+    }
     for revision in &REVISIONS {
         let Some(asset) = assets.iter().find(|asset| asset.id == revision.tune.id) else {
             continue;
@@ -274,6 +385,36 @@ mod tests {
 
     use super::{REVISIONS, music_source};
 
+    const EXTENDED_BATTLES: [&str; 7] = [
+        MinnesotaTune::NORTH_STAR.id,
+        MinnesotaTune::FOUR_FRONTS.id,
+        MinnesotaTune::DARE_YOU_TWICE.id,
+        MinnesotaTune::BLACK_ICE.id,
+        MinnesotaTune::SPARK_PLUG.id,
+        MinnesotaTune::TALL_GRASS.id,
+        MinnesotaTune::OWL_HOUR.id,
+    ];
+
+    #[test]
+    fn new_wild_themes_skip_the_intro_and_rejoin_the_first_riff() -> Result<()> {
+        for theme in &super::WILD_THEMES {
+            let id = theme.tune.id;
+            let song = pcm::decode_program_source(theme.source()?)?;
+            let recording = theme.recording;
+            let intro = recording.loop_start.expect("wild themes have a pickup");
+            let (start, end) = song.loop_range.expect("wild battles loop");
+            assert_eq!(song.samples.len(), 2 * recording.frames, "{id}");
+            assert_eq!(end - start, recording.frames - intro, "{id}");
+            assert!(recording.frames - end <= 256, "{id}");
+            for side in 0..2 {
+                let last = song.samples[2 * (end - 1) + side];
+                let first = song.samples[2 * start + side];
+                assert!(last.abs_diff(first) <= 64, "loop step in {id} channel {side}");
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn shipped_recordings_use_the_verified_scores() -> Result<()> {
         for revision in &REVISIONS {
@@ -290,6 +431,19 @@ mod tests {
                     let (begin, end) = song.loop_range.expect("missing music loop");
                     assert_eq!(end - begin, expected.frames - start);
                     assert!(expected.frames - end <= 256);
+                    let id = revision.tune.id;
+                    if EXTENDED_BATTLES.contains(&id) {
+                        assert_eq!(old.loop_start, Some(start), "intro length changed in {id}");
+                        assert!(expected.frames >= old.frames + 16 * 22_050, "short loop in {id}");
+                        // The splice sits just ahead of the attack. Check both channels
+                        // at the exclusive playback end, including the pickup adjustment.
+                        for side in 0..2 {
+                            let last = song.samples[2 * (end - 1) + side];
+                            let first = song.samples[2 * begin + side];
+                            let step = last.abs_diff(first);
+                            assert!(step <= 64, "loop step {step} in {id} channel {side}");
+                        }
+                    }
                 } else {
                     assert!(song.loop_range.is_none());
                 }
@@ -302,7 +456,7 @@ mod tests {
     #[test]
     fn custom_music_and_other_titles_retain_their_own_programs() -> Result<()> {
         let title = MinnesotaTune::HEADWATERS.id;
-        let other = "MUSIC_MN_NORTH_STAR";
+        let other = "MUSIC_MN_NO_GROUND_GIVEN";
         for revision in &REVISIONS {
             let id = revision.tune.id;
             let mut custom_hash = revision.shipped[0];

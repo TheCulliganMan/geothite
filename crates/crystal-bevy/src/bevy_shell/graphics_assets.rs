@@ -1121,11 +1121,13 @@ fn source_for_visible_audio_command(
     runtime: &CrystalRuntime,
     command: &BevyAudioCommand,
 ) -> Result<AudioProgramSource> {
-    if command.kind == ModpackAudioKind::Music
-        && let Some(game) = crystal_assets::music_revisions::games::find(&command.audio_id)
-        && runtime.audio().program(AudioKind::Music, &command.audio_id).is_none()
-    {
-        return game.source();
+    if command.kind == ModpackAudioKind::Music && !runtime.audio().contains_music(&command.audio_id) {
+        if let Some(theme) = crystal_assets::music_revisions::wild_theme(&command.audio_id) {
+            return theme.source();
+        }
+        if let Some(game) = crystal_assets::music_revisions::games::find(&command.audio_id) {
+            return game.source();
+        }
     }
     let program=match command.kind {
         ModpackAudioKind::Music=>runtime.audio().require_music(&command.audio_id)?,

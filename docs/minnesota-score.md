@@ -37,6 +37,12 @@ they appear and carry it across the lake. Search for **Reed** to hear
 | Mothlight Lodge dining room | No One at the Piano |
 | Gym Leaders and rematches | No Ground Given |
 | Elite Four | Four Fronts |
+| Wild encounters on foot outdoors, morning and day | Something in the Grass! |
+| Wild encounters on foot outdoors at night | At the Owl Hour |
+| Wild encounters on foot in caves at any hour | Something Answers! |
+| Fishing from shore or a canoe | Taking Line! |
+| Wild encounters while paddling | Paddle Hard! |
+| Headbutt encounters | Look Out Below! |
 | Fishers, sailors and swimmers | Tight Line! → Whitecaps |
 | Hikers, boarders, skiers and black belts | Loose Rock! → Switchback |
 | Campers, bird keepers and bug catchers | On Your Mark! → Jackrabbit |
@@ -49,6 +55,22 @@ In **The River Runs Both Ways**, listen for B, A, F sharp and D. The lower
 guitar picks up that fall under a sustained high line. When the bass gets
 the tune, the guitars leave space for it. On the way back up, the four
 notes run in reverse. The legendary theme stays in **MN · Battles**.
+
+### Wild battles
+
+The four new tracks in **MN · Battles** each play a two-bar opening once.
+Trainers and legendary encounters keep their own music.
+
+| Theme | First pass | Listen for |
+| --- | --- | --- |
+| Something Answers! | 1:18 | Two knocks come back an octave lower, one beat late. Halfway through, the call climbs while the drums keep driving. |
+| Taking Line! | 1:20 | Two quick bites lead into triplets. The lower voice clicks like a reel before it takes the melody. |
+| Paddle Hard! | 1:20 | The bass groups the strokes in threes and twos. The lead holds a long note over each pair of strokes. |
+| Look Out Below! | 1:18 | Two taps shake the branch. The melody falls as the second voice climbs. |
+
+The rod selects **Taking Line!** even on the water. **Paddle Hard!** plays
+when a paddle stroke starts the encounter. The fishing activity and canoe
+travel keep their own music.
 
 ## Minigames & Casino
 
@@ -93,7 +115,21 @@ and **Tuck In** in **MN · Interiors**. **Play category** continues through
 the other tracks in the selected group. Listen for the opening of
 **Headwaters** in **Canvas Sails**. In **Four Fronts**, the bass takes the
 riff, the lead hints at **Polaris Unbound** and the band accelerates into
-the Gym Leaders’ descending figure.
+the Gym Leaders’ descending figure. The bass takes that figure one last
+time while the drums settle back into the opening beat.
+
+These seven battle themes keep their original introductions and add 16
+bars before the refrain returns. **Hear loop** plays the transition.
+
+| Battle theme | First pass | Listen for |
+| --- | --- | --- |
+| Something in the Grass! | 1:18 | The two guitars trade the repeated notes, then squeeze them into a single beat. |
+| At the Owl Hour | 1:18 | A lower call fills the spaces between the high notes. |
+| Black Ice | 1:20 | The bass takes the opening scrape and the guitars play three against four. |
+| Dare You Twice | 1:30 | Reed gives the same answer in major and minor, two bars apart. |
+| Polaris Unbound | 1:30 | The opening fifth moves to the bass under a slower high line. |
+| Spark Plug | 1:31 | The bass plays the chant while the guitars mark the three-three-two rhythm. |
+| Four Fronts | 1:32 | The sprint eases back into Fern’s opening rhythm in two stages. |
 
 The explorer lists only music used by Northstar. It includes Minnesota map
 music, story scenes, the active regional title and battle, travel and victory
@@ -332,10 +368,17 @@ route-number order. Routes 1, 2, 6, 7, 9 and 15 share their clocks and
 instruments with the player through `src/minnesota_music/score.rs`.
 When changing these scores, update the corresponding recording hashes,
 frame counts and loop points in `src/minnesota_music/revisions.rs`.
+The seven extended battle themes and four new wild themes also share
+their settings in `score.rs`.
+Keep their canonical recordings in `revisions.rs` and their playback
+adjustments in `playback_loop.rs`. Move both markers earlier by the same
+number of stereo frames to keep the beat and loop length intact.
 Other cue descriptions live in
 `examples/prairie_score/catalog.rs` and map assignments in
 `examples/prairie_score/placement.rs`. Ice-Out's event cues and durations
 live in `src/minnesota_music/scenes.rs` with listening notes in
 `examples/sound_explorer/music.rs`. Minnesota encounter
-and travel music also requires the matching client code. Older packs fall
-back to their previous music. A regenerated pack has its own identity.
+and travel music also requires the matching client code. A client can play
+the new wild themes with an older Minnesota pack containing the day or
+night music. Pack-supplied versions take priority. A regenerated pack has
+its own identity.

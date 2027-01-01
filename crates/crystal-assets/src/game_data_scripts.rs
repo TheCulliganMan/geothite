@@ -1503,6 +1503,8 @@ impl GameDataSet {
                 "compiled audio is missing roaming battle music MUSIC_SUICUNE_BATTLE"
             );
             "MUSIC_SUICUNE_BATTLE".to_string()
+        } else if request.battle_type == "BATTLETYPE_TREE" {
+            self.wild_battle_music(map_name, state.time.time_of_day, WildMusic::Headbutt)?
         } else {
             self.wild_battle_music_for_map_time(map_name, state.time.time_of_day)?
         };

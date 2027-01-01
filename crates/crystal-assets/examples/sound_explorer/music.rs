@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, ensure};
 use crystal_assets::music_revisions::games;
-use crystal_assets::{GameDataSet, MinnesotaTune, ModpackAudioKind, northstar_score};
+use crystal_assets::{GameDataSet, MinnesotaTune, ModpackAudioAsset, ModpackAudioKind, northstar_score};
 use serde_json::{Value, json};
 
 use crate::catalog;
@@ -248,7 +248,7 @@ const THEMES: &[Theme] = &[
 /// music for other regions. An audio asset alone does not put it in Northstar.
 ///
 /// Returns an error for duplicate regional music IDs or a missing soundtrack.
-pub(super) fn entries(data: &GameDataSet) -> Result<Vec<Value>> {
+pub(super) fn entries(data: &GameDataSet, revised: &[ModpackAudioAsset]) -> Result<Vec<Value>> {
     let mut locations: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
     for (name, map) in &data.maps {
         if name.starts_with("Mn")
@@ -260,7 +260,12 @@ pub(super) fn entries(data: &GameDataSet) -> Result<Vec<Value>> {
 
     let mut music = Vec::new();
     let mut seen = BTreeSet::new();
-    for asset in &data.audio {
+    // Replacement scores already have a slot. New cues such as cave battles
+    // need one even when the supplied pack predates the recording.
+    let additions = revised
+        .iter()
+        .filter(|new| !data.audio.iter().any(|asset| asset.id == new.id));
+    for asset in data.audio.iter().chain(additions) {
         let id = asset.id.as_str();
         if asset.kind != ModpackAudioKind::Music {
             continue;

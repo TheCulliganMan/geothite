@@ -51,7 +51,8 @@ fn main() -> Result<()> {
     );
     let pack = crystal_assets::read_verified_compiled_game_pack(input)?;
     let mut catalog = species::entries(&pack)?;
-    let songs = music::entries(pack.data())?;
+    let revised = crystal_assets::music_revisions::listening_recordings(&pack.data().audio)?;
+    let songs = music::entries(pack.data(), &revised)?;
     let effects = effects::entries(pack.data());
     println!(
         "Rendering {} cries, {} music tracks and {} sound effects",
@@ -74,6 +75,7 @@ fn main() -> Result<()> {
         BufWriter::new(file),
         &mut catalog,
         &pack.data().audio,
+        &revised,
         folder.as_deref(),
     ) {
         fs::remove_file(&output).context("remove incomplete sound explorer")?;
@@ -91,6 +93,7 @@ fn export(
     mut file: impl Write,
     catalog: &mut [Value],
     assets: &[ModpackAudioAsset],
+    revised: &[ModpackAudioAsset],
     folder: Option<&Path>,
 ) -> Result<()> {
     let page = include_str!("sound_explorer/index.html")
@@ -103,7 +106,6 @@ fn export(
     let mut ids = BTreeSet::new();
     let mut recordings = Vec::with_capacity(catalog.len());
     let mut charts = Vec::new();
-    let revised = crystal_assets::music_revisions::listening_recordings(assets)?;
     for item in &mut *catalog {
         let id = item["id"].as_str().context("missing audio ID")?;
         ensure!(

@@ -2934,6 +2934,27 @@ fn scripted_character_music(shell: &BevyRuntimeShell) -> Option<&'static str> {
     }
 }
 
+// Packs can provide their own versions of the built-in loops. Honor the
+// pack's playback policy whenever it supplies the program.
+fn visible_music_playback(
+    runtime: &CrystalRuntime,
+    id: &str,
+) -> Result<(ModpackAudioPlaybackMode, bool)> {
+    let catalog = runtime.audio();
+    if !catalog.contains_music(id)
+        && (crystal_assets::music_revisions::wild_theme(id).is_some()
+            || crystal_assets::music_revisions::games::find(id).is_some())
+    {
+        return Ok((ModpackAudioPlaybackMode::RawPcm, true));
+    }
+    let playback = catalog.require_playback_entry(AudioKind::Music, id)?;
+    let looped = matches!(
+        playback.loop_policy,
+        crate::assets::ModpackAudioLoopPolicy::Loop
+    );
+    Ok((playback.mode, looped))
+}
+
 fn queue_visible_current_music(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     use crystal_assets::music_revisions::games;
 
@@ -3017,19 +3038,7 @@ fn queue_visible_current_music(runtime_shell: &mut BevyRuntimeShell) -> Result<(
         return Ok(());
     }
 
-    let catalog = runtime_shell.shell.runtime().audio();
-    let (mode, looped) = if game.is_some()
-        && catalog.playback_entry(AudioKind::Music, &music_id).is_none()
-    {
-        (ModpackAudioPlaybackMode::RawPcm, true)
-    } else {
-        let playback = catalog.require_playback_entry(AudioKind::Music, &music_id)?;
-        let looped = matches!(
-            playback.loop_policy,
-            crate::assets::ModpackAudioLoopPolicy::Loop
-        );
-        (playback.mode, looped)
-    };
+    let (mode, looped) = visible_music_playback(runtime_shell.shell.runtime(), &music_id)?;
     enqueue_bevy_audio_command(
         &mut runtime_shell.pending_audio,
         BevyAudioCommand {
@@ -3155,12 +3164,7 @@ fn sync_runtime_battle_music(mut runtime_shell: ResMut<BevyRuntimeShell>) {
         return;
     }
 
-    let playback = match runtime_shell
-        .shell
-        .runtime()
-        .audio()
-        .require_playback_entry(AudioKind::Music, &music_id)
-    {
+    let (mode, looped) = match visible_music_playback(runtime_shell.shell.runtime(), &music_id) {
         Ok(playback) => playback,
         Err(error) => {
             record_visible_runtime_system_error(
@@ -3171,11 +3175,6 @@ fn sync_runtime_battle_music(mut runtime_shell: ResMut<BevyRuntimeShell>) {
         }
     };
 
-    let mode = playback.mode;
-    let looped = matches!(
-        playback.loop_policy,
-        crate::assets::ModpackAudioLoopPolicy::Loop
-    );
     enqueue_bevy_audio_command(
         &mut runtime_shell.pending_audio,
         BevyAudioCommand {
