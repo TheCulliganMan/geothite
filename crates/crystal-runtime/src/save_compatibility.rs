@@ -34,6 +34,7 @@ pub(crate) use northstar_battles_save_migration::restore_species_typings;
 
 #[path = "northstar_friend_save_migration.rs"]
 mod northstar_friend_save_migration;
+pub(crate) use northstar_friend_save_migration::restore_trail_checkpoint;
 
 #[path = "northstar_current_save_migration.rs"]
 mod northstar_current_save_migration;

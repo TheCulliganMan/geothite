@@ -243,18 +243,32 @@ fn run_client() -> Result<()> {
 #[cfg(target_arch = "wasm32")]
 fn main() {
     std::panic::set_hook(Box::new(|info| {
-        #[wasm_bindgen::prelude::wasm_bindgen]
-        extern "C" {
-            #[wasm_bindgen(js_namespace = console, js_name = error)]
-            fn report_panic(message: &str);
-        }
-        report_panic(&info.to_string());
+        report_browser_error(&info.to_string());
     }));
     wasm_bindgen_futures::spawn_local(async {
         if let Err(error) = run_browser().await {
-            panic!("start crystal-bevy browser runtime: {error:#}");
+            report_browser_error(&format!("{error:#}"));
         }
     });
+}
+
+// The player keeps the first error it receives. Deliver the Rust cause to
+// its error listener before a Wasm trap can replace it with "unreachable".
+#[cfg(target_arch = "wasm32")]
+fn report_browser_error(message: &str) {
+    use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
+
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(catch, js_namespace = window, js_name = reportError)]
+        fn report_error(error: &JsValue) -> Result<(), JsValue>;
+        #[wasm_bindgen(js_namespace = console, js_name = error)]
+        fn log_error(message: &str);
+    }
+    let error = js_sys::Error::new(message);
+    if report_error(error.as_ref()).is_err() {
+        log_error(message);
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -398,7 +412,9 @@ async fn run_browser() -> Result<()> {
         #[cfg(feature = "voxel-view")]
         let _trace =
             crystal_voxel_view::loading_trace::span("pack.load_runtime", || serde_json::json!({}));
-        CrystalRuntime::from_loaded_compiled_pack(&asset_root, loaded)?.compact_for_play()
+        CrystalRuntime::from_loaded_compiled_pack(&asset_root, loaded)
+            .context("Northstar could not initialize the game data")?
+            .compact_for_play()
     };
     // Complete pack decoding before installing scenery. The pack decoder's
     // temporary buffers can then be reused for artwork instead of overlapping
@@ -540,7 +556,8 @@ async fn run_browser() -> Result<()> {
         BevyMultiplayerConfig::Meshtastic(_) => None,
     });
     let save_path = browser_save_path_for_identity(runtime.modpack().id(), player_id);
-    let continue_save_path = select_browser_save(&runtime, &save_path, player_id)?;
+    let continue_save_path = select_browser_save(&runtime, &save_path, player_id)
+        .context("Northstar could not open your save. Keep this browser’s site data")?;
     // The parent frame only requests this after a successful in-game save.
     // Use the normal validated slot, never a path or state from the page.
     let resume = js_sys::Reflect::get(&js_sys::global(), &"__crystalResumeAfterSwitch".into())

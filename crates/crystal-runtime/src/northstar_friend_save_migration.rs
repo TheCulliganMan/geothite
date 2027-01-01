@@ -2,10 +2,98 @@
 
 use anyhow::{Result, ensure};
 use crystal_assets::{GameDataSet, northstar_friend};
-use crystal_core::state::GameState;
+use crystal_core::models::Pokemon;
+use crystal_core::state::{BattleMemory, GameState, ScriptControlRuntimeKind};
 use crystal_core::systems::map_context;
 
 use super::northstar_treasure_save_migration;
+
+// The new walk and name swap shipped against the same pack identity. Both
+// primary and backup slots need this translation before normal validation.
+pub(crate) fn restore_trail_checkpoint(data: &GameDataSet, state: &mut GameState) {
+    restore_trainer_name(data, state);
+    let runtime = &mut state.script_runtime;
+    if runtime.pending_text_wait.is_some()
+        || runtime.next_script.is_some()
+        || !runtime.call_stack.is_empty()
+    {
+        return;
+    }
+
+    // The old entry played the photo dialogue inline. Both lanes now have
+    // identical text commands three rows earlier. These are history only.
+    const ENTRY: &str = "MnN2SouthJosieEntry";
+    const PHOTO: &str = "MnN2SouthPhoto24";
+    let has_walk = data.maps.get("MnR01C00R00")
+        .is_some_and(|route| route.scripts.contains_key(PHOTO));
+    if has_walk {
+        for event in &mut runtime.text_events {
+            if event.source_script == ENTRY && (6..=11).contains(&event.command_index) {
+                event.source_script = PHOTO.into();
+                event.command_index -= 3;
+            }
+        }
+    }
+    let move_end = |script: &mut String, index: &mut usize| {
+        if has_walk && script == ENTRY && *index == 14 {
+            *script = PHOTO.into();
+            *index = 13;
+        } else if matches!(script.as_str(), "MN_FRIEND_NELSON" | "MnJosieTrailPlan")
+            && let Some(rows) = data.compiled_script_body(script).and_then(|v| v.as_array())
+            && rows.len().checked_sub(2) == Some(*index)
+            && rows[*index]["command"] == "scall"
+            && rows[*index + 1]["command"] == "end"
+        {
+            // The departure call was inserted immediately before the old end.
+            *index += 1;
+        }
+    };
+    if let Some(end) = &mut runtime.script_ended {
+        move_end(&mut end.source_script, &mut end.command_index);
+    }
+    for event in &mut runtime.control_events {
+        if event.kind == ScriptControlRuntimeKind::End {
+            move_end(&mut event.source_script, &mut event.command_index);
+        }
+    }
+}
+
+fn restore_trainer_name(data: &GameDataSet, state: &mut GameState) {
+    let BattleMemory::Trainer {
+        trainer_id,
+        trainer_name,
+        enemy_pokemon,
+        enemy_party,
+        battle_type,
+        ..
+    } = &mut state.battle
+    else {
+        return;
+    };
+    let Some(trainer) = data.trainers.get(trainer_id.as_str()) else {
+        return;
+    };
+    let (old, new) = match trainer_id.as_str() {
+        "MN_R01_T02" => ("LENA", "JOSIE"),
+        id if id.starts_with("MN_JOSIE_") => ("JOSIE", "LENA"),
+        _ => return,
+    };
+    if battle_type == "BATTLETYPE_LINK" || trainer_name != old || trainer.name != new {
+        return;
+    }
+    *trainer_name = new.into();
+    let rename = |mon: &mut Pokemon| {
+        if mon.original_trainer_name == old {
+            mon.original_trainer_name = new.into();
+        }
+    };
+    rename(enemy_pokemon);
+    enemy_party.iter_mut().for_each(rename);
+    if let Some(combat) = &mut state.script_runtime.active_battle_combat {
+        rename(&mut combat.enemy);
+        combat.enemy_party.iter_mut().for_each(rename);
+    }
+}
 
 pub(super) fn reconcile(data: &GameDataSet, state: &mut GameState) -> Result<()> {
     let Some((map, tile, facing, mode)) = state.overworld.snapshot_identity() else {
