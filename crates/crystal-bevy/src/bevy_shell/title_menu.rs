@@ -4965,14 +4965,14 @@ fn visible_audio_command(
     })
 }
 
-// An uncached cue would stop the one-shot, then wait for the audio worker.
-// Prepare both voices without starting either clock or retriggering on a wrap.
+// The film is prepared first. Keep a separate title for skips and still starts.
 fn prepare_keepsakes_title_audio(shell: &mut BevyRuntimeShell) -> Result<()> {
     let runtime = shell.shell.runtime();
     let music = runtime.title_music_id()?;
     if is_silent_music_id(music) {
         return Ok(());
     }
+    let mut continuation = None;
     for (kind, id) in [
         (AudioKind::Music, music),
         (AudioKind::SoundEffect, TITLE_ENTRANCE_CHIME),
@@ -4981,27 +4981,45 @@ fn prepare_keepsakes_title_audio(shell: &mut BevyRuntimeShell) -> Result<()> {
         let key = BevyAudioCacheKey::from_command(&command);
         if let std::collections::hash_map::Entry::Vacant(slot) = shell.audio_source_cache.entry(key) {
             let source = source_for_visible_audio_command(runtime, &command)?;
-            let audio = crystal_audio::pcm::decode_program_source(source)
+            let mut audio = crystal_audio::pcm::decode_program_source(source)
                 .with_context(|| format!("prepare Minnesota title audio {id}"))?;
+            if command.looped && crystal_assets::music_revisions::smooth_headwaters(id, &mut audio) {
+                continuation = Some(audio.clone());
+            }
             slot.insert(audio);
         }
+    }
+    if let Some(title) = continuation
+        && let Some(film) = shell.audio_source_cache.remove(&opening_key(false))
+    {
+        let joined = keepsakes_score::join(&film, &title)?;
+        shell.audio_source_cache.insert(opening_key(true), joined);
     }
     Ok(())
 }
 
-// The film has its own one-shot score, independent of the pack's original
-// opening. Both playback backends consume the same in-memory stereo frames.
-fn prepare_keepsakes_score(runtime_shell: &mut BevyRuntimeShell) -> Result<BevyAudioCommand> {
-    use std::collections::hash_map::Entry;
-
-    let command = BevyAudioCommand {
+fn opening_command(looped: bool) -> BevyAudioCommand {
+    BevyAudioCommand {
         audio_id: KEEPSAKES_OPENING_MUSIC.to_string(),
         kind: ModpackAudioKind::Music,
         mode: ModpackAudioPlaybackMode::RawPcm,
-        looped: false,
+        looped,
         battle_sound: None,
         cry_parameters: None,
-    };
+    }
+}
+
+fn opening_key(looped: bool) -> BevyAudioCacheKey {
+    BevyAudioCacheKey::from_command(&opening_command(looped))
+}
+
+fn prepare_keepsakes_score(runtime_shell: &mut BevyRuntimeShell) -> Result<BevyAudioCommand> {
+    use std::collections::hash_map::Entry;
+
+    if runtime_shell.audio_source_cache.contains_key(&opening_key(true)) {
+        return Ok(opening_command(true));
+    }
+    let command = opening_command(false);
     let key = BevyAudioCacheKey::from_command(&command);
     if let Entry::Vacant(slot) = runtime_shell.audio_source_cache.entry(key) {
         let samples = keepsakes_score::render()?;

@@ -192,7 +192,7 @@ fn recording(
 fn render_recording(asset: &ModpackAudioAsset, item: &mut Value) -> Result<Vec<u8>> {
     let frames = asset.pcm_frame_count.context("missing frame count")?;
     let checksum = asset.payload_hash.as_deref().context("missing PCM hash")?;
-    let pcm = pcm::decode_midi_pcm(
+    let mut pcm = pcm::decode_midi_pcm(
         &asset
             .midi_program
             .as_ref()
@@ -209,7 +209,11 @@ fn render_recording(asset: &ModpackAudioAsset, item: &mut Value) -> Result<Vec<u
         asset.loop_end_sample,
     )?;
     item["frames"] = json!(frames);
-    item["checksum"] = json!(checksum);
+    item["checksum"] = if crystal_assets::music_revisions::smooth_headwaters(&asset.id, &mut pcm) {
+        json!(crystal_core::multiplayer::fnv1a32_hex_bytes(&pcm.bytes))
+    } else {
+        json!(checksum)
+    };
     let (start, end) = crystal_assets::music_revisions::playback_loop(
         &asset.id,
         checksum,

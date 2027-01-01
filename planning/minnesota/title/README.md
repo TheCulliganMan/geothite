@@ -31,8 +31,8 @@ carry us underwater. Kettlurk breaks the surface at tick 1,760 and the
 lead hits its highest G on the flash at 1,840. The last phrase begins
 before the flag appears at 2,060 and finishes over the lettering.
 
-The film leaves an A major chord hanging. After ten silent ticks the
-chime and *Headwaters* start together at tick 2,240. The title answers
+The film’s A major chord rings out across the last ten ticks of the reveal.
+The chime and *Headwaters* enter at tick 2,240. The title answers
 in D minor with A–F–G–D. The melody repeats an octave lower before the
 half-time backbeat enters. A high phrase in F stretches over a falling
 bass line. When the refrain returns, the second pulse plays the opening
@@ -41,16 +41,18 @@ four notes underneath it. The lighthouse calls again just before the loop.
 `MinnesotaTune::ICE_OUT` reads `minnesota_music/ice_out.score` with the
 same four-channel score format and cartridge mixer as *Spark Plug*, the
 Minnesota trainer theme. Each subdivision lasts five LCD ticks.
-The film player in `keepsakes_score.rs` renders 2,230 ticks of music
-and pads the last ten ticks of the reveal with silence. The shell caches
-1,653,911 stereo frames at 44,100 Hz. A still-title start skips the film
-score.
+The film player in `keepsakes_score.rs` renders 2,230 ticks of music.
+For *Headwaters* it joins the film and title in one 22,050 Hz stereo
+buffer. The title begins at frame 826,956 on the device clock. A skip
+or still-title start uses the standalone title. Custom titles keep
+the separate 44,100 Hz film with its original quiet ending.
 
 The title theme and entrance chime are decoded before the opening
 starts. With *Headwaters*, the chime plays at 18% gain with a short
 attack and release. The first 6.43 seconds play once, then the theme
-repeats every 57.86 seconds. The 480-tick visual cycle never restarts
-the music, and the title waits for input.
+repeats every 57.86 seconds. The game and Sound Explorer carry the last
+chord through the two rests around the repeat. The 480-tick visual
+cycle never restarts the music, and the title waits for input.
 
 The film plays the authored score directly. For pack playback and Sound
 Explorer, `minnesota_music/revisions.rs` recognizes the shipped *Ice-Out*
