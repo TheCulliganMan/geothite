@@ -41,14 +41,14 @@
     </script>
     <link rel="modulepreload" href="./server-clock.js">
     <link rel="modulepreload" href="./renderer-bundle.js">
-    <link rel="stylesheet" href="./mobile-player.css?v=20261216-session">
+    <link rel="stylesheet" href="./mobile-player.css?v=20261231-controls">
     <link rel="stylesheet" href="./player-display.css?v=20261212-2">
     <link rel="stylesheet" href="/view-navigation.css">
     <link rel="stylesheet" href="./social-chat.css?v=20261212-lcd">
     <link rel="stylesheet" href="./player-customization.css?v=20261212">
     <link rel="stylesheet" href="./save-management.css?v=20261215">
     <link rel="stylesheet" href="./loading-progress.css?v=20261223-lake">
-    <link rel="stylesheet" href="./northstar-player.css?v=20261231-pinned-start">
+    <link rel="stylesheet" href="./northstar-player.css?v=20261231-controls">
     <script defer src="/northstar/lake.js?v=1"></script>
   </head>
   <body>
@@ -661,14 +661,6 @@
       window.visualViewport?.addEventListener('scroll', fitMenuViewport);
       const options = document.querySelector('#player-options');
       if (document.documentElement.classList.contains('pinned')) {
-        const compass = document.createElement('button');
-        compass.type = 'button';
-        compass.className = 'dpad-center';
-        compass.setAttribute('aria-label', 'Game settings');
-        compass.setAttribute('aria-controls', 'controls');
-        compass.addEventListener('pointerdown', event => event.stopPropagation());
-        compass.addEventListener('click', () => { options.open = true; });
-        document.querySelector('.dpad-center').replaceWith(compass);
         const mute = document.querySelector('#mute');
         mute.addEventListener('click', () => { options.open = false; });
         document.querySelector('#save-games').before(mute);
@@ -691,8 +683,7 @@
           closeSettings();
         } else if (event.key === 'Tab') {
           const buttons = options.querySelectorAll('button:not([hidden]):enabled');
-          const summary = options.querySelector('summary');
-          const first = summary.getClientRects().length ? summary : buttons[0];
+          const first = options.querySelector('summary');
           const last = buttons[buttons.length - 1];
           if (!options.contains(document.activeElement) ||
               document.activeElement === (event.shiftKey ? first : last)) {

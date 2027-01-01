@@ -388,7 +388,7 @@ html.touch-capable {
   --key: clamp(44px, 12vw, 54px);
   --face: clamp(56px, 16vw, 70px);
   --deck-side: clamp(14px, 6vw, 68px);
-  --control-deck-height: calc(3 * var(--key) + 82px + env(safe-area-inset-bottom));
+  --control-deck-height: calc(3 * var(--key) + 82px + env(safe-area-inset-bottom) + var(--deck-lift, 0px));
 }
 html.touch-capable #touch-controls {
   display: flex;
@@ -435,7 +435,7 @@ html.touch-capable #touch-controls {
 #touch-controls [data-game-button=b] { background-color: var(--coral); color: #512331; transform: translateY(12%); }
 .touch-system {
   position: absolute;
-  bottom: calc(12px + env(safe-area-inset-bottom));
+  bottom: calc(12px + env(safe-area-inset-bottom) + var(--deck-lift, 0px));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -466,6 +466,10 @@ html.touch-capable #touch-controls {
     background: none;
     border: 0;
     pointer-events: none;
+  }
+  html.pinned.touch-capable #touch-controls {
+    top: 0;
+    bottom: var(--deck-lift);
   }
   html.touch-capable :is(#dpad, .touch-actions) {
     position: absolute;

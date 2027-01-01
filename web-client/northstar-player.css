@@ -35,14 +35,15 @@ body::before {
 }
 .brand { filter: drop-shadow(0 0 16px #6cffd424); }
 /* The pinned shell handles safe areas around the entire controller. */
-html.pinned { --bar-height: 0px; }
+html.pinned {
+  --bar-top: 4px;
+  --bar-height: 52px;
+  --deck-lift: clamp(12px, 3dvh, 24px);
+}
 html.pinned body::before,
 html.pinned :is(.wordmark, #field-guide, #view-navigation, #quick-actions),
 html.pinned body > #mute,
-html.pinned #game-loading-assets,
-html.pinned:not(:has(#touch-controls[hidden])) #player-options > summary { display: none; }
-/* Keep Settings reachable if the player has turned off the touch deck. */
-html.pinned:has(#touch-controls[hidden]) #player-options { bottom: 10px; top: auto; }
+html.pinned #game-loading-assets { display: none; }
 html.pinned #controls > #mute { position: static; justify-content: flex-start; }
 html.pinned #controls > #mute::after {
   content: attr(aria-label);
@@ -50,10 +51,6 @@ html.pinned #controls > #mute::after {
   width: auto;
   height: auto;
   background: none;
-}
-html.pinned #dpad .dpad-center {
-  border-radius: 0;
-  font-size: calc(.52 * var(--key));
 }
 .wordmark {
   color: var(--ink);
