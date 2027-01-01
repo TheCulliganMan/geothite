@@ -9,6 +9,7 @@ const sha = data => createHash('sha256').update(data).digest('hex');
 // These species keep their original rear portraits from the guide export.
 const frontOnly = {
   bunjant: 'mn-098', verdigrim: 'mn-319', babehemoth: 'mn-095', mosquitan: 'mn-153',
+  trailpup: 'mn-331', pathfang: 'mn-332', waywolf: 'mn-333', zizalith: 'mn-015',
 };
 const species = {
   ...frontOnly,

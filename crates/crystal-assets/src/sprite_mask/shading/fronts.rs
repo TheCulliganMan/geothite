@@ -2915,6 +2915,25 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "..........233.............",
             ],
         },
+        // Keep a sliver of white between each one-pixel pupil and the brow.
+        "trailpup" => Layer {
+            source: 0x8187_dffb,
+            left: 19,
+            top: 38,
+            rows: &["3"],
+        },
+        "pathfang" => Layer {
+            source: 0x06c0_d42c,
+            left: 13,
+            top: 34,
+            rows: &["0.", "3.", ".1"],
+        },
+        "waywolf" => Layer {
+            source: 0xfe89_6d16,
+            left: 7,
+            top: 38,
+            rows: &["...3", "...3", ".303", "3.1."],
+        },
         "verdigrim" => Layer {
             source: 0x12df_e50b,
             left: 4,

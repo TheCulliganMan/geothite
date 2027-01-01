@@ -1525,6 +1525,138 @@
           "sha256": "2a965ffd9cb586685294a6228f857286f4bf864bd2fca0b1fec22051921b3a18"
         }
       ]
+    },
+    {
+      "species": "trailpup",
+      "id": "mn-331",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "6ec8e34718f2891eb35bc13bbcfe539a4c847d31e15fd401ba933ae5ffd62661",
+      "source_png_sha256": "189b82b700944555e458bc5a8dfcbeab03c0489aa669f8afec5385c09e22f1d6",
+      "source_crc32": "8187dffb",
+      "finished_crc32": "125ee923",
+      "changed_pixels": 1,
+      "normal_rgb555": [
+        32767,
+        32525,
+        22701,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        25983,
+        5526,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-331-front.png",
+          "sha256": "4f3946731ee6982fee234dfe6747d52cf518a58b53648991290a6e7a89e61fc1"
+        },
+        {
+          "name": "mn-331-front-shiny.png",
+          "sha256": "69e63783f638f79a667cddad42e169e114a0d4dc47d448167d149ecf43220c20"
+        }
+      ]
+    },
+    {
+      "species": "pathfang",
+      "id": "mn-332",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "efd18840ffeaaf42e3bcdd4f692cc723c2600e14adbb214c8c315f435dabd6c5",
+      "source_png_sha256": "2282c70270ed97b127ad5209943ee08462f2844e9b66991d04887be9d7258c75",
+      "source_crc32": "06c0d42c",
+      "finished_crc32": "25922478",
+      "changed_pixels": 3,
+      "normal_rgb555": [
+        32767,
+        31561,
+        23722,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        28990,
+        5431,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-332-front.png",
+          "sha256": "5abf4b9973045cd1aa8c154adb1a67c962b1c82dcf0451b3563a570bc392ee2a"
+        },
+        {
+          "name": "mn-332-front-shiny.png",
+          "sha256": "9980b7c72d4de6fbc8c7d3d1e19fffdd04af976edaef980edda6dac31d4f7af6"
+        }
+      ]
+    },
+    {
+      "species": "waywolf",
+      "id": "mn-333",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "cf612b4a9440b672541e997c72bc910024633a6a0164da8d08b1b6aa4fe4de97",
+      "source_png_sha256": "e2dc38caaccbb134ed49bd2e1941ca9b2a163bae835323dc239e55f271a21cfc",
+      "source_crc32": "fe896d16",
+      "finished_crc32": "998cf132",
+      "changed_pixels": 7,
+      "normal_rgb555": [
+        32767,
+        32619,
+        24715,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        30079,
+        4408,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-333-front.png",
+          "sha256": "ae7cdaed77ed815b446c335edd2a36f8b57078e2849e12c9b340c5aaf7f3e102"
+        },
+        {
+          "name": "mn-333-front-shiny.png",
+          "sha256": "5cb9fcfdf93969b40219124d48a60a9a5e4f867b0257effa24d88ccadd4640fa"
+        }
+      ]
+    },
+    {
+      "species": "zizalith",
+      "id": "mn-015",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "1172649a34b1198ae0c13cbc7bd248f0f187e32450e078cf8c0917230edb9812",
+      "source_png_sha256": "3966b928191806af3190c0aa34423c0b6f411ddf94963de2f6a68a359cc332b0",
+      "source_crc32": "9ee11bfa",
+      "finished_crc32": "3f02b769",
+      "changed_pixels": 11,
+      "normal_rgb555": [
+        32767,
+        7805,
+        12643,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        20391,
+        11372,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-015-front.png",
+          "sha256": "88a995806d054f12080cab5bbbca62c5c054e1d2dc08a4c6feff41f5c4de7ab8"
+        },
+        {
+          "name": "mn-015-front-shiny.png",
+          "sha256": "621d004fdbe48e15b18e508d7fd7c843e1880c42ee0e61d5b731b34fe997549b"
+        }
+      ]
     }
   ]
 }
