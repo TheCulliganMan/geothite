@@ -51,8 +51,8 @@ fn chamber(s: &mut Scene, dark: Ink, rock: Ink, glow: Ink, floor: Ink) {
             s.wash(y, x - half, half, dark, 5);
         }
     }
-    for x in 0..WIDTH {
-        let rise = (x - 67).abs() / 7 + Scene::orbit(x / 2, 3).1 + Scene::orbit(x, 2).0;
+    for x in s.columns() {
+        let rise = (x - 67).abs().min(145) / 7 + Scene::orbit(x / 2, 3).1 + Scene::orbit(x, 2).0;
         for y in 42 - rise..47 {
             s.wash(y, x, 1, dark, if y < 45 - rise { 14 } else { 21 });
         }
@@ -72,6 +72,17 @@ pub(super) fn draw(s: &mut Scene, style: Style, doubles: bool) {
     let ice = style.motif == Motif::Frost;
     let pool = pool(style);
     chamber(s, dark, rock, glow, if pool { water } else { rock });
+    for x in s.repeats(15).filter(|x| !(0..160).contains(x)) {
+        let height = 18 + (x * 7).rem_euclid(26);
+        for y in 0..height {
+            let r = 1 + (height - y) / 3;
+            s.span(x - r, y, 2 * r, dark);
+            s.span(x - r, y, r, rock);
+            s.wash(y, x - r, 1, glow, 7 + y / 2);
+        }
+        s.glow(x, 43, 11, glow);
+    }
+    s.reflect(47, pool);
     // Hanging columns and long broken facets. The widest opening sits
     // over the crystals, cart or mushrooms in the gap between portraits.
     for (x, height, width) in [
@@ -139,7 +150,7 @@ pub(super) fn draw(s: &mut Scene, style: Style, doubles: bool) {
     match style.motif {
         Motif::Lamps => {
             // Parallel timber sets, drop lights and a mine cart on the rails.
-            for x in (0..WIDTH).step_by(26) {
+            for x in s.repeats(26) {
                 s.post(x, 4, 7, 41, dark);
                 s.post(x + 1, 4, 4, 41, rock);
                 s.post(x + 1, 4, 1, 41, dust);
@@ -198,8 +209,8 @@ pub(super) fn draw(s: &mut Scene, style: Style, doubles: bool) {
             }
         }
         Motif::Agate | Motif::Ore => {
-            for x in 0..WIDTH {
-                let y = 34 + (x % 37 - 18).abs() / 3 + (x % 10) / 4;
+            for x in s.columns() {
+                let y = 34 + (x.rem_euclid(37) - 18).abs() / 3 + x.rem_euclid(10) / 4;
                 for (dy, c) in [
                     (0, dark),
                     (1, glow),

@@ -31,11 +31,10 @@ impl Scene {
         if !(0..HEIGHT).contains(&y) || w <= 0 || weight <= 0 {
             return;
         }
-        let start = (y * WIDTH + x.clamp(0, WIDTH)) as usize;
-        let end = (y * WIDTH + (x + w).clamp(0, WIDTH)) as usize;
         let [_, r, g, b] = ink.to_be_bytes();
+        let pixels = self.row_span(x, y, w);
         let w = weight.min(32) as u16;
-        for [red, green, blue, _] in &mut self.0[start..end] {
+        for [red, green, blue, _] in pixels {
             let mix = |value: u8, goal: u8| {
                 ((u16::from(value) * (32 - w) + u16::from(goal) * w) / 32) as u8
             };
@@ -110,8 +109,8 @@ pub(super) fn outdoor(s: &mut Scene, place: Landscape, period: TimeOfDay, near: 
         }
         Landscape::Prairie if near == Shore::Wheat => {
             // Arc the seed heads together, then let the ripple die away.
-            for x in (0..WIDTH).step_by(4) {
-                let y = 55 + x * 7 % 9;
+            for x in s.repeats(4) {
+                let y = 55 + (x * 7).rem_euclid(9);
                 let lean = s.drift(-x / 6);
                 s.ray((x, y), (x + lean, y - 6), 0xbd703f);
                 s.span(x + lean, y - 6, 2, 0xffe18a);
@@ -151,7 +150,7 @@ pub(super) fn forecast(s: &mut Scene, sky: Sky, near: Shore) {
     let t = s.1;
     match sky.weather {
         Front::Aurora => {
-            for x in 0..WIDTH {
+            for x in s.columns() {
                 let rise = Scene::orbit(t / 2 + x / 6, 4).1;
                 let hem = 12 + rise + Scene::orbit(x / 13 - t / 4, 6).1;
                 let silk = 7 + Scene::orbit(x / 2 + t / 3, 3).0;
@@ -231,11 +230,13 @@ pub(super) fn underground(s: &mut Scene, pool: bool) {
 
 pub(super) fn weather(s: &mut Scene, weather: Weather, snow: bool, shower: bool) {
     let t = s.1;
+    let columns = s.columns();
+    let width = columns.end - columns.start;
     let distance = if weather == Weather::None { 48 } else { 100 };
     match weather {
         Weather::None if snow => {
-            for i in 0..46 {
-                let x = (i * 43 + t / 3 + 4 + s.drift(i)) % WIDTH;
+            for i in 0..46 * width / WIDTH {
+                let x = columns.start + (i * 43 + t / 3 + 4 + s.drift(i)) % width;
                 let y = (i * 37 + t * (i % 2 + 1)) % distance;
                 s.span(x, y, 1 + i % 2, 0xf9fffb);
                 if i % 5 == 0 {
@@ -248,8 +249,8 @@ pub(super) fn weather(s: &mut Scene, weather: Weather, snow: bool, shower: bool)
             for y in 0..distance {
                 s.wash(y, 0, WIDTH, 0x133b64, 9 - y * 5 / distance);
             }
-            for i in 0..distance * 2 / 3 {
-                let x = (27 * i - t * (1 + i % 2)).rem_euclid(WIDTH);
+            for i in 0..distance * 2 * width / (3 * WIDTH) {
+                let x = columns.start + (27 * i - t * (1 + i % 2)).rem_euclid(width);
                 let y = (i * 31 + t * (5 + i % 4)) % distance;
                 s.post(x, y, 1, 2, 0xabdaf2);
                 s.post(x - 1, y + 2, 1, 2, 0xe7ffff);
@@ -262,11 +263,12 @@ pub(super) fn weather(s: &mut Scene, weather: Weather, snow: bool, shower: bool)
             for y in 0..distance {
                 let u = (t * 4 + y / 4) % 80;
                 s.wash(y, 0, WIDTH, 0xcd7645, 7);
-                for i in [0, 80] {
+                for i in s.repeats(80) {
                     s.wash(y, u + i - 28, 25, 0xffc367, 5);
                 }
                 if y % 2 == 1 {
-                    s.span((y * 11 + t * (5 + y % 3)) % WIDTH, y, 1 + y % 6, 0xffdd8b);
+                    let x = columns.start + (y * 11 + t * (5 + y % 3)) % width;
+                    s.span(x, y, 1 + y % 6, 0xffdd8b);
                 }
             }
         }

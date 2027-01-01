@@ -7,6 +7,9 @@ mod facility;
 mod geology;
 mod halls;
 mod lake;
+mod lighting;
+mod lodge;
+mod midway;
 mod shore;
 mod skyline;
 mod soudan;
@@ -53,7 +56,7 @@ pub(super) fn render(
         Setting::Soudan(station)
     } else if baptism::venue(snapshot) {
         Setting::Porch
-    } else if facility::recognizes(name) {
+    } else if facility::recognizes(name) || lodge::interior(name) || midway::interior(name) {
         // Authoritative exact room families take precedence over the
         // generic DUNGEON / CAVE / INDOOR environment classification.
         Setting::Hall(name.clone())
@@ -126,6 +129,7 @@ fn outdoor_setting(
         landscape,
         Landscape::Kettle
             | Landscape::Superior
+            | Landscape::Cedar
             | Landscape::Harbor
             | Landscape::Marais
             | Landscape::Bluff
@@ -282,6 +286,9 @@ enum Shore {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Landscape {
+    Fair,
+    Headframe,
+    Cedar,
     Kettle,
     TwinCities,
     Capitol,
@@ -301,6 +308,9 @@ impl Landscape {
         // Follow the regional atlas. A route can span multiple map chunks.
         let route = name.split_once('C').map(|(prefix, _)| prefix);
         match (name, route) {
+            ("MnStateFairgrounds" | "MnStPaulFair", _) => Self::Fair,
+            ("MnSoudan", _) => Self::Headframe,
+            ("MnMaraisCedarApproach", _) => Self::Cedar,
             ("MnDevilsKettle", _) => Self::Kettle,
             ("MnMinneapolis", _) | (_, Some("MnR04")) => Self::TwinCities,
             ("MnStPaul", _) => Self::Capitol,
@@ -312,7 +322,7 @@ impl Landscape {
             ("MnMoorhead" | "MnFieldMargin", _) | (_, Some("MnR02" | "MnR16" | "MnR19")) => {
                 Self::Prairie
             }
-            ("MnSplitRock" | "MnMaraisCedarApproach", _) | (_, Some("MnR11")) => Self::Superior,
+            ("MnSplitRock", _) | (_, Some("MnR11")) => Self::Superior,
             ("MnStillrootGrove", _)
             | ("MnEly" | "MnPreservePineEntry" | "MnBemidjiNorthwoods" | "MnTallTaleTrail"
                 | "MnCedarHollow" | "MnBlueClayHollow" | "MnRootHollow", _)
@@ -369,14 +379,36 @@ impl Scene {
         const CREST: [i32; 12] = [0, 1, 2, 3, 3, 2, 1, 0, -1, -2, -2, -1];
         CREST[(row + self.1 / 2).rem_euclid(12) as usize]
     }
+    // The authored origin stays at the top left of the central LCD.
+    fn columns(&self) -> std::ops::Range<i32> {
+        let margin = (self.0.len() as i32 / HEIGHT - WIDTH) / 2;
+        -margin..WIDTH + margin
+    }
+
+    fn repeats(&self, spacing: i32) -> std::iter::StepBy<std::ops::Range<i32>> {
+        let columns = self.columns();
+        let first = columns.start.div_euclid(spacing) * spacing;
+        (first..columns.end).step_by(spacing as usize)
+    }
+
+    fn row_span(&mut self, x: i32, y: i32, width: i32) -> &mut [[u8; 4]] {
+        let columns = self.columns();
+        let stride = columns.end - columns.start;
+        let row = y * stride;
+        if x == 0 && width == WIDTH {
+            return &mut self.0[row as usize..(row + stride) as usize];
+        }
+        let start = row + (x - columns.start).clamp(0, stride);
+        let end = row + (x + width - columns.start).clamp(0, stride);
+        &mut self.0[start as usize..end as usize]
+    }
+
     fn span(&mut self, x: i32, y: i32, width: i32, ink: Ink) {
         if !(0..HEIGHT).contains(&y) || width <= 0 {
             return;
         }
-        let start = y * WIDTH + x.clamp(0, WIDTH);
-        let end = y * WIDTH + (x + width).clamp(0, WIDTH);
         let [_, r, g, b] = ink.to_be_bytes();
-        self.0[start as usize..end as usize].fill([r, g, b, 255]);
+        self.row_span(x, y, width).fill([r, g, b, 255]);
     }
 
     fn band(&mut self, y: i32, height: i32, ink: Ink) {
@@ -453,6 +485,10 @@ impl Scene {
     ) {
         let light = self.sky(period);
 
+        if landscape == Landscape::Fair {
+            midway::grounds(self, snowy);
+            return;
+        }
         if landscape == Landscape::Prairie && !water {
             self.prairie(snowy);
             return;
@@ -466,6 +502,8 @@ impl Scene {
             }
         }
         match landscape {
+            Landscape::Headframe => soudan::yard(self),
+            Landscape::Cedar => lodge::approach(self, snowy),
             Landscape::Kettle => self.waterfall(),
             Landscape::TwinCities => self.riverfront(),
             Landscape::Superior => self.lighthouse(light),
@@ -477,6 +515,15 @@ impl Scene {
             Landscape::Tower => skyline::tower(self),
             Landscape::Pines if !water => self.clearing(snowy),
             _ => {}
+        }
+        if !frozen && !matches!(landscape, Landscape::Lake | Landscape::Pines | Landscape::Prairie) {
+            let baseline = match landscape {
+                Landscape::Capitol => 59,
+                Landscape::Kettle => 69,
+                Landscape::TwinCities => 54,
+                _ => 46,
+            };
+            self.reflect(baseline, true);
         }
     }
 
@@ -532,6 +579,7 @@ impl Scene {
     }
 
     fn riverfront(&mut self) {
+        skyline::downtown(self, false);
         // Set-back towers, then a low arcade of stone spanning the river.
         for (x, w, roof) in [
             (47, 10, 22),
@@ -555,11 +603,11 @@ impl Scene {
         }
         self.band(33, 1, 0x465d75);
         self.band(35, 2, 0xe9bd8d);
-        for x in 0..WIDTH {
+        for x in self.columns() {
             if x % 4 == 0 {
                 self.span(x, 34, 1, 0x465d75);
             }
-            let dx = x % 28 - 14;
+            let dx = x.rem_euclid(28) - 14;
             let height = (144 - dx * dx).max(0).isqrt();
             for y in 37..53 - height {
                 self.span(x, y, 1, if y >= 50 - height { 0x5b5a67 } else { 0xbc8366 });
@@ -567,6 +615,10 @@ impl Scene {
             if x % 28 == 0 {
                 self.span(x - 4, 53, 9, 0x577c87);
             }
+            if x.rem_euclid(7) == 0 {
+                self.post(x, 38, 1, (11 - height).max(0), 0x976963);
+            }
+            self.span(x, 49 - height, 1, 0xe8b780);
         }
     }
 
@@ -574,7 +626,7 @@ impl Scene {
         // At the far right the lantern stays visible above a full front sprite.
         for y in 22..45 {
             let x = 143 - (y - 22) / 3;
-            self.span(x, y, WIDTH - x, if y < 25 { 0x829c75 } else { 0x606776 });
+            self.span(x, y, self.columns().end - x, if y < 25 { 0x829c75 } else { 0x606776 });
             self.span(x, y, 4, 0x8e9096);
         }
         for y in 10..23 {
@@ -596,15 +648,50 @@ impl Scene {
             (0x529081, 0x94bd76, 0xdfdf88)
         };
         self.band(40, HEIGHT - 40, grass);
-        for x in (0..WIDTH).step_by(6) {
-            let h=14+(x*7)%17;
+        for x in self.repeats(6) {
+            let h = 14 + (x * 7).rem_euclid(17);
             self.pine(x,46,h,0x447d74);
             if snowy {self.snow_on_pine(x,46,h,0xb6d6e0);}
         }
+        for x in self.repeats(11) {
+            let h = 9 + (x * 7).rem_euclid(16);
+            self.pine(x, 49, h, 0x295d61);
+            if snowy {
+                self.snow_on_pine(x, 49, h, 0xe3f4f6);
+            }
+        }
         for y in 46..HEIGHT {
-            self.span(0, y, 54 - (y - 46) / 2 + y * 7 % 11, shade);
-            self.span(95 - (y - 46), y, 21 + y * 3 % 7, light);
-            self.span((y * 43) % WIDTH, y, 3 + y % 5, light);
+            let d = y - 46;
+            let center = 78 - d / 4 + Self::orbit(d / 2, 9).1;
+            let width = 3 + d / 3;
+            self.span(center - width, y, width * 2, if snowy { 0xb0cdda } else { 0xc4b578 });
+            self.span(center - width, y, 2, light);
+            for x in self.repeats(43) {
+                let offset = (y * 19 + x / 3).rem_euclid(43);
+                self.wash(y, x + offset, 3 + y % 6, light, 18);
+            }
+            for x in self.repeats(67) {
+                let start = x + 20 - d / 2;
+                let len = 12 + d / 5 + Self::orbit(y, 4).0;
+                self.wash(y, start, len, shade, 15);
+                self.wash(y, start + 4, len / 2, 0x1c4658, 5);
+            }
+        }
+        for x in self.repeats(16).filter(|x| !(0..160).contains(x)) {
+            let base = 56 + (x * 7).rem_euclid(18);
+            let h = 30 + (x * 5).rem_euclid(35);
+            self.pine(x, base, h, 0x234957);
+            self.pine(x + 4, base + 1, h - 4, 0x29615c);
+            if snowy {
+                self.snow_on_pine(x + 4, base + 1, h - 4, 0xe1efef);
+            }
+        }
+        for x in self.repeats(23) {
+            let y = 53 + (x * 7).rem_euclid(39);
+            for dx in [-3, 0, 5] {
+                self.ray((x + dx, y), (x + dx - 2, y - 4), shade);
+                self.span(x + dx - 2, y - 4, 2, if snowy { light } else { 0xffdda3 });
+            }
         }
         for (x, base) in [(4, 73), (20, 54), (63, 49), (154, 51)] {
             for y in 0..base {
@@ -624,11 +711,24 @@ impl Scene {
             (0xe4bb63, 0x98ad79, 0xf8df86, 0xffe6ac, 0xbc914e)
         };
         self.band(38, HEIGHT - 38, field);
-        for x in 0..WIDTH {
-            let ridge = 29 + (x % 91 - 45).abs() / 6;
+        for x in self.columns() {
+            let ridge = 29 + (x.rem_euclid(91) - 45).abs() / 6;
             for y in ridge..44 {
                 self.span(x, y, 1, if y < ridge + 3 { ridge_ink } else { snow_light });
             }
+        }
+        // Shelterbelts and a post fence behind the barn.
+        for x in self.repeats(4).filter(|x| (x + 15).rem_euclid(69) < 37) {
+            let h = 5 + (x * 7).rem_euclid(9);
+            self.pine(x, 43, h, if snowy { 0x678294 } else { 0x637d60 });
+            if snowy {
+                self.snow_on_pine(x, 43, h, snow_light);
+            }
+        }
+        for x in self.repeats(11) {
+            self.post(x, 41, 2, 7, 0x85614c);
+            self.span(x, 41, 2, snow_light);
+            self.span(x, 44, 11, 0xad7550);
         }
         // A red barn and silo at the edge of the yellow field.
         for y in 33..50 {
@@ -654,35 +754,60 @@ impl Scene {
             self.span(70, y, 6, 0x794c43);
         }
         for y in 50..HEIGHT {
-            let road = 64 - (y - 50) + (y % 24 - 12).abs();
+            let depth = y - 50;
+            let road = 73 - depth + Self::orbit(depth / 2, 8).1;
+            let spacing = 6 + depth / 3;
+            let rows = (self.columns().end - 80) / spacing + 2;
+            for i in -rows..=rows {
+                let x = 80 + i * (18 + depth) / 3;
+                self.wash(y, x, spacing / 3, stubble, if snowy { 4 } else { 10 });
+            }
             self.span(road, y, 6 + (y - 50) / 2, road_ink);
             if snowy {
                 // Packed snow remains on the road; sparse dormant stalks
                 // break through field drifts rather than summer wheat.
                 self.span(road + 2, y, 3 + (y - 50) / 5, 0xd5e5ed);
                 if y % 3 == 0 {
-                    for i in 0..3 {
-                        let x = (y * y + i * 41 + i * y) % WIDTH;
-                        if (x - road).abs() > 10 + (y - 50) / 2 {
-                            self.span(x, y, 4, snow_light);
-                            self.span(x + 2, y - 1, 1, stubble);
+                    for offset in self.repeats(WIDTH) {
+                        for i in 0..3 {
+                            let x = offset + (y * y + i * 41 + i * y) % WIDTH;
+                            if (x - road).abs() > 10 + (y - 50) / 2 {
+                                self.span(x, y, 4, snow_light);
+                                self.span(x + 2, y - 1, 1, stubble);
+                            }
                         }
                     }
                 }
-            } else {
-                for i in 0..4 {
-                    let x = (y * y + i * 37 + i * y) % WIDTH;
-                    self.span(x, y, 5, 0xf6db7e);
-                    self.span(x + 2, y - 1, 2, stubble);
+            } else if y % 3 != 0 {
+                for offset in self.repeats(WIDTH) {
+                    for i in 0..2 {
+                        let x = offset + (y * y + i * 37 + i * y) % WIDTH;
+                        self.span(x, y, 5, 0xf6db7e);
+                        self.span(x + 2, y - 1, 2, stubble);
+                    }
                 }
             }
+        }
+        for x in self.repeats(67) {
+            let y = 61 + (x / 2).rem_euclid(16);
+            let x = x + 19;
+            if (x - 58).abs() < 28 {
+                continue;
+            }
+            self.oval(x, y + 1, 10, 2, stubble);
+            self.post(x - 4, y - 8, 10, 9, 0xcd8844);
+            self.oval(x + 6, y - 4, 4, 5, 0x9b623f);
+            self.oval(x + 6, y - 4, 3, 4, 0xe5b35d);
+            self.oval(x + 6, y - 4, 1, 2, stubble);
+            self.span(x - 4, y - 8, 11, snow_light);
+            self.span(x - 4, y - 7, 8, snow_light);
         }
     }
 
     fn gym(&mut self) {
         self.band(0, 39, 0x353a58);
         for y in 3..36 {
-            for x in (0..WIDTH).step_by(20) {
+            for x in self.repeats(20) {
                 self.span(x + 2, y, 16, 0x71748a);
                 self.span(x + 4, y, 12, 0x435273);
                 if y < 29 {
@@ -701,7 +826,8 @@ impl Scene {
         self.band(39, HEIGHT - 39, 0xd7a97b);
         for y in 39..HEIGHT {
             let spread = 16 + (y - 39) / 2;
-            for plank in -5..=5 {
+            let planks = (80 - self.columns().start) / spread + 1;
+            for plank in -planks..=planks {
                 let x = 80 + spread * plank;
                 self.span(x, y, 1, 0xc49270);
             }
@@ -729,6 +855,7 @@ impl Scene {
         self.band(96, 2, 0xffe3ac);
         self.band(98, 3, 0xb96149);
         self.band(101, 2, 0x59384b);
+        self.interior_light(39, 0x281f3c, 0xffde8c);
     }
 
     fn cavern(&mut self) {
@@ -741,16 +868,18 @@ impl Scene {
             self.span(x + y * 5 % 13 - 7, y, 3 + y % 8, 0x7cb2bb);
             self.span((y * 31) % WIDTH, y, 4 + y % 8, 0x647a97);
         }
-        for x in (0..WIDTH).step_by(13) {
+        self.glow(71, 40, 35, 0x74dce3);
+        for x in self.repeats(13) {
             for y in 0..42 {
-                let w = (y + x % 17) / 6;
+                let w = (y + x.rem_euclid(17)) / 6;
                 self.span(x - w, y, w * 2, 0x526685);
                 self.span(x - w, y, w / 2, 0x7492a3);
-                if y < 10 + x % 23 {
-                    self.span(x, y, (10 + x % 23 - y) / 2, 0x263856);
+                if y < 10 + x.rem_euclid(23) {
+                    self.span(x, y, (10 + x.rem_euclid(23) - y) / 2, 0x263856);
                 }
             }
         }
+        self.reflect(42, true);
         for (x, y, r) in [(124, 54, 36), (40, 93, 54)] {
             self.bank(
                 x,
@@ -991,6 +1120,10 @@ mod tests {
         for (map, landscape) in [
             ("MnDevilsKettle", Landscape::Kettle),
             ("MnMinneapolis", Landscape::TwinCities),
+            ("MnStPaul", Landscape::Capitol),
+            ("MnStateFairgrounds", Landscape::Fair),
+            ("MnSoudan", Landscape::Headframe),
+            ("MnMaraisCedarApproach", Landscape::Cedar),
             ("MnR04C00R00", Landscape::TwinCities),
             ("MnR16C01R00", Landscape::Prairie),
             ("MnR06C00R01", Landscape::Pines),

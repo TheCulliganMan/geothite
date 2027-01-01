@@ -12,6 +12,7 @@ struct Revision {
 }
 
 const REVISIONS: &[Revision] = include!(concat!(env!("OUT_DIR"), "/trainer_portraits.rs"));
+const WARDROBE_COLORS: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/wardrobe_colors.rs"));
 
 // The first Cast edition included opaque paper under arms and in props,
 // and transparent ink on clothing. Match the decoded RGBA, including
@@ -155,6 +156,18 @@ pub fn refresh(stem: &str, rgba: &mut [u8], palette: Option<&[[u8; 3]; 4]>) -> b
     if let Some(matched) = ice_crew_color(stem, rgba, palette) {
         return matched;
     }
+    if palette.is_none()
+        && let Some((_, expected, art)) = WARDROBE_COLORS.iter().find(|(id, _, _)| *id == stem)
+    {
+        // Older wardrobes collapsed distinct highlights and shadows into
+        // identical RGB values. Recover the authored indices from the grid.
+        if format!("{:x}", Sha256::digest(&*rgba)) != *expected {
+            return false;
+        }
+        let pixels = cast_pixels::portrait(stem, art.as_bytes()).expect("validated wardrobe");
+        rgba.copy_from_slice(pixels.as_flattened());
+        return true;
+    }
     let id = match stem {
         "mn_city_cyclist_f" => "mn_portrait_city_cyclist_f",
         "mn_city_cyclist_m" => "mn_portrait_city_cyclist_m",
@@ -193,6 +206,23 @@ mod tests {
 
     use super::{REVISIONS, original_color, refresh};
     use crate::{cast_pixels, minnesota_native_npc, minnesota_pokemon_pixel_art};
+
+    #[test]
+    fn wardrobe_highlights_are_opaque_and_preserve_custom_masks() -> Result<()> {
+        let id = "mn_var_lass_cedar";
+        let (_, _, art) = super::WARDROBE_COLORS.iter().find(|(stem, _, _)| *stem == id)
+            .context("cedar lass portrait")?;
+        let mut pixels = cast_pixels::portrait(id, art.as_bytes())?;
+        let at = |x: usize, y: usize| pixels[y * 56 + x];
+        assert_eq!(at(0, 0), [0; 4]);
+        assert_eq!(at(15, 45), [0xbf, 0xe7, 0xde, 255]);
+        assert_ne!(at(15, 45), at(16, 45));
+        assert!(!refresh(id, pixels.as_flattened_mut(), None));
+        pixels[0] = [255; 4];
+        assert!(!refresh(id, pixels.as_flattened_mut(), None));
+        assert_eq!(pixels[0], [255; 4]);
+        Ok(())
+    }
 
     #[test]
     fn ice_radio_crew_refreshes_exact_predecessors_but_not_custom_masks() -> Result<()> {

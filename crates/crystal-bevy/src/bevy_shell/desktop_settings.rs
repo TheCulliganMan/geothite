@@ -218,6 +218,7 @@ fn select_field_view(
                 // PC and shop overlays must not switch the camera to Classic
                 // while their room is still visible.
                 && (!fullscreen_modal_active(&runtime, &rendered)
+                    || (!prefs.state.view_3d && expanded_battle_active(&runtime))
                     || fullscreen_field_panel_active(&runtime))));
 }
 

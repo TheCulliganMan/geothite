@@ -42,8 +42,61 @@ fn field_view(window: &Window, physical: Vec2, expanded: bool) -> (Vec2, f32) {
     (physical / pixels_per_unit, pixels_per_unit)
 }
 
+// Keep the combat coordinates in the middle of a wider native-pixel scene.
+// The two HUD roots move whole plates (including classic tile-based ones).
+#[derive(Component)]
+struct BattleFraming {
+    size: UVec2,
+    hud: [Entity; 2],
+}
+
+#[derive(Component)]
+struct BattleHudRoot(usize);
+
+fn expanded_battle_active(runtime: &BevyRuntimeShell) -> bool {
+    runtime.visible_battle_transition.is_none()
+        && !battle_move_learning::active(runtime)
+        && !runtime.pokedex_menu_open
+        && runtime.pending_name_input.is_none()
+        && runtime.battle_switch_cursor.is_none()
+        && runtime.battle_pack_target_mode.is_none()
+        && !runtime.battle_party_summary_open
+        && !runtime.battle_level_stats.front().is_some_and(|stats| stats.active)
+        && runtime.bag_cursor.is_none()
+        && runtime.ball_cursor.is_none()
+        && runtime.key_item_cursor.is_none()
+        && runtime.tmhm_cursor.is_none()
+        && (runtime.battle_lcd_animation_active
+            || runtime.battle_message_scene.as_ref().is_some_and(|s| s.battle.is_some()))
+}
+
+fn expanded_battle_size(physical: Vec2) -> UVec2 {
+    let native = Vec2::new(160.0, 144.0);
+    if physical.min_element() <= 0.0 || physical.x * native.y <= physical.y * native.x {
+        return UVec2::ZERO;
+    }
+    let scale = fullscreen_art_size(native, physical, 1.0).x / native.x;
+    // Symmetric overscan keeps the center aligned on odd window dimensions.
+    // Bound the allocation even while dragging a window down to a thin strip.
+    let size = (physical / (2.0 * scale)).ceil().as_uvec2() * 2;
+    if size.x <= 160 || size.x > 1024 || size.y > 288 {
+        UVec2::ZERO
+    } else {
+        size
+    }
+}
+
+fn battle_hud_offsets(width: u32) -> [f32; 2] {
+    // The original top plate starts 8 pixels in, the lower ends 3 pixels
+    // from the right. Equalize those margins and cap travel on ultrawide.
+    let travel = (width.saturating_sub(160) / 2).min(64);
+    [-(travel as f32) * 4.0, travel.saturating_sub(5) as f32 * 4.0]
+}
+
 fn sync_fullscreen_scaling(
     field: Option<Res<ExpandedField>>,
+    runtime: Option<Res<BevyRuntimeShell>>,
+    mut framing: Query<&mut BattleFraming>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     mut cameras: Query<(&mut Projection, &mut Camera), With<MainCameraMarker>>,
     mut overlays: Query<&mut Sprite, Or<(With<ScreenFadeOverlay>, With<PoisonFlashOverlay>)>>,
@@ -73,6 +126,21 @@ fn sync_fullscreen_scaling(
         || (!single_lcd(window, expanded) && !battle_canvas.is_empty() && field_transition.is_empty());
     #[cfg(feature = "voxel-view")]
     let clip = clip && !battle_view.is_some_and(|status| status.active);
+    let mut wide = false;
+    if let Ok(mut frame) = framing.single_mut() {
+        let extent = if clip && !single_lcd(window, expanded)
+            && runtime.as_deref().is_some_and(expanded_battle_active)
+        {
+            expanded_battle_size(physical_size)
+        } else {
+            UVec2::ZERO
+        };
+        wide = extent != UVec2::ZERO;
+        if frame.size != extent {
+            frame.size = extent;
+        }
+    }
+    let clip = clip && !wide;
     if let Ok((mut projection, mut camera)) = cameras.single_mut()
         && let Projection::Orthographic(ortho) = &*projection
     {
@@ -129,6 +197,21 @@ fn sync_fullscreen_scaling(
 #[cfg(test)]
 mod fullscreen_scaling_tests {
     use super::*;
+
+    #[test]
+    fn expanded_battle_retains_the_center_and_bounds_the_hud() {
+        for (width, height, extent, shift) in [
+            (1280., 720., UVec2::new(256, 144), 48.),
+            (1920., 1080., UVec2::new(276, 156), 58.),
+            (3440., 1440., UVec2::new(344, 144), 64.),
+            (800., 720., UVec2::ZERO, 0.),
+            (720., 1280., UVec2::ZERO, 0.),
+        ] {
+            let size = expanded_battle_size(Vec2::new(width, height));
+            assert_eq!(size, extent);
+            assert_eq!(battle_hud_offsets(size.x), [-shift * 4., (shift - 5.0_f32).max(0.) * 4.]);
+        }
+    }
 
     #[test]
     fn regional_battle_transition_owns_screen_after_the_last_walk() {
@@ -342,7 +425,19 @@ enum FullscreenTitlePiece {
 fn setup_fullscreen_scene(mut commands: Commands) {
     commands.spawn(((Transform::default(), Visibility::default()), FullscreenWorldRoot));
     commands.spawn(((Transform::default(), Visibility::default()), FullscreenDialogRoot));
-    commands.spawn(((Transform::default(), Visibility::default()), FullscreenModalRoot));
+    let modal = commands.spawn((Transform::default(), Visibility::default(), FullscreenModalRoot)).id();
+    let hud = [0, 1].map(|side| {
+        commands.spawn((
+            Transform::default(), Visibility::Inherited, BattleHudRoot(side), ChildOf(modal),
+        )).id()
+    });
+    commands.spawn((
+        Sprite::default(),
+        Transform::from_xyz(0.0, 0.0, 2.69),
+        Visibility::Hidden,
+        BattleFraming { size: UVec2::ZERO, hud },
+        ChildOf(modal),
+    ));
     commands.spawn((Transform::default(), Visibility::default(), FullscreenStartRoot));
     commands.spawn((
         (Sprite::default(),
@@ -920,12 +1015,15 @@ fn sync_fullscreen_world_layout(
             Option<&FullscreenWorldRoot>,
             Option<&FullscreenModalRoot>,
             Option<&FullscreenStartRoot>,
+            Option<&BattleHudRoot>,
         ),
         (
             Without<SceneDialogMarker>,
+            Without<BattleHudMarker>,
             Or<(
                 With<FullscreenWorldRoot>, With<FullscreenDialogRoot>,
                 With<FullscreenModalRoot>, With<FullscreenStartRoot>,
+                With<BattleHudRoot>,
             )>,
         ),
     >,
@@ -960,6 +1058,7 @@ fn sync_fullscreen_world_layout(
     >,
     start_root: Query<Entity, With<FullscreenStartRoot>>,
     dialog_art: Query<(&Transform, &Sprite), With<SceneDialogMarker>>,
+    battle: (Query<&BattleFraming>, Query<&Transform, With<BattleHudMarker>>),
     #[cfg(feature = "voxel-view")] voxel: Option<Res<crystal_voxel_view::VoxelViewSettings>>,
 ) {
     let (Ok(window), Ok(world_root), Ok(dialog_root), Ok(modal_root), Ok(start_root)) = (
@@ -1002,9 +1101,21 @@ fn sync_fullscreen_world_layout(
     // A complete LCD menu owns its presenter and every overlaid glyph/sprite.
     // Applying one parent transform keeps OAM coordinates and text aligned.
     // The retained presenter must be detached again when field ownership returns.
+    let frame = battle.0.single().ok().filter(|f| modal_active && f.size != UVec2::ZERO);
+    let shake = visible_move_screen_offset(runtime.visible_move_animations.front());
+    let mut erased = [false; 2];
     for (entity, parent, scene_dialog, field_command, sign) in &modal_entities {
         let desired = if modal_active {
-            Some(modal_root)
+            if let Some(frame) = frame && let Ok(piece) = battle.1.get(entity) {
+                let pos = piece.translation - shake;
+                let side = usize::from(pos.y < PLAYFIELD_TOP - 5.0 * TILE_SIZE);
+                // A native eraser samples the fixed center. Hide the entire
+                // plate instead of painting that crop over unrelated terrain.
+                erased[side] |= pos.z == BATTLE_HUD_CLEAR_Z;
+                Some(frame.hud[side])
+            } else {
+                Some(modal_root)
+            }
         } else if world_entities.get(entity).is_ok() {
             Some(world_root)
         } else if scene_dialog.is_some() || (field_choice && field_command.is_some() && sign.is_none()) {
@@ -1017,7 +1128,10 @@ fn sync_fullscreen_world_layout(
         if parent.map(ChildOf::parent) != desired {
             if let Some(root) = desired {
                 commands.entity(entity).insert(ChildOf(root));
-            } else if parent.is_some_and(|p| [modal_root, start_root, dialog_root].contains(&p.parent())) {
+            } else if parent.is_some_and(|p| {
+                [modal_root, start_root, dialog_root].contains(&p.parent())
+                    || battle.0.single().is_ok_and(|f| f.hud.contains(&p.parent()))
+            }) {
                 commands.entity(entity).remove::<ChildOf>();
             }
         }
@@ -1120,7 +1234,17 @@ fn sync_fullscreen_world_layout(
         }
     }
     // Unchanged roots should not trigger propagation through their sprite trees.
-    for (mut transform, mut visibility, world, modal, start) in &mut roots {
+    for (mut transform, mut visibility, world, modal, start, hud) in &mut roots {
+        if let Some(BattleHudRoot(side)) = hud {
+            let x = frame.map_or(0.0, |f| battle_hud_offsets(f.size.x)[*side]);
+            transform.set_if_neq(Transform::from_xyz(x, 0.0, 0.0));
+            visibility.set_if_neq(if erased[*side] {
+                Visibility::Hidden
+            } else {
+                Visibility::Inherited
+            });
+            continue;
+        }
         transform.set_if_neq(if modal.is_some() {
             modal_transform
         } else if world.is_some() {

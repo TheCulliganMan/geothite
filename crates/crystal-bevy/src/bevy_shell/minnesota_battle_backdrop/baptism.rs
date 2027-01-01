@@ -43,14 +43,14 @@ fn sky(s: &mut Scene) {
     let t = s.1;
     // Two curtains, a broad green fold with a violet hem, and a slower
     // blue sheet behind it. The fingers stretch independently of the crest.
-    for x in 0..WIDTH {
+    for x in s.columns() {
         let a = Scene::orbit(x / 6 + t / 5, 6).1;
         let b = Scene::orbit(x / 3 - t / 3, 4).1;
         let y = 13 + a + b;
         for j in 0..9 {
             s.wash(9 - a / 2 - j, x, 1, 0x4878e1, 18 - j * 2);
         }
-        let len = 10 + Scene::orbit(x + t / 4, 4).1 + (11 * x % 5);
+        let len = 10 + Scene::orbit(x + t / 4, 4).1 + (11 * x).rem_euclid(5);
         for j in 0..len {
             let tone = if j < 3 { 0x68ffd8 } else { 0x24bdc8 };
             s.wash(y - j, x, 1, tone, (len - j) * 24 / len);
@@ -89,7 +89,7 @@ fn sky(s: &mut Scene) {
 }
 
 fn gorge(s: &mut Scene) {
-    for x in 0..WIDTH {
+    for x in s.columns() {
         let y = 16 + Scene::orbit(x / 4, 4).0 + (x - 82).abs().min(20) / 7;
         s.post(x, y, 1, 44 - y, 0x354073);
     }
@@ -100,9 +100,9 @@ fn gorge(s: &mut Scene) {
     }
     // Basalt shelves are cut through the rock rather than floating in
     // front of the river. Individual faces catch the light off the falls.
-    for x in 0..WIDTH {
+    for x in s.columns() {
         let shelf = match x {
-            0..=14 => 22,
+            ..=14 => 22,
             15..=26 => 27,
             27..=35 => 19,
             36..=55 => 27,
@@ -116,8 +116,8 @@ fn gorge(s: &mut Scene) {
             123..=130 => 25,
             _ => 20,
         };
-        let cap = shelf + (x / 4) % 2;
-        let shade = match (x * 7 / 23) % 4 {
+        let cap = shelf + (x / 4).rem_euclid(2);
+        let shade = match (x * 7 / 23).rem_euclid(4) {
             0 => 0x40395d,
             1 => 0x2a2b52,
             2 => 0x34497a,
@@ -128,10 +128,10 @@ fn gorge(s: &mut Scene) {
         if x % 7 == 0 {
             s.post(x, cap + 3, 1, 11, STONE);
         }
-        if x % 11 < 4 {
+        if x.rem_euclid(11) < 4 {
             s.span(x, cap, 1, 0x74a998);
         }
-        if x % 6 == 3 {
+        if x.rem_euclid(6) == 3 {
             s.span(x, cap + 4, 1, 0x71739a);
         }
     }

@@ -539,10 +539,19 @@ impl GameDataSet {
             );
             for (path, bytes) in native {
                 if let Some(previous) = files.get(&path) {
-                    ensure!(previous == &bytes, "preserve custom art {path}");
-                } else {
-                    files.insert(path, bytes);
+                    if previous == &bytes {
+                        continue;
+                    }
+                    ensure!(path == format!("gfx/trainers/{stem}.color.png"), "preserve custom art {path}");
+                    let mut image = image::load_from_memory(previous)?.into_rgba8();
+                    ensure!(
+                        image.dimensions() == (56, 56)
+                            && crate::trainer_portraits::refresh(stem, &mut image, None)
+                            && image.as_raw().as_slice() == color.as_flattened(),
+                        "preserve custom art {path}"
+                    );
                 }
+                files.insert(path, bytes);
             }
             self.sprite_palette_defaults
                 .entry(format!("SPRITE_{}", stem.to_ascii_uppercase()))

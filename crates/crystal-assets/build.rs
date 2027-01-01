@@ -361,5 +361,22 @@ fn main() -> Result<()> {
     }
     source.push_str("]\n");
     fs::write(out.join("trainer_portraits.rs"), source)?;
+    // Only embed the corrected battle grids. The native and walking banks
+    // already live in the pack, and their masks and palettes are unchanged.
+    let path = npcs.join("route-variety-v1/wardrobes.json");
+    println!("cargo:rerun-if-changed={}", path.display());
+    let wardrobes: Vec<Value> = serde_json::from_slice(&fs::read(path)?)?;
+    let mut colors = String::from("&[\n");
+    for wardrobe in wardrobes {
+        let Some(hash) = wardrobe["previous_portrait_sha256"].as_str() else {
+            continue;
+        };
+        let id = wardrobe["id"].as_str().context("wardrobe portrait id")?;
+        let art = serde_json::to_string(&wardrobe["portrait"])?;
+        cast_pixels::portrait(id, art.as_bytes())?;
+        colors.push_str(&format!("({id:?}, {hash:?}, {art:?}),\n"));
+    }
+    colors.push_str("]\n");
+    fs::write(out.join("wardrobe_colors.rs"), colors)?;
     Ok(())
 }

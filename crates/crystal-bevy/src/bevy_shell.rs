@@ -7201,7 +7201,7 @@ pub fn run_bevy_shell(
         .add_systems(
             PostUpdate,
             (
-                sync_fullscreen_scaling,
+                sync_fullscreen_scaling.before(minnesota_battle_backdrop::animate),
                 sync_fullscreen_scene_layout,
                 sync_fullscreen_world_layout,
             )
