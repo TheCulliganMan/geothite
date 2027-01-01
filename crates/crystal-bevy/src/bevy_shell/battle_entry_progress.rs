@@ -5775,22 +5775,6 @@ fn spawn_title_screen(
     rendered_art: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
 ) -> Result<()> {
-    draw_title_lcd(commands, runtime_shell, title, rendered_art, images)?;
-    if let Some(opening) = &title.northstar_opening
-        && let Some(art) = &rendered_art.northstar_opening_art
-    {
-        art.present(commands, opening, images);
-    }
-    Ok(())
-}
-
-fn draw_title_lcd(
-    commands: &mut Commands,
-    runtime_shell: &BevyRuntimeShell,
-    title: &TitleMenu,
-    rendered_art: &mut RenderedTilesetArt,
-    images: &mut Assets<Image>,
-) -> Result<()> {
     if let Some(continue_screen) = runtime_shell.visible_continue_screen.as_ref() {
         let frame = load_visible_continue_screen_frame(
             runtime_shell,

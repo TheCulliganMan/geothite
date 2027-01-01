@@ -639,7 +639,7 @@ fn load_visible_title_main_menu_frame(
     images: &mut Assets<Image>,
 ) -> Result<SpriteFrame> {
     if let Some(opening) = &title.northstar_opening {
-        let art = northstar_opening_art::Art::get(rendered_art, &runtime_shell.asset_root, images)?;
+        let art = northstar_opening_art::Art::get(rendered_art, &runtime_shell.asset_root)?;
         let pixels = art.menu_pixels(opening, northstar_menu::title(runtime_shell, title)?);
         return Ok(trainer_card_sprite_frame(pixels, images));
     }
@@ -774,7 +774,7 @@ fn load_visible_continue_screen_frame(
         .as_ref()
         .and_then(|title| title.northstar_opening.as_ref())
     {
-        let art = northstar_opening_art::Art::get(rendered_art, &runtime_shell.asset_root, images)?;
+        let art = northstar_opening_art::Art::get(rendered_art, &runtime_shell.asset_root)?;
         let overlay = northstar_menu::resume(runtime_shell, continue_screen)?;
         let pixels = art.menu_pixels(opening, overlay);
         return Ok(trainer_card_sprite_frame(pixels, images));
@@ -4729,7 +4729,6 @@ fn render_playfield(
         if tileset_art.portraits.enabled != portraits {
             tileset_art.portraits.enabled = portraits;
             rendered.dialog_key = None;
-            tileset_art.northstar_opening_art = None;
             tileset_art.keepsakes_movie = None;
             tileset_art.northstar_portrait = None;
             rendered.shell_render_key = None;
