@@ -10,10 +10,12 @@ pub enum TrainerBattleProfile {
     Switching,
     /// Ryan's post-League singles team, selected by the persistent trainer ID.
     Ryan,
+    /// Adena's post-League singles team, with a preference for protected attacks.
+    Adena,
 }
 
 impl TrainerBattleProfile {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Balanced,
         Self::Offensive,
         Self::Setup,
@@ -21,13 +23,18 @@ impl TrainerBattleProfile {
         Self::Endurance,
         Self::Switching,
         Self::Ryan,
+        Self::Adena,
     ];
 
+    pub(crate) fn is_cabin(self) -> bool {
+        matches!(self, Self::Ryan | Self::Adena)
+    }
+
     pub(crate) fn for_trainer(id: &str, class: &str) -> Self {
-        if id == crate::ryans_challenge::TRAINER {
-            Self::Ryan
-        } else {
-            Self::for_class(class)
+        match id {
+            crate::ryans_challenge::TRAINER => Self::Ryan,
+            crate::ryans_challenge::ADENA_TRAINER => Self::Adena,
+            _ => Self::for_class(class),
         }
     }
 

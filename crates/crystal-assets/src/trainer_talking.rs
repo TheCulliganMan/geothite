@@ -18,6 +18,7 @@ pub fn focus(stem: &str) -> Option<[usize; 4]> {
     }
     let x: usize = match stem {
         "mn_cabin_ryan" => 25,
+        "mn_cabin_adena" => 27,
         "mn_city_cyclist_f" | "mn_city_cyclist_m" => 27,
         "mn_city_cyclist_m_wardrobe_amber" => 31,
         "mn_city_cyclist_m_wardrobe_wine" => return Some([8, 13, 28, 28]),

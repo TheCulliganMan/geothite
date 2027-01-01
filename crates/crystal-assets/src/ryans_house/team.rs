@@ -1,4 +1,4 @@
-//! Ryan's post-League singles team. These sets are exclusive to this encounter.
+//! Exclusive singles teams for the two post-League matches at the cabin.
 use anyhow::{Context, Result, ensure};
 use crystal_core::battle::start::TrainerBattleStart;
 use crystal_core::models::pokemon::StatExperience;
@@ -72,6 +72,39 @@ const PARTY: [Partner; 6] = [
     },
 ];
 
+const ADENA_PARTY: [Partner; 6] = [
+    Partner {
+        species: "POLARISMA",
+        item: "MINT_BERRY",
+        moves: ["SAFEGUARD", "PSYCHIC_M", "THUNDERBOLT", "COLD_SNAP"],
+    },
+    Partner {
+        species: "WAYWOLF",
+        item: "MINT_BERRY",
+        moves: ["BONEMERANG", "MEGAHORN", "RAIL_SPIKE", "RIMEBRAND"],
+    },
+    Partner {
+        species: "REVERLOON",
+        item: "MINT_BERRY",
+        moves: ["DUSK_CHORUS", "SHADOW_BALL", "SURF", "SAP_FLARE"],
+    },
+    Partner {
+        species: "HARESKIFT",
+        item: "MINT_BERRY",
+        moves: ["BANK_SHOT", "ICE_SHARD", "PLAY_ROUGH", "SNOW_FENCE"],
+    },
+    Partner {
+        species: "CRAPPELLER",
+        item: "MINT_BERRY",
+        moves: ["MAGNETIC_RAIL", "PIKE_DRILL", "BELLY_DRUM", "AQUA_JET"],
+    },
+    Partner {
+        species: "PYROPINE",
+        item: "MINT_BERRY",
+        moves: ["SPIKES", "SLEEP_POWDER", "FLAMETHROWER", "ENERGY_BALL"],
+    },
+];
+
 // Only used to resume a saved battle that started with this roster.
 const INVERVEIL_TEAM: [Partner; 6] = [
     Partner {
@@ -108,9 +141,31 @@ const INVERVEIL_TEAM: [Partner; 6] = [
 
 /// Older packs can include the cabin without the complete regional battle catalog.
 pub(super) fn trainer(data: &GameDataSet) -> Option<Trainer> {
+    challenger(data, super::TRAINER, "RYAN", "FISHER", "MUSIC_MN_TIGHT_LINE", &PARTY)
+}
+
+pub(super) fn adena(data: &GameDataSet) -> Option<Trainer> {
+    challenger(
+        data,
+        super::ADENA_TRAINER,
+        "ADENA",
+        "COOLTRAINERF",
+        "MUSIC_MN_EYES_UP",
+        &ADENA_PARTY,
+    )
+}
+
+fn challenger(
+    data: &GameDataSet,
+    id: &str,
+    name: &str,
+    class: &str,
+    approach: &str,
+    members: &[Partner; 6],
+) -> Option<Trainer> {
     let champion = data.trainers.get("MN_CHAMPION")?;
     if !data.items.contains_key("FULL_RESTORE")
-        || PARTY.iter().any(|member| {
+        || members.iter().any(|member| {
             !data.minnesota_dex_members().any(|id| id == member.species)
                 || !data.pokemon.contains_key(member.species)
                 || !data.items.contains_key(member.item)
@@ -118,14 +173,14 @@ pub(super) fn trainer(data: &GameDataSet) -> Option<Trainer> {
     {
         return None;
     }
-    let party = PARTY.iter().map(|member| member.at_level(data, 100)).collect::<Option<_>>()?;
+    let party = members.iter().map(|member| member.at_level(data, 100)).collect::<Option<_>>()?;
 
     Some(Trainer {
-        name: "RYAN".into(),
-        trainer_id: super::TRAINER.into(),
+        name: name.into(),
+        trainer_id: id.into(),
         // Class and approach music are checked against existing saves. The
         // final battle selects its own policy and score by trainer ID.
-        trainer_class: "FISHER".into(),
+        trainer_class: class.into(),
         party,
         win_quote: String::new(),
         lose_quote: String::new(),
@@ -135,7 +190,7 @@ pub(super) fn trainer(data: &GameDataSet) -> Option<Trainer> {
         ai_move_flags: champion.ai_move_flags,
         ai_item_switch_flags: champion.ai_item_switch_flags,
         ai_layers: champion.ai_layers.clone(),
-        encounter_music: "MUSIC_MN_TIGHT_LINE".into(),
+        encounter_music: approach.into(),
     })
 }
 
@@ -227,11 +282,28 @@ pub(crate) fn apply_training(start: &mut TrainerBattleStart) {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use anyhow::{Context, Result};
     use crystal_core::battle::start::materialize_trainer_party;
     use crystal_core::models::Trainer;
 
     use super::{inverveil_team, paddarray_team, trainer};
+
+    #[test]
+    fn adena_and_ryan_have_distinct_teams() {
+        let mut species = BTreeSet::new();
+        let mut moves = BTreeSet::new();
+        for member in &super::ADENA_PARTY {
+            assert!(species.insert(member.species));
+            assert!(member.moves.iter().all(|&name| moves.insert(name)));
+            for opponent in &super::PARTY {
+                assert_ne!(member.species, opponent.species);
+                assert_ne!(member.item, opponent.item);
+                assert!(member.moves.iter().all(|name| !opponent.moves.contains(name)));
+            }
+        }
+    }
 
     #[test]
     #[ignore = "requires CRYSTAL_MINNESOTA_BATTLE_TEST_PACK"]
@@ -255,6 +327,11 @@ mod tests {
         assert_eq!(party[0].species.id, "BANKMAW");
         assert!(party.iter().all(|p| p.level == 100));
         data.validate_saved_trainer_enemy_party(&current, &party, &party[0])?;
+        let adena = super::adena(data).context("Adena's team")?;
+        let challengers = make(&adena)?;
+        assert_eq!(challengers.len(), 6);
+        assert!(challengers.iter().all(|p| p.level == 100 && p.item.is_some()));
+        data.validate_saved_trainer_enemy_party(&adena, &challengers, &challengers[0])?;
         let mut saved = make(&inverveil_team(data, &current)?)?;
         data.validate_saved_trainer_enemy_party(&current, &saved, &saved[0])?;
         saved[1].moves = party[1].moves.clone();

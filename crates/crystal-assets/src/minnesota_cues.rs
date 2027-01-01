@@ -12,11 +12,12 @@ pub(crate) fn has_wild_music(assets: &[ModpackAudioAsset]) -> bool {
 }
 
 // The post-League challenge originally used the Champion recording.
-pub(crate) fn has_ryan_music(assets: &[ModpackAudioAsset]) -> bool {
+pub(crate) fn has_cabin_music(assets: &[ModpackAudioAsset]) -> bool {
     assets.iter().any(|asset| {
         asset.kind == ModpackAudioKind::Music
             && (asset.id == MinnesotaTune::NORTH_STAR.id
-                || asset.id == MinnesotaTune::RYAN_BATTLE.id)
+                || asset.id == MinnesotaTune::RYAN_BATTLE.id
+                || asset.id == MinnesotaTune::ADENA_BATTLE.id)
     })
 }
 
@@ -93,9 +94,13 @@ impl GameDataSet {
         class: &str,
         id: &str,
     ) -> Option<&'static str> {
-        if id == crate::ryans_challenge::TRAINER {
-            return (map.starts_with("Mn") && has_ryan_music(&self.audio))
-                .then_some(MinnesotaTune::RYAN_BATTLE.id);
+        let cabin_theme = match id {
+            crate::ryans_challenge::TRAINER => Some(MinnesotaTune::RYAN_BATTLE.id),
+            crate::ryans_challenge::ADENA_TRAINER => Some(MinnesotaTune::ADENA_BATTLE.id),
+            _ => None,
+        };
+        if let Some(theme) = cabin_theme {
+            return (map.starts_with("Mn") && has_cabin_music(&self.audio)).then_some(theme);
         }
         let theme = match class {
             "CHAMPION" | "RED" => MinnesotaTune::NORTH_STAR.id,
@@ -220,6 +225,12 @@ mod tests {
             let data = with_music(&ids);
             let theme = |map, class, id| data.minnesota_trainer_theme(map, class, id);
             let ryan = crate::ryans_challenge::TRAINER;
+            let adena = crate::ryans_challenge::ADENA_TRAINER;
+            assert_eq!(
+                theme("MnRyansHouse", "COOLTRAINERF", adena),
+                Some(MinnesotaTune::ADENA_BATTLE.id)
+            );
+            assert_eq!(theme("Route29", "COOLTRAINERF", adena), None);
             assert_eq!(
                 theme("MnRyansHouse", "FISHER", ryan),
                 Some(MinnesotaTune::RYAN_BATTLE.id)

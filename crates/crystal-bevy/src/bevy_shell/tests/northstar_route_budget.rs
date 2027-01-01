@@ -493,7 +493,11 @@ fn check_lineups(data: &GameDataSet) -> Result<()> {
     state.sync_party_from_storage();
     let mut changed = 0;
     for (id, t) in &data.trainers.trainers {
-        if !id.starts_with("MN_") || id.starts_with("MN_JOSIE_") || id.starts_with("MN_RYAN") {
+        if !id.starts_with("MN_")
+            || id.starts_with("MN_JOSIE_")
+            || id.starts_with("MN_RYAN")
+            || id == "MN_ADENA_FINAL"
+        {
             continue;
         }
         let req = TrainerBattleRequest::new(&t.trainer_class, id, "");

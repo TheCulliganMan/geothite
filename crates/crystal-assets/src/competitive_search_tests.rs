@@ -25,6 +25,11 @@ fn ryan_rewards_switch_pressure_without_changing_other_trainers() {
     let profile = TrainerBattleProfile::for_trainer(crate::ryans_challenge::TRAINER, "FISHER");
     assert_eq!(profile, TrainerBattleProfile::Ryan);
     assert_eq!(
+        TrainerBattleProfile::for_trainer(crate::ryans_challenge::ADENA_TRAINER, "COOLTRAINERF"),
+        TrainerBattleProfile::Adena
+    );
+    assert!(!TrainerBattleProfile::for_class("COOLTRAINERF").is_cabin());
+    assert_eq!(
         TrainerBattleProfile::for_trainer("OTHER", "FISHER"),
         TrainerBattleProfile::Endurance
     );
@@ -36,6 +41,36 @@ fn ryan_rewards_switch_pressure_without_changing_other_trainers() {
     assert!(open < spikes && spikes < trapped);
     state.enemy_party[1].hp = 0;
     assert!(data.competitive_style_value(&state, profile) < trapped);
+}
+
+#[test]
+fn adena_protects_against_revealed_sleep_moves() {
+    let data = crate::GameDataSet::default();
+    let mut state = ryan_position();
+    let value = |state: &BattleCombatState| {
+        data.competitive_style_value(state, TrainerBattleProfile::Adena)
+    };
+    let ordinary = value(&state);
+    state.enemy_safeguard_turns = 3;
+    let guarded = value(&state);
+    assert!(guarded > ordinary);
+    state.player_used_moves.push("SPORE".into());
+    assert!(value(&state) > guarded);
+    state.enemy_safeguard_turns = 0;
+    assert_eq!(value(&state), ordinary);
+    state.enemy_reflect_turns = 3;
+    assert!(value(&state) > ordinary);
+    state.enemy_reflect_turns = 0;
+    assert!(
+        crate::ryans_challenge::adena_switch_margin(&state)
+            > crate::ryans_challenge::switch_margin(&state)
+    );
+    state.enemy.status = Some("SLEEP".into());
+    state.enemy.sleep_turns = 2;
+    state.enemy.speed = state.player.speed;
+    let exposed = crate::ryans_challenge::adena_restore_margin(&state);
+    state.enemy_safeguard_turns = 3;
+    assert!(crate::ryans_challenge::adena_restore_margin(&state) < exposed);
 }
 
 #[test]

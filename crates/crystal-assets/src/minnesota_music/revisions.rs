@@ -127,18 +127,20 @@ pub fn wild_theme(id: &str) -> Option<&'static BattleTheme> {
     WILD_THEMES.iter().find(|theme| theme.tune.id == id)
 }
 
-static RYAN_THEME: BattleTheme = BattleTheme::new(
-    MinnesotaTune::RYAN_BATTLE,
-    Recording::new("4aba8671", 118_137, 2_835_277),
-);
+static CABIN_THEMES: [BattleTheme; 2] = [
+    BattleTheme::new(
+        MinnesotaTune::RYAN_BATTLE,
+        Recording::new("4aba8671", 118_137, 2_835_277),
+    ),
+    BattleTheme::new(
+        MinnesotaTune::ADENA_BATTLE,
+        Recording::new("2ec1787d", 118_137, 2_835_277),
+    ),
+];
 
 /// Look up a built-in battle theme for playback when the pack lacks that program.
 pub fn battle_theme(id: &str) -> Option<&'static BattleTheme> {
-    if id == RYAN_THEME.tune.id {
-        Some(&RYAN_THEME)
-    } else {
-        wild_theme(id)
-    }
+    CABIN_THEMES.iter().find(|theme| theme.tune.id == id).or_else(|| wild_theme(id))
 }
 
 // Only compile a score when requested. The browser can poll the same request
@@ -357,11 +359,11 @@ pub fn listening_recordings(
 ) -> Result<Vec<crate::ModpackAudioAsset>> {
     let mut result = games::additional_recordings(assets)?;
     let wild = crate::minnesota_cues::has_wild_music(assets);
-    let ryan = crate::minnesota_cues::has_ryan_music(assets);
+    let cabin = crate::minnesota_cues::has_cabin_music(assets);
     for theme in WILD_THEMES
         .iter()
         .filter(|_| wild)
-        .chain(ryan.then_some(&RYAN_THEME))
+        .chain(CABIN_THEMES.iter().filter(|_| cabin))
     {
         let id = theme.tune.id;
         if assets.iter().any(|asset| asset.id == id) {
@@ -431,7 +433,7 @@ mod tests {
 
     #[test]
     fn built_in_battles_skip_the_intro_and_rejoin_the_first_riff() -> Result<()> {
-        for theme in super::WILD_THEMES.iter().chain([&super::RYAN_THEME]) {
+        for theme in super::WILD_THEMES.iter().chain(&super::CABIN_THEMES) {
             let id = theme.tune.id;
             let source = super::battle_theme(id).expect("built-in battle").source()?;
             let song = pcm::decode_program_source(source)?;

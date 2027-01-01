@@ -40,6 +40,17 @@ impl TrainerPortraitOverrides {
         )
     }
 
+    /// Adena's battle and dialogue portrait in 56×56 row order.
+    ///
+    /// # Errors
+    /// Returns an error if the embedded palette or portrait grid is malformed.
+    pub fn cabin_adena_portrait() -> Result<Vec<[u8; 4]>> {
+        crate::cast_pixels::portrait(
+            "mn_cabin_adena",
+            include_bytes!("../../../planning/minnesota/npcs/cabin/mn_cabin_adena.json"),
+        )
+    }
+
     /// Read the optional manifest and validate exact trainer/class references and banks.
     ///
     /// # Errors
@@ -100,7 +111,7 @@ impl TrainerPortraitOverrides {
         })
     }
 
-    /// Add the runtime cabin challenger and use dedicated Minneapolis rider
+    /// Add the runtime cabin challengers and use dedicated Minneapolis rider
     /// portraits in older packs with the original Camper and Picnicker art.
     /// Custom art and the pack's serialized bindings remain untouched.
     ///
@@ -141,17 +152,17 @@ impl TrainerPortraitOverrides {
                 bindings.trainers.entry(id.to_owned()).or_insert(portrait);
             }
         }
-        // Ryan joins the trainer catalog at load time, after pack publication.
-        if catalog.get("MN_RYAN_FINAL").is_some_and(|trainer| {
-            trainer.trainer_id == "MN_RYAN_FINAL" && trainer.trainer_class == "FISHER"
-        }) {
-            bindings
-                .trainers
-                .entry("MN_RYAN_FINAL".to_owned())
-                .or_insert_with(|| TrainerPortraitOverride {
-                    trainer_class: "FISHER".to_owned(),
-                    portrait: "mn_cabin_ryan".to_owned(),
+        // The cabin trainers join the catalog after pack publication.
+        for (id, class, portrait) in [
+            (crate::ryans_challenge::TRAINER, "FISHER", "mn_cabin_ryan"),
+            (crate::ryans_challenge::ADENA_TRAINER, "COOLTRAINERF", "mn_cabin_adena"),
+        ] {
+            if catalog.get(id).is_some_and(|t| t.trainer_id == id && t.trainer_class == class) {
+                bindings.trainers.entry(id.to_owned()).or_insert_with(|| TrainerPortraitOverride {
+                    trainer_class: class.to_owned(),
+                    portrait: portrait.to_owned(),
                 });
+            }
         }
         for (first, class, shared, rider, fingerprint) in [
             (

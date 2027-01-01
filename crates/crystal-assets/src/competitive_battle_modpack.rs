@@ -293,6 +293,7 @@ impl GameDataSet {
         // margin prices the extra turn conceded to the opponent.
         let switch_margin = match profile {
             TrainerBattleProfile::Ryan => crate::ryans_challenge::switch_margin(&planning),
+            TrainerBattleProfile::Adena => crate::ryans_challenge::adena_switch_margin(&planning),
             TrainerBattleProfile::Switching => 60,
             _ => 100,
         };
@@ -320,10 +321,14 @@ impl GameDataSet {
                 item_id: item_id.clone(),
             };
             // Preserve a limited item unless it improves the position enough.
-            let margin = if profile == TrainerBattleProfile::Ryan && item_id == "FULL_RESTORE" {
-                crate::ryans_challenge::restore_margin(&planning)
-            } else {
-                80
+            let margin = match (profile, item_id.as_str()) {
+                (TrainerBattleProfile::Ryan, "FULL_RESTORE") => {
+                    crate::ryans_challenge::restore_margin(&planning)
+                }
+                (TrainerBattleProfile::Adena, "FULL_RESTORE") => {
+                    crate::ryans_challenge::adena_restore_margin(&planning)
+                }
+                _ => 80,
             };
             let score =
                 self.competitive_action_score(&planning, &action, true, profile, &mut search)?
@@ -523,7 +528,7 @@ impl GameDataSet {
                 .filter(|entry| entry.0 <= combat.player.level)
                 .map(|entry| entry.1.clone())
                 .collect::<BTreeSet<_>>();
-            if profile == TrainerBattleProfile::Ryan {
+            if profile.is_cabin() {
                 legal.extend(combat.player.species.tmhm_learnset.iter().cloned());
                 crate::ryans_challenge::anticipate_reply(
                     self,
@@ -556,7 +561,7 @@ impl GameDataSet {
                 })
                 .collect::<Vec<_>>();
             legal.sort_by(|a, b| b.cmp(a));
-            if profile == TrainerBattleProfile::Ryan {
+            if profile.is_cabin() {
                 // A second attack type can punish a switch that looks free
                 // against four slightly different versions of the same move.
                 let mut types = BTreeSet::new();
@@ -876,7 +881,7 @@ impl GameDataSet {
     ) -> i32 {
         let own = &state.enemy;
         let foe = &state.player;
-        if profile != TrainerBattleProfile::Ryan && (own.hp == 0 || foe.hp == 0) {
+        if !profile.is_cabin() && (own.hp == 0 || foe.hp == 0) {
             return 0;
         }
         let hp = |p: &Pokemon| i32::from(p.hp) * 100 / i32::from(p.max_hp.max(1));
@@ -897,6 +902,7 @@ impl GameDataSet {
         };
         let value = match profile {
             TrainerBattleProfile::Ryan => return crate::ryans_challenge::position_value(self, state),
+            TrainerBattleProfile::Adena => return crate::ryans_challenge::adena_position(self, state),
             TrainerBattleProfile::Balanced => 0,
             TrainerBattleProfile::Offensive => 100 - hp(foe),
             TrainerBattleProfile::Setup => {

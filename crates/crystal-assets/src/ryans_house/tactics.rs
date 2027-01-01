@@ -1,4 +1,4 @@
-//! Ryan's evaluation of the competitive planner's public simulations.
+//! Cabin challengers' evaluation of the competitive planner's public simulations.
 
 use std::collections::BTreeSet;
 
@@ -141,4 +141,48 @@ pub(crate) fn position_value(data: &GameDataSet, state: &BattleCombatState) -> i
         score += weight * i32::from(attack.clamp(0, 4));
     }
     score.min(900)
+}
+
+// A revealed sleep move can use up two teammates' berries on a single pivot.
+// Stay in to finish the exchange when awake, especially behind Safeguard.
+pub(crate) fn adena_switch_margin(state: &BattleCombatState) -> i32 {
+    let awake = state.enemy.status.as_deref() != Some("SLEEP");
+    if awake && (state.enemy_safeguard_turns > 0 || showed_sleep(state)) {
+        1_600
+    } else if awake && state.enemy.hp > state.enemy.max_hp / 3 {
+        650
+    } else {
+        switch_margin(state)
+    }
+}
+
+fn showed_sleep(state: &BattleCombatState) -> bool {
+    state.player_used_moves.iter().any(|id| {
+        matches!(id.as_str(), "SPORE" | "SLEEP_POWDER" | "LOVELY_KISS" | "HYPNOSIS" | "SING")
+    })
+}
+
+pub(crate) fn adena_position(data: &GameDataSet, state: &BattleCombatState) -> i32 {
+    // The common planner values the immediate turn. Include the remaining
+    // protected turns when weighing a screen against a damaging move.
+    let turns = i32::from(state.enemy_safeguard_turns.min(4));
+    // Wait for evidence before spending a healthy attacker's turn on coverage.
+    let protection = if showed_sleep(state) { 220 } else { 45 };
+    let wall = if state.player.attack >= state.player.special_attack { 90 } else { 20 };
+    let screened = i32::from(state.enemy_reflect_turns.min(4)) * wall;
+    position_value(data, state) + turns * protection + screened
+}
+
+// A slower partner facing a revealed sleep move risks immediately
+// falling asleep again after a cure. Prefer a protected or faster reply.
+pub(crate) fn adena_restore_margin(state: &BattleCombatState) -> i32 {
+    if state.enemy_safeguard_turns == 0
+        && showed_sleep(state)
+        && state.enemy.status.as_deref() == Some("SLEEP")
+        && state.enemy.speed <= state.player.speed
+    {
+        1_900
+    } else {
+        restore_margin(state)
+    }
 }

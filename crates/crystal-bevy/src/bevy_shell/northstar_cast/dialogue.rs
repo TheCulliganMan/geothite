@@ -422,6 +422,14 @@ impl Illustration {
             return Some(Self::Tamarack);
         }
         let current = pages.split('\u{1e}').nth(page).unwrap_or_default();
+        if map == "MnRyansHouse" && name.eq_ignore_ascii_case("ADENA") {
+            let reaction = match (label, page) {
+                ("MnAdenaChallengeText", 0 | 4) => Reaction::Resolve,
+                ("MnAdenaAfterText", 2) => Reaction::Warm,
+                _ => Reaction::for_page(current, label),
+            };
+            return Some(Self::Visitor("ADENA", super::CABIN_ADENA, reaction));
+        }
         if map == "MnRyansHouse" && name.eq_ignore_ascii_case("RYAN") {
             let reaction = match (label, page) {
                 ("MnRyanChampionText", 0 | 4 | 5) => Reaction::Resolve,

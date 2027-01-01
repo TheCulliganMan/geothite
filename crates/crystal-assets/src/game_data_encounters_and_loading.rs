@@ -3514,13 +3514,13 @@ impl GameDataSet {
         state: &crystal_core::state::GameState,
         request: TrainerBattleRequest,
     ) -> Result<TrainerBattleStartStatus> {
-        if request.trainer_id == crate::ryans_challenge::TRAINER
+        if crate::ryans_challenge::is_challenger(&request.trainer_id)
             && !crate::ryans_challenge::unlocked(state)
         {
-            anyhow::bail!("Ryan only battles Hall of Fame trainers");
+            anyhow::bail!("Cabin challenges require Hall of Fame entry");
         }
         if self.uses_scaled_trainer(&request.source_script, &request.trainer_id)
-            || request.trainer_id == crate::ryans_challenge::TRAINER
+            || crate::ryans_challenge::is_challenger(&request.trainer_id)
             || request.trainer_id.starts_with("MN_JOSIE_")
             || crate::gym_specialties::applies(self, &request.trainer_id)
             || crate::battle_quality::applies(self, &request.trainer_id)
