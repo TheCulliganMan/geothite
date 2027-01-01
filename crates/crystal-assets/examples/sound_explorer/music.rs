@@ -135,7 +135,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Louder Than the Falls",
         place: "Ryan · Baptism River",
         section: "MN · Battles",
-        note: "Ryan lifts two fingers. Six heads turn. Solo the second pulse in bars 2–4 to hear RYAN in Morse, then the lead in bars 37–39.",
+        note: "Ryan lifts two fingers. Six heads turn. Solo the second pulse in bars 2–4 to hear RYAN in Morse, then the lead in bars 69–71.",
     },
     catalog::Track {
         cue: northstar_score::LONG_WAY_HOME,

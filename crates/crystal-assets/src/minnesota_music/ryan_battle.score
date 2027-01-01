@@ -1,82 +1,151 @@
-// Louder Than the Falls • Ryan at the Baptism River • D minor
-// Keep one tempo. The two fingers land a half bar apart, alone over low D.
+// Louder Than the Falls • Ryan at the Baptism River • A minor
+// Two fingers. Six heads turn. The falls run down in six notes.
 @drive
 @master 3
-@pulse 2 2
-@mix 12 10 1 5
-D3:6! -:2 D3:5! -:3 | A3:6! -:2 A3:5! -:3 | D2:8 D2:8 | R....<w>R....<w>
-// Six notes descend through the spray. Under them the second pulse signals R Y A N.
-// .-.  -.--  .-  -.   One step for a dot, three for a dash, three between letters.
-D5:6= A4:6 F4:4 | D3 - D3:3 - D3 -:3 A3:3 - A3 - | D2:8 -:2 D2:4 A2:2 | d.....u.S.....u.
-E4:6 C4:4 A3:6 | A3:3 - A3:3 -:3 F3 - F3:3 - | A2:6 C3:4 F2:6 | K.....d...K..<w>
-D4:6 E4:2 C#4:5 A3:2 - | -:2 E3:3 - E3 -:9 | A2:4 E2:4 A2:4 A2:3 - | d.....u.S..gK...
-@loop
-// I. Paddarray. The lower voice holds the fifth. Leave the gap before the leap.
-@pulse 2 1
-@mix 12 10 1 5
-D4:6! -:2 A3:3 F4:5 | A3:8= F3:3 D4:5 | D2:4 -:2 D3:2 D2:3 - A2:4 | K.....d.S..ud...
-E4:6 D4:2 C#4:4 A3:4 | A3:4 E3:4 A3:6 E3:2 | A2:4 E2:2 A2:2 A2:4 C#3:4 | d...g..uS...d.g.
-D4:6! -:2 A#3:3 F4:5 | F3:8= D3:3 A3:5 | A#2:4 -:2 F3:2 A#2:3 - F2:4 | K.....d.S..ud...
-G4:5 F4 D4:2 A#3:4 A3:4 | D4:4 A#3:4 G3:4 E3:4 | G2:4 D3:2 G2:2 G2:4 A2:4 | d...g..uS...d.gg
-D4:6! -:2 A3:3 A4:5 | A3:4 D3:4 F3:3 D4:5 | D2:4 -:2 D3:2 D2:3 - A2:4 | K.....d.S..ud...
-G4:4 E4:4 C4:6 E4:2 | E4:4 C4:4 G3:4 C4:4 | C3:4 G2:2 C3:2 C3:4 G2:4 | d...g..uS...d.g.
-F4:6 D4:2 G4:6 D4:2 | D4:4 A#3:4 D4:4 A#3:4 | A#2:4 F2:4 G2:4 D3:4 | K...d...S...d..u
-E4:3 D4 C#4:4 A3:6 -:2 | A3:4 E3:4 C#3:4 E3:2 -:2 | A2:3 - A2:3 - E2:4 A2:3 - | K...K...S..gK...
-// II. Gloamowl. The same shape in the rafters. The low echo comes in after the beat.
-@pulse 1 2
-@mix 11 10 1 3
-A4:8= F4:4 D4:4 | -:4 D4:5 A3:3 F3:4 | D2:6 A2:2 D3:4 A2:4 | d...b..uS...d.b.
-G4:8= E4:4 C4:4 | -:4 C4:5 G3:3 E3:4 | C3:6 G2:2 C3:4 G2:4 | d...b..uS..ug...
-F4:8= D4:4 A#3:4 | -:4 A#3:5 F3:3 D3:4 | A#2:6 F2:2 A#2:4 F2:4 | d...b..uS...d.b.
-E4:6 D4:2 C#4:4 E4:4 | A3:4 E3:4 A3:4 C#4:4 | A2:6 E2:2 A2:4 E3:4 | K...d...S...d.gg
-F4:3 A4 D5:8= C5:4 | D4:4 F4:6 A4:2 G4:4 | D2:4 A2:4 D3:4 C3:4 | d...g.u.S..ud...
-A#4:6 A4:2 G4:4 D4:4 | G4:4 F4:2 D4:2 A#3:4 G3:4 | G2:4 D3:4 G2:4 D3:4 | d...g.u.S...d..g
-F4:6 A4:2 E4:6 G4:2 | D4:4 A3:4 C4:4 G3:4 | D2:6 D3:2 C3:6 G2:2 | K.....d.S.....d.
-D4:6 F4:2 C#4:6 -:2 | A#3:4 F3:4 A3:6 -:2 | A#2:6 F2:2 A2:6 -:2 | K.....d.S...<ww>
-// III. Mosquitan. Cut holes in the chords. The three heavy attacks walk across the snare.
-@pulse 2 2
-@mix 12 10 1 5
-D4:3! -:3 D4:3! -:3 F4:4 | A3:3! -:3 A3:3! -:3 D4:4 | D2:4 A2:2 D2:4 A2:2 D3:4 | R...s.K.S...K...
-E4:3! -:3 C4:3! -:3 G3:4 | C4:3 -:3 G3:3 -:3 E3:4 | C3:4 G2:2 C3:4 G2:2 C3:4 | d...s.K.S...K..g
-D4:3! -:3 F4:3! -:3 A#4:4 | A#3:3 -:3 D4:3 -:3 F4:4 | A#2:4 F2:2 A#2:4 F2:2 A#2:4 | R...s.K.S...K...
-A4:6 E4:2 C#4:4 A3:4 | E4:3 -:3 C#4:3 -:3 E3:4 | A2:4 E2:2 A2:4 E2:2 A2:4 | d...s.K.S..uK..g
-D4:3! -:3 F4:3! -:3 A4:4 | F3:3 - A3:4 D4:4 F4:4 | D2:4 A2:2 D2:4 A2:2 D3:4 | R...s.K.S...K...
-G4:3! -:3 E4:3! -:3 C4:4 | E4:3 - C4:4 G3:4 E3:4 | C3:4 G2:2 C3:4 G2:2 C3:4 | d...s.K.S...K..g
-D4:4 G4:6 F4:2 D4:4 | A#3:4 D4:6 A#3:2 G3:4 | G2:3 D3 G2:4 G2:3 D3 G2:4 | K..ud...S..ud...
-E4:4 A4:6 G4:2 E4:4 | C#4:4 E4:6 C#4:2 A3:4 | A2:3 E3 A2:4 A2:3 E3 A2:4 | K..ud...S..uK.gg
-// IV. Waywolf. Sing the leap over a descending bass. Every held note changes harmony.
-@pulse 2 1
 @mix 12 10 1 3
-F4:4 A4:4 D5:8= | D4:4 F4:4 A4:6 F4:2 | D3:4 A2:2 D3:2 D2:4 A2:4 | x...n..ud...n...
-C#5:6 B4:2 A4:6 E4:2 | A4:4 E4:4 C#4:4 E4:4 | C#3:4 A2:2 E3:2 C#3:4 A2:4 | d...n.u.d..un..g
-C5:6 G4:2 E4:4 G4:4 | G4:4 E4:4 C4:4 E4:4 | C3:4 G2:2 C3:2 C3:4 G2:4 | d...n..ud...n...
-A#4:4 A4:2 F4:2 D4:8= | F4:4 D4:4 A#3:4 F3:4 | A#2:4 F2:2 A#2:2 A#2:4 F2:4 | K...n.u.d..un..g
-G4:6 A4:2 A#4:4 D5:4 | D4:4 A#3:4 G4:4 F4:4 | G2:4 D3:2 G2:2 G2:4 A#2:4 | K...n..ud...n...
-C5:4 A4:4 F4:6 C4:2 | A4:4 F4:4 C4:4 A3:4 | F2:4 C3:2 F2:2 F2:4 A2:4 | d...n.u.d..un..g
-D4:4 F4:4 G4:4 D4:4 | A#3:4 D4:4 D4:4 A#3:4 | A#2:4 F2:2 A#2:2 G2:4 D3:4 | K...n..ud...n...
-E4:3 F4 E4:4 C#4:6 -:2 | A3:4 E3:4 A3:6 -:2 | A2:4 E3:2 A2:2 A2:4 E2:2 -:2 | K...n..uS...<ww>
-// V. Borealynx. The signal now occupies the high part. The bass keeps the first two blows.
-@pulse 1 2
-@mix 12 10 1 5
-D4 - D4:3 - D4 -:3 A4:3 - A4 - | A3:6 F3:4 D4:4 A3:2 | D2:6 -:2 D2:6 -:2 | R.....g.K.....g.
-A4:3 - A4:3 -:3 F4 - F4:3 - | E4:6 C4:4 D4:4 A#3:2 | A2:6 -:2 A#2:6 -:2 | R.....g.K.....g.
--:2 E4:3 - E4 -:9 | C#4:6 A3:4 E3:6 | A2:6 -:2 A2:6 -:2 | R.....g.K...<ww>
-A3:4 D4:6 A4:6 | F3:4 A3:6 D4:6 | D2:6 A2:2 D3:4 D2:4 | K...d...S..ud...
+A3:3! - A3:3! - E5:2 D5 C5 A4:2 G4 E4 | E3:3! - E3:3! - E4:2 D4 C4 A3:2 G3 E3 | A2:3 - A2:3 - A3:2 G3 E3 D3:2 C3 B2 | K...K...n.gu..gg
+// Pulse two spells R Y A N across the bar lines. A dot is one step, a dash three.
+// .-.  -.--  .-  -.   Leave three steps between letters.
+A4:6= C5:2 E5:5 D5 C5:2 | A3 - A3:3 - A3 -:3 E4:3 - E4 - | A2:2 A3 A2 E3:2 A2:2 A2:3 E3 C3:2 A2:2 | d..gn..ud..gn.c.
+C5:4 B4:3 A4 A4:3 C5 F5:4 | E4:3 - E4:3 -:3 C4 - C4:3 - | G#2:4 E3:2 B2:2 F2:3 C3 A2:2 F2:2 | d..u..g.K...n..g
+D5:3 B4 G#4:4 E4:2 B3:2 E4:3 - | -:2 D4:3 - D4 -:9 | E2:3 B2 E2:2 G#2:2 E2:2 B2:2 E3:3 - | d..u..g.K..gn...
+@loop
+// I. Paddarray. Two short strokes low down, then a long leap over the current.
 @pulse 2 1
-@mix 12 11 1 5
-A#4:4 F4:6 D4:6 | D4:4 A#3:6 F3:6 | A#2:4 F2:2 A#2:2 A#2:4 F3:4 | K...d...S..ud...
-C5:4 G4:6 E4:6 | E4:4 C4:6 G3:6 | C3:4 G2:2 C3:2 C3:4 G2:4 | K...d...S..ud...
-D5:4 A4:6 F4:6 | F4:4 D4:6 A3:6 | D3:4 A2:2 D3:2 D2:4 A2:4 | K...d...S..ud.gg
-E4:4 C#4:4 A3:4! -:4 | C#4:4 A3:4 E3:4! -:4 | A2:4 E2:4 A2:4 -:4 | R...K...R.......
-// VI. Crappeller. Bring the opening back in octaves. The same six notes drown out the falls.
+@mix 13 10 1 3
+A3:2! - A3:2! - E4:2 C5:5 B4 A4:2 | E3:2 - E3:2 - A3:2 E4:3 G4 E4:2 C4:2 | A2:2 - A2:2 - E3:2 A2:3 A3 E3:2 C3:2 | K..d..n.d..gn..u
+G4:3 D4 B3:4 D4:2 G4:2 B4:3 - | D4:3 B3 G3:4 B3:2 D4:2 G4:3 - | A2:2 A3 A2 D3:2 A2:2 G2:2 G3 G2 D3:2 G2:2 | d.c.n..ud.u.n..g
+A3:2! - A3:2! - F4:2 C5:5 A4 G4:2 | F3:2 - F3:2 - C4:2 A4:3 F4 C4:2 E4:2 | A2:2 - A2:2 - F3:2 F2:3 F3 C3:2 A2:2 | d..d..n.d..gn..u
+B4:3 G#4 E4:4 F4:3 E4 B3:4 | G#4:3 E4 B3:4 D4:3 B3 G#3:4 | E2:2 E3 E2 B2:2 E2:2 E2:2 E2 E2 B2:2 G#2:2 | d..un..uK...n.gg
+A3:2! - A3:2! - E4:2 C5:3 D5 E5:4 | E3:2 - E3:2 - A3:2 E4:3 G4 A4:4 | A2:2 - A2:2 - E3:2 A2:3 A3 E3:2 C3:2 | d..d..n.d..gn..u
+G5:4 E5:3 C5 G4:4 C5:4 | C5:4 A4:3 E4 C4:2 A3:2 C4:2 E4:2 | A2:2 A3 A2 E3:2 A2:2 A2:2 A3 A2 G2:2 A2:2 | d.c.n..ud.u.n..g
+F5:2 E5 D5 C5:2 A4 F4 D5:2 C5 B4 A4:2 G4 D4 | A4:4 F4:2 C4:2 B4:4 D4:2 B3:2 | F2:3 F3 C3:2 A2:2 D2:3 D3 B2:2 G2:2 | d..u..n.d..u..n.
+E4:2 B3:2 E4:2 G#4:2 B4:3 A4 G#4:2 E4:2 | B3:2 G#3:2 B3:2 E4:2 G#4:3 E4 B3:2 G#3:2 | E2:2 E2 E2 B2:2 E3:2 E2:2 E2 E2 B2:2 E3:2 | K.u.n..ud.u.n.gg
+// The two strokes become an accompaniment to a much longer answer.
+@pulse 1 2
+@mix 12 10 1 2
+E5:7= D5 C5:4 A4:4 | A3:2! - A3:2! - E4:2 C5:5 B4 A4:2 | A2:2 A3 A2 E3:2 A2:2 A2:2 A3 A2 E3:2 G2:2 | a...n..ud.c.n.u.
+B4:6 G4:2 D5:3 B4 G4:4 | G3:2 - G3:2 - D4:2 B4:3 G4 D4:4 | G2:2 A2 G2 D3:2 G2:2 G2:2 A2 G2 D3:2 B2:2 | d.u.n..ud.c.n.u.
+C5:7= A4 F5:4 E5:2 C5:2 | A3:2! - A3:2! - F4:2 C5:5 A4 G4:2 | F2:2 F3 F2 C3:2 F2:2 F2:2 F3 F2 C3:2 A2:2 | d..gn.u.d..gn.c.
+B4:6 G#4:2 E5:4 D5:2 B4:2 | G#3:2 - G#3:2 - E4:2 B4:3 G#4 E4:4 | E2:2 E3 E2 B2:2 E2:2 E2:2 E2 E2 B2:2 G#2:2 | d.c.n.u.d.c.n.gg
+A4:3 D5 F5:4 E5:3 D5 A4:4 | F4:3 A4 D5:4 C5:3 A4 F4:2 D4:2 | D2:2 D3 D2 A2:2 D2:2 D2:2 D3 D2 A2:2 D3:2 | d.u.n..ud.c.n.u.
+G4:3 C5 E5:4 G5:3 E5 C5:4 | E4:3 G4 C5:4 E5:3 C5 G4:2 E4:2 | A2:2 E3 A2 C3:2 G2:2 A2:2 E3 A2 C3:2 G2:2 | d..gn.u.d..gn.c.
+D5:3 A4 F4:2 D4:2 G4:3 B4 D5:4 | F4:3 D4 A3:2 F3:2 B3:3 D4 G4:4 | D2:3 D3 A2:2 D3:2 B2:3 D3 G2:2 B2:2 | d..u..n.d..u..n.
+E5:2 D5 B4 G#4:2 E4 B3 F4:3 E4 B3:2 G#3:2 | G#4:2 F4 D4 E4:2 B3 G#3 D4:3 B3 G#3:2 E3:2 | E2:2 E2 E2 B2:2 E3:2 E2:2 E2 E2 B2:2 E3:2 | d..un..uK..gn.gg
+// II. Gloamowl. The shadow crosses the beat two steps behind.
+@pulse 1 2
+@mix 12 9 1 3
+F5:3 C5 A4:2 F4:2 C5:6 -:2 | -:2 F4:3 C4 A3:2 F3:2 C4:4 A3:2 | A2:3 C3:3 F3:2 A2:3 C3:3 F2:2 | d..un.c.d..un.c.
+E5:3 C5 G4:2 E4:2 G4:3 C5 E5:4 | -:2 E4:3 C4 G3:2 E3:2 G3:2 C4:2 E4:2 | A2:3 E3:3 G3:2 G2:3 E3:3 C3:2 | d..un.c.d.c.n.g.
+D5:3 A4 F4:2 D4:2 A4:6 -:2 | -:2 D4:3 A3 F3:2 D3:2 A3:4 F3:2 | D2:3 A2:3 D3:2 F2:3 A2:3 D3:2 | d..un.c.d..un.c.
+B4:3 G#4 E4:2 B3:2 E4:3 G#4 B4:4 | -:2 B3:3 G#3 E3:2 B2:2 E3:2 G#3:2 B3:2 | E2:3 B2:3 E3:2 G#2:3 B2:3 E2:2 | d..un.c.d.c.n.g.
+C5:3 A4 E4:2 C4:2 E4:3 A4 C5:4 | -:2 C4:3 A3 E3:2 C3:2 E3:2 A3:2 C4:2 | A2:3 E3:3 A3:2 C3:3 E3:3 A2:2 | d..un.c.d..un.c.
+D5:3 B4 G4:2 D4:2 B4:3 D5 G5:4 | -:2 D4:3 B3 G3:2 D3:2 G3:2 B3:2 D4:2 | G2:3 D3:3 G3:2 B2:3 D3:3 G2:2 | d..un.c.d.c.n.g.
+F5:4 C5:2 A4:2 D5:4 B4:2 G4:2 | A4:2 F4:2 A4:2 C5:2 B4:2 G4:2 D4:2 B3:2 | F2:3 C3 F2:2 A2:2 D2:3 G2 B2:2 D3:2 | d..u..n.d..u..n.
+E5:6 B4:2 G#4:3 E4 B3:2 E4:2 | G#4:3 B4 G#4:2 E4:2 B3:3 G#3 E3:2 B3:2 | E2:2 E3 E2 B2:2 E2:2 E2:2 E2 E2 B2:2 G#2:2 | d..un..ud.u.n.gg
+// The shadow arrives first. The melody vaults over it.
 @pulse 2 2
-@mix 13 11 1 5
-D5:6! -:2 A4:3 F5:5 | D4:6! -:2 A3:3 F4:5 | D2:4 -:2 D3:2 D2:3 - A2:4 | R...S.d.K..uS...
-E5:6 D5:2 C#5:4 A4:4 | E4:6 D4:2 C#4:4 A3:4 | A2:4 E2:2 A2:2 A2:4 C#3:4 | K...S..ud...S..g
-D5:6! -:2 A#4:3 F5:5 | D4:6! -:2 A#3:3 F4:5 | A#2:4 -:2 F3:2 A#2:3 - F2:4 | R...S.d.K..uS...
-G4:5 F4 D4:2 A#3:4 A3:4 | D4:4 A#3:4 G3:4 E3:4 | G2:4 D3:2 G2:2 G2:4 A2:4 | K...S..ud...S.gg
-D4:6! -:2 D4:6! -:2 | A3:6! -:2 A3:6! -:2 | D2:4 A2:4 D2:4 A2:4 | R...S...R...S...
-D5:6 A4:6 F4:4 | F4:6 D4:6 A3:4 | D2:4 D3:2 A2:2 D2:4 A2:4 | K...S..ud...S..g
 @mix 12 10 1 5
-E4:6 C4:4 A3:6 | C4:6 G3:4 F3:6 | C3:6 G2:4 F2:6 | K.....d...K..<w>
-D4:6 E4:2 C#4:5 A3 A3! - | -:2 E3:3 - E3 -:9 | A2:4 E2:4 A2:4 A2:3 - | d.....u.S..gK...
+-:3 E4:3 A4:2 C5:4 E5:4 | A3:2! - A3:2 - E4:2 A3 A3 C4:2 E4:2 E4:2 | A2:2 A3 A2 E3:2 A2:2 A2:2 A2 A2 E3:2 A2:2 | K..d..n.d.g.n..u
+-:3 G4:3 C5:2 E5:4 G5:4 | G3:2! - G3:2 - D4:2 G3 G3 C4:2 D4:2 G3:2 | A2:2 A3 A2 E3:2 A2:2 A2:2 A2 A2 E3:2 G2:2 | d..d..n.d..gn..u
+-:3 D4:3 G4:2 B4:4 D5:4 | G3:2! - G3:2 - D4:2 G3 G3 B3:2 D4:2 G3:2 | G2:2 G3 G2 D3:2 G2:2 G2:2 G2 G2 D3:2 G2:2 | d..d..n.d..gn..u
+F5:3 D5 A4:2 F4:2 A4:3 D5 F5:4 | A3:2! - A3:2 - D4:2 A3 A3 F4:2 D4:2 D4:2 | D2:2 D3 D2 A2:2 D2:2 D2:2 D2 D2 A2:2 D3:2 | d..un..ud.u.n.gg
+A5:6= G5:2 F5:3 E5 C5:4 | C4:2! - C4:2 - F4:2 C4 C4 A3:2 C4:2 A3:2 | F2:2 F3 F2 C3:2 F2:2 F2:2 F2 F2 C3:2 F2:2 | K..d..n.d.g.n..u
+G5:6= E5:2 C5:3 B4 G4:4 | B3:2! - B3:2 - E4:2 B3 B3 G3:2 C4:2 G3:2 | E2:2 E3 E2 B2:2 E2:2 E2:2 E2 E2 B2:2 E2:2 | d..un.c.d.c.n.g.
+F4:2 A4:2 D5:2 F5:2 G5:2 D5:2 B4:2 G4:2 | D4:2 F4:2 A4:2 D5:2 B4:2 G4:2 D4:2 B3:2 | D2:2 D3 D2 A2:2 D2:2 G2:2 G3 G2 D3:2 B2:2 | d..u..n.d..u..n.
+E4:2 G#4:2 B4:2 E5:2 F5:3 E5 D5:2 B4 E5 | B3:2 E4:2 G#4:2 B4:2 D5:3 B4 G#4:2 E4 B4 | E2:2 E3 E2 B2:2 E2:2 E2:2 E2 E2 B2:2 G#2:2 | d.u.n.ggdu..n.gg
+// III. Mosquitan. The two strokes turn into quick triplets. The six notes turn upstream.
+@speed 6
+@pulse 2 0
+@mix 12 10 1 3
+A4:2! - A4:2! - E4 G4 A4 C5 D5 E5 | C4 E4 C4 C4 E4 C4 A3:3 E4:3 | A2 E3 A2 A3:2 E3 A2 E3 A2 A3:2 G3 | d.un..d.un.c
+D5:3 B4:2 G4 D4:3 B3:2 D4 | B4:3 G4:2 D4 B3 D4 B3 G3:2 B3 | G2 D3 G2 G3:2 D3 G2 D3 G2 G3:2 F3 | d..n.ud.cn.g
+A4:2. - A4:2. - F4 G4 A4 C5 E5 F5 | F4 C4 F4 F4 C4 F4 C4:3 A4:3 | F2 C3 F2 F3:2 C3 F2 C3 F2 F3:2 E3 | d.un..d.un.c
+E5:3 B4:2 G#4 E4:2 G#4 B4:2 E5 | G#4:3 E4:2 B3 G#3:2 B3 E4:2 G#4 | E2 B2 E2 E3:2 B2 E2 B2 E2 E3:2 G#2 | d..n.ud.cn.g
+F5:2. - F5:2. - D5 C5 A4 F4 E4 D4 | A4 F4 A4 A4 F4 A4 F4:3 A3:3 | D2 A2 D2 D3:2 A2 D2 A2 D2 D3:2 F3 | d.un..d.un.c
+E4:2 G4 C5:3 E5:2 C5 G4:3 | C4:2 E4 G4:3 C5:2 G4 E4:3 | C3 G2 C3 E3:2 G2 C3 G2 C3 E3:2 C3 | d..n.ud.cn.g
+B4:2 D5:2 G5:2 D5:2 B4:2 G4:2 | G4:3 B4:3 G4:3 D4:3 | G2 D3 G2 G3:2 D3 G2 D3 G2 G3:2 F3 | d.g.n.d.g.n.
+E5:2 B4 G#4:2 E4 B3 E4 G#4 B4 D5 E5 | B4:2 G#4 E4:2 B3 G#3 B3 E4 G#4 B4 G#4 | E2 B2 E2 E3:2 B2 E2 B2 E2 E3:2 G#2 | d.ud.un..ggg
+@pulse 1 2
+@mix 12 10 1 2
+E5:5 C5 A4:4 G4:2 | A3:2! - A3:2! - E3 G3 A3 C4 D4 E4 | A2:2 E3 A3:2 E3 C3:2 A2 E3:2 A2 | d.cn..d.cn.u
+G5:5 E5 C5:4 B4:2 | C4:2! - C4:2! - G3 B3 C4 E4 G4 E4 | A2:2 E3 A3:2 E3 G2:2 C3 E3:2 G2 | d..n.ud.cn.g
+F5:5 D5 A4:4 F4:2 | D4:2! - D4:2! - A3 C4 D4 F4 E4 D4 | D2:2 A2 D3:2 A2 F2:2 D2 A2:2 D2 | d.cn..d.cn.u
+G#4:3 B4:3 E5:2 D5 B4:3 | E4:3 G#4:3 B4:2 G#4 E4:3 | E2:2 B2 E3:2 B2 G#2:2 E2 B2:2 E2 | d..n.ud.cn.g
+A4:2 C5:2 F5:5 E5 D5:2 | F4:3 A4:3 A3 C4 A3 D4:3 | F2:2 C3 F3:2 C3 D2:2 A2 D3:2 D2 | d.g.n.d.g.n.
+D5:2 B4 G4:2 D4 G4:3 B4:3 | G4:3 D4:3 G3 B3 G3 D4:3 | G2 D3 G2 G3:2 D3 G2 D3 G2 G3:2 B2 | d.g.n.d.g.n.
+E5:3 A5:3 G5:2 E5 D5:2 C5 | C5:3 E5:3 E5:2 C5 A4:2 G4 | A2:2 E3 A3:2 E3 C3:2 A2 E3:2 A2 | d.cn..d.cn.u
+B4:2 G#4 E4:2 B3 E4 G#4 B4 E5:3 | G#4:2 E4 B3:2 G#3 B3 E4 G#4 B4:3 | E2:2 B2 E3:2 B2 E2 E2 E2 G#2:3 | d.ud.un..ggg
+// IV. Waywolf. The stride stays fast under a long call.
+@speed 5
+@pulse 2 1
+@mix 13 9 1 3
+A4:7= E4 A4:3 B4 C5:4 | E4:3 C4 E4:2 G4:2 E4:3 D4 A4:4 | A2:3 E3:3 A3:2 C3:3 E3:3 A2:2 | a...n..ud.c.n.u.
+D5:6 F5:2 A5:5 F5 D5:2 | A4:3 F4 D4:2 A4:2 F5:3 D5 A4:4 | D2:3 A2:3 D3:2 F2:3 A2:3 D3:2 | d..un.c.d..un.c.
+B4:7= G4 B4:3 D5 G5:4 | G4:3 D4 G4:2 B4:2 G4:3 B4 D5:4 | G2:3 D3:3 G3:2 B2:3 D3:3 G2:2 | d..un.c.d..un.c.
+F5:3 E5 E5:4 B4:3 G#4 E4:4 | D5:3 B4 G#4:4 E4:3 B3 G#3:4 | E2:3 B2:3 E3:2 G#2:3 B2:3 E2:2 | d..un.c.d.c.n.g.
+C5:5 B4 A4:2 E5:6 D5:2 | E4:3 A4 E4:2 C4:2 C5:3 B4 A4:4 | A2:3 E3:3 A3:2 C3:3 E3:3 A2:2 | d..un.c.d..un.c.
+F5:5 E5 D5:2 A4:6 F4:2 | D5:3 A4 F4:2 D4:2 F4:3 E4 D4:4 | D2:3 A2:3 D3:2 F2:3 A2:3 D3:2 | d..un.c.d.c.n.g.
+G4:3 B4 D5:4 G5:3 D5 B4:4 | B3:3 D4 G4:4 B4:3 G4 D4:4 | G2:3 D3:3 G3:2 B2:3 D3:3 G2:2 | d..un.c.d..un.c.
+A4:2 B4:2 D5:4 E5:2 D5 B4 G#4:2 B4 E5 | D4:2 G4:2 B4:4 B4:2 G#4 E4 E4:2 G#4 B4 | G2:2 G3 G2 D3:2 G2:2 E2:2 E3 E2 B2:2 G#2:2 | d..un..ud.u.n.gg
+// Under the high call, the two strokes walk down A, G sharp, G, F sharp, F, E.
+@pulse 1 2
+@mix 12 10 1 3
+A5:8= -:2 G5:2 E5:4 | A3:2! - A3:2 - E4:2 A4:3 G4 E4:4 | A2:2 A3 A2 E3:2 A2:2 A2:2 A2 A2 E3:2 A3:2 | K..d..n.d.c.n.u.
+E5:7= B4 -:2 D5:2 B4:4 | G#3:2! - G#3:2 - E4:2 B4:3 G#4 E4:4 | G#2:2 G#3 G#2 E3:2 G#2:2 G#2:2 G#2 G#2 E3:2 G#3:2 | d.c.n..ud.u.n..g
+C5:6 G4:2 G5:6 E5:2 | G3:2! - G3:2 - C4:2 G4:3 C5 E5:4 | G2:2 G3 G2 C3:2 G2:2 G2:2 G2 G2 C3:2 G3:2 | d.u.n..ud.c.n.u.
+A5:4 F#5:4 D5:3 A4 F#4:4 | F#3:2! - F#3:2 - D4:2 A4:3 F#4 D4:4 | F#2:2 F#3 F#2 D3:2 F#2:2 F#2:2 F#2 F#2 D3:2 F#3:2 | d.c.n.u.d.c.n.gg
+F4:3 A4 C5:4 F5:3 E5 C5:4 | C4:3 F4 A4:4 C5:3 A4 F4:4 | F2:2 F3 F2 C3:2 F2:2 F2:2 F2 F2 C3:2 F3:2 | d..gn.u.d..gn.c.
+E4:3 G4 B4:4 E5:3 D5 B4:4 | B3:3 E4 G4:4 B4:3 G4 E4:4 | E2:2 E3 E2 B2:2 E2:2 E2:2 E2 E2 B2:2 E3:2 | d..gn.u.d..gn.c.
+F4:2 A4:2 D5:2 F5:2 A4:2 D5:2 F5:2 A5:2 | D4:2 F4:2 A4:2 D5:2 F4:2 A4:2 D5:2 F5:2 | D2:2 D3 D2 A2:2 D2:2 D2:2 D2 D2 A2:2 D3:2 | d.d.n..ud.d.n..g
+F#5:3 D#5 B4:4 F#4:2 B4:2 D#5:2 F#5:2 | D#5:3 B4 F#4:4 D#4:2 F#4:2 B4:2 D#5:2 | B2:2 B3 B2 F#3:2 B2:2 B2:2 B3 B2 F#3:2 D3:2 | d.u.n.ggdu..n.gg
+// V. Borealynx. North of the League lights, the signal moves to the lead.
+// R Y A N returns on pulse one. Pulse two keeps running under the gaps.
+@speed 4
+@pulse 1 2
+@mix 12 11 1 3
+E5 - E5:3 - E5 -:3 B4:3 - B4 - | G4:3 E4 B3:2 E4:2 G4:3 B4 G4:2 E4:2 | E2:3 E3 B2:2 G2:2 E2:2 B2:2 E3:2 B2:2 | a...n..ud.c.n.u.
+B4:3 - B4:3 -:3 G5 - G5:3 - | D4:3 G4 B3:2 D4:2 E4:3 G4 C5:2 E5:2 | G2:3 G3 D3:2 B2:2 C3:2 G2:2 C3:2 E3:2 | d.u.n..ud.c.n.u.
+-:2 A5:3 - A5 -:9 | F#4:3 A4 D5:4 E5:2 D5 C5 A4:2 G4 E4 | D2:3 D3 A2:2 D3:2 A2:2 E3:2 A2:2 C3:2 | d..gn.u.d..gn.c.
+F#4:3 B4 D5:4 F#5:3 D5 B4:4 | D4:3 F#4 B4:4 D5:3 B4 F#4:4 | B2:2 B3 B2 F#3:2 B2:2 B2:2 B3 B2 F#3:2 D3:2 | d..un..ud.u.n.gg
+G4:2 E4 B3 E4:2 G4 B4 E5:5 D5 B4:2 | E3:2! - E3:2 - B3:2 G4:3 B4 G4:2 E4:2 | E2:2 E3 E2 B2:2 E2:2 E2:2 E3 E2 B2:2 G2:2 | d.u.n..ud.c.n.u.
+B4:2 G4 D4 G4:2 B4 D5 G5:5 F#5 D5:2 | G3:2! - G3:2 - D4:2 B4:3 D5 B4:2 G4:2 | E2:2 E3 E2 B2:2 E2:2 E2:2 E2 E2 B2:2 E3:2 | d.c.n..ud.u.n..g
+A4:2 F#4 D4 F#4:2 A4 D5 F#5:5 E5 D5:2 | F#3:2! - F#3:2 - D4:2 A4:3 D5 A4:2 F#4:2 | D2:2 D3 D2 A2:2 D2:2 D2:2 D3 D2 A2:2 D3:2 | d.u.n..ud.c.n.u.
+E5:4 C5:2 A4:2 E5:2 D5 C5 A4:2 G4 E4 | C5:3 A4 E4:2 C4:2 A4:2 G4 E4 C4:2 B3 G3 | A2:2 A3 A2 E3:2 A2:2 A2:2 A3 A2 E3:2 G2:2 | d.c.n.u.d.c.n.gg
+// One bright line falls, the other climbs through it.
+@pulse 2 1
+@mix 13 10 1 2
+G5:5 E5 D5:2 C5:4 G4:4 | C4:3 E4 G4:4 C5:3 D5 E5:4 | C3:2 G2 C3 E3:2 G2:2 C3:2 G2 C3 E3:2 C3:2 | d..un.c.d..un.c.
+A5:5 F#5 E5:2 D5:4 A4:4 | D4:3 F#4 A4:4 D5:3 E5 F#5:4 | D2:2 D3 D2 A2:2 D2:2 D2:2 D3 D2 A2:2 D3:2 | d..un.c.d.c.n.g.
+B5:5 G5 F#5:2 E5:4 B4:4 | E4:3 G4 B4:4 E5:3 F#5 G5:4 | E2:2 E3 E2 B2:2 E2:2 E2:2 E3 E2 B2:2 G2:2 | d..un.c.d..un.c.
+F#5:2 D5:2 B4:2 F#4:2 B4:3 D5 F#5:4 | D5:2 B4:2 F#4:2 D4:2 F#4:3 B4 D5:4 | B2:2 B3 B2 F#3:2 B2:2 B2:2 B3 B2 F#3:2 D3:2 | d..un..ud.u.n.gg
+E5:3 G5 C5:4 G4:2 C5:2 E5:2 G5:2 | C5:3 E5 G4:4 E4:2 G4:2 C5:2 E5:2 | C3:2 G2 C3 E3:2 G2:2 C3:2 G2 C3 E3:2 C3:2 | d..gn.u.d..gn.c.
+D5:3 G5 B4:4 G4:2 B4:2 D5:2 G5:2 | B4:3 D5 G4:4 D4:2 G4:2 B4:2 D5:2 | G2:2 G3 G2 D3:2 G2:2 G2:2 G3 G2 D3:2 B2:2 | d..gn.u.d..gn.c.
+F#5:2 E5 D5 A4:2 F#4 D4 A4:2 D5:2 F#5:2 A5:2 | D5:2 C#5 A4 F#4:2 D4 A3 F#4:2 A4:2 D5:2 F#5:2 | D2:2 D3 D2 A2:2 D2:2 D2:2 D3 D2 A2:2 D3:2 | d.d.n..ud.d.n..g
+G#5:3 E5 B4:4 E5:2 D5 B4 G#4:2 E4 B3 | B4:3 G#4 E4:4 G#4:2 F4 D4 B3:2 G#3 E3 | E2:2 E2 E2 B2:2 E3:2 E2:2 E2 E2 B2:2 E3:2 | d.u.n.ggdu..n.gg
+// VI. Crappeller. The ace hauls the main riff out of the bass.
+@pulse 2 2
+@mix 12 9 1 3
+E5:6= D5:2 C5:3 E5 G5:4 | C4:2 - C4:2 - G4:2 E4:2 G4:2 C5:2 E5:2 | A2:2 - A2:2 - E3:2 C4:5 B3 A3:2 | d..d..n.d..gn..u
+D5:6 B4:2 G4:3 B4 D5:4 | B3:2 G3:2 D4:2 G3:2 B3:2 D4:2 G4:2 B4:2 | G3:3 D3 B2:4 D3:2 G3:2 B3:3 - | d.c.n..ud.u.n..g
+F5:6= E5:2 C5:3 F5 A5:4 | C4:2 - C4:2 - A4:2 F4:2 A4:2 C5:2 F5:2 | A2:2 - A2:2 - F3:2 C4:5 A3 G3:2 | d..d..n.d..gn..u
+G5:6 E5:2 B4:3 G4 E4:4 | B4:3 G4 E4:2 B3:2 G4:3 E4 B3:4 | B3:3 G3 E3:4 B2:2 E3:2 G3:2 B3:2 | d..un..ud.u.n.gg
+// The two low strokes keep coming as the lead holds high A.
+@mix 12 10 1 5
+E4:2 G4 A4 C5:2 D5 E5 A5:6= E5:2 | A3:2! - A3:2 - E4:2 A3 A3 C4:2 E4:2 E4:2 | A2:2 A3 A2 E3:2 A2:2 A2:2 A2 A2 E3:2 A2:2 | K..d..n.d.g.n..u
+G5:7= D5 B4:3 D5 G5:4 | G3:2! - G3:2 - D4:2 G3 G3 B3:2 D4:2 G3:2 | G2:2 G3 G2 D3:2 G2:2 G2:2 G2 G2 D3:2 G2:2 | d..d..n.d.g.n..u
+A5:6= G5:2 F5:3 E5 C5:2 A4:2 | C4:2! - C4:2 - F4:2 C4 C4 A3:2 C4:2 A3:2 | F2:2 F3 F2 C3:2 F2:2 F2:2 F2 F2 C3:2 F2:2 | d.d.n..ud.d.n..g
+B4:3 E5 F5:3 E5 D5:2 B4:2 G#4:4 | B3:2! - B3:2 - E4:2 G#4:2 E4:2 B3:2 E3:2 | E2:2 E3 E2 B2:2 E2:2 E2:2 E2 E2 B2:2 G#2:2 | d.u.n.ggdu..n.gg
+// The full band answers the two fingers. Keep the downbeats under the falling six.
+@speed 5
+@pulse 2 1
+@mix 13 10 1 3
+A4:2! - A4:2! - E5:2 C5:5 B4 A4:2 | A3:2! - A3:2! - E4:2 C4:5 B3 A3:2 | A2:2 - A2:2 - E3:2 A2:3 A3 E3:2 C3:2 | K..d..n.d..gn..u
+G4:3 D4 B3:4 D4:2 G4:2 B4:3 - | D4:3 B3 G3:4 B3:2 D4:2 G4:3 - | G2:2 G3 G2 D3:2 G2:2 G2:2 G3 G2 D3:2 B2:2 | d.c.n..ud.u.n..g
+A4:2! - A4:2! - F5:2 C5:5 A4 G4:2 | A3:2! - A3:2! - F4:2 C4:5 A3 G3:2 | F2:2 - F2:2 - C3:2 F2:3 F3 C3:2 A2:2 | d..d..n.d..gn..u
+B4:3 G#4 E4:4 B4:2 E5:2 G#5:2 B5:2 | G#4:3 E4 B3:4 G#4:2 B4:2 E5:2 G#5:2 | E2:2 E3 E2 B2:2 E2:2 E2:2 E3 E2 B2:2 G#2:2 | d..un..ud.u.n.gg
+A5:6! G5:2 E5:2 D5 C5 A4:2 G4 E4 | A3:2 - A3:2 - E4:2 C5:2 B4 A4 E4:2 D4 C4 | A2:2 A3 A2 E3:2 A2:2 A2:2 A3 A2 E3:2 G2:2 | a...n..ud.c.n.u.
+A3:2! - A3:2! - E4:2 G4:2 B4:2 D5:2 G5:2 | E3:2! - E3:2! - C4:2 D4:2 G4:2 B4:2 D5:2 | A2:3 A3 E3:2 C3:2 G2:3 G3 D3:2 B2:2 | d.d.n..ud.d.n..g
+@mix 12 10 1 3
+F5:2 E5 D5 C5:2 A4 F4 G5:2 D5 B4 G4:2 D4 B3 | C5:2 A4 F4 E4:2 F4 C4 D5:2 B4 G4 D4:2 B3 G3 | F2:3 F3 C3:2 A2:2 G2:3 G3 D3:2 B2:2 | d..u..n.d..u..n.
+D5:3 B4 G#4:4 E4:2 B3:2 E4:3 - | -:2 D4:3 - D4 -:9 | E2:3 B2 E2:2 G#2:2 E2:2 B2:2 E3:3 - | d.u.d.u.n..gd...
