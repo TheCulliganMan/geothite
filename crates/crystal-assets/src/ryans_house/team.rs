@@ -72,7 +72,43 @@ const PARTY: [Partner; 6] = [
     },
 ];
 
+const HARESKIFT: Partner = Partner {
+    species: "HARESKIFT",
+    item: "MINT_BERRY",
+    moves: ["BANK_SHOT", "ICE_SHARD", "PLAY_ROUGH", "SNOW_FENCE"],
+};
+
 const ADENA_PARTY: [Partner; 6] = [
+    Partner {
+        species: "GLOAMOWL",
+        item: "MINT_BERRY",
+        moves: ["ENERGY_BALL", "GALE_ARC", "THUNDERBOLT", "COLD_SNAP"],
+    },
+    Partner {
+        species: "WAYWOLF",
+        item: "MINT_BERRY",
+        moves: ["BONEMERANG", "REED_LASH", "RAIL_SPIKE", "RIMEBRAND"],
+    },
+    Partner {
+        species: "REVERLOON",
+        item: "MINT_BERRY",
+        moves: ["DUSK_CHORUS", "SHADOW_BALL", "SUGAR_SURGE", "PSYCHIC_M"],
+    },
+    HARESKIFT,
+    Partner {
+        species: "CRAPPELLER",
+        item: "LEFTOVERS",
+        moves: ["SKY_FERRY", "PIKE_DRILL", "BELLY_DRUM", "AQUA_JET"],
+    },
+    Partner {
+        species: "PYROPINE",
+        item: "MINT_BERRY",
+        moves: ["SPIKES", "SLEEP_POWDER", "FLAMETHROWER", "GIGA_DRAIN"],
+    },
+];
+
+// Only used to resume battles saved with the original lineup.
+const POLARISMA_TEAM: [Partner; 6] = [
     Partner {
         species: "POLARISMA",
         item: "MINT_BERRY",
@@ -88,11 +124,7 @@ const ADENA_PARTY: [Partner; 6] = [
         item: "MINT_BERRY",
         moves: ["DUSK_CHORUS", "SHADOW_BALL", "SURF", "SAP_FLARE"],
     },
-    Partner {
-        species: "HARESKIFT",
-        item: "MINT_BERRY",
-        moves: ["BANK_SHOT", "ICE_SHARD", "PLAY_ROUGH", "SNOW_FENCE"],
-    },
+    HARESKIFT,
     Partner {
         species: "CRAPPELLER",
         item: "MINT_BERRY",
@@ -202,27 +234,34 @@ pub(crate) fn prior_opponent(
     saved: &[Pokemon],
     scaled: bool,
 ) -> Result<Option<Trainer>> {
-    if saved.first().is_some_and(|p| p.species.id == "PADDARRAY") {
+    if trainer.trainer_id == super::TRAINER
+        && saved.first().is_some_and(|p| p.species.id == "PADDARRAY")
+    {
         let ace = saved.last().context("missing Ryan's ace")?.level;
         return paddarray_team(data, trainer, ace, scaled).map(Some);
     }
+    let lineup = match trainer.trainer_id.as_str() {
+        super::TRAINER => &INVERVEIL_TEAM,
+        super::ADENA_TRAINER => &POLARISMA_TEAM,
+        _ => return Ok(None),
+    };
     if saved
         .iter()
         .map(|p| p.species.id.as_str())
-        .eq(INVERVEIL_TEAM.iter().map(|p| p.species))
+        .eq(lineup.iter().map(|p| p.species))
     {
-        return inverveil_team(data, trainer).map(Some);
+        return saved_team(data, trainer, lineup).map(Some);
     }
     Ok(None)
 }
 
-fn inverveil_team(data: &GameDataSet, trainer: &Trainer) -> Result<Trainer> {
+fn saved_team(data: &GameDataSet, trainer: &Trainer, lineup: &[Partner; 6]) -> Result<Trainer> {
     let mut previous = trainer.clone();
-    previous.party = INVERVEIL_TEAM
+    previous.party = lineup
         .iter()
         .map(|member| member.at_level(data, 100))
         .collect::<Option<_>>()
-        .context("missing move in Ryan's saved challenge")?;
+        .context("missing move in saved cabin challenge")?;
     Ok(previous)
 }
 
@@ -288,7 +327,7 @@ mod tests {
     use crystal_core::battle::start::materialize_trainer_party;
     use crystal_core::models::Trainer;
 
-    use super::{inverveil_team, paddarray_team, trainer};
+    use super::{INVERVEIL_TEAM, POLARISMA_TEAM, paddarray_team, saved_team, trainer};
 
     #[test]
     fn adena_and_ryan_have_distinct_teams() {
@@ -332,8 +371,14 @@ mod tests {
         assert_eq!(challengers.len(), 6);
         assert!(challengers.iter().all(|p| p.level == 100 && p.item.is_some()));
         data.validate_saved_trainer_enemy_party(&adena, &challengers, &challengers[0])?;
-        let mut saved = make(&inverveil_team(data, &current)?)?;
+        let mut original = make(&saved_team(data, &adena, &POLARISMA_TEAM)?)?;
+        data.validate_saved_trainer_enemy_party(&adena, &original, &original[0])?;
+        assert!(data.validate_saved_trainer_enemy_party(&current, &original, &original[0]).is_err());
+        original[1].moves.clone_from(&challengers[1].moves);
+        assert!(data.validate_saved_trainer_enemy_party(&adena, &original, &original[0]).is_err());
+        let mut saved = make(&saved_team(data, &current, &INVERVEIL_TEAM)?)?;
         data.validate_saved_trainer_enemy_party(&current, &saved, &saved[0])?;
+        assert!(data.validate_saved_trainer_enemy_party(&adena, &saved, &saved[0]).is_err());
         saved[1].moves = party[1].moves.clone();
         assert!(data.validate_saved_trainer_enemy_party(&current, &saved, &saved[0]).is_err());
         let scaled = data.uses_scaled_trainer("", &current.trainer_id);

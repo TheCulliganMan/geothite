@@ -3646,7 +3646,7 @@ impl GameDataSet {
         };
         let trainer = revised.as_ref().unwrap_or(trainer);
         let scaled = self.uses_scaled_trainer(source_script, &trainer.trainer_id);
-        let mut trainer = if trainer.trainer_id == crate::ryans_challenge::TRAINER
+        let mut trainer = if crate::ryans_challenge::is_challenger(&trainer.trainer_id)
             && let Some(previous) =
                 crate::ryans_challenge::prior_opponent(self, trainer, enemy_party, scaled)?
         {

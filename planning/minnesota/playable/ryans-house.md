@@ -59,27 +59,34 @@ with the same exchange and plays on every rematch.
 
 | Partner | Type | Held item | Moves |
 | --- | --- | --- | --- |
-| Polarisma | Electric / Psychic | Mint Berry | Safeguard, Psychic, Thunderbolt, Cold Snap |
-| Waywolf | Ground / Fairy | Mint Berry | Bonemerang, Megahorn, Rail Spike, Rimebrand |
-| Reverloon | Water / Ghost | Mint Berry | Dusk Chorus, Shadow Ball, Surf, Sap Flare |
+| Gloamowl | Ghost / Flying | Mint Berry | Energy Ball, Gale Arc, Thunderbolt, Cold Snap |
+| Waywolf | Ground / Fairy | Mint Berry | Bonemerang, Reed Lash, Rail Spike, Rimebrand |
+| Reverloon | Water / Ghost | Mint Berry | Dusk Chorus, Shadow Ball, Sugar Surge, Psychic |
 | Hareskift | Ice / Fairy | Mint Berry | Bank Shot, Ice Shard, Play Rough, Snow Fence |
-| Crappeller | Steel / Water | Mint Berry | Magnetic Rail, Pike Drill, Belly Drum, Aqua Jet |
-| Pyropine | Grass / Fire | Mint Berry | Spikes, Sleep Powder, Flamethrower, Energy Ball |
+| Crappeller | Steel / Water | Leftovers | Sky Ferry, Pike Drill, Belly Drum, Aqua Jet |
+| Pyropine | Grass / Fire | Mint Berry | Spikes, Sleep Powder, Flamethrower, Giga Drain |
 
 Adena brings six level 100 partners with maximum stat experience, DVs and
-PP Ups. Each carries a Mint Berry to wake up once. She has two Full Restores.
-Her team shares no species, moves or held items with Ryan's.
+PP Ups. She has two Full Restores. Her team shares no species, moves or
+held items with Ryan's. Battles saved with Polarisma in the lead keep
+their original lineup.
 
-Polarisma leads with three attacks and Safeguard. Once Adena sees a sleep
-move, she values protection more and is less willing to expose a teammate
-by switching. She saves her cures when a slower partner risks going
-straight back to sleep. Reverloon can renew protection with Dusk Chorus
-and use its Ghost typing to block Rapid Spin after Pyropine lays Spikes.
+Gloamowl is immune to Ground and Normal attacks. It can threaten a Water
+or Ground lead with Energy Ball, then use Cold Snap to finish a weakened
+target or catch a Flying partner switching in. Waywolf has Reed Lash for
+a second Grass attack. Pyropine sets Spikes and both Ghost partners can
+block Rapid Spin.
 
-Hareskift can cut incoming physical damage with Snow Fence. Behind that
-screen Crappeller can spend half its HP on Belly Drum, then strike first
-with Aqua Jet. Polarisma, Waywolf and Hareskift also have priority moves
-to finish weakened opponents.
+Five partners carry Mint Berries. Once Adena sees a sleep move, she values
+protection more and is less willing to expose a teammate by switching.
+She saves her cures when a slower partner risks going straight back to
+sleep. Reverloon can protect the team with Dusk Chorus and recover HP
+with Sugar Surge.
+
+Hareskift can cut incoming physical damage with Snow Fence. Crappeller
+can spend half its HP on Belly Drum and start recovering with Leftovers.
+Its two priority attacks cover different targets. Sky Ferry hits Bug and
+Fighting types hard, while Aqua Jet handles Fire, Rock and Ground types.
 
 The runtime adds both matches to the existing cabin and records victories
 separately in trainer win memory. The room, door, seat positions and pack
@@ -114,6 +121,18 @@ Giving Leftovers to Bankmaw, Mosquitan or Taconarch individually yielded
 Six Itasca Pies won 16. These scripted opponents used held items and
 custom moves, including frequent sleep attacks. They had no bag. Players
 can use their bags and choose different counters.
+
+### Adena's team comparison
+
+The Gloamowl lineup won 83 of 96 level 100 singles against scripted teams
+and 38 of 48 against a fresh group. The Polarisma lineup won 79 and 41
+against the same opponents with the same seeds. Both won about 84%
+overall. The new team also won seven of twelve games with one partner
+left out, up from six. Each partner sat out twice in that exercise.
+
+Against Ryan, the Gloamowl lineup won 81 of 200 battles with each seed
+played from both sides. Both trainers used their usual AI and had two
+Full Restores. A player's bag and battle choices can change these odds.
 
 ## Original map publication
 
