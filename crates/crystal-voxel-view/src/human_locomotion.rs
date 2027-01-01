@@ -12,6 +12,7 @@ use std::sync::Arc;
 pub(crate) const WALK_DISTANCE: f32 = 0.72;
 pub(crate) const RUN_DISTANCE: f32 = 2.00;
 pub(crate) const REFERENCE_HEIGHT: f32 = 1.38;
+const STANCE_HALF_WIDTH: f32 = 0.085;
 
 pub(crate) fn cycle_distance(run: f32) -> f32 {
     WALK_DISTANCE + (RUN_DISTANCE - WALK_DISTANCE) * run
@@ -56,7 +57,7 @@ pub(crate) fn bend_spine(rig: &PersonRig, pose: &mut [Transform], delta: Quat, s
 /// and makes the entire cast stand back on their heels.
 pub(super) fn stance_ankle(rig: &PersonRig, hips: Vec3, foot: usize, sign: f32) -> Vec3 {
     let mut point = world(rig, &rig.nodes, foot).w_axis.truncate();
-    point.x = hips.x + sign * 0.085 * rig.height / REFERENCE_HEIGHT;
+    point.x = hips.x + sign * STANCE_HALF_WIDTH * rig.height / REFERENCE_HEIGHT;
     if heel_balance_baseline() {
         point.z = hips.z;
     }
@@ -698,7 +699,8 @@ impl HumanLocomotion {
         pose: &mut [Transform],
     ) {
         pose.copy_from_slice(&self.neutral);
-        let phase = phase.rem_euclid(TAU);
+        let phase = feet.aligned_phase(phase);
+        let contact = feet.aligned_phase(contact);
         let run = run.clamp(0., 1.);
         let units = rig.height / REFERENCE_HEIGHT;
         let hips = rig.skin_nodes[rig.hips_joint];
@@ -719,9 +721,12 @@ impl HumanLocomotion {
         // Separate the straight contact leg from the bent passing pose.
         // Load the supporting knee quickly, then spend more of the run
         // extended in flight. The walk still vaults over a flat foot.
-        let load = 0.5 + 0.5 * beat.cos();
+        let wave = beat.cos();
+        let load = 0.5 + 0.5 * wave;
+        // At field speed the gap between contacts is a transfer of
+        // weight. Yield over the loaded shoe and rise as it pushes off.
         let bounce = (0.015 + 0.016 * run - (0.018 + 0.050 * run) * load
-            - 0.025 * run * load * load)
+            - 0.025 * run * load * load + 0.030 * feet.brisk_walk * wave)
             * self.style.lift * units;
         // Let heel contact extend the supporting leg instead of retaining a
         // permanently lowered pelvis. The reach cap still prevents stretching.
@@ -1002,13 +1007,29 @@ impl HumanLocomotion {
                 .unwrap_or(Mat4::IDENTITY);
             pose[hips].translation += parent.inverse().transform_vector3(shift * units);
         }
-        for (side, leg) in self.legs.into_iter().enumerate() {
-            let (blend, clearance) = feet.landing(side, weight);
-            let a = world(rig, idle, leg.foot).to_scale_rotation_translation();
-            let b = world(rig, moving, leg.foot).to_scale_rotation_translation();
-            let rotation = a.1.slerp(b.1, blend.y);
-            let mut target = a.2.lerp(b.2, blend.x);
-            target.y = a.2.y + (b.2.y - a.2.y) * blend.y + clearance * units;
+        let targets = std::array::from_fn(|side| {
+            let leg = self.legs[side];
+            let (blend, clearance, from_rest) = feet.landing(side, weight);
+            let (_, idle_rotation, idle_ankle) =
+                world(rig, idle, leg.foot).to_scale_rotation_translation();
+            let (_, mut orientation, mut ankle) =
+                world(rig, moving, leg.foot).to_scale_rotation_translation();
+            if from_rest > 0. {
+                // The first push comes from the actual staggered idle
+                // stance. Keep its turnout through the roll onto the toe.
+                let turnout =
+                    Quat::IDENTITY.slerp(idle_rotation * leg.rotation.inverse(), from_rest);
+                let forward = orientation * leg.rotation.inverse() * Vec3::Z;
+                let pitch = (-forward.y).clamp(-1., 1.).asin();
+                let roll = forward.with_y(0.).normalize_or(Vec3::Z)
+                    * self.support.0[side].ankle_offset(pitch).y;
+                let anchor = feet.standing_anchor(side, units, idle_ankle);
+                orientation = turnout * orientation;
+                ankle += (anchor - leg.ankle).with_y(0.) * from_rest + turnout * roll - roll;
+            }
+            let rotation = idle_rotation.slerp(orientation, blend.y);
+            let mut target = idle_ankle.lerp(ankle, blend.x);
+            target.y = idle_ankle.y + (ankle.y - idle_ankle.y) * blend.y + clearance * units;
             if !heel_balance_baseline() {
                 // Interpolating ankle heights does not preserve a rolled
                 // sole's floor clearance. Reapply contact after blending.
@@ -1017,10 +1038,35 @@ impl HumanLocomotion {
                 let bottom = sole.minimum_height(rotation * leg.rotation.inverse());
                 target.y = target.y.max(floor - bottom);
             }
-            self.solve_leg(rig, pose, leg, target, rotation * leg.rotation.inverse());
-            let current = world(rig, pose, leg.foot).to_scale_rotation_translation().1;
-            rotate_world(rig, pose, leg.foot, rotation * current.inverse());
+            (target, rotation)
+        });
+        if feet.active() {
+            self.plant_reachable(rig, pose, targets, units);
+        } else {
+            self.plant_idle(rig, &targets, pose);
         }
+    }
+
+    // A planted leg can be at full reach before the pelvis has finished
+    // blending. Use the same reach limit on a stair and on a level step.
+    fn plant_reachable(
+        &self,
+        rig: &PersonRig,
+        pose: &mut [Transform],
+        targets: [(Vec3, Quat); 2],
+        units: f32,
+    ) {
+        let hips = rig.skin_nodes[rig.hips_joint];
+        let (_, rotation, origin) = world(rig, pose, hips).to_scale_rotation_translation();
+        let bind = world(rig, &rig.nodes, hips).to_scale_rotation_translation().1;
+        let fitted = self.fit_hips_to_feet(
+            origin,
+            rotation * bind.inverse(),
+            targets.map(|(ankle, _)| ankle),
+            0.999,
+            0.002 * units,
+        );
+        self.lower_hips(rig, pose, &targets, (origin.y - fitted.y).clamp(0., 0.17 * units));
     }
 
     /// Let the knees take the landing while each shoe keeps its existing

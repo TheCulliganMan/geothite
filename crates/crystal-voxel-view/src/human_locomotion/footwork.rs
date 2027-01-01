@@ -6,7 +6,10 @@ use std::f32::consts::{PI, TAU};
 
 use bevy::math::{Vec2, Vec3};
 
-use super::{stance_fraction, step};
+use super::{STANCE_HALF_WIDTH, cycle_distance, stance_fraction, step};
+
+// Midstance stays on the same beat as the walk blends into a run.
+const MIDSTANCE: f32 = 0.27;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Frame {
@@ -32,6 +35,8 @@ struct Shoe {
     // Forward placement and sole height can settle at different times.
     blend: Option<Vec2>,
     clearance: f32,
+    // How much of the standing shoe's stagger and turnout to carry through push-off.
+    from_rest: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -54,7 +59,8 @@ pub(crate) struct Footwork {
     shoes: [Shoe; 2],
     sweep: Option<Sweep>,
     compression: f32,
-    departure: f32,
+    phase_offset: f32,
+    pub(super) brisk_walk: f32,
     pub(super) coast: f32,
     pub(super) load: f32,
     pub(super) shift: f32,
@@ -74,7 +80,7 @@ pub(super) fn ease(t: f32) -> f32 {
 // speed of the planted sole without overshooting the original trajectory.
 fn timing(phase: f32, run: f32, compression: f32) -> f32 {
     let half = 0.5 * stance_fraction(run);
-    let center = (phase / TAU - 0.27 + 0.5).rem_euclid(1.) - 0.5;
+    let center = (phase / TAU - MIDSTANCE + 0.5).rem_euclid(1.) - 0.5;
     let support = half / compression;
     let distance = center.abs();
     let offset = if distance <= support {
@@ -90,13 +96,38 @@ fn timing(phase: f32, run: f32, compression: f32) -> f32 {
 }
 
 impl Footwork {
+    pub(super) fn active(&self) -> bool {
+        self.sweep.is_some()
+    }
+
+    pub(super) fn aligned_phase(&self, phase: f32) -> f32 {
+        (phase + self.phase_offset).rem_euclid(TAU)
+    }
+
+    /// A very slow first step can outlast the upper body's blend from idle.
+    pub(crate) fn needs_stance(&self) -> bool {
+        self.shoes.iter().any(|shoe| shoe.from_rest > 0.)
+    }
+
+    // The contact tracker turns the neutral ankle about the root. Carry
+    // the extra displacement of the character's idle stance through the
+    // same turn in world proportions, including the model's width scale.
+    pub(super) fn standing_anchor(&self, side: usize, units: f32, ankle: Vec3) -> Vec3 {
+        let Some(sweep) = self.sweep else { return ankle };
+        let sign = if side == 0 { 1. } else { -1. };
+        let neutral = sign * STANCE_HALF_WIDTH * units;
+        let shift = Vec2::new((ankle.x - neutral) * sweep.width, ankle.z);
+        let turned = Vec2::from_angle(-self.shoes[side].yaw).rotate(shift);
+        Vec3::new(neutral + turned.x / sweep.width, ankle.y, turned.y)
+    }
+
     pub(super) fn torso_phase(self, phase: f32, run: f32) -> f32 {
-        if self.compression == 0. { return phase; }
+        if !self.active() { return phase; }
         phase - 0.16 * TAU * run + self.coast
     }
 
     pub(super) fn phase(self, visual: f32, contact: f32, run: f32, side: usize) -> f32 {
-        if self.compression == 0. {
+        if !self.active() {
             return super::sole_phase(visual, contact, run, side);
         }
         let shift = side as f32 * PI;
@@ -139,7 +170,7 @@ impl Footwork {
         if self.compression <= 1. && self.backstep == 0. {
             return (lift, pitch);
         }
-        let center = (contact / TAU + side as f32 * 0.5 - 0.27 + 0.5).rem_euclid(1.) - 0.5;
+        let center = (contact / TAU + side as f32 * 0.5 - MIDSTANCE + 0.5).rem_euclid(1.) - 0.5;
         let half = 0.5 * stance_fraction(run) / self.compression.max(1.);
         let fast = ease((self.compression - 1.) / 1.8);
         let heel = 1. - ease((center + half + 0.017) / 0.053);
@@ -151,9 +182,8 @@ impl Footwork {
         // the last part of the approach. A low sliding sole reads as a
         // second planted foot moving in the wrong direction.
         let swing = ((center.abs() - half) / (0.5 - half)).clamp(0., 1.);
-        let up = ease(swing / if center > 0. { 0.65 } else { 0.92 });
-        let walk = fast * (1. - ease(run));
-        let clearance = lift + walk * (0.073 * up - lift);
+        let up = ease(swing / if center > 0. { 0.43 } else { 0.68 });
+        let clearance = lift + self.brisk_walk * (0.095 * up - lift);
         let roll = pitch + influence * (rocking - pitch);
         // A short backward step touches on the ball of the foot. Let
         // the heel take the load, then level the shoe before push-off.
@@ -165,18 +195,20 @@ impl Footwork {
     // The root starts at full speed. Get the shoes under it before
     // the slower blend of the shoulders and pack finishes.
     fn step_weight(self, weight: f32) -> f32 {
-        weight + weight * (1. - weight) * self.departure
+        weight + weight * (1. - weight) * self.brisk_walk
     }
 
-    pub(super) fn landing(self, side: usize, weight: f32) -> (Vec2, f32) {
+    pub(super) fn landing(self, side: usize, weight: f32) -> (Vec2, f32, f32) {
         let shoe = self.shoes[side];
-        (shoe.blend.unwrap_or(Vec2::splat(self.step_weight(weight))), shoe.clearance)
+        let blend = shoe.blend.unwrap_or(Vec2::splat(self.step_weight(weight)));
+        (blend, shoe.clearance, shoe.from_rest)
     }
 }
 
 #[derive(Default)]
 struct Contact {
     planted: bool,
+    from_rest: bool,
     position: Vec2,
     yaw: f32,
     release: Vec2,
@@ -202,7 +234,7 @@ impl Contact {
         let open = Vec2::X * (sign * 0.033 * corner);
         let shift = sweep.offset(sign, length);
         let lateral = sign * (open.x + shift.x);
-        let base = Vec2::new(sign * 0.085 * frame.width, length);
+        let base = Vec2::new(sign * STANCE_HALF_WIDTH * frame.width, length);
         let goal = base + open + shift;
         let heading = 0.72 * steer;
         // Undo the actual root change, including turn, while the supporting
@@ -219,6 +251,7 @@ impl Contact {
         if (planted && (!self.planted || frame.arc >= PI * 0.96))
             || frame.flight.is_some_and(|p| p >= 0.5)
         {
+            self.from_rest = false;
             self.release = Vec2::ZERO;
             self.release_yaw = 0.;
         }
@@ -231,7 +264,12 @@ impl Contact {
         self.yaw = heading + self.release_yaw * hold;
         self.planted = planted;
         let offset = (open + self.release * hold) / Vec2::new(frame.width, 1.);
-        Shoe { offset, yaw: self.yaw, ..Default::default() }
+        Shoe {
+            offset,
+            yaw: self.yaw,
+            from_rest: if self.from_rest { hold } else { 0. },
+            ..Default::default()
+        }
     }
 }
 
@@ -240,6 +278,7 @@ pub(crate) struct Tracker {
     contact: [Contact; 2],
     pose: Footwork,
     weight: f32,
+    stop_blend: [Vec2; 2],
     stop_time: f32,
     first: usize,
     rate: f32,
@@ -262,13 +301,21 @@ impl Tracker {
             return self.land(&frame, dt);
         }
         self.stop_time = 0.;
+        // Leave a settled stance over one shoe. The other is already
+        // free to swing. Preserve the distance clock and the leading side
+        // across short pauses, speed changes and connected maps.
+        let starting = self.weight == 0. && frame.walk < 1. && frame.flight.is_none();
+        if starting {
+            self.pose.phase_offset = MIDSTANCE * TAU - (frame.phase - frame.arc).rem_euclid(PI);
+        }
         // Use the room left in a quick walking stride before shortening
-        // contact. Length and time grow together so a plant stays put.
+        // contact. Limit the fore/aft reach to 0.30 on either side of
+        // the ankle. Length and time grow together so a plant stays put.
         let brisk = ease((frame.compression - 1.) / 2.);
-        let extension = 1. + brisk * (0.16 * (1. - ease(frame.run))
-            + 0.13 * (1. - ease(frame.run / 0.42)));
+        let span = cycle_distance(frame.run) * stance_fraction(frame.run);
+        let extension = 1. + brisk * (1. - ease(frame.run)) * (0.60 / span - 1.);
         self.pose.compression = (frame.compression / extension).max(1.);
-        self.pose.departure = ease((self.pose.compression - 1.) / 1.8) * (1. - ease(frame.run));
+        self.pose.brisk_walk = ease((self.pose.compression - 1.) / 1.8) * (1. - ease(frame.run));
         self.weight = self.pose.step_weight(frame.walk);
         // The actor can be travelling sideways during a cut, or even
         // backwards on the first few frames of a reversal. Step shorter,
@@ -289,6 +336,8 @@ impl Tracker {
         let carry = Vec2::from_angle(frame.turn).rotate(self.direction.unwrap_or(Vec2::Y));
         let direction = if travel == Vec2::ZERO {
             carry
+        } else if starting {
+            travel
         } else {
             carry.lerp(travel, 1. - (-26. * dt).exp())
         };
@@ -306,15 +355,27 @@ impl Tracker {
         self.pose.load *= (-22. * dt).exp();
         self.pose.shift *= (-18. * dt).exp();
         let mut priority = [0.; 2];
+        let contact = self.pose.aligned_phase(frame.phase);
         for (side, pin) in self.contact.iter_mut().enumerate() {
-            let phase = timing(frame.phase + side as f32 * PI, frame.run, self.pose.compression);
+            let beat = contact + side as f32 * PI;
+            let phase = timing(beat, frame.run, self.pose.compression);
+            // A departure can also turn. Supply the standing anchor so
+            // the very first frame compensates for both yaw and travel.
+            if starting && frame.arc < PI * 0.5 && phase <= TAU * stance_fraction(frame.run) {
+                let sign = if side == 0 { 1. } else { -1. };
+                pin.position = Vec2::X * (sign * STANCE_HALF_WIDTH * frame.width);
+                pin.planted = true;
+                pin.from_rest = true;
+            }
             let mut next = pin.follow(
                 &frame, side, phase, self.steering, self.pose.corner, sweep,
             );
-            // A new step can interrupt a stop. Rejoin the moving target
-            // from the actual foot weights, rather than restarting a blend.
             let previous = self.pose.shoes[side];
-            if let Some(blend) = previous.blend {
+            // Blending a loaded ankle toward idle cancels part of its
+            // backward travel. Only the free leg can ease into the stride.
+            if pin.planted {
+                next.blend = Some(Vec2::ONE);
+            } else if let Some(blend) = previous.blend {
                 let follow = 1. - (-28. * dt).exp();
                 let stride = Vec2::splat(self.weight);
                 let delta = (blend - stride) * (1. - follow);
@@ -336,6 +397,11 @@ impl Tracker {
     }
 
     fn land(&mut self, frame: &Frame, dt: f32) -> Footwork {
+        if self.stop_time == 0. {
+            self.stop_blend = self.pose.shoes.map(|shoe| {
+                shoe.blend.unwrap_or(Vec2::splat(self.weight))
+            });
+        }
         self.stop_time += dt;
         let t = self.stop_time;
         // Let the upper body finish its arc. This never adds any travel
@@ -359,7 +425,10 @@ impl Tracker {
             shoe.offset += (fixed - pin.position) / Vec2::new(frame.width, 1.);
             shoe.yaw = yaw;
             pin.position = fixed;
-            pin.planted = false;
+            if t > 0.047 || side == self.first {
+                pin.planted = false;
+                pin.from_rest = false;
+            }
             pin.release = Vec2::ZERO;
             pin.release_yaw = 0.;
             // Land the leading heel ahead of the hips. Accept weight on
@@ -373,8 +442,8 @@ impl Tracker {
                 let step = ease((t - 0.047) / 0.138);
                 (1. - step, 1. - step, 0.022 * 4. * step * (1. - step))
             };
-            shoe.blend = Some(Vec2::new(placement, height) * self.weight);
-            shoe.clearance = self.weight * lift;
+            shoe.blend = Some(Vec2::new(placement, height) * self.stop_blend[side]);
+            shoe.clearance = self.stop_blend[side].y * lift;
         }
         // Decaying sway must not retain an old gait after a long stop.
         if frame.walk < 0.001 {
@@ -403,9 +472,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_cut_keeps_the_footprint_then_releases_it_on_the_return() {
-        let mut frame = Frame {
+    fn walking_frame() -> Frame {
+        Frame {
             phase: 0.24 * TAU,
             arc: 0.16,
             run: 0.,
@@ -418,7 +486,76 @@ mod tests {
             lead: 0.,
             stopping: false,
             flight: None,
+        }
+    }
+
+    #[test]
+    fn first_push_holds_through_a_turn_and_a_one_tick_stop() {
+        let mut tracker = Tracker::default();
+        let dt = 1. / 60.;
+        let mut frame = Frame {
+            phase: 0.24,
+            arc: 0.24,
+            walk: 0.10,
+            travel: Vec2::new(0.015, 0.113),
+            compression: 4.15,
+            turn: 0.07,
+            ..walking_frame()
         };
+        let first = tracker.advance(frame, dt);
+        let contact = tracker.contact[0].position;
+        let anchored = Vec2::from_angle(-frame.turn).rotate(contact + frame.travel);
+        let neutral = Vec2::X * (STANCE_HALF_WIDTH * frame.width);
+        assert!(anchored.abs_diff_eq(neutral, 1e-5));
+        let idle = Vec3::new(0.097, 0.07, -0.084);
+        let scaled = |v: Vec3| Vec2::new(v.x * frame.width, v.z);
+        let stagger = scaled(first.standing_anchor(0, 1., idle)) - neutral;
+        let shoe = Vec2::from_angle(-frame.turn).rotate(contact + stagger + frame.travel);
+        assert!(shoe.abs_diff_eq(scaled(idle), 1e-5));
+        assert!((first.shoes[0].yaw + frame.turn).abs() < 1e-5);
+        assert_eq!(first.landing(0, frame.walk), (Vec2::ONE, 0., 1.));
+        assert_eq!(tracker.next_landing(), 1);
+
+        frame.stopping = true;
+        frame.arc = 0.;
+        frame.travel = Vec2::ZERO;
+        frame.turn = 0.;
+        let stopped = tracker.advance(frame, dt);
+        assert_eq!(stopped.landing(0, frame.walk), first.landing(0, frame.walk));
+        assert!(tracker.contact[0].position.abs_diff_eq(contact, 1e-5));
+    }
+
+    #[test]
+    fn brisk_walk_alternates_loaded_shoes_without_replaying_a_held_step() {
+        let mut tracker = Tracker::default();
+        let mut frame = Frame { compression: 4.18, arc: TAU / 26., ..walking_frame() };
+        let distance = cycle_distance(0.) * frame.compression / 26.;
+        frame.travel = Vec2::Y * distance;
+        let mut contacts = [0; 2];
+        for tick in 0..26 {
+            frame.phase = (MIDSTANCE + tick as f32 / 26.) * TAU;
+            let feet = tracker.advance(frame, 1. / 60.);
+            let contact = feet.aligned_phase(frame.phase);
+            for (side, count) in contacts.iter_mut().enumerate() {
+                if !tracker.contact[side].planted {
+                    continue;
+                }
+                *count += 1;
+                let phase = feet.phase(contact - frame.arc, contact, frame.run, side);
+                let (reach, lift, _) = step(phase, frame.run);
+                let (offset, _) = feet.placement(side, 1., reach);
+                let beat = (tick + 26 - 13 * side + 13) % 26;
+                let expected = (13. - beat as f32) * distance;
+                assert!((reach + offset.z - expected).abs() < 1e-5);
+                assert_eq!(lift, 0.);
+            }
+        }
+        assert!(contacts.iter().all(|&count| count >= 5), "{contacts:?}");
+    }
+
+    #[test]
+    fn a_cut_keeps_the_footprint_then_releases_it_on_the_return() {
+        let mut frame = walking_frame();
         let mut tracker = Tracker::default();
         tracker.advance(frame, 0.016);
         let first = tracker.contact[0].position;
