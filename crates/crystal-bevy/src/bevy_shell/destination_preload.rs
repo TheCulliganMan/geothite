@@ -768,7 +768,7 @@ fn compose_source_frame(
                 &key.palette_map,
                 images,
             )?;
-            cache.cache.insert(key.clone(), art);
+            cache.cache.insert(key.clone(), art.into());
         }
     }
     timber_rooms::prepare(&sources, cache, images)?;
@@ -816,7 +816,7 @@ fn compose_source_frame(
     // A destination may overlap almost entirely with resident tiles. Resolve
     // palette keys once and paint only maps sampled by the uncovered strip.
     let source_art: std::collections::HashMap<_, _> = sources.iter().map(|source| {
-        let art = &cache.cache[&source.art_key];
+        let art = cache.cache[&source.art_key].as_ref();
         let classic = std::cell::LazyCell::new(move || {
             minnesota_field_ink::sheet(source, &art.transition_tiles, &art.metatile_layout, ground)
         });

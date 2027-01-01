@@ -11,7 +11,6 @@ mod minneapolis_mill_ink;
 mod residential_fixtures;
 
 use std::collections::HashMap;
-#[cfg(any(test, feature = "voxel-view"))]
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -29,8 +28,8 @@ use super::{
     normalize_palette_component, tileset_collision_tokens,
 };
 
-#[derive(Default)]
-pub(super) struct Cache(HashMap<String, Option<Room>>);
+#[derive(Clone, Default)]
+pub(super) struct Cache(HashMap<String, Option<Arc<Room>>>);
 
 struct Room {
     quarry: bool,
@@ -578,8 +577,11 @@ pub(super) fn prepare(
         if art.rooms.0.contains_key(&map.map_name) {
             continue;
         }
+        // A projection worker may be reading the previous sheet. Only a
+        // newly encountered room needs a private copy of its lookup table.
+        let art = Arc::make_mut(art);
         if let Some(room) = Room::gym(source, art, images) {
-            art.rooms.0.insert(map.map_name.clone(), Some(room));
+            art.rooms.0.insert(map.map_name.clone(), Some(Arc::new(room)));
             continue;
         }
         let room = timber_interiors::resolve(
@@ -601,7 +603,7 @@ pub(super) fn prepare(
             })
         })
         .map(|room| Room::load(room, source, art, images));
-        art.rooms.0.insert(map.map_name.clone(), room);
+        art.rooms.0.insert(map.map_name.clone(), room.map(Arc::new));
     }
     Ok(())
 }

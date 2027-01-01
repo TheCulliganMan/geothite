@@ -120,7 +120,7 @@ pub(in crate::bevy_shell) fn poll(
             match result.and_then(|batch| batch.publish(&job.key, images)) {
                 Ok(art) => {
                     cache.errors.remove(&job.key);
-                    cache.cache.insert(job.key, art);
+                    cache.cache.insert(job.key, art.into());
                 }
                 Err(error) => {
                     cache.errors.insert(job.key, format!("{error:#}"));

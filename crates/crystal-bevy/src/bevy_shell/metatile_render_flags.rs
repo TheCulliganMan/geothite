@@ -39,7 +39,7 @@ fn is_exposed_floor(tileset: &str, block: u16, art: &[u8]) -> bool {
         || (tileset.starts_with("mn_gym_") && tileset.ends_with("_spotlight"))
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct MetatileRenderFlags {
     entries: OnceLock<Vec<Entry>>,
 }

@@ -160,7 +160,7 @@ pub(super) fn source_maps_budgeted(
                 &key.palette_map,
                 images,
             )?;
-            cache.cache.insert(key.clone(), art);
+            cache.cache.insert(key.clone(), art.into());
         }
         let art = &cache.cache[&source.art_key];
         let w = source.width as usize;

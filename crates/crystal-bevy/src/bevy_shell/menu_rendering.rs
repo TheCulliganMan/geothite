@@ -6826,7 +6826,7 @@ fn render_playfield(
         let source_art_by_map: HashMap<_, _> = render_sources
             .iter()
             .filter_map(|source| {
-                let art = tileset_art.cache.get(&source.art_key)?;
+                let art = tileset_art.cache.get(&source.art_key)?.as_ref();
                 // The border resolver can select a neighboring map even
                 // outside its bounds. Let the first actual sample prepare
                 // that map's scenery, keeping the resolver authoritative.

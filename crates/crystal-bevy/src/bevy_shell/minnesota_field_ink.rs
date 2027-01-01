@@ -1500,13 +1500,32 @@ impl VisualSeasonCache {
     /// This is only a visual projection and never writes map data.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn project(&mut self, source: &ResolvedRenderSource<'_>, classic: &Sheet<'_>,
-        mut frame: BattleTransitionTile, block:u16, sub_x:usize, sub_y:usize,
+        frame: BattleTransitionTile, block:u16, sub_x:usize, sub_y:usize,
         glyph:u8, position:[i32;2], phase:crystal_core::northstar::winter_water::Phase,
         shape:&mut crystal_render_api::VisualTileSource, images:&mut bevy::prelude::Assets<bevy::prelude::Image>,
     ) -> Option<bevy::prelude::Handle<bevy::prelude::Image>> {
+        let pixels = Self::pixels(
+            source, classic, frame, block, sub_x, sub_y, glyph, position, phase, shape,
+        )?;
+        Some(self.swatch(pixels, images))
+    }
+
+    /// Compute a seasonal drawing without borrowing the live image collection.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn pixels(
+        source: &ResolvedRenderSource<'_>,
+        classic: &Sheet<'_>,
+        mut frame: BattleTransitionTile,
+        block: u16,
+        sub_x: usize,
+        sub_y: usize,
+        glyph: u8,
+        position: [i32; 2],
+        phase: crystal_core::northstar::winter_water::Phase,
+        shape: &mut crystal_render_api::VisualTileSource,
+    ) -> Option<[u8; 256]> {
         use crystal_core::northstar::winter_water as winter;
         use crystal_core::world::{collision::permissions, map::TilePosition};
-        use bevy::{asset::RenderAssetUsages,image::{Image,ImageSampler},render::render_resource::{Extent3d,TextureDimension,TextureFormat}};
         let name=source.map.map_name.as_str();
         if !outdoors(name,source.map.attributes.environment.as_deref()) {return None;}
         if position[0]<0 || position[1]<0 || position[0]>=source.width || position[1]>=source.height {return None;}
@@ -1575,10 +1594,22 @@ impl VisualSeasonCache {
         }
         let mut pixels=[255u8;256];
         for (i,&ink) in frame.indices.iter().enumerate(){pixels[i*4..i*4+3].copy_from_slice(&frame.palette[ink as usize]);}
+        Some(pixels)
+    }
+
+    /// Allocate each distinct drawing in the same cache used by live terrain.
+    pub(super) fn swatch(
+        &mut self,
+        pixels: [u8; 256],
+        images: &mut bevy::prelude::Assets<bevy::prelude::Image>,
+    ) -> bevy::prelude::Handle<bevy::prelude::Image> {
+        use bevy::asset::RenderAssetUsages;
+        use bevy::image::{Image, ImageSampler};
+        use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
         // Cached 8x8 swatches are shared across geometry and preloads. Bound
         // allocations even in a long session across all four seasons.
         if let Some(texture) = self.tiles.get(&pixels) {
-            return Some(texture.clone());
+            return texture.clone();
         }
         // Keep handles for overlapping preloads across a cache rotation.
         // A full clear gives identical pixels new IDs and rejects the mesh.
@@ -1586,13 +1617,13 @@ impl VisualSeasonCache {
         if self.tiles.len() >= 4096 {
             self.previous_tiles = std::mem::take(&mut self.tiles);
         }
-        Some(self.tiles.entry(pixels).or_insert_with(||{
+        self.tiles.entry(pixels).or_insert_with(||{
             if let Some(texture) = previous {
                 return texture;
             }
             let mut image=Image::new(Extent3d{width:8,height:8,depth_or_array_layers:1},TextureDimension::D2,pixels.to_vec(),TextureFormat::Rgba8UnormSrgb,RenderAssetUsages::default());
             image.sampler=ImageSampler::nearest();images.add(image)
-        }).clone())
+        }).clone()
     }
 }
 

@@ -35,13 +35,13 @@ pub(super) fn load_visible(
     #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
     if let Some(art) = cache.tileset_jobs.claim(root, key, images) {
         cache.errors.remove(key);
-        cache.cache.insert(key.clone(), art);
+        cache.cache.insert(key.clone(), art.into());
         return;
     }
     match load_tileset_art(root, &key.tileset_id, &key.time_of_day, &key.palette_map, images) {
         Ok(art) => {
             cache.errors.remove(key);
-            cache.cache.insert(key.clone(), art);
+            cache.cache.insert(key.clone(), art.into());
         }
         Err(error) => {
             cache.errors.insert(key.clone(), error.to_string());

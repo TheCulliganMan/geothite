@@ -5372,7 +5372,7 @@ struct RenderedTilesetArt {
     northstar_portrait: Option<northstar_portrait::Portrait>,
     northstar_opening_art: Option<northstar_opening_art::Art>,
     keepsakes_movie: Option<keepsakes_movie::Movie>,
-    cache: HashMap<TilesetArtKey, TilesetArt>,
+    cache: HashMap<TilesetArtKey, Arc<TilesetArt>>,
     errors: HashMap<TilesetArtKey, String>,
     sprite_cache: HashMap<SpriteArtKey, SpriteArt>,
     northstar_field: northstar_field::Cache,
@@ -5808,6 +5808,7 @@ struct BattleTransitionTile {
     palette: Palette,
 }
 
+#[derive(Clone)]
 struct TilesetArt {
     rooms: timber_rooms::Cache,
     metatile_layout: Vec<u8>,
@@ -5818,6 +5819,7 @@ struct TilesetArt {
     render_flags: metatile_render_flags::MetatileRenderFlags,
 }
 
+#[derive(Clone)]
 struct TilesetAnimatedTile {
     // Allocate once when the art is loaded; every visual cell shares this same
     // authoritative family instead of building a second per-cell phase list.
