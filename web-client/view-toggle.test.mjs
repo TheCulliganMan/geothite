@@ -61,9 +61,9 @@ test('Northstar uses the same 3D campaign controls on a fresh start and continue
       storage: { getItem: () => saved, setItem: () => {} },
       startIn3D: true,
     });
-    assert.deepEqual(poses[0], saved ? [3, 3, 47] : [1.6, 0, 47]);
+    assert.deepEqual(poses[0], saved ? [3, 3, 49] : [1, 0, 49]);
     controls.resetCamera();
-    assert.deepEqual(poses.at(-1), [1.6, 0, 47]);
+    assert.deepEqual(poses.at(-1), [1, 0, 49]);
     dom.window.close();
   }
 });

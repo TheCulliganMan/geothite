@@ -15,9 +15,9 @@ export function mountViewToggle(wasm, { button, canvas, storage, startIn2D = fal
   const northstar = allow3D && wasm.crystal_voxel_view_default?.() === true;
   const saved = northstar ? (savedRendererView(storage, northstar) ?? '3d') === '3d' : storage.getItem(VIEW_KEY) === 'true';
   let enabled = allow3D && !startIn2D && (startIn3D || saved);
-  const defaultZoom = northstar ? 1.6 : startIn3D ? 0 : 1;
+  const defaultZoom = startIn3D && !northstar ? 0 : 1;
   const defaultRotation = startIn3D && !northstar ? 7.5 : 0;
-  const defaultPitch = northstar ? 47 : 45;
+  const defaultPitch = northstar ? 49 : 45;
   let zoom = savedStep(storage, ZOOM_KEY, defaultZoom, 5);
   let rotation = savedStep(storage, ROTATION_KEY, defaultRotation, 8);
   let pitch = defaultPitch;

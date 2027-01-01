@@ -163,7 +163,7 @@ mod tests {
         for aspect in [1.6, 2.4] {
             let mut initial = None;
             for step in 0..32 {
-                let controls = VoxelCameraControls::with_pose(1.6, step as f32 / 4., 47.);
+                let controls = VoxelCameraControls::with_pose(1., step as f32 / 4., 49.);
                 let mut pose = controls.pose(Vec2::new(20., 18.));
                 super::fit_orbit(&mut pose, center, half, aspect, -0.25);
                 let fov = *initial.get_or_insert(pose.vertical_fov_radians);

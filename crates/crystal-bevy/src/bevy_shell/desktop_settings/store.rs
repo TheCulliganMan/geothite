@@ -133,7 +133,7 @@ mod tests {
         assert!(migrated.view_3d);
         assert_eq!(migrated.volume, 20);
         let defaults = Preferences {
-            camera: Camera { zoom: 1.6, rotation: 0., pitch: 47. },
+            camera: Camera { zoom: 1., rotation: 0., pitch: 49. },
             ..prefs
         };
         for camera in [

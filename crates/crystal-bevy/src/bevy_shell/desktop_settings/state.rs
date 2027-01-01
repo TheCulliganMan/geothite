@@ -190,7 +190,7 @@ mod tests {
     #[test]
     fn switching_views_keeps_2d_framing_and_the_3d_camera_until_reset() {
         let defaults = Preferences {
-            camera: Camera { zoom: 1.6, pitch: 47., ..Camera::default() },
+            camera: Camera { zoom: 1., pitch: 49., ..Camera::default() },
             ..Preferences::default()
         };
         let mut prefs = Preferences {
