@@ -260,7 +260,11 @@
       "sampling": "source_center",
       "exterior_contour": "source_backed",
       "white_detail_min_samples": 16,
-      "interior_black_min_samples": 32
+      "interior_black_min_samples": 32,
+      "pixel_edits": [
+        { "x": 19, "y": 38, "from": 0, "to": 3 },
+        { "x": 26, "y": 39, "from": 0, "to": 3 }
+      ]
     },
     {
       "id": "mn-014-reedraft-v2",
