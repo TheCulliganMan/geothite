@@ -22,7 +22,7 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
             // A continuous shallower-than-deck ornamental pool. All touching
             // source-water cells share the same plane. Only its TRUE edge has
             // a side wall and cap; no checkerboard walls between tiles.
-            k.top(-3.2);
+            k.top(league_pool::LEVEL);
             k.block([0., 16., -3.8, -3.23, 0., 16.], f.dark);
             let x = k.plot.x;
             let z = k.plot.z;

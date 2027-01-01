@@ -8,6 +8,7 @@ use super::{GridGeometry, SurfaceMeshData, VisualTile, append_quad_colors, appen
 
 #[path = "park_fountain_spray.rs"]
 mod spray;
+pub(super) use spray::spillway;
 
 const SEGMENTS: usize = 64;
 const STONE: [f32; 3] = [0.55, 0.51, 0.40];

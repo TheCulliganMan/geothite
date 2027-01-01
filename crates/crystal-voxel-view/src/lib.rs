@@ -309,6 +309,7 @@ mod guide_overview;
 pub use guide_overview::GuideOverviewCapture;
 pub use camera::{CAMERA_PITCH_DEGREES, VoxelCameraControls, VoxelCameraPose, camera_pose};
 pub use cave_water::outdoor as outdoor_water_map;
+pub use mesh::northstar_room_relief::league_pool::league_pool_source;
 pub use field_surroundings::{FieldSurroundings, SurroundingsCache};
 pub use footing::{
     actor_foot, footing_height, resolved_footing_height, tile_at_visual_point,

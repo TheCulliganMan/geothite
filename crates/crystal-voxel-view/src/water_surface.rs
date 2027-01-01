@@ -187,6 +187,10 @@ pub(super) fn style(frame: &VisualWorldFrame) -> Vec4 {
         // The connected basins carry small source-driven ripples and very
         // little reflected fill under the cave roof.
         Vec4::new(0.95, 0.14, 0.10, 0.10)
+    } else if frame.map_id.as_ref() == crate::mesh::northstar_room_relief::league_pool::MAP {
+        // Six jets stir a short indoor swell. Use the indoor reflection
+        // range so there is no outdoor sky, wind or beach wash in the room.
+        Vec4::new(1.18, 0.15, 0., 0.18)
     } else if frame.map_id.as_ref() == "CeruleanGym" {
         Vec4::new(1.35, 0.055, 0.0, 0.12)
     } else if matches!(

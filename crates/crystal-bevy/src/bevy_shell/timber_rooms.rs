@@ -847,6 +847,25 @@ impl Cache {
         // The workbenches use the original block address, even if the donor
         // kept its block number. Never re-tag them as the boathouse inventory.
         let map = &source.map;
+        // Use the same four-frame visual source as Minnesota's open water.
+        // This path is shared by new frames, destination preloads and scrolling.
+        #[cfg(feature = "voxel-view")]
+        if crystal_voxel_view::league_pool_source(
+            &map.map_name,
+            &map.attributes.tileset_name,
+            [usize::from(map.attributes.width), usize::from(map.attributes.height)],
+            [x, y],
+            raw_block,
+        ) {
+            *tile = VisualTileSource {
+                tileset_id: Arc::from("mn_live_water"),
+                metatile_id: raw_block,
+                subtile_column: x.rem_euclid(4) as u8,
+                subtile_row: y.rem_euclid(4) as u8,
+                tile_index: u16::from(raw_glyph),
+            };
+            return;
+        }
         // Preserve the native shelf positions beneath the painted stock.
         // A walkable replacement or a script-swapped block keeps its live art.
         if x >= 0 && y >= 0 && map.attributes.tileset_name.starts_with("mn_shop_")

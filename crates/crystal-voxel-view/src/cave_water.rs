@@ -7,6 +7,8 @@ use bevy::{
 };
 use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
 
+use crate::mesh::northstar_room_relief::league_pool;
+
 mod rapids;
 mod water_phases;
 
@@ -147,6 +149,9 @@ pub(super) fn role_for_map(tile: &VisualTile, map: &str) -> [u8; 2] {
     {
         return [0, 0];
     }
+    if map == league_pool::MAP {
+        return if league_pool::live(map, tile) { [255, 0] } else { [0, 0] };
+    }
     if s.tileset_id.as_ref()=="mn_live_water" && !crate::minnesota::outdoors(map){return [0,0];}
     let den = map == "DragonsDenB1F" && s.tileset_id.as_ref() == "johto";
     let open_water = (outdoor(map)
@@ -184,7 +189,8 @@ pub(crate) fn live_outdoor_water(tile: &VisualTile, map: &str) -> bool {
 }
 
 pub(crate) fn live_pool_water(tile: &VisualTile, map: &str) -> bool {
-    live_outdoor_water(tile, map) || (map == "CeruleanGym" && role_for_map(tile, map) == [255, 0])
+    (outdoor(map) || matches!(map, "CeruleanGym" | league_pool::MAP))
+        && role_for_map(tile, map) == [255, 0]
 }
 
 fn phase_info(tile: &VisualTile) -> Option<(u8, usize)> {
@@ -475,7 +481,9 @@ pub(super) fn mask(frame: &VisualWorldFrame) -> Option<Image> {
             }
         }
     }
-    if regional && falls.is_empty() {
+    if frame.map_id.as_ref() == league_pool::MAP {
+        league_pool::impacts(frame, &mut pixels, width, height);
+    } else if regional && falls.is_empty() {
         rapids::paint(frame, &mut pixels, width as usize);
     } else if crate::minnesota::cave(&frame.map_id) {
         mineral_springs(frame, &mut pixels, width, height);

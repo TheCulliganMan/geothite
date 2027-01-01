@@ -100,6 +100,50 @@ pub(super) fn append(
     }
 }
 
+/// A short horizontal outlet with a continuous parabolic jet. The same
+/// stream coordinates drive the traveling glints on both kinds of fountain.
+pub(in crate::mesh) fn spillway(
+    mesh: &mut SurfaceMeshData,
+    start: Vec3,
+    end: Vec3,
+    unit: f32,
+    stream: f32,
+) {
+    let point = |t: f32| {
+        let mut p = start.lerp(end, t);
+        p.y = start.y + (end.y - start.y) * t * t;
+        p
+    };
+    // Adjacent segments use the same tangent at each joint. Reorienting
+    // the whole ring for each chord opens cracks at the curved lip.
+    let tangent = |t: f32| {
+        let mut d = end - start;
+        d.y *= 2. * t;
+        d.normalize()
+    };
+    let radius = |t: f32| unit * (1.02 - 0.41 * t);
+    const SEGMENTS: usize = 8;
+    for i in 0..SEGMENTS {
+        let a = i as f32 / SEGMENTS as f32;
+        let b = (i + 1) as f32 / SEGMENTS as f32;
+        segment(
+            mesh,
+            [point(a), point(b)],
+            [radius(a), radius(b)],
+            stream,
+            [a, b],
+            [tangent(a), tangent(b)],
+            Vec3::Z,
+        );
+    }
+    let offset = Vec3::new(
+        (end.x - start.x).signum() * 0.75,
+        1.1 + 0.56 * stream.sin(),
+        0.45,
+    );
+    droplet(mesh, end + offset * unit, unit * 0.47, stream, 0.97);
+}
+
 fn tube(
     mesh: &mut SurfaceMeshData,
     endpoints: [Vec3; 2],
@@ -107,23 +151,37 @@ fn tube(
     stream: f32,
     progress: [f32; 2],
 ) {
-    let [a, b] = endpoints;
-    let [r0, r1] = radii;
-    let [t0, t1] = progress;
-    let axis = (b - a).normalize();
-    let across = axis
-        .cross(if axis.y.abs() > 0.9 { Vec3::X } else { Vec3::Y })
-        .normalize();
-    let other = axis.cross(across).normalize();
+    let axis = (endpoints[1] - endpoints[0]).normalize();
+    let reference = if axis.y.abs() > 0.9 { Vec3::X } else { Vec3::Y };
+    segment(mesh, endpoints, radii, stream, progress, [axis; 2], reference);
+}
+
+fn segment(
+    mesh: &mut SurfaceMeshData,
+    [a, b]: [Vec3; 2],
+    [r0, r1]: [f32; 2],
+    stream: f32,
+    [t0, t1]: [f32; 2],
+    axes: [Vec3; 2],
+    reference: Vec3,
+) {
+    let bases = axes.map(|axis| {
+        let across = axis.cross(reference).normalize();
+        (across, axis.cross(across).normalize())
+    });
     for side in 0..SIDES {
-        let normal = |i: usize| {
+        let normal = |i: usize, (across, other): (Vec3, Vec3)| {
             let angle = (i % SIDES) as f32 / SIDES as f32 * TAU;
             across * angle.cos() + other * angle.sin()
         };
-        let u = normal(side);
-        let v = normal(side + 1);
-        let p = [a + u * r0, a + v * r0, b + v * r1, b + u * r1];
-        let normals = [u, v, v, u];
+        let normals = [
+            normal(side, bases[0]),
+            normal(side + 1, bases[0]),
+            normal(side + 1, bases[1]),
+            normal(side, bases[1]),
+        ];
+        let [u, v, w, q] = normals;
+        let p = [a + u * r0, a + v * r0, b + w * r1, b + q * r1];
         let colors = normals.map(|n| {
             let light = 0.72 + 0.28 * n.dot(Vec3::new(-0.5, 0.7, 0.5).normalize()).max(0.);
             [0.45 * light, 0.72 * light, 0.74 * light, 1.]

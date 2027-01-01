@@ -222,6 +222,7 @@ mod civic_museum;
 mod fossil_lab;
 mod research;
 mod league_lobby;
+pub(crate) mod league_pool;
 mod soudan;
 pub(crate) use presentation::backdrop_color;
 
@@ -531,6 +532,8 @@ pub(super) fn resolve(
                     let s = &cells[k].source;
                     !reserved[k]
                         && ((s.tileset_id.as_ref() == p.bank && s.metatile_id == block)
+                            || (role == b'Q' && s.metatile_id == block
+                                && league_pool::live(&p.map, cells[k]))
                             || clinic::projected_source(p, x, z, block, role, s))
                         && usize::from(s.subtile_column) == 2 * (x % 2) + i % 2
                         && usize::from(s.subtile_row) == 2 * (z % 2) + i / 2

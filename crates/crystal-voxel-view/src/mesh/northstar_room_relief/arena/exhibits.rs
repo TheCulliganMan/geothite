@@ -1,5 +1,6 @@
 //! Ely court fixtures stay inside their authored collision footprints.
 use super::{Finish, GridGeometry, Kit, Paint, Plan, Plot, TerrainMeshData, exact_rect, kit};
+use crate::mesh::northstar_room_relief::league_pool;
 use crate::scenery_finish::ATLAS_PAINT_UV;
 use bevy::math::Vec3;
 use std::f32::consts::TAU;
@@ -33,6 +34,10 @@ pub(super) fn tile(k: &mut Kit<'_>, p: &Plan, role: u8) -> bool {
         ("halden", b'Q') => {
             canal(k);
             k.mesh.solid.uvs[start..].fill(ATLAS_PAINT_UV);
+            // Stream UVs belong to the fountain shader, not the tile paint.
+            if league_pool::outlet(k.plot.x, k.plot.z) {
+                league_pool::spray(k);
+            }
             return false; // The shared water surface still owns the pool.
         }
         _ => return false,
@@ -286,32 +291,7 @@ fn canal(k: &mut Kit<'_>) {
             k.block([13.5, 16., 0., 1.5, 5.5, 10.5], GOLD);
         }
     }
-    if matches!(x, 2 | 23) && matches!(z, 5 | 8 | 14) {
-        for (r, y) in [(4., -2.84), (8., -2.95), (13., -3.03)] {
-            for i in 0..7 {
-                let point = |n: usize, d: f32| {
-                    let a = (n as f32 - 3.5) * 0.18;
-                    let depth = d * a.cos();
-                    [
-                        if x == 2 { depth } else { 16. - depth },
-                        y,
-                        8. + d * a.sin(),
-                    ]
-                };
-                let mut quad = [
-                    point(i, r),
-                    point(i + 1, r),
-                    point(i + 1, r + 0.73),
-                    point(i, r + 0.73),
-                ];
-                if x == 23 {
-                    quad.reverse();
-                }
-                k.face(quad, ICE);
-            }
-        }
-    }
-    if matches!(x, 1 | 24) && matches!(z, 5 | 8 | 14) {
+    if league_pool::outlet(x, z) {
         let west = x == 1;
         let mut part = |a, b, y, h, u, v, c| {
             let (l, r) = if west { (a, b) } else { (16. - b, 16. - a) };
@@ -322,21 +302,8 @@ fn canal(k: &mut Kit<'_>) {
         part(0., 8., 17., 18., 0., 16., f.body);
         part(6., 8., 4., 14., 1., 15., f.edge);
         part(8., 10., 7., 13., 2., 14., f.dark);
-        for i in 0..8 {
-            let a = 2. + i as f32 * 1.5;
-            let c = [f.glow, [0.089, 0.53, 0.8], ICE, [0.18, 0.76, 0.89]][i % 4];
-            part(9., 11., 9., 11., a, a + 1.5, c);
-            part(11., 12., 6., 10., a, a + 1.5, c);
-            part(11.5, 12.7, -3.2, 6., a, a + 1.5, c);
-            part(
-                10.5,
-                14. + (i % 3) as f32,
-                -3.2,
-                -2.3 + (i % 3) as f32 * 0.42,
-                a,
-                a + 1.5,
-                ICE,
-            );
+        for y in [7., 12.] {
+            part(9., 10.4, y, y + 0.8, 1.7, 14.3, GOLD);
         }
     } else if matches!(x, 2 | 7 | 18 | 23) && matches!(z, 9 | 12) {
         k.ring(
