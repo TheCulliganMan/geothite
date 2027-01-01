@@ -226,7 +226,7 @@ impl GameDataSet {
         trainer: &str,
     ) {
         self.field_win(state, map, trainer);
-        if self.trainer_rematches || trainer == crate::ryans_challenge::TRAINER {
+        if self.trainer_rematches || crate::ryans_challenge::is_challenger(trainer) {
             // Script memory is persisted in ordinary saves, like the PvE counters.
             state
                 .script_runtime
@@ -417,7 +417,7 @@ impl GameDataSet {
             &self.growth_rates,
             request,
         )?;
-        if start.trainer_id == crate::ryans_challenge::TRAINER {
+        if crate::ryans_challenge::is_challenger(&start.trainer_id) {
             crate::ryans_challenge::apply_training(&mut start);
         }
         Ok(TrainerBattleStartStatus::Started(start))
@@ -473,8 +473,8 @@ impl GameDataSet {
             .max()
             .context("empty trainer team")?;
         ensure!((authored_ace..=100).contains(&ace), "invalid rematch level");
-        if trainer.trainer_id == crate::ryans_challenge::TRAINER {
-            // Ryan is already at the cap. Preserve his four custom moves per slot.
+        if crate::ryans_challenge::is_challenger(&trainer.trainer_id) {
+            // Both cabin teams are already at the cap. Keep their custom moves.
             return Ok(trainer.clone());
         }
         let original = crate::materialize_trainer_party(

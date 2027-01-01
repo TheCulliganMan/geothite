@@ -138,6 +138,13 @@ const SCENES: &[catalog::Track] = &[
         note: "Listen for the leap from F sharp to D. The second guitar takes it under a sustained high note, then the lead brings it back a fifth higher at 1:15.",
     },
     catalog::Track {
+        cue: MinnesotaTune::ADENA_BATTLE,
+        title: "The Third Tap",
+        place: "Adena · Baptism River",
+        section: "MN · Battles",
+        note: "Two short notes, then a leap. Listen for the second pulse taking the taps early while the first holds the high answer.",
+    },
+    catalog::Track {
         cue: northstar_score::LONG_WAY_HOME,
         title: "Long Way Home",
         place: "End credits",

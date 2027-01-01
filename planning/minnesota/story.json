@@ -28147,6 +28147,39 @@
         ["I couldn't hear", "the river at all."],
         ["Come do that", "again sometime."]
       ],
+      "MnAdenaChallengeText": [
+        ["ADENA: My turn."],
+        ["I tap twice on", "the table."],
+        ["Hear that third", "tap?"],
+        ["That's one of", "mine tapping back."],
+        ["Six at Lv. 100.", "Want a battle?"]
+      ],
+      "MnAdenaReturnText": [
+        ["ADENA: They heard", "your boots."],
+        ["Been tapping for", "ten minutes."],
+        ["Another round?"]
+      ],
+      "MnAdenaTapText": [
+        ["Tap. Tap."],
+        ["A third tap comes", "from underfoot."]
+      ],
+      "MnAdenaWaitText": [
+        ["ADENA: Pull up", "a chair, then."],
+        ["Mind your toes."]
+      ],
+      "MnAdenaWonText": [
+        ["ADENA: You moved", "on the second tap."],
+        ["How long have you", "known?"]
+      ],
+      "MnAdenaLostText": [
+        ["ADENA: You waited", "for the third."],
+        ["We'd already", "made our move."]
+      ],
+      "MnAdenaAfterText": [
+        ["ADENA: Well, now", "you've done it."],
+        ["Hear that?"],
+        ["All six want", "another go."]
+      ],
       "MnRyanWitnessText": [
         ["ADENA: Six pairs", "of eyes on RYAN."],
         ["Mine too."],

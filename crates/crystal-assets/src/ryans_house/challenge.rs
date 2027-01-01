@@ -1,8 +1,8 @@
-//! The house stays open to everyone. Only a conversation with Ryan after
-//! entering the Hall of Fame can route into the optional six-partner match.
+//! Independent, optional Hall of Fame matches in the Baptism River cabin.
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
+use crystal_core::models::Trainer;
 use crystal_core::state::GameState;
 use crystal_core::world::session::{OverworldInteraction, OverworldInteractionTarget};
 use serde_json::{Value, json};
@@ -16,28 +16,82 @@ pub(crate) use team::{apply_training, prior_opponent};
 
 #[path = "tactics.rs"]
 mod tactics;
-pub(crate) use tactics::{anticipate_reply, position_value, restore_margin, switch_margin};
+pub(crate) use tactics::{
+    adena_position, adena_restore_margin, adena_switch_margin, anticipate_reply, position_value,
+    restore_margin, switch_margin,
+};
 
 pub(crate) const TRAINER: &str = "MN_RYAN_FINAL";
+pub(crate) const ADENA_TRAINER: &str = "MN_ADENA_FINAL";
 const HOUSE: &str = "MnRyansHouse";
 const CHALLENGE: &str = "MnRyanChallenge";
 const RETURN: &str = "MnRyanAgain";
-const BATTLE: &str = "MnRyanBattle";
-const WAIT: &str = "MnRyanWait";
+const ADENA_FIRST: &str = "MnAdenaChallenge";
+const ADENA_RETURN: &str = "MnAdenaAgain";
+const ADENA_WITNESS: &str = "MnAdenaWitness";
 const GUEST: &str = "MnRyanWitness";
 const ADENA: &str = "MN_SMALL_INTERIOR_RYAN_CABIN_GUEST";
 
 #[path = "adena.rs"]
 mod adena;
 
+pub(crate) fn is_challenger(id: &str) -> bool {
+    matches!(id, TRAINER | ADENA_TRAINER)
+}
+
 pub(crate) fn unlocked(state: &GameState) -> bool {
     state.hall_of_fame.count > 0 || !state.hall_of_fame.entries.is_empty()
 }
 
+fn challenge_scripts(
+    scripts: &mut BTreeMap<String, Value>,
+    trainer: &Trainer,
+    prefix: &str,
+    invitation: &str,
+    opening: &str,
+) {
+    let wait = format!("{prefix}Wait");
+    let battle = format!("{prefix}Battle");
+    for (suffix, line) in [("Challenge", invitation), ("Again", "Return")] {
+        scripts.insert(
+            format!("{prefix}{suffix}"),
+            json!([
+                command("faceplayer", &[]),
+                command("opentext", &[]),
+                command("writetext", &[&format!("{prefix}{line}Text")]),
+                command("yesorno", &[]),
+                command("iffalse", &[&wait]),
+                command("sjump", &[&battle]),
+            ]),
+        );
+    }
+    scripts.insert(
+        wait,
+        json!([
+            command("writetext", &[&format!("{prefix}WaitText")]),
+            command("waitbutton", &[]),
+            command("closetext", &[]),
+            command("end", &[]),
+        ]),
+    );
+    scripts.insert(
+        battle,
+        json!([
+            command("writetext", &[&format!("{prefix}{opening}Text")]),
+            command("waitbutton", &[]),
+            command("closetext", &[]),
+            command("winlosstext", &[&format!("{prefix}WonText"), &format!("{prefix}LostText")]),
+            command("loadtrainer", &[&trainer.trainer_class, &trainer.trainer_id]),
+            command("startbattle", &[]),
+            command("reloadmapafterbattle", &[]),
+            command("jumptextfaceplayer", &[&format!("{prefix}AfterText")]),
+        ]),
+    );
+}
+
 impl GameDataSet {
-    /// Adds the challenge to the assembled runtime room when the verified
-    /// pack supplies Ryan, the League and all six regional partners. Original
-    /// object IDs, script cursors, save identity and exits stay in place.
+    /// Add the cabin challenges to compatible packs. Keep original object
+    /// IDs, welcome scripts, saved conversation cursors and exits in place.
     ///
     /// # Errors
     /// Returns an error if the encounter cannot be indexed as native scripts.
@@ -54,41 +108,28 @@ impl GameDataSet {
         };
         let mut scripts: BTreeMap<String, Value> =
             serde_json::from_slice(include_bytes!(concat!(env!("OUT_DIR"), "/ryan.json")))?;
-        for (label, line) in [(CHALLENGE, "MnRyanChampionText"), (RETURN, "MnRyanReturnText")] {
+        challenge_scripts(&mut scripts, &trainer, "MnRyan", "Champion", "Heel");
+        let adena = self
+            .maps
+            .get(HOUSE)
+            .filter(|room| room.objects.iter().any(|actor| actor.script == ADENA))
+            .filter(|_| self.trainers.get(ADENA_TRAINER).is_none())
+            .and_then(|_| team::adena(self));
+        if let Some(opponent) = &adena {
+            challenge_scripts(&mut scripts, opponent, "MnAdena", "Challenge", "Tap");
             scripts.insert(
-                label.into(),
+                ADENA_WITNESS.into(),
                 json!([
                     command("faceplayer", &[]),
                     command("opentext", &[]),
-                    command("writetext", &[line]),
-                    command("yesorno", &[]),
-                    command("iffalse", &[WAIT]),
-                    command("sjump", &[BATTLE]),
+                    command("writetext", &["MnRyanWitnessText"]),
+                    command("waitbutton", &[]),
+                    command("closetext", &[]),
+                    command("sjump", &[ADENA_FIRST]),
                 ]),
             );
         }
-        scripts.insert(
-            WAIT.into(),
-            json!([
-                command("writetext", &["MnRyanWaitText"]),
-                command("waitbutton", &[]),
-                command("closetext", &[]),
-                command("end", &[]),
-            ]),
-        );
-        scripts.insert(
-            BATTLE.into(),
-            json!([
-                command("writetext", &["MnRyanHeelText"]),
-                command("waitbutton", &[]),
-                command("closetext", &[]),
-                command("winlosstext", &["MnRyanWonText", "MnRyanLostText"]),
-                command("loadtrainer", &[&trainer.trainer_class, TRAINER]),
-                command("startbattle", &[]),
-                command("reloadmapafterbattle", &[]),
-                command("jumptextfaceplayer", &["MnRyanAfterText"]),
-            ]),
-        );
+        // Existing saves can be paused in the original witness conversation.
         scripts.insert(
             GUEST.into(),
             json!([command("jumptextfaceplayer", &["MnRyanWitnessText"])]),
@@ -117,6 +158,9 @@ impl GameDataSet {
         self.map_scripts.extend(scripts.clone());
         room.scripts.extend(scripts);
         self.trainers.insert(trainer).context("register Ryan")?;
+        if let Some(opponent) = adena {
+            self.trainers.insert(opponent).context("register Adena")?;
+        }
         Ok(())
     }
 
@@ -135,6 +179,17 @@ impl GameDataSet {
         let won = state.script_runtime.memory.contains_key(&win_key(HOUSE, TRAINER));
         match talk.script.as_str() {
             "MN_RYAN" => Some(if won { RETURN } else { CHALLENGE }),
+            ADENA if self.maps.get(HOUSE)?.scripts.contains_key(ADENA_FIRST) => {
+                let beat_adena = state
+                    .script_runtime
+                    .memory
+                    .contains_key(&win_key(HOUSE, ADENA_TRAINER));
+                Some(match (beat_adena, won) {
+                    (true, _) => ADENA_RETURN,
+                    (false, true) => ADENA_WITNESS,
+                    (false, false) => ADENA_FIRST,
+                })
+            }
             ADENA if won => Some(GUEST),
             _ => None,
         }

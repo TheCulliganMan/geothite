@@ -7,8 +7,8 @@ open before the League. He invites you back and can tell you where to
 find a Super Rod. Once you enter the Hall of Fame, speak to him again.
 Choose **Yes** for a full singles match, or **No** to go fishing instead.
 The challenge uses your party and bag, pays normal trainer winnings and
-uses the usual blackout rules. After a win, talk to the other guest and
-ask Ryan for another match whenever you're ready.
+uses the usual blackout rules. You can challenge Adena in the same room.
+Fight them in either order and ask either one for a rematch.
 
 Ryan brings six level 100 partners with maximum stat experience, DVs
 and PP Ups. His sets are exclusive to this battle. He has two Full Restores.
@@ -49,10 +49,40 @@ Matches already in progress against the Paddarray or Inverveil lineup
 keep the entire original party. Every new challenge starts with all six
 partners above.
 
-The runtime adds this match to the existing cabin and saves the victory
-with the ordinary trainer win records. The room, door, seat positions and
-pack identity stay the same. The dialogue lives in `story.json`. The team
-and conversation scripts live in `crates/crystal-assets/src/ryans_house/`.
+## Adena's post-League challenge
+
+Speak to Adena at the cabin after entering the Hall of Fame. She taps
+twice on the table. One of her partners taps back. **The Third Tap** opens
+with the same exchange and plays on every rematch.
+
+| Partner | Type | Held item | Moves |
+| --- | --- | --- | --- |
+| Polarisma | Electric / Psychic | Mint Berry | Safeguard, Psychic, Thunderbolt, Cold Snap |
+| Waywolf | Ground / Fairy | Mint Berry | Bonemerang, Megahorn, Rail Spike, Rimebrand |
+| Reverloon | Water / Ghost | Mint Berry | Dusk Chorus, Shadow Ball, Surf, Sap Flare |
+| Hareskift | Ice / Fairy | Mint Berry | Bank Shot, Ice Shard, Play Rough, Snow Fence |
+| Crappeller | Steel / Water | Mint Berry | Magnetic Rail, Pike Drill, Belly Drum, Aqua Jet |
+| Pyropine | Grass / Fire | Mint Berry | Spikes, Sleep Powder, Flamethrower, Energy Ball |
+
+Adena brings six level 100 partners with maximum stat experience, DVs and
+PP Ups. Each carries a Mint Berry to wake up once. She has two Full Restores.
+Her team shares no species, moves or held items with Ryan's.
+
+Polarisma leads with three attacks and Safeguard. Once Adena sees a sleep
+move, she values protection more and is less willing to expose a teammate
+by switching. She saves her cures when a slower partner risks going
+straight back to sleep. Reverloon can renew protection with Dusk Chorus
+and use its Ghost typing to block Rapid Spin after Pyropine lays Spikes.
+
+Hareskift can cut incoming physical damage with Snow Fence. Behind that
+screen Crappeller can spend half its HP on Belly Drum, then strike first
+with Aqua Jet. Polarisma, Waywolf and Hareskift also have priority moves
+to finish weakened opponents.
+
+The runtime adds both matches to the existing cabin and records victories
+separately in trainer win memory. The room, door, seat positions and pack
+identity stay the same. Dialogue lives in `story.json`. Teams and scripts
+live in `crates/crystal-assets/src/ryans_house/`.
 
 ## How the team was selected
 

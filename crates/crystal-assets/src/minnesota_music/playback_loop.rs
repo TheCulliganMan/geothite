@@ -25,6 +25,7 @@ pub fn playback_loop(
         // Battles
         ("MUSIC_MN_NORTH_STAR", "51d1c69d", 94_509, 1_984_694) => 31,
         ("MUSIC_MN_RYAN_BATTLE", "4aba8671", 118_137, 2_835_277) => 6,
+        ("MUSIC_MN_ADENA_BATTLE", "2ec1787d", 118_137, 2_835_277) => 3,
         ("MUSIC_MN_FRIEND_BATTLE", "ab6f3a79", 70_882, 2_339_104) => 2,
         ("MUSIC_MN_FOUR_FRONTS", "e17b3a39", 88_602, 2_037_856) => 5,
         ("MUSIC_MN_DARE_YOU_TWICE", "1ebbf2ad", 94_509, 1_984_694) => 114,

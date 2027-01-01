@@ -150,6 +150,7 @@ fn story_battles(room: &str, script: &str) -> &'static [&'static str] {
         ("MnStPaulUnionDepot", "MN_ARC_SP_REED") => &["MN_REED_STPAUL"],
         ("MnBoundaryIntake", "MN_ARC_INTAKE_REED") => &["MN_REED_BOUNDARY"],
         ("MnRyansHouse", "MN_RYAN") => &["MN_RYAN_FINAL"],
+        ("MnRyansHouse", "MN_SMALL_INTERIOR_RYAN_CABIN_GUEST") => &["MN_ADENA_FINAL"],
         ("MnRochesterGym", "MnRochesterGymLeader") => &["MN_GYM_1", "MN_GYM_1_REMATCH"],
         ("MnMankatoGym", "MnMankatoGymLeader") => &["MN_GYM_2", "MN_GYM_2_REMATCH"],
         ("MnMinneapolisGym", "MnMinneapolisGymLeader") => &["MN_GYM_3", "MN_GYM_3_REMATCH"],

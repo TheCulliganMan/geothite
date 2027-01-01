@@ -380,6 +380,17 @@ impl Tune {
         wave: 3,
     };
 
+    /// The Third Tap • Adena's post-League battle at the cabin.
+    pub const ADENA_BATTLE: Self = Self {
+        map: "",
+        id: "MUSIC_MN_ADENA_BATTLE",
+        score: include_str!("adena_battle.score"),
+        frames_per_tick: 5,
+        lead_duty: 2,
+        answer_duty: 1,
+        wave: 3,
+    };
+
     /// Whitecaps • Battle for fishers, sailors and swimmers.
     pub const WHITECAPS: Self = Self {
         map: "",

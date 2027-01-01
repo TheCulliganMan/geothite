@@ -39,6 +39,7 @@ they appear and carry it across the lake. Search for **Reed** to hear
 | Elite Four | Four Fronts |
 | Champion | Polaris Unbound |
 | Ryan’s post-League challenge and rematches | The Last Word |
+| Adena’s post-League challenge and rematches | The Third Tap |
 | Wild encounters on foot outdoors, morning and day | Something in the Grass! |
 | Wild encounters on foot outdoors at night | At the Owl Hour |
 | Wild encounters on foot in caves at any hour | Something Answers! |
@@ -71,6 +72,13 @@ fifth higher at 1:15. Both guitars return to B minor in octaves at 1:26,
 then split into harmony as the lead climbs to high B.
 
 At 2:09 the music loops to the main riff, skipping the four-bar opening.
+
+### The Third Tap
+
+Adena opens with two clipped E notes and a long C. The second pulse
+answers under the high melody and takes over the hook at 0:48. At 1:31
+the lead plays the two taps an octave higher. The tempo stays steady as
+the parts change hands. At 2:09 the score loops back to bar five.
 
 ### Six Frames Left
 
@@ -275,7 +283,7 @@ BIN="${CARGO_TARGET_DIR:-target}/debug"
 "$BIN/examples/mothlight_session" "$RAW" "$LISTEN/No One at the Piano.wav"
 ```
 
-The Explorer plays the four-channel game version. It adds Ryan’s battle,
+The Explorer plays the four-channel game version. It adds both cabin battles,
 the four wild themes and the minigame collection to the 84 Nightfall tracks.
 The last command checks the written cue against the pack before rendering
 a separate ensemble performance.
@@ -300,8 +308,8 @@ BIN="${CARGO_TARGET_DIR:-target}/debug"
 "$BIN/examples/sound_explorer" --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
 ```
 
-The First Light pack supplies 83 tracks. The linked export adds Ryan’s
-battle, the four wild themes and the minigame collection alongside 225 cries
+The First Light pack supplies 83 tracks. The linked export adds both cabin
+battles, the four wild themes and the minigame collection alongside 225 cries
 and 176 effects.
 To build just the Sounds directory for a separate Northstar preview, use a
 fresh destination.
@@ -403,7 +411,7 @@ route-number order. Routes 1, 2, 6, 7, 9 and 15 share their clocks and
 instruments with the player through `src/minnesota_music/score.rs`.
 When changing these scores, update the corresponding recording hashes,
 frame counts and loop points in `src/minnesota_music/revisions.rs`.
-Ryan’s and Lena’s battles, the seven extended themes and four new wild themes
+Ryan’s, Adena’s and Lena’s battles, the seven extended themes and four new wild themes
 also share their settings in `score.rs`.
 Keep their canonical recordings in `revisions.rs` and their playback
 adjustments in `playback_loop.rs`. Move both markers earlier by the same
