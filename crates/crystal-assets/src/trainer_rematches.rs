@@ -7,7 +7,7 @@ use crystal_core::{
     battle::start::{
         TrainerBattleRequest, TrainerBattleStartStatus, trainer_battle_start_from_trainer,
     },
-    models::{LearnedMove, Pokemon, Trainer},
+    models::{LearnedMove, Party, Pokemon, Trainer},
     state::{GameState, ScriptReturnFrame},
     world::session::{OverworldInteraction, OverworldInteractionTarget},
 };
@@ -375,40 +375,10 @@ impl GameDataSet {
         state: &GameState,
         request: TrainerBattleRequest,
     ) -> Result<TrainerBattleStartStatus> {
-        let trainer = self
-            .trainers
-            .get(&request.trainer_id)
-            .context("custom trainer missing")?;
-        let revised = crate::operations_guard::replacement(self, trainer)?;
-        let trainer = revised.as_ref().unwrap_or(trainer);
-        let mut team = if self.uses_scaled_trainer(&request.source_script, &request.trainer_id) {
-            let ace = if crate::gear_rematches::script(&request.source_script) {
-                self.field_ace(state, &request)?
-            } else {
-                self.scaled_trainer_level(state, trainer)?
-            };
-            self.rematch_trainer_at_ace(trainer, ace)?
-        } else if let Some(journey) = self.journey_team(&request.trainer_id) {
-            let mut team = journey.prepare(self, trainer)?;
-            crate::journey_lessons::adjust(self, trainer, &mut team);
-            team
-        } else if let Some(lesson) = self.campaign_battle(&request.trainer_id) {
-            let mut team = trainer.clone();
-            lesson.prepare(self, &mut team, lesson.ace(&state.storage.party))?;
-            crate::journey_lessons::adjust(self, trainer, &mut team);
-            team
-        } else {
-            trainer.clone()
-        };
-        if request.trainer_id.starts_with("MN_JOSIE_") {
-            self.adapt_friend_team(&mut team, &state.storage.party)?;
-        }
-        crate::gym_specialties::prepare(self, &mut team)?;
-        crate::battle_quality::prepare(self, &mut team)?;
-        crate::local_trainer_ecology::prepare(self, &mut team)?;
-        crate::local_trainer_ecology::refine(self, &mut team)?;
-        crate::local_trainer_ecology::seasonal_refine(self, &mut team)?;
-        crate::local_trainer_ecology::identity_refine(self, &mut team)?;
+        let scaling = self
+            .uses_scaled_trainer(&request.source_script, &request.trainer_id)
+            .then_some(state);
+        let team = self.prepared_trainer_team(&request, &state.storage.party, scaling)?;
         let mut start = trainer_battle_start_from_trainer(
             &team,
             &self.pokemon,
@@ -421,6 +391,68 @@ impl GameDataSet {
             crate::ryans_challenge::apply_training(&mut start);
         }
         Ok(TrainerBattleStartStatus::Started(start))
+    }
+
+    /// Predict the lead art for an ordinary Minnesota trainer on a worker.
+    /// Special battles and collection-scaled teams need more than the party
+    /// level, so leave those to the confirmed encounter. A failed prediction
+    /// never changes battle eligibility or the authoritative lineup.
+    pub fn minnesota_trainer_lead_hint(
+        &self,
+        request: &TrainerBattleRequest,
+        party: &Party,
+    ) -> Option<String> {
+        if !request.trainer_id.starts_with("MN_")
+            || request.trainer_id.starts_with("MN_JOSIE_")
+            || self.uses_scaled_trainer(&request.source_script, &request.trainer_id)
+        {
+            return None;
+        }
+        let team = self.prepared_trainer_team(request, party, None).ok()?;
+        Some(team.party.into_iter().next()?.species)
+    }
+
+    fn prepared_trainer_team(
+        &self,
+        request: &TrainerBattleRequest,
+        party: &Party,
+        scaling: Option<&GameState>,
+    ) -> Result<Trainer> {
+        let trainer = self
+            .trainers
+            .get(&request.trainer_id)
+            .context("custom trainer missing")?;
+        let revised = crate::operations_guard::replacement(self, trainer)?;
+        let trainer = revised.as_ref().unwrap_or(trainer);
+        let mut team = if let Some(state) = scaling {
+            let ace = if crate::gear_rematches::script(&request.source_script) {
+                self.field_ace(state, request)?
+            } else {
+                self.scaled_trainer_level(state, trainer)?
+            };
+            self.rematch_trainer_at_ace(trainer, ace)?
+        } else if let Some(journey) = self.journey_team(&request.trainer_id) {
+            let mut team = journey.prepare(self, trainer)?;
+            crate::journey_lessons::adjust(self, trainer, &mut team);
+            team
+        } else if let Some(lesson) = self.campaign_battle(&request.trainer_id) {
+            let mut team = trainer.clone();
+            lesson.prepare(self, &mut team, lesson.ace(party))?;
+            crate::journey_lessons::adjust(self, trainer, &mut team);
+            team
+        } else {
+            trainer.clone()
+        };
+        if request.trainer_id.starts_with("MN_JOSIE_") {
+            self.adapt_friend_team(&mut team, party)?;
+        }
+        crate::gym_specialties::prepare(self, &mut team)?;
+        crate::battle_quality::prepare(self, &mut team)?;
+        crate::local_trainer_ecology::prepare(self, &mut team)?;
+        crate::local_trainer_ecology::refine(self, &mut team)?;
+        crate::local_trainer_ecology::seasonal_refine(self, &mut team)?;
+        crate::local_trainer_ecology::identity_refine(self, &mut team)?;
+        Ok(team)
     }
 
     fn scaled_trainer_level(&self, state: &GameState, trainer: &Trainer) -> Result<u8> {

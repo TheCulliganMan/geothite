@@ -106,6 +106,51 @@ open failure leaves frame recording available. Enabling detailed graph
 boundaries adds scheduling barriers. Use matching options on both builds
 and leave the waterfall off for baseline frame pacing measurements.
 
+## Minnesota Route 16 trainer entry
+
+For an isolated native 3D capture, use the queued battle preview and the
+configured Minnesota pack. Run in a fresh PowerShell session at the checkout
+root. The preview places the player next to the trainer and holds the battle.
+It uses no player save. The ready executable needs the checkout's model path
+because the queue removes its temporary source directory.
+
+```powershell
+just build battle-preview
+if ($LASTEXITCODE -ne 0) { throw 'Battle preview build failed' }
+$exe = (Get-Content .local/builds/ready/battle-preview.json -Raw | ConvertFrom-Json).path
+$pack = (Get-Content .local/build-config.json -Raw | ConvertFrom-Json).minnesota_pack
+$release = Get-Content tools/northstar-release.json -Raw | ConvertFrom-Json
+if ((Get-FileHash -LiteralPath $pack).Hash -ne $release.hosted) { throw 'Minnesota pack mismatch' }
+$root = New-Item -ItemType Directory -Path ("target/captures/mn-r16-{0}" -f [guid]::NewGuid())
+$env:GEOTHITE_FRAME_PROFILE = Join-Path $root.FullName 'entry.jsonl'
+$env:GEOTHITE_WATERFALL = '1'
+$env:GEOTHITE_STALL_MS = '25'
+$env:CRYSTAL_RENDER_TEST_HEADLESS = '1'
+$env:CRYSTAL_RENDER_TEST_CAPTURE_TARGET = 'image'
+$env:CRYSTAL_MEASURE_3D_VALIDATION = 'on'
+$env:CRYSTAL_RENDER_TEST_WALK_INPUT = 'synthetic'
+$env:CRYSTAL_RENDER_TEST_HOLD_BATTLE = '1'
+$env:CRYSTAL_RENDER_TEST_NATIVE_TRAINER_ENTRY = '1'
+$env:CRYSTAL_CLUSTERING = 'cpu'
+$env:CRYSTAL_OPEN_MODEL_ROOT = (Resolve-Path -LiteralPath assets/open-models).ProviderPath
+$env:RUST_LOG = 'warn'
+$measure = Join-Path $root.FullName 'measurement'
+& $exe $pack --regional-trainer 'MnR16C00R00:MN_R16_T01' --walk ('A' * 80) --measure $measure --seconds 26 --size 1280x720
+```
+
+Check `measurement/battle-timing.csv` for `modeled_3d` and the actual pair.
+Compare the species in `battle.prefetch_mesh` with the confirmed lineup.
+`battle.preview_trainer` runs the nearby trainer's team preparation on a worker
+so the hint can include Minnesota's local species substitutions.
+
+This preview uses synchronous pipeline compilation for validated measurements.
+Windows gameplay normally compiles asynchronously. In a detailed waterfall,
+`render.before_graph`, `render.graph` and `render.after_graph` divide the CPU
+time inside `render.submit`. The first includes pipeline queue processing and
+scheduling. The last includes readback and presentation work. Avoid adding
+these intervals to their parent or attributing a long wait to GPU execution
+without a matching GPU sample.
+
 ## Compare two builds
 
 The report tool uses Python's standard library. Use two fresh captures of the
@@ -145,6 +190,21 @@ or 8 MiB of pixels. The separate speculative regional model limit is 12.
 Confirmed encounters bypass that limit. Their actual pictures and models
 can start loading during the last walking step. Missing art retains the
 normal demand loader and error reporting.
+
+On Windows and Linux with asynchronous pipeline compilation, a hardware
+renderer can warm the existing battle camera on its private 1×1 target.
+After 30 settled Minnesota field frames, at most two offscreen draws can
+use spare pipeline slots for the contact shadow and ball materials.
+`battle.warm_view` marks each request. An encounter permanently ends this
+warmup. The real lineup, arena and final resolution still need their own
+preparation. The synchronous preview above skips early camera warmup.
+
+Native Minnesota room changes can reuse the preloaded source tiles and
+atlas when the map, crop, drawing inputs and texture handles agree. Moving
+the camera within the same grid only refreshes animated tiles. During a
+modeled entry the field remains live under the transition, while the
+hidden classic map stays cached. Once the arena covers the field, the
+renderer retains the staged map until the return to exploration.
 
 On native clients with at least four Bevy background workers, two dedicated
 workers handle confirmed pictures, models, camera fitting and mesh builds.

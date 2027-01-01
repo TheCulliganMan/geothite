@@ -451,6 +451,7 @@ fn register_pipeline_inventory(render: &mut bevy::app::SubApp) {
 struct RenderCapture {
     frame: Option<Span>,
     stage: Option<Span>,
+    submit_part: Option<Span>,
     sequence: u64,
 }
 /// Nested CPU schedule envelopes. GPU command execution is asynchronous, so
@@ -461,10 +462,12 @@ struct GraphCapture {
     stage: Option<Span>,
 }
 fn register_graph_boundaries(app: &mut bevy::app::SubApp) {
+    app.init_resource::<RenderCapture>();
     app.init_resource::<GraphCapture>().add_systems(
         RenderGraph,
         (
-            (|mut trace: ResMut<GraphCapture>| {
+            (|mut trace: ResMut<GraphCapture>, mut render: ResMut<RenderCapture>| {
+                render.submit_part.take();
                 trace.frame = span("render.graph", || json!({"timing":"cpu_schedule_envelope"}));
                 trace.stage = span("render.graph_begin", || json!({}));
             })
@@ -490,9 +493,12 @@ fn register_graph_boundaries(app: &mut bevy::app::SubApp) {
             })
             .after(RenderGraphSystems::Submit)
             .before(RenderGraphSystems::Finish),
-            (|mut trace: ResMut<GraphCapture>| {
+            (|mut trace: ResMut<GraphCapture>, mut render: ResMut<RenderCapture>| {
                 trace.stage.take();
                 trace.frame.take();
+                if render.stage.is_some() {
+                    render.submit_part = span("render.after_graph", || json!({}));
+                }
             })
             .after(RenderGraphSystems::Finish),
         )
@@ -720,9 +726,14 @@ pub(crate) fn register(app: &mut App) {
         );
         render.add_systems(
             Render,
-            (|mut trace: ResMut<RenderCapture>| {
+            (move |mut trace: ResMut<RenderCapture>| {
                 trace.stage.take();
                 trace.stage = span("render.submit", || json!({}));
+                // Bevy processes queued pipelines before entering RenderGraph.
+                // This envelope also includes scheduling and other pre-graph work.
+                if detailed_graph {
+                    trace.submit_part = span("render.before_graph", || json!({}));
+                }
             })
             .before(RenderSystems::Render)
             .after(RenderSystems::Prepare),
@@ -730,6 +741,7 @@ pub(crate) fn register(app: &mut App) {
         render.add_systems(
             Render,
             (|mut trace: ResMut<RenderCapture>| {
+                trace.submit_part.take();
                 trace.stage.take();
                 trace.frame.take();
             })

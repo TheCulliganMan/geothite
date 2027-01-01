@@ -139,205 +139,9 @@ fn emblem(k:&mut Kit<'_>){
     }
     k.block([15.78,16.22,12.6,22.3,8.1,8.65],WALNUT);
 }
-/// The original LCD archive is a row of actual full-height record cabinetry with
-/// blue volumes above deep drawers, not a bank of shallow office desks. Keep all geometry inside its
-/// exact 16x32 source pair and leave the lowered timber plinth visible around
-/// each cabinet. The inner faces are separately detailed toward the court.
-fn archive(k:&mut Kit<'_>,x:usize,z:usize){
-    let frontness=(z-4) as f32/6.;
-    let inward=matches!(x,5|16);
-    let base_h=12.8-frontness*2.45;
-    let shelf_h=base_h+if inward {9.6-frontness*1.1}else{12.8-frontness*1.8};
-    let books=[
-        [0.045,0.105,0.17],[0.08,0.19,0.29],[0.13,0.29,0.38],
-        [0.075,0.14,0.23],[0.21,0.13,0.09],[0.12,0.23,0.29],
-    ];
-
-    // Separate raised base and substantial drawer carcass. A small setback around every
-    // exact source pair reads as a real furniture joint, not a walking gap.
-    k.block([0.20,15.80,0.,0.72,0.35,31.65],DARK);
-    k.block([0.46,15.54,0.72,1.18,0.70,31.30],EDGE);
-    k.block([0.66,15.34,1.18,base_h-0.50,1.0,28.8],WALNUT);
-    k.block([0.34,15.66,base_h-0.50,base_h,0.70,29.6],WALNUT);
-    k.block([0.82,15.18,base_h-0.27,base_h-0.06,29.50,29.82],GOLD);
-
-    // Thin inset trim breaks up the polished structural return.
-    for (a,b) in [(0.86,1.10),(14.90,15.14)]{
-        k.block([a,b,base_h,base_h+0.075,1.3,29.0],GOLD);
-    }
-    k.block([1.10,14.90,base_h,base_h+0.075,28.75,29.0],GOLD);
-    // The archive's lower drawers are genuinely framed, with a recessed
-    // panel, tiny brass label, keyhole, and projecting handle. The south face
-    // is visible above the next lower row at the natural south camera.
-    for (j,(a,b)) in [(0.95,7.69),(8.31,15.05)].into_iter().enumerate(){
-        k.block([a,b,1.66,base_h-0.72,28.75,29.04],DARK);
-        k.block([a+0.18,b-0.18,1.93,base_h-0.90,29.04,29.22],EDGE);
-        k.block([a+0.58,b-0.58,2.28,base_h-1.24,29.22,29.40],WALNUT);
-        let c=(a+b)*0.5;
-        k.block([c-1.18,c+1.18,base_h-2.15,base_h-1.56,29.4,29.59],GOLD);
-        k.block([c-0.73,c+0.73,base_h-2.0,base_h-1.70,29.59,29.69],CREAM);
-        k.block([c-0.16,c+0.16,2.45,2.79,29.40,29.55],DARK);
-        if (x+z+j)%3==0 {
-            k.block([a+0.88,a+1.26,2.3,base_h-1.34,29.41,29.54],EDGE);
-        }
-    }
-
-    // A proper open shelf: only the rear backing rises full height. Books
-    // are individually solid, with visible spines, cap bands and staggered
-    // ends; the rest of the lower top remains at a human writing height.
-    let back=3.0;
-    let lip=14.8;
-    k.block([0.73,15.27,base_h,shelf_h-0.65,1.50,back],WALNUT);
-    k.block([0.74,15.26,base_h+0.09,shelf_h-0.45,back,back+0.22],DARK);
-    for (a,b) in [(0.70,1.43),(14.57,15.30)] {
-        k.block([a,b,base_h,shelf_h-0.20,1.65,lip],EDGE);
-    }
-    // Narrow roof returns above the actual book spines with dark bevel,
-    // raised inset veneer, gold bead and thin edge moulding.
-    k.block([0.55,15.45,shelf_h-0.88,shelf_h-0.58,1.25,lip+0.2],DARK);
-    k.block([0.38,15.62,shelf_h-0.58,shelf_h-0.31,1.12,lip+0.44],WALNUT);
-    k.block([0.22,15.78,shelf_h-0.31,shelf_h-0.14,0.98,lip+0.65],EDGE);
-    k.block([0.50,15.50,shelf_h-0.14,shelf_h,1.24,lip+0.34],DARK);
-    k.block([1.08,14.92,shelf_h,shelf_h+0.08,1.85,lip-0.32],WALNUT);
-    for (a,b) in [(0.81,1.08),(14.92,15.19)]{
-        k.block([a,b,shelf_h,shelf_h+0.06,1.55,lip-0.02],GOLD);
-    }
-    for z in [1.45,lip-0.07]{
-        k.block([0.81,15.19,shelf_h,shelf_h+0.065,z,z+0.16],GOLD);
-    }
-    for i in 0..5{
-        let z=2.2+i as f32*2.1;
-        let c=if (x+z as usize+i)%2==0{EDGE}else{WALNUT};
-        k.block([1.55,14.40,shelf_h+0.08,shelf_h+0.11,z,z+0.035],c);
-    }
-
-    k.block([0.90,15.10,shelf_h-0.65,shelf_h-0.42,lip+0.08,lip+0.40],GOLD);
-    k.block([1.0,15.0,base_h+0.03,base_h+0.38,back,lip+0.2],DARK);
-    k.block([1.0,15.0,base_h+0.30,base_h+0.53,lip-0.50,lip+0.2],GOLD);
-    // Slim architectural stiles and inset walnut grain keep even the
-    // enlarged archival cases from reading as anonymous rectangular blocks.
-    for x in [0.82,14.85] {
-        k.block([x,x+0.31,base_h+0.2,shelf_h-0.75,lip-0.05,lip+0.26],GOLD);
-    }
-    for (a,b) in [(1.23,7.42),(8.58,14.77)] {
-        for y in [2.12,base_h-1.08] {
-            k.block([a,b,y,y+0.14,29.40,29.45],EDGE);
-        }
-    }
-    // Many slender archival volumes, just as the restored source's long
-    // indigo rows. The deep dark gap behind each binding and the raised
-    // gold label are actual shelf geometry, not another broad blue slab.
-    // Reduce saturated exposed front covers and let walnut dominate.
-    for j in 0..10 {
-        let left=1.52+j as f32*1.28;
-        let width=0.95+((x+z+j)%3) as f32*0.09;
-        let bottom=base_h+0.53;
-        let height=(shelf_h-bottom-0.64)*(0.70+((x*3+z+j)%4) as f32*0.055);
-        let depth=lip-1.05-((x+j)%3) as f32*0.22;
-        let c=books[(x+z+j)%books.len()];
-        k.block([left,left+width,bottom,bottom+height,back+1.45,depth],c);
-        k.block([left+0.08,left+width-0.09,bottom+0.55,bottom+0.72,depth,depth+0.09],GOLD);
-        k.block([left+0.10,left+width-0.10,bottom+height-1.28,bottom+height-0.70,depth,depth+0.09],CREAM);
-        k.block([left+0.12,left+width-0.12,bottom+height-0.47,bottom+height-0.29,depth,depth+0.09],GOLD);
-        if j%3==0 {
-            k.block([left+0.18,left+width-0.13,bottom+height,bottom+height+0.09,back+1.72,depth-0.27],CREAM);
-        }
-    }
-    // Archive catalogues on the actual drawer top. A few plaques and open
-    // ledgers, not identical blocks on every cabinet. Their recessed placement
-    // leaves the burgundy court visible in front of both archive banks.
-    if z==4 && inward {
-        k.block([4.0,12.0,base_h,base_h+0.60,22.0,28.4],GOLD);
-        k.block([4.45,11.55,base_h+0.60,base_h+0.73,22.45,27.95],CREAM);
-        // Small dark portrait inlaid flat on the inclined record table.
-        k.block([7.0,9.0,base_h+0.73,base_h+0.84,23.1,24.8],NAVY);
-        k.block([6.1,9.9,base_h+0.73,base_h+0.84,24.8,26.65],GLASS);
-    } else if (x+z/2)%3==0 {
-        for (a,b) in [(2.0,7.55),(7.85,13.4)] {
-            k.block([a,b,base_h,base_h+0.30,22.25,28.75],WALNUT);
-            k.block([a+0.25,b-0.25,base_h+0.30,base_h+0.43,22.58,28.34],CREAM);
-            for dz in [23.0,24.6,26.2,27.4] {
-                k.block([a+0.65,b-0.48,base_h+0.43,base_h+0.48,dz,dz+0.13],EDGE);
-            }
-        }
-    } else if (x+z)%4==0 {
-        // Bound records stacked parallel to the shelf, still below its cap.
-        for (a,b,ya,yb,c) in [
-            (3.0,12.9,base_h,base_h+0.60,books[1]),
-            (3.45,12.4,base_h+0.60,base_h+1.07,books[4]),
-        ] {
-            k.block([a,b,ya,yb,22.3,28.2],c);
-            k.block([a+0.3,b-0.3,ya+0.10,yb-0.10,28.20,28.36],CREAM);
-        }
-    }
-
-    if inward {
-        // The original cabinets surround the center court. Their most
-        // visible faces must be inward: west +X, east -X. Mirror only this
-        // local x extrusion. All details stay within the wall footprint.
-        let side=|k:&mut Kit<'_>,lo:f32,hi:f32,y0:f32,y1:f32,z0:f32,z1:f32,c:[f32;3]|{
-            let (a,b)=if x==5{(16.-hi,16.-lo)}else{(lo,hi)};
-            k.block([a,b,y0,y1,z0,z1],c);
-        };
-        // Inward-facing shallow drawer fronts and horizontal brass handles.
-        for (a,b) in [(1.9,10.45),(11.25,19.2),(19.95,28.20)] {
-            side(k,0.44,0.65,1.65,base_h-0.65,a,b,DARK);
-            side(k,0.28,0.44,1.9,base_h-0.83,a+0.2,b-0.2,EDGE);
-            side(k,0.14,0.28,2.24,base_h-1.17,a+0.56,b-0.56,WALNUT);
-            let c=(a+b)*0.5;
-            side(k,0.05,0.14,base_h-2.08,base_h-1.56,c-1.10,c+1.10,GOLD);
-            side(k,0.02,0.05,base_h-1.96,base_h-1.67,c-0.65,c+0.65,CREAM);
-        }
-        if z==4 {
-            // Actual innermost drawer on each side contains a trainer portrait.
-            side(k,0.05,0.40,2.05,base_h-0.48,20.1,28.35,DARK);
-            side(k,0.02,0.05,2.44,base_h-0.84,20.47,27.98,GOLD);
-            side(k,0.012,0.02,2.84,base_h-1.22,20.88,27.57,GLASS);
-            side(k,0.006,0.012,3.12,base_h-2.55,22.15,26.3,CREAM);
-            side(k,0.002,0.006,base_h-3.1,base_h-1.65,23.3,25.15,CREAM);
-        }
-        // Blue bound-volume ends above each inner drawer, readable across
-        // the aisle even when the main shelf faces away from the camera.
-        side(k,0.16,0.70,base_h+0.35,shelf_h-0.55,2.2,14.0,DARK);
-        side(k,0.08,0.44,base_h+0.16,base_h+0.52,1.85,14.4,GOLD);
-        side(k,0.10,0.42,shelf_h-0.72,shelf_h-0.42,1.9,14.4,EDGE);
-        for j in 0..9 {
-            let a=2.40+j as f32*1.24;
-            let bh=(shelf_h-base_h-1.15)*(0.70+((x+z+j)%3) as f32*0.075);
-            side(k,0.08,0.35,base_h+0.56,base_h+0.56+bh,a,a+0.96,books[(z+j+1)%books.len()]);
-            side(k,0.04,0.08,base_h+1.08,base_h+1.26,a+0.10,a+0.88,GOLD);
-            side(k,0.025,0.04,base_h+bh-0.78,base_h+bh-0.24,a+0.10,a+0.88,CREAM);
-        }
-    }
-}
-fn record_stand(k:&mut Kit<'_>,x:usize,_:usize){
-    // The restored 2D floor has its original gold record counters here.
-    k.block([0.3,15.7,0.,1.15,0.8,15.2],DARK);
-    k.block([0.6,15.4,1.15,8.6,1.35,14.65],WALNUT);
-    k.block([0.25,15.75,8.6,9.45,0.6,15.4],EDGE);
-    k.block([1.1,14.9,8.75,9.02,15.4,15.68],GOLD);
-    k.block([2.,14.,2.1,7.3,14.65,14.88],NAVY);
-    k.block([2.65,13.35,2.65,6.75,14.88,15.01],EDGE);
-    if x==12 || x==10 {
-        k.block([3.15,12.85,9.45,10.0,3.4,10.8],WALNUT);
-        for (a,b) in [(3.6,7.9),(8.1,12.4)]{
-            k.block([a,b,10.0,10.35,3.7,10.5],CREAM);
-            for z in [5.0,6.5,8.0,9.5]{k.block([a+0.5,b-0.45,10.35,10.4,z,z+0.18],EDGE);}
-        }
-    }
-}
-fn plinth(k:&mut Kit<'_>,x:usize,z:usize){
-    // Only original native W cells along the map edge. The front is a
-    // low cutaway; rear-side passages remain open at the real warp.
-    if z>=12 {
-        if z==13 {k.block([0.,16.,-1.,1.6,12.,16.],WALNUT);k.block([0.,16.,1.6,2.05,11.7,16.],GOLD);}
-    }else if x==0||x==21{
-        let (l,r)=if x==0{(0.,2.8)}else{(13.2,16.)};
-        let h=6.5-2.8*z as f32/14.;
-        k.block([l,r,-1.,h-0.6,0.,16.],WALNUT);
-        k.block([l,r,h-0.6,h,0.,16.],GOLD);
-    }
-}
+#[path = "hall_of_fame_mn/gallery.rs"]
+mod gallery;
+use gallery::archive;
 
 pub(super) fn append(mesh:&mut TerrainMeshData,g:&GridGeometry,owned:&[Cell],claimed:&mut[bool]){
     if owned.is_empty(){return;}
@@ -369,20 +173,24 @@ pub(super) fn append(mesh:&mut TerrainMeshData,g:&GridGeometry,owned:&[Cell],cla
         if group(x,0,1,1){make(mesh,x,0,|k,x,_|rear_wall(k,x));}
     }
     if group(10,0,2,1){make(mesh,10,0,|k,_,_|emblem(k));}
-    for z in [2,3] {
-        for x in 10..14 {
-            if group(x,z,1,1){make(mesh,x,z,record_stand);}
+    if group(8,2,6,2) {
+        make(mesh,8,2,gallery::register);
+    }
+    for z in [4,6,8,10] {
+        for x in (1..=5).chain(16..=20) {
+            if group(x,z,1,2) { make(mesh,x,z,archive); }
+            if z==4 && matches!(x,5|16) && group(x,z,1,2) {
+                make(mesh,x,z,gallery::portrait);
+            }
+        }
+        for x in [2,18] {
+            if group(x,z,2,2) { make(mesh,x,z,gallery::award); }
         }
     }
-    for z in [4,6,8,10]{
-        for x in (1..=5).chain(16..=20){
-            if group(x,z,1,2){make(mesh,x,z,archive);}
-        }
-    }
-    for z in 2..14 {
+    for z in 0..14 {
         for x in 0..22 {
             if group(x,z,1,1)&&(z>=12||x==0||x==21)&&LAYOUT[z/2][x/2]==0 {
-                make(mesh,x,z,plinth);
+                make(mesh,x,z,gallery::wall);
             }
         }
     }
@@ -417,17 +225,30 @@ mod tests {
         for m in [&west,&east,&front,&outer]{
             assert!(m.positions.iter().all(|p|p[0]>=0.&&p[0]<=16.&&p[1]>=0.&&p[2]>=0.&&p[2]<=32.));
             assert!(m.positions.iter().any(|p|p[1]==0.));
-            let drawer=m.positions.iter().zip(&m.normals).zip(&m.colors)
-                .filter(|((p,n),c)|p[2]>29.4&&n[2]>0.9&&c[0]>c[2]*1.6&&c[0]>0.45).count();
-            assert!(drawer>=16,"visible real drawer handles and labels");
-            let cap=m.positions.iter().filter(|p|p[1]>top(m)-0.8).map(|p|p[2]).fold(0.,f32::max);
-            assert!(cap<16.,"the raised shelf cap must not cover the entire body");
         }
-        assert!(top(&west)<top(&outer)&&top(&front)<top(&west)&&top(&west)>20.&&top(&outer)>25.&&top(&front)>17.);
-        let side_books=|m:&super::super::SurfaceMeshData,right:bool|{
-            m.positions.iter().zip(&m.normals).zip(&m.colors).filter(|((p,n),c)|{
-                (if right{p[0]>15.6&&n[0]>0.9}else{p[0]<0.4&&n[0] < -0.9})
-                    && p[1]>11.&&p[2]<21.&&c[2]>c[0]*1.4&&c[2]>0.15
+        assert!(top(&front)<top(&west) && top(&west)>20. && top(&front)>17.);
+        assert!(top(&outer)<top(&west), "inset trophy dais leaves the end books visible");
+        let mut display = TerrainMeshData::default();
+        gallery::award(&mut Kit { mesh:&mut display,g:&g,origin:[0.,0.] },2,4);
+        assert!(top(&display.solid)>top(&west));
+        assert!(display.solid.positions.iter().all(|p| (0.0..=32.).contains(&p[0])
+            && (0.0..=32.).contains(&p[2]) && p[1]>=18.));
+        for (m, sign) in [(&west, 1.), (&east, -1.)] {
+            // The box builder shades the two directions by 0.91 and 0.80.
+            let pulls = m.positions.iter().zip(&m.normals).zip(&m.colors)
+                .filter(|((p, n), c)| {
+                    p[1] < 14. && sign * n[0] > 0.9 && c[0] > 0.75
+                        && (p[0] == 0. || p[0] == 16.)
+                }).count();
+            assert!(pulls >= 16, "drawer pulls must face the aisle");
+        }
+        let side_books = |m: &super::super::SurfaceMeshData, right: bool| {
+            // Count the spines inside the case, excluding the flat navy
+            // trim on the outer award tiers and the case's top molding.
+            m.positions.iter().zip(&m.normals).zip(&m.colors).filter(|((p,n),c)| {
+                (if right { p[0] > 15.6 && n[0] > 0.9 } else { p[0] < 0.4 && n[0] < -0.9 })
+                    && (15.0..23.0).contains(&p[1]) && (2.0..30.0).contains(&p[2])
+                    && c[2] > c[0] * 1.4 && c[2] > 0.15
             }).count()
         };
         assert!(side_books(&west,true)>=12);

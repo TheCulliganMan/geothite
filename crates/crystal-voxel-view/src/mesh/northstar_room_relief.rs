@@ -221,6 +221,7 @@ mod civic_museum;
 #[path = "northstar_room_relief/fossil_lab.rs"]
 mod fossil_lab;
 mod research;
+mod league_lobby;
 mod soudan;
 pub(crate) use presentation::backdrop_color;
 
@@ -238,6 +239,8 @@ fn plans() -> &'static [Plan] {
     PLANS.get_or_init(|| {
         let mut all: Vec<Plan> = serde_json::from_str(include_str!("northstar_room_relief/plans.json"))
             .expect("reviewed native room relief plans");
+        all.push(serde_json::from_str(include_str!("northstar_room_relief/league_lobby.json"))
+            .expect("Ely reception hall service bays"));
         pine_camp::extend(&mut all);
         workshops::extend(&mut all);
         all.retain(|p|p.map!="MnMankatoSeedHouse");
@@ -373,7 +376,7 @@ pub(crate) fn local_fixture(
                 | "MnDuluthReadingHall2F" | "MnStCloudCampusLibrary" | "MnStPaulCapitolLibrary"
                 | "MnMinneapolisArrivalInfo" | "MnDuluthCargoOffice"
                 | "MnStPaulFreightOffice" | "MnRochesterFossilLab" | "MnMankatoPrairieLab"
-                | "MnSoudanDryHouse"
+                | "MnSoudanDryHouse" | "MnLeagueLobby"
         )
     {
         return false;
@@ -432,28 +435,34 @@ impl Plan {
     }
 }
 
-/// A native champion room already has its source-authenticated blocked
-/// W perimeter. Do not clone an unrelated interior wall template over it.
+/// League courts supply their own blocked perimeter. Keep the fallback
+/// when any visible wall square belongs to another drawing.
 /// If any complete visible W plot has changed ownership or source, retain
 /// the existing inferred-shell fallback for that edition.
-pub(super) fn champion_source_shell_complete(
+pub(super) fn league_shell_complete(
     frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,mesh:&TerrainMeshData
 )->bool {
-    if frame.map_id.as_ref()!="MnLeagueChampion" ||
-        frame.source_map_size_core_tiles.map(|s|s.to_array())!=Some([26,24]) ||
-        cells.len()!=g.width*g.height || mesh.authored_cells.len()!=cells.len() {return false;}
-    let p=plans().iter().find(|p|p.map=="MnLeagueChampion").expect("native champion plan");
+    let map = frame.map_id.as_ref();
+    if !matches!(map, "MnLeagueChampion" | "MnLeagueRoom1" | "MnLeagueRoom2"
+        | "MnLeagueRoom3" | "MnLeagueRoom4") {
+        return false;
+    }
+    let Some(p) = plans().iter().find(|p| p.map == map) else { return false };
+    if frame.source_map_size_core_tiles.map(|s| s.to_array()) != Some([p.width as u32, p.height as u32])
+        || cells.len() != g.width * g.height || mesh.authored_cells.len() != cells.len() {
+        return false;
+    }
     let mut count=0;
     for z in 0..p.height {
         for x in 0..p.width {
-            if p.cell(x,z)!=Some((0,b'W')) {continue;}
+            let Some((block, b'W')) = p.cell(x, z) else { continue };
             let (c,r)=(x as i32*2-frame.grid_origin.x,z as i32*2-frame.grid_origin.y);
             if c<0||r<0||c+1>=g.width as i32||r+1>=g.height as i32 {continue;}
             for dy in 0..2usize {
                 for dx in 0..2usize {
                     let i=(r as usize+dy)*g.width+c as usize+dx;
                     let s=&cells[i].source;
-                    if s.tileset_id.as_ref()!=p.bank||s.metatile_id!=0||
+                    if s.tileset_id.as_ref()!=p.bank||s.metatile_id!=block||
                         usize::from(s.subtile_column)!=2*(x%2)+dx||
                         usize::from(s.subtile_row)!=2*(z%2)+dy||
                         mesh.authored_cells[i]!=Some("northstar/room-relief"){return false;}
@@ -768,7 +777,7 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
-        if role == b'S' && research::fixture(self) {
+        if league_lobby::fixture(self) || (role == b'S' && research::fixture(self)) {
             return;
         }
         if matches!(plans()[self.plot.plan].style.as_str(), "workshop" | "rochester-home" | "shore-bakery") {
@@ -1106,8 +1115,8 @@ pub(super) fn append(
             } else {
                 11.5
             };
-            if arena::champion_return(&mut k,p) {
-                // Exact blocked ceremonial wall returns, not an inferred room donor.
+            if arena::wall(&mut k,p) {
+                // The League walls already include their interior trim.
             } else if medical_rooms::wall(&mut k,p) {
                 // Source-authenticated clinical/cleanroom wall courses.
             } else if capitol_hall::wall(&mut k,p) {
@@ -1208,6 +1217,7 @@ pub(super) fn append(
         }
     }
     append_manor_displays(mesh, grid, plots);
+    league_lobby::medallion(mesh, grid, plots);
     arena::append(mesh, grid, plots);
     depot::append(mesh, grid, plots);
     manor::append(mesh, grid, plots);

@@ -18,7 +18,7 @@ claim agent path:
 unclaim agent:
     {{python}} -B tools/build_queue.py unclaim {{quote(agent)}}
 
-# Request renderer, pack, game, 2d, core, runtime, net, assets, authoring, audio, voxel, tui or server.
+# Request renderer, battle-preview, pack, game, 2d, core, runtime, net, assets, authoring, audio, voxel, tui or server.
 build component="game":
     {{python}} -B tools/build_queue.py build {{quote(component)}}
 

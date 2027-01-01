@@ -56,6 +56,8 @@ def build_pack(source):
 
 
 def native_product(component, cache):
+    if component == "battle-preview":
+        return cache / "debug" / "examples" / ("immersive_battle_3d" + EXE)
     binaries = {"game": "crystal-bevy", "2d": "crystal-bevy", "renderer": "capture-map",
                 "tui": "geothite", "server": "crystal-web-server"}
     if component in binaries:

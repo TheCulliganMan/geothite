@@ -40,6 +40,16 @@ struct Finish {
 
 impl Finish {
     fn for_room(map: &str, bank: &str, inset: bool) -> Self {
+        if map == "MnLeagueLobby" {
+            return Self {
+                style: Style::Estate,
+                frame: [0.035, 0.06, 0.135],
+                panel: [0.105, 0.19, 0.35],
+                base: [0.048, 0.094, 0.21],
+                accent: [0.82, 0.49, 0.14],
+                light: [1., 0.86, 0.53],
+            };
+        }
         if map.starts_with("MnDuluthManor") {
             return Self {
                 style: Style::Estate,
@@ -300,14 +310,19 @@ pub(super) fn append(
     {
         return false;
     }
+    let fitted_lobby = map == "MnLeagueLobby" && bank == "mn_echo_league"
+        && (width, height) == (24, 18)
+        && mesh.authored_cells.contains(&Some("northstar/room-relief"));
     let inset = mesh.authored_cells.contains(&Some("northstar/room-relief"))
         && northstar_room_relief::inset_walls(map, width as usize, height as usize);
-    // St. Cloud's east edge is an illustrated two-cell border. Attach the
-    // panels to the floor line, inside the blank part of that drawing.
-    let width = if (map, width, height) == ("MnStCloudCampusLibrary", 22, 10)
-        && mesh.authored_cells.contains(&Some("northstar/room-relief"))
-    {
-        width - 2
+    // Expanded rooms end with an illustrated border. Seat the wall on
+    // the floor line inside its blank outer column or columns.
+    let width = if mesh.authored_cells.contains(&Some("northstar/room-relief")) {
+        match (map, width, height) {
+            ("MnStCloudCampusLibrary", 22, 10) => width - 2,
+            ("MnMankatoPrairieLab", 20, 12) | ("MnRochesterFossilLab", 18, 10) => width - 1,
+            _ => width,
+        }
     } else {
         width
     };
@@ -334,7 +349,7 @@ pub(super) fn append(
         // Inset civic plans have a continuous stone rear and low side
         // returns. Seat the new walls immediately behind the returns.
         if inward == Vec3::Z
-            && ((inset && !matches!(map, "MnStPaulCapitolLibrary" | "MnDuluthReadingHall2F"))
+            && (fitted_lobby || (inset && !matches!(map, "MnStPaulCapitolLibrary" | "MnDuluthReadingHall2F"))
                 || matches!(map, "MnGrandRapidsRiverLibrary" | "MnStCloudCampusLibrary"))
         {
             continue;

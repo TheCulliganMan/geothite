@@ -1787,6 +1787,8 @@ fn setup_battle_scene(
     mut scene: ResMut<BattleScene>,
     mut grass_mask: ResMut<BattleGrassMask>,
     adapter: Option<Res<RenderAdapterInfo>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    warmup: Option<ResMut<crate::pipeline_preload::BattleWarmup>>,
 ) {
     scene.software_renderer = adapter
         .as_ref()
@@ -1920,7 +1922,7 @@ fn setup_battle_scene(
         ));
     }
 
-    commands.spawn((
+    let arena_camera = commands.spawn((
         (
             Camera3d::default(),
             AmbientLight {
@@ -1964,7 +1966,9 @@ fn setup_battle_scene(
             enabled: true,
             ..default()
         },
-    ));
+    )).id();
+    #[cfg(target_arch = "wasm32")]
+    let _ = arena_camera;
     #[cfg(not(target_arch = "wasm32"))]
     let hardware_shadows = std::env::var("CRYSTAL_BATTLE_SHADOWS").is_ok_and(|value| value == "on");
     #[cfg(target_arch = "wasm32")]
@@ -2110,6 +2114,14 @@ fn setup_battle_scene(
         cull_mode: None,
         ..default()
     });
+    #[cfg(not(target_arch = "wasm32"))]
+    if scene.uploads.native && !scene.software_renderer && let Some(mut warmup) = warmup {
+        warmup.bind(
+            arena_camera,
+            (contact_mesh.id(), contact_material.id()),
+            (scene.ball_mesh.id(), scene.surface_material.id()),
+        );
+    }
     let low_body_material = materials.add(StandardMaterial {
         base_color: Color::srgba(1.0, 1.0, 1.0, 0.45),
         alpha_mode: AlphaMode::Blend,
@@ -2170,6 +2182,10 @@ fn battle_composite_mesh(row_overlay: bool) -> Mesh {
 
 fn sync_battle_target(
     layout: Res<BattleSceneLayout>,
+    #[cfg(not(target_arch = "wasm32"))]
+    warmup: Option<ResMut<crate::pipeline_preload::BattleWarmup>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    field: Option<Res<crate::VoxelViewStatus>>,
     canvas: Res<VisualBattleCanvas>,
     frame: Res<VisualBattleFrame>,
     captures: Res<row_capture::ActorCaptures>,
@@ -2224,6 +2240,16 @@ fn sync_battle_target(
     if draw && frame.preparing {
         scene.hidden_draws += 1;
     }
+    // Only the private 1×1 target can warm early. Do not mark battle assets
+    // ready, resize the target, activate row cameras or present a composite.
+    #[cfg(not(target_arch = "wasm32"))]
+    let draw = warmup.is_some_and(|mut warmup| {
+        warmup.advance(
+            field.as_deref(),
+            frame.active || status.active || status.prepared,
+            scene.render_size == UVec2::ONE && output.min_element() > 0,
+        )
+    }) || draw;
     if !active && scene.render_target.is_some() {
         status.render_size = scene.render_size;
     }
@@ -3177,7 +3203,6 @@ fn sync_battle_scene(
         } else {
             0.086
         };
-        transform.translation = Vec3::new(position.x, ground_y, position.z);
         if shadow.1 == GroundShade::LowBody
             && scene.actor(shadow.2)
                 .is_none_or(|actor| actor.low_body_bounds.is_none())
@@ -3185,6 +3210,8 @@ fn sync_battle_scene(
             visibility.set_if_neq(Visibility::Hidden);
             continue;
         }
+        let mut next = *transform;
+        next.translation = Vec3::new(position.x, ground_y, position.z);
         if let Some(actor) = scene.actor(shadow.2) {
             if let Some(bounds) = scene
                 .species_bounds
@@ -3204,9 +3231,9 @@ fn sync_battle_scene(
                 let extent = (footprint.max - footprint.min) * pose.scale;
                 let center = pose
                     .transform_point((footprint.min + footprint.max) * 0.5);
-                transform.translation.x += center.x - pose.translation.x;
-                transform.translation.z += center.z - pose.translation.z;
-                transform.rotation = pose.rotation;
+                next.translation.x += center.x - pose.translation.x;
+                next.translation.z += center.z - pose.translation.z;
+                next.rotation = pose.rotation;
                 let (padding, minimum) = if shadow.1 == GroundShade::LowBody {
                     // The mesh's outer radius is 1.25: 0.4 keeps the entire
                     // faint ellipse inside the clipped lower-body footprint.
@@ -3219,16 +3246,16 @@ fn sync_battle_scene(
                 } else {
                     (0.48, 0.0)
                 };
-                transform.scale = Vec3::new(
+                next.scale = Vec3::new(
                     (extent.x * padding).max(minimum),
                     1.0,
                     (extent.z * padding).max(minimum),
                 );
             } else {
-                transform.rotation = Quat::IDENTITY;
-                transform.scale = Vec3::new(0.38, 1.0, 0.23) * MODEL_SCALE;
+                next.rotation = Quat::IDENTITY;
+                next.scale = Vec3::new(0.38, 1.0, 0.23) * MODEL_SCALE;
                 if let Some((_, doubles)) = formation {
-                    transform.scale *= doubles.poses[shadow.2].scale;
+                    next.scale *= doubles.poses[shadow.2].scale;
                 }
             }
         }
@@ -3243,9 +3270,10 @@ fn sync_battle_scene(
                 }
                 crystal_render_api::VisualCapturePicture::Hidden => 0.,
             };
-            transform.scale.x *= factor;
-            transform.scale.z *= factor;
+            next.scale.x *= factor;
+            next.scale.z *= factor;
         }
+        transform.set_if_neq(next);
         visibility.set_if_neq(Visibility::Visible);
     }
     // Only the current move emits a trail. Doubles share the bounded pool
@@ -3832,7 +3860,7 @@ fn sync_source_objects(
             let Some(object) = source.objects.iter().find(|object| object.slot == slot.0) else {
                 continue;
             };
-            *transform = source_object_pose(&layout, object.center, object.size);
+            transform.set_if_neq(source_object_pose(&layout, object.center, object.size));
             object
         };
         let texture = if *mode == BattleFlashMode::Reduced {

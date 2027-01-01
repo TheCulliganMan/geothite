@@ -2,58 +2,28 @@
 //! room, metatile and four subtile collision guard in the parent module owns
 //! every square. These are actual 2D features, not decorative obstacle fill.
 use super::*;
+#[path = "arena/exhibits.rs"]
+mod exhibits;
+#[path = "arena/shell.rs"]
+mod shell;
+pub(super) use shell::wall;
 
 pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
     let f = k.p;
+    let p = &plans()[k.plot.plan];
+    if exhibits::tile(k, p, role) {
+        return true;
+    }
     match role {
         // The original image remains beneath the complete rear wall, hearth,
         // or plinth. A camera crop cannot leave half an upright sculpture.
         b'N' | b'U' | b'E' => k.top(0.01),
-        b'K' => {
-            // Groundcover and three asymmetrical wildflower stalks, just as
-            // painted in Fern's botanical bays. No extra forest or tall wall.
-            k.top(0.02);
-            let stems = [(4.0, 5.2, 5.4), (9.2, 8.6, 7.1), (12.0, 12.2, 4.6)];
-            for (i, (x, z, h)) in stems.into_iter().enumerate() {
-                let h = h + ((k.plot.x + k.plot.z + i) % 3) as f32 * 0.6;
-                k.block([x - 0.23, x + 0.23, 0.02, h, z - 0.23, z + 0.23], f.body);
-                k.face(
-                    [[x, 2., z], [x - 2., 4.5, z - 0.7], [x, 3.0, z], [x, 2., z]],
-                    f.cap,
-                );
-                k.face(
-                    [[x, 3., z], [x + 2.0, 4.7, z + 0.8], [x, 4.0, z], [x, 3., z]],
-                    f.cap,
-                );
-                k.ring(
-                    [x, z],
-                    &[
-                        (0.45, h - 0.3, f.body),
-                        (1.25, h, f.glow),
-                        (0.75, h + 0.45, f.cap),
-                        (0., h + 0.65, f.glow),
-                    ],
-                );
-            }
-        }
-        b'H' => {
-            // The grate in front of the two kilns is a recessed iron course;
-            // leave its source pixels as the actual grill, with a single low lip.
-            k.top(0.01);
-            for x in [0.8, 4.75, 8.7, 12.65] {
-                k.block([x, x + 0.75, 0.02, 0.65, 0.25, 15.75], f.dark);
-            }
-            for z in [0.1, 15.15] {
-                k.block([0.1, 15.9, 0.02, 0.75, z, z + 0.65], f.edge);
-            }
-        }
         b'Q' => {
             // A continuous shallower-than-deck ornamental pool. All touching
             // source-water cells share the same plane. Only its TRUE edge has
             // a side wall and cap; no checkerboard walls between tiles.
             k.top(-3.2);
             k.block([0., 16., -3.8, -3.23, 0., 16.], f.dark);
-            let p = &plans()[k.plot.plan];
             let x = k.plot.x;
             let z = k.plot.z;
             let neighbor = |dx: isize, dz: isize| {
@@ -150,10 +120,11 @@ fn kit<'a>(
 // The sculpted rear elevation normally owns a complete 10x3 bay; if the
 // native camera cannot see all of it this inset segment remains genuine
 // architecture, not a flat picture carved into the floor. All depth is
-// inside the blocked $00 wall row; it never spans the central gate.
+// inside the blocked $00 wall row. The separate entrance arch uses
+// the two innermost jambs to clear the scripted exit.
 // A built wall instead of a freestanding gallery board. Both full native
 // ten-plot murals and the cropped two-plot fallback sit in the original
-// blocked rear band. No columns in the arena, no lintel over the live gate.
+// blocked rear band, outside the battle lanes.
 fn champion_gallery_shell(k:&mut Kit<'_>, bays:usize, front:f32) {
     let slate=[0.092,0.145,0.205];
     let stone=[0.30,0.36,0.41];
@@ -358,23 +329,25 @@ fn rear(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot], plan: &Pla
         let (u0, _, v0, _) = g.uv(top.column, top.row);
         let (_, u1, _, v1) = g.uv(last.column + 1, last.row + 1);
         let scale = g.tile_height / 8.;
-        let h = if height == 3 { 30. } else { 25. } * scale;
+        let face_height = if height == 3 { 32. } else { 26. };
+        let h = face_height * scale;
         let first_s = mesh.solid.positions.len();
         let first_t = mesh.textured.positions.len();
-        // Physical cutaway framing stays completely behind the open arena.
-        architecture_box(&mut mesh.solid, [w, e, 0., h, s - 3.0 * scale, s], f.body);
-        architecture_box(
-            &mut mesh.solid,
-            [w, e, h - 0.8 * scale, h + 0.6 * scale, s - 3.2 * scale, s],
-            f.edge,
-        );
+        let mut wall = kit(mesh, g, &pp, f);
+        shell::crown(&mut wall, plan, face_height);
+        // Separate the painted glass from the backing in model units.
+        // A fixed subpixel epsilon disappeared under the long room camera.
+        let front = s - 1.96 * scale;
+        wall.block([0., 16., 0., face_height, 14.5, 14.91], f.dark);
+        wall.block([0., 16., 0., 0.54, 14.91, 16.], f.edge);
+        wall.mesh.solid.uvs[first_s..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
         append_quad(
             &mut mesh.textured,
             [
-                [w, 0.45 * scale, s + 0.002],
-                [e, 0.45 * scale, s + 0.002],
-                [e, h - 0.85 * scale, s + 0.002],
-                [w, h - 0.85 * scale, s + 0.002],
+                [w, 0.45 * scale, front],
+                [e, 0.45 * scale, front],
+                [e, h, front],
+                [w, h, front],
             ],
             [0., 0., 1.],
             [[u0, v1], [u1, v1], [u1, v0], [u0, v0]],
@@ -466,62 +439,23 @@ fn champion_plinth(k: &mut Kit<'_>, lantern: bool, crest: bool) {
     }
 }
 
-/// Source-authenticated original W side and southern returns. The middle
-/// native gate remains empty; this is only invoked for blocked W plots.
-pub(super) fn champion_return(k:&mut Kit<'_>,p:&Plan)->bool {
-    if p.map!="MnLeagueChampion" {return false;}
-    let q=k.plot;
-    let slate=[0.095,0.16,0.215];
-    let deep=[0.043,0.077,0.12];
-    let stone=[0.33,0.38,0.42];
-    let bronze=[0.57,0.40,0.17];
-    k.block([0.,16.,-0.035,0.025,0.,16.],deep);
-    if q.z+2>=p.height {
-        if q.z+1==p.height {
-            k.block([0.,16.,-3.8,1.25,12.4,16.],slate);
-            k.block([0.,16.,1.25,1.62,12.15,16.],stone);
-            k.block([0.,16.,0.8,1.0,12.23,12.4],bronze);
-        }
-        return true;
-    }
-    let niche_row=matches!(q.z,4|5|10|11|16|17);
-    if niche_row && (q.x<2 || q.x+2>=p.width) && p.cell(q.x,q.z)==Some((0,b'W')) {
-        // Source artwork's third wall quarter joins its alcove to the
-        // room's side footing. This is a low continuous plinth, no column.
-        k.block([0.,16.,0.025,1.6,0.,16.],deep);
-        k.block([0.,16.,1.6,2.15,0.,16.],stone);
-    }
-    let west=q.x==0;
-    if !west && q.x+1!=p.width {return true;}
-    let low=if west {0.} else {12.5};
-    let high=if west {3.5} else {16.};
-    let (in0,in1)=if west {(3.5,3.67)} else {(12.33,12.5)};
-    // The southern camera cut slowly lowers the side shell. No wall is
-    // added over open battle or travel spaces.
-    let h=10.5-5.6*q.z as f32/p.height as f32;
-    k.block([low,high,-3.8,0.8,0.,16.],deep);
-    k.block([low,high,0.8,h-0.9,0.,16.],slate);
-    k.block([low,high,h-0.9,h,0.,16.],stone);
-    k.block([in0,in1,0.9,1.22,0.,16.],bronze);
-    k.block([in0,in1,h-1.25,h-1.0,0.,16.],bronze);
-    // Recessed ashlar joints, never columns in the walkable aisle.
-    k.block([in0,in1,1.3,h-1.28,7.89,8.11],deep);
-    true
-}
 
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
     let Some(first) = plots.first() else { return };
     let plan = &plans()[first.plan];
-    if !plan.map.starts_with("MnLeague") {
+    if !plan.map.starts_with("MnLeague") || plan.style == "league-lobby" {
         return;
     }
     let f = finish(&plan.style);
     rear(mesh, g, plots, plan, f);
+    exhibits::append(mesh, g, plots, plan, f);
     if plan.style == "flint" {
         for x in [2, plan.width - 6] {
             if let Some(pp) = exact_rect(mesh, g, plots, b'U', x, 5, 4, 3) {
                 let first = mesh.solid.positions.len();
-                signature::forge(&mut kit(mesh, g, &pp, f));
+                let mut kiln = kit(mesh, g, &pp, f);
+                signature::forge(&mut kiln);
+                exhibits::flue(&mut kiln);
                 mesh.solid
                     .cutaway_ranges
                     .push(first..mesh.solid.positions.len());
@@ -581,14 +515,14 @@ mod tests {
         assert_eq!(plots.len(),1);
         let mut mesh=TerrainMeshData {authored_cells:vec![None;4],footing_heights:vec![0.;4],..Default::default()};
         super::super::append(&mut mesh,&g,&plots,&mut [false;4]);
-        assert!(super::super::champion_source_shell_complete(&frame,&refs,&g,&mesh));
+        assert!(super::super::league_shell_complete(&frame,&refs,&g,&mesh));
         assert!(mesh.solid.positions.iter().all(|p|p[0]>=0.&&p[0]<=16.&&p[2]>=0.&&p[2]<=16.));
         assert!(mesh.solid.positions.iter().any(|p|p[1]>8.0));
         assert!(mesh.textured.positions.is_empty(),"no raw brown donor");
         assert_eq!(mesh.footing_heights,vec![0.;4]);
         tiles[0].source.metatile_id=1;
         let changed=tiles.iter().collect::<Vec<_>>();
-        assert!(!super::super::champion_source_shell_complete(&frame,&changed,&g,&mesh));
+        assert!(!super::super::league_shell_complete(&frame,&changed,&g,&mesh));
     }
 
     #[test]

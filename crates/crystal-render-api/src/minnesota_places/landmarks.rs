@@ -529,54 +529,10 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                 (BORDER, &[(3, 5), (4, 5), (5, 5), (6, 5)]),
             ],
         ),
-        // The rebuilt axial ceremonial floor supplies its own compass and
-        // bronze border. The old small-room stamps used only the left side
-        // of the expanded floor and are absent from the actual 2D artwork.
-        "MnLeagueChampion" => return,
-        // The restored native archival hall is a burgundy and gold
-        // record court. The pre-expansion blue prints hung across its now
-        // blocked bookcases in 3D and were already suppressed in 2D.
-        "MnLeagueHallOfFame" => return,
-        "MnLeagueLobby" => (
-            HONEY,
-            &[
-                (COMPASS, &[(4, 4), (5, 4)]),
-                (STITCH, &[(3, 4), (6, 4)]),
-                (BORDER, &[(3, 5), (4, 5), (5, 5), (6, 5)]),
-            ],
-        ),
-        "MnLeagueRoom1" => (
-            BALSAM,
-            &[
-                (MOTHOSAIC, &[(3, 9), (6, 9)]),
-                (STITCH, &[(4, 9), (5, 9)]),
-                (WING, &[(4, 12), (5, 13), (4, 14)]),
-            ],
-        ),
-        "MnLeagueRoom2" => (
-            RUST,
-            &[
-                (FAN, &[(3, 9), (6, 9)]),
-                (BORDER, &[(4, 9), (5, 9)]),
-                (RIVET, &[(4, 12), (5, 12), (4, 14), (5, 14)]),
-            ],
-        ),
-        "MnLeagueRoom3" => (
-            ICE,
-            &[
-                (FROST, &[(3, 9), (6, 9)]),
-                (STITCH, &[(4, 9), (5, 9)]),
-                (SPAR, &[(5, 11), (4, 12), (5, 14)]),
-            ],
-        ),
-        "MnLeagueRoom4" => (
-            ROSE,
-            &[
-                (KNOT, &[(3, 9), (6, 9)]),
-                (PULSE, &[(4, 9), (5, 9)]),
-                (BORDER, &[(4, 12), (5, 12), (4, 14), (5, 14)]),
-            ],
-        ),
+        // The expanded League already supplies its own inlays. The compact
+        // room coordinates put the old motifs under desks and across water.
+        "MnLeagueLobby" | "MnLeagueRoom1" | "MnLeagueRoom2" | "MnLeagueRoom3"
+        | "MnLeagueRoom4" | "MnLeagueChampion" | "MnLeagueHallOfFame" => return,
         "MnMinneapolisBattleClub" => (
             ROSE,
             &[

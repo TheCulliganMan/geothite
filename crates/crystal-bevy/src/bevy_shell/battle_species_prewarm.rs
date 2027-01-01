@@ -196,9 +196,17 @@ impl Entry {
     }
 }
 
+struct TrainerLead {
+    trainer_id: String,
+    party_peak: u8,
+    species: String,
+}
+
 #[derive(Default)]
 pub(super) struct Lookahead {
     revision: Option<u64>,
+    trainer: Option<TrainerLead>,
+    trainer_job: Option<Task<TrainerLead>>,
     plan: VecDeque<(String, PokemonSpriteSide)>,
     attempted: HashSet<String>,
     mesh_attempts: HashSet<String>,
@@ -229,7 +237,8 @@ impl Lookahead {
 fn candidates(
     snapshot: &RuntimeShellSnapshot,
     runtime: &BevyRuntimeShell,
-) -> VecDeque<(String, PokemonSpriteSide)> {
+    warm: &mut Lookahead,
+) -> Option<VecDeque<(String, PokemonSpriteSide)>> {
     use PokemonSpriteSide::{Back, Front};
     let mut out = VecDeque::new();
     let mut add = |id: &str, side| {
@@ -253,7 +262,7 @@ fn candidates(
         for slot in snapshot.party.slots.iter().skip(1).take(5) {
             add(&slot.pokemon.species.id, Back);
         }
-        return out;
+        return Some(out);
     }
     let data = runtime.shell.runtime().data();
     // Prefer the actual lead of the nearest, unbeaten ordinary trainer on
@@ -286,11 +295,51 @@ fn candidates(
                     return None;
                 }
                 let lead = &data.trainers.get(&req.trainer_id)?.party.first()?.species;
-                Some((distance, lead))
+                Some((distance, req, lead))
             })
-            .min_by_key(|(distance, _)| *distance);
-        if let Some((_, lead)) = closest {
-            add(lead, Front);
+            .min_by_key(|(distance, _, _)| *distance);
+        if let Some((_, request, authored)) = closest {
+            if request.trainer_id.starts_with("MN_") {
+                // Minnesota may replace the authored lead with a local catch.
+                // Resolve only the closest team, off-thread, before allocating
+                // one of the four speculative mesh slots to its lead.
+                let party = &runtime.shell.session().state().storage.party;
+                let peak = party
+                    .pokemon
+                    .iter()
+                    .flatten()
+                    .filter(|mon| !mon.is_egg)
+                    .map(|mon| mon.level)
+                    .max()
+                    .unwrap_or_default();
+                if let Some(hint) = &warm.trainer
+                    && hint.trainer_id == request.trainer_id
+                    && hint.party_peak == peak
+                {
+                    add(&hint.species, Front);
+                } else {
+                    let data = runtime.shell.runtime().shared_data();
+                    let party = party.clone();
+                    let fallback = authored.clone();
+                    warm.trainer_job = Some(AsyncComputeTaskPool::get().spawn(async move {
+                        let _trace = crystal_voxel_view::loading_trace::span(
+                            "battle.preview_trainer",
+                            || serde_json::json!({"trainer": request.trainer_id}),
+                        );
+                        let species = data
+                            .minnesota_trainer_lead_hint(&request, &party)
+                            .unwrap_or(fallback);
+                        TrainerLead {
+                            trainer_id: request.trainer_id,
+                            party_peak: peak,
+                            species,
+                        }
+                    }));
+                    return None;
+                }
+            } else {
+                add(authored, Front);
+            }
         }
     }
     // Only the two common current-time slots of the local, actual encounter
@@ -321,7 +370,7 @@ fn candidates(
     for slot in snapshot.party.slots.iter().skip(1).take(5) {
         add(&slot.pokemon.species.id, Back);
     }
-    out
+    Some(out)
 }
 
 pub(super) fn run(
@@ -338,6 +387,7 @@ pub(super) fn run(
     }
     if settings.enabled && runtime.visible_battle_transition.is_some() {
         art.battle_models.confirmed(&runtime);
+        warm.trainer_job = None;
         // Single-use CPU buffers are consumed at reveal. Allow the next
         // field plan to replenish them, without expanding the skin budget.
         warm.mesh_attempts.clear();
@@ -351,6 +401,13 @@ pub(super) fn run(
     {
         return;
     }
+    if let Some(job) = &mut warm.trainer_job {
+        let Some(lead) = future::block_on(future::poll_once(job)) else {
+            return;
+        };
+        warm.trainer_job = None;
+        warm.trainer = Some(lead);
+    }
     let Some((revision, snapshot)) = runtime.cached_snapshot.as_ref() else {
         return;
     };
@@ -359,7 +416,9 @@ pub(super) fn run(
     }
     let now = time.elapsed_secs_f64();
     if warm.revision != Some(*revision) && now >= warm.next_plan {
-        let plan = candidates(snapshot, &runtime);
+        let Some(plan) = candidates(snapshot, &runtime, &mut warm) else {
+            return;
+        };
         let count = if snapshot.battle.is_none() && prefetch.is_some() {
             BattleMeshPrefetch::MAX_MODELS
         } else {

@@ -1,5 +1,5 @@
 //! Window courses and exhibits on the two expanded research room plans.
-//! Each S square uses its original block and phase, including the east edge.
+//! Each S square uses its original block and phase.
 use bevy::math::{Quat, Vec3};
 
 use super::{Kit, Paint, plans};
@@ -25,8 +25,6 @@ pub(super) fn fixture(k: &mut Kit<'_>) -> bool {
     let start = k.mesh.solid.positions.len();
     if z == 0 {
         clerestory(k, x, prairie);
-    } else if x + 1 == p.width {
-        east_panel(k, z, prairie);
     } else if prairie {
         if z == 1 && x >= 10 {
             sill(k, SAGE);
@@ -73,6 +71,19 @@ fn clerestory(k: &mut Kit<'_>, x: usize, prairie: bool) {
         }
         return;
     }
+    // Run task lighting and a solid instrument backboard behind the
+    // climate console and the revival line. Keep the glass clear.
+    if (prairie && x >= 12) || (!prairie && x >= 10) {
+        k.block([0., 16., 11., 30., 9., 13.], trim);
+        k.block([0.6, 15.4, 11.75, 26., 13., 13.5], INK);
+        for i in 0..5 {
+            let y = 13. + 2.45 * i as f32;
+            k.block([1.2, 14.8, y, y + 1.8, 13.5, 13.9], trim);
+        }
+        k.block([0., 16., 27., 30., 13., 15.], WALNUT);
+        k.block([0.6, 15.4, 27.3, 29., 15., 15.6], CREAM);
+        return;
+    }
     let (sky, light, far, near) = if prairie {
         ([0.93, 0.43, 0.13], [1., 0.78, 0.27], [0.57, 0.54, 0.11], SAGE)
     } else {
@@ -108,23 +119,6 @@ fn clerestory(k: &mut Kit<'_>, x: usize, prairie: bool) {
     }
 }
 
-fn east_panel(k: &mut Kit<'_>, z: usize, prairie: bool) {
-    let trim = if prairie { SAGE } else { TEAL };
-    k.block([0., 16., 0., 1.1, 0., 16.], WALNUT);
-    k.block([1., 16., 1.1, 20., 0., 16.], trim);
-    k.block([0., 16., 20., 21., 0., 16.], OAK);
-    k.block([0.5, 1., 6., 6.65, 0., 16.], BRASS);
-    k.block([0.6, 1., 7., 19., 0., 16.], CREAM);
-    k.block([0.1, 1., 1., 20., 0., 1.2], OAK);
-    if z % 3 == 1 {
-        k.block([0.25, 0.6, 9., 17., 4., 13.], WALNUT);
-        k.block([0.1, 0.25, 10., 16., 5., 12.], trim);
-        for i in 0..3 {
-            let d = 6. + 2. * i as f32;
-            k.block([0., 0.1, 11., 13. + i as f32, d, d + 1.], BRASS);
-        }
-    }
-}
 
 fn sill(k: &mut Kit<'_>, trim: Paint) {
     k.block([0., 16., 0., 2., 0., 16.], WALNUT);

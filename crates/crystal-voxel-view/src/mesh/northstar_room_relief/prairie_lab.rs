@@ -101,20 +101,20 @@ fn gauges(k: &mut Kit<'_>) {
                 );
             }
         }
-        let p = [
-            c[0] + angle.cos() * 1.45,
-            c[1] + angle.sin() * 1.45,
-            z + 0.22,
-        ];
+        // Face the lens. Use perpendicular offsets so vertical needles
+        // and diagonal ones have the same width at the room camera.
+        let tip = [cx + angle.cos() * 1.44, c[1] + angle.sin() * 1.44];
+        let (dx, dy) = (-angle.sin() * 0.14, angle.cos() * 0.14);
         k.face(
             [
-                [c[0] - 0.08, c[1] - 0.07, z + 0.22],
-                [p[0] - 0.05, p[1] - 0.02, p[2]],
-                [p[0] + 0.05, p[1] + 0.02, p[2]],
-                [c[0] + 0.08, c[1] + 0.07, z + 0.22],
+                [cx - dx, c[1] - dy, z + 0.28],
+                [tip[0] - dx, tip[1] - dy, z + 0.28],
+                [tip[0] + dx, tip[1] + dy, z + 0.28],
+                [cx + dx, c[1] + dy, z + 0.28],
             ],
-            DARK,
+            [0.68, 0.06, 0.02],
         );
+        k.block([cx - 0.23, cx + 0.23, 9.77, 10.23, z + 0.2, z + 0.34], DARK);
         k.block([cx - 0.42, cx + 0.42, 7.0, 7.55, 3.15, 3.6], DARK);
     }
     let base = k.point([0., 6.1, 0.])[1];

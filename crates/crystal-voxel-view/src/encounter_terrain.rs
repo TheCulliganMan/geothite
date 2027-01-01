@@ -20,8 +20,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
 mod floor_palette;
 mod retained_correspondence;
+mod shot_visibility;
 mod walking_ground;
 mod water_stance;
+use shot_visibility::{BackdropGrid, ShotFrustum};
 use walking_ground::WalkingGround;
 
 const BATTLE_LAYER: usize = 29;
@@ -113,66 +115,12 @@ fn backdrop_cells(
     viewport: Vec2,
     pair_depth: f32,
 ) -> u32 {
-    backdrop_cells_projected(bounds, layout, pair_depth, &layout.projector(viewport))
-}
-
-fn backdrop_cells_projected(
-    bounds: Bounds,
-    layout: &BattleSceneLayout,
-    pair_depth: f32,
-    project: &impl Fn(Vec3) -> Vec2,
-) -> u32 {
-    let forward = *layout.camera.forward();
-    let center = (bounds.min + bounds.max) * 0.5;
-    if (center - layout.camera.translation).dot(forward) <= pair_depth + 0.5 {
-        return 0;
+    let grid = BackdropGrid::new(layout, pair_depth);
+    if grid.behind_pair(bounds) {
+        grid.cells(bounds, &layout.projector(viewport))
+    } else {
+        0
     }
-    let mut lo = Vec2::splat(f32::INFINITY);
-    let mut hi = Vec2::splat(f32::NEG_INFINITY);
-    for i in 0..8 {
-        let point = Vec3::new(
-            if i & 1 == 0 {
-                bounds.min.x
-            } else {
-                bounds.max.x
-            },
-            if i & 2 == 0 {
-                bounds.min.y
-            } else {
-                bounds.max.y
-            },
-            if i & 4 == 0 {
-                bounds.min.z
-            } else {
-                bounds.max.z
-            },
-        );
-        if (point - layout.camera.translation).dot(forward) <= 0.01 {
-            return 0;
-        }
-        let point = project(point);
-        if !point.is_finite() {
-            return 0;
-        }
-        lo = lo.min(point);
-        hi = hi.max(point);
-    }
-    let band = layout.visible_y_range();
-    let top = band.x;
-    let bottom = band.x + (band.y - band.x) * 0.60;
-    let mut cells = 0;
-    for row in 0..4 {
-        for column in 0..8 {
-            let sample = Vec2::new(
-                0.05 + (column as f32 + 0.5) * 0.90 / 8.,
-                top + (row as f32 + 0.5) * (bottom - top) / 4.,
-            );
-            if sample.cmpge(lo).all() && sample.cmple(hi).all() {
-                cells |= 1 << (row * 8 + column);
-            }
-        }
-    }
-    cells
 }
 
 /// Fishing can prove two visible bodies while an authentic foreground
@@ -306,17 +254,11 @@ struct BlockerNode {
 }
 impl BlockerTree {
     fn visible_or_shadow(&self, camera: Transform, viewport: Vec2, far: f32, ground: f32) -> bool {
-        !self.nodes.is_empty() && self.query_view(0, camera, viewport, far, ground)
+        !self.nodes.is_empty()
+            && self.query_view(0, &ShotFrustum::new(camera, viewport, far), ground)
     }
 
-    fn query_view(
-        &self,
-        index: usize,
-        camera: Transform,
-        viewport: Vec2,
-        far: f32,
-        ground: f32,
-    ) -> bool {
+    fn query_view(&self, index: usize, view: &ShotFrustum, ground: f32) -> bool {
         let node = &self.nodes[index];
         // A union contains every descendant and its shadow extrusion. Pad the
         // broad phase so floating-point grazing cannot discard a real leaf.
@@ -326,19 +268,15 @@ impl BlockerTree {
             min: node.bounds.min - pad,
             max: node.bounds.max + pad,
         };
-        if !visible_bounds(bounds, camera, viewport, far)
-            && !visible_bounds(bounds.shadow_volume(ground), camera, viewport, far)
-        {
+        if !view.visible(bounds) && !view.visible(bounds.shadow_volume(ground)) {
             return false;
         }
         if let Some([left, right]) = node.children {
-            return self.query_view(left, camera, viewport, far, ground)
-                || self.query_view(right, camera, viewport, far, ground);
+            return self.query_view(left, view, ground) || self.query_view(right, view, ground);
         }
         self.indices[node.range.clone()].iter().any(|&index| {
             let bounds = self.bounds[index];
-            visible_bounds(bounds, camera, viewport, far)
-                || visible_bounds(bounds.shadow_volume(ground), camera, viewport, far)
+            view.visible(bounds) || view.visible(bounds.shadow_volume(ground))
         })
     }
 
@@ -1470,16 +1408,17 @@ impl EncounterTerrain {
                     // score uses its own fades, including the alternate lens.
                     let scene = self.frozen.as_mut().expect("checked camera has terrain");
                     scene.update_fades(&candidate);
-                    let foreground = scene.objects.values().filter(|object| {
-                        object.faded
-                            && visible_bounds(object.bounds, candidate.camera, viewport, candidate.far)
-                    }).count();
+                    let view = ShotFrustum::new(candidate.camera, viewport, candidate.far);
+                    let foreground = scene.objects.values()
+                        .filter(|object| object.faded && view.visible(object.bounds))
+                        .count();
                     if foreground > 0 && cannot_win(foreground) {
                         continue;
                     }
                     let forward = *candidate.camera.forward();
                     let pair = (candidate.hit_anchors[0] + candidate.hit_anchors[1]) * 0.5;
                     let pair_depth = (pair - candidate.camera.translation).dot(forward);
+                    let grid = BackdropGrid::new(&candidate, pair_depth);
                     // Projection is invariant across every source piece in this shot.
                     // Once all 32 cells are covered, further pieces cannot change its
                     // score. Keep the exhaustive shot/ground search and admission proof.
@@ -1494,10 +1433,8 @@ impl EncounterTerrain {
                             })
                             .flat_map(|object| object.backdrop.iter().copied()),
                     ) {
-                        if visible_bounds(bounds, candidate.camera, viewport, candidate.far) {
-                            scenery_cells |= backdrop_cells_projected(
-                                bounds, &candidate, pair_depth, &project,
-                            );
+                        if grid.behind_pair(bounds) && view.visible(bounds) {
+                            scenery_cells |= grid.cells(bounds, &project);
                             if scenery_cells == u32::MAX {
                                 break;
                             }
@@ -1842,9 +1779,13 @@ impl EncounterTerrain {
         // Keep literal buildings, trees and cavern walls visible behind the
         // pair. Prefer the deeper authentic view, reducing depth only when
         // omitted source geometry or its shadow would enter that view.
+        // Several depth choices can clip to the same neighborhood limit.
+        // Each distinct frustum needs only one complete blocker-tree query.
+        let mut previous_far = None;
         let far = [32.0, 20.0, 8.0]
             .into_iter()
             .map(|depth| maximum_far.min(deepest + depth))
+            .filter(|&far| previous_far.replace(far) != Some(far))
             .find(|&far| {
                 !scene
                     .omitted
@@ -1920,8 +1861,8 @@ fn route_disparate_portrait_improves(before: [Vec2; 2], after: [Vec2; 2]) -> boo
         && before.iter().zip(after).all(|(old, new)| (new + Vec2::splat(0.001)).cmpge(*old).all())
 }
 
-/// Conservative camera-plane rejection. False positives cause a fallback,
-/// never a visible hole. The far plane also bounds the opaque fog horizon.
+/// Independent exhaustive reference for the indexed visibility tests.
+#[cfg(test)]
 fn visible_bounds(bounds: Bounds, camera: Transform, viewport: Vec2, far: f32) -> bool {
     let view = camera.rotation.inverse();
     let tangent = (CAMERA_FOV * 0.5).tan();
@@ -3497,7 +3438,6 @@ mod tests {
             layout.camera =
                 Transform::from_translation(Vec3::new(yaw.sin() * 12., 3., yaw.cos() * 12.))
                     .looking_at(Vec3::Y, Vec3::Y);
-            let view = layout.camera.to_matrix().inverse();
             for x in -8..8 {
                 for z in -8..8 {
                     let bounds = Bounds {
@@ -3559,7 +3499,7 @@ mod tests {
                         }
                     }
                     assert_eq!(
-                        backdrop_cells_projected(bounds, &layout, viewport, 5., view),
+                        backdrop_cells(bounds, &layout, viewport, 5.),
                         expected,
                         "cached scoring changed at yaw={yaw} box=({x},{z})"
                     );

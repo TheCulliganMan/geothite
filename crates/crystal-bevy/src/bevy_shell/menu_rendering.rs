@@ -6087,13 +6087,34 @@ fn render_playfield(
         rendered.shell_render_key = Some(shell_render_key);
         return;
     }
+    let retain_walking_viewport = rendered.map_name.as_ref() == Some(&snapshot.overworld.map_name);
+    let map_layers_were_query_visible =
+        map_base_surfaces.iter().next().is_some() && map_priority_surfaces.iter().next().is_some();
+    let retained_fixed_battle_canvas = battle_canvas_active
+        .then(|| fixed_battle_canvases.iter().next())
+        .flatten();
+    // The arena already owns its terrain snapshot. Once the battle canvas
+    // has landed, hold the staged field underneath it until the handoff back.
+    // Keep the first render, pending steps and camera changes on the full path.
+    let covered_3d_field = visual_world_enabled
+        && visual_world_mode_unchanged
+        && retained_fixed_battle_canvas.is_some()
+        && retain_walking_viewport
+        && rendered.tile == Some(snapshot.overworld.tile)
+        && map_layers_were_query_visible
+        && runtime_shell.pending_overworld_step_boundary.is_none()
+        && runtime_shell.visible_walk_warp_phase.is_none()
+        && runtime_shell.visible_fishing_animation.is_none()
+        && desired_sign.is_none()
+        && !runtime_debug_overlays_enabled();
     if sign_reconciled
-        && rendered.map_name.as_ref() == Some(&snapshot.overworld.map_name)
+        && retain_walking_viewport
         && !safari_surface_missing
         && !retained_movement_needs_reconcile
         && visual_world_mode_unchanged
         && rendered.tile == Some(snapshot.overworld.tile)
-        && rendered.world_key == Some(world_key)
+        && (rendered.world_key == Some(world_key)
+            || (covered_3d_field && rendered.world_key.is_none()))
         && rendered.state_hash == Some(state_hash)
         && rendered.shell_render_key == Some(shell_render_key)
         && rendered.dialog_key == dialog_key
@@ -6106,7 +6127,6 @@ fn render_playfield(
     // changed. A turn, walking commit, or camera scroll updates this same
     // retained LCD surface; tearing it down exposes Bevy's clear colour for
     // a frame before its replacement is available.
-    let retain_walking_viewport = rendered.map_name.as_ref() == Some(&snapshot.overworld.map_name);
     // The two composited map entities are the LCD's persistent background
     // surfaces, including across map-name changes.  Their image handles are
     // updated in place below once the complete destination viewport has been
@@ -6188,8 +6208,6 @@ fn render_playfield(
     // overworld viewport is ready, that continuity surface must be retired as
     // well; it is excluded from `title_markers` above so generic modal cleanup
     // cannot accidentally tear it down during the intro itself.
-    let map_layers_were_query_visible =
-        map_base_surfaces.iter().next().is_some() && map_priority_surfaces.iter().next().is_some();
     for (entity, _) in intro_surfaces.iter_mut() {
         // The same retained entity may already have been adopted as the
         // overworld LCD surface later in this system. Retire only its
@@ -6206,9 +6224,6 @@ fn render_playfield(
     // rebuilt around it. A deferred despawn/spawn pair is normally applied in
     // one command flush, but retaining the canvas also protects an already
     // presented battle if required art fails later in this update.
-    let retained_fixed_battle_canvas = battle_canvas_active
-        .then(|| fixed_battle_canvases.iter().next())
-        .flatten();
     for entity in battle_commands.iter() {
         if Some(entity) != retained_fixed_battle_canvas {
             queue_existing_entity_despawn(&mut commands, &mut queued_despawns, entity);
@@ -6383,14 +6398,14 @@ fn render_playfield(
         .contains("STATUSFLAGS_FLASH");
     let effective_time_of_day =
         visible_effective_map_time_of_day(map, live_time_of_day, flash_active);
-    // The opaque battle LCD owns the whole viewport. Keep any existing field
-    // surfaces for the handoff, but don't load or animate a hidden map. Leave
-    // transitions, field signs and the voxel camera on the full staging path.
-    let field_hidden = retain_classic_field
-        && battle_canvas_active
-        && desired_sign.is_none()
-        && !runtime_debug_overlays_enabled();
+    let field_hidden = covered_3d_field
+        || (retain_classic_field
+            && battle_canvas_active
+            && desired_sign.is_none()
+            && !runtime_debug_overlays_enabled());
     let sign_player_y = if field_hidden {
+        #[cfg(feature = "voxel-view")]
+        drop(_field_setup);
         runtime_shell.ambient_tileset_animation_active = false;
         None
     } else {
@@ -6410,23 +6425,34 @@ fn render_playfield(
             IVec2::new(i32::from(start_x), i32::from(start_y)),
             map,
         );
+        let native_minnesota = cfg!(not(target_arch = "wasm32"))
+            && visual_world_enabled
+            && map.map_name.starts_with("Mn");
+        #[cfg(all(feature = "voxel-view", feature = "location-tester"))]
+        let native_minnesota = native_minnesota && !runtime_shell.render_test_guide_overview;
         #[cfg(all(feature = "voxel-view", feature = "location-tester"))]
         if runtime_shell.render_test_guide_overview {
             desired_visual_window=VisualWorldWindow{origin:IVec2::ZERO,size:UVec2::new(u32::from(map.attributes.width)*4,u32::from(map.attributes.height)*4)};
         }
         #[cfg(feature = "voxel-view")]
-        let (visual_window, source_basis_retained) = source_window::select(
-            rendered.visual_world_texture.as_ref().map(|_| VisualWorldWindow {
+        let (visual_window, source_basis_retained) = {
+            let previous = rendered.visual_world_texture.as_ref().map(|_| VisualWorldWindow {
                 origin: rendered.visual_world_grid_origin,
                 size: rendered.visual_world_grid_size,
-            }),
-            desired_visual_window,
-            visual_world_enabled
+            });
+            let valid = visual_world_enabled
                 && rendered.visual_world_enabled
-                && rendered.map_name.as_deref() == Some(map.map_name.as_str())
+                && retain_walking_viewport
                 && rendered.visual_tiles_revision.is_some()
-                && !rendered.visual_tiles.is_empty(),
-        );
+                && !rendered.visual_tiles.is_empty();
+            // Rooms have no scrolling reserve. An identical snapped grid
+            // still covers every cell. Content identity is checked below.
+            if valid && native_minnesota && previous == Some(desired_visual_window) {
+                (desired_visual_window, true)
+            } else {
+                source_window::select(previous, desired_visual_window, valid)
+            }
+        };
         #[cfg(not(feature = "voxel-view"))]
         let visual_window = desired_visual_window;
         // Include both actual surfaces in source resolution. The full-map
@@ -6438,8 +6464,7 @@ fn render_playfield(
         let mut field_phase = None;
         #[cfg(feature = "voxel-view")]
         crystal_voxel_view::loading_trace::phase(&mut field_phase, "frame.resolve_field");
-        let native_field = cfg!(not(target_arch = "wasm32")) && visual_world_enabled
-            && map.map_name.starts_with("Mn") && visual_window.size == UVec2::splat(80);
+        let native_field = native_minnesota && visual_window.size == UVec2::splat(80);
         let source_scan=union_scan_windows(visual_window,classic_scan);
         #[cfg(feature = "voxel-view")]
         let source_window_trace = crystal_voxel_view::loading_trace::span("frame.visual_source_window", || serde_json::json!({
@@ -6869,10 +6894,19 @@ fn render_playfield(
         // Keep the invisible LCD pair between source refreshes. The visible
         // atlas still advances sparse animation below. Returning to classic
         // forces a complete composite, even at the same camera position.
-        let keep_hidden_lcd = native_field && !classic_visible
-            && visual_world_mode_unchanged && rendered.map_texture.is_some()
+        // Minnesota overlays the trainer/wild transition on the active 3D
+        // camera. Keep projecting animated terrain, but avoid rebuilding
+        // the classic LCD underneath every transition cel.
+        let modeled_field_transition = modeled_entry
+            && northstar_transition::uses_field(&runtime_shell)
+            && retain_walking_viewport
+            && map_layers_were_query_visible;
+        let keep_hidden_lcd = native_minnesota && !classic_visible
+            && visual_world_mode_unchanged
+            && rendered.map_texture.is_some()
             && rendered.map_priority_texture.is_some()
-            && snapshot.battle.is_none() && runtime_shell.visible_battle_transition.is_none()
+            && (modeled_field_transition
+                || (snapshot.battle.is_none() && runtime_shell.visible_battle_transition.is_none()))
             && runtime_shell.visible_walk_warp_phase.is_none();
         let building_window = !keep_hidden_lcd && rendered.building_pixels.begin(
             map_visual_key, &render_sources, start_x, start_y, snow,
@@ -6908,12 +6942,13 @@ fn render_playfield(
             runtime_shell.shell.runtime(), cave_style, &map.attributes.tileset_name,
         );
         let mut cave_overhang = false;
-        let mut viewport_tile_handles = Vec::with_capacity(
-            usize::try_from(CLASSIC_SCROLL_TILES_X * CLASSIC_SCROLL_TILES_Y).unwrap_or_default(),
-        );
-        let mut priority_viewport_tiles = Vec::with_capacity(
-            usize::try_from(CLASSIC_SCROLL_TILES_X * CLASSIC_SCROLL_TILES_Y).unwrap_or_default(),
-        );
+        let lcd_slots = if keep_hidden_lcd {
+            0
+        } else {
+            usize::try_from(CLASSIC_SCROLL_TILES_X * CLASSIC_SCROLL_TILES_Y).unwrap_or_default()
+        };
+        let mut viewport_tile_handles = Vec::with_capacity(lcd_slots);
+        let mut priority_viewport_tiles = Vec::with_capacity(lcd_slots);
         // A real source edit still invalidates all content and recomposes
         // the chosen basis. Its full guard remains intact, so the edit need
         // not also trigger an unrelated spatial rebase or speculative worker.
@@ -7002,14 +7037,16 @@ fn render_playfield(
             "retained": retain_visual_world,
         }));
         #[cfg(feature = "voxel-view")]
-        let reuse_overlap = native_field && !retain_visual_world
+        let reuse_overlap = native_minnesota && !retain_visual_world
+            && retain_walking_viewport
+            && rendered.visual_tiles_revision.is_some()
             && rendered.map_visual_key == Some(map_visual_key)
             && rendered.visual_world_grid_size == visual_window.size
             && rendered.visual_tiles.len() == visual_window.size.element_product() as usize;
         // The arrival worker already projected these source cells. Borrow
         // the immutable tiles directly, leaving animated cells to the live clock.
         #[cfg(feature = "voxel-view")]
-        let arrival = if native_field && !retain_visual_world {
+        let arrival = if native_minnesota && !retain_visual_world {
             preload.as_deref().and_then(|preload| {
                 tileset_art.arrival_art.best(preload, &map.map_name, visual_window, || {
                     destination_preload::drawing_key(&render_sources, &snapshot, ground)
@@ -7518,7 +7555,7 @@ fn render_playfield(
                 spec.as_ref().map(|(handle, row)| (handle.id(), *row)).hash(&mut hasher);
             }
             #[cfg(feature = "voxel-view")]
-            if visual_world_enabled && !retain_visual_world {
+            if visual_world_enabled && !retain_visual_world && !keep_hidden_lcd {
                 for tile in &visual_tiles {
                     tile.texture.id().hash(&mut hasher);
                 }
@@ -7789,7 +7826,7 @@ fn render_playfield(
                     let texture = marais_atlas::compose(
                         &visual_tiles, &render_sources, visual_window, snow, writable, &mut images,
                     );
-                    if native_field && let Some(mut source) = images.get_mut(&texture) {
+                    if native_minnesota && let Some(mut source) = images.get_mut(&texture) {
                         crystal_voxel_view::stage_source_atlas(&mut source);
                     }
                     texture

@@ -902,9 +902,9 @@ fn compose_source_frame(
         crystal_voxel_view::stage_source_atlas(&mut image);
     }
     frame.anchor_to_map();
-    let receipt = (cfg!(not(target_arch = "wasm32"))
-        && map.map_name.starts_with("Mn")
-        && frame.grid_size == UVec2::splat(80))
+    // Room and cave windows use different sizes from outdoor routes. The
+    // consumer checks the actual size, crop, contributors and palette.
+    let receipt = (cfg!(not(target_arch = "wasm32")) && map.map_name.starts_with("Mn"))
         .then(|| (frame.map_texture.id(), drawing_key(&sources, snapshot, ground)));
     match request {
         Request::Door => cache.arrival_art.door = receipt,

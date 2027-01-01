@@ -124,6 +124,9 @@ const RENDER: &[&str] = &[
     "render.sort",
     "render.prepare_gpu",
     "render.submit",
+    "render.before_graph",
+    "render.graph",
+    "render.after_graph",
 ];
 // These operations can run on a worker or synchronously on a cold path.
 // Keep their original time range even if they cross one or more extractions.
@@ -137,6 +140,8 @@ const OPERATIONS: &[&str] = &[
     "battle.decode_sheet",
     "battle.cold_sheet",
     "battle.species_prewarm",
+    "battle.preview_trainer",
+    "battle.warm_view",
     "battle.species_build",
     "battle.establish_camera",
     "battle.index_terrain",
@@ -207,7 +212,7 @@ impl Timing {
             // Keep resource identities without copying arbitrary trace payloads.
             for key in [
                 "species", "lineup", "map", "map_id", "kind", "model", "asset", "slot", "side",
-                "doubles", "kettle", "vertex_lighting", "width", "height",
+                "trainer", "draw", "doubles", "kettle", "vertex_lighting", "width", "height",
             ] {
                 if let Some(value) = args.get(key) {
                     detail[key] = value.clone();

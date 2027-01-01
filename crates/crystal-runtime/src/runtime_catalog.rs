@@ -305,6 +305,12 @@ impl CrystalRuntime {
         &self.data
     }
 
+    /// Share the immutable mounted game data with a worker without copying the
+    /// presentation catalogs or retaining a player session.
+    pub fn shared_data(&self) -> Arc<GameDataSet> {
+        Arc::clone(&self.data)
+    }
+
     /// Discard redundant compiler inputs in a freshly loaded game client.
     ///
     /// Call only after pack verification, save identity and regional patches.

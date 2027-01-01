@@ -411,7 +411,8 @@ mod tests {
 }
 
 pub(super) fn champion_elevation(k: &mut Kit<'_>) {
-    fit(k, Asset::ChampionElevation, [0., 16., 12.3, 15.98], 30.);
+    // Leave a shallow reveal for the arched gate's stone jambs.
+    fit(k, Asset::ChampionElevation, [0., 16., 12.3, 15.17], 30.);
 }
 pub(super) fn forge(k: &mut Kit<'_>) {
     fit(k, Asset::Forge, [0.2, 15.8, 0.2, 15.8], 24.0);

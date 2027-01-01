@@ -1,5 +1,8 @@
-//! Specialize hidden destination materials against the live view before entry.
-//! Uses Bevy's ordinary caches; no proxy draw, extra camera, or geometry upload.
+//! Specialize destination and arena materials against their existing views.
+//! Uses Bevy's ordinary caches without proxy geometry or extra cameras.
+mod battle;
+pub(super) use battle::BattleWarmup;
+
 use crate::{VoxelActorCard, VoxelMaterial, VoxelScene, occluder_fade};
 use bevy::{
     asset::AssetId,
@@ -69,6 +72,7 @@ struct Work {
 #[derive(Resource, Default)]
 struct Queue {
     frame: u64,
+    battle: Option<battle::Inputs>,
     pending: VecDeque<(Pair, u64, Option<FadeVariant>)>,
     pairs: HashSet<Pair>,
     signatures: HashSet<Signature>,
@@ -85,6 +89,15 @@ pub(super) fn register(app: &mut App) {
     if app.get_sub_app(RenderApp).is_none() {
         return;
     }
+    // A synchronous compiler would just move a stall into field gameplay.
+    // Leave validated capture modes and synchronous platforms untouched.
+    if cfg!(any(target_os = "windows", target_os = "linux"))
+        && app.get_added_plugins::<bevy::render::RenderPlugin>()
+            .iter()
+            .any(|plugin| !plugin.synchronous_pipeline_compilation)
+    {
+        app.init_resource::<BattleWarmup>();
+    }
     app.add_plugins(ExtractComponentPlugin::<WarmupView>::default());
     app.sub_app_mut(RenderApp)
         .init_resource::<Queue>()
@@ -99,6 +112,7 @@ pub(super) fn register(app: &mut App) {
 
 fn extract(
     mut queue: ResMut<Queue>,
+    battle: Extract<Option<Res<BattleWarmup>>>,
     materials: Extract<Res<Assets<VoxelMaterial>>>,
     groups: Extract<Query<&occluder_fade::OccluderGroup>>,
     roots: Extract<Query<(), With<HiddenDestination>>>,
@@ -124,6 +138,7 @@ fn extract(
 ) {
     let _trace = crate::loading_trace::span("render.pipeline_extract", || serde_json::json!({}));
     queue.frame += 1;
+    queue.battle = battle.as_deref().and_then(BattleWarmup::request);
     // This small source snapshot survives GPU asset preparation delays and
     // view-key changes without scanning resident terrain or stale mesh handles.
     queue.card_pairs.clear();
@@ -319,7 +334,9 @@ fn specialized(world: &World, signature: &Signature) -> bool {
 fn prepare(world: &mut World) {
     let _trace = crate::loading_trace::span("render.pipeline_prepare", || serde_json::json!({}));
     world.resource_scope(|world, mut queue: Mut<Queue>| {
-        if queue.pending.is_empty() && queue.work.is_empty() && queue.card_pairs.is_empty() && queue.card_work.is_empty() {
+        if queue.battle.is_none() && queue.pending.is_empty() && queue.work.is_empty()
+            && queue.card_pairs.is_empty() && queue.card_work.is_empty()
+        {
             return;
         }
         let view_entities: Vec<_> = world
@@ -471,7 +488,11 @@ fn prepare(world: &mut World) {
             let (work,card) = if slot==0 {
                 if let Some(card)=queue.card_work.pop_front(){(Some(card),true)}else{(queue.work.pop_front(),false)}
             } else if let Some(staged)=queue.work.pop_front(){(Some(staged),false)}else{(queue.card_work.pop_front(),true)};
-            let Some(work) = work else {
+            let (work, owner) = if let Some(work) = work {
+                (work, if card { "actual_actor_card" } else { "staged_destination" })
+            } else if let Some(work) = queue.battle.and_then(|inputs| inputs.next(world)) {
+                (work, "battle")
+            } else {
                 break;
             };
             // A visible draw may have queued the exact key while speculative
@@ -482,7 +503,7 @@ fn prepare(world: &mut World) {
             let Signature { key, layout, pass } = &work.signature;
             let _trace = crate::loading_trace::span(
                 "render.preload_material_pipeline",
-                || serde_json::json!({"pass":format!("{pass:?}"),"frame":queue.frame,"owner":if card {"actual_actor_card"}else{"staged_destination"}}),
+                || serde_json::json!({"pass":format!("{pass:?}"),"frame":queue.frame,"owner":owner}),
             );
             let result = if *pass != Pass::Color {
                 work.properties

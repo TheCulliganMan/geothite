@@ -14,6 +14,8 @@ TARGETS = {
     "tui": ["-p", "geothite", "--bin", "geothite"],
     "server": ["-p", "crystal-web-server", "--bin", "crystal-web-server"],
     "renderer": ["-p", "crystal-bevy", "--bin", "capture-map", "--features", "location-tester"],
+    "battle-preview": ["-p", "crystal-bevy", "--example", "immersive_battle_3d",
+                       "--features", "location-tester"],
 }
 
 

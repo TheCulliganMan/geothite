@@ -1015,7 +1015,7 @@ impl Cache {
             || matches!(source.map.map_name.as_str(),
                 "MnMinneapolisCommunityLibrary" | "MnDuluthReadingHall1F"
                 | "MnDuluthReadingHall2F" | "MnStCloudCampusLibrary" | "MnStPaulCapitolLibrary"
-                | "MnRochesterFossilLab" | "MnMankatoPrairieLab")
+                | "MnRochesterFossilLab" | "MnMankatoPrairieLab" | "MnLeagueLobby")
             || tile.metatile_id != raw_block
             || tile.tileset_id.as_ref() != source.map.attributes.tileset_name)
             && crystal_voxel_view::native_room_fixture(

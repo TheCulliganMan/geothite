@@ -84,6 +84,7 @@ impl Stamp {
             "render.frame" | "render.prepare_assets" | "render.prepare_meshes"
             | "render.prepare_views" | "render.queue" | "render.sort"
             | "render.prepare_gpu" | "render.submit" => RENDER,
+            "render.before_graph" | "render.after_graph" => GRAPH,
             s if s.starts_with("render.graph") => GRAPH,
             _ => return Some(WORKER.with(|(id, thread)| Self {
                 name, lane: *id, thread: Some(thread.clone()),
