@@ -6093,12 +6093,18 @@ fn render_playfield(
     let retained_fixed_battle_canvas = battle_canvas_active
         .then(|| fixed_battle_canvases.iter().next())
         .flatten();
-    // The arena already owns its terrain snapshot. Once the battle canvas
-    // has landed, hold the staged field underneath it until the handoff back.
-    // Keep the first render, pending steps and camera changes on the full path.
+    // The first canvas is spawned through deferred commands below. On a
+    // modeled Minnesota handoff the transition already covered this field.
+    // Waiting for the canvas query would repaint the entire hidden street
+    // and upload its LCD textures on the same frame as the arena reveal.
+    let opening_over_staged_field = battle_canvas_active
+        && modeled_entry
+        && runtime_shell.visible_battle_sliding_intro.is_some()
+        && snapshot.overworld.map_name.starts_with("Mn")
+        && rendered.world_key.is_some();
     let covered_3d_field = visual_world_enabled
         && visual_world_mode_unchanged
-        && retained_fixed_battle_canvas.is_some()
+        && (retained_fixed_battle_canvas.is_some() || opening_over_staged_field)
         && retain_walking_viewport
         && rendered.tile == Some(snapshot.overworld.tile)
         && map_layers_were_query_visible
@@ -6113,6 +6119,7 @@ fn render_playfield(
         && !retained_movement_needs_reconcile
         && visual_world_mode_unchanged
         && rendered.tile == Some(snapshot.overworld.tile)
+        && !opening_over_staged_field
         && (rendered.world_key == Some(world_key)
             || (covered_3d_field && rendered.world_key.is_none()))
         && rendered.state_hash == Some(state_hash)
