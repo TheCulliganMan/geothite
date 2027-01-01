@@ -1,4 +1,4 @@
-//! Sweep the player's grounded path through existing blades without rebuilding terrain.
+//! Sweep grounded actors through existing blades without rebuilding terrain.
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -14,7 +14,7 @@ use crate::{
     footing, grass, new_bark_actors, sync_voxel_view,
 };
 
-// About a third of a second of travel, independent of the display refresh rate.
+// Shared vertex budget. A lone walker can use the entire history.
 const SEGMENTS: usize = 8;
 const MAX_SPAN: f32 = 0.068;
 const RECOVERY: f32 = 0.35;
@@ -23,7 +23,7 @@ const RECOVERY: f32 = 0.35;
 pub(super) struct GrassTrail {
     /// World XZ minimum and maximum, padded for the outermost moving blades.
     pub bounds: Vec4,
-    /// Newest first, each pair of XZ points describes one swept footprint.
+    /// Newest footprint of each actor first, followed by older sweeps.
     segments: [Vec4; SEGMENTS],
     /// Signed pressure at both ends, inverse radius and ground elevation.
     pub response: [Vec4; SEGMENTS],
@@ -101,13 +101,39 @@ impl Stroke {
     }
 }
 
+/// Field position and terrain height before cosmetic pose offsets.
+pub(super) struct GroundContact {
+    id: VisualActorId,
+    source: Arc<str>,
+    foot: Vec2,
+    ground: f32,
+}
+
+impl GroundContact {
+    pub(super) fn new(actor: &VisualActor, foot: Vec2, ground: f32) -> Self {
+        Self {
+            id: actor.id,
+            source: Arc::clone(&actor.source_id),
+            foot,
+            ground,
+        }
+    }
+}
+
+struct ActorPath {
+    id: VisualActorId,
+    source: Arc<str>,
+    last: Option<Vec2>,
+    seen: bool,
+    card: bool,
+    strokes: VecDeque<Stroke>,
+}
+
 #[derive(Resource, Default)]
 struct Rustle {
     map: Arc<str>,
     tile_size: Vec2,
-    last: Option<Vec2>,
-    card: bool,
-    strokes: VecDeque<Stroke>,
+    paths: Vec<ActorPath>,
 }
 
 pub(super) fn is_rustle(actor: &VisualActor) -> bool {
@@ -144,12 +170,13 @@ pub(super) fn register(app: &mut App) {
     app.init_resource::<Rustle>().add_systems(
         Update,
         sync.after(sync_voxel_view)
+            .after(new_bark_actors::sync)
             .in_set(WorldRenderSet::RenderSync),
     );
 }
 
 /// Test the same authored cells as the blade mesher. Include the shoulder of
-/// the patch so blades start to part before the player crosses a tile boundary.
+/// the patch so blades start to part before a foot crosses a tile boundary.
 fn near_grass(frame: &VisualWorldFrame, foot: Vec2) -> bool {
     let Some(cell) = footing::tile_at_visual_point(frame, foot) else {
         return false;
@@ -166,7 +193,7 @@ fn near_grass(frame: &VisualWorldFrame, foot: Vec2) -> bool {
     })
 }
 
-impl Rustle {
+impl ActorPath {
     fn record(&mut self, stroke: Stroke) {
         // Coalesce short straight subframes, but keep a corner at its actual
         // location. Never stretch a segment across a pause or a ledge.
@@ -194,27 +221,18 @@ impl Rustle {
     fn sample(
         &mut self,
         frame: &VisualWorldFrame,
+        contact: &GroundContact,
         traversal: Option<&VisualPlayerTraversal>,
-        heights: &[f32],
         origin: Vec2,
         dt: f32,
     ) {
-        let traversal = traversal.filter(|t| t.map_id == frame.map_id);
-        let airborne = traversal.and_then(|t| t.step).is_some_and(|s| s.ledge_jump);
-        let player = frame.actors.iter().find(|a| a.id == VisualActorId::Player);
-        let Some(player) = player.filter(|p| {
-            !airborne && !new_bark_actors::is_surf_avatar(p) && !new_bark_actors::is_canoe(p)
-        }) else {
-            self.last = None;
-            self.card = false;
-            return;
-        };
-        let foot = footing::actor_ground_point(frame, player);
-        let point = foot * Vec2::new(1.0, -1.0) - origin;
+        self.seen = true;
+        let point = contact.foot * Vec2::new(1.0, -1.0) - origin;
         let unit = frame.tile_size.min_element();
         let from = self.last.replace(point).unwrap_or(point);
         let distance = point.distance(from);
-        let card = frame.actors.iter().any(is_rustle);
+        let player = self.id == VisualActorId::Player;
+        let card = player && frame.actors.iter().any(is_rustle);
         let onset = card && !self.card;
         self.card = card;
         if !distance.is_finite() || distance > 2.5 * unit {
@@ -227,35 +245,33 @@ impl Rustle {
         if !moving && (!onset || self.strokes.front().is_some_and(|s| s.age < MAX_SPAN)) {
             return;
         }
-        if !card && !near_grass(frame, foot) {
+        if !card && !near_grass(frame, contact.foot) {
             return;
         }
-        let Some(ground) = footing::resolved_footing_height(frame, foot, heights) else {
-            return;
-        };
-        let running = traversal.and_then(|t| t.gait) == Some(VisualGroundGait::Running);
+        let running = player && traversal.and_then(|t| t.gait) == Some(VisualGroundGait::Running);
         self.record(Stroke {
             from,
             to: point,
-            ground,
+            ground: contact.ground,
             radius: unit * if running { 1.48 } else { 1.25 },
             span: if moving { dt.min(MAX_SPAN) } else { 0.0 },
             age: 0.0,
         });
     }
+}
 
+impl Rustle {
     fn advance(
         &mut self,
         frame: &VisualWorldFrame,
         active: bool,
         traversal: Option<&VisualPlayerTraversal>,
         heights: &[f32],
+        contacts: &[GroundContact],
         dt: f32,
     ) -> GrassTrail {
         if !active || !frame.active || frame.tile_size.min_element() <= 0.0 {
-            self.last = None;
-            self.card = false;
-            self.strokes.clear();
+            self.paths.clear();
             return GrassTrail::default();
         }
         if self.map != frame.map_id || self.tile_size != frame.tile_size {
@@ -265,39 +281,112 @@ impl Rustle {
                 ..default()
             };
         }
-        for stroke in &mut self.strokes {
-            stroke.age += dt;
+        for path in &mut self.paths {
+            path.seen = false;
+            for stroke in &mut path.strokes {
+                stroke.age += dt;
+            }
+            path.strokes.retain(|s| s.age < RECOVERY);
         }
-        self.strokes.retain(|s| s.age < RECOVERY);
 
         // Store source coordinates, including the grid's half extent so a
         // viewport resize or a new terrain crop causes no apparent travel.
         let center = frame.grid_origin.as_vec2() + frame.grid_size.as_vec2() * 0.5;
         let origin = frame.center * Vec2::new(1.0, -1.0) - center * frame.tile_size;
-        self.sample(frame, traversal, heights, origin, dt);
+        let traversal = traversal.filter(|t| t.map_id == frame.map_id);
+        let airborne = traversal.and_then(|t| t.step).is_some_and(|s| s.ledge_jump);
+        let player = frame
+            .actors
+            .iter()
+            .find(|a| a.id == VisualActorId::Player)
+            .filter(|p| {
+                !airborne && !new_bark_actors::is_surf_avatar(p) && !new_bark_actors::is_canoe(p)
+            })
+            .and_then(|actor| {
+                let foot = footing::actor_ground_point(frame, actor);
+                let ground = footing::resolved_footing_height(frame, foot, heights)?;
+                Some(GroundContact::new(actor, foot, ground))
+            });
+        for contact in player.iter().chain(contacts) {
+            let index = self
+                .paths
+                .iter()
+                .position(|path| path.id == contact.id && path.source == contact.source)
+                .unwrap_or_else(|| {
+                    self.paths.push(ActorPath {
+                        id: contact.id,
+                        source: Arc::clone(&contact.source),
+                        last: None,
+                        seen: false,
+                        card: false,
+                        strokes: VecDeque::new(),
+                    });
+                    self.paths.len() - 1
+                });
+            self.paths[index].sample(frame, contact, traversal, origin, dt);
+        }
+        // Let the disturbed patch settle, but never connect a returning
+        // actor to its position before a jump, disappearance or slot change.
+        self.paths.retain_mut(|path| {
+            if !path.seen {
+                path.last = None;
+                path.card = false;
+            }
+            path.seen || !path.strokes.is_empty()
+        });
+        if self.paths.iter().filter(|p| !p.strokes.is_empty()).count() > SEGMENTS {
+            // In a crowd, keep the player and the closest fresh contacts.
+            let view = frame.view_center * Vec2::new(1.0, -1.0) - origin;
+            self.paths.sort_by_key(|path| {
+                let head = path.strokes.front();
+                (
+                    path.id != VisualActorId::Player,
+                    head.is_none_or(|s| s.age > 0.0),
+                    head.map_or(u32::MAX, |s| s.to.distance_squared(view) as u32),
+                )
+            });
+        }
+        self.trail(origin)
+    }
 
-        let Some(oldest) = self.strokes.back() else {
-            return GrassTrail::default();
-        };
+    fn trail(&self, origin: Vec2) -> GrassTrail {
         let mut trail = GrassTrail::default();
-        // Ease into the very first push when starting from rest in a patch.
-        let attack = ((oldest.age + oldest.span) / 0.04).min(1.0);
         let mut low = Vec2::INFINITY;
         let mut high = Vec2::NEG_INFINITY;
-        for (i, stroke) in self.strokes.iter().enumerate() {
-            let from = stroke.from + origin;
-            let to = stroke.to + origin;
-            low = low.min(from.min(to) - stroke.radius);
-            high = high.max(from.max(to) + stroke.radius);
-            trail.segments[i] = Vec4::new(from.x, from.y, to.x, to.y);
-            trail.response[i] = Vec4::new(
-                attack * Stroke::pressure(stroke.age + stroke.span),
-                attack * Stroke::pressure(stroke.age),
-                stroke.radius.recip(),
-                stroke.ground,
-            );
+        let mut i = 0;
+        // Share the uniform across walkers. A long straight run must not
+        // crowd out the first step of a second actor in another patch.
+        'history: for depth in 0..SEGMENTS {
+            let start = i;
+            for path in &self.paths {
+                let Some(stroke) = path.strokes.get(depth) else {
+                    continue;
+                };
+                let oldest = path.strokes.back().expect("path has a stroke");
+                let attack = ((oldest.age + oldest.span) / 0.04).min(1.0);
+                let from = stroke.from + origin;
+                let to = stroke.to + origin;
+                low = low.min(from.min(to) - stroke.radius);
+                high = high.max(from.max(to) + stroke.radius);
+                trail.segments[i] = Vec4::new(from.x, from.y, to.x, to.y);
+                trail.response[i] = Vec4::new(
+                    attack * Stroke::pressure(stroke.age + stroke.span),
+                    attack * Stroke::pressure(stroke.age),
+                    stroke.radius.recip(),
+                    stroke.ground,
+                );
+                i += 1;
+                if i == SEGMENTS {
+                    break 'history;
+                }
+            }
+            if i == start {
+                break;
+            }
         }
-        trail.bounds = Vec4::new(low.x, low.y, high.x, high.y);
+        if i > 0 {
+            trail.bounds = Vec4::new(low.x, low.y, high.x, high.y);
+        }
         trail
     }
 }
@@ -318,6 +407,7 @@ fn set_trail(
 
 fn sync(
     frame: Res<VisualWorldFrame>,
+    actors: Option<Res<new_bark_actors::ModeledActors>>,
     status: Res<VoxelViewStatus>,
     traversal: Option<Res<VisualPlayerTraversal>>,
     reduced: Option<Res<ReducedMotion>>,
@@ -332,6 +422,9 @@ fn sync(
         status.active && !reduced.is_some_and(|r| r.0),
         traversal.as_deref(),
         &cache.footing_heights,
+        actors
+            .as_deref()
+            .map_or(&[], |a| a.grass_contacts.as_slice()),
         time.delta_secs(),
     );
     if previous_material.as_ref() != cache.grass_material.as_ref() {
@@ -640,14 +733,14 @@ mod tests {
     fn landing_pushes_once_then_rebounds_without_a_card() {
         let mut frame = frame();
         let mut state = Rustle::default();
-        state.advance(&frame, true, None, &[], 0.0);
-        let push = state.advance(&frame, true, None, &[], 0.06);
+        state.advance(&frame, true, None, &[], &[], 0.0);
+        let push = state.advance(&frame, true, None, &[], &[], 0.06);
         assert_eq!(push.segments[0], Vec4::new(12.0, -24.0, 12.0, -24.0));
         assert!(push.response[0].y > 0.5);
         frame.actors.pop();
-        let rebound = state.advance(&frame, true, None, &[], 0.14);
+        let rebound = state.advance(&frame, true, None, &[], &[], 0.14);
         assert!(rebound.response[0].y < 0.0);
-        assert!(!state.advance(&frame, true, None, &[], 0.16).active());
+        assert!(!state.advance(&frame, true, None, &[], &[], 0.16).active());
     }
 
     fn meadow() -> VisualWorldFrame {
@@ -678,6 +771,95 @@ mod tests {
     }
 
     #[test]
+    fn npc_and_partner_part_grass_independently_with_a_stationary_trainer() {
+        let mut frame = meadow();
+        let mut state = Rustle::default();
+        let heights = [0.0; 64];
+        let mut contacts = [
+            GroundContact {
+                id: VisualActorId::Object(3),
+                source: "hiker".into(),
+                foot: Vec2::new(-16., 8.),
+                ground: 2.,
+            },
+            GroundContact {
+                id: VisualActorId::Object(1 << 16),
+                source: "species:TOTODILE:icon_monster".into(),
+                foot: Vec2::new(16., 0.),
+                ground: 0.,
+            },
+        ];
+        let idle = state.advance(&frame, true, None, &heights, &contacts, 0.);
+        assert!(!idle.active());
+        for _ in 0..3 {
+            contacts[0].foot.x += 2.;
+            contacts[1].foot.y -= 2.;
+            state.advance(&frame, true, None, &heights, &contacts, 0.02);
+        }
+        contacts.reverse();
+        let trail = state.advance(&frame, true, None, &heights, &contacts, 0.);
+        assert_eq!(trail.segments[0], Vec4::new(-16., -8., -10., -8.));
+        assert_eq!(trail.segments[1], Vec4::new(16., 0., 16., 6.));
+        assert_eq!(trail.response[0].w, 2.);
+        assert_eq!(trail.response[1].w, 0.);
+        assert!(trail.response[..2].iter().all(|r| r.y > 0.9));
+        assert_eq!(trail.response[2], Vec4::ZERO);
+
+        // A new player step and a warp by one actor must not cancel the other.
+        frame.actors[0].center.x += 2.;
+        contacts[0].foot.x = -16.;
+        let next = state.advance(&frame, true, None, &heights, &contacts, 0.18);
+        assert_eq!(next.segments[0], Vec4::new(0., 0., 2., 0.));
+        assert_eq!(next.segments[1], trail.segments[0]);
+        assert!(next.response[1].y < 0.);
+        assert_eq!(next.response[2], Vec4::ZERO);
+    }
+
+    #[test]
+    fn sighting_cannot_sweep_across_scroll_absence_or_a_species_change() {
+        let mut frame = meadow();
+        frame.actors.clear();
+        let mut state = Rustle::default();
+        let mut visitors = [GroundContact {
+            id: VisualActorId::Object(0x4000_0001),
+            source: "first".into(),
+            foot: Vec2::ZERO,
+            ground: 0.,
+        }];
+        state.advance(&frame, true, None, &[], &visitors, 0.);
+        frame.center += Vec2::new(-8., 4.);
+        visitors[0].foot += frame.center;
+        assert!(
+            !state
+                .advance(&frame, true, None, &[], &visitors, 0.02)
+                .active()
+        );
+        state.advance(&frame, true, None, &[], &[], 0.02);
+        visitors[0].foot.x += 8.;
+        assert!(
+            !state
+                .advance(&frame, true, None, &[], &visitors, 0.02)
+                .active()
+        );
+        visitors[0].source = "second".into();
+        visitors[0].foot.y += 8.;
+        assert!(
+            !state
+                .advance(&frame, true, None, &[], &visitors, 0.02)
+                .active()
+        );
+        visitors[0].foot.x += 1.;
+        let step = state.advance(&frame, true, None, &[], &visitors, 0.04);
+        assert_eq!(step.segments[0], Vec4::new(0., -12., 1., -12.));
+        assert!(step.response[0].y > 0.);
+        assert!(
+            !state
+                .advance(&frame, true, None, &[], &[], RECOVERY)
+                .active()
+        );
+    }
+
+    #[test]
     fn continuous_walking_keeps_the_turn_while_the_first_step_recovers() {
         let mut frame = meadow();
         let mut state = Rustle::default();
@@ -687,41 +869,45 @@ mod tests {
             step: None,
         };
         let heights = [2.0; 64];
-        let idle = state.advance(&frame, true, Some(&traversal), &heights, 0.0);
+        let idle = state.advance(&frame, true, Some(&traversal), &heights, &[], 0.0);
         assert!(!idle.active());
         for _ in 0..3 {
             frame.actors[0].center.x += 2.0;
-            state.advance(&frame, true, Some(&traversal), &heights, 0.02);
+            state.advance(&frame, true, Some(&traversal), &heights, &[], 0.02);
         }
         traversal.gait = Some(VisualGroundGait::Running);
         frame.actors[0].center.y += 8.0;
-        let turn = state.advance(&frame, true, Some(&traversal), &heights, 0.04);
+        let turn = state.advance(&frame, true, Some(&traversal), &heights, &[], 0.04);
         assert_eq!(turn.segments[0], Vec4::new(6.0, 0.0, 6.0, -8.0));
         assert_eq!(turn.segments[1], Vec4::new(0.0, 0.0, 6.0, 0.0));
         assert!(turn.response[0].z < turn.response[1].z, "wider running path");
         assert_eq!(turn.response[0].w, 2.0);
         assert_eq!(turn.response[2], Vec4::ZERO);
         frame.actors[0].center += Vec2::new(6.0, 6.0);
-        let next = state.advance(&frame, true, Some(&traversal), &heights, 0.12);
+        let next = state.advance(&frame, true, Some(&traversal), &heights, &[], 0.12);
         assert_eq!(next.segments[0], Vec4::new(6.0, -8.0, 12.0, -14.0));
         assert!(next.response[0].y > 0.9);
         assert!(next.response[2].y < 0.0);
-        assert!(!state.advance(&frame, true, None, &heights, 0.4).active());
+        assert!(
+            !state
+                .advance(&frame, true, None, &heights, &[], 0.4)
+                .active()
+        );
     }
 
     #[test]
     fn recovery_stays_on_the_same_source_patch_during_scroll_and_recrop() {
         let mut frame = frame();
         let mut state = Rustle::default();
-        state.advance(&frame, true, None, &[], 0.0);
+        state.advance(&frame, true, None, &[], &[], 0.0);
         frame.actors.pop();
         frame.center += Vec2::new(3.0, -5.0);
         frame.actors[0].center += frame.center;
-        let scrolled = state.advance(&frame, true, None, &[], 0.06);
+        let scrolled = state.advance(&frame, true, None, &[], &[], 0.06);
         assert_eq!(scrolled.segments[0], Vec4::new(15.0, -19.0, 15.0, -19.0));
         frame.grid_origin += IVec2::new(1, 2);
         frame.actors[0].center += Vec2::new(-8.0, 16.0);
-        let recropped = state.advance(&frame, true, None, &[], 0.0);
+        let recropped = state.advance(&frame, true, None, &[], &[], 0.0);
         assert_eq!(recropped.segments[0], Vec4::new(7.0, -35.0, 7.0, -35.0));
         assert_eq!(scrolled.response, recropped.response);
     }
@@ -741,32 +927,44 @@ mod tests {
             }),
         };
         let heights = [0.0; 64];
-        state.advance(&frame, true, None, &heights, 0.0);
+        state.advance(&frame, true, None, &heights, &[], 0.0);
         frame.actors[0].center.x += 8.0;
-        let airborne = state.advance(&frame, true, Some(&jump), &heights, 0.05);
+        let airborne = state.advance(&frame, true, Some(&jump), &heights, &[], 0.05);
         assert!(!airborne.active());
         frame.actors[0].center.x += 8.0;
-        assert!(!state.advance(&frame, true, None, &heights, 0.05).active());
+        assert!(
+            !state
+                .advance(&frame, true, None, &heights, &[], 0.05)
+                .active()
+        );
         frame.actors[0].center.x = -16.0;
-        assert!(!state.advance(&frame, true, None, &heights, 0.05).active());
+        assert!(
+            !state
+                .advance(&frame, true, None, &heights, &[], 0.05)
+                .active()
+        );
         for tile in &mut frame.tiles {
             tile.source.metatile_id = 4;
         }
         frame.actors[0].center.x += 4.0;
-        assert!(!state.advance(&frame, true, None, &heights, 0.05).active());
+        assert!(
+            !state
+                .advance(&frame, true, None, &heights, &[], 0.05)
+                .active()
+        );
     }
 
     #[test]
     fn trail_clears_on_map_changes_and_3d_disable() {
         let mut frame = frame();
         let mut state = Rustle::default();
-        state.advance(&frame, true, None, &[], 0.0);
-        assert!(state.advance(&frame, true, None, &[], 0.06).active());
+        state.advance(&frame, true, None, &[], &[], 0.0);
+        assert!(state.advance(&frame, true, None, &[], &[], 0.06).active());
         frame.actors.pop();
         frame.map_id = "NewBarkTown".into();
-        assert!(!state.advance(&frame, true, None, &[], 0.01).active());
+        assert!(!state.advance(&frame, true, None, &[], &[], 0.01).active());
         let frame = self::frame();
-        assert!(state.advance(&frame, true, None, &[], 0.0).active());
-        assert!(!state.advance(&frame, false, None, &[], 0.01).active());
+        assert!(state.advance(&frame, true, None, &[], &[], 0.0).active());
+        assert!(!state.advance(&frame, false, None, &[], &[], 0.01).active());
     }
 }

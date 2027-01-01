@@ -763,12 +763,17 @@ unaffected. Shadow receiver-height handling is the next active investigation.
 
 ## Walking through 3D grass
 
-The grass material receives up to eight short segments of the player's
-grounded path in `grass_rustle.trail`. Each segment carries the local floor
-height, contact width and pressure at both ends. The renderer combines
-straight sections and retains corners in map coordinates. A landing can
-still trigger a single push from the source rustle cue. Ordinary walking
-and running use the presented position between tile crossings.
+The player, NPCs, following Pokémon and wild Pokémon share eight short
+path segments in `grass_rustle.trail`. The model pass supplies ground
+positions for people and creatures, including wild visitors that have no
+map object. Swimming, flight and jumps interrupt contact. Each actor has
+its own movement history in map coordinates, so a camera pan or a change
+of occupant in an object slot cannot sweep grass between positions.
+
+The renderer sends each actor's latest sweep before filling spare slots
+with older segments. Each segment carries the local floor height, contact
+width and pressure at both ends. Only the player uses the running width
+and the single landing push from the source rustle cue.
 
 Only rooted blades inside the trail bounds evaluate those segments. The
 vertex shader parts stems sideways, presses them forward underfoot and
