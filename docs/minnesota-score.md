@@ -64,19 +64,20 @@ Ryan lifts two fingers on the porch above the Baptism River. Two low
 strikes bring six notes tumbling down. In **MN · Battles**, open **Score**
 and isolate the second pulse in bars 2–4. The short and long notes spell
 **RYAN** in Morse (`.-.  -.--  .-  -.`). The lead sends the same signal
-back in bars 37–39.
+back in bars 69–71.
 
-Each partner gets eight bars. The music stays in D minor at about 100 BPM
-and runs continuously through switches.
+Each partner gets sixteen bars. The two strikes keep turning up in different
+voices as the battle moves away from A minor and back. The music plays
+continuously through switches.
 
 | First pass | Partner | Listen for |
 | --- | --- | --- |
-| 0:10 | Paddarray | A gap opens before the leap from A to F. |
-| 0:29 | Gloamowl | A lower voice enters a beat late under a falling line. |
-| 0:48 | Mosquitan | Three heavy chords pull against the snare. |
-| 1:08 | Waywolf | The melody reaches high D as the bass starts its descent. |
-| 1:27 | Borealynx | The hand signal returns over two low strikes per bar. |
-| 1:46 | Crappeller | After one beat of silence the two guitars come back in octaves. |
+| 0:05 | Paddarray | Two low strikes launch the riff. Eight bars later the second pulse takes it over. |
+| 0:27 | Gloamowl | A low echo trails the lead by two steps, then gets ahead of it. |
+| 0:48 | Mosquitan | The two strikes turn into triplets and the six falling notes run uphill. |
+| 1:08 | Waywolf | Halfway through the call, the bass descends from A to E by half steps. |
+| 1:29 | Borealynx | The lead spells RYAN while the second pulse fills the gaps. |
+| 1:46 | Crappeller | The bass plays the opening riff. Both pulses take it back in octaves. |
 
 At 2:05 the riff returns without replaying the four-bar introduction.
 

@@ -374,9 +374,9 @@ impl Tune {
         map: "",
         id: "MUSIC_MN_RYAN_BATTLE",
         score: include_str!("ryan_battle.score"),
-        frames_per_tick: 9,
+        frames_per_tick: 5,
         lead_duty: 2,
-        answer_duty: 2,
+        answer_duty: 1,
         wave: 3,
     };
 
