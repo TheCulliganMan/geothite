@@ -208,20 +208,22 @@ fn water_disc(mesh: &mut SurfaceMeshData, center: [f32; 2], radius: [f32; 2], y:
             point(center, radius, a, 1., y),
             middle,
         ];
-        append_solid_quad(
-            mesh,
-            p.map(|p| p.to_array()),
-            Vec3::Y.to_array(),
-            [0.06, 0.27, 0.28, 1.],
-        );
-        let start = mesh.uvs.len() - 4;
-        for i in start..mesh.uvs.len() {
-            let p = mesh.positions[i];
-            mesh.uvs[i] = [
-                61000. + (p[0] - center[0]) / tile,
-                -61000. + (p[2] - center[1]) / tile,
-            ];
-        }
+        basin_surface(mesh, p.map(|v| v.to_array()), center, tile);
+    }
+}
+
+/// A horizontal patch of moving water in a self-contained basin. Use one
+/// ripple origin and wavelength for all faces meeting at the same waterline.
+pub(super) fn basin_surface(
+    mesh: &mut SurfaceMeshData,
+    corners: [[f32; 3]; 4],
+    center: [f32; 2],
+    tile: f32,
+) {
+    append_solid_quad(mesh, corners, Vec3::Y.to_array(), [0.06, 0.27, 0.28, 1.]);
+    let start = mesh.uvs.len() - 4;
+    for (uv, [x, _, z]) in mesh.uvs[start..].iter_mut().zip(corners) {
+        *uv = [61000. + (x - center[0]) / tile, -61000. + (z - center[1]) / tile];
     }
 }
 

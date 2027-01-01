@@ -3682,7 +3682,11 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
         let edge = select(distances.x,0.7,fountain_bowl);
         let elapsed = (mesh_view_bindings::globals.time-terrain.water_phase.x+3600.0)%3600.0;
         let blend = clamp(elapsed/max(terrain.water_phase.y,0.001),0.0,1.0);
-        let phase = mix(terrain.water_motion.y,terrain.water_motion.x,blend);
+        // A freestanding basin in a dry room has no map water frames.
+        // Follow the jet clock there, with one cycle every eight seconds.
+        let phase = select(mix(terrain.water_motion.y,terrain.water_motion.x,blend),
+            (mesh_view_bindings::globals.time % 8.0) * 0.78539816,
+            fountain_bowl && terrain.water_enabled.x == 0.0);
         let pixel = max(length(uv_dx),length(uv_dy));
         // These coordinates belong to the basin. A river current on the
         // surrounding map must not run through the fountain.

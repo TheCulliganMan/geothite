@@ -2,11 +2,12 @@
 //! actual source relay/parts stations, on their original solid footprints.
 use super::super::*;
 use super::Kind;
+use crate::mesh::park_fountain_basin;
 const DARK:Paint=[0.09,0.12,0.16];const STEEL:Paint=[0.30,0.38,0.45];
 const LIGHT:Paint=[0.66,0.73,0.76];const IRON:Paint=[0.18,0.24,0.29];
 const BRASS:Paint=[0.83,0.56,0.22];const WOOD:Paint=[0.66,0.42,0.23];
 const RED:Paint=[0.89,0.20,0.14];const GREEN:Paint=[0.24,0.74,0.40];
-const WATER:Paint=[0.18,0.48,0.63];const SHOAL:Paint=[0.36,0.66,0.74];
+const SHOAL:Paint=[0.36,0.66,0.74];
 const STONE:Paint=[0.43,0.48,0.48]; const WHITE:Paint=[0.84,0.88,0.83];
 pub(super) fn floor(k:&mut Kit<'_>) {
     let start=k.mesh.solid.positions.len();
@@ -66,9 +67,8 @@ fn lock(k:&mut Kit<'_>) {
     k.block([0.55,15.45,3.8,4.7,0.55,15.45],STEEL);
     k.block([0.3,15.7,4.7,5.08,0.3,15.7],LIGHT);
     k.block([0.65,15.35,5.08,5.45,0.8,15.2],DARK);
-    for (a,b,y,col) in [(1.0,4.5,5.8,WATER),(4.5,11.4,6.22,WATER),(11.4,15.0,7.0,SHOAL)] {
-        k.block([a,b,5.45,y,4.0,12.0],col);
-        for x in [a+0.4,a+1.55] {k.block([x,x+0.47,y,y+0.025,5.4,5.64],LIGHT);}
+    for x in [0.75, 15.] {
+        k.block([x, x + 0.25, 5.45, 7.3, 4., 12.], IRON);
     }
     for z in [1.0,12.0] {
         k.block([0.8,15.2,5.45,8.05,z,z+3.0],STONE);
@@ -87,6 +87,43 @@ fn lock(k:&mut Kit<'_>) {
     // Height legend and staged adjacent chamber profile in front fascia.
     for (i,y) in [(0,4.0),(1,4.26),(2,4.55)] {
         let x=2.0+i as f32*4.4;k.block([x,x+3.8,y,y+0.1,15.45,15.54],SHOAL);
+    }
+    tug(k);
+}
+
+const CHAMBER: f32 = 6.42;
+
+// The lock sign describes a boat rising between the two gates. Set the
+// waterline through the hull and keep the bow clear of both gate leaves.
+fn tug(k: &mut Kit<'_>) {
+    let deck = CHAMBER + 1.06;
+    for (a, b, half) in [(6.1, 9.55, 1.65), (9.55, 9.95, 1.3), (9.95, 10.32, 0.83)] {
+        k.block([a,b,CHAMBER-0.22,deck-0.24,8.-half,8.+half], RED);
+        k.block([a,b,deck-0.24,deck,8.-half,8.+half], WHITE);
+    }
+    k.block([7.56,9.18,deck,deck+1.18,6.77,9.23], WHITE);
+    k.block([7.56,9.18,deck+1.18,deck+2.12,6.76,9.24], DARK);
+    for x in [7.56, 8.3, 9.05] {
+        k.block([x,x+0.13,deck+1.18,deck+2.12,6.73,9.27], WHITE);
+    }
+    k.block([7.42,9.32,deck+2.12,deck+2.51,6.48,9.52], BRASS);
+    k.ring([6.96,8.], &[(0.39,deck,IRON),(0.39,deck+2.57,RED),
+        (0.42,deck+2.62,IRON),(0.42,deck+3.1,DARK),(0.01,deck+3.1,DARK)]);
+}
+
+fn channel(k: &mut Kit<'_>) {
+    // Follow the mitre of each gate at its actual elevation. Both halves
+    // of a chamber share a phase, even on the sloping edge of a gate.
+    let [cx, _, cz] = k.point([8., CHAMBER, 8.]);
+    for (left, right, y) in [(1., 4.5, 5.86), (4.5, 11.4, CHAMBER), (11.4, 15., 7.1)] {
+        for (a, b) in [(4., 8.), (8., 12.)] {
+            let corner = |x: f32, z: f32| {
+                let mitre = if z == 8. && (x == 4.5 || x == 11.4) { 0.65 } else { 0. };
+                k.point([x + mitre, y, z])
+            };
+            let corners = [corner(left, a), corner(left, b), corner(right, b), corner(right, a)];
+            park_fountain_basin::basin_surface(&mut k.mesh.solid, corners, [cx, cz], k.scale[1] * 19.);
+        }
     }
 }
 fn bench(k:&mut Kit<'_>) {
@@ -139,5 +176,8 @@ pub(super) fn fixture(k:&mut Kit<'_>,kind:Kind)->bool {
     let start=k.mesh.solid.positions.len();
     match kind {Kind::BrainerdSignal=>signal(k),Kind::BrainerdLock=>lock(k),Kind::BrainerdRelayBench=>bench(k),Kind::BrainerdRelayCabinet=>cabinet(k),Kind::BrainerdParts=>parts(k),_=>return false}
     k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+    if matches!(kind, Kind::BrainerdLock) {
+        channel(k);
+    }
     true
 }
