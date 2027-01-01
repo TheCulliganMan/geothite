@@ -9,8 +9,8 @@ use super::{VoxelCameraControls, VoxelCameraPose};
 /// Use a long lens for gentle perspective. Only yaw is player-controlled.
 pub(super) fn walking_pose(yaw: f32, viewport: Vec2) -> VoxelCameraPose {
     const DISTANCE: f32 = 3.;
-    const SPAN: f32 = 1.28;
-    let mut pose = VoxelCameraControls::with_pose(1., yaw, 52.).pose(viewport);
+    const SPAN: f32 = 1.38;
+    let mut pose = VoxelCameraControls::with_pose(1., yaw, 55.).pose(viewport);
     let offset = pose.eye - pose.target;
     pose.eye = pose.target + offset * DISTANCE;
     pose.vertical_fov_radians =

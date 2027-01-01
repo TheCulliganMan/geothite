@@ -3376,7 +3376,7 @@ Opt-in `CRYSTAL_AUDIO_TRACE=1` records the native sink volume and playback timin
 The Mac window's title-bar Settings button and native Settings menu expose
 volume (0–100% in 10% steps), mute, the 2D/3D toggle, camera reset,
 fullscreen and Reset Settings. The Minnesota outdoor camera looks down
-at 52 degrees and frames 28% more ground at the player's position than
+at 55 degrees and frames a 38% wider view at the player's position than
 the standard lens. Rotation is free. Zoom and pitch input cannot change
 the outdoor framing. The Glacier Line crossing briefly lifts the angle
 for clearance at the same distance. The lens fits a full turn for the
