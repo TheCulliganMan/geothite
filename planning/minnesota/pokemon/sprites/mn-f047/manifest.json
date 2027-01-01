@@ -80,12 +80,12 @@
       "id": "mn-098-bunjant-v1",
       "species_id": "MN_098",
       "view": "front",
-      "source": "sprites/mn-f047/front-back.imagegen-v1.png",
+      "source": "sprites/mn-f047/bunjant-front.imagegen.png",
       "crop": [
         0,
         0,
-        1218,
-        680
+        1254,
+        1254
       ],
       "fit": [
         54,
@@ -96,6 +96,22 @@
         12049,
         4394,
         0
+      ],
+      "white_detail_min_samples": 11,
+      "interior_black_min_samples": 26,
+      "pixel_edits": [
+        {
+          "x": 26,
+          "y": 14,
+          "from": 0,
+          "to": 3
+        },
+        {
+          "x": 22,
+          "y": 14,
+          "from": 0,
+          "to": 3
+        }
       ]
     },
     {
@@ -123,8 +139,10 @@
   ],
   "visual_review": {
     "status": "reviewed",
-    "notes": "Inspected frozen v1: Bunjant crown, white eye slit, pine beard, stump fists and checkered bark shoulders retain readable planes. Connected contours preserve foliage structure without excessive black fill; matching close rear crown/shoulders.",
+    "notes": "The front uses the narrow eyes and angled brow of the generated drawing, with a single black pixel for each pupil. The original sheet still supplies the rear portrait.",
     "sheet_sha256": "84b72156c17414cd1699a12f70f6949666f2038fb2ad2afbcc219b50f78b14ea",
-    "outline_profile": "source-contour-v1"
-  }
+    "outline_profile": "source-contour-v1",
+    "front_sha256": "101f9ac31ec231e77309dba7e88081244f7a959735313ef4a3ccb35ea62d92c8"
+  },
+  "front_prompt_file": "sprites/mn-f047/bunjant-front-prompt.txt"
 }
