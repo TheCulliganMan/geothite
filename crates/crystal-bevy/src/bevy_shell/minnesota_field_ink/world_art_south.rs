@@ -9,8 +9,7 @@ mod rochester;
 mod understory;
 
 pub(in crate::bevy_shell) use rochester::RochesterJoin;
-pub(super) use understory::rochester_mushrooms;
-use self::understory::Plant;
+pub(super) use understory::{Plant, beds, mushrooms, rochester_mushrooms};
 use super::landscape::{self, Light};
 use super::{BattleTransitionTile, Palette, ResolvedRenderSource, grove};
 use crate::bevy_shell::{route_geology, tileset_collision_tokens};

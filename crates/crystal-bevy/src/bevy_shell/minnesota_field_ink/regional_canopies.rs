@@ -1,6 +1,8 @@
 //! Additional native full-forest coverage. This never creates a new tree tile,
 //! changes passability, or replaces an interactive tree, mixed prop, water,
 //! grass, overhang, or an already-successful specialized regional painter.
+use std::collections::BTreeMap;
+
 use crystal_core::northstar::{lake_groves, tree_seasons::route19};
 
 use super::super::tileset_collision_tokens;
@@ -9,7 +11,7 @@ use super::{
     grove::regional::{self, Stand},
     landscape::Light,
     regional_meadows::salt,
-    world_art_south::chart_origin,
+    world_art_south::{self, Plant, chart_origin},
 };
 const LEGACY: [u8; 16] = [
     0x1e, 0x1f, 0x1e, 0x1f, 0x2e, 0x2f, 0x2e, 0x2f, 0x2e, 0x2f, 0x2e, 0x2f, 0x3e, 0x3f, 0x3e, 0x3f,
@@ -435,7 +437,7 @@ pub(super) fn recipe(bank: &str, roles: &[String], g: &[u8]) -> bool {
 // A mixed composition may have one genuinely complete tree quadrant next
 // to a preserved log, flower, sign or wall. Its four source glyphs and its
 // own collision must all prove a crown; do not ever paint the other quadrant.
-fn crown_quadrant(bank: &str, role: &str, g: [u8; 4]) -> bool {
+pub(super) fn crown_quadrant(bank: &str, role: &str, g: [u8; 4]) -> bool {
     if role != "WALL" || !supported(bank) {
         return false;
     }
@@ -478,6 +480,7 @@ pub(super) struct Art<'a> {
     blocks: &'a [u16],
     layout: &'a [u8],
     forest: Vec<[bool; 4]>,
+    beds: BTreeMap<u16, [Option<Plant>; 4]>,
     width: i32,
     height: i32,
     chart: [i32; 2],
@@ -518,6 +521,7 @@ impl<'a> Art<'a> {
         let late = late_thaw_native(name, bank, native);
         let private = private_map(name, bank)
             .then(|| super::winter::surfaces(bank, &source.art_key.time_of_day, native));
+        let mut beds = BTreeMap::new();
         let forest = layout
             .chunks_exact(16)
             .enumerate()
@@ -536,6 +540,18 @@ impl<'a> Art<'a> {
                     && let Some(crowns) = rochester_crowns(id, g)
                 {
                     return std::array::from_fn(|q| crowns[q] && whole(q));
+                }
+                // The pines and the caps share a single four-wall block.
+                // Paint each on the same lawn as the adjoining woodland.
+                if name == "MnBrainerd" && bank == "mn_outdoor_johto_stairs"
+                    && ground == Ground::Green
+                    && let Some(roles) = roles
+                    && let Ok(art) = g.try_into()
+                    && let Some(plants) = world_art_south::beds(bank, id as u16, art, roles)
+                    && (0..4).all(whole)
+                {
+                    beds.insert(id as u16, plants);
+                    return plants.map(|p| p.is_none());
                 }
                 if roles.is_some_and(|r| {
                     recipe(bank, r, g)
@@ -596,7 +612,11 @@ impl<'a> Art<'a> {
         // On an unusual sheet without that source, the regular forest ground ink is
         // safer than borrowing an unrelated foreground's palette index.
         let snow = ground == Ground::Snow;
-        let ground = if snow { light.illuminate([[236,247,254];4])[0] } else { colored
+        let ground = if snow {
+            light.illuminate([[236,247,254];4])[0]
+        } else if name == "MnElyShorePass" && bank == "mn_winter_north_shore" {
+            light.illuminate(super::northern_floor::PORTAGE)[0]
+        } else { colored
             .get(if bank == "mn_ely_snow" { 0x2c } else { 5 })
             .filter(|t| {
                 t.indices.iter().filter(|&&i| i == 0).count() >= 30
@@ -616,6 +636,7 @@ impl<'a> Art<'a> {
             blocks: &source.map.blocks,
             layout,
             forest,
+            beds,
             width: i32::from(source.map.attributes.width),
             height: i32::from(source.map.attributes.height),
             chart: chart_origin(name),
@@ -683,6 +704,14 @@ impl<'a> Art<'a> {
         }
         let outside = |u: i32, v: i32| u < 0 || v < 0 || u >= self.width || v >= self.height;
         let margin = outside(a, b);
+        if !margin
+            && let Some(plants) = self.beds.get(&block)
+            && let Some(plant) = plants[((y % 4 / 2) * 2 + x % 4 / 2) as usize]
+            && self.blocks.get((b * self.width + a) as usize) == Some(&block)
+        {
+            world_art_south::mushrooms(t, [x, y], plant, self.ground, self.light, self.snow);
+            return Some(super::Fill::Tile);
+        }
         if !margin && self.name == "MnRochester" && matches!(block, 0xa1 | 0xa2)
             && x % 4 < 2 && y % 4 >= 2
             && self.blocks.get((b * self.width + a) as usize) == Some(&block)

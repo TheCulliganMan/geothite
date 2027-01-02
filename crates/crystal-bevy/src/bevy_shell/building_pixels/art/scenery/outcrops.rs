@@ -1,7 +1,7 @@
-//! Mississippi limestone and the darker iron-bearing rock of the Range.
+//! The iron-bearing rock and mine headframe of the Range.
 
 use super::super::{
-    BERRY, BRASS, CLAY, GOLD, ICE, LIGHT, LINE, LIT, PINE, PORCH, Ramp, SLATE, SNOW, Sprite,
+    BERRY, BRASS, CLAY, GOLD, ICE, LIGHT, LINE, LIT, PORCH, Ramp, SLATE, SNOW, Sprite,
 };
 
 impl Sprite {
@@ -29,47 +29,6 @@ impl Sprite {
                     }
                 }
                 x += span;
-            }
-        }
-    }
-
-    pub(super) fn bluff(&mut self) {
-        // Broken, slightly overhanging crown above a succession of widening
-        // sandstone benches. Keep a deep vertical fissure down the east face.
-        let stone = [0x493344, 0x875254, 0xc4805b, 0xeeb979, 0xffe4a1];
-        for (y, west, east, height) in [
-            (4, 20, 32, 7), (7, 32, 40, 6), (10, 19, 41, 11), (20, 22, 40, 9),
-            (28, 21, 42, 13), (40, 19, 43, 10), (49, 15, 46, 9), (57, 9, 52, 11),
-            (67, 6, 56, 10), (76, 2, 61, 12), (87, 0, 63, 14), (100, 0, 64, 15),
-        ] {
-            self.strata(y, west, east, height, stone);
-            if self.snow {
-                // Powder catches the limestone crown and each real shelf,
-                // but the vertical fissure and warm sandstone face survive.
-                for x in west+2..east-1 {let depth=2+(x.div_euclid(4)+y)%3;
-                    self.rect(x,y+1,1,depth.min(height-2),SNOW);
-                    self.dot(x,y+1+depth.min(height-2),ICE);
-                }
-            }
-        }
-        for (x, y, h) in [(31, 10, 11), (32, 21, 8), (30, 28, 14), (31, 41, 9)] {
-            self.rect(x, y, 2, h, stone[1]);
-            self.rect(x + 1, y, 1, h - 2, stone[0]);
-            self.rect(x + 2, y + 2, 1, h - 4, stone[3]);
-        }
-        for (x, y) in [(19, 59), (42, 58), (32, 77), (11, 88), (51, 88), (41, 102)] {
-            self.greenery(x, y, 2);
-        }
-        for (x, bottom, size) in [(8, 86, 3), (54, 95, 4), (22, 113, 3), (43, 120, 2), (7, 125, 4), (56, 126, 3)] {
-            self.rect(x - 1, bottom - 10, 3, 10, PINE[0]);
-            for j in 0..size {
-                let top = bottom - 10 - (size - j) * 6;
-                for dy in 0..10 {
-                    let r = dy * (j + 5) / 8;
-                    self.rect(x - r, top + dy, 2 * r + 1, 1, PINE[0]);
-                    self.rect(x-r+1,top+dy,r*2-1,1,if self.snow{0x6d94a5}else{PINE[2]});
-                    self.rect(x-r+1,top+dy,r,1,if self.snow && dy%3!=2{SNOW}else{PINE[3]});
-                }
             }
         }
     }

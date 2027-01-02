@@ -177,6 +177,24 @@ fn supported(map: &str, bank: &str) -> bool {
 fn trail_palette(p: Palette, light: Light) -> bool {
     p == DAY || p == NIGHT || p == MORN || p == light.illuminate(DAY)
 }
+
+/// True for a full, unmarked walking square of native sand. Mixed edges
+/// retain their own grass, stone, steps or bridge approach.
+pub(super) fn crossing(
+    map: &str,
+    bank: &str,
+    glyphs: [u8; 4],
+    native: &[BattleTransitionTile],
+) -> bool {
+    let glyph = glyphs[0];
+    if glyphs != [glyph; 4] || !supported(map, bank) {
+        return false;
+    }
+    native.get(usize::from(glyph)).is_some_and(|tile| {
+        (glyph == 6 && authored_sand(tile))
+            || (trail_alias(map, bank) == Some(glyph) && exact_alias(tile))
+    })
+}
 pub(super) struct Art<'a> {
     blocks: &'a [u16],
     width: i32,

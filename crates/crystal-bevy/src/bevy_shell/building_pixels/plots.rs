@@ -86,7 +86,7 @@ impl Plot {
     pub(super) fn replaces_forest(self) -> bool {
         matches!(self.kind, Kind::Portage | Kind::Tent | Kind::NelsonFarm | Kind::WaterTower
             | Kind::LogSled | Kind::WindPump | Kind::Paddock
-            | Kind::Granite | Kind::FallenCedar)
+            | Kind::Granite | Kind::FallenCedar | Kind::SugarLoaf)
     }
 
     // A split tower is one elevation with a different crop on each map.
@@ -103,6 +103,11 @@ impl Plot {
     /// At a fair stand the vendor and their floor occupy the opening between
     /// the two posts. Leave those tiles in the original scrolling layer.
     pub(super) fn covers(self, x: i32, y: i32) -> bool {
+        // Only the eastern half of the upper course belongs to the bluff.
+        // Keep the neighboring civic grove continuous down its west side.
+        if self.kind == Kind::SugarLoaf && y < self.y + 4 {
+            return x >= self.x + 4;
+        }
         if self.kind == Kind::Hospital {
             // A planted strip separates the shorter west wing from the Mart.
             return x >= self.x + 8 || y < self.y + 10;
@@ -710,7 +715,9 @@ pub(super) fn build(
             add(72, 50, 2, 2, 0x0a, 0x0a, Kind::Counterweight, -1, 32);
             add(64, 50, 8, 4, 0x41, 0x49, Kind::LiftBridge, -1, 64);
         }
-        "MnWinona" => add(0, 10, 4, 8, 5, 0x89, Kind::SugarLoaf, -1, 128),
+        "MnWinona" if get(2, 8) == Some(0x89) && get(0, 10) == Some(5) => {
+            add(0, 8, 4, 10, 5, 0x89, Kind::SugarLoaf, -1, 160);
+        }
         "MnR09C00R00" => add(36, 8, 4, 6, 0xa8, 0x91, Kind::Headframe, -1, 96),
         "MnLakeItasca" => {
             if ranger_gate(42, 20) {

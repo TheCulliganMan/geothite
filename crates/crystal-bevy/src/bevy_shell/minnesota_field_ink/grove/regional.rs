@@ -207,6 +207,27 @@ const SNOW_UNDERSTORY: Tree = [
     b".....11111......",
     b"................",
 ];
+
+// Light passes between the low boughs of a spruce. Keep the deepest
+// shadow close to the stems and leave openings for the moss below.
+const SPRUCE_BRUSH: Tree = [
+    b"................",
+    b"................",
+    b"................",
+    b"................",
+    b"................",
+    b"......12........",
+    b"....1122...1....",
+    b".....122..122...",
+    b"..12..23.122....",
+    b".1122.23223..12.",
+    b"...1222323.122..",
+    b".....2233222....",
+    b"...1223332......",
+    b".....232322.....",
+    b".......22.......",
+    b"................",
+];
 pub(super) fn understory(snow:bool)->&'static Tree {
     if snow { &SNOW_UNDERSTORY } else { &UNDERSTORY }
 }
@@ -357,17 +378,23 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
     let (cx, cy) = (gx + x.rem_euclid(2), gy + y.rem_euclid(2));
     let interior = super::junction(cx, cy, &tree_at);
     tile.palette = if snow { [[236,247,254],[181,219,234],[80,140,148],[40,78,96]] } else { stand.inks() };
+    let boreal = !snow && stand == Stand::Boreal;
     if snow {
         super::bare_woodland_floor(tile, x, y, interior);
     } else {
-        super::leafy_floor(tile, [x, y], 3, &tree_at);
+        super::leafy_floor(tile, [x, y], if boreal { 2 } else { 3 }, &tree_at);
     }
     // Layered low brush always belongs to an actual blocked anchor. Mature
     // crowns stamp over it below; where their shifted branches leave a gap,
     // this original lobed shrub still reads as a physical woodland barrier.
     let root = hash(gx + salt, gy - salt);
-    stamp(tile, [-u, -v], understory(snow), 16, root as usize, if snow {[0,1,2,3]} else {[1,2,2,3]});
-    if !interior && !tree_at(gx, gy + 1) {
+    let (brush, inks) = if boreal {
+        (&SPRUCE_BRUSH, [0, 1, 2, 3])
+    } else {
+        (understory(snow), if snow { [0,1,2,3] } else { [1,2,2,3] })
+    };
+    stamp(tile, [-u, -v], brush, 16, root as usize, inks);
+    if !boreal && !interior && !tree_at(gx, gy + 1) {
         for (i, p) in tile.indices.iter_mut().enumerate() {
             let a = u + (i % 8) as i32;
             let b = v + (i / 8) as i32;

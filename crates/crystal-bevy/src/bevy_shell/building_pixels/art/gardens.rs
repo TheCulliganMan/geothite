@@ -9,7 +9,7 @@ use super::{
 const LEAVES: Ramp = [0x183642, 0x175143, 0x337748, 0x6ab347, 0xbdde63];
 const AUTUMN: Ramp = [0x492239, 0x90313e, 0xc64d36, 0xf98439, 0xffcb54];
 const FROST: Ramp = [PINE[0], PINE[1], PINE[2], ICE, SNOW];
-const CROWN: &[&str] = &[
+pub(super) const CROWN: &[&str] = &[
     "     oooo      ",
     "  ooo#++#oo    ",
     " o#+##+#=##oo  ",

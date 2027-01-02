@@ -17,7 +17,7 @@ const NATIVE: Palette = [
     [115, 198, 99],
     [24, 75, 66],
 ];
-const PORTAGE: Palette = [
+pub(super) const PORTAGE: Palette = [
     [177, 230, 139],
     [219, 242, 153],
     [153, 211, 129],
@@ -296,19 +296,21 @@ impl<'a> Art<'a> {
             let gy = y.rem_euclid(4) * 8 + v;
             let wx = (x + self.chart[0]) * 8 + u;
             let wy = (y + self.chart[1]) * 8 + v;
-            let distance = [gy, 31 - gx, 31 - gy, gx]
+            let dist = [gy, 31 - gx, 31 - gy, gx];
+            let distance = dist
                 .into_iter()
                 .zip(sides)
                 .filter_map(|(d, edge)| edge.then_some(d))
                 .min()
                 .unwrap_or(32);
-            // The old exact donor pigment/indices meet every mixed block at
-            // the verge. Across the interior of joined meadow blocks there is
-            // no per-metatile phase or repeated square boundary.
-            if distance < 2 || distance < 6 && hash(wx, wy) % 5 >= distance as u32 - 1 {
+            // A frame of original moss would outline every clearing with a
+            // rectangle. At a forest edge carry the meadow right to the roots
+            // and let the actual branches cast the shadow.
+            let under_trees = matches!(self.style, Style::LowlandMoss)
+                && dist.into_iter().zip(wooded).any(|(d, tree)| tree && d == distance);
+            if !under_trees && (distance < 2 || distance < 6 && hash(wx, wy) % 5 >= distance as u32 - 1) {
                 continue;
             }
-            let dist = [gy, 31 - gx, 31 - gy, gx];
             let forest = dist
                 .into_iter()
                 .zip(wooded)

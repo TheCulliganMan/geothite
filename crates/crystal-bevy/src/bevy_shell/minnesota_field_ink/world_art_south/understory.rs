@@ -5,13 +5,13 @@
 use super::{BattleTransitionTile, Color, Light};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Plant {
+pub(in crate::bevy_shell::minnesota_field_ink) enum Plant {
     Brush,
     RedCaps,
     GoldCaps,
 }
 
-pub(super) fn beds(
+pub(in crate::bevy_shell::minnesota_field_ink) fn beds(
     bank: &str,
     block: u16,
     art: &[u8; 16],
@@ -59,7 +59,7 @@ pub(super) fn beds(
     Some(plants)
 }
 
-// Route 1 packs the same staggered boughs as the solid stands, with
+// Route 1 and Brainerd pack the same staggered boughs as the solid stands, with
 // one or both lower quadrants replaced by a clump of mushrooms.
 fn driftless_beds(block: u16, art: &[u8; 16]) -> Option<[Option<Plant>; 4]> {
     use Plant::{GoldCaps, RedCaps};
@@ -132,7 +132,7 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn rochester_mushrooms(
     mushrooms(frame, position, plant, lawn, light, snow);
 }
 
-pub(super) fn mushrooms(
+pub(in crate::bevy_shell::minnesota_field_ink) fn mushrooms(
     frame: &mut BattleTransitionTile,
     [x, y]: [i32; 2],
     plant: Plant,

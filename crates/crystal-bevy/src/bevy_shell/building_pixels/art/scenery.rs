@@ -7,6 +7,7 @@ mod harbor;
 mod logging;
 mod midway;
 mod outcrops;
+mod sugar_loaf;
 mod river;
 mod windpump;
 mod farm;

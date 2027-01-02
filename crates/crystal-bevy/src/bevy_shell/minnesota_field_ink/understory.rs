@@ -31,7 +31,8 @@ impl Plants {
         let mut meadow = Vec::new();
         let bank = field.tileset.tileset_id.as_str();
         let kanto = matches!(bank, "mn_shiner_narrows" | "mn_prairie_kanto" | "kanto_glacier_rail");
-        for glyphs in layout.as_chunks::<16>().0 {
+        let pass = !snow && field.map.map_name == "MnElyShorePass" && bank == "mn_winter_north_shore";
+        for (id, glyphs) in layout.as_chunks::<16>().0.iter().enumerate() {
             // Full forest variants have staggered upper rows but share
             // the same doubled lower boughs or dedicated three-ink ramps.
             let tree = glyphs == &[
@@ -45,9 +46,15 @@ impl Plants {
                 | ("mn_outdoor_johto_stairs", [0xc8, 0x9f, 0xc8, 0x9f, 0x9e, 0x9d, 0x9e, 0x9d])
                 | ("mn_outdoor_headwaters_stairs", [0xfb, 0xfa, 0xfb, 0xfa, 0xf9, 0xf8, 0xf9, 0xf8])
             );
-            trees.push(tree);
+            // The pass packs its evergreen drawings in a private bank.
+            // Include the isolated stand above the stone, but no mixed
+            // rock faces, signs, or banks with borrowed tree corners.
+            let pine = pass && matches!(id, 0x8f..=0x92 | 0xa2..=0xa7)
+                && glyphs.iter().all(|g| matches!(g, 0xc8..=0xd7));
+            trees.push(tree || pine);
             meadow.push(glyphs.iter().all(|&g| if kanto { g == 0x23 } else { g == 5 }));
-            ground.push(glyphs.iter().all(|&g| if kanto {
+            let moss = pass && id == 0x83 && *glyphs == super::northern_floor::MEADOW;
+            ground.push(moss || glyphs.iter().all(|&g| if kanto {
                 matches!(g, 0x23 | 0x39)
             } else {
                 matches!(g, 3..=6)
@@ -97,7 +104,7 @@ impl Plants {
             }
         }
         match cell {
-            "WALL" if tree && bank(x, y + 1) => {
+            "WALL" if tree && bank(x, y + 1) && field.map.map_name != "MnElyShorePass" => {
                 if x % 2 == 0 && forest(x + 1, y) && !field.reserved(x + 1, y) && seed % 6 == 0 {
                     snag(u + 2, v + 15, snow, put);
                 } else if x % 2 == 0 && !snow && seed % 3 == 1 {
