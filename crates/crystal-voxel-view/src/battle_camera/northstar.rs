@@ -83,12 +83,10 @@ impl Shot {
         Self {
             beat: Beat::Throw(side),
             framing: Framing::Coach(side),
-            yaw: if side == 0 {
-                110. - 16. * t
-            } else {
-                70. + 16. * t
-            },
-            pitch: 12. - 5. * t,
+            // Follow the near throw from behind the player, rising above
+            // foreground props as the partner lands. Face the far throw.
+            yaw: if side == 0 { 82. - 14. * t } else { 70. + 16. * t },
+            pitch: if side == 0 { 12. + 5. * t } else { 12. - 5. * t },
             padding: 0.08 - 0.06 * t,
         }
     }

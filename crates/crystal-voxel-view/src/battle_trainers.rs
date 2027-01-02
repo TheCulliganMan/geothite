@@ -11,7 +11,7 @@ use crate::open_people_skin::Person;
 use bevy::mesh::skinning::SkinnedMeshInverseBindposes;
 use bevy::prelude::*;
 use crystal_render_api::{
-    PlayerStyle, VisualBattleFrame, VisualBattleSide, VisualPlayerAppearance,
+    PlayerStyle, VisualBattleCueKind, VisualBattleFrame, VisualBattleSide, VisualPlayerAppearance,
 };
 
 /// Explicit battle-art aliases for classes whose field costume has another name.
@@ -106,10 +106,19 @@ pub(super) fn reserve(mut body: BattleBody, source: &str) -> BattleBody {
     body
 }
 
-/// Keep the rigs resident, but give the partners the frame once the
-/// introduction and throw are complete. The shell also cues results.
+/// The 2D portrait exits before the throw. Keep the 3D formation through
+/// the dialogue and the reveal so the shot does not refit mid-flight.
 pub(super) fn present(frame: &VisualBattleFrame, index: usize) -> bool {
-    frame.trainers[index].as_ref().is_some_and(|t| t.visible || t.release_progress.is_some())
+    let Some(trainer) = &frame.trainers[index] else {
+        return false;
+    };
+    if trainer.visible || trainer.release_progress.is_some() {
+        return true;
+    }
+    frame.map_id.starts_with("Mn")
+        && frame.doubles.is_none()
+        && (frame.trainers[0].as_ref().is_some_and(|player| player.visible)
+            || frame.cues.iter().any(|cue| cue.kind == VisualBattleCueKind::SendOut))
 }
 
 fn rear_axis(layout: &BattleSceneLayout, index: usize) -> Vec3 {
