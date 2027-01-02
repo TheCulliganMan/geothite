@@ -30,7 +30,10 @@ fn prepare_picture(root: &AssetRoot, id: &str, side: PokemonSpriteSide) -> Resul
 pub(super) struct Entry {
     origin: std::sync::Weak<BattlePresentationOrigin>,
     lineup: [Option<String>; 4],
-    workers: Vec<Task<()>>,
+    // A published regional skin can still be computing visibility and floor
+    // bounds. Only skip the job after the full model warmup has returned.
+    warmed: HashSet<String>,
+    workers: Vec<Task<Vec<String>>>,
     pictures: Option<Task<Vec<PokemonSheet>>>,
     sheets: VecDeque<Arc<PokemonSheet>>,
     sheet_bytes: usize,
@@ -88,13 +91,29 @@ impl Entry {
             ready = true;
         }
         let pending = !self.workers.is_empty();
-        self.workers.retain_mut(|task| future::block_on(future::poll_once(task)).is_none());
+        self.workers.retain_mut(|task| {
+            let Some(models) = future::block_on(future::poll_once(task)) else {
+                return true;
+            };
+            self.warmed.extend(models);
+            false
+        });
         ready || (pending && self.workers.is_empty())
     }
 
     pub(super) fn pictures_pending(&self, shell: &BevyRuntimeShell) -> bool {
         self.pictures.is_some() && shell.battle_origin.active.as_ref()
             .is_some_and(|origin| self.origin.ptr_eq(&Arc::downgrade(origin)))
+    }
+
+    fn missing_models(&self) -> Vec<&str> {
+        let mut missing = Vec::new();
+        for id in self.lineup.iter().flatten() {
+            if !self.warmed.contains(id) && !missing.contains(&id.as_str()) {
+                missing.push(id.as_str());
+            }
+        }
+        missing
     }
 
     fn start(
@@ -111,30 +130,31 @@ impl Entry {
         self.workers.clear();
         self.origin = origin;
         self.lineup = ids.map(|id| id.map(str::to_owned));
-        let mut unique = Vec::with_capacity(4);
-        for id in self.lineup.iter().flatten() {
-            if !unique.contains(id) {
-                unique.push(id.clone());
-            }
+        let missing = self.missing_models();
+        if missing.is_empty() {
+            return;
         }
         // Limit demand concurrency even on large desktops. With one worker,
         // preserve the same deterministic order without a nested task wait.
         let limit = pool.lineup_parallelism();
-        let per_job = unique.len().div_ceil(limit).max(1);
-        for chunk in unique.chunks(per_job) {
-            let lineup = chunk.to_vec();
+        let per_job = missing.len().div_ceil(limit);
+        let jobs = missing.chunks(per_job).map(|chunk| {
+            let mut lineup: Vec<String> = chunk.iter().map(|id| (*id).to_owned()).collect();
             let root = root.clone();
-            self.workers.push(pool.spawn("models", move || {
+            pool.spawn("models", move || {
                 let _trace = crystal_voxel_view::loading_trace::span(
                     "battle.prepare_models",
                     || serde_json::json!({"lineup":lineup}),
                 );
-                for id in &lineup {
-                    super::prepare_regional_species(&root, id);
+                lineup.retain(|id| {
+                    let regional = super::prepare_regional_species(&root, id);
                     crystal_voxel_view::prewarm_battle_model(id);
-                }
-            }));
-        }
+                    regional
+                });
+                lineup
+            })
+        });
+        self.workers = jobs.collect();
     }
 
     // The confirmed scene can precede visible extraction by a walking landing.
@@ -216,7 +236,7 @@ struct TrainerLead {
 struct Prediction {
     species: String,
     side: PokemonSpriteSide,
-    worker: Task<()>,
+    worker: Task<Option<String>>,
     picture: Option<Arc<std::sync::OnceLock<Arc<PokemonSheet>>>>,
 }
 
@@ -240,14 +260,18 @@ pub(super) struct Lookahead {
 impl Lookahead {
     fn poll(&mut self, entry: &mut Entry) {
         self.predictions.retain_mut(|job| {
-            let done = future::block_on(future::poll_once(&mut job.worker)).is_some();
+            let done = future::block_on(future::poll_once(&mut job.worker));
             // A later prediction can finish first. Publish each picture as
             // soon as it arrives, even while its mesh is still being built.
             if let Some(sheet) = job.picture.as_ref().and_then(|slot| slot.get()).cloned() {
                 entry.retain(sheet);
                 job.picture = None;
             }
-            !done
+            let Some(model) = done else { return true };
+            if let Some(id) = model {
+                entry.warmed.insert(id);
+            }
+            false
         });
     }
 
@@ -292,7 +316,9 @@ impl Lookahead {
                     if let Some(prefetch) = prefetch {
                         prefetch.prepare(&id);
                     }
+                    return Some(id);
                 }
+                None
             });
             self.predictions.push(Prediction { species: normalized, side, worker, picture });
         }
@@ -581,7 +607,7 @@ mod tests {
         let pending = |name: &str, picture| Prediction {
             species: name.to_owned(),
             side: PokemonSpriteSide::Front,
-            worker: pool.spawn(std::future::pending::<()>()),
+            worker: pool.spawn(std::future::pending()),
             picture: Some(Arc::new(picture)),
         };
         let mut warm = Lookahead {
@@ -596,6 +622,21 @@ mod tests {
         assert!(warm.predictions[0].picture.is_some());
         assert!(warm.predictions[1].picture.is_none());
         assert!(Arc::ptr_eq(&entry.sheets[0], &picture));
+    }
+
+    #[test]
+    fn only_fully_warmed_models_skip_confirmed_work() {
+        let mut entry = Entry {
+            lineup: [Some("BIRCHIT"), Some("NIBBIN"), None, Some("NIBBIN")]
+                .map(|id| id.map(str::to_owned)),
+            ..Default::default()
+        };
+        entry.warmed.insert("BIRCHIT".to_owned());
+        assert_eq!(entry.missing_models(), ["NIBBIN"]);
+        entry.warmed.insert("NIBBIN".to_owned());
+        assert!(entry.missing_models().is_empty());
+        entry.lineup[1] = Some("OATLET".to_owned());
+        assert_eq!(entry.missing_models(), ["OATLET"]);
     }
 
     #[test]

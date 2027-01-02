@@ -233,6 +233,12 @@ to total entry time even when there is no hold. During a hold the loading
 trace's `battle.overlay` events carry the same transition frame with
 increasing `hold_ticks`. Reduced motion keeps its still image.
 
+On native Minnesota wild entries, `battle.park_field` marks the first
+update where the opaque wipe covers a prepared arena. The render trace's
+`field_camera_active` flag shows whether the field camera actually ran.
+The field can remain resident while the camera is off. If preparation
+runs late, expect fewer covered frames with the field camera off.
+
 ## Compare two builds
 
 The report tool uses Python's standard library. Use two fresh captures of the
@@ -284,9 +290,10 @@ Smaller pools prepare one at a time. The lead can load while a trainer's
 team is being resolved. New speculation yields during terrain handoffs
 and battle entry. The decoded sheet cache holds at most 24 sheets
 or 8 MiB of pixels. The separate speculative regional model limit is 12.
-Confirmed encounters bypass that limit. Their actual pictures and models
-can start loading during the last walking step. Missing art retains the
-normal demand loader and error reporting.
+Confirmed encounters bypass that limit. A fully warmed regional model
+skips the confirmed worker queue, including on repeat encounters. A skin
+alone is insufficient because the worker may still be measuring its
+geometry. Missing art retains the normal demand loader and error reporting.
 
 On Windows and Linux with asynchronous pipeline compilation, a hardware
 renderer can warm the existing battle camera on its private 1×1 target.
@@ -303,8 +310,8 @@ The loading trace records this as `world.room_catalog` when tracing is
 already active. A predicted doorway can prepare sheets concurrently and
 resume room assembly when the catalog is ready. Moving
 the camera within the same grid only refreshes animated tiles. During a
-modeled entry the field remains live under the transition, while the
-hidden classic map stays cached. Once the arena covers the field, the
+modeled entry the field stays live while visible and the hidden classic
+map stays cached. Once the arena covers the field, the
 renderer retains the staged map until the return to exploration. When
 the source grid survives, `world.publish_tiles / resume` counts refreshed
 animation slots on return. New source content invalidates the covered
