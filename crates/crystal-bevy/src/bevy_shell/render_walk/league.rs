@@ -396,7 +396,7 @@ impl LeagueReview {
         let battle = snapshot.battle.is_some();
         let native_battle_ready = battle_status.active
                         && battle_status.map_scenery_fallback_reason.is_none()
-                        && battle_status.map_scenery_id.as_deref()
+                        && battle_status.fieldhouse_id.as_deref().or(battle_status.map_scenery_id.as_deref())
                             == Some(snapshot.overworld.map_name.as_str())
                         && battle_status.source_art_species.is_empty()
                         // Row receipts apply only to an image-composite pose.
@@ -463,6 +463,7 @@ impl LeagueReview {
                         "enemy_party_index":snapshot.battle.as_ref().and_then(|b|b.active_enemy_party_index),
                         "source_art_species":battle_status.source_art_species,
                         "scenery":battle_status.map_scenery_id,
+                        "fieldhouse":battle_status.fieldhouse_id.as_deref(),
                         "scenery_fallback":battle_status.map_scenery_fallback_reason,
                         "row_capture_ready":battle_status.row_capture_ready,
                     }),

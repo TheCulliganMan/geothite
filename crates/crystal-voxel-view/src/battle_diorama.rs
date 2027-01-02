@@ -424,6 +424,21 @@ fn canopy_tuft(
         mesh.indices.extend([b, a, tip]);
     }
 }
+/// Only the distant skyline is shared with a cropped route. Place its
+/// front slope just beyond the last source row and sink the skirt below
+/// the riverbed, so the finite mesh never ends in a straight sky seam.
+pub(super) fn horizon(mesh: &mut SurfaceMeshData, env: Env, distance: f32, doubles: bool) {
+    let mut hills = SurfaceMeshData::default();
+    ridges(&mut hills, env, GroundCover::Normal);
+    let rotation = if doubles {
+        Quat::from_rotation_y(-7.8_f32.atan2(11.6))
+    } else {
+        Quat::IDENTITY
+    };
+    let offset = rotation * (BACK * (distance - 21.) - Vec3::Y * 2.1);
+    append_transformed(mesh, &hills, offset, Vec3::new(1., 1.38, 1.), rotation);
+}
+
 fn ridges(mesh: &mut SurfaceMeshData, env: Env, cover: GroundCover) {
     if env == Env::Cave {
         return;
@@ -684,7 +699,7 @@ pub(super) fn landscape(
         if let GroundCover::Soudan(station) = cover {
             super::venues::soudan::append(mesh, station);
         } else {
-            super::venues::append(mesh, env);
+            super::venues::append(mesh, env, cover);
         }
     }
 }

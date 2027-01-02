@@ -2,7 +2,7 @@
 //! arenas. Keep the separate light used for source-row capture intact.
 use super::*;
 use crate::day_cycle::DayCycle;
-use crystal_render_api::{VisualOutdoorWeather, VisualWorldClock};
+use crystal_render_api::{VisualFrontierVenue, VisualOutdoorWeather, VisualWorldClock};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Component)]
 pub(super) enum StageLight { Key, Fill, Rim }
@@ -85,7 +85,8 @@ impl Outdoor {
         clock: Option<&VisualWorldClock>,
         weather: Option<&VisualOutdoorWeather>,
     ) -> Option<Self> {
-        if !crate::minnesota::outdoors(&frame.map_id) || matches!(
+        let lighthouse = frame.frontier == Some(VisualFrontierVenue::Lighthouse);
+        if (!lighthouse && !crate::minnesota::outdoors(&frame.map_id)) || matches!(
             frame.environment, VisualBattleEnvironment::Interior | VisualBattleEnvironment::Cave
         ) {
             return None;
@@ -157,6 +158,19 @@ impl Outdoor {
 fn color(c:[f32;3])->Color {Color::srgb(c[0],c[1],c[2])}
 
 fn venue_profile(frame: &VisualBattleFrame) -> Rig {
+    if let Some(venue) = frame.frontier {
+        // Keep the front light neutral for team colors. Pick up the hearth,
+        // instrument screens or canopy bulbs on the back edge of each body.
+        let mut rig = profile(frame.environment);
+        rig.rim = match venue {
+            VisualFrontierVenue::Lodge => lamp([1., 0.56, 0.27], 3550., [0., 4., -9.]),
+            VisualFrontierVenue::Lab => lamp([0.45, 0.95, 1.], 3200., [6., 5., -9.]),
+            VisualFrontierVenue::Arena => lamp([0.71, 0.88, 1.], 3600., [-8., 10., -9.]),
+            VisualFrontierVenue::Grandstand => lamp([1., 0.77, 0.45], 3100., [7., 6., -9.]),
+            VisualFrontierVenue::Lighthouse => rig.rim,
+        };
+        return rig;
+    }
     if frame.environment == VisualBattleEnvironment::Cave && frame.soudan.is_some() {
         // The work lamps pick up the front of the cage and its brass plate.
         // A cooler edge keeps dark coats legible against the exposed rock.

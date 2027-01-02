@@ -7,7 +7,19 @@ type ConnectedActorParams<'world, 'state> = (
 );
 
 #[cfg(feature = "voxel-view")]
+#[path = "battle_field_source.rs"]
+mod battle_field_source;
+
+#[cfg(feature = "voxel-view")]
 fn install_world_actor_publication(app: &mut App) {
+    app.init_resource::<crystal_render_api::VisualBattleFrame>()
+        .init_resource::<crystal_render_api::VisualBattleField>()
+        .add_systems(
+            Update,
+            battle_field_source::publish
+                .after(publish_visual_world_frame)
+                .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
+        );
     app.init_resource::<crystal_voxel_view::FieldSightings>().add_systems(
         Update,
         minnesota_field_ink::wildlife::sightings::publish

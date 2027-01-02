@@ -106,10 +106,10 @@ pub(super) fn reserve(mut body: BattleBody, source: &str) -> BattleBody {
     body
 }
 
-/// Reuse the authenticated participants throughout a Northstar encounter.
-/// The portrait flag still drives the source presentation and other regions.
+/// Keep the rigs resident, but give the partners the frame once the
+/// introduction and throw are complete. The shell also cues results.
 pub(super) fn present(frame: &VisualBattleFrame, index: usize) -> bool {
-    frame.trainers[index].as_ref().is_some_and(|t| t.visible || frame.map_id.starts_with("Mn"))
+    frame.trainers[index].as_ref().is_some_and(|t| t.visible || t.release_progress.is_some())
 }
 
 fn rear_axis(layout: &BattleSceneLayout, index: usize) -> Vec3 {
