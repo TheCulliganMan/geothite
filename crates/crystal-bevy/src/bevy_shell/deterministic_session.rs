@@ -1948,20 +1948,20 @@ fn apply_keyboard_input(
         }
 
         hold_at_waterfall(&runtime_shell, &mut buttons);
-        let departing = buttons.iter().copied().any(is_direction_button)
-            || runtime_shell
-                .shell
-                .session()
-                .overworld()
-                .forced_movement_direction()
-                .is_some();
         let session = runtime_shell.shell.session();
-        let shore_before_tick = (departing && session.overworld().map.name.starts_with("Mn"))
+        // Forced tiles take precedence over the button in the movement tick.
+        // A parallel stride past a door cannot enter it.
+        let world = session.overworld();
+        let direction = world
+            .forced_movement_direction()
+            .or_else(|| buttons.iter().copied().find_map(game_button_direction));
+        let shore_before_tick = (direction.is_some() && world.map.name.starts_with("Mn"))
             .then(|| {
                 use crystal_core::systems::field_moves::CANOE_ACTIVE_MEMORY;
                 (session.snapshot(), session.state().script_runtime.memory.contains_key(CANOE_ACTIVE_MEMORY))
             });
-        let movement_scene_before_tick = if departing && field_tick::needs_source_scene(session.overworld()) {
+        let needs_source = direction.is_some_and(|dir| field_tick::needs_source_scene(world, dir));
+        let movement_scene_before_tick = if needs_source {
             #[cfg(feature = "voxel-view")]
             let _trace = crystal_voxel_view::loading_trace::span(
                 "frame.departure_scene", || serde_json::json!({}),
