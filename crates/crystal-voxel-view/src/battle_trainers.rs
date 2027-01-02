@@ -160,18 +160,18 @@ pub(super) fn station(layout: &BattleSceneLayout, index: usize) -> Vec3 {
     let stagger = 0.78 * WORLD_UNITS_PER_METER
         + 0.5 * (setback - 1.55 * WORLD_UNITS_PER_METER).max(0.);
     let sign = if index == 0 { -1. } else { 1. };
-    let offset = sign * across.dot(*layout.camera.right()) * stagger;
+    let offset = sign * across.dot(layout.trainer_right) * stagger;
     layout.origins[index] + axis * setback + across * offset
 }
 
-/// Compose once from the complete motion, card and trainer envelopes.
-/// A throw, recoil or HP update cannot select a different lens.
+/// Establish the fallback view and fixed marks from the complete formation.
 pub(super) fn compose(
     layout: &mut BattleSceneLayout,
     frame: &VisualBattleFrame,
     bodies: [Option<BattleBody>; 2],
 ) {
     let mut points = Vec::with_capacity(32);
+    layout.trainer_right = *layout.camera.right();
     for index in 0..2 {
         if let (Some(partner), Some(pose)) = (bodies[index], layout.body_poses[index]) {
             points.extend(partner.corners(pose));
@@ -368,7 +368,9 @@ pub(super) fn sync(
         let pose = Transform::from_translation(origin)
             .with_rotation(rotation)
             .with_scale(Vec3::new(scale * look.width, scale, scale));
-        let visibility = if visible {
+        // Continue the trainer's stance clock through a cutaway. A close-up
+        // must not show a cropped shoe, or restart a gesture on the next cut.
+        let visibility = if visible && layout.portrait_subject.is_none() {
             Visibility::Inherited
         } else {
             Visibility::Hidden

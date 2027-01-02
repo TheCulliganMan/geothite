@@ -76,6 +76,8 @@ pub(crate) mod trainers;
 mod aura;
 #[path = "battle_camera.rs"]
 mod battle_camera;
+#[path = "battle_camera/northstar.rs"]
+mod northstar_camera;
 #[path = "battle_capture_bridge.rs"]
 mod capture_bridge;
 #[cfg(test)]
@@ -1101,7 +1103,7 @@ fn presented_battler_pose(
             && cue.progress < 0.4)
     {
         // Keep the original smoke and reveal tick. Grow from the release
-        // mark through the following frames without moving the feet or lens.
+        // mark through the following frames without moving the feet.
         let t = ((source.frame as f32 - 3.) / 11.).clamp(0., 1.);
         let factor = 0.12 + 0.88 * t * t * (3. - 2. * t);
         let mark = layout.origins[battler.side.index()];
@@ -1204,7 +1206,7 @@ fn modeled_layout_body(
 }
 
 /// Presentation frames can hide a partner, substitute a picture, or change
-/// the HUD. Only a real change of participants requires a new Northstar shot.
+/// the HUD. Only a real change of participants requires new physical marks.
 #[derive(PartialEq)]
 struct BattleLineup {
     map: Arc<str>,
@@ -1270,6 +1272,8 @@ fn retained_source_lens_phase(frame:&VisualBattleFrame)->bool {
 
 fn sync_battle_layout(
     frame: Res<VisualBattleFrame>,
+    time: Res<Time>,
+    mut director: Local<northstar_camera::Director>,
     reduced: Option<Res<crate::ReducedMotion>>,
     canvas: Res<VisualBattleCanvas>,
     ui_bounds: Res<BattleUiBounds>,
@@ -1284,6 +1288,7 @@ fn sync_battle_layout(
 ) {
     let _trace = crate::loading_trace::span("battle.layout", || serde_json::json!({}));
     if !frame.active || frame.models_pending || frame.use_source_scene || frame.validate().is_err() {
+        *director = default();
         *previous = None;
         *establishing = None;
         #[cfg(not(target_arch = "wasm32"))]
@@ -1304,6 +1309,9 @@ fn sync_battle_layout(
                 window.physical_height() as f32,
             )
         });
+    let regional = frame.map_id.starts_with("Mn");
+    let steady = frame.preparing || reduced.as_deref().is_some_and(|v| v.0);
+    let delta = time.delta_secs().min(0.1);
     if frame.doubles.is_some() {
         *previous = None;
         *establishing = None;
@@ -1356,16 +1364,26 @@ fn sync_battle_layout(
         let (arena, formation) = double_arena::cached_layout(
             &mut scene.double_fit,bodies,&frame,viewport,&ui_bounds,native,command,idle);
         scene.formation = Some(formation);
+        let arena = if regional {
+            let seconds = director.command_time(&frame, delta, steady);
+            double_arena::direct(
+                arena.with_shot_bounds(&ui_bounds), formation, bodies, &frame, viewport, seconds, steady,
+            )
+        } else {
+            arena
+        };
         layout.set_if_neq(arena);
         return;
     }
     scene.formation = None;
     scene.double_fit = None;
-    let regional = frame.map_id.starts_with("Mn");
     if regional
         && previous.as_ref().is_some_and(|key| key.2 == viewport && key.4 == scenery.layout_key())
         && lineup.as_ref().is_some_and(|shot| shot.holds(&frame))
+        && let Some(base) = establishing.as_ref()
     {
+        let bounds = base.clone().with_shot_bounds(&ui_bounds);
+        layout.set_if_neq(director.singles(&bounds, &frame, &mut scenery, viewport, delta, steady));
         return;
     }
     let bodies: [Option<BattleBody>; 2] = std::array::from_fn(|index| {
@@ -1665,8 +1683,8 @@ fn sync_battle_layout(
             next
         };
         let next = if frame.map_id.starts_with("Mn") {
-            // Keep the same source-safe lens even on a quiet command frame.
-            // Reusing the action proof also keeps the floor and fog stable.
+            // Keep a source-safe master for the complete formation. Alternate
+            // views inherit its physical marks and never feed the next fit.
             let mut steady = if next.has_retained_motion_lens() || next.has_native_crop() {
                 next.native_source_safety(shot_bodies)
             } else {
@@ -1689,8 +1707,15 @@ fn sync_battle_layout(
                 stage
             }
         } else { next };
-        *establishing = Some(next.clone());
-        layout.set_if_neq(next);
+        if regional {
+            let pair = if scenery.accepted() { shot_bodies } else { stage_bodies };
+            *director = northstar_camera::Director::new(pair, &frame, &mut scene);
+            let bounds = next.clone().with_shot_bounds(&ui_bounds);
+            layout.set_if_neq(director.singles(&bounds, &frame, &mut scenery, viewport, delta, steady));
+        } else {
+            layout.set_if_neq(next.clone());
+        }
+        *establishing = Some(next);
         *previous = Some(key);
         *lineup = regional.then(|| BattleLineup::from_frame(&frame));
     }
@@ -2972,6 +2997,9 @@ fn sync_battle_scene(
         } else {
             source_names[slot] = Some(&battler.species_id);
         }
+        // Visibility is a property of this shot only. Off-camera rigs still
+        // advance with the battle and retain their effect registrations.
+        let in_shot = battler.visible && layout.portrait_subject.is_none_or(|i| i == slot);
         // Compute the same pose for deferred spawns and existing entities.
         let (base_pose, posed) = if let Some((arena, doubles)) = formation {
             (arena.poses[slot], arena.present(doubles, slot))
@@ -3028,7 +3056,7 @@ fn sync_battle_scene(
                         Mesh3d(mesh.clone().unwrap_or_else(|| scene.fallback_mesh.clone())),
                         MeshMaterial3d(material.clone()),
                         transform,
-                        if battler.visible {
+                        if in_shot {
                             Visibility::Visible
                         } else {
                             Visibility::Hidden
@@ -3164,7 +3192,7 @@ fn sync_battle_scene(
                     captures.prewarm_actor(&frame, index) && modeled && !instance.is_articulated(),
                 ));
                 transform.set_if_neq(posed);
-                visibility.set_if_neq(if battler.visible {
+                visibility.set_if_neq(if in_shot {
                     Visibility::Visible
                 } else {
                     Visibility::Hidden
@@ -3186,7 +3214,7 @@ fn sync_battle_scene(
             continue;
         }
         let Some(battler) = frame.actor(shadow.2)
-            .filter(|b| b.visible)
+            .filter(|b| b.visible && layout.portrait_subject.is_none_or(|i| i == shadow.2))
         else {
             visibility.set_if_neq(Visibility::Hidden);
             continue;

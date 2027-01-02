@@ -1,4 +1,4 @@
-//! Read-only shot direction from the currently presented battle animation.
+//! Shot direction for the classic regions. Northstar has its own director.
 //! No timer, RNG or input: a held source frame always holds the same camera.
 use super::*;
 
@@ -7,9 +7,7 @@ pub(super) fn shot(
     bodies: [Option<BattleBody>; 2],
     frame: &VisualBattleFrame,
 ) -> BattleSceneLayout {
-    if frame.map_id.starts_with("Mn")
-        || frame.cues.iter().any(|cue| cue.kind == VisualBattleCueKind::Faint)
-    {
+    if frame.cues.iter().any(|cue| cue.kind == VisualBattleCueKind::Faint) {
         return base.clone();
     }
     // Captured source rows keep their registration. Retained-map cards have
@@ -36,14 +34,12 @@ pub(super) fn shot(
                 VisualBattleCueKind::Move
                     | VisualBattleCueKind::Impact
                     | VisualBattleCueKind::SendOut
-                    | VisualBattleCueKind::Faint
             )
         })
         .min_by_key(|cue| match cue.kind {
             VisualBattleCueKind::Impact => 0,
-            VisualBattleCueKind::Faint => 1,
-            VisualBattleCueKind::SendOut => 2,
-            _ => 3,
+            VisualBattleCueKind::SendOut => 1,
+            _ => 2,
         })
     else {
         return base.clone();
@@ -67,7 +63,6 @@ pub(super) fn shot(
         VisualBattleCueKind::Move => (10.0, 14.0),
         VisualBattleCueKind::Impact => (6.0, -18.0),
         VisualBattleCueKind::SendOut => (12.0, 10.0),
-        VisualBattleCueKind::Faint => (8.0, -8.0),
         _ => return base.clone(),
     };
     let sweep = direction * (progress * 2.0 - 1.0) * orbit * envelope;
@@ -176,20 +171,6 @@ mod tests {
         };
         (base, bodies, frame)
     }
-    #[test]
-    fn northstar_keeps_a_single_lens_through_send_out_and_moves() {
-        let (base, bodies, mut frame) = fixture();
-        frame.map_id = Arc::from("MnDevilsKettle");
-        for kind in [VisualBattleCueKind::SendOut, VisualBattleCueKind::Move,
-            VisualBattleCueKind::Impact, VisualBattleCueKind::Withdraw] {
-            frame.cues[0].kind = kind;
-            for tick in 0..=60 {
-                frame.cues[0].progress = tick as f32 / 60.;
-                assert_eq!(shot(&base, bodies, &frame), base);
-            }
-        }
-    }
-
     #[test]
     fn faint_holds_the_establishing_camera_for_every_source_frame() {
         let (base, bodies, mut frame) = fixture();

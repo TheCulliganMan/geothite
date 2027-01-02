@@ -66,7 +66,7 @@ pub(super) fn cached_layout(
         model_ids: std::array::from_fn(|i|frame.actor(i).map(|b|std::sync::Arc::from(b.model_id()))),
     };
     if regional && let Some(saved) = cache.as_ref() {
-        // The same four partners keep their shot as menus and effects change.
+        // The four physical marks stay fixed as menus and effects change.
         key.safe_y = saved.key.safe_y;
     }
     if let Some(saved) = cache.as_ref().filter(|saved| saved.key == key) {
@@ -129,9 +129,10 @@ pub(super) fn layout(
 ) -> (BattleSceneLayout, Formation) {
     let mut layout = BattleSceneLayout::default();
     // A high sightline separates the two rows while preserving the backs of
-    // the near pair. No attack, recoil or send-out changes the fitted camera.
+    // the near pair. This is also the stable reduced-motion composition.
     let view = Quat::from_rotation_x(-0.61);
     layout.camera.rotation = view;
+    layout.trainer_right = *layout.camera.right();
     let mut scale = 0.65_f32;
     for body in bodies {
         let size = (body.max - body.min) * body.scale;
@@ -316,6 +317,80 @@ fn neutral_rects(
     })
 }
 
+fn overlaps(rects: &[(Vec2, Vec2); 4]) -> bool {
+    (0..4).any(|i| {
+        (i + 1..4).any(|j| {
+            let (a, b) = (rects[i], rects[j]);
+            a.0.x < b.1.x + 0.008
+                && a.1.x + 0.008 > b.0.x
+                && a.0.y < b.1.y + 0.008
+                && a.1.y + 0.008 > b.0.y
+        })
+    })
+}
+
+/// Follow the acting lane without exchanging the two columns or hiding a
+/// possible target. Keep the master for incomplete teams and substitutions.
+pub(super) fn direct(
+    base: BattleSceneLayout,
+    formation: Formation,
+    bodies: [BattleBody; 4],
+    frame: &VisualBattleFrame,
+    viewport: Vec2,
+    seconds: f32,
+    steady: bool,
+) -> BattleSceneLayout {
+    let Some(doubles) = &frame.doubles else {
+        return base;
+    };
+    if steady
+        || frame.capture.is_some()
+        || super::battle_has_rows(frame)
+        || bodies.iter().enumerate().any(|(slot, body)| {
+            !body.modeled || frame.actor(slot).is_none_or(|b| {
+                !b.visible || !b.allow_species_model || super::uses_source_picture(frame, b)
+            })
+        })
+    {
+        return base;
+    }
+    let attack = doubles.poses.iter().enumerate().find_map(|(slot, pose)| {
+        let cue = pose.cue.as_ref()?;
+        (cue.kind == VisualBattleCueKind::Move).then_some((slot, cue.progress))
+    });
+    // Keep the foreground trainer outside the near-left partner's lane.
+    let (yaw, pitch) = if let Some((slot, progress)) = attack {
+        let side = if slot < 2 { 1. } else { -1. };
+        let t = progress * progress * (3. - 2. * progress);
+        (14. + side * (6. - 12. * t), 36. - 6. * t)
+    } else if frame.selecting_command {
+        let phase = TAU * seconds / 16.;
+        (14. + 7. * phase.sin(), 34. - 5. * phase.cos())
+    } else {
+        return base;
+    };
+    let Some(points) = native_motion_points(bodies, formation, attack.is_some()) else {
+        return base;
+    };
+    let mut view = base.clone();
+    view.camera.rotation = Quat::from_rotation_y(yaw.to_radians())
+        * Quat::from_rotation_x(-pitch.to_radians());
+    if !view.fit_native_formation(&points) {
+        return base;
+    }
+    let rects = neutral_rects(&view, bodies, formation, viewport);
+    let centers = rects.map(|(lo, hi)| (lo + hi) * 0.5);
+    if overlaps(&rects)
+        || centers[0].x >= centers[2].x
+        || centers[1].x >= centers[3].x
+        || centers[1].y >= centers[0].y
+        || centers[3].y >= centers[2].y
+    {
+        return base;
+    }
+    view
+}
+
 fn native_formation_lens(
     wide: &BattleSceneLayout,
     bodies: [BattleBody; 4],
@@ -357,16 +432,7 @@ fn formation_lens_from_points(
             }
             // No camera stacking two living silhouettes. Distinct screen
             // footprints are essential to address a double's target.
-            let overlap = (0..4).any(|i| {
-                (i + 1..4).any(|j| {
-                    let (a, b) = (rects[i], rects[j]);
-                    a.0.x < b.1.x + 0.008
-                        && a.1.x + 0.008 > b.0.x
-                        && a.0.y < b.1.y + 0.008
-                        && a.1.y + 0.008 > b.0.y
-                })
-            });
-            if overlap {
+            if overlaps(&rects) {
                 continue;
             }
             if idle {

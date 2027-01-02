@@ -3383,9 +3383,12 @@ for clearance at the same distance. The lens fits a full turn for the
 window size. Near a loaded edge the camera pans just enough to keep
 the ground in view. See the
 [distant scenery guide](northstar-distant-trees.md) for detail changes.
-Minnesota battles keep a single shot for the active lineup. Menu changes,
-attacks and releases leave the stage steady. A new partner or a resized
-window can require a fresh fit. Trainers stay behind their partners.
+Minnesota 3D battles open on the lineup. While you choose a command,
+the camera moves between the pair, individual close-ups and a wider
+view with trainers. Throws, attacks and reactions follow their visible
+animations. Trainers stay on their marks behind their partners.
+Set `GEOTHITE_REDUCED_MOTION=1` before launching the native client to
+keep the wide view. See [battle shots](immersive-battles.md#location-scenery-and-battle-shots).
 In singles, the opponent throws after the send-out message so the ball
 can reach the partner's mark without pausing for dialogue.
 Other regions also offer default, close and wide orbits.
