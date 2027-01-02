@@ -239,6 +239,10 @@ pub(super) fn sync(
     mut atlas_updates: Local<AtlasUpdates>,
     mut edits: Option<ResMut<Messages<TileEdits>>>,
 ) {
+    // Keep the retained scene's atlas and door phases with its terrain.
+    if status.scene_held {
+        return;
+    }
     if !status.active || !frame.active || status.progressive {
         *applied = None;
         return;

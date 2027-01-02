@@ -1199,6 +1199,15 @@ enum TerrainSyncState {
 fn must_wait_for_initial_terrain(state: TerrainSyncState, cache: &TerrainRevisionCache) -> bool {
     state == TerrainSyncState::Pending && cache.key.is_none()
 }
+
+// The camera, actor transforms and support grid must all use the same
+// placement until a replacement has finished uploading.
+fn hold_resident_terrain(frame: &VisualWorldFrame, cache: &mut TerrainRevisionCache) -> bool {
+    cache.uploads.gpu_required()
+        && cache.built_frame.is_some()
+        && !resident_reusable(frame, cache)
+}
+
 fn lighthouse_room(map: &str) -> bool {
     matches!(
         map,
@@ -1758,21 +1767,17 @@ fn sync_voxel_view(
         "publication_queued": terrain_builds.publication.is_some(),
         "deferred_to_preload": terrain_builds.defer_to_world_preload,
     })));
-    // A ready publication already proved its terrain key. Only a pending
-    // replacement can require holding the old camera and actor transforms.
-    let exhausted = matches!(terrain_state, TerrainSyncState::Pending)
-        && terrain_cache.uploads.gpu_required()
-        && terrain_cache.built_frame.is_some()
-        && !resident_reusable(&frame, &mut terrain_cache);
+    let exhausted = terrain_state == TerrainSyncState::Pending
+        && hold_resident_terrain(&frame, &mut terrain_cache);
     let initial = must_wait_for_initial_terrain(terrain_state, &terrain_cache);
-    // A preloaded or still-compatible field wins. Otherwise present today's
-    // live atlas immediately, without replacing the full scene's build key,
-    // upload queue, support data or battle evidence with temporary geometry.
+    // The atlas and sprite layer is a startup surface. If the player moves
+    // before the first models arrive, keep it until we can show the scene.
+    // Never switch a detailed camera back to that layer on a streaming miss.
     let progressive = cfg!(not(target_arch = "wasm32"))
         && terrain_cache.uploads.gpu_required()
         && overview.is_none()
         && images.contains(&frame.map_texture)
-        && (initial || exhausted || (was_progressive && status.models_pending));
+        && (initial || (was_progressive && (exhausted || status.models_pending)));
     let underlay = !progressive && !exhausted && !initial && overview.is_none()
         && images.contains(&frame.map_texture) && base.warming(pipelines.as_deref());
     status.warming_field = underlay;
@@ -3108,7 +3113,7 @@ fn sync_terrain(
             }
         }
     }
-    if !ready && retain_lighthouse_room(frame, cache) {
+    if !ready && (retain_lighthouse_room(frame, cache) || hold_resident_terrain(frame, cache)) {
         return Ok(TerrainSyncState::Pending);
     }
     if cache.footing_origin != Some(frame.grid_origin)
@@ -3127,13 +3132,7 @@ fn sync_terrain(
     }
     // Geometry and atlas keep their built grid origin; only camera motion
     // transforms them while a replacement is pending.
-    let hold_resident = !ready
-        && cache.uploads.gpu_required()
-        && cache.built_frame.is_some()
-        && !resident_reusable(frame, cache);
-    if let Some(live_transform) =
-        retained_terrain_transform(frame, cache).filter(|_| !hold_resident)
-    {
+    if let Some(live_transform) = retained_terrain_transform(frame, cache) {
         for entity in [
             cache.instances_root,
             cache.textured_entity,
@@ -4577,6 +4576,9 @@ fn sync_player_silhouette_system(
         ),
     >,
 ) {
+    if status.scene_held {
+        return;
+    }
     let Some(actor_quad) = scene.actor_quad.as_ref() else {
         return;
     };

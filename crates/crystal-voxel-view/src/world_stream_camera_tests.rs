@@ -1,4 +1,4 @@
-// Exercise the production camera while a same-map replacement remains pending.
+// Exercise the production camera while a replacement remains pending.
 #[test]
 #[cfg(not(target_arch = "wasm32"))]
 fn pending_world_window_aligns_support_before_resolving_the_camera() {
@@ -96,6 +96,7 @@ fn check_pending_window(gpu_required: bool, map: &str) {
             Projection::default(),
             expected,
             VoxelWorldCamera,
+            RenderLayers::layer(VOXEL_RENDER_LAYER),
         ))
         .id();
     let quad = app
@@ -110,6 +111,8 @@ fn check_pending_window(gpu_required: bool, map: &str) {
     app.insert_resource(builds)
         .insert_resource(TerrainRevisionCache {
             key: Some(TerrainCacheKey::from_frame(&built)),
+            footing_origin: Some(built.grid_origin),
+            footing_map: Some(built.map_id.clone()),
             built_frame: Some(built),
             solid_entity: Some(root),
             built_footing_heights: heights.clone(),
@@ -129,7 +132,9 @@ fn check_pending_window(gpu_required: bool, map: &str) {
         .uploads
         .require_gpu(gpu_required);
     if gpu_required {
-        app.world_mut().resource_mut::<VoxelViewStatus>().active = true;
+        let mut status = app.world_mut().resource_mut::<VoxelViewStatus>();
+        status.active = true;
+        status.terrain_map = Some("SupportTest".into());
     }
     for _ in 0..2 {
         app.update();
@@ -137,6 +142,20 @@ fn check_pending_window(gpu_required: bool, map: &str) {
         assert!(status.active, "{:?}", status.inactive_reason);
         assert!(status.terrain_pending);
         assert_eq!(status.scene_held, gpu_required);
+        assert!(!status.progressive && !status.warming_field);
+        assert_eq!(
+            app.world().get::<RenderLayers>(camera),
+            Some(&RenderLayers::layer(VOXEL_RENDER_LAYER)),
+            "streaming must never reselect the startup atlas"
+        );
+        if gpu_required {
+            let cache = app.world().resource::<TerrainRevisionCache>();
+            let resident = cache.built_frame.as_ref().expect("resident terrain");
+            assert_eq!(status.terrain_map.as_deref(), Some(resident.map_id.as_ref()));
+            assert_eq!(cache.footing_origin, Some(resident.grid_origin));
+            assert_eq!(cache.footing_map.as_ref(), Some(&resident.map_id));
+            assert_eq!(cache.footing_heights, cache.built_footing_heights);
+        }
         assert_eq!(
             app.world().get::<Visibility>(root),
             Some(&Visibility::Visible)
@@ -147,5 +166,16 @@ fn check_pending_window(gpu_required: bool, map: &str) {
             expected,
             "scrolling a retained support grid must not move a stationary camera"
         );
+    }
+    if gpu_required {
+        // Returning to resident coverage releases the hold even if the
+        // speculative replacement has not finished.
+        let resident = app.world().resource::<TerrainRevisionCache>()
+            .built_frame.as_ref().expect("resident terrain").clone();
+        app.insert_resource(resident);
+        app.update();
+        let status = app.world().resource::<VoxelViewStatus>();
+        assert!(status.active && !status.scene_held && !status.progressive);
+        assert!(status.active_frames > 0);
     }
 }

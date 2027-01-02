@@ -1059,14 +1059,16 @@ There are no Apple Silicon measurements for this revision.
 ### Minnesota native walking benchmark on Windows
 
 Native Minnesota 3D reads presentation assets from the verified pack in memory.
-On a terrain miss the native GPU client first shows the live map texture.
-Large elevation domains are solved on a worker. The first grid starts flat
-when necessary and takes on the solved heights as soon as they are ready. The same camera follows the player
-and source sprites show the current actors. The detailed mesh replaces this
-surface after its structural uploads settle. The atlas remains underneath
-while the GPU specializes the first shaders. Trees can continue streaming
-in camera order. A door fade can finish on the destination's first surface.
-Pack loading, source composition and the first GPU draw still take time.
+At startup the native GPU client can show the live map texture and actor
+sprites until the first detailed scene is ready. A worker solves large
+elevation grids. The atlas stays beneath the first mesh while the GPU
+specializes its shaders. Trees continue streaming in camera order.
+
+Once the detailed camera is active, a terrain miss never selects the startup
+surface again. The camera follows the player across compatible resident
+terrain. If movement exhausts that coverage, the renderer holds the previous
+3D scene, including its actors and footing heights, until compatible terrain
+is available. Doorway fades wait for the destination during a hold.
 
 In a loading trace, `presentation.frame` reports `progressive` while that
 first surface is active. Use `terrain_map` and `scene_held` to distinguish
