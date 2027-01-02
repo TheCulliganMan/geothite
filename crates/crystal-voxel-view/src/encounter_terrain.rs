@@ -2273,14 +2273,23 @@ fn preparation_pending(reason: &str) -> bool {
 }
 
 pub(super) fn prepare(world: &mut World) {
-    // Doubles have four footprints. The mine takes place underground
-    // while the field anchors remain parked at the registration site.
+    // Doubles use the four-station field cutaway. Remote exhibitions take
+    // place at their own venues, far from the registration site.
     let separate_arena = world.get_resource::<VisualBattleFrame>()
-        .is_some_and(|frame| frame.doubles.is_some() || frame.soudan.is_some());
+        .is_some_and(|frame| {
+            frame.doubles.is_some() || frame.soudan.is_some() || frame.frontier.is_some()
+                || frame.fieldhouse().is_some()
+        });
     let location = world
         .get_resource::<BattleLocationFrame>()
         .filter(|_| !separate_arena)
-        .and_then(|f| f.location.as_ref());
+        .and_then(|f| f.location.as_ref())
+        .filter(|location| {
+            world.get_resource::<VisualBattleFrame>().is_none_or(|frame| {
+                !frame.active || (location.source.map_id == frame.map_id
+                    && frame.field.is_none_or(|field| field.generation == location.generation))
+            })
+        });
     let generation = location.map(|l| l.generation);
     if world
         .get_resource::<EncounterTerrain>()

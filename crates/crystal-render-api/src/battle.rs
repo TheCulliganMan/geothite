@@ -1,7 +1,7 @@
 //! Read-only battle presentation. These values describe the scene currently on
 //! screen, not the runtime's already-resolved future turn. Renderers must never
 //! use animation completion to advance a turn or infer a battle result.
-use bevy::prelude::{Handle, Image, Rect, Resource, SystemSet, UVec2, Vec2};
+use bevy::prelude::{Handle, IVec2, Image, Rect, Resource, SystemSet, UVec2, Vec2};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -322,6 +322,50 @@ pub struct VisualDoubleBattle {
     pub objects: Vec<VisualBattleSourceObject>,
 }
 
+/// The exhibition takes place away from the player's parked map. The Mine
+/// has its own station and depth in `VisualSoudan`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VisualFrontierVenue {
+    Lodge,
+    Lab,
+    Arena,
+    Lighthouse,
+    Grandstand,
+}
+
+/// Permanent competition courts in the Northstar circuit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VisualFieldhouse {
+    Rochester,
+    Mankato,
+    Minneapolis,
+    StPaul,
+    StCloud,
+    Brainerd,
+    Bemidji,
+    Duluth,
+    LeagueOne,
+    LeagueTwo,
+    LeagueThree,
+    LeagueFour,
+    Champion,
+}
+
+/// Source for a cutaway of the local map. This identifies the encounter,
+/// without claiming a witnessed enemy or a checked field camera.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VisualBattleFieldOrigin {
+    pub generation: u64,
+    pub core_tile: IVec2,
+}
+
+/// The local field's source cells and private atlas, held through narration.
+/// Contains no field actors and never activates the overworld camera.
+#[derive(Resource, Default)]
+pub struct VisualBattleField {
+    pub source: Option<(VisualBattleFieldOrigin, Arc<crate::VisualWorldFrame>)>,
+}
+
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct VisualBattleFrame {
     pub active: bool,
@@ -338,6 +382,8 @@ pub struct VisualBattleFrame {
     pub use_source_scene: bool,
     pub map_id: Arc<str>,
     pub environment: VisualBattleEnvironment,
+    pub field: Option<VisualBattleFieldOrigin>,
+    pub frontier: Option<VisualFrontierVenue>,
     /// Actual underground station for Soudan exhibition matches, including
     /// remote registrations that leave the overworld map unchanged.
     pub soudan: Option<VisualSoudan>,
@@ -350,6 +396,30 @@ pub struct VisualBattleFrame {
     pub capture: Option<VisualBattleCapture>,
 }
 impl VisualBattleFrame {
+    /// Northstar's competition rooms have a purpose-built maple court.
+    /// Registration for a remote exhibition takes precedence over the room.
+    pub fn fieldhouse(&self) -> Option<VisualFieldhouse> {
+        if self.soudan.is_some() || self.frontier.is_some() {
+            return None;
+        }
+        Some(match self.map_id.as_ref() {
+            "MnRochesterGym" => VisualFieldhouse::Rochester,
+            "MnMankatoGym" => VisualFieldhouse::Mankato,
+            "MnMinneapolisGym" => VisualFieldhouse::Minneapolis,
+            "MnStPaulGym" => VisualFieldhouse::StPaul,
+            "MnStCloudGym" => VisualFieldhouse::StCloud,
+            "MnBrainerdGym" => VisualFieldhouse::Brainerd,
+            "MnBemidjiGym" => VisualFieldhouse::Bemidji,
+            "MnDuluthGym" => VisualFieldhouse::Duluth,
+            "MnLeagueRoom1" => VisualFieldhouse::LeagueOne,
+            "MnLeagueRoom2" => VisualFieldhouse::LeagueTwo,
+            "MnLeagueRoom3" => VisualFieldhouse::LeagueThree,
+            "MnLeagueRoom4" => VisualFieldhouse::LeagueFour,
+            "MnLeagueChampion" => VisualFieldhouse::Champion,
+            _ => return None,
+        })
+    }
+
     /// Resolves a physical actor slot, independent of the current command owner.
     pub fn actor(&self, slot: usize) -> Option<&VisualBattleBattler> {
         if slot < 2 {

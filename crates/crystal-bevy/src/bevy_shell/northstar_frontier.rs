@@ -26,6 +26,32 @@ pub(super) fn available(state: &GameState) -> bool {
         && state.link_session.link_mode == 0
 }
 
+/// Only the active exhibition can move a battle away from the parked map.
+#[cfg(feature = "voxel-view")]
+pub(super) fn exhibition_venue(
+    shell: &BevyRuntimeShell,
+    snapshot: &crystal_runtime::RuntimeShellSnapshot,
+) -> Option<crystal_render_api::VisualFrontierVenue> {
+    use crystal_core::northstar::frontier::{MATCH_SCRIPT, Venue};
+    use crystal_render_api::VisualFrontierVenue;
+
+    let crate::RuntimeBattleKind::Trainer { source_script, .. } = &snapshot.battle.as_ref()?.kind
+    else {
+        return None;
+    };
+    if source_script != MATCH_SCRIPT {
+        return None;
+    }
+    Some(match shell.frontier.as_ref()?.venue {
+        Venue::Lodge => VisualFrontierVenue::Lodge,
+        Venue::Lab => VisualFrontierVenue::Lab,
+        Venue::Arena => VisualFrontierVenue::Arena,
+        Venue::Lighthouse => VisualFrontierVenue::Lighthouse,
+        Venue::Grandstand => VisualFrontierVenue::Grandstand,
+        Venue::Mine => return None,
+    })
+}
+
 /// The parked field map may be anywhere in Minnesota when registering
 /// through Outings. Use the retained bout for both forms of battle scenery.
 pub(super) fn mine_scene(

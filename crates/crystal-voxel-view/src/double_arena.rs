@@ -61,7 +61,8 @@ pub(super) fn cached_layout(
         viewport,
         safe_y: bounds.for_viewport(viewport),
         native,
-        trainers: std::array::from_fn(|i| frame.trainers[i].as_ref().map(|t| t.source_id.clone())),
+        trainers: std::array::from_fn(|i| frame.trainers[i].as_ref()
+            .filter(|_| trainers::present(frame, i)).map(|t| t.source_id.clone())),
         idle_bounds: idle.map(|volumes|volumes.map(|v|v.0)),
         model_ids: std::array::from_fn(|i|frame.actor(i).map(|b|std::sync::Arc::from(b.model_id()))),
     };
@@ -170,7 +171,8 @@ pub(super) fn layout(
         let origin = layout.origins[side];
         layout.hit_anchors[side] = (hits[side] + hits[side + 2]) * 0.5;
         layout.body_poses[side] = Some(poses[side]);
-        if let Some(trainer) = &frame.trainers[side]
+        if trainers::present(frame, side)
+            && let Some(trainer) = &frame.trainers[side]
             && let Some(mut body) = trainers::body(&trainer.source_id)
         {
             let mark = if frame.map_id.starts_with("Mn") {

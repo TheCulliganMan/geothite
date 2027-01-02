@@ -45,9 +45,9 @@ impl BattleSky {
         let point = location
             .and_then(|location| location.location.as_ref())
             .filter(|place| place.source.map_id == frame.map_id)
-            .map_or(Vec2::ZERO, |place| {
-                place.source.core_tile.as_vec2() * 2. + Vec2::ONE
-            });
+            .map(|place| place.source.core_tile)
+            .or_else(|| frame.field.map(|origin| origin.core_tile))
+            .map_or(Vec2::ZERO, |tile| tile.as_vec2() * 2. + Vec2::ONE);
         let snow = if frame.map_id.as_ref() == "MnRainyRiverIcefields" {
             // This map can defer a phase change while the player is on ice.
             f32::from(u8::from(frame.environment == VisualBattleEnvironment::Ice))
@@ -57,9 +57,14 @@ impl BattleSky {
             crate::minnesota::SnowLine::for_ground(snow_ground, &frame.map_id)
                 .cover(point.to_array())
         };
+        let mut landscape = northstar::landscape(&frame.map_id, point, snow);
+        if frame.frontier == Some(crystal_render_api::VisualFrontierVenue::Lighthouse) {
+            // A remote registration can be several routes inland.
+            landscape = Vec3::new(0., 1., 0.83);
+        }
         Self {
             second: Some(second),
-            landscape: northstar::landscape(&frame.map_id, point, snow),
+            landscape,
             horizon,
             fade,
         }

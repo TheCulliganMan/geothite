@@ -83,6 +83,16 @@ fn capture_presented_battle(
         })
         .unwrap_or("");
     let soudan = northstar_frontier::mine_scene(shell, snapshot);
+    let frontier = northstar_frontier::exhibition_venue(shell, snapshot);
+    let origin = shell.battle_origin.published()
+        .filter(|origin| origin.source.map_name == snapshot.overworld.map_name);
+    let tile = origin.map_or(snapshot.overworld.tile, |origin| origin.source.tile);
+    let field = (soudan.is_none() && frontier.is_none()).then_some(
+        crystal_render_api::VisualBattleFieldOrigin {
+            generation: origin.map_or(shell.battle_origin.generation, |origin| origin.generation),
+            core_tile: IVec2::new(i32::from(tile.x), i32::from(tile.y)),
+        },
+    );
     let mut frame = VisualBattleFrame {
         active: true,
         selecting_command: canvas_active
@@ -95,8 +105,14 @@ fn capture_presented_battle(
         use_source_scene: immersive_battle_requires_source_scene(shell),
         map_id: Arc::from(snapshot.overworld.map_name.as_str()),
         soudan,
+        frontier,
+        field,
         environment: if soudan.is_some() {
             VisualBattleEnvironment::Cave
+        } else if frontier == Some(crystal_render_api::VisualFrontierVenue::Lighthouse) {
+            VisualBattleEnvironment::Water
+        } else if frontier.is_some() {
+            VisualBattleEnvironment::Interior
         } else {
             immersive_battle_environment_at(
                 &snapshot.overworld.map_name, environment, snapshot.seasonal_water,
@@ -109,6 +125,10 @@ fn capture_presented_battle(
         },
         ..Default::default()
     };
+    if frame.fieldhouse().is_some() {
+        frame.environment = VisualBattleEnvironment::Interior;
+        frame.field = None;
+    }
     frame.trainers = immersive_battle_trainers(snapshot, battle, shell);
     #[cfg(not(target_arch = "wasm32"))]
     if preparing && !frame.use_source_scene && art.battle_models.pictures_pending(shell) {

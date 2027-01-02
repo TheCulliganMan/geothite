@@ -5,35 +5,59 @@ use bevy::prelude::{Mesh, Quat};
 use bevy::tasks::{Task, futures_lite::future};
 
 use super::{
-    BattleArena, GroundCover, arena_parts_with_cover, diffuse_vertex_colors, ground_material,
-    kettle, venues, vertex_lit_colors,
+    BattleArena, GroundCover, arena_parts_with_cover, diffuse_vertex_colors, field,
+    ground_material, kettle, venues, vertex_lit_colors,
 };
 use crate::mesh::SurfaceMeshData;
 
 pub(super) struct Geometry {
     pub arena: Mesh,
+    pub field: Option<field::Surfaces>,
     pub floor: Option<(usize, Mesh)>,
     pub gorge: Option<[Mesh; 2]>,
     pub plate: Option<(venues::soudan::Plate, Mesh)>,
 }
 
 impl Geometry {
-    pub(super) fn build(stage: BattleArena, vertex_lighting: bool) -> Self {
+    pub(super) fn build(
+        stage: BattleArena,
+        vertex_lighting: bool,
+        local: Option<field::Input>,
+    ) -> Self {
         let _trace = crate::loading_trace::span("battle.prepare_stage", || {
             serde_json::json!({"doubles": stage.doubles, "kettle": stage.kettle,
                 "vertex_lighting": vertex_lighting})
         });
+        if let Some(local) = local {
+            let (arena, field) = local.build(stage, vertex_lighting);
+            return Self {
+                arena,
+                field: Some(field),
+                floor: None,
+                gorge: None,
+                plate: None,
+            };
+        }
         let mut stone = SurfaceMeshData::default();
         let mut falls = SurfaceMeshData::default();
         let (mut arena, floor) = if stage.kettle {
             let mut ground = SurfaceMeshData::default();
             let mut scenery = SurfaceMeshData::default();
-            kettle::append(&mut ground, &mut scenery, &mut stone, &mut falls, stage.trees);
+            kettle::append(
+                &mut ground,
+                &mut scenery,
+                &mut stone,
+                &mut falls,
+                stage.trees,
+            );
             (scenery, ground)
         } else {
             arena_parts_with_cover(stage.environment, stage.doubles, stage.cover, stage.trees)
         };
         crate::foliage::calendar::color_stage(&mut arena, stage.trees.season);
+        if let GroundCover::Frontier(venue) = stage.cover {
+            venues::frontier::append(&mut arena, venue, stage.doubles);
+        }
         let lit = |mut data: SurfaceMeshData| {
             if vertex_lighting {
                 data.colors = vertex_lit_colors(&data, Quat::IDENTITY);
@@ -57,9 +81,8 @@ impl Geometry {
             .map(|slot| (slot, surface(lit(floor))));
         let gorge = stage.kettle.then(|| {
             if vertex_lighting {
-                falls.colors = diffuse_vertex_colors(
-                    &falls, Quat::IDENTITY, [0.85, 0.91, 0.94], 0.08, 0.18,
-                );
+                falls.colors =
+                    diffuse_vertex_colors(&falls, Quat::IDENTITY, [0.85, 0.91, 0.94], 0.08, 0.18);
             }
             [surface(lit(stone)), surface(falls)]
         });
@@ -70,7 +93,13 @@ impl Geometry {
             }
             _ => None,
         };
-        Self { arena: lit(arena).into_mesh(), floor, gorge, plate }
+        Self {
+            arena: lit(arena).into_mesh(),
+            field: None,
+            floor,
+            gorge,
+            plate,
+        }
     }
 }
 
@@ -88,8 +117,16 @@ pub(super) struct Preparation {
 impl Preparation {
     /// Returns a finished build once. A changed request retires its old job
     /// before polling, so a result can never reach a different environment.
-    pub(super) fn advance(&mut self, request: Option<Key>) -> Option<Box<Geometry>> {
-        if self.job.as_ref().is_some_and(|(key, _)| Some(*key) != request) {
+    pub(super) fn advance(
+        &mut self,
+        request: Option<Key>,
+        capture: impl FnOnce() -> Option<field::Input>,
+    ) -> Option<Box<Geometry>> {
+        if self
+            .job
+            .as_ref()
+            .is_some_and(|(key, _)| Some(*key) != request)
+        {
             self.job = None;
         }
         let key = request?;
@@ -99,9 +136,13 @@ impl Preparation {
             return Some(ready);
         }
         let pool = crate::BattleWorkers::get()?;
-        self.job = Some((key, pool.spawn("stage", move || {
-            Box::new(Geometry::build(key.0, key.1))
-        })));
+        let local = capture();
+        self.job = Some((
+            key,
+            pool.spawn("stage", move || {
+                Box::new(Geometry::build(key.0, key.1, local))
+            }),
+        ));
         None
     }
 

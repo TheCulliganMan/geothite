@@ -6,7 +6,7 @@ use crate::{BattleSourceBodyRegistration, BattleSourceBodyRegistrations};
 use crate::{VoxelViewSettings, mesh::SurfaceMeshData};
 use bevy::{
     anti_alias::fxaa::Fxaa,
-    asset::RenderAssetUsages,
+    asset::{AssetId, RenderAssetUsages},
     asset::load_internal_asset,
     camera::{CameraUpdateSystems, ClearColorConfig, RenderTarget, visibility::RenderLayers},
     image::ImageSampler,
@@ -115,6 +115,8 @@ pub fn prewarm_battle_model(model_id: &str) {
 mod stage_lighting;
 #[path = "battle_stage_preparation.rs"]
 mod stage_preparation;
+#[path = "battle_field.rs"]
+mod field;
 #[path = "battle_trail_light.rs"]
 mod trail_light;
 
@@ -162,6 +164,7 @@ impl Plugin for BattleViewPlugin {
         aura::register(app);
         app.add_systems(Update, (shore::drift, kettle::drift));
         app.init_resource::<VisualBattleFrame>()
+            .init_resource::<crystal_render_api::VisualBattleField>()
             .init_resource::<crystal_render_api::BattleLocationFrame>()
             .init_resource::<EncounterTerrain>()
             .init_resource::<BattleFlashMode>()
@@ -302,8 +305,12 @@ pub struct BattleViewStatus {
     pub modeled_trainers: Vec<String>,
     pub source_art_species: Vec<String>,
     pub last_error: Option<String>,
-    /// Literal retained map currently supplying the battle scenery.
+    /// Actual source map, including a private cutaway of that map.
     pub map_scenery_id: Option<String>,
+    /// Competition room whose dedicated court is on screen.
+    pub fieldhouse_id: Option<Arc<str>>,
+    /// Why a full field shot was unavailable. When paired with a map ID
+    /// this identifies a cutaway, never proof of a retained field camera.
     pub map_scenery_fallback_reason: Option<&'static str>,
     /// Screen order only; the production player/enemy identities never swap.
     pub player_on_right: bool,
@@ -544,6 +551,9 @@ enum GroundCover {
     Snow,
     RiverBank,
     Soudan(crystal_render_api::VisualSoudan),
+    Frontier(crystal_render_api::VisualFrontierVenue),
+    Fieldhouse(crystal_render_api::VisualFieldhouse),
+    Field(AssetId<Image>),
     Glacier(crate::mesh::glacier::Glacier),
 }
 
@@ -564,6 +574,10 @@ impl BattleArena {
         let snow_ground = weather.and_then(|w| w.snow_ground);
         let cover = if let Some(station) = frame.soudan {
             GroundCover::Soudan(station)
+        } else if let Some(venue) = frame.frontier {
+            GroundCover::Frontier(venue)
+        } else if let Some(court) = frame.fieldhouse() {
+            GroundCover::Fieldhouse(court)
         } else if frame.environment == VisualBattleEnvironment::Ice
             && let Some(chamber) = crate::mesh::glacier::chamber(&frame.map_id)
         {
@@ -581,9 +595,10 @@ impl BattleArena {
         Self {
             environment: frame.environment,
             doubles: frame.doubles.is_some(),
-            kettle: kettle_arena(frame),
+            kettle: frame.frontier.is_none() && kettle_arena(frame),
             cover,
-            trees: if crate::minnesota::outdoors(&frame.map_id) {
+            trees: if frame.frontier == Some(crystal_render_api::VisualFrontierVenue::Lighthouse)
+                || frame.frontier.is_none() && crate::minnesota::outdoors(&frame.map_id) {
                 diorama::Trees {
                     snow: snow_ground == Some(true),
                     season: weather.map_or_else(Default::default, |w| w.canopy),
@@ -592,6 +607,29 @@ impl BattleArena {
                 diorama::Trees::default()
             },
         }
+    }
+
+    // A habitat alone never identifies a battle site. Only authored venues
+    // may replace a map, even for four combatants or a missing field witness.
+    fn select_site(
+        &mut self,
+        frame: &VisualBattleFrame,
+        field: &crystal_render_api::VisualBattleField,
+    ) -> bool {
+        if matches!(self.cover, GroundCover::Fieldhouse(_) | GroundCover::Soudan(_) | GroundCover::Frontier(_)
+            | GroundCover::Glacier(_)) || self.kettle
+        {
+            return true;
+        }
+        let Some((origin, grid)) = &field.source else {
+            return false;
+        };
+        if Some(*origin) != frame.field || grid.map_id != frame.map_id {
+            return false;
+        }
+        self.cover = GroundCover::Field(grid.map_texture.id());
+        self.trees = Default::default();
+        true
     }
 
     fn venue(&self) -> VisualBattleEnvironment {
@@ -953,6 +991,7 @@ struct BattleScene {
     skin_inverse_binds: HashMap<&'static str, Handle<SkinnedMeshInverseBindposes>>,
     surface_material: Handle<crate::VoxelMaterial>,
     venue_material: Handle<crate::VoxelMaterial>,
+    field_materials: Vec<Handle<crate::VoxelMaterial>>,
     regional_skin: Handle<Image>,
     ground_materials: [Handle<crate::VoxelMaterial>; ground_material::COUNT],
     snow_material: Option<Handle<crate::VoxelMaterial>>,
@@ -1205,29 +1244,39 @@ fn modeled_layout_body(
     None
 }
 
-/// Presentation frames can hide a partner, substitute a picture, or change
-/// the HUD. Only a real change of participants requires new physical marks.
+/// A lineup owns the physical marks, the idle fit and the wider source fit.
+/// A camera cut changes only the projection of those marks.
 #[derive(PartialEq)]
 struct BattleLineup {
     map: Arc<str>,
     trainers: [Option<Arc<str>>; 2],
     partners: [Option<(Option<usize>, Arc<str>)>; 2],
+    action: Option<BattleSceneLayout>,
 }
 
 impl BattleLineup {
-    fn from_frame(frame: &VisualBattleFrame) -> Self {
+    fn from_frame(frame: &VisualBattleFrame, action: Option<BattleSceneLayout>) -> Self {
         Self {
             map: frame.map_id.clone(),
-            trainers: frame.trainers.each_ref().map(|t| t.as_ref().map(|t| t.source_id.clone())),
+            trainers: std::array::from_fn(|i| Self::trainer(frame, i).cloned()),
             partners: frame.battlers.each_ref().map(|b| {
                 b.as_ref().map(|b| (b.party_index, b.species_id.clone()))
             }),
+            action,
         }
+    }
+
+    fn fallback<'a>(&'a self, command: &'a BattleSceneLayout, frame: &VisualBattleFrame) -> &'a BattleSceneLayout {
+        self.action.as_ref().filter(|_| retained_source_lens_phase(frame)).unwrap_or(command)
+    }
+
+    fn trainer(frame: &VisualBattleFrame, i: usize) -> Option<&Arc<str>> {
+        frame.trainers[i].as_ref().filter(|_| trainers::present(frame, i)).map(|t| &t.source_id)
     }
 
     fn holds(&self, frame: &VisualBattleFrame) -> bool {
         self.map == frame.map_id && (0..2).all(|i| {
-            self.trainers[i].as_deref() == frame.trainers[i].as_ref().map(|t| t.source_id.as_ref())
+            self.trainers[i].as_ref() == Self::trainer(frame, i)
                 && frame.battlers[i].as_ref().is_none_or(|b| {
                     self.partners[i].as_ref().is_some_and(|(slot, species)| {
                         *slot == b.party_index && *species == b.species_id
@@ -1327,8 +1376,8 @@ fn sync_battle_layout(
             }
             BattleBody::source_card(battler.texture_size.x / battler.texture_size.y)
         });
-        let native=!frame.map_id.starts_with("Mn") && !frame.use_source_scene && !frame.uses_source_scanlines() && frame.capture.is_none()
-            && frame.trainers.iter().flatten().all(|trainer|!trainer.visible)
+        let native=!frame.use_source_scene && !frame.uses_source_scanlines() && frame.capture.is_none()
+            && !(0..2).any(|i| trainers::present(&frame, i))
             && (0..4).all(|slot|frame.actor(slot).is_some_and(|battler|
                 battler.allow_species_model && !uses_source_picture(&frame,battler)
                 && (!battler.shiny || battler.model_palette.is_some())))
@@ -1378,12 +1427,13 @@ fn sync_battle_layout(
     scene.formation = None;
     scene.double_fit = None;
     if regional
-        && previous.as_ref().is_some_and(|key| key.2 == viewport && key.4 == scenery.layout_key())
-        && lineup.as_ref().is_some_and(|shot| shot.holds(&frame))
-        && let Some(base) = establishing.as_ref()
+        && let Some(key) = previous.as_ref()
+        && key.2 == viewport && key.4 == scenery.layout_key()
+        && let Some(shot) = lineup.as_ref().filter(|shot| shot.holds(&frame))
+        && let Some(command) = establishing.as_ref()
     {
-        let bounds = base.clone().with_shot_bounds(&ui_bounds);
-        layout.set_if_neq(director.singles(&bounds, &frame, &mut scenery, viewport, delta, steady));
+        let base = shot.fallback(command, &frame).clone().with_shot_bounds(&ui_bounds);
+        layout.set_if_neq(director.singles(&base, &frame, &mut scenery, viewport, delta, steady));
         return;
     }
     let bodies: [Option<BattleBody>; 2] = std::array::from_fn(|index| {
@@ -1657,11 +1707,11 @@ fn sync_battle_layout(
         } else {
             next
         };
-        // A trainerless portrait preview can use its measured idle bounds.
-        // Live battles establish directly from the complete formation.
+        // Once both partners are out, don't spend their screen space on
+        // coaches standing several metres outside the duel.
+        let show_trainers = (0..2).any(|i| trainers::present(&frame, i));
         let next = if !scenery.accepted()
-            && frame.trainers.iter().all(Option::is_none)
-            && frame.map_id.starts_with("Mn")
+            && !show_trainers && regional
             && shot_bodies
                 .iter()
                 .flatten()
@@ -1682,9 +1732,7 @@ fn sync_battle_layout(
         } else {
             next
         };
-        let next = if frame.map_id.starts_with("Mn") {
-            // Keep a source-safe master for the complete formation. Alternate
-            // views inherit its physical marks and never feed the next fit.
+        let next = if regional && show_trainers {
             let mut steady = if next.has_retained_motion_lens() || next.has_native_crop() {
                 next.native_source_safety(shot_bodies)
             } else {
@@ -1698,8 +1746,8 @@ fn sync_battle_layout(
             {
                 shot
             } else {
-                // Select the regional arena before the reveal when the real
-                // ground cannot hold the complete formation in clear sight.
+                // Keep the encounter neighborhood, but compose the complete
+                // formation independently of the obstructed field camera.
                 scenery.reject_layout("no unobstructed trainer formation on the field");
                 let stage = BattleSceneLayout::for_free_stage_with_ui(stage_bodies, viewport, safe_y);
                 let mut stage = stage.native_source_safety(stage_bodies);
@@ -1707,17 +1755,21 @@ fn sync_battle_layout(
                 stage
             }
         } else { next };
-        if regional {
+        *lineup = regional.then(|| {
+            let action = (!show_trainers && (next.has_native_crop() || next.has_retained_motion_lens()))
+                .then(|| next.native_source_safety(shot_bodies));
+            BattleLineup::from_frame(&frame, action)
+        });
+        if let Some(shot) = lineup.as_ref() {
             let pair = if scenery.accepted() { shot_bodies } else { stage_bodies };
             *director = northstar_camera::Director::new(pair, &frame, &mut scene);
-            let bounds = next.clone().with_shot_bounds(&ui_bounds);
-            layout.set_if_neq(director.singles(&bounds, &frame, &mut scenery, viewport, delta, steady));
+            let base = shot.fallback(&next, &frame).clone().with_shot_bounds(&ui_bounds);
+            layout.set_if_neq(director.singles(&base, &frame, &mut scenery, viewport, delta, steady));
         } else {
             layout.set_if_neq(next.clone());
         }
         *establishing = Some(next);
         *previous = Some(key);
-        *lineup = regional.then(|| BattleLineup::from_frame(&frame));
     }
     if regional {
         return;
@@ -2532,6 +2584,8 @@ fn sync_battle_scene(
         ResMut<Assets<Image>>,
         ResMut<Assets<crate::VoxelMaterial>>,
         ResMut<EntryWaits>,
+        Res<crystal_render_api::VisualBattleField>,
+        Option<Res<crate::live_profiles::LiveProfiles>>,
     ),
     flash_mode: Res<BattleFlashMode>,
     time: Res<Time>,
@@ -2625,7 +2679,7 @@ fn sync_battle_scene(
     >,
 ) {
     let (settings, layout, captures, capture_bridge, mut inverse_binds, scenery, trainers,
-        reduced, clock, weather, location, mut images, mut surfaces, mut waits) = presentation;
+        reduced, clock, weather, location, mut images, mut surfaces, mut waits, field, profiles) = presentation;
     #[cfg(feature = "operation-trace")]
     let _span = bevy::log::info_span!("crystal_battle_render_sync").entered();
     let _trace = crate::loading_trace::span("battle.scene", || serde_json::json!({}));
@@ -2646,33 +2700,32 @@ fn sync_battle_scene(
         }
     }
     let ground_clearance = scenery.permits_displacements(&layout, support_offsets);
-    // Scripted encounters, restored battles and some tight indoor spaces
-    // have no safe field-camera solution. Keep Northstar in the 3D battle
-    // pipeline, without inventing a witnessed location or altering combat.
-    // Give pending field work its normal transition budget first.
-    let regional_stage = frame.doubles.is_some() || !scenery.accepted()
-        && frame.map_id.starts_with("Mn")
-        && (!frame.preparing || !scenery.preparation_pending());
-    let map_ready = scenery.accepted() || regional_stage;
+    let mut desired = BattleArena::for_frame(&frame, weather.as_deref());
+    let camera = scenery.reason() == Some("battle camera is preparing offscreen");
+    let use_stage = frame.active && !scenery.accepted() && !camera
+        && (!frame.preparing || !scenery.preparation_pending())
+        && desired.select_site(&frame, &field);
+    let cutaway = matches!(desired.cover, GroundCover::Field(_));
+    let map_ready = scenery.accepted() || use_stage;
     #[cfg(test)]
     let map_ready = map_ready || scene.isolated_renderer_test;
     let preparing = settings.enabled && frame.active && frame.preparing
         && !frame.use_source_scene && valid.is_ok();
     let meshes_pending = uploads::stage(&mut scene, &frame, preparing, &mut meshes);
-    let desired = BattleArena::for_frame(&frame, weather.as_deref());
+    let input = || cutaway.then(|| field::Input::capture(&field, &images, profiles.as_deref()));
     #[cfg(not(target_arch = "wasm32"))]
     let (prepared_stage, stage_pending) = {
         // Overlap confirmed stage work with the remaining pictures, trainers
         // and participant uploads. A retained map or matching arena wins.
-        let build = preparing && scene.uploads.native && regional_stage
+        let build = (preparing && scene.uploads.native || scene.stage_preparation.pending())
+            && use_stage && settings.enabled
             && !arenas.iter().any(|(_, existing, _, _)| *existing == desired);
         let request = build.then_some((desired, scene.vertex_lighting));
-        let ready = scene.stage_preparation.advance(request);
+        let ready = scene.stage_preparation.advance(request, &input);
         (ready, scene.stage_preparation.pending())
     };
     #[cfg(target_arch = "wasm32")]
     let (prepared_stage, stage_pending) = (None::<Box<stage_preparation::Geometry>>, false);
-    let camera = scenery.reason() == Some("battle camera is preparing offscreen");
     let active = settings.enabled
         && frame.active
         && !meshes_pending
@@ -2721,13 +2774,21 @@ fn sync_battle_scene(
         None
     };
     status.spatial_weather = status.active && scene.outdoor.is_some();
-    let scenery_id = (active && scenery.accepted()).then_some(frame.map_id.as_ref());
+    status.fieldhouse_id = (active && use_stage && matches!(desired.cover, GroundCover::Fieldhouse(_)))
+        .then(|| frame.map_id.clone());
+    let scenery_id = (active && (scenery.accepted() || cutaway)).then_some(frame.map_id.as_ref());
     if status.map_scenery_id.as_deref() != scenery_id {
         status.map_scenery_id = scenery_id.map(str::to_owned);
     }
-    status.map_scenery_fallback_reason = (settings.enabled && frame.active
-        && frame.doubles.is_none() && !scenery.accepted())
-        .then(|| scenery.reason().unwrap_or("no witnessed map geometry"));
+    status.map_scenery_fallback_reason = if settings.enabled && frame.active && (!map_ready || cutaway) {
+        Some(if frame.doubles.is_some() {
+            "four-station field cutaway"
+        } else {
+            scenery.reason().unwrap_or("no witnessed map geometry")
+        })
+    } else {
+        None
+    };
     let snow_ground = weather.as_deref().and_then(|w| w.snow_ground);
     let (dark, light) = source_environment_palette(frame.source.as_ref(), *flash_mode);
     for (mut camera, mut transform, mut projection, mut dome) in &mut cameras {
@@ -2739,7 +2800,7 @@ fn sync_battle_scene(
             {
                 p.far = layout.far;
             }
-            let kettle_gorge = regional_stage && kettle_arena(&frame);
+            let kettle_gorge = use_stage && desired.kettle;
             let base = if kettle_gorge {
                 Color::srgb(0.40, 0.51, 0.55)
             } else {
@@ -2777,14 +2838,25 @@ fn sync_battle_scene(
     // can adjust the spacing without rebuilding scenery.
     // Publish ready buffers even while trainers or actors are still loading.
     // Hide the root until the normal readiness gate opens the whole scene.
-    let mut create_stage = regional_stage && (active || prepared_stage.is_some());
+    let mut create_stage = use_stage && (active || prepared_stage.is_some());
     let stage_visibility = if active { Visibility::Visible } else { Visibility::Hidden };
     let stage_pose = Transform::from_scale(Vec3::new(layout.arena_scale, 1., layout.arena_scale));
     for (entity, stage, mut visibility, mut transform) in &mut arenas {
-        if !create_stage {
+        if !frame.active && matches!(stage.cover, GroundCover::Field(_)) {
+            commands.entity(entity).despawn();
+            scene.field_materials.clear();
+        } else if !create_stage {
             visibility.set_if_neq(Visibility::Hidden);
         } else if *stage == desired {
             visibility.set_if_neq(stage_visibility);
+            if cutaway && transform.scale.x != stage_pose.scale.x
+                && let Some(handle) = scene.field_materials.first()
+                && let Some(mut material) = surfaces.get_mut(handle)
+            {
+                let grid = &mut material.extension.water_enabled;
+                let ratio = stage_pose.scale.x / transform.scale.x;
+                *grid *= Vec4::new(1., ratio, ratio, ratio);
+            }
             transform.set_if_neq(stage_pose);
             create_stage = false;
         } else {
@@ -2794,18 +2866,24 @@ fn sync_battle_scene(
     if create_stage {
         let _trace = crate::loading_trace::span("battle.build_stage", || serde_json::json!({}));
         // Direct presentations and previews share the exact same builder.
-        let geometry = prepared_stage.map(|ready| *ready).unwrap_or_else(|| {
-            stage_preparation::Geometry::build(desired, scene.vertex_lighting)
+        let mut geometry = prepared_stage.map(|ready| *ready).unwrap_or_else(|| {
+            stage_preparation::Geometry::build(desired, scene.vertex_lighting, input())
         });
+        scene.field_materials.clear();
+        let material = if let Some(local) = &mut geometry.field {
+            let handle = surfaces.add(local.painted_material(&mut images, scene.vertex_lighting, layout.arena_scale));
+            scene.field_materials.push(handle.clone());
+            handle
+        } else if venues::modeled(desired.venue()) {
+            scene.venue_material.clone()
+        } else {
+            scene.surface_material.clone()
+        };
         let stage = commands
             .spawn((
                 desired,
                 Mesh3d(meshes.add(geometry.arena)),
-                MeshMaterial3d(if venues::modeled(desired.venue()) {
-                    scene.venue_material.clone()
-                } else {
-                    scene.surface_material.clone()
-                }),
+                MeshMaterial3d(material),
                 stage_pose,
                 stage_visibility,
                 RenderLayers::layer(BATTLE_LAYER),
@@ -2840,7 +2918,9 @@ fn sync_battle_scene(
                 BattleGround,
             ));
         }
-        if let Some([cliff_mesh, fall_mesh]) = geometry.gorge {
+        if let Some(local) = geometry.field {
+            local.spawn(stage, &mut commands, &mut scene, &mut meshes, &mut images, &mut surfaces);
+        } else if let Some([cliff_mesh, fall_mesh]) = geometry.gorge {
             commands.spawn((Mesh3d(meshes.add(cliff_mesh)),
                 MeshMaterial3d(scene.ground_materials[ground_material::BRULE_BASALT].clone()),
                 Transform::IDENTITY,Visibility::Inherited,RenderLayers::layer(BATTLE_LAYER),ChildOf(stage)));
@@ -2887,7 +2967,7 @@ fn sync_battle_scene(
     // Assets::get_mut emits Modified even if the value does not change. Avoid
     // re-extracting and preparing the same GPU material every display frame.
     let venue = venues::modeled(desired.venue()).then_some(&scene.venue_material);
-    for handle in std::iter::once(&scene.surface_material).chain(venue) {
+    for handle in std::iter::once(&scene.surface_material).chain(venue).chain(&scene.field_materials) {
         if surfaces.get(handle).is_some_and(|material| {
             material.base.base_color != base_color || material.base.emissive != emissive
         }) && let Some(mut material) = surfaces.get_mut(handle)
@@ -2896,7 +2976,7 @@ fn sync_battle_scene(
             material.base.emissive = emissive;
         }
     }
-    let stage_slots = if !regional_stage {
+    let stage_slots = if !use_stage || cutaway {
         // The witnessed field already shades its own wet surfaces.
         [None; 3]
     } else if desired.kettle {
@@ -4128,7 +4208,7 @@ fn arena_parts_with_cover(
         diorama::landscape(&mut ground, &mut mesh, environment, p, cover, trees);
         return (mesh, ground);
     }
-    if !venues::append(&mut mesh, environment) {
+    if !venues::append(&mut mesh, environment, cover) {
         // Keep a playable datum if the embedded studio asset is unavailable.
         append_cylinder(&mut mesh, Vec3::new(0., -0.02, 0.), 24., 0.09, 96, p.stage);
     }
@@ -6856,7 +6936,40 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn minnesota_unwitnessed_battle_reuses_one_3d_stage_and_hides_it_on_exit() {
+    fn route_requires_its_own_encounter_grid_for_both_formations() {
+        use crystal_render_api::{VisualBattleField, VisualBattleFieldOrigin, VisualWorldFrame};
+
+        let origin = VisualBattleFieldOrigin { generation: 7, core_tile: IVec2::new(8, 12) };
+        let mut frame = VisualBattleFrame {
+            map_id: "MnR16C00R00".into(),
+            field: Some(origin),
+            ..default()
+        };
+        let mut field = VisualBattleField::default();
+        let selects = |frame: &VisualBattleFrame, source: &VisualBattleField| {
+            let mut stage = BattleArena::for_frame(frame, None);
+            stage.select_site(frame, source).then_some(stage.cover)
+        };
+        assert!(selects(&frame, &field).is_none());
+        let grid = Arc::new(VisualWorldFrame { map_id: frame.map_id.clone(), ..default() });
+        let expected = GroundCover::Field(grid.map_texture.id());
+        field.source = Some((origin, grid));
+        assert!(selects(&frame, &field) == Some(expected));
+        frame.doubles = Some(default());
+        assert!(selects(&frame, &field) == Some(expected));
+        frame.field = Some(VisualBattleFieldOrigin { generation: 8, ..origin });
+        assert!(selects(&frame, &field).is_none());
+        frame.field = Some(origin);
+        frame.map_id = "MnR16C01R00".into();
+        assert!(selects(&frame, &field).is_none());
+        frame.map_id = "MnMinneapolisGym".into();
+        assert!(matches!(selects(&frame, &field), Some(GroundCover::Fieldhouse(_))));
+        frame.frontier = Some(crystal_render_api::VisualFrontierVenue::Lodge);
+        assert!(matches!(selects(&frame, &field), Some(GroundCover::Frontier(_))));
+    }
+
+    #[test]
+    fn voyageurs_ice_chamber_reuses_one_3d_stage_and_hides_it_on_exit() {
         let mut app = headless_battle_app();
         app.world_mut()
             .resource_mut::<BattleScene>()

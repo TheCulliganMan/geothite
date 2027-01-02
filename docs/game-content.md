@@ -3385,8 +3385,8 @@ the ground in view. See the
 [distant scenery guide](northstar-distant-trees.md) for detail changes.
 Minnesota 3D battles open on the lineup. While you choose a command,
 the camera moves between the pair, individual close-ups and a wider
-view with trainers. Throws, attacks and reactions follow their visible
-animations. Trainers stay on their marks behind their partners.
+view of the field. Throws, attacks and reactions follow their visible
+animations. Trainers appear for introductions, throws and results.
 Set `GEOTHITE_REDUCED_MOTION=1` before launching the native client to
 keep the wide view. See [battle shots](immersive-battles.md#location-scenery-and-battle-shots).
 In singles, the opponent throws after the send-out message so the ball

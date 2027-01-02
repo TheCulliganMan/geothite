@@ -61,7 +61,7 @@ impl Shot {
                 9. + 3. * t,
                 0.07 - 0.07 * t,
             ),
-            2 => (Framing::Full, 114. - 20. * t, 24. - 10. * t, 0.04),
+            2 => (Framing::Full, 114. - 20. * t, 24. - 10. * t, 0.26 - 0.12 * t),
             _ => (
                 Framing::Portrait(0),
                 139. - 17. * t,
@@ -163,6 +163,7 @@ pub(super) struct Director {
     idle: Pair,
     seconds: f32,
     last: Option<(Beat, BattleSceneLayout)>,
+    fallback: Option<Transform>,
     blocked: Option<Beat>,
 }
 
@@ -310,9 +311,10 @@ impl Director {
         retained: bool,
     ) -> BattleSceneLayout {
         let mut view = base.clone();
-        if retained && (self.last.is_some() || !scenery.accepted()) {
+        if retained && (self.last.is_some() || !scenery.accepted() || self.fallback != Some(base.camera)) {
             scenery.constrain_camera(&mut view, self.bodies, viewport);
         }
+        self.fallback = Some(base.camera);
         self.last = None;
         view
     }
@@ -324,6 +326,9 @@ fn coaches_clear(
     scenery: &EncounterTerrain,
 ) -> bool {
     frame.trainers.iter().enumerate().all(|(index, trainer)| {
+        if !trainers::present(frame, index) {
+            return true;
+        }
         trainer
             .as_ref()
             .and_then(|t| trainers::body(&t.source_id))
@@ -371,6 +376,7 @@ fn compose(
         points[count..count + 8].copy_from_slice(&body.corners(base.body_poses[i]?));
         count += 8;
         if matches!(shot.framing, Framing::Full | Framing::Coach(_))
+            && trainers::present(frame, i)
             && let Some(trainer) = &frame.trainers[i]
             && let Some(human) = trainers::body(&trainer.source_id)
         {

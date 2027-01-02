@@ -10,7 +10,8 @@ See [the attack fidelity matrix](original-2d-fidelity.md) for remaining work.
 
 ## Immersive presentation
 
-Biome scenery, ground, lighting and contact shadows frame the two combatants.
+The encounter map or a dedicated venue supplies the scenery and ground.
+Local lighting and contact shadows frame the combatants.
 The existing production HUD glyphs are placed in compact backed panels, while
 commands and dialogue dock below the arena. Values and input semantics are not
 recreated. Stored source transforms make F3 reversible and keep full-screen
@@ -104,9 +105,34 @@ actual trees, paths and terrain; caves and gyms retain their modeled interiors.
 There is no separate city or route asset catalogue. The encounter holds one
 immutable copy of mutable map surfaces while sharing immutable meshes.
 
+If a full field shot cannot fit, the renderer makes a cutaway of the same
+neighborhood. This also covers four-station battles, restored fights and
+switching to 3D after the encounter began. The shell freezes up to 32 by 32
+source cells around the encounter tile and their composed pixels. The terrain
+builder uses the map's own relief, props and seasonal art. Only the private
+battle mesh opens the foreground and levels the fighting lane. No field actor,
+collision or save data changes. A different map, tile or encounter generation
+cannot reuse that cutaway.
+
+The eight Minnesota Gyms, four League rooms and Champion use the modeled
+maple fieldhouse. Minneapolis keeps the original red seats and woven banners.
+The other courts carry their club colors on the seating and pennants.
+Remote Frontier bouts use the registered venue even when the player signs up
+on a route. The Lodge, Lab, Arena and Grandstand dress the court separately.
+The Lighthouse uses the harbor and the Mine uses the current Soudan station.
+The ice chambers and Devil's Kettle also have location-specific sets. An
+ordinary route fight always draws from its own map.
+
+Northstar reserves the wider trainer framing for introductions, releases
+and results. Once the trainers leave the frame, the camera fits the two
+partners or all four stations. The command view uses the measured idle poses
+where available. Source-timed attacks and picture effects can use a wider
+view with the same contact points. A retained field shot still requires
+camera clearance for the selected view.
+
 In Minnesota singles, a four-shot sequence plays while the player chooses
 commands or moves. It opens behind the player, cuts to the opponent, pulls
-back to include the trainers and finishes on the player's partner. Opening
+back to show the field and finishes on the player's partner. Opening
 Fight keeps the sequence running. In doubles, a higher arc keeps the four
 lanes in order. Reduced motion holds the established view.
 
@@ -288,10 +314,13 @@ take approximately 46, 38 and 38 seconds; a live CPU sample concentrates in
 the omitted-terrain visibility/shadow proof inside `constrain_camera`.
 The projection optimization has not resolved this setup bottleneck.
 
-The production renderer no longer allocates a generic battle arena. Its 3D camera activates only after the actual encounter map passes admission. While groves, materials, images or bounds publish, the original presentation remains; temporary publication misses retry against the same terrain roots rather than permanently rejecting the encounter. Provenance, support and geometry failures remain strict. A native Route 31 recording verifies this transition and
-readable fighters during the subsequent move. Capture logs include
-`map_scenery_id` and `map_scenery_fallback_reason` so review can distinguish a
-retained location from a pending or rejected map scene.
+While the field camera is preparing, the renderer keeps the current
+presentation. The full-map path still requires the original provenance,
+support and geometry checks. A native Route 31 recording shows this transition
+and readable fighters during the subsequent move. In capture logs, a
+`map_scenery_id` alone indicates a retained shot. The same ID accompanied by
+`map_scenery_fallback_reason` indicates a cutaway. A dedicated venue has no
+retained map ID.
 
 For native review, the existing `--walk` input sequence also accepts `A` and `B`
 for the ordinary confirm/cancel keys, and `S` for the registered field item. This lets the Violet Gym field fixture
@@ -347,8 +376,8 @@ battle fails the review instead of accepting an overworld screenshot.
 The fixture locates actual unoccupied shore/water cells and uses the ordinary
 registered Good Rod input; a bite is not guaranteed. Source cards remain source
 cards when no authored model exists. Limited retained acreage, missing ground
-or unsupported water stances can still delay or reject 3D admission; no generic arena is substituted.
-this is not a claim that every location/species pair has been visually accepted.
+or unsupported water stances can rule out the full field shot. These examples
+cover only the location and species pairs described here.
 
 Other standing trainers can be inspected with
 `CRYSTAL_RENDER_TEST_TRAINER_MAP=GoldenrodGym`, `--gym-encounter` and `--walk`
@@ -369,7 +398,7 @@ Location-tester browser builds support `preview=falkner-battle` and
 `preview=route29-battle`, with `multiplayer=off`. These are fresh, unsaved sessions
 requiring original button inputs to start a battle. The preview starts in 3D;
 activating 3D only after dialogue has begun can lose the preceding field evidence
-and require the conservative arena. Browser verification of that transition
+and require a cutaway of that map. Browser verification of that transition
 and Retina HUD sizing is still in progress.
 
 Route inspection can select a compiled map with
