@@ -8,10 +8,36 @@ use super::{Canopy, Tree};
 use crate::foliage::calendar::Leaf;
 
 impl Tree {
+    // A row beside a street can have two neighbours as well. Only close up
+    // the canopy where the stand extends along both axes of the source map.
+    fn closure(self, [west, east, north, south]: [bool; 4]) -> f32 {
+        if matches!(self.clear_form(), Self::ScreenSpruce | Self::ScreenCedar)
+            || !(west || east)
+            || !(north || south)
+        {
+            return 0.;
+        }
+        match (west && east, north && south) {
+            (true, true) => 1.,
+            (false, false) => 0.4,
+            _ => 0.75,
+        }
+    }
+
+    /// Keep pockets of ground cover in the shelter of adjoining trees.
+    /// Use a separate field from the one choosing species and leader height.
+    pub(crate) fn sheltered(self, [x, z]: [i32; 2], neighbors: [bool; 4]) -> bool {
+        let closure = self.closure(neighbors);
+        closure > 0. && super::stand(x as f32 + 83., z as f32 - 57.)[0] > 0.46 - closure
+    }
+
     /// Relative crown spread for a planting. Aspect is height divided by
     /// trunk spacing, including any scale on a compact source drawing.
     pub(crate) fn spread(self, aspect: f32, neighbors: [bool; 4]) -> f32 {
-        let Some(leaf) = self.clear_form().leaf() else { return 1. };
+        let closure = self.closure(neighbors);
+        let Some(leaf) = self.clear_form().leaf() else {
+            return 1. + closure * 0.15;
+        };
         let (mature, pressure): (f32, f32) = match leaf {
             Leaf::Birch => (6.45, 0.033),
             Leaf::Maple => (5.22, 0.054),
@@ -25,7 +51,9 @@ impl Tree {
         let adjacent = neighbors.iter().filter(|&&occupied| occupied).count();
         let room = 1. - pressure * adjacent as f32;
         let growth = (2. * aspect / mature).powf(0.71).clamp(0.68, 1.03);
-        (room * growth).max(0.59)
+        // Keep the age gradient. Interlock the tips above the sheltered
+        // ground, while retaining the narrower outline at exposed edges.
+        (room * growth).max(0.59) * (1. + closure * 0.18)
     }
 }
 

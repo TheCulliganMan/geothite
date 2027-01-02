@@ -153,11 +153,20 @@ pub(crate) fn plants(plot: Plot, base: f32, coordinates: [i32; 2]) -> Vec<Plant>
     }
     result
 }
-/// Adaptive scenery retains one original plant per source-anchored 2x2 patch.
+/// How much of the source planting to retain under a tree.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Density {
+    Sparse,
+    Paired,
+    Full,
+}
+
+/// Keep the same primary plant in each source-anchored 2x2 patch. In
+/// sheltered stands also keep its diagonal neighbour, if that root fit.
 /// Selection never moves or rescales a plant and is independent of chunk splits.
-pub(crate) fn adaptive_plants(plot: Plot, base: f32, coordinates: [i32; 2]) -> Vec<Plant> {
+fn select_plants(plot: Plot, base: f32, coordinates: [i32; 2], density: Density) -> Vec<Plant> {
     let mut result = plants(plot, base, coordinates);
-    if result.is_empty() {
+    if density == Density::Full || result.is_empty() {
         return result;
     }
     let [w, d] = plot.cell();
@@ -168,7 +177,8 @@ pub(crate) fn adaptive_plants(plot: Plot, base: f32, coordinates: [i32; 2]) -> V
         let x = coordinates[0] + ix;
         let z = coordinates[1] + iz;
         let selected = ((seed(x.div_euclid(2), z.div_euclid(2), 137) * 4.) as i32).min(3);
-        if x.rem_euclid(2) + z.rem_euclid(2) * 2 != selected {
+        let corner = x.rem_euclid(2) + z.rem_euclid(2) * 2;
+        if corner != selected && !(density == Density::Paired && corner == 3 - selected) {
             return false;
         }
         let bit = 1u16 << (ix + iz * 4);
@@ -246,13 +256,9 @@ pub(crate) fn ground_plants(
     base: f32,
     coordinates: [i32; 2],
     family: GroveFamily,
-    dense: bool,
+    density: Density,
 ) -> Vec<Plant> {
-    let mut plants = if dense {
-        plants(plot, base, coordinates)
-    } else {
-        adaptive_plants(plot, base, coordinates)
-    };
+    let mut plants = select_plants(plot, base, coordinates, density);
     for plant in &mut plants {
         plant.variant = appearance(plant, family, plot, coordinates);
     }
@@ -427,7 +433,7 @@ pub(crate) fn append(
 ) {
     static MESHES: OnceLock<[OnceLock<SurfaceMeshData>; VARIANTS]> = OnceLock::new();
     let prototypes = MESHES.get_or_init(|| std::array::from_fn(|_| OnceLock::new()));
-    for plant in ground_plants(plot, base, coordinates, family, true) {
+    for plant in ground_plants(plot, base, coordinates, family, Density::Full) {
         let variant = plant.variant;
         let source = prototypes[variant].get_or_init(|| prototype(variant));
         append_plant(mesh, source, plant.transform, variant >= BOTANICAL);
@@ -579,10 +585,10 @@ mod tests {
             cells: [2, 4],
             occupied: right_mask,
         };
-        for plants in [plants, adaptive_plants] {
-            let mut split = plants(left, 3., [0, 0]);
-            split.extend(plants(right, 3., [2, 0]));
-            let all = plants(whole, 3., [0, 0]);
+        for density in [Density::Full, Density::Sparse, Density::Paired] {
+            let mut split = select_plants(left, 3., [0, 0], density);
+            split.extend(select_plants(right, 3., [2, 0], density));
+            let all = select_plants(whole, 3., [0, 0], density);
             assert_eq!(split.len(), all.len());
             for plant in all {
                 assert!(
@@ -607,7 +613,11 @@ mod tests {
             for x in -16..16 {
                 let plot = Plot::isolated([0., 32., 0., 32.]);
                 let dense = plants(plot, 3., [x * 2, z * 2]);
-                let sparse = adaptive_plants(plot, 3., [x * 2, z * 2]);
+                let sparse = select_plants(plot, 3., [x * 2, z * 2], Density::Sparse);
+                let paired = select_plants(plot, 3., [x * 2, z * 2], Density::Paired);
+                assert!(paired.len() <= 2);
+                assert!(sparse.iter().all(|plant| paired.contains(plant)));
+                assert!(paired.iter().all(|plant| dense.contains(plant)));
                 assert!(
                     sparse.len() <= 1,
                     "one decorative draw per aligned 2x2 source patch"
@@ -616,7 +626,7 @@ mod tests {
                     sparse.iter().all(|plant| dense.contains(plant)),
                     "retain exact source transforms and geometry"
                 );
-                assert_eq!(sparse, adaptive_plants(plot, 3., [x * 2, z * 2]));
+                assert_eq!(sparse, select_plants(plot, 3., [x * 2, z * 2], Density::Sparse));
                 dense_count += dense.len();
                 adaptive_count += sparse.len();
             }

@@ -222,7 +222,7 @@ mod tests {
                 let site = [2 * x, 2 * z];
                 let plants = |tree| {
                     let family = GroveFamily::Minnesota { tree, kanto: false };
-                    super::super::ground_plants(plot, 3., site, family, false)
+                    super::super::ground_plants(plot, 3., site, family, crate::understory::Density::Sparse)
                 };
                 let clear = plants(Tree::AtlasSpruce);
                 assert_eq!(clear, plants(Tree::AtlasSpruce));

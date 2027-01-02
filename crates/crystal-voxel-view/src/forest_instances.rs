@@ -6,6 +6,7 @@ use crate::{
     foliage::{self, GroveFamily},
     mesh::TerrainMeshData,
     occluder_fade::{self, PreparedGroup},
+    understory::Density,
 };
 use bevy::prelude::*;
 use std::{
@@ -338,11 +339,20 @@ impl Library {
         base: f32,
         coordinates: [i32; 2],
         family: GroveFamily,
+        neighbors: [bool; 4],
     ) -> Vec<crate::understory::Plant> {
         // Dedicated forests retain their dense floor. Trees, source encounter
         // grass and collision never enter this decorative-plant selection.
-        let dense = family == GroveFamily::AncientForest || dense_understory();
-        crate::understory::ground_plants(plot, base, coordinates, family, dense)
+        let density = if family == GroveFamily::AncientForest || dense_understory() {
+            Density::Full
+        } else if let GroveFamily::Minnesota { tree, .. } = family
+            && tree.sheltered(coordinates, neighbors)
+        {
+            Density::Paired
+        } else {
+            Density::Sparse
+        };
+        crate::understory::ground_plants(plot, base, coordinates, family, density)
     }
 
     fn prepare_ground(
@@ -351,8 +361,9 @@ impl Library {
         base: f32,
         coordinates: [i32; 2],
         family: GroveFamily,
+        neighbors: [bool; 4],
     ) -> Vec<PreparedGroup> {
-        Self::ground_plants(plot, base, coordinates, family)
+        Self::ground_plants(plot, base, coordinates, family, neighbors)
             .into_iter()
             .flat_map(|plant| Self::place_ground(&self.ground_prototype(plant.variant), plant))
             .collect()
@@ -394,7 +405,7 @@ impl Library {
         let source = self.prototype(key, family);
         let mut groups = Self::place_canopy(key, &source, bounds, base, tile, coordinates, neighbors);
         if let Some(ground_bounds) = ground_bounds {
-            groups.extend(self.prepare_ground(ground_bounds, base, coordinates, family));
+            groups.extend(self.prepare_ground(ground_bounds, base, coordinates, family, neighbors));
         }
         Self::finish_instances(&mut groups);
         groups
@@ -447,7 +458,7 @@ impl Library {
                 .clone()
         };
         let plants = ground_bounds
-            .map(|plot| Self::ground_plants(plot, base, coordinates, family))
+            .map(|plot| Self::ground_plants(plot, base, coordinates, family, neighbors))
             .unwrap_or_default();
         let ground = if plants.is_empty() {
             Vec::new()
@@ -1248,6 +1259,7 @@ mod tests {
                     3.,
                     coordinates,
                     GroveFamily::JohtoPine,
+                    [true, false, true, false],
                 )
                 .len();
                 let groups = library.prepare_with_ground(
