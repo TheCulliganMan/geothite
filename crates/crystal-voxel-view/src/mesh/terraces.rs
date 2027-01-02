@@ -159,7 +159,14 @@ pub(super) fn support_correction(
         .with_source_regions(&frame.source_regions);
     let i=cell.y as usize*g.width+cell.x as usize;
     if frame.tiles.get(i).is_some_and(|t|field.river_ice(i,t)){return 0.;}
-    if kanto_family(frame.tiles.iter()) {
+    // A complete grid supplies every sample, including its clamped edges.
+    // Classifying the entire window for each foot is only useful on fallback.
+    if !frame
+        .terrace_datum
+        .as_deref()
+        .is_some_and(super::terrace_datum::has_grid)
+        && kanto_family(frame.tiles.iter())
+    {
         field = field.with_kanto_levels();
     }
     let start = frame.grid_origin.as_vec2() + cell.as_vec2();

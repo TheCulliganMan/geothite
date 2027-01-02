@@ -58,11 +58,8 @@ pub fn footing_height(frame: &VisualWorldFrame, foot: Vec2) -> Option<f32> {
         return Some(0.0);
     };
     Some(
-        frame
-            .tiles
-            .iter()
-            .find(|tile| tile.column == coordinate.x && tile.row == coordinate.y)
-            .map(|tile| support_height(&tile.source, frame.tile_size.y))
+        crate::new_bark_actors::source_at(frame, coordinate)
+            .map(|source| support_height(source, frame.tile_size.y))
             .unwrap_or(0.0),
     )
 }

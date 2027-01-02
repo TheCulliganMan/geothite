@@ -297,6 +297,66 @@ fn cel_fill(facing: f32, footprint: f32) -> vec3<f32> {
     return cool * ((0.66 + 0.34 * key) / (0.66 + 0.34 * diffuse));
 }
 
+// Carry the regional models' lower shadow pigment and crown highlight
+// onto arbitrary world colors. Work on the lit pigment, before atmospheric
+// perspective, so neither haze nor the underlying artwork is posterized.
+fn cel_paint(rgb: vec3<f32>, n: vec3<f32>, light: vec3<f32>, width: f32,
+    matte: f32) -> vec3<f32> {
+    let band = cel_key(dot(n, light), width);
+    let peak = max(rgb.r, max(rgb.g, rgb.b));
+    let body = smoothstep(0.003, 0.06, peak) * (1.0 - smoothstep(0.52, 1.15, peak));
+    let shade = vec3<f32>(0.90, 0.96, 1.10);
+    let sun = vec3<f32>(1.24, 1.18, 1.10);
+    // A sunlit horizontal plane already receives the full sky. Keep the
+    // strongest fill on vertical faces, especially in cast shadow.
+    let plane = smoothstep(0.72, 0.99, n.y);
+    let light_color = mix(shade, sun, band);
+    let lower = 1.0 - smoothstep(-0.25, 0.03, n.y);
+    let lift = 0.38 * (1.0 - smoothstep(0.04, 0.46, peak)) * (1.0 - 0.82 * plane);
+    let ink = min(rgb.r, min(rgb.g, rgb.b));
+    let pigment = rgb + (rgb - vec3<f32>(ink)) * (0.18 * body);
+    let tint = pigment * light_color * (1.0 + lift * body - 0.20 * lower - 0.12 * plane);
+    // Match the tilted glaze on the crest of cheeks, leaves and shells.
+    let up = dot(n, vec3<f32>(-0.28, 0.94, 0.19));
+    let crest = 1.0 - smoothstep(0.025, 0.09 + min(width, 0.12), abs(up - 0.89));
+    let wash = vec3<f32>(0.085, 0.10, 0.12) * (peak * body * crest);
+    return mix(rgb, tint + wash, 0.42 + 0.58 * matte);
+}
+
+// Outline the near side of a depth break only. Reverse-Z is affine on
+// each triangle. Extrapolate it one pixel so steep roofs and pavements
+// don't develop stripes. Scale the threshold by the active projection.
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED && !PREPASS_PIPELINE)
+fn contour(frag: vec4<f32>, slope: vec2<f32>) -> f32 {
+    let viewport = mesh_view_bindings::view.viewport;
+    let p = mesh_view_bindings::view.clip_from_view;
+    let unit = 2.0 * abs(p[2][2] - frag.z * p[2][3]) / (viewport.w * abs(p[1][1]));
+    let offsets = array<vec2<f32>, 4>(vec2<f32>(1., 0.), vec2<f32>(-1., 0.),
+        vec2<f32>(0., 1.), vec2<f32>(0., -1.));
+    var edge = 0.0;
+    var coverage = 0.0;
+    for (var i = 0u; i < 4u; i += 1u) {
+        let xy = frag.xy + offsets[i];
+        if any(xy < viewport.xy) || any(xy >= viewport.xy + viewport.zw) { continue; }
+        let z = prepass_depth(vec4<f32>(xy, 0., 1.), 0u);
+        let dz = min(dot(offsets[i], slope), unit);
+        let gap = frag.z - z + dz;
+        if gap <= 1.35 * unit { continue; }
+        // A single uncovered sample between coplanar tiles is a crack,
+        // not a silhouette. Confirm that the background continues past it.
+        let beyond = xy + offsets[i];
+        if any(beyond < viewport.xy) || any(beyond >= viewport.xy + viewport.zw) { continue; }
+        let far_z = prepass_depth(vec4<f32>(beyond, 0., 1.), 0u);
+        let depth_break = min(gap, frag.z - far_z + 2.0 * dz);
+        let stroke = smoothstep(1.35 * unit, 4.5 * unit, depth_break);
+        edge = max(edge, stroke);
+        coverage += stroke;
+    }
+    // Several exposed sides usually mean a subpixel twig, spoke or tuft.
+    // Leave some of its paint visible instead of turning it into black dots.
+    return edge * (1.0 - 0.68 * smoothstep(1.0, 3.1, coverage));
+}
+
 fn cel_visibility(visibility: f32) -> f32 {
     return mix(visibility, smoothstep(0.19, 0.81, visibility), 0.57);
 }
@@ -2735,7 +2795,9 @@ fn shade_model(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: i
         * (1.0 - surface.material.metallic);
     let flash = max(surface.material.emissive.r,
         max(surface.material.emissive.g, surface.material.emissive.b));
-    return physical * mix(vec3<f32>(1.0), bands, matte * (1.0 - clamp(flash, 0.0, 1.0)));
+    let pigment = physical * mix(vec3<f32>(1.0), bands, matte);
+    let paint = cel_paint(pigment, surface.N, direction, width, matte);
+    return mix(paint, physical, clamp(flash, 0.0, 1.0));
 }
 @else {
     if energy <= 0.0 { return physical; }
@@ -2767,13 +2829,14 @@ fn shade_model(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: i
         let room = room_diffuse(surface.N, direction, sky, key, occlusion, 0.84, footprint);
         let fill = sky * occlusion * vec3<f32>(0.021, 0.025, 0.033) * (0.68 + 1.90 * edge);
         let amount = 0.17 + 0.36 * matte;
-        return mix(physical * cel_fill(facing, footprint), paint * room + fill, amount);
+        let indoor = mix(physical * cel_fill(facing, footprint), paint * room + fill, amount);
+        return cel_paint(indoor, surface.N, direction, footprint, matte);
     }
     let night = sky * occlusion * (0.14 * paint
         + vec3<f32>(0.008, 0.011, 0.018) * (0.64 + 1.60 * edge));
     let lit = (physical + night * matte * (1.0 - day))
         * mix(cel_fill(facing, footprint), vec3<f32>(1.0), day);
-    if day <= 0.0 { return lit; }
+    if day <= 0.0 { return cel_paint(lit, surface.N, direction, footprint, matte); }
     var exposure = 1.0;
     if (sun.flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
         // A hat brim or passing branch should not black out an expression.
@@ -2832,7 +2895,8 @@ fn shade_model(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: i
     }
     let weight = max(0.16 + 0.78 * matte, select(0.0, 0.77, hair || leather));
     let amount = day * weight * (1.0 - 0.17 * water_cloud_cover());
-    return outdoor_distance(mix(lit, figure, amount), surface.world_position, gain, false);
+    let color = cel_paint(mix(lit, figure, amount), surface.N, direction, width, matte);
+    return outdoor_distance(color, surface.world_position, gain, false);
 }
 }
 
@@ -2898,6 +2962,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
 @if((VOXEL_FIELD_PERSON || VOXEL_STAGE_LIGHT) && !PREPASS_PIPELINE) {
     var surface = pbr_input_from_standard_material(raw, is_front);
     let footprint = length(fwidth(surface.N));
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED && !PREPASS_PIPELINE)
+    let slope = vec2<f32>(dpdx(raw.position.z), dpdy(raw.position.z));
     surface.material.base_color = alpha_discard(surface.material.flags,
         surface.material.alpha_cutoff, surface.material.base_color);
     var color = surface.material.base_color;
@@ -2911,6 +2977,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
         }
 }
         color = vec4<f32>(shade_model(surface, color.rgb, footprint, finish), color.a);
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED && !PREPASS_PIPELINE) {
+        color = vec4<f32>(color.rgb * (1.0 - 0.62 * contour(raw.position, slope)), color.a);
+}
 }
     }
     var out: FragmentOutput;
@@ -2948,7 +3017,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
     surface.N = in.world_normal;
     surface.world_normal = in.world_normal;
 }
-@if(VOXEL_MATERIAL_LIGHTING && !PREPASS_PIPELINE)
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED && !PREPASS_PIPELINE)
+    let slope = vec2<f32>(dpdx(in.position.z), dpdy(in.position.z));
+@if(!PREPASS_PIPELINE)
     let normal_footprint = length(fwidth(surface.world_normal));
     source_atlas=source_atlas && (surface.material.flags & STANDARD_MATERIAL_FLAGS_BASE_COLOR_TEXTURE_BIT)!=0u;
     source_buoy=source_buoy && source_atlas;
@@ -5263,6 +5334,18 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
         }
     }
 }
+    // Include props without a terrain grid. Leave local emission, distance
+    // haze and palette fades independent of the shape lighting.
+    if terrain.guide_survey.x < 0.5 && directional_energy > 0.0 {
+        let glossy = town_glass || water_reflection.w > 0.5 || frozen_platform || spoon_finish >= 1.0;
+        shaded = cel_paint(shaded, corner.xyz, sun_direction, normal_footprint, select(1.0, 0.0, glossy));
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED && !PREPASS_PIPELINE) {
+        if water_reflection.w < 0.5 && group_opacity > 0.99 {
+            let weight = select(select(0.70, 0.54, foliage), 0.32, contact_grass);
+            shaded *= 1.0 - weight * contour(in.position, slope);
+        }
+}
+    }
     if terrain.city_night.z > 0.5 {
         // Source-authenticated indoor luminaires: directional incidence and
         // finite soft falloff evaluated at the actual fragment, not painted

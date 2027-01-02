@@ -1,9 +1,12 @@
 //! Specialize destination and arena materials against their existing views.
 //! Uses Bevy's ordinary caches without proxy geometry or extra cameras.
 mod battle;
+mod field;
 pub(super) use battle::BattleWarmup;
 
-use crate::{VoxelActorCard, VoxelMaterial, VoxelScene, occluder_fade};
+use crate::{
+    VoxelActorCard, VoxelMaterial, VoxelScene, VoxelViewStatus, occluder_fade, render_quality,
+};
 use bevy::{
     asset::AssetId,
     material::{
@@ -36,7 +39,7 @@ use std::{
 #[extract_app(RenderApp)]
 pub(super) struct WarmupView;
 
-/// Only the bounded staged destination may request speculative programs.
+/// Root of the bounded staged destination whose materials can be warmed.
 #[derive(Component)]
 pub(super) struct HiddenDestination;
 
@@ -72,6 +75,9 @@ struct Work {
 #[derive(Resource, Default)]
 struct Queue {
     frame: u64,
+    current_filter_only: bool,
+    initial_field_frames: u8,
+    skin_layout: Option<MeshVertexBufferLayoutRef>,
     battle: Option<battle::Inputs>,
     pending: VecDeque<(Pair, u64, Option<FadeVariant>)>,
     pairs: HashSet<Pair>,
@@ -112,6 +118,9 @@ pub(super) fn register(app: &mut App) {
 
 fn extract(
     mut queue: ResMut<Queue>,
+    mut field_presented: Local<bool>,
+    status: Extract<Option<Res<VoxelViewStatus>>>,
+    adapter: Extract<Option<Res<bevy::render::renderer::RenderAdapterInfo>>>,
     battle: Extract<Option<Res<BattleWarmup>>>,
     materials: Extract<Res<Assets<VoxelMaterial>>>,
     groups: Extract<Query<&occluder_fade::OccluderGroup>>,
@@ -136,8 +145,41 @@ fn extract(
         >,
     >,
 ) {
+    // Bevy blocks on pipeline creation on macOS, even with async compilation
+    // requested. Only spend that time during the initial field handoff. A
+    // streaming rebase can reset active_frames, so remember the first handoff.
+    if *field_presented {
+        return;
+    }
+    let warm_field = cfg!(target_os = "macos") && status.is_some();
+    let field_active = warm_field
+        && status.as_ref().is_some_and(|view| {
+            view.active && !view.progressive && !view.scene_held && !view.terrain_pending
+        });
+    // The environment map can reach the view a frame after the first mesh.
+    // Give both the initial layout and its final lighting key a render pass.
+    if field_active
+        && queue.initial_field_frames >= 2
+        && status.as_ref().is_some_and(|view| {
+            !view.warming_field && !view.models_pending && !view.profiles_pending
+        })
+    {
+        *field_presented = true;
+        // Release source handles, including any meshes that never reached the
+        // device. Bevy keeps the compiled entries for the renderer's lifetime.
+        *queue = Queue::default();
+        return;
+    }
     let _trace = crate::loading_trace::span("render.pipeline_extract", || serde_json::json!({}));
     queue.frame += 1;
+    queue.initial_field_frames = if field_active {
+        queue.initial_field_frames.saturating_add(1)
+    } else {
+        0
+    };
+    // The production High camera uses Gaussian filtering indoors and out.
+    queue.current_filter_only = status.is_some()
+        && render_quality::effective(adapter.as_deref()) == render_quality::Quality::High;
     queue.battle = battle.as_deref().and_then(BattleWarmup::request);
     // This small source snapshot survives GPU asset preparation delays and
     // view-key changes without scanning resident terrain or stale mesh handles.
@@ -162,9 +204,10 @@ fn extract(
             }
         }
     }
-    // Changed<T> still visits each matching row. Only descendants of a
-    // hidden destination can contribute to the staged pipeline queue.
-    if roots.is_empty() || queue.pending.len() >= MAX_PENDING {
+    // The first visible field also supplies the actual layouts and fade
+    // recipes needed when the player walks behind buildings and trees.
+    let has_destination = !roots.is_empty();
+    if (!has_destination && !warm_field) || queue.pending.len() >= MAX_PENDING {
         return;
     }
     let expires = queue.frame + 600;
@@ -172,27 +215,24 @@ fn extract(
         if queue.pending.len() >= MAX_PENDING {
             break;
         }
-        if visibility.get() {
-            continue;
-        }
-        let mut cursor = entity;
-        let mut staged = false;
-        for _ in 0..32 {
-            if roots.contains(cursor) {
-                staged = true;
-                break;
-            }
-            let Ok(parent) = parents.get(cursor) else {
-                break;
-            };
-            cursor = parent.parent();
-        }
-        if !staged {
+        if visibility.get() && !warm_field {
             continue;
         }
         let recipe = parent
             .and_then(|parent| groups.get(parent.parent()).ok())
             .map(occluder_fade::OccluderGroup::fade_recipe);
+        if visibility.get() {
+            if recipe.is_none() {
+                continue;
+            }
+        } else if !has_destination
+            || !std::iter::once(entity)
+                .chain(parents.iter_ancestors(entity))
+                .take(32)
+                .any(|ancestor| roots.contains(ancestor))
+        {
+            continue;
+        }
         let pair = (mesh.0.id(), material.0.id(), recipe);
         if queue.pairs.insert(pair) {
             let fade = recipe
@@ -334,7 +374,8 @@ fn specialized(world: &World, signature: &Signature) -> bool {
 fn prepare(world: &mut World) {
     let _trace = crate::loading_trace::span("render.pipeline_prepare", || serde_json::json!({}));
     world.resource_scope(|world, mut queue: Mut<Queue>| {
-        if queue.battle.is_none() && queue.pending.is_empty() && queue.work.is_empty()
+        let initial_field = queue.initial_field_frames > 0;
+        if !initial_field && queue.battle.is_none() && queue.pending.is_empty() && queue.work.is_empty()
             && queue.card_pairs.is_empty() && queue.card_work.is_empty()
         {
             return;
@@ -349,20 +390,15 @@ fn prepare(world: &mut World) {
         if current_views.is_empty() {
             return;
         }
-        let views: HashSet<_> = current_views.iter().copied()
-            .filter(|_| !queue.pending.is_empty())
-            .flat_map(|view| {
-                // A hidden outdoor destination is prepared while the live
-                // camera is still indoors (and the reverse on entry). Warm
-                // both production filters without changing the current view.
+        let mut views = current_views.clone();
+        if !queue.pending.is_empty() && !queue.current_filter_only {
+            // Lower presets can switch shadow filters at an indoor doorway.
+            for &view in &current_views {
                 let base = view.difference(MeshPipelineKey::SHADOW_FILTER_METHOD_RESERVED_BITS);
-                [
-                    view,
-                    base | MeshPipelineKey::SHADOW_FILTER_METHOD_HARDWARE_2X2,
-                    base | MeshPipelineKey::SHADOW_FILTER_METHOD_GAUSSIAN,
-                ]
-            })
-            .collect();
+                views.insert(base | MeshPipelineKey::SHADOW_FILTER_METHOD_HARDWARE_2X2);
+                views.insert(base | MeshPipelineKey::SHADOW_FILTER_METHOD_GAUSSIAN);
+            }
+        }
         let prepass_cache = world.resource::<ViewKeyPrepassCache>();
         let prepasses: HashSet<_> = view_entities
             .iter()
@@ -374,6 +410,9 @@ fn prepare(world: &mut World) {
             .values()
             .copied()
             .collect();
+        if initial_field {
+            field::warm_skin(world, &mut queue, &current_views, &current_lights, &prepasses);
+        }
         let mut lights = HashSet::new();
         // The world's directional light can disable its shadow views indoors.
         // Keep its exact Bevy key even when only local shadow lights are active.
@@ -411,13 +450,20 @@ fn prepare(world: &mut World) {
                 }
             }
         }
-        let attempts = queue.pending.len().min(PAIRS_PER_FRAME);
+        // During initial Metal loading, drain each available pair once. The
+        // synchronous compiler finishes before Bevy presents this frame. Never
+        // spin waiting for uploads that require a later render schedule.
+        let attempts = if initial_field {
+            queue.pending.len()
+        } else {
+            queue.pending.len().min(PAIRS_PER_FRAME)
+        };
         let scan_start = std::time::Instant::now();
         for attempt in 0..attempts {
             // Keep the FIFO intact if this frame's view/light combinations
             // make a single destination expensive. Always try the front pair.
             if queue.work.len() >= MAX_SIGNATURES
-                || (attempt > 0 && scan_start.elapsed().as_micros() >= 500)
+                || (!initial_field && attempt > 0 && scan_start.elapsed().as_micros() >= 500)
             {
                 break;
             }
@@ -481,7 +527,12 @@ fn prepare(world: &mut World) {
                 }
             }
         }
-        for slot in 0..PIPELINES_PER_FRAME {
+        let budget = if initial_field {
+            queue.work.len() + queue.card_work.len()
+        } else {
+            PIPELINES_PER_FRAME
+        };
+        for slot in 0..budget {
             // Share the existing two-program budget. Preserve original FIFO
             // destination order; the actual card can take one slot, remaining
             // slot stays staged, with empty-slot fallback in either direction.
@@ -489,7 +540,14 @@ fn prepare(world: &mut World) {
                 if let Some(card)=queue.card_work.pop_front(){(Some(card),true)}else{(queue.work.pop_front(),false)}
             } else if let Some(staged)=queue.work.pop_front(){(Some(staged),false)}else{(queue.card_work.pop_front(),true)};
             let (work, owner) = if let Some(work) = work {
-                (work, if card { "actual_actor_card" } else { "staged_destination" })
+                let owner = if card {
+                    "actual_actor_card"
+                } else if work.signature.key.type_id == std::any::TypeId::of::<StandardMaterial>() {
+                    "field_skin"
+                } else {
+                    "staged_destination"
+                };
+                (work, owner)
             } else if let Some(work) = queue.battle.and_then(|inputs| inputs.next(world)) {
                 (work, "battle")
             } else {

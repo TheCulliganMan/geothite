@@ -579,11 +579,14 @@ pub(super) fn fit_shore_corners(
     }
 }
 
+pub(super) fn has_grid(datum: &VisualTerraceDatum) -> bool {
+    datum.size.x != 0
+        && datum.size.y != 0
+        && datum.levels.len() == datum.size.x as usize * datum.size.y as usize
+}
+
 pub(super) fn sample(datum: Option<&VisualTerraceDatum>, p: Vec2) -> Option<f32> {
-    let d = datum?;
-    if d.size.x == 0 || d.size.y == 0 || d.levels.len() != d.size.x as usize * d.size.y as usize {
-        return None;
-    }
+    let d = datum.filter(|d| has_grid(d))?;
     let p = p - d.origin.as_vec2();
     let x = (p.x.floor() as i32).clamp(0, d.size.x as i32 - 1) as usize;
     let y = (p.y.floor() as i32).clamp(0, d.size.y as i32 - 1) as usize;

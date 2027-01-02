@@ -327,13 +327,15 @@ fn tilt_blade(v: vec3<f32>, tilt: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(lateral.x, v.y * tilt.y - along, lateral.y);
 }
 
-fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta: f32) -> GrassVertex {
+// Boats, rides and workshop mechanisms use separate tags from grass and
+// crowns. Keep their motion out of the vegetation path in every pass.
+fn moving_prop(u: f32) -> bool {
+    return abs(u - 86400.0) < 0.5 || (u >= 86499.5 && u < 86503.5)
+        || (u >= 86709.5 && u < 86766.5);
+}
+
+fn prop_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, time: f32, frame_delta: f32) -> vec4<f32> {
     var point = world;
-    var tilt = vec3<f32>(0.0, 1.0, 0.0);
-@if(PREPASS_PIPELINE)
-    let time = prepass_globals.time;
-@else
-    let time = mesh_view_bindings::globals.time;
     if fair_ride(uv) && grass.wind.w > 0.0 {
         // Rotor vertices store their own centered position. Every cabin
         // vertex instead stores the same axle displacement, so the cabins
@@ -451,6 +453,24 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
         let east = world.x * grass.wind.z + grass.wind.x;
         point.y += u * 0.005 * sin(pulse + east * 2.3);
     }
+    return point;
+}
+
+fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta: f32) -> GrassVertex {
+    var tilt = vec3<f32>(0.0, 1.0, 0.0);
+    // Ordinary texture coordinates and static palette faces need no motion
+    // uniforms. The same fast path covers depth, shadows and previous poses.
+    if uv.x < 83999.5 || uv.x >= 86766.5 {
+        return GrassVertex(world, tilt);
+    }
+@if(PREPASS_PIPELINE)
+    let time = prepass_globals.time;
+@else
+    let time = mesh_view_bindings::globals.time;
+    if moving_prop(uv.x) {
+        return GrassVertex(prop_position(world, uv, world_scale, time, frame_delta), tilt);
+    }
+    var point = world;
     let water_plant = abs(uv.x - 86100.0) < 0.5 && uv.y < 128.0;
     if water_plant && grass.wind.z > 0.0 && grass.wind.w > 0.0 {
         let t = time - frame_delta;
