@@ -6,6 +6,10 @@ mod boundary_tent {
     include!("boundary_tent.rs");
 }
 
+mod woodland_edges {
+    include!("woodland_edges.rs");
+}
+
 /// Join only source-authored grass at the same rendered elevation.
 fn connected_grass_neighbors(
     cells: &[&VisualTile],
@@ -1464,16 +1468,19 @@ fn build_terrain_mesh_internal_with_background(
                 &mut mesh, frame, &cells, &geometry, &mut claimed_by_tree,
             );
         }
+        let connected_woods = authored_enabled && minnesota && frame.source_regions.len() > 1;
+        let deferred = grove_sink.is_some() || deferred_groves.is_some();
+        let collect = deferred || connected_woods;
         if authored_enabled && minnesota {
             mixed_forest::append(&mut mesh,frame,&original_cells,&shapes,&geometry,&mut claimed_by_tree,
-                &claimed_by_building,(grove_sink.is_some()||deferred_groves.is_some()).then_some(&mut detached_groves));
+                &claimed_by_building, collect.then_some(&mut detached_groves));
         }
         // Missing 3D trees retain exact source tiles. Never substitute the
         // legacy voxel hull for unavailable canonical tree assets.
         for placement in new_bark::tree_placements(frame.map_id.as_ref(), &cells, &geometry) {
             let owner = frame.scenery_map_at(placement.column as u32, placement.row as u32);
             let owner_origin = frame.scenery_grid_origin_at(placement.column as u32, placement.row as u32).to_array();
-            let appended = if grove_sink.is_some() || deferred_groves.is_some() {
+            let appended = if collect {
                 if let Some(grove) = new_bark::claim_grove(&mut mesh, &cells, &shapes,
                     &geometry, owner, placement, &mut claimed_by_tree,
                     owner_origin) {
@@ -1498,7 +1505,7 @@ fn build_terrain_mesh_internal_with_background(
                     placement,
                     &mut claimed_by_tree,
                     owner_origin,
-                    (grove_sink.is_some() || deferred_groves.is_some()).then_some(&mut detached_groves),
+                    collect.then_some(&mut detached_groves),
                 )
             {
                 continue;
@@ -1515,6 +1522,14 @@ fn build_terrain_mesh_internal_with_background(
             });
             modeled_exteriors::append_missing_tree_source(
                 &mut mesh, &geometry, placement, &mut claimed_by_tree);
+        }
+        if connected_woods {
+            woodland_edges::mix(frame, &geometry, &mut detached_groves);
+            if !deferred {
+                for grove in detached_groves.drain(..) {
+                    grove.append(&mut mesh);
+                }
+            }
         }
         let _tree_ownership_trace = crate::loading_trace::span("tree.source_ownership", || {
             let unclaimed = original_cells.iter().enumerate().filter(|(i, tile)| {

@@ -153,6 +153,15 @@ const BARE_TAMARACK: Tree = [
     b".......33.......",
     b"......3333......",
 ];
+/// A single crown shared by the two halves of a woodland edge.
+pub(in crate::bevy_shell::minnesota_field_ink) fn edge_crown(
+    stand: Stand,
+    seed: u32,
+    snow: bool,
+) -> &'static Tree {
+    regional_season(species(stand, seed, seed >> 8).0, snow)
+}
+
 pub(super) fn regional_season(tree: &'static Tree, snow: bool) -> &'static Tree {
     if !snow { tree } else if tree==&ASPEN {&BARE_ASPEN} else if tree==&WILLOW {&BARE_WILLOW} else if tree==&TAMARACK {&BARE_TAMARACK} else {season_tree(tree,snow)}
 }

@@ -79,6 +79,39 @@ fn native_ground(map: &str, cell: &VisualTile, b: &Binding, tile: u16) -> bool {
             CellShape::Flat | CellShape::PlaneAt { height: 0.0 }
         )
 }
+
+// A regional sign may be on brick, compact gravel or snow. The same
+// metatile number can also occur in a different town in the connected
+// texture. Prefer a sibling square, keeping the paving's two-cell phase.
+fn local_ground(
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+    placement: &Placement,
+) -> [usize; 4] {
+    let b = placement.binding;
+    let owner = frame.source_map_at(placement.column as u32, placement.row as u32);
+    let [u, v] = b.origin.map(usize::from);
+    for [i, j] in [[u ^ 2, v], [u, v ^ 2], [u ^ 2, v ^ 2]] {
+        let Some(x) = (placement.column + i).checked_sub(u) else { continue };
+        let Some(y) = (placement.row + j).checked_sub(v) else { continue };
+        if x + 1 >= grid.width || y + 1 >= grid.height {
+            continue;
+        }
+        let samples = std::array::from_fn(|k| (y + k / 2) * grid.width + x + k % 2);
+        if samples.iter().enumerate().all(|(k, &index)| {
+            let tile = cells[index];
+            frame.source_map_at(tile.column, tile.row) == owner
+                && usize::from(tile.source.subtile_column) == i + k % 2
+                && usize::from(tile.source.subtile_row) == j + k / 2
+                && !tile.priority
+                && native_ground(owner, tile, b, b.backing[k])
+        }) {
+            return samples;
+        }
+    }
+    placement.ground
+}
 fn applies(map: &str, object: &Object) -> bool {
     object.map.as_deref().is_none_or(|m| m == map)
         && object
@@ -179,13 +212,16 @@ pub(super) fn resolve(
                 {
                     continue;
                 }
-                let p = Placement {
+                let mut p = Placement {
                     binding: b,
                     column: x,
                     row: y,
                     ground,
                     northstar,
                 };
+                if p.northstar.is_some() {
+                    p.ground = local_ground(frame, cells, g, &p);
+                }
                 // Source-level ownership protects incomplete/cropped custom
                 // profiles too, even if their ground cannot be resolved. Check
                 // only complete candidate signs, not every floor in the scene.

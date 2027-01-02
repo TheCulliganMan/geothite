@@ -114,7 +114,7 @@ fn ely_native(name: &str, bank: &str, tiles: &[BattleTransitionTile]) -> bool {
                     .is_some_and(|t| t.indices.iter().zip(s.iter()).all(|(&a, &b)| a == b - b'0'))
             })
 }
-fn stand_for(name: &str, env: &str) -> Stand {
+pub(super) fn stand_for(name: &str, env: &str) -> Stand {
     if matches!(
         name,
         "MnBemidji" | "MnBemidjiNorthwoods" | "MnEly" | "MnSoudan" | "MnRainyRiverIcefields"
@@ -411,7 +411,7 @@ fn private_quad(
             private_tree_glyph(bank, v) && surfaces.get(usize::from(v)).is_some_and(|s| s.tree())
         })
 }
-fn recipe(bank: &str, roles: &[String], g: &[u8]) -> bool {
+pub(super) fn recipe(bank: &str, roles: &[String], g: &[u8]) -> bool {
     if !roles.iter().map(String::as_str).eq(["WALL"; 4]) || g.len() != 16 || !supported(bank) {
         return false;
     }

@@ -11,7 +11,9 @@ use super::{BattleTransitionTile, cascade, fishing, understory, wildlife};
 use crate::{RuntimeMapCatalogSnapshot, RuntimeTilesetCatalogSnapshot};
 
 mod agates;
+mod sign_ground;
 mod split_rock;
+mod woodland_edges;
 
 pub(super) type Point = [i32; 2];
 pub(super) type Pen<'a> = dyn FnMut(i32, i32, u32, u8) + 'a;
@@ -98,6 +100,7 @@ pub(in crate::bevy_shell) struct Scenery {
     docks: Vec<fishing::Dock>,
     drifts: Vec<understory::Drift>,
     visitors: Vec<wildlife::Range>,
+    woods: woodland_edges::Edges,
 }
 
 impl Scenery {
@@ -140,6 +143,13 @@ impl Scenery {
         let Some(light) = Light::for_time(time) else { return };
         let field = Field { map, tileset };
         let morning = matches!(light, Light::Morning);
+        sign_ground::paint(&field, window, atlas, viewport, buildings, data);
+        let plants = understory::Plants::new(
+            &field, &atlas.metatile_layout, &atlas.transition_tiles, snow, morning,
+        );
+        self.woods.bind(
+            sources, source, self.window, atlas, &plants, viewport, buildings, light, snow, data,
+        );
         let mut put = |x, y, c, a| window.paint(data, x, y, c, a);
         if active && map.map_name == "MnR11C00R01"
             && window.sees([62 * 16, 18 * 16], 32, 32)
@@ -158,9 +168,6 @@ impl Scenery {
         // or the end of a Pokémon's run would pop in on a camera step.
         let end_x = ((window.left + W + 32) / 16).min(i32::from(map.attributes.width) * 2 - 1);
         let end_y = ((window.top + H + 32) / 16).min(i32::from(map.attributes.height) * 2 - 1);
-        let plants = understory::Plants::new(
-            &field, &atlas.metatile_layout, &atlas.transition_tiles, snow, morning,
-        );
         // Sample the staggered crowns already drawn in the scrolling window,
         // including its halo. A building may have replaced a forest square.
         let tile_at = |x: i32, y: i32| {

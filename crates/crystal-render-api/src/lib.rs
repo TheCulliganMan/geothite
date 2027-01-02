@@ -14,6 +14,7 @@ mod canopy;
 pub use canopy::{CanopySeason, CanopyStage};
 pub mod glacier_line;
 pub mod waysides;
+pub mod woodland;
 pub mod station_hall;
 pub mod northern_districts;
 pub mod mankato;

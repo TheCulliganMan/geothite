@@ -1052,7 +1052,7 @@ pub(super) fn chart_origin(name: &str) -> [i32; 2] {
     }
     [col * 128, row * 96]
 }
-fn forest_recipe(bank: &str, id: u16, glyphs: &[u8]) -> bool {
+pub(super) fn forest_recipe(bank: &str, id: u16, glyphs: &[u8]) -> bool {
     if bank=="mn_outdoor_headwaters_stairs"&&crystal_core::northstar::tree_seasons::route3_north::known_recipe(id) {
         return crystal_core::northstar::tree_seasons::route3_north::exact_recipe(id,glyphs);
     }

@@ -15,6 +15,10 @@ pub(super) struct Plants {
 }
 
 impl Plants {
+    pub(super) fn woodland(&self, block: u16) -> bool {
+        self.trees.get(usize::from(block)).copied().unwrap_or(false)
+    }
+
     pub(super) fn new(
         field: &Field<'_>,
         layout: &[u8],
