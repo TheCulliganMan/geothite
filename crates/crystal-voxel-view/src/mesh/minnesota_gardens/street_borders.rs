@@ -143,8 +143,20 @@ pub(super) fn append(
         let height = mesh.footing_heights[i];
         let side = Vec3::Y.cross(out);
         let center = Vec3::new((w + e) * 0.5, height, (n + s) * 0.5);
-        let root = center + (side * (turn - 0.5) * 0.21 - out * 0.086) * unit;
-        let size = unit * (0.67 + vigor * 0.235);
+        // Leave gaps in the street planting and let smaller shoots stray
+        // further from the centre. Even the longest leaf stays on the lawn.
+        let (root, size) = if water {
+            (center + (side * (turn - 0.5) * 0.21 - out * 0.086) * unit, unit * (0.67 + vigor * 0.235))
+        } else {
+            let drift = lattice(p.x - 41, p.y + 227);
+            if drift < (0.35 - patch).max(0.09) {
+                continue;
+            }
+            let size = unit * (0.42 + vigor * 0.41 + patch.min(0.32) * 0.36);
+            let room = unit * 0.48 - size * 0.43;
+            let offset = side * (turn * 2. - 1.) + out * (drift * 2. - 1.);
+            (center + offset * room, size)
+        };
         let first = mesh.solid.positions.len();
         if (!frost && dry) || turn < if water { 0.58 } else { 0.28 } {
             tuft(&mut mesh.solid, root, size, turn * TAU, dry);
@@ -158,6 +170,13 @@ pub(super) fn append(
             };
             let scale = Vec3::new(1., 0.73 + 0.21 * turn, 1.) * size;
             planting::groundcover(&mut mesh.solid, root, scale, TAU * turn, flower, frost);
+        }
+        // A short companion tuft at the curb gives the fullest patches a
+        // second tier. Keep the solitary winter silhouettes and lake reeds.
+        if !water && !dry && !inset && patch > 0.13 && vigor < 0.67 {
+            let tangent = if turn < 0.5 { side } else { -side };
+            let foot = center + (tangent * 0.32 + out * 0.32) * unit;
+            tuft(&mut mesh.solid, foot, unit * 0.36, TAU * vigor, false);
         }
         if !frost {
             crate::flower::mark_sway(&mut mesh.solid, first, height);
