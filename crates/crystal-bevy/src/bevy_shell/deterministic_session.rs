@@ -2661,7 +2661,8 @@ fn advance_visible_music_fade(
         }
 
         let target_music = fade.target_music.clone();
-        let bicycle_fade_in = runtime_shell.shell.snapshot()?.overworld.mode == MovementMode::Bike;
+        let bicycle_fade_in =
+            runtime_shell.shell.session().overworld().player.mode == MovementMode::Bike;
         if bicycle_fade_in {
             // MusicFadeRestart calls _InitSound, which clears wMusicFade and
             // wMusicFadeCount. The bicycle branch then sets only bit 7, so
@@ -5199,6 +5200,11 @@ fn advance_visible_script_until_player_boundary(
         if close_visible_noninteractive_runtime_surface(runtime_shell)? {
             continue;
         }
+        // Either retained battle surface is already a player boundary. Keep
+        // menu closure above it, as at every other script boundary.
+        if runtime_shell.battle_message_scene.is_some() || !runtime_shell.battle_messages.is_empty() {
+            return Ok(());
+        }
         let snapshot = runtime_shell.shell.presentation_snapshot()?;
         if visible_player_boundary(runtime_shell, &snapshot)
             || !has_visible_auto_script_action(runtime_shell, &snapshot)
@@ -5365,6 +5371,11 @@ fn visible_menu_has_selectable_options(snapshot: &RuntimeShellSnapshot) -> bool 
 fn close_visible_noninteractive_runtime_surface(
     runtime_shell: &mut BevyRuntimeShell,
 ) -> Result<bool> {
+    // The runtime builds a menu exclusively from this marker. Most script
+    // commands, arrivals and encounters have no menu at all.
+    if runtime_shell.shell.session().state().script_runtime.active_menu.is_none() {
+        return Ok(false);
+    }
     // Some core menus have no selectable rows because Bevy presents their
     // interactive surface itself. In particular OverworldTownMap owns the
     // Pokegear map screen. Auto-closing that core marker here erased the map

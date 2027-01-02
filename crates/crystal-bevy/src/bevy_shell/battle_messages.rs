@@ -4731,7 +4731,7 @@ fn use_visible_sweet_scent_current_surface(runtime_shell: &mut BevyRuntimeShell)
 fn settle_visible_field_action_after_possible_battle(
     runtime_shell: &mut BevyRuntimeShell,
 ) -> Result<()> {
-    if runtime_shell.shell.snapshot()?.battle.is_some() {
+    if runtime_shell.shell.presentation_snapshot()?.battle.is_some() {
         prepare_visible_battle_entry(runtime_shell)?;
         return settle_visible_battle_after_action(runtime_shell);
     }
@@ -4744,7 +4744,7 @@ fn settle_visible_field_move_after_possible_battle(
     notice: String,
 ) -> Result<()> {
     retain_visible_field_notice_scene(runtime_shell, scene);
-    if runtime_shell.shell.snapshot()?.battle.is_some() {
+    if runtime_shell.shell.presentation_snapshot()?.battle.is_some() {
         runtime_shell.pending_field_battle_entry = true;
         runtime_shell.field_notice = Some(notice);
         return Ok(());
@@ -5384,8 +5384,22 @@ fn switch_visible_battle_pokemon_to(
 }
 
 fn settle_visible_battle_after_action(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    use crystal_core::state::BattleMemory;
+
     const MAX_BATTLE_SETTLE_STEPS: usize = 8;
     for _ in 0..MAX_BATTLE_SETTLE_STEPS {
+        // A walking encounter lands here after its entry scene was captured.
+        // Both HP values come from the same live slots as the shell snapshot.
+        // Leave every zero-HP case (including Spikes) to full settlement.
+        let state = runtime_shell.shell.session().state();
+        if let BattleMemory::Wild { enemy_pokemon, .. } = &state.battle
+            && enemy_pokemon.hp > 0
+            && let Some(index) = state.battle_active_party_index
+            && let Some(Some(player)) = state.storage.party.pokemon.get(index)
+            && player.hp > 0
+        {
+            return Ok(());
+        }
         let snapshot = runtime_shell.shell.snapshot()?;
         let Some(battle) = snapshot.battle.as_ref() else {
             return Ok(());

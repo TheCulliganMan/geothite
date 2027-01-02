@@ -12,10 +12,12 @@ fn prepare_visible_battle_entry_with_music_reset(
     runtime_shell: &mut BevyRuntimeShell,
     reset_music: bool,
 ) -> Result<()> {
-    // Validate first. A failed entry must not erase a retained terminal scene.
+    // Check the committed battle before replacing a retained terminal scene.
+    // This copy feeds only the intro, narration and renderer. The gameplay
+    // mutation already owns the deterministic checksum for this step.
     #[cfg(feature = "voxel-view")]
     let _trace = crystal_voxel_view::loading_trace::span("battle.entry", || serde_json::json!({}));
-    let snapshot = runtime_shell.shell.snapshot()?;
+    let snapshot = runtime_shell.shell.presentation_snapshot()?;
     let battle = snapshot
         .battle
         .as_ref()
