@@ -3,6 +3,18 @@
 //! before per-cell geometry is lent; visual source palettes stay untouched.
 
 pub(super) fn native_grass(name: &str, block: u16, glyphs: &[u8; 16]) -> bool {
+    // The southern border sheet repacks just the blades. The three exposed
+    // snow pigments stay in their original positions in all three designs.
+    let southern;
+    let glyphs = if name == "mn_winter_border_pines_south" {
+        if !glyphs.iter().all(|g| matches!(g, 0xe0..=0xe2 | 0xfb)) {
+            return false;
+        }
+        southern = glyphs.map(|g| if g == 0xfb { 0xe3 } else { g });
+        &southern
+    } else {
+        glyphs
+    };
     match (name, block) {
         ("johto", 0xfa)
         | ("mn_boundary_safari", 0xda)
@@ -131,6 +143,10 @@ pub(super) fn native_grass(name: &str, block: u16, glyphs: &[u8; 16]) -> bool {
         // while e3 is the byte-identical original Johto blade; neither snow
         // nor prairie stubble may be given the full-blade geometry.
         ("mn_headwaters_thaw", 0xcd)
+        | ("mn_winter_outdoor", 0x5a)
+        | ("mn_winter_gunflint", 0x74)
+        | ("mn_winter_border_pines", 0x69)
+        | ("mn_winter_border_pines_south", 0x49)
         | ("mn_outdoor_winter_stairs", 0xa5)
         | ("mn_tamarack_thaw", 0xe7)
         | ("mn_winter_bemidji_northwoods", 0x8e)
@@ -147,6 +163,10 @@ pub(super) fn native_grass(name: &str, block: u16, glyphs: &[u8; 16]) -> bool {
                 ]
         }
         ("mn_headwaters_thaw", 0xd4)
+        | ("mn_winter_outdoor", 0x5e)
+        | ("mn_winter_gunflint", 0x75)
+        | ("mn_winter_border_pines", 0x6a)
+        | ("mn_winter_border_pines_south", 0x50)
         | ("mn_iron_descent_thaw", 0xff)
         | ("mn_outdoor_winter_stairs", 0xa6)
         | ("mn_tamarack_thaw", 0xe8)
@@ -164,6 +184,10 @@ pub(super) fn native_grass(name: &str, block: u16, glyphs: &[u8; 16]) -> bool {
                 ]
         }
         ("mn_headwaters_thaw", 0xda)
+        | ("mn_winter_outdoor", 0x5d)
+        | ("mn_winter_gunflint", 0x73)
+        | ("mn_winter_border_pines", 0x6e)
+        | ("mn_winter_border_pines_south", 0x4a)
         | ("mn_outdoor_winter_stairs", 0xa2)
         | ("mn_tamarack_thaw", 0xe9)
         | ("mn_winter_bemidji_northwoods", 0x91)
@@ -231,7 +255,7 @@ pub(super) fn grass_roles(roles: &[String]) -> bool {
 
 pub(super) fn cell(glyph: u8) -> (&'static str, u16, u8) {
     match glyph {
-        0x04 | 0xe3 | 0x5b => ("johto", 3, 4),
+        0x04 | 0xe3 | 0xfb | 0x5b => ("johto", 3, 4),
         0x05 | 0xe0..=0xe2 | 0x35 => ("johto", 2, 5),
         0x52 | 0x82 => ("kanto", 0x0b, 0x52),
         0x2c | 0x80 | 0x81 => ("kanto", 0x0a, 0x2c),
@@ -249,6 +273,12 @@ mod tests {
             0xe1, 0xe3,
         ];
         assert!(native_grass("mn_winter_iron_range", 0xaf, &a));
+        assert!(native_grass("mn_winter_gunflint", 0x73, &a));
+        assert!(native_grass("mn_winter_border_pines", 0x6e, &a));
+        let south = a.map(|g| if g == 0xe3 { 0xfb } else { g });
+        assert!(native_grass("mn_winter_border_pines_south", 0x4a, &south));
+        assert!(!native_grass("mn_winter_border_pines_south", 0x4a, &a));
+        assert_eq!(cell(0xfb), cell(0xe3));
         assert!(!native_grass("mn_winter_iron_range", 0xac, &a));
         assert_eq!(cell(0xe3), ("johto", 3, 4));
         for glyph in 0xe0..=0xe2 {

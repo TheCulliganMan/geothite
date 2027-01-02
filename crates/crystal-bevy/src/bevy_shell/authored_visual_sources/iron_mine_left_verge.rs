@@ -1,9 +1,8 @@
-//! Native left-rear Iron Descent mixed trees and walkable moss/gravel.
-//! The visible lower crown fragments in dc/df/e2 are not full trees. In
-//! particular dc's preceding north blocks end in either bottom-canopy or
-//! FLOOR art, never the missing crown top. Preserve those fragments and
-//! the original cut tree and cliff wall rather than making up new roots.
+//! Iron Descent mixes tall paired spruce halves with one-square thickets.
+//! Keep each isolated half within its own square and leave the adjoining
+//! gravel, cliff and cuttable sapling independent.
 use super::{Drawing, Sheet};
+use crate::bevy_shell::route_geology::{TREE, quadrant};
 use crystal_runtime::CrystalRuntime;
 pub(super) const MARKER: &str = "mn_iron_mine_left_verge";
 pub(super) const BANK: &str = "mn_iron_descent_thaw";
@@ -256,6 +255,10 @@ pub(super) fn cell(
             _ => None,
         };
     }
+    if role == "CUT_TREE" {
+        // The transplanted Gunflint shrub occupies the northwest square.
+        return Some(("johto", 0x67, [0x13, 0x15, 0x45, 0x1d][y * 2 + x]));
+    }
     if role != "WALL" {
         return None;
     }
@@ -266,7 +269,9 @@ pub(super) fn cell(
         _ => false,
     };
     if !complete {
-        return None;
+        let q = y / 2 * 2 + x / 2;
+        return (quadrant(art, q) == [0xe8, 0xe9, 0xea, 0xeb])
+            .then(|| ("johto", 0x3c + q as u16, TREE[y % 2 * 2 + x % 2]));
     }
     let b = if r.2 == 3 { 0x5d } else { 5 };
     let k = match (r.2, y, g) {
@@ -282,8 +287,8 @@ pub(super) fn cell(
 mod tests {
     use super::*;
     #[test]
-    fn only_complete_left_groves_and_safe_floor_phases_project() {
-        let mut count = [0; 3];
+    fn mine_plots_keep_the_cliff_separate_from_crowns_and_cuttable_shrubs() {
+        let mut count = [0; 4];
         for r in RECIPES {
             let mut roles = r.4.map(str::to_owned);
             assert!(roles_match(r, &roles));
@@ -297,14 +302,18 @@ mod tests {
                         assert_eq!(role, "FLOOR");
                         count[0] += r.1.len();
                     }
-                    Some(("johto", 5 | 0x5d, _)) => {
+                    Some(("johto", 5 | 0x5d | 0x3e | 0x3f, _)) => {
                         assert_eq!(role, "WALL");
                         count[1] += r.1.len();
                     }
                     None => {
-                        assert!(matches!(role, "CUT_TREE" | "WALL"));
-                        assert!(matches!(g, 32 | 91 | 111 | 112 | 232..=235 | 242));
+                        assert_eq!(role, "WALL");
+                        assert_eq!(g, 242);
                         count[2] += r.1.len();
+                    }
+                    Some(("johto", 0x67, _)) => {
+                        assert_eq!(role, "CUT_TREE");
+                        count[3] += r.1.len();
                     }
                     _ => panic!(),
                 }
@@ -313,6 +322,6 @@ mod tests {
                 assert!(cell(r.0, &bad, i % 4, i / 4).is_none());
             }
         }
-        assert_eq!(count, [64, 48, 48]);
+        assert_eq!(count, [64, 84, 8, 4]);
     }
 }

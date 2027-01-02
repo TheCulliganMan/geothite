@@ -31,6 +31,10 @@ mod ridge_steps;
 mod seasonal_groves;
 #[path = "trail_edges.rs"]
 mod trail_edges;
+#[path = "prairie_farm.rs"]
+mod prairie_farm;
+#[path = "field_squares.rs"]
+mod field_squares;
 
 // The relocated Winona board keeps the original sign quadrant; its remaining
 // twelve glyphs are the existing grass verge, not the old road donor.
@@ -58,6 +62,12 @@ fn marais_bank(block: u16) -> Option<u16> {
 impl<'a> Drawing<'a> {
     pub(super) fn cell(self, column: usize, row: usize) -> (&'a str, u16, u8) {
         let glyph = self.glyphs[row * 4 + column];
+        if self.tileset == field_squares::MARKER {
+            return field_squares::cell(self.block, column, row, &self.glyphs);
+        }
+        if self.tileset == prairie_farm::BANK && (0x9f..=0xa5).contains(&self.block) {
+            return prairie_farm::cell(self.block, glyph);
+        }
         if trail_edges::mixed(self.tileset, self.block) {
             return trail_edges::cell(self.tileset, self.block, &self.glyphs, column, row);
         }
@@ -849,6 +859,18 @@ pub(super) fn resolve<'a>(
             }
         }
     }
+    if name == prairie_farm::BANK
+        && let Some(sheet) = runtime.data().tilesets.get(name)
+        && let Some((_, native)) = sheets.iter().find(|(id, _)| *id == "kanto")
+    {
+        for (i, (drawing, art)) in result.iter_mut().zip(source.layout).enumerate() {
+            if let Some(roles) = sheet.collision.get(&format!("{i:02x}"))
+                && let Some(farm) = prairie_farm::drawing(i as u16, art, roles, native)
+            {
+                *drawing = Some(farm);
+            }
+        }
+    }
     // The two relocated Rose Walk boards share one exact NE sign graft.
     // Preserve the live verge address for the complete sign and its own
     // native grass backing, rather than borrowing the old sandy park block.
@@ -958,6 +980,20 @@ pub(super) fn resolve<'a>(
                 *drawing = Some(geometry);
             } else if ridge_steps::plan(name, block, art).is_some_and(|plan| plan.allows(roles)) {
                 *drawing = Some(Drawing { tileset: name, block: i as u16, glyphs: *art });
+            }
+        }
+    }
+    // The trail builder can place an arbitrary combination of movement
+    // squares in the next available slot. Keep dedicated whole-object
+    // bindings first, then resolve these composites once per loaded sheet.
+    if let Some(sheet) = runtime.data().tilesets.get(name)
+        && let Some(paint) = field_squares::Paint::for_sheet(name)
+    {
+        for (i, (drawing, art)) in result.iter_mut().zip(source.layout).enumerate() {
+            if drawing.is_none()
+                && let Some(roles) = sheet.collision.get(&format!("{i:02x}"))
+            {
+                *drawing = paint.drawing(i as u16, art, roles);
             }
         }
     }

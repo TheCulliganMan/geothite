@@ -7,6 +7,9 @@ use super::*;
 use crate::new_bark_models::{ModelKind, model};
 use bevy::prelude::Vec2;
 
+#[path = "grove_floor.rs"]
+mod grove_floor;
+
 const MAP: &str = "NewBarkTown";
 pub(super) use crate::new_bark_models::supports_map;
 
@@ -1091,36 +1094,18 @@ pub(super) fn modeled_tree_ground(
     {
         return None;
     }
-    // Route 4 projects paired pine drawings onto standard 2×4 trees,
-    // but the only local turf is the park lawn. Keep the same supporting
-    // height and shared crown recipe as the adjoining forest.
-    if map == "MnR04C00R00"
-        && placement.height == 4
+    // A normalized crown may come from a park or orchard. Its own lawn
+    // takes precedence over a neighboring route's unrelated Johto paint.
+    if placement.height == 4
         && cells[placement.row * geometry.width + placement.column].source.metatile_id == 5
+        && grove_floor::imported(map)
     {
-        return cells.iter().zip(shapes).position(|(tile, shape)| {
-            !tile.priority
-                && super::minnesota_route_art::formal_lawn_source(&tile.source)
-                && matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0. })
-        });
+        let local = grove_floor::sample(map, cells, shapes, geometry, placement);
+        if local.is_some() || map == "MnR04C00R00" {
+            return local;
+        }
     }
-    grove_ground_sample(cells, shapes, geometry, placement).or_else(|| {
-        // Route 2's full two-tree private canopy is restored to Johto's
-        // known 2x4 geometry. Its actual lawn is the Kanto bank, unlike
-        // all other restored private crowns. Admit only an authenticated
-        // flat local lawn sample; keep the trunk support at the original
-        // plot datum. Never borrow a path, water, tree or other map family.
-        if !matches!(map,"MnR02C00R00"|"MnR15C00R00") || placement.width!=2 || placement.height!=4
-            || cells[placement.row*geometry.width+placement.column].source.metatile_id!=5
-        {return None;}
-        cells.iter().zip(shapes).enumerate().filter(|(_, (tile,shape))|{
-            matches!(shape,CellShape::Flat|CellShape::PlaneAt{height:0.})
-              && (tile.source.tileset_id.as_ref()=="kanto"
-                  || matches!((map,tile.source.tileset_id.as_ref()),("MnR02C00R00","mn_prairie_kanto")|("MnR15C00R00","mn_shiner_narrows")))
-              && ground_material(&tile.source)==Some(GroundMaterial::Lawn)
-        }).min_by_key(|(i,_)|i.div_euclid(geometry.width).abs_diff(placement.row)+
-            (i%geometry.width).abs_diff(placement.column)).map(|(i,_)|i)
-    })
+    grove_ground_sample(cells, shapes, geometry, placement)
 }
 
 fn grove_ground_sample(
@@ -1142,7 +1127,7 @@ fn grove_ground_sample(
             continue;
         }
         match shape {
-            CellShape::Flat => return Some(i),
+            CellShape::Flat | CellShape::PlaneAt { height: 0. } => return Some(i),
             CellShape::RaisedTop {
                 solid: SolidKind::Bank,
                 ..
@@ -1584,8 +1569,7 @@ fn iron_mixed_mine_conifers_keep_exact_anchor_and_evergreen_identity() {
     }}
     assert_eq!(count,12);
 }
-// Complete exact western mixed crowns only. The adjoining clipped lower
-// fragments deliberately retain native art rather than invented trunks.
+// The tall western crowns and the short pair overlooking the switchback.
 fn iron_mine_left_crown(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bool)->Option<(crate::foliage::GroveFamily,f32)> {
     use crate::foliage::{GroveFamily,Tree};
     if map!="MnR10C00R00" || s.tileset_id.as_ref()!="johto" || s.tile_index!=0x1e
@@ -3061,6 +3045,12 @@ fn surface_material(
         });
         if let Some(i) = cell_at(geometry, center[0], center[2]) {
             let owned = &cells[i].source;
+            if crate::minnesota::outdoors(map)
+                && grove_floor::bank_lawn(authored_cells.get(i).copied().flatten(), owned, sample)
+                && positions.iter().all(|p| p[1].abs() < 0.001)
+            {
+                return Some(GroundMaterial::Lawn);
+            }
             // Rose beds borrow a park lawn glyph. Its atlas pixels can
             // include the animated petals of a different flower patch.
             if super::minnesota_route_art::formal_rose(map, owned)
@@ -3199,15 +3189,6 @@ fn surface_material(
             && sample.metatile_id == 2
             && sample.tile_index == 5
             && material == GroundMaterial::Lawn;
-        // Shiner's normalized full 4x4 mixed-crown stands use the actual
-        // local Kanto lawn; only their verified source claim may borrow it.
-        // Otherwise the 8px donor texture leaks as a bright checkerboard.
-        let shiner_forest_floor = map=="MnR15C00R00"
-            && owner==Some("northstar/mixed-forest-stand")
-            && cells[world].source.tileset_id.as_ref()=="johto"
-            && (0xe6..=0xf3).contains(&cells[world].source.metatile_id)
-            && sample.tileset_id.as_ref()=="kanto" && sample.tile_index==0x2c
-            && material==GroundMaterial::Lawn;
         // The exact C7/C8 motifs are private art, but their admitted
         // physical wavelets use the genuine neighboring Johto water
         // sampler. The ordinary cross-bank guard left this underlay
@@ -3225,7 +3206,8 @@ fn surface_material(
             && !snow_floor
             && !thawed_imported_floor
             && !camp_floor
-            && !shiner_forest_floor
+            && !(material == GroundMaterial::Lawn
+                && grove_floor::under_canopy(map, owner, &cells[world].source, sample))
             && !shiner_water_bed
         {
             return None;
@@ -6346,6 +6328,9 @@ mod tests {
                 assert!(claimed.iter().enumerate().all(|(i,v)|*v==(i%(stride as usize)<width as usize)));
                 assert!(mesh.footing_heights.iter().all(|h|*h==0.0));
                 assert!(mesh.textured.positions.iter().all(|p|p[1]==0.0));
+                polish_world_surfaces_with_shapes(&mut mesh, &f.map_id, &cells, &g, origin, &shapes);
+                assert!(mesh.textured.positions.is_empty(), "raw orchard tiles under the trees");
+                assert!(!mesh.solid.positions.is_empty());
             }
         }
     }
