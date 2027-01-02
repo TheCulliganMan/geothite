@@ -9,6 +9,8 @@ mod field_camera;
 mod gym_vs;
 mod landscape;
 mod lift_bridge;
+#[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+mod lookahead;
 mod moonrise;
 mod wild;
 
@@ -324,16 +326,26 @@ pub(super) struct Cel {
 }
 
 impl Cel {
-    fn image(self, intros: &TrainerIntros) -> Image {
+    fn paint(self, walker: Option<&image::RgbaImage>) -> Vec<u8> {
+        art::paint(
+            (self.size.x as i32, self.size.y as i32),
+            self.style,
+            f32::from(self.frame) / f32::from(self.duration),
+            f32::from(self.reveal) / f32::from(REVEAL_FRAMES),
+            self.still,
+            self.hold_ticks,
+            walker,
+        )
+    }
+
+    fn image(self, intros: &TrainerIntros, prepared: Option<Vec<u8>>) -> Image {
         #[cfg(feature = "voxel-view")]
         let _trace = crystal_voxel_view::loading_trace::span("battle.overlay", || {
             serde_json::json!({
                 "frame": self.frame, "hold_ticks": self.hold_ticks, "reveal": self.reveal,
-                "width": self.size.x, "height": self.size.y
+                "width": self.size.x, "height": self.size.y, "prefetched": prepared.is_some()
             })
         });
-        let progress = f32::from(self.frame) / f32::from(self.duration);
-        let reveal = f32::from(self.reveal) / f32::from(REVEAL_FRAMES);
         let pixels = if let (Some(card), Some((_, Some(matchup)))) = (self.card, &intros.matchup) {
             art::paint_card(
                 self.size.x as i32,
@@ -344,15 +356,7 @@ impl Cel {
                 self.still,
             )
         } else {
-            art::paint(
-                (self.size.x as i32, self.size.y as i32),
-                self.style,
-                progress,
-                reveal,
-                self.still,
-                self.hold_ticks,
-                intros.loobit.as_ref(),
-            )
+            prepared.unwrap_or_else(|| self.paint(intros.loobit.as_ref()))
         };
         let mut image = Image::new(
             Extent3d {
@@ -380,12 +384,7 @@ fn next_cel(
     let origin = shell.battle_origin.active.as_deref()?;
     let previous = previous.filter(|cel| cel.generation == origin.generation);
     if let Some(transition) = shell.visible_battle_transition {
-        if !uses_field(shell)
-            || matches!(
-                shell.pending_overworld_step_boundary,
-                Some(PendingOverworldStepBoundary::WildBattle)
-            )
-        {
+        if !uses_field(shell) {
             return None;
         }
         let still = reduced
@@ -456,9 +455,17 @@ pub(super) fn sync(
     mut art: ResMut<super::RenderedTilesetArt>,
     mut overlay: Query<(Entity, &mut Cel, &mut Sprite)>,
     mut intros: Local<TrainerIntros>,
+    #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+    mut lookahead: Local<lookahead::Frames>,
+    #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+    settings: Option<Res<crystal_voxel_view::VoxelViewSettings>>,
 ) {
-    let current = overlay.single_mut().ok();
+    let mut current = overlay.single_mut().ok();
     if current.is_none() && !uses_field(&shell) {
+        #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+        if !lookahead.is_empty() {
+            lookahead.clear();
+        }
         return;
     }
     if shell.visible_battle_transition.is_some()
@@ -491,6 +498,8 @@ pub(super) fn sync(
         reduced,
         &mut intros,
     ) else {
+        #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+        lookahead.clear();
         if let Some((entity, _, _)) = current {
             commands.entity(entity).despawn();
         }
@@ -504,21 +513,49 @@ pub(super) fn sync(
     {
         intros.loobit = super::pokemon_overworld_art::walker(&shell.asset_root, "LOOBIT", false);
     }
-    if let Some((_, mut cel, mut sprite)) = current {
+    let landing = matches!(
+        shell.pending_overworld_step_boundary,
+        Some(PendingOverworldStepBoundary::WildBattle)
+    );
+    if !landing && let Some((_, cel, sprite)) = current.as_mut() {
         if sprite.custom_size != Some(extent) {
             sprite.custom_size = Some(extent);
         }
-        if *cel != next {
-            if let Some(mut image) = images.get_mut(&sprite.image) {
-                *image = next.image(&intros);
-            }
-            *cel = next;
+        if **cel == next {
+            return;
         }
+    }
+    #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
+    let prepared = if settings.as_ref().is_some_and(|settings| settings.enabled)
+        && shell.battle_origin.active.as_ref().is_some_and(|origin| {
+            origin.kind == BattleOriginKind::Wild && origin.battle_type != "BATTLETYPE_TUTORIAL"
+        })
+    {
+        lookahead.advance(next, landing)
+    } else {
+        lookahead.clear();
+        None
+    };
+    #[cfg(any(not(feature = "voxel-view"), target_arch = "wasm32"))]
+    let prepared = None;
+    // Frame zero may be ready during the last step. The field still owns
+    // the display until the controller dispatches the landing boundary.
+    if landing {
+        if let Some((entity, _, _)) = current {
+            commands.entity(entity).despawn();
+        }
+        return;
+    }
+    if let Some((_, mut cel, sprite)) = current {
+        if let Some(mut image) = images.get_mut(&sprite.image) {
+            *image = next.image(&intros, prepared);
+        }
+        *cel = next;
     } else {
         commands.spawn((
             next,
             Sprite {
-                image: images.add(next.image(&intros)),
+                image: images.add(next.image(&intros, prepared)),
                 custom_size: Some(extent),
                 ..Default::default()
             },

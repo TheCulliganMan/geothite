@@ -140,6 +140,7 @@ const OPERATIONS: &[&str] = &[
     "battle.worker_wait",
     "battle.wild_hold",
     "battle.park_field",
+    "battle.paint_overlay",
     "battle.worker",
     "battle.prepare_models",
     "battle.prepare_pictures",
@@ -235,7 +236,7 @@ impl Timing {
             for key in [
                 "species", "lineup", "map", "map_id", "kind", "model", "asset", "slot", "side",
                 "trainer", "draw", "doubles", "kettle", "vertex_lighting", "width", "height",
-                "cells", "updated", "images", "frame",
+                "cells", "updated", "images", "frame", "reveal",
             ] {
                 if let Some(value) = args.get(key) {
                     detail[key] = value.clone();
