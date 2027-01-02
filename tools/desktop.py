@@ -63,7 +63,7 @@ printf 'Open Geothite from your applications menu.\n'
 LINUX_README = """Geothite for Linux
 
 Extract the entire Geothite folder to a permanent location. Open a terminal
-in that folder and run ./Geothite. Keep the game, pack and assets together.
+in that folder and run ./Geothite. Keep the extracted files together.
 
 For an applications menu shortcut, run sh ./install-menu.sh from this folder.
 It registers the current location for your account. No administrator access
@@ -191,22 +191,32 @@ def plist(version):
     }
 
 
-def build(target, profile, jobs, workspace=ROOT):
+def build(target, profile, jobs, workspace=ROOT, *, only_2d=False):
+    features = ["crystal-bevy/fullscreen-scaling", "crystal-bevy/desktop-app"]
+    models = []
+    if not only_2d:
+        features.append("crystal-bevy/voxel-view")
+        models = ["-p", "crystal-voxel-view", "--bin", "bundle_open_models",
+                  "--bin", "bundle_open_people"]
     run("cargo", "build", "--locked", "--profile", profile, "--jobs", jobs,
-        "-p", "crystal-bevy", "-p", "crystal-assets", "-p", "crystal-voxel-view",
+        "-p", "crystal-bevy", "-p", "crystal-assets", *models,
         # Selecting crystal-assets for its verifier must not pull in pack authoring.
         "--no-default-features",
-        "--features", "crystal-bevy/fullscreen-scaling,crystal-bevy/voxel-view,crystal-bevy/desktop-app",
+        "--features", ",".join(features),
         "--bin", "crystal-bevy", "--bin", "verify_crystalpack",
-        "--bin", "bundle_open_models", "--bin", "bundle_open_people",
         cwd=workspace, env={**os.environ, "CARGO_TARGET_DIR": str(target)})
 
 
 def validate(binary_dir, pack, art, scratch):
-    for name in ["crystal-bevy", "verify_crystalpack", "bundle_open_models", "bundle_open_people"]:
+    required = ["crystal-bevy", "verify_crystalpack"]
+    if art is not None:
+        required.extend(["bundle_open_models", "bundle_open_people"])
+    for name in required:
         if not (binary_dir / name).is_file():
             raise RuntimeError(f"Missing {binary_dir / name}. Run just desktop-build first.")
     run(binary_dir / "verify_crystalpack", pack, "--desktop")
+    if art is None:
+        return
     # Older prebuilt validators still need writable output paths.
     env = dict(os.environ, GEOTHITE_VALIDATE_ART_ONLY="1")
     run(binary_dir / "bundle_open_models", art, scratch / "scenery.json", env=env)
@@ -230,7 +240,8 @@ def stage_macos(scratch, binary_dir, pack, art, version, identity):
     shutil.copy2(binary_dir / "crystal-bevy", executable)
     executable.chmod(0o755)
     shutil.copy2(pack, resources / "core-modular.crystalpack")
-    copy_artwork(art, resources / "assets/open-models")
+    if art is not None:
+        copy_artwork(art, resources / "assets/open-models")
     shutil.copy2(ROOT / "LICENSE", resources / "LICENSE")
     metadata = plist(version)
     load_commands = subprocess.check_output(["otool", "-l", executable], text=True)
@@ -268,7 +279,8 @@ def stage_linux(scratch, binary_dir, pack, art):
     shutil.copy2(binary_dir / "crystal-bevy", executable)
     executable.chmod(0o755)
     shutil.copy2(pack, directory / "core-modular.crystalpack")
-    copy_artwork(art, directory / "assets/open-models")
+    if art is not None:
+        copy_artwork(art, directory / "assets/open-models")
     shutil.copy2(ROOT / "LICENSE", directory / "LICENSE")
     icon(directory / "geothite.png", 256)
     menu = directory / "install-menu.sh"
@@ -481,9 +493,12 @@ def main(argv=None, *, workspace=ROOT):
     parser.add_argument("--target-dir", type=Path, default=Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target/desktop-build")))
     parser.add_argument("--profile", choices=["dev", "wasm-dev", "release"], default=os.environ.get("GEOTHITE_DESKTOP_PROFILE", "release"))
     parser.add_argument("--jobs", default=os.environ.get("CARGO_BUILD_JOBS", "2"))
+    parser.add_argument("--only-2d", action="store_true")
     parser.add_argument("--skip-build", action="store_true", help="Repackage the last successful build without invoking Cargo")
     parser.add_argument("--notarize", action="store_true", help="Use configured Developer ID and notarytool keychain profile")
     args = parser.parse_args(argv)
+    if args.only_2d and (args.action != "package" or args.skip_build):
+        parser.error("Use --only-2d with a fresh package build.")
     host = {"Darwin": "macos", "Linux": "linux"}.get(platform.system())
     if host is None:
         parser.error("On Windows use tools/build-desktop.ps1 (or just desktop).")
@@ -503,10 +518,11 @@ def main(argv=None, *, workspace=ROOT):
     binary_dir = target / ("debug" if args.profile == "dev" else args.profile)
     started = time.monotonic()
     if not args.skip_build and args.action != "check":
-        build(target, args.profile, args.jobs, workspace)
-    DIST.mkdir(parents=True, exist_ok=True)
-    art = Path(os.environ.get("CRYSTAL_OPEN_MODEL_ROOT", ROOT / "assets/open-models")).resolve()
-    with tempfile.TemporaryDirectory(prefix=".stage-", dir=DIST) as temporary:
+        build(target, args.profile, args.jobs, workspace, only_2d=args.only_2d)
+    distribution = DIST / "2d" if args.only_2d else DIST
+    distribution.mkdir(parents=True, exist_ok=True)
+    art = None if args.only_2d else Path(os.environ.get("CRYSTAL_OPEN_MODEL_ROOT", ROOT / "assets/open-models")).resolve()
+    with tempfile.TemporaryDirectory(prefix=".stage-", dir=distribution) as temporary:
         scratch = Path(temporary)
         validate(binary_dir, pack, art, scratch)
         if args.action in {"build", "check"}:
@@ -528,11 +544,12 @@ def main(argv=None, *, workspace=ROOT):
             install_desktop(staged, DIST / staged.name, installed, register_menu if host == "linux" else None)
             print(f"Installed {installed}. Launch with just desktop-run.")
         else:
+            label = version + "-2d" if args.only_2d else version
             if host == "macos":
-                pending = package_macos(staged, version, identity, notary_profile, scratch)
+                pending = package_macos(staged, label, identity, notary_profile, scratch)
             else:
-                pending = package_linux(staged, version, scratch)
-            archive = publish_package(staged, pending, DIST)
+                pending = package_linux(staged, label, scratch)
+            archive = publish_package(staged, pending, distribution)
             print(f"Created {archive}\nChecksum: {archive}.sha256")
             if host == "macos":
                 print("Open the DMG and drag Geothite.app to Applications.")

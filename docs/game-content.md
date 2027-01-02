@@ -94,13 +94,22 @@ hosted pack digest to each platform. Run the production release checker on
 the complete staged site before promotion. A changed 2D renderer or pack needs
 a matching signed desktop plan. Never keep prior installers for upgrade checks.
 
-Each standalone desktop client ships both views in one executable. The
+Each signed standalone desktop client ships both views in one executable. The
 `desktop` Cargo alias enables `standalone,fullscreen-scaling,voxel-view`.
 It reads the [shared artwork](../assets/open-models/README.md) from Git LFS,
 resizes NPC paintings to the renderer's 512 × 512 samples during the build,
 and embeds those PNGs alongside individually compressed rigs and furniture. The renderer loads them on
 demand. The game pack, save slot and signed update file list stay the same
-when players switch views. Reserve `desktop-2d` for isolated 2D profiling.
+when players switch views. Native builds also compare ordinary gzip with
+lossless byte-plane packing for each GLB and embed the smaller payload.
+The decoder checks the restored model against the original SHA-256.
+Unchanged models can reuse their validated compressed outputs on rebuild.
+
+The desktop client compiles visible and predicted Minnesota terrain from
+the installed pack on its 3D workers. Identical compressed blocks share
+disk space across windows and seasons. No compiled windows ship with the
+app. See [native packaging](native-releases.md#desktop-terrain-and-classic-downloads)
+for cache locations and the classic-only package.
 
 For a Mac-only publication use `just publish-mac` on Apple Silicon. This
 builds from GitHub main and publishes the signed PKG and feed on Pop.

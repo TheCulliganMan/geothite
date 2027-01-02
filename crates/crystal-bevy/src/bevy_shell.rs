@@ -10598,6 +10598,8 @@ include!("bevy_shell/stats_screen.rs");
 include!("bevy_shell/render_mod.rs");
 #[cfg(feature = "voxel-view")]
 mod destination_preload;
+#[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
+pub use destination_preload::compiled_levels::compile_levels;
 #[cfg(feature = "voxel-view")]
 mod summit_backdrop;
 #[path = "bevy_shell/terrain_ledges.rs"]

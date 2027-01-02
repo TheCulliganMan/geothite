@@ -20,6 +20,8 @@ enum Values {
     Float3(Bulk<[u32; 3]>),
     Float4(Bulk<[u32; 4]>),
     Uint16x4(Bulk<[u16; 4]>),
+    Snorm16x2(Bulk<[i16; 2]>),
+    Unorm8x4(Bulk<[u8; 4]>),
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 enum IndexWire {
@@ -83,6 +85,8 @@ impl MeshWire {
                 VertexAttributeValues::Float32x3(v) => Values::Float3(float_bits(v).into()),
                 VertexAttributeValues::Float32x4(v) => Values::Float4(float_bits(v).into()),
                 VertexAttributeValues::Uint16x4(v) => Values::Uint16x4(v.into()),
+                VertexAttributeValues::Snorm16x2(v) => Values::Snorm16x2(v.into()),
+                VertexAttributeValues::Unorm8x4(v) => Values::Unorm8x4(v.into()),
                 _ => return Err("unsupported terrain vertex storage".into()),
             };
             captured.push((id, values));
@@ -131,6 +135,8 @@ impl MeshWire {
                     Values::Float4(v.iter().map(|v| v.map(f32::to_bits)).collect())
                 }
                 VertexAttributeValues::Uint16x4(v) => Values::Uint16x4(v.clone().into()),
+                VertexAttributeValues::Snorm16x2(v) => Values::Snorm16x2(v.clone().into()),
+                VertexAttributeValues::Unorm8x4(v) => Values::Unorm8x4(v.clone().into()),
                 _ => return Err("unsupported terrain vertex storage".into()),
             };
             attributes.push((id, values));
@@ -156,6 +162,8 @@ impl MeshWire {
                 Values::Float3(v) => v.resolve(blobs)?,
                 Values::Float4(v) => v.resolve(blobs)?,
                 Values::Uint16x4(v) => v.resolve(blobs)?,
+                Values::Snorm16x2(v) => v.resolve(blobs)?,
+                Values::Unorm8x4(v) => v.resolve(blobs)?,
             };
         }
         if let Some(indices) = &mut self.indices {
@@ -204,6 +212,21 @@ impl MeshWire {
                 Values::Uint16x4(v) => {
                     attribute.format = VertexFormat::Uint16x4;
                     VertexAttributeValues::Uint16x4(v.into_vec()?)
+                }
+                Values::Snorm16x2(v) => {
+                    if attribute.id != Mesh::ATTRIBUTE_NORMAL.id {
+                        return Err("expected packed normal attribute".into());
+                    }
+                    // Set Bevy's private compression flag via its public API.
+                    // Replace the empty buffer with the exact prepacked bits.
+                    mesh.insert_attribute(attribute, Vec::<[f32; 3]>::new());
+                    mesh.compress_normals().map_err(|e| e.to_string())?;
+                    attribute.format = VertexFormat::Snorm16x2;
+                    VertexAttributeValues::Snorm16x2(v.into_vec()?)
+                }
+                Values::Unorm8x4(v) => {
+                    attribute.format = VertexFormat::Unorm8x4;
+                    VertexAttributeValues::Unorm8x4(v.into_vec()?)
                 }
             };
             mesh.insert_attribute(attribute, values);

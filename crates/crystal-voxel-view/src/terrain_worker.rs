@@ -1,7 +1,7 @@
-//! Owned CPU-only terrain messages. Asset handles never cross Wasm heaps.
-//!
-//! This boundary is experimental and does not register a game system. The
-//! main renderer retains authoritative images and applies completed revisions.
+//! Owned CPU terrain data for native level compilation and browser workers.
+//! The renderer retains authoritative images and applies completed revisions.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod compiled;
 pub(crate) mod blobs;
 #[cfg(all(target_arch = "wasm32", feature = "terrain-worker-browser"))]
 pub(crate) mod browser;

@@ -147,8 +147,9 @@ pub(crate) fn append_styled_patch(
         } else {
             random(coordinates[0], coordinates[1], blade * 7 + 1) * std::f32::consts::TAU
         };
-        let forward = Vec3::new(angle.cos(), 0., angle.sin());
-        let side = Vec3::new(-angle.sin(), 0., angle.cos());
+        let (sin, cos) = angle.sin_cos();
+        let forward = Vec3::new(cos, 0., sin);
+        let side = Vec3::new(-sin, 0., cos);
         let placement = |a: bool, b: bool, salt: u32| {
             let lo = if a { 0.0 } else { 0.18 };
             let hi = if b { 1.0 } else { 0.82 };
@@ -324,8 +325,15 @@ pub(crate) fn append_styled_patch(
         };
         // Evaluate each cross section once. Adjacent faces share the
         // direction of the arch while retaining the fold down the blade.
-        let rows: [[Vec3; 3]; 5] =
-            std::array::from_fn(|r| std::array::from_fn(|c| point(r, c)));
+        // The tip has zero taper. On the sparse grid intermediate sections
+        // only supply the middle point needed for smooth arch normals.
+        let rows: [[Vec3; 3]; 5] = std::array::from_fn(|r| {
+            if r == 4 || r % stride != 0 {
+                [point(r, 1); 3]
+            } else {
+                std::array::from_fn(|c| point(r, c))
+            }
+        });
         let arch: [Vec3; 5] = std::array::from_fn(|r| {
             let lower = rows[r.saturating_sub(1)][1];
             let upper = rows[(r + 1).min(4)][1];
@@ -340,6 +348,9 @@ pub(crate) fn append_styled_patch(
                     rows[row][col + stride],
                 ];
                 for ids in [[0, 1, 2], [0, 2, 3]] {
+                    if row + stride == 4 && ids[1] == 1 {
+                        continue; // Two coincident tip vertices.
+                    }
                     let p = ids.map(|i| p[i]);
                     let normal = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
                     if normal.length_squared() < 0.5 {

@@ -6478,7 +6478,7 @@ mod tests {
             // Native render normals deliberately use Bevy's bounded octahedral
             // representation. Compare the reference in that same format; every
             // position, color, UV and winding bit remains exact.
-            #[cfg(all(not(target_arch = "wasm32"), not(feature = "terrain-worker")))]
+            #[cfg(not(target_arch = "wasm32"))]
             if std::env::var("CRYSTAL_PACKED_GROVE_NORMALS").as_deref() != Ok("off") {
                 fn render_normals(triangles: &mut [Vec<u32>]) {
                     use bevy::{

@@ -1,5 +1,252 @@
 # Finding stalls in native 3D
 
+## Native display and field resolution
+
+Use a 2560×1600 **output** for the Retina comparison, even for the scaled
+run. The field defaults to a 1,024,000-pixel budget (1280×800 at that
+aspect ratio). The projection and streaming bounds still come from the
+output camera. Only the render-world field attachments shrink. The depth
+prepass, AO and field post-processing run at that size. A five-sample
+Catmull–Rom approximation reconstructs the result before the native overlay
+draws dialogue, text and menus. The battle camera has a separate target.
+
+| Native setting | Behavior |
+| --- | --- |
+| `CRYSTAL_WORLD_RESOLUTION=native` | Bypass scaling and reconstruction. Use as the same-build control. |
+| `CRYSTAL_WORLD_RESOLUTION=0.5` | Fix the field at half the output width and height. Accepted scales range from 0.375 to 1. |
+| `CRYSTAL_WORLD_RESOLUTION=adaptive` | macOS default. Start at the pixel budget. After five seconds at one size, sample 90 settled frames. Drop one eighth of the starting scale if the median exceeds 14.5 ms. Recover one step if the 90th percentile is below 10 ms. Limit changes to two steps and reset on output resize. |
+| `CRYSTAL_3D_PACING=off` | Disable the macOS window limiter for headroom measurements. Image targets always run uncapped. |
+| `CRYSTAL_3D_PACING=60` | Enable the 16.67 ms render-thread interval on other native windows too. |
+| `CRYSTAL_FIELD_LOD=off` | Retain outdoor undersides and the original tree thresholds for a geometry control run. |
+| `CRYSTAL_FIELD_NORMALS=full` | Keep full-width normals on large opaque field meshes while leaving the geometry cuts enabled. |
+| `CRYSTAL_BATTLE_QUALITY=performance` | Use the half-size battle arena with a native HUD. Automatic hardware rendering on macOS selects this at 2560×1600. Explicit quality settings still win. |
+
+Check `draws_3d.largest_view_px` against the validated screenshot dimensions.
+The other `draws_3d` fields count scheduled opaque, alpha-mask and transparent
+color calls across 3D views after batching. One multi-draw counts once.
+The counters exclude shadow, prepass, UI and full-screen draws. GPU culling
+can discard geometry inside a call. `render/field_resolve/elapsed_gpu` gives
+the reconstruction cost on adapters supporting pass timestamps.
+
+Match frame IDs to the open-closed interval from `submitted_start` through
+`submitted_end` in `gpu-completions.txt`. Check the actual route in
+`walk.movement.csv` too. A synthetic walk can start before the readback
+drain ends, so use the surrounding frame records for a crossing that
+precedes the timed window. Check `camera-orbit.txt` for all 16 sectors.
+When comparing pipeline inventories, separate newly published descriptors
+from state changes on earlier async requests.
+
+For the isolated coastal route, use the queued renderer with
+`--map MnDuluth --x 64 --y 8 --view 3d --hour 12 --date 2026-07-15 --measure <fresh-directory> --seconds 6 --walk north-shore`
+and the same external pack on both runs. Set
+`CRYSTAL_MEASURE_PROGRESSIVE=1`, `CRYSTAL_RENDER_TEST_WALK_INPUT=synthetic`
+and `CRYSTAL_RENDER_TEST_WALK_STEPS=1`. This disposable fixture accepts no
+saves. It extends the short observation until Grand Marais (4, 9). Include
+`startup.first_surface`, `movement.sample`, `presentation.frame` and
+`render.pipeline_inventory` in the loading trace. Report the six CPU
+presentation gaps at changes of map separately from GPU completions and
+from stationary runs in each of the eight North Shore Trail chunks.
+
+### Compile native terrain ahead of time
+
+`just levels MnDuluth,MnMinneapolis` requests the shared native renderer,
+then loads the configured Minnesota pack once and compiles both seasons in
+one process. Supply the external pack path as the second argument to
+override the local configuration. The map form samples the centers of the
+eight-tile streaming grid. A connected arrival, a turn or a starting point
+can request a different origin. For an exact workload use
+`just levels path/to/windows.json` with an array of source-cell origins,
+for example `[["MnDuluth",116,40],["MnDuluthMart",-48,-48]]`.
+Take the unique map and origin pairs from `region.build_source` and
+`region.compiled_hit`, including speculative requests. The camera origins
+in the movement CSV can differ from the terrain workers' requests.
+
+By default the compiler uses a leafed July day and a winter day selected
+with the game's snow-depth forecast. The renderer also accepts
+`--compile-levels DIR --windows FILE --date YYYY-MM-DD --hour 12` for a
+single fixture with an explicit `--pack`. An explicit date can select
+spring blossoms or a snow-free winter. The compiler rejects disabled
+field and tree LOD or full-width profiling overrides. It must reopen and
+restore each compressed window before counting it as complete.
+
+The compiler gives each map its own active source context. The heights
+around St. Anthony Falls differed slightly when Minneapolis was a remote
+sheet, even for the same market window. Water-only sheets use a legal
+disposable map anchor when there is no walking tile. The compiler sends
+no inputs and reads no saves. Repeating a batch restores matching files
+and only rebuilds missing or invalid ones.
+
+Keep offline output outside Git. The profiling renderer and `just levels`
+use `content-packs/compiled-levels` or an explicit `CRYSTAL_COMPILED_LEVELS`
+directory. The offline batch has no eviction limit. Each `.glev` lists
+immutable LZ4 blocks stored as `.gblk` files. Report the directory's size
+for actual storage because logical window sizes count shared blocks repeatedly.
+The desktop app normally uses a [bounded user cache](native-releases.md#desktop-terrain-and-classic-downloads).
+Setting either the explicit directory or the strict coverage flag keeps
+gameplay read-only for profiling. Use the same native build, profiles and art. The
+lookup includes the renderer kernel, projected cells, sampled art,
+terrain data and detail settings. Animation families use a fixed phase
+for lookup. Actor movement, camera motion and session revision numbers
+do not create variants. The live atlas, actors, effects, water resources,
+visibility and GPU uploads still run at play time. Builds for two dates
+do not cover every possible source change.
+
+Set `CRYSTAL_REQUIRE_COMPILED_LEVELS=1` on an isolated native 3D measurement.
+The process must report nonzero full coverage. Missing, damaged, stale
+or unfinished requests fail that measurement. Ordinary play retains the
+asynchronous builder for uncovered windows, caves and changed sources.
+Compare with an empty level directory in a separate process with the
+requirement unset. Include `region.worker`, `region.compiled` and
+`region.build_source` in the trace. Compare worker durations separately
+from frame intervals. A successful read still requires buffer uploads.
+
+For a strict 60 Hz result put the `--measure` output under
+`CASE/measurement`, `GEOTHITE_FRAME_PROFILE` at `CASE/profile.jsonl` and
+`CRYSTAL_LOADING_TRACE` at `CASE/loading.json`. Include the level trace
+prefixes above and `render.pipeline_inventory`. Enable
+`CRYSTAL_TRACE_PIPELINE_INVENTORY=1` and GPU validation. Run
+`just frame-budget CASE` on that measurement, or run
+`python3 -B tools/native_frame_budget.py CASE1 CASE2` for several.
+It returns failure for incomplete evidence, uncovered terrain, new,
+waiting or failed pipelines, GPU poll errors, fewer than 60 queue
+completions per second, p99 over 16.67 ms or a 100 ms stall. It never
+launches a build or starts gameplay. This is a local measurement gate.
+It does not certify display presentation or a different GPU.
+
+### Geometry inputs
+
+Blender 4.5.17 inspected 477 source scenes through `bpy`. These are
+render-enabled mesh objects in the source scene, counting the base mesh
+and its loop triangles once per object, before modifiers. Slots include
+repeated materials. Model libraries contain alternative parts and seasons,
+so these counts cannot be added together to estimate a frame.
+
+| Source in `art/northstar-authored` | Mesh objects | Vertices | Triangles | Slots | Materials |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| waymarkers | 506 | 482,615 | 737,314 | 4,024 | 109 |
+| trail-steps | 373 | 372,181 | 565,884 | 3,672 | 108 |
+| lakestore | 210 | 203,412 | 356,108 | 2,400 | 126 |
+| pinecamp | 23 | 35,108 | 65,312 | 374 | 69 |
+| outcrops | 27 | 28,910 | 52,960 | 333 | 88 |
+| duluthmart | 5 | 28,048 | 50,336 | 86 | 69 |
+| grove-hardwoods | 6 | 16,484 | 23,659 | 6 | 1 |
+| grove-wetland | 4 | 11,486 | 15,758 | 4 | 1 |
+
+A second pass checked exact triangle coordinates within each of 12
+libraries' individual objects. Only pinetower (272) and waymarkers (200)
+had matching triangle positions, facing and material slot. Lakewalk had
+91 opposite-facing pairs. Coincidence across independently placed objects
+does not prove a face is hidden. Transparent cutaways can expose joins,
+and a normal or pigment seam may require distinct vertices.
+
+The Rust scene preparation trace `region.prepare_linked` counted 863,387
+solid and 1,940 textured triangles for the Duluth field, and 338,078 solid
+and 54 textured triangles for the staged Mart. This is one preparation
+stage before culling. Authored pigment is already batched into scenery
+meshes. Groves share mesh handles and their distant crowns. Dense static
+studio paint and stone groups can now use 64-pixel directional tiles
+alongside the 96-pixel tree and 128-pixel building tiles. The bake stores
+color, normal and depth. The original geometry remains available for
+nearby views, collision and fading. Moving, illuminated and glazed prop
+markers do not qualify for the new path.
+
+`region.geometry_lod` counts solid triangles and vertices in each
+eligible outdoor preparation before and after trimming. Only rigid,
+downward horizontal faces qualify. Bounds and the coverage used by the
+encounter camera come from the complete source. The opaque draw can
+drop unused vertices while the sorted reveal leaves keep their original
+indices. Use `frame.tree_lod` to measure crown substitutions separately.
+These counters describe different work and do not sum to GPU primitives.
+
+Use `region.chunk_residency` and `region.mesh_budget` to separate reuse
+from uploads. Static chunks share normalized vertex and index streams.
+Transforms and materials remain local. Pending reservations stay private
+until insertion. Speculative publication has half the shared byte, CPU
+and batch allowance, with a one-mesh progress exception. Native dense
+domains contain at most 32,768 vertices and 98,304 indices.
+
+### Native Vulkan comparisons
+
+The working builds below used the shared optimized development renderer on
+Windows, a Radeon RX 7900 XTX, High quality, CPU clustering and a 2560×1600
+image target. All comparisons started at noon on July 15, 2026. The table
+uses milliseconds and one uncapped observation per setting. Measurements
+exclude the validation readback. GPU opaque time covers just that pass.
+The 60 Hz goal gives each frame 16.67 ms. These numbers cannot establish
+Metal performance or display pacing.
+
+| Fixture and change | Median | p95 | p99 | GPU opaque median |
+| --- | ---: | ---: | ---: | ---: |
+| Duluth (77, 40), native field | 7.83 | 13.94 | 20.28 | 5.90 |
+| Same build `5e5f396844eb`, 1280×800 field | 5.76 | 8.73 | 10.05 | 2.67 |
+| Same tile at 1280×800, original fragment source | 4.30 | 5.75 | 12.41 | 2.88 |
+| Same build `09a5db8ad692`, specialized fragment | 3.93 | 6.28 | 12.62 | 2.67 |
+| Minneapolis (51, 47), original tree thresholds and undersides | 4.51 | 5.31 | 5.90 | 2.22 |
+| Same build `336a1b8b2749`, field LOD enabled | 4.11 | 5.03 | 5.65 | 2.17 |
+
+The Duluth reconstruction pass took 0.04 ms at the median. Both resolution
+runs scheduled 22 color draws. The fragment change saved GPU time while
+the observed tail varied in the opposite direction. At the Minneapolis
+market, 27,315 of 759,054 eligible triangles and 52,403 vertices were
+removed. Both runs scheduled 37 color draws. Distant trees retain fewer
+small accents such as individual fruit.
+
+The 16-second Duluth rotation covered all 16 sectors in both builds.
+The longest interval fell from 4,157 ms to 10.62 ms between
+`2c1bd35762e5` and `09a5db8ad692`. One new alpha-blend pipeline appeared
+in the original window and none in the updated run. These builds also
+differed in field resolution and other shared changes.
+
+On the 16-step Duluth walk the median, p95 and p99 changed from
+7.51 / 11.74 / 18.60 ms to 4.49 / 10.47 / 13.04 ms. The new pipeline
+count went from 11 to zero. The Mart crossing still peaked at 24.62 ms
+before the new timed interval. Route 1 still peaked at 77.32 ms there.
+
+On the native Route 16 trainer-entry fixture, warmup brought the new
+pipeline count from 18 to zero. Reusing the field's stone images and
+the checked trainer configuration brought the longest interval from
+189.10 ms after warmup alone to 29.79 ms at full arena resolution
+or 27.11 ms at half resolution. The original worst was 5,484.53 ms.
+The new full-resolution median was 5.13 ms against 4.21 ms originally.
+These numbers include entry, preparation and the live battle.
+
+The 28 stationary comparisons covered 19 towns and destinations
+(two Minneapolis views) and all eight North Shore Trail chunks.
+All 28 optimized p99 values were within 16.67 ms. Ely still had a
+259 ms outlier. Warming the rigid layout and finish variants brought
+the worst Ely interval to 6.10 ms with zero new pipelines in a focused
+repeat. The Minneapolis market on the same build peaked at 5.96 ms.
+
+### Continuous North Shore results
+
+The final two pairs used `2932169f4ad5` and the same 1280×800 field.
+The second pair ran in reverse order. The original single-file format
+restored 866 windows across 61 maps from 20,445,781,269 bytes. This
+measurement predates the block cache and describes an offline fixture. Those
+433 origins cover the selected fixtures, including lookahead and forced
+rebases. They are a subset of all possible windows.
+
+| Route | Worker median ms | First surface s | Queue/s | Median ms | p95 ms | p99 ms | Worst ms | New pipelines |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Source A | 942.69 | 19.42 | 87.30 | 10.49 | 17.80 | 23.81 | 61.49 | 0 |
+| Compiled A, 61/61 hits | 118.99 | 7.04 | 84.02 | 10.89 | 18.24 | 23.97 | 219.54 | 3 |
+| Compiled B, 60/60 hits | 120.15 | 7.87 | 92.51 | 9.75 | 16.88 | 23.04 | 64.09 | 0 |
+| Source B | 828.62 | 9.89 | 76.22 | 11.63 | 21.56 | 27.88 | 70.17 | 0 |
+
+The compiled route reduced worker time in both pairs. Earlier terrain
+readiness also started the timed interval sooner and included more of
+the walk and async shader work. Compare the entire movement CSV as well.
+In pair A the full movement p95 changed from 20.74 to 18.06 ms. In B
+it changed from 20.55 to 17.28 ms. Both compiled runs failed the frame
+budget. The main thread took 212.84 ms during frame 998 of A, with no
+single instrumented phase accounting for the pause. It did not recur
+in B. Grand Marais arrival and render preparation still require work.
+Further scaling alone did not solve the slow frames. On the prior
+compiled build the p95 values at 1280, 1120 and 960 pixels wide were
+17.18, 17.50 and 18.90 ms respectively.
+
+### Recording a frame profile
+
 Set `GEOTHITE_FRAME_PROFILE` to a **new file** before starting a native
 voxel-view client built with the profiler. The parent directory must exist.
 The profiler is off by default. If the file exists or cannot be opened, the
@@ -159,12 +406,16 @@ can still block the render thread for hundreds of milliseconds. High uses
 Gaussian shadows on both sides of a doorway. Its warmup skips the alternate
 hardware filter. Lower presets can still prepare both filters.
 
-The Mac warmup uses staged destinations, actor cards and the first field's
+The native warmup uses staged destinations, actor cards and the first field's
 building and tree fade materials. It also prepares the shared skinned
 creature layout for color, shadows and the camera prepass. The first field
 drains available work during loading and allows the environment map to
 reach the view. Streaming another terrain window leaves the warmup closed.
-Bevy keeps the compiled pipelines for the session. A new material, mesh
+The first field also supplies the opaque terrain layouts for dry surfaces,
+water atlases and outdoor paint. The macOS backend has no application-managed
+binary pipeline cache here. Reconstructing the keys from actual prepared
+materials and view layouts on each launch avoids storing device-specific
+or stale binaries. Bevy keeps compiled pipelines for the session. A new material, mesh
 layout or lighting configuration can still require compilation on first use.
 
 To isolate this cost, use the Duluth setup below with
@@ -365,13 +616,12 @@ skips the confirmed worker queue, including on repeat encounters. A skin
 alone is insufficient because the worker may still be measuring its
 geometry. Missing art retains the normal demand loader and error reporting.
 
-On Windows and Linux with asynchronous pipeline compilation, a hardware
-renderer can warm the existing battle camera on its private 1×1 target.
-After 30 settled Minnesota field frames, at most two offscreen draws can
-use spare pipeline slots for the contact shadow and ball materials.
-`battle.warm_view` marks each request. An encounter permanently ends this
-warmup. The real lineup, arena and final resolution still need their own
-preparation. The synchronous preview above skips early camera warmup.
+The native hardware renderer can warm the battle camera on its private
+1×1 target during the initial Minnesota field handoff, including on
+synchronous drivers. Two offscreen requests supply the view key for
+the ball, contact shadow, skinned models and compact terrain layouts.
+`battle.warm_view` marks each request. An encounter ends the warmup.
+The real lineup, arena, effects and final resolution still need preparation.
 
 Native Minnesota room changes can reuse the preloaded source tiles and
 atlas when the map, crop, drawing inputs and texture handles agree.

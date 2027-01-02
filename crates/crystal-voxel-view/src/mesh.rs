@@ -524,14 +524,22 @@ impl TerrainImageSamples {
     pub fn capture(frame: &VisualWorldFrame, images: &Assets<Image>) -> Self {
         let mut samples = Self::default();
         let mut previous = None;
-        for tile in &frame.tiles {
-            let id = tile.texture.id();
+        for texture in frame.tiles.iter().flat_map(|tile| {
+            let active = std::iter::once(&tile.texture);
+            // The compiled geometry key uses frame zero of each strip.
+            // Always retain the current frame for live terrain generation.
+            #[cfg(all(not(target_arch = "wasm32"), feature = "terrain-worker"))]
+            let active = active.chain(tile.animation_frames.as_ref()
+                .and_then(|family| family.first()).filter(|image| image.id() != tile.texture.id()));
+            active
+        }) {
+            let id = texture.id();
             if previous == Some(id) {
                 continue;
             }
             previous = Some(id);
             samples.pixels.entry(id).or_insert_with(|| {
-                let Some(image) = images.get(&tile.texture) else {
+                let Some(image) = images.get(texture) else {
                     return TileImageSample::Invalid;
                 };
                 let Some(pixels) = &image.data else {

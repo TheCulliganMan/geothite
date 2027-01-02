@@ -41,6 +41,7 @@ ciborium = { workspace = true, optional = true }
 bytemuck = { version = "1", features = ["extern_crate_alloc"], optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+lz4_flex = { version = "0.13.1", optional = true }
 # Let moving PBR meshes receive the same finite panes as the terrain shader.
 bevy = { workspace = true, features = ["area_light_luts"] }
 
@@ -53,7 +54,7 @@ js-sys = { workspace = true, optional = true }
 standalone-artwork = []
 # Main-renderer QA bridge; the isolated CPU worker does not include this.
 terrain-worker-browser = ["terrain-worker", "dep:wasm-bindgen", "dep:js-sys"]
-terrain-worker = ["dep:ciborium", "dep:bytemuck"]
+terrain-worker = ["dep:ciborium", "dep:bytemuck", "dep:lz4_flex"]
 actor-worker = ["terrain-worker"]
 actor-worker-browser = ["actor-worker", "dep:wasm-bindgen", "dep:js-sys"]
 people-review = ["bevy/bevy_winit", "bevy/x11", "bevy/png"]

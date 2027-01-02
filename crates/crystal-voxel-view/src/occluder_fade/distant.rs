@@ -14,7 +14,7 @@ use std::sync::{Arc, Weak};
 mod bake;
 
 pub(super) struct Source {
-    building: bool,
+    pub(super) side: usize,
     center: Vec3,
     radius: f32,
     positions: Vec<[f32; 3]>,
@@ -22,15 +22,32 @@ pub(super) struct Source {
     indices: Vec<u32>,
 }
 
-pub(crate) fn buildings(groups: &mut [PreparedGroup], ranges: &[std::ops::Range<usize>]) {
+pub(crate) fn outdoor_scenery(groups: &mut [PreparedGroup], ranges: &[std::ops::Range<usize>]) {
     for group in groups {
         if ranges.contains(&group.source_range) {
             prepare(group, true);
+        } else if group.overlay.is_none() && group.opaque_leaf.as_ref().is_some_and(|leaf| {
+            // Only dense, opaque studio paint and mineral pieces. Exclude
+            // lights, glazing, live paint, moving parts and wind markers.
+            let mesh = &leaf.mesh;
+            let half = Vec3::from(leaf.bounds.half_extents);
+            mesh.indices().is_some_and(|indices| indices.len() >= 3 * 1024)
+                && half.max_element() < 2.5 * half.y
+                && matches!(mesh.attribute(Mesh::ATTRIBUTE_UV_0),
+                    Some(VertexAttributeValues::Float32x2(uvs)) if uvs.iter().all(|uv|
+                        *uv == crate::scenery_finish::ATLAS_PAINT_UV ||
+                        *uv == crate::scenery_finish::ATLAS_STONE_UV))
+        }) {
+            prepare_at_size(group, 64);
         }
     }
 }
 
 pub(crate) fn prepare(group: &mut PreparedGroup, building: bool) {
+    prepare_at_size(group, if building { 128 } else { 96 });
+}
+
+pub(super) fn prepare_at_size(group: &mut PreparedGroup, side: usize) {
     if !tree_lod::enabled() || cfg!(target_arch = "wasm32") {
         return;
     }
@@ -76,7 +93,7 @@ pub(crate) fn prepare(group: &mut PreparedGroup, building: bool) {
         return;
     }
     group.sprite = Some(Arc::new(Source {
-        building,
+        side,
         center,
         radius,
         colors,
@@ -191,8 +208,10 @@ fn sync(
         } else {
             tree_lod::projected_height(bounds, world, clip).unwrap_or(f32::INFINITY)
         };
-        let building = placement.0.building;
-        let enter = if building { 0.145 } else { 0.105 };
+        // Budget the projected silhouette against the actual baked texels.
+        // Don't chase individual adaptive resolution steps as the camera moves.
+        let side = placement.0.side as f32;
+        let enter = (side - 12.) / 800.;
         let leave = enter + 0.025;
         if height >= leave || !height.is_finite() {
             if let Some((original, material)) = placement.1.take() {

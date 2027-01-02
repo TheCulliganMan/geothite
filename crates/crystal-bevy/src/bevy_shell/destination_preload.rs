@@ -2,6 +2,9 @@
 use super::*;
 
 mod projection;
+#[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
+#[path = "compiled_levels.rs"]
+pub(super) mod compiled_levels;
 #[cfg(not(target_arch = "wasm32"))]
 mod workers;
 
@@ -814,6 +817,22 @@ fn compose_source_frame(
     )
     .context("destination viewport")?;
     let window = visual_world_map_window(true, IVec2::new(i32::from(x), i32::from(y)), map);
+    compose_window(snapshot, runtime, map, period, cache, images, request, window, (x, y))
+}
+
+fn compose_window(
+    snapshot: &RuntimeShellSnapshot,
+    runtime: &BevyRuntimeShell,
+    map: &crate::RuntimeMapCatalogSnapshot,
+    period: &str,
+    cache: &mut RenderedTilesetArt,
+    images: &mut Assets<Image>,
+    request: Request<'_>,
+    window: VisualWorldWindow,
+    (x, y): (i16, i16),
+) -> Result<Option<crystal_render_api::VisualWorldFrame>> {
+    let (width, height) =
+        render_tile_bounds_i16(&map.map_name, map.attributes.width, map.attributes.height)?;
     let streaming = matches!(&request, Request::Stream { .. });
     #[cfg(not(target_arch = "wasm32"))]
     let slot = if streaming {

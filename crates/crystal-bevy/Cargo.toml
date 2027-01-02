@@ -39,7 +39,6 @@ crystal-net = { workspace = true, features = ["hosted-client"] }
 ratatui = { version = "0.30", default-features = false }
 crystal-tui-view.workspace = true
 crystal-render-api = { workspace = true, optional = true }
-crystal-voxel-view = { workspace = true, optional = true }
 fastrand = "2"
 getrandom = { version = "0.3", features = ["wasm_js"] }
 image.workspace = true
@@ -51,6 +50,7 @@ wgpu = { version = "30.0.1", default-features = false, optional = true }
 uuid = { workspace = true, features = ["js"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+crystal-voxel-view = { workspace = true, optional = true, features = ["terrain-worker"] }
 lz4_flex = { version = "0.13.1", optional = true }
 bevy = { workspace = true, optional = true, features = ["multi_threaded", "x11", "bevy_gilrs"] }
 rodio = { version = "0.18.1", default-features = false }
@@ -65,6 +65,7 @@ objc2 = { version = "0.5.2", optional = true }
 objc2-foundation = { version = "0.2.2", features = ["NSString", "NSGeometry"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+crystal-voxel-view = { workspace = true, optional = true }
 base64.workspace = true
 js-sys.workspace = true
 wasm-bindgen.workspace = true

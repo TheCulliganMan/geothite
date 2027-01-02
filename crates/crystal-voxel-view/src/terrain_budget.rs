@@ -59,16 +59,23 @@ impl Budget {
         budget
     }
 
-    pub(super) fn admit(&self, size: usize) -> bool {
+    pub(super) fn admit(&self, size: usize, speculative: bool) -> bool {
         let pending = self.in_flight.load(Ordering::Acquire);
         // Back off before the hard gate. Keep a path for one oversized
         // spatial draw, and bound tiny batches that cost little to insert
         // but incur individual extraction, allocation and command overhead.
         let limit = if pending >= 2 { BYTES_PER_FRAME / 2 } else { BYTES_PER_FRAME };
+        // A destination can run before a live rebase. Leave at least half
+        // the admission window for the field, even with many tiny prop draws.
+        let (limit, batches, cpu) = if speculative {
+            (limit / 2, MAX_BATCHES / 2, CPU_TIME / 2)
+        } else {
+            (limit, MAX_BATCHES, CPU_TIME)
+        };
         let mut ledger = self.ledger.lock().expect("terrain budget lock");
-        if pending >= MAX_IN_FLIGHT || ledger.batches >= MAX_BATCHES
+        if pending >= MAX_IN_FLIGHT || ledger.batches >= batches
             || (ledger.batches != 0
-                && (ledger.bytes.saturating_add(size) > limit || ledger.cpu >= CPU_TIME))
+                && (ledger.bytes.saturating_add(size) > limit || ledger.cpu >= cpu))
         {
             ledger.deferred += 1;
             return false;
@@ -139,15 +146,23 @@ mod tests {
     fn shared_budget_limits_small_draws_and_keeps_oversized_progress() {
         let budget = Budget::default();
         for _ in 0..MAX_BATCHES {
-            assert!(budget.admit(2));
+            assert!(budget.admit(2, false));
         }
-        assert!(!budget.clone().admit(2));
+        assert!(!budget.clone().admit(2, false));
         let budget = Budget::default();
         budget.in_flight.store(2, Ordering::Relaxed);
-        assert!(budget.admit(BYTES_PER_FRAME / 2));
-        assert!(!budget.admit(1));
+        assert!(budget.admit(BYTES_PER_FRAME / 2, false));
+        assert!(!budget.admit(1, false));
         let budget = Budget::default();
-        assert!(budget.admit(BYTES_PER_FRAME + 1));
-        assert!(!budget.admit(1));
+        assert!(budget.admit(BYTES_PER_FRAME + 1, false));
+        assert!(!budget.admit(1, false));
+    }
+
+    #[test]
+    fn neighboring_uploads_leave_room_for_the_visible_field() {
+        let budget = Budget::default();
+        assert!(budget.admit(BYTES_PER_FRAME / 2, true));
+        assert!(!budget.admit(1, true));
+        assert!(budget.admit(BYTES_PER_FRAME / 2, false));
     }
 }

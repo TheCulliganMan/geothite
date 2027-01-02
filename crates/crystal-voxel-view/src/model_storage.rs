@@ -5,10 +5,12 @@ use serde::{Deserialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 use std::{borrow::Cow, io::Read};
 
+use self::packing::FORMAT;
+
 pub(crate) mod geometry;
+mod packing;
 pub(crate) mod pieces;
 
-const FORMAT: &str = "geothite-model-gzip-file-v1";
 const MAX_MODEL_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Clone, Copy)]
@@ -49,6 +51,8 @@ pub(crate) use include_model;
 #[serde(deny_unknown_fields)]
 struct Compressed<'a> {
     storage: &'a str,
+    #[serde(default)]
+    reordered: bool,
     bytes: usize,
     sha256: &'a str,
     gzip_bytes: usize,
@@ -96,6 +100,9 @@ pub(crate) fn decode_bytes(source: Source<'_>) -> Result<Cow<'_, [u8]>, String> 
         .map_err(|e| e.to_string())?;
     if decoded.len() != envelope.bytes || !decoder.into_inner().is_empty() {
         return Err("model decoded size or gzip boundary differs".into());
+    }
+    if envelope.reordered && !packing::reorder(&mut decoded, true) {
+        return Err("invalid packed model layout".into());
     }
     if format!("{:x}", Sha256::digest(&decoded)) != envelope.sha256 {
         return Err("model decoded SHA-256 differs".into());

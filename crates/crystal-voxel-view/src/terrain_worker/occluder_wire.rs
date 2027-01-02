@@ -22,6 +22,8 @@ pub(crate) struct GroupTable {
 
 #[derive(Serialize, Deserialize)]
 struct GroupWire {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sprite_side: Option<usize>,
     source_range: [u64; 2],
     surface: u32,
     leaves: Vec<LeafWire>,
@@ -864,6 +866,7 @@ impl Capture {
             return Err("terrain overlay nesting exceeds limit".into());
         }
         Ok(GroupWire {
+            sprite_side: group.sprite.as_ref().map(|source| source.side),
             source_range: range_wire(&group.source_range)?,
             surface: self.surface(&group.surface)?,
             leaves: group
@@ -896,10 +899,12 @@ impl Capture {
 }
 
 impl GroupTable {
-    pub(crate) fn capture(groups: &[PreparedGroup]) -> Result<Self, String> {
+    pub(crate) fn capture<'a>(
+        groups: impl IntoIterator<Item = &'a PreparedGroup>,
+    ) -> Result<Self, String> {
         let mut capture = Capture::default();
         let groups = groups
-            .iter()
+            .into_iter()
             .map(|group| capture.group(group, 0))
             .collect::<Result<_, _>>()?;
         Ok(Self {
@@ -959,7 +964,7 @@ impl GroupFrame {
         }
     }
     fn finish(self, surfaces: &[Arc<CollisionSurface>]) -> Result<PreparedGroup, String> {
-        Ok(PreparedGroup {
+        let mut group = PreparedGroup {
             sprite: None,
             source_range: range(self.wire.source_range)?,
             surface: surfaces
@@ -979,7 +984,14 @@ impl GroupFrame {
             residual_opacity: f32::from_bits(self.wire.residual_opacity),
             camera_wall: self.wire.camera_wall.map(|p| p.map(f32::from_bits)),
             runtime_lazy_sorted: self.wire.runtime_lazy_sorted,
-        })
+        };
+        if let Some(side) = self.wire.sprite_side {
+            if !matches!(side, 64 | 96 | 128) {
+                return Err("invalid distant scenery resolution".into());
+            }
+            distant::prepare_at_size(&mut group, side);
+        }
+        Ok(group)
     }
 }
 

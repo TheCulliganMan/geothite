@@ -104,6 +104,10 @@ mod world_stream_camera_trace;
 pub use world_stream::{WorldStreamStatus, WorldStreamTarget};
 #[cfg(not(target_arch = "wasm32"))]
 mod pipeline_preload;
+#[cfg(not(target_arch = "wasm32"))]
+pub use pipeline_preload::overlay::warm_battle_overlay;
+#[cfg(not(target_arch = "wasm32"))]
+mod world_resolution;
 pub use destination_preload::{
     DestinationPreload, stage_source_atlas, supported as destination_preload_supported,
 };
@@ -445,6 +449,8 @@ impl Plugin for VoxelViewPlugin {
         loading_trace::register(app);
         #[cfg(not(target_arch = "wasm32"))]
         pipeline_preload::register(app);
+        #[cfg(not(target_arch = "wasm32"))]
+        world_resolution::register(app);
         #[cfg(not(target_arch = "wasm32"))]
         progressive_field::register(app);
 
@@ -1023,7 +1029,7 @@ fn prepare_runtime_terrain(
     if minnesota::outdoors(&build_frame.map_id) {
         let mut buildings = terrain.coverage_fade_ranges.clone();
         buildings.extend(terrain.rigid_buildings.iter().map(|building| building.vertices.clone()));
-        occluder_fade::distant::buildings(&mut fade_solid_groups, &buildings);
+        occluder_fade::distant::outdoor_scenery(&mut fade_solid_groups, &buildings);
     }
     occluder_fade::use_source_depth_coverage_fade(
         &mut fade_textured_groups,
@@ -1122,6 +1128,14 @@ fn prepare_runtime_terrain(
                 source_bounds,
             ));
         }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if minnesota::outdoors(&build_frame.map_id) && cave_enclosure.is_none() {
+        occluder_fade::field_lod::prepare(
+            &build_frame.map_id,
+            &mut solid_meshes,
+            &mut fade_solid_groups,
+        );
     }
     BuiltTerrain {
         hatchery_swimmers,
@@ -2856,12 +2870,23 @@ fn sync_terrain(
             // vertex/index buffer. Keep that work on the compute task too;
             // doing it when polling the completed build caused a deterministic
             // 30-45 ms main-thread hitch several seconds into 2.5D movement.
-            let terrain = mesh::begin_runtime_terrain_mesh_with_profiles(
+            let build = || {
+                mesh::begin_runtime_terrain_mesh_with_profiles(
+                    &build_frame,
+                    &samples,
+                    &profile_document,
+                )
+                .map(|terrain| prepare_runtime_terrain(terrain.into_streamed(), &build_frame))
+            };
+            #[cfg(feature = "terrain-worker")]
+            let terrain = terrain_worker::compiled::get_or_build(
                 &build_frame,
                 &samples,
                 &profile_document,
-            )
-            .map(|terrain| prepare_runtime_terrain(terrain.into_streamed(), &build_frame));
+                build,
+            );
+            #[cfg(not(feature = "terrain-worker"))]
+            let terrain = build();
             let water = (terrain.is_ok()
                 && !std::env::var("CRYSTAL_WATER_IMAGE_WARMUP")
                     .is_ok_and(|value| matches!(value.as_str(), "0" | "off" | "false")))
@@ -3081,7 +3106,7 @@ fn sync_terrain(
         cache.key = Some(next_key.clone());
         bind_preloaded_compositor(frame, cache);
     }
-    cache.uploads.advance(meshes);
+    cache.uploads.advance_with_priority(meshes, builds.speculative);
     let ready = cache.key.as_ref() == Some(&next_key) && cache.uploads.ready();
     if ready {
         if let Some(built) = &mut cache.built_frame {
@@ -3949,8 +3974,18 @@ pub fn configure_surface_discard_diagnostics(legacy: bool) -> Result<(), String>
         .map_err(|_| "surface discard diagnostics already configured".to_owned())
 }
 
+// A texture-backed river can share a draw with its banks. Never infer the
+// family from the camera position, transient weather or a single vertex.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum SurfaceFamily {
+    Atlas,
+    Dry,
+    Exterior,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct VoxelSurfaceKey {
+    family: SurfaceFamily,
     source_alpha_cutoff: bool,
     coverage_fade: bool,
     depth_prepass_palette: bool,
@@ -3969,6 +4004,13 @@ impl From<&VoxelSurface> for VoxelSurfaceKey {
 impl VoxelSurfaceKey {
     fn for_mode(surface: &VoxelSurface, legacy: bool) -> Self {
         Self {
+            family: if cfg!(target_arch = "wasm32") || surface.water_mask.is_some() {
+                SurfaceFamily::Atlas
+            } else if surface.cave_reveal.z > 0. && surface.painted_bedrock.is_some() {
+                SurfaceFamily::Exterior
+            } else {
+                SurfaceFamily::Dry
+            },
             source_alpha_cutoff: legacy || surface.cutaway.fade.w > 0.0,
             coverage_fade: legacy || surface.cutaway.fade.w != 0.0,
             depth_prepass_palette: TREE_DEPTH_PREPASS.get().copied().unwrap_or(false)
@@ -4025,6 +4067,13 @@ impl MaterialExtension for VoxelSurface {
         ));
         if let Some(fragment) = descriptor.fragment.as_mut() {
             fragment.shader_defs.push(distant);
+            let family = key.bind_group_data.family;
+            fragment.shader_defs.push(bevy::shader::ShaderDefVal::Bool(
+                "VOXEL_DRY".into(), family != SurfaceFamily::Atlas,
+            ));
+            fragment.shader_defs.push(bevy::shader::ShaderDefVal::Bool(
+                "VOXEL_EXTERIOR".into(), family == SurfaceFamily::Exterior,
+            ));
             // StandardMaterial intentionally omits normals for unlit paint.
             // Our contact pass needs actual surface normals and the same
             // source cutouts/camera apertures as the visible pass. Shadow and
@@ -5141,6 +5190,7 @@ mod renderer_tests {
         assert_eq!(
             VoxelSurfaceKey::for_mode(&surface, false),
             VoxelSurfaceKey {
+                family: if cfg!(target_arch = "wasm32") { SurfaceFamily::Atlas } else { SurfaceFamily::Dry },
                 source_alpha_cutoff: false,
                 coverage_fade: false,
                 depth_prepass_palette: false,
@@ -5160,6 +5210,7 @@ mod renderer_tests {
                 assert_eq!(
                     VoxelSurfaceKey::for_mode(&surface, true),
                     VoxelSurfaceKey {
+                        family: key.family,
                         source_alpha_cutoff: true,
                         coverage_fade: true,
                         depth_prepass_palette: false,
@@ -5211,6 +5262,7 @@ mod renderer_tests {
         use bevy::pbr::MeshPipelineKey as Key;
         let layout = depth_qa_layout(false, false);
         let palette = VoxelSurfaceKey {
+            family: SurfaceFamily::Dry,
             source_alpha_cutoff: false,
             coverage_fade: false,
             depth_prepass_palette: true,
@@ -5260,6 +5312,7 @@ mod renderer_tests {
         let tagged = depth_qa_layout(true, false);
         let skinned = depth_qa_layout(false, true);
         let palette = VoxelSurfaceKey {
+            family: SurfaceFamily::Dry,
             source_alpha_cutoff: false,
             coverage_fade: false,
             depth_prepass_palette: true,

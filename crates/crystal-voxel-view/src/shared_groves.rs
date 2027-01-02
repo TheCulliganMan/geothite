@@ -165,15 +165,14 @@ fn prepare_surface_for_draw(source: SurfaceMeshData, swaps_detail: bool, sprite:
     ) {
         occluder_fade::compact_palette_group_uv0(&mut groups);
     }
-    // The worker wire currently carries float attributes. Keep its ABI and
-    // browser output unchanged; native render copies use Bevy's own decoder.
-    #[cfg(all(not(target_arch = "wasm32"), not(feature = "terrain-worker")))]
+    // Native level files preserve Bevy's packed normal format.
+    #[cfg(not(target_arch = "wasm32"))]
     if std::env::var("CRYSTAL_PACKED_GROVE_NORMALS").as_deref() != Ok("off") {
         occluder_fade::pack_palette_group_normals(&mut groups);
     }
-    #[cfg(all(not(target_arch = "wasm32"), not(feature = "terrain-worker")))]
+    #[cfg(not(target_arch = "wasm32"))]
     occluder_fade::localize_opaque_triangles(&mut groups);
-    #[cfg(all(not(target_arch = "wasm32"), not(feature = "terrain-worker")))]
+    #[cfg(not(target_arch = "wasm32"))]
     occluder_fade::localize_opaque_vertex_fetch(&mut groups);
     occluder_fade::share_groups(&mut groups);
     groups

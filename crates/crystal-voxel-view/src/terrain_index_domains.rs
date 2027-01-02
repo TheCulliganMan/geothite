@@ -1,9 +1,9 @@
 //! Dense spatial buckets retain their triangles in smaller GPU upload domains.
 use crate::mesh::{SurfaceMeshData, select_surface_indices};
 
-// Together these bounds fit below a 4 MiB upload allowance, even if a browser
-// widens indices for mapped-buffer alignment. They do not limit scene content.
-const MAX_VERTICES: usize = u16::MAX as usize + 1;
+// One native domain fits a 2 MiB speculative admission window. Preserve the
+// browser's 4 MiB domains and the same triangles, winding and cutaway owners.
+const MAX_VERTICES: usize = if cfg!(target_arch = "wasm32") { 65_536 } else { 32_768 };
 const MAX_INDICES: usize = MAX_VERTICES * 3;
 
 pub(super) fn split(source: SurfaceMeshData) -> Vec<SurfaceMeshData> {

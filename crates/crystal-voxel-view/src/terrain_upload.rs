@@ -65,6 +65,9 @@ pub(super) struct Pending {
     #[cfg(not(target_arch = "wasm32"))]
     budget: Option<crate::terrain_budget::Budget>,
     keys: std::collections::HashMap<AssetId<Mesh>, crate::terrain_chunks::Key>,
+    // Reservations may be shared inside a single transaction only. A cancelled
+    // request must never leave another scene waiting for an unpublished handle.
+    reserved: std::collections::HashMap<crate::terrain_chunks::Key, Handle<Mesh>>,
     reused: Vec<AssetId<Mesh>>,
     // Batch the deallocation of duplicate CPU buffers into one background job.
     #[cfg(not(target_arch = "wasm32"))]
@@ -95,7 +98,7 @@ impl Pending {
         mesh: Mesh,
         key: crate::terrain_chunks::Key,
     ) -> Handle<Mesh> {
-        if let Some(handle) = self.pool.find(&key) {
+        if let Some(handle) = self.reserved.get(&key).cloned().or_else(|| self.pool.find(&key)) {
             #[cfg(not(target_arch = "wasm32"))]
             {
                 if let Some(budget) = &self.budget {
@@ -107,6 +110,7 @@ impl Pending {
             return handle;
         }
         let handle = self.enqueue(assets, mesh);
+        self.reserved.insert(key, handle.clone());
         self.keys.insert(handle.id(), key);
         handle
     }
@@ -126,6 +130,7 @@ impl Pending {
     }
 
     pub(super) fn seal(&mut self) -> Receipt {
+        self.reserved.clear();
         #[cfg(not(target_arch = "wasm32"))]
         if !self.discarded.is_empty() {
             let discarded = std::mem::take(&mut self.discarded);
@@ -146,8 +151,12 @@ impl Pending {
     }
 
     pub(super) fn advance(&mut self, assets: &mut Assets<Mesh>) {
+        self.advance_with_priority(assets, false);
+    }
+
+    pub(super) fn advance_with_priority(&mut self, assets: &mut Assets<Mesh>, speculative: bool) {
         let _stage = crate::loading_trace::span("region.publish_cpu", || {
-            serde_json::json!({"pending": self.meshes.len()})
+            serde_json::json!({"pending": self.meshes.len(), "speculative": speculative})
         });
         let mut bytes = 0;
         let mut largest_batch_bytes = 0;
@@ -162,7 +171,7 @@ impl Pending {
                 break;
             }
             #[cfg(not(target_arch = "wasm32"))]
-            if self.budget.as_ref().is_some_and(|budget| !budget.admit(size)) {
+            if self.budget.as_ref().is_some_and(|budget| !budget.admit(size, speculative)) {
                 break;
             }
             #[cfg(not(target_arch = "wasm32"))]

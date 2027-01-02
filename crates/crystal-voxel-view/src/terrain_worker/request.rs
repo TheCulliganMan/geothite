@@ -148,6 +148,14 @@ impl Frame {
         frame: &VisualWorldFrame,
         bindings: &mut TextureBindings,
     ) -> Self {
+        Self::capture_frame(frame, bindings, true)
+    }
+
+    pub(super) fn capture_frame(
+        frame: &VisualWorldFrame,
+        bindings: &mut TextureBindings,
+        include_view: bool,
+    ) -> Self {
         let atlas = bindings.slot(&frame.map_texture);
         let tiles = frame
             .tiles
@@ -160,7 +168,12 @@ impl Frame {
                     subtile: [tile.source.subtile_column, tile.source.subtile_row],
                     index: tile.source.tile_index,
                 },
-                texture: bindings.slot(&tile.texture),
+                texture: bindings.slot(if include_view {
+                    &tile.texture
+                } else {
+                    tile.animation_frames.as_ref()
+                        .and_then(|family| family.first()).unwrap_or(&tile.texture)
+                }),
                 family: tile
                     .animation_frames
                     .as_ref()
@@ -171,6 +184,7 @@ impl Frame {
         let actors = frame
             .actors
             .iter()
+            .take(if include_view { frame.actors.len() } else { 0 })
             .map(|actor| Actor {
                 id: match actor.id {
                     VisualActorId::Player => ActorId::Player,
@@ -209,7 +223,13 @@ impl Frame {
                 (
                     d.origin.to_array(),
                     d.size.to_array(),
-                    d.levels.iter().map(|v| v.map(f32::to_bits)).collect(),
+                    // A level key hashes the immutable height array separately.
+                    // Real wire frames must always carry the full array.
+                    if include_view {
+                        d.levels.iter().map(|v| v.map(f32::to_bits)).collect()
+                    } else {
+                        Vec::new().into()
+                    },
                     d.water_barriers.iter().map(|p| p.to_array()).collect(),
                     d.walkable_mineral.iter().map(|p| p.to_array()).collect(),
                 )
@@ -230,11 +250,11 @@ impl Frame {
                 .iter()
                 .map(|l| [l.start.to_array(), l.end.to_array(), l.descent.to_array()])
                 .collect(),
-            revision: frame.terrain_revision,
+            revision: if include_view { frame.terrain_revision } else { 0 },
             origin: frame.grid_origin.to_array(),
             atlas,
             center: bits(frame.center),
-            view_center: bits(frame.view_center),
+            view_center: if include_view { bits(frame.view_center) } else { [0; 2] },
             viewport: bits(frame.viewport_size),
             tile_size: bits(frame.tile_size),
             grid_size: frame.grid_size.to_array(),

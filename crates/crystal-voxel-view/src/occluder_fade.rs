@@ -20,6 +20,8 @@ use std::ops::Range;
 #[cfg(test)]
 mod material_allocation_tests;
 mod ray_bounds;
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) mod field_lod;
 mod regional_materials;
 mod regions;
 pub(crate) mod tree_lod;
@@ -541,7 +543,7 @@ pub(crate) fn stage_group_meshes(groups: &mut [PreparedGroup], meshes: &mut Asse
 
 /// Keep connected opaque faces together after spatial leaf partitioning. The
 /// original collision and sorted transparency copies retain their own order.
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "terrain-worker")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn localize_opaque_triangles(groups: &mut [PreparedGroup]) {
     use bevy::mesh::Indices;
     for group in groups {
@@ -619,7 +621,7 @@ pub(super) fn localize_opaque_triangles(groups: &mut [PreparedGroup]) {
 /// Place immutable opaque vertex data in first-reference order after triangle
 /// localization. Every attribute bit and ordered triangle is retained. Sorted
 /// fade meshes and collision surfaces keep their independent source buffers.
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "terrain-worker")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn localize_opaque_vertex_fetch(groups: &mut [PreparedGroup]) {
     for group in groups {
         let Some(leaf) = group.opaque_leaf.as_mut() else {
@@ -631,8 +633,12 @@ pub(super) fn localize_opaque_vertex_fetch(groups: &mut [PreparedGroup]) {
     }
 }
 
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "terrain-worker")))]
+#[cfg(not(target_arch = "wasm32"))]
 fn localize_vertex_fetch(mesh: &mut Mesh) -> bool {
+    reorder_vertices(mesh, true)
+}
+
+fn reorder_vertices(mesh: &mut Mesh, preserve_unused: bool) -> bool {
     use bevy::mesh::{Indices, VertexAttributeValues};
     if mesh.primitive_topology() != bevy::mesh::PrimitiveTopology::TriangleList {
         return false;
@@ -673,13 +679,14 @@ fn localize_vertex_fetch(mesh: &mut Mesh) -> bool {
         }
         next.push(remap[old]);
     }
-    // Preserve unreferenced vertices too: this is a permutation, not filtering.
-    for old in 0..count {
-        if remap[old] == u32::MAX {
-            order.push(old);
+    if preserve_unused {
+        for old in 0..count {
+            if remap[old] == u32::MAX {
+                order.push(old);
+            }
         }
     }
-    if order.iter().enumerate().all(|(new, &old)| new == old) {
+    if order.len() == count && order.iter().enumerate().all(|(new, &old)| new == old) {
         return false;
     }
     fn reorder<T: Copy>(values: &mut Vec<T>, order: &[usize]) {
@@ -2895,7 +2902,7 @@ mod tests {
         }
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), not(feature = "terrain-worker")))]
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn opaque_face_locality_preserves_every_triangle_and_reuses_transformed_vertices() {
         fn misses(indices: &[u32]) -> usize {
@@ -2967,7 +2974,7 @@ mod tests {
         }
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), not(feature = "terrain-worker")))]
+    #[cfg(not(target_arch = "wasm32"))]
     fn indexed_attribute_bits(mesh: &Mesh) -> Vec<Vec<u8>> {
         mesh.attributes()
             .map(|(_, values)| {
@@ -2985,7 +2992,7 @@ mod tests {
             .collect()
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), not(feature = "terrain-worker")))]
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn opaque_vertex_fetch_preserves_ordered_attribute_bits_and_source_ownership() {
         for family in [
@@ -3048,7 +3055,7 @@ mod tests {
         }
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), not(feature = "terrain-worker")))]
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn vertex_fetch_keeps_float_bits_unused_vertices_and_index_width() {
         use bevy::mesh::Indices;

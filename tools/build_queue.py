@@ -178,24 +178,33 @@ def release(component, artifact):
 
 def desktop(args):
     """Serialize local desktop preparation, retaining the platform's install transaction."""
+    if args.only_2d and (args.operation != "package" or args.skip_build):
+        raise ValueError("The 2D package requires a fresh selection of desktop features.")
     with slot("desktop-" + args.operation):
         directory = inputs.managed_root()
         cache = inputs.cache_path(directory, "release")
         prepare = not args.skip_build and args.operation != "check"
         if prepare:
             inputs.space(directory)
-            files, _ = inputs.identify("desktop", [])
-            workspace = inputs.frozen(directory, "desktop", files, "release")
+            component = "desktop-2d" if args.only_2d else "desktop"
+            files, _ = inputs.identify(component, [])
+            workspace = inputs.frozen(directory, component, files, "release")
         else:
             workspace = nullcontext(ROOT)
         with workspace as source, environment(cache):
+            # Both feature selections link to crystal-bevy. Reject a stale
+            # binary even when the next operation only repackages it.
+            os.environ["GEOTHITE_PACKAGE_VIEWS"] = "2d" if args.only_2d else "both"
             if os.name == "nt":
                 run("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                     "tools/build-desktop.ps1", "-Action", args.operation, "-Pack", args.pack,
-                    "-CargoWorkspace", source, *(["-SkipBuild"] if args.skip_build else []))
+                    "-CargoWorkspace", source, *(["-SkipBuild"] if args.skip_build else []),
+                    *(["-Only2D"] if args.only_2d else []))
             else:
                 import desktop as installer
                 options = [args.operation, "--pack", str(args.pack)]
+                if args.only_2d:
+                    options.append("--only-2d")
                 if args.skip_build:
                     options.append("--skip-build")
                 if args.notarize:
@@ -222,6 +231,35 @@ def capture_pack(args):
     raise ValueError("No Minnesota pack matches the release plan. Pass a completed pack explicitly.")
 
 
+def ready_renderer():
+    binary = inputs.managed_root() / "ready" / "renderer" / ("capture-map" + EXE)
+    receipt = read_json(READY / "renderer.json")
+    if (not receipt or receipt["path"] != str(binary)
+            or set(receipt["files"]) != {str(binary)} or not intact(receipt)):
+        raise RuntimeError("No intact shared renderer. Request just build renderer first.")
+    return binary, receipt
+
+
+def compile_levels(args):
+    if args.sources.endswith(".json"):
+        selection = ["--windows", Path(args.sources).resolve(strict=True)]
+    elif all(re.fullmatch(r"Mn[A-Za-z0-9_]+", name) for name in args.sources.split(",")):
+        selection = ["--maps", args.sources]
+    else:
+        raise ValueError("Specify Minnesota map IDs separated by commas or a window JSON path.")
+    request("renderer")
+    with lock("graphics"):
+        binary, receipt = ready_renderer()
+        pack, digest = capture_pack(args)
+        output = Path(os.environ.get("CRYSTAL_COMPILED_LEVELS", ROOT / "content-packs/compiled-levels"))
+        output.mkdir(parents=True, exist_ok=True)
+        inputs.space(output)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CRYSTAL_RENDER_TEST_")}
+        env.setdefault("CRYSTAL_OPEN_MODEL_ROOT", str(ROOT / "assets/open-models"))
+        print(f"Compiling with {receipt['key'][:12]} and {pack} ({digest[:12]})", flush=True)
+        run(binary, "--pack", pack, "--compile-levels", output, *selection, env=env)
+
+
 def render(args):
     if not re.fullmatch(r"[A-Za-z0-9_-]+", args.map):
         raise ValueError("Expected a map identifier")
@@ -230,11 +268,7 @@ def render(args):
     if not output.is_relative_to(ROOT / "target") or output.suffix.lower() != ".png":
         raise ValueError("Choose an unused .png output under target/")
     with lock("graphics"):
-        binary = inputs.managed_root() / "ready" / "renderer" / ("capture-map" + EXE)
-        receipt = read_json(READY / "renderer.json")
-        if (not receipt or receipt["path"] != str(binary)
-                or set(receipt["files"]) != {str(binary)} or not intact(receipt)):
-            raise RuntimeError("No intact shared renderer. Request just build renderer first.")
+        binary, receipt = ready_renderer()
         pack, digest = capture_pack(args)
         if any(output.parent.glob(output.stem + "*.png")):
             raise ValueError(f"Choose a new capture name: {output}")
@@ -307,6 +341,11 @@ def main():
     app.add_argument("pack", type=Path)
     app.add_argument("--skip-build", action="store_true")
     app.add_argument("--notarize", action="store_true")
+    app.add_argument("--only-2d", action="store_true")
+    levels = commands.add_parser("levels")
+    levels.add_argument("sources")
+    levels.add_argument("--pack", type=Path)
+    levels.set_defaults(map="Mn")
     capture = commands.add_parser("render")
     capture.add_argument("map")
     capture.add_argument("x", type=int)
@@ -328,6 +367,8 @@ def main():
         clean()
     elif args.action == "render":
         render(args)
+    elif args.action == "levels":
+        compile_levels(args)
     elif args.action == "package":
         release(args.component, args.from_artifact)
     elif args.action == "desktop":

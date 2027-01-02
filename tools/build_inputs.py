@@ -45,6 +45,10 @@ def paths(component):
     )
     for entry in sorted(set(raw.split(b"\0")) - {b""}):
         name = entry.decode("utf-8")
+        # Classic packages never link the voxel crate. Keep its manifest
+        # and target roots for Cargo without hashing or copying its models.
+        if component == "desktop-2d" and name.startswith("crates/crystal-voxel-view/models/"):
+            continue
         if name.startswith("planning/") and name.endswith((".md", ".py", ".patch")):
             continue
         # Small library requests should never wait for unrelated map or Bevy

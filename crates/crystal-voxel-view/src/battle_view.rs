@@ -126,6 +126,8 @@ impl Plugin for BattleViewPlugin {
     fn build(&self, app: &mut App) {
         if app.world().contains_resource::<AssetServer>() {
             app.add_plugins(Material2dPlugin::<BattleCompositeMaterial>::default());
+            #[cfg(not(target_arch = "wasm32"))]
+            crate::warm_battle_overlay::<BattleCompositeMaterial>(app);
             if let Some(render_app) = app.get_sub_app_mut(bevy::render::RenderApp) {
                 // Pay for thread startup before the first encounter.
                 #[cfg(not(target_arch = "wasm32"))]
@@ -490,6 +492,22 @@ enum BattleRenderQuality {
     Performance,
 }
 impl BattleRenderQuality {
+    // Choose once per output size. Keep the HUD and source row projection
+    // at canvas size, and avoid resizing the arena during a camera move.
+    fn for_output(self, output: UVec2) -> Self {
+        if self != Self::Automatic || !cfg!(target_os = "macos") {
+            return self;
+        }
+        let pixels = u64::from(output.x) * u64::from(output.y);
+        if pixels <= 1_024_000 {
+            Self::Native
+        } else if pixels <= 1_024_000 * 16 / 9 {
+            Self::Balanced
+        } else {
+            Self::Performance
+        }
+    }
+
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     fn from_name(name: &str) -> Self {
         match name {
@@ -1271,7 +1289,11 @@ impl BattleLineup {
     }
 
     fn trainer(frame: &VisualBattleFrame, i: usize) -> Option<&Arc<str>> {
-        frame.trainers[i].as_ref().filter(|_| trainers::present(frame, i)).map(|t| &t.source_id)
+        // compose() and retained_shot() fit the whole formation while any
+        // trainer is on stage. A release cue only changes who is drawn.
+        frame.trainers[i].as_ref()
+            .filter(|_| (0..2).any(|slot| trainers::present(frame, slot)))
+            .map(|t| &t.source_id)
     }
 
     fn holds(&self, frame: &VisualBattleFrame) -> bool {
@@ -1295,6 +1317,10 @@ type BattleLayoutKey = (
 );
 #[derive(Default)]
 struct PendingBattleCameraFit {
+    // Trainer presence can change several times during one send-out without
+    // changing either battler's support, the terrain or the viewport.
+    #[cfg(not(target_arch = "wasm32"))]
+    proven: Option<(BattleLayoutKey, BattleSceneLayout, [Vec3; 2])>,
     #[cfg(target_arch = "wasm32")]
     search: Option<(BattleLayoutKey, encounter_terrain::CameraFitSearch)>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -1343,6 +1369,7 @@ fn sync_battle_layout(
         #[cfg(not(target_arch = "wasm32"))]
         {
             pending.task = None;
+            pending.proven = None;
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -1538,6 +1565,8 @@ fn sync_battle_layout(
         {
             scene.layout_fits += 1;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut cached = false;
         let anchored = scenery.anchors().and_then(|anchors| {
             let Some(supported) = supported else {
                 scenery.reject_layout("battler lacks an authored neutral water stance");
@@ -1551,17 +1580,30 @@ fn sync_battle_layout(
             {
                 return Some((seed.clone(), supported));
             }
+            // Avoid constructing and fitting a new seed on a cache hit.
+            // Revalidate both lenses against the live terrain first.
+            #[cfg(not(target_arch = "wasm32"))]
+            if regional && key.4.0.is_some() && pending.task.is_none()
+                && let Some((request, shot, checked)) = &pending.proven
+                && *request == key
+            {
+                let mut candidate = shot.clone();
+                if scenery.apply_fit(&mut candidate, *checked, supported, viewport) {
+                    cached = true;
+                    return Some((candidate, supported));
+                }
+            }
             scenery.reject_layout("battlers do not fit the checked encounter anchors");
             BattleSceneLayout::for_map_bodies(supported, anchors, viewport)
                 .map(|layout| (layout.reserve_ui(supported, safe_y), supported))
         });
         let next = if let Some((mut anchored, supported)) = anchored {
             #[cfg(not(target_arch = "wasm32"))]
-            let workers = (frame.preparing || pending.task.is_some())
+            let workers = (!cached && (frame.preparing || pending.task.is_some()))
                 .then(crate::BattleWorkers::get)
                 .flatten();
             #[cfg(not(target_arch = "wasm32"))]
-            let asynchronous = workers.is_some();
+            let asynchronous = cached || workers.is_some();
             #[cfg(target_arch = "wasm32")]
             let asynchronous = frame.preparing || pending.search.is_some();
             #[cfg(target_arch = "wasm32")]
@@ -1668,6 +1710,10 @@ fn sync_battle_layout(
             if (asynchronous && scenery.accepted())
                 || (!asynchronous && scenery.establish_camera(&mut anchored, supported, viewport))
             {
+                #[cfg(not(target_arch = "wasm32"))]
+                if regional && !cached && let Some(anchors) = scenery.fit_anchors() {
+                    pending.proven = Some((key, anchored.clone(), anchors));
+                }
                 anchored
             } else {
                 BattleSceneLayout::for_free_stage_with_ui(stage_bodies, viewport, safe_y)
@@ -1889,7 +1935,11 @@ fn setup_battle_scene(
         requested_quality,
         requested_lighting.as_deref(),
     );
-    scene.quality = quality;
+    scene.quality = if cfg!(target_os = "macos") && !scene.software_renderer {
+        requested_quality
+    } else {
+        quality
+    };
     scene.vertex_lighting = vertex_lighting;
     #[cfg(not(target_arch = "wasm32"))]
     if scene.uploads.native && !vertex_lighting {
@@ -2297,14 +2347,15 @@ fn sync_battle_target(
     } else {
         "pbr"
     };
-    status.quality = scene.quality.name();
     status.software_renderer = scene.software_renderer;
     let canvas_pixels = if canvas.physical_size.min_element() > 0 {
         canvas.physical_size
     } else {
         output
     };
-    status.render_size = scene.quality.target_size(canvas_pixels);
+    let quality = scene.quality.for_output(canvas_pixels);
+    status.quality = quality.name();
+    status.render_size = quality.target_size(canvas_pixels);
     let active = (status.active || status.prepared) && output.min_element() > 0;
     // Exercise the actual pipelines while the field owns presentation, then
     // park the hidden camera. Keep all scene updates and the target alive.

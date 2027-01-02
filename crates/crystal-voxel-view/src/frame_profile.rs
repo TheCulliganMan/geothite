@@ -3,6 +3,7 @@
 //! trace and its argument capture are independently selectable.
 
 pub(crate) mod allocations;
+mod geometry;
 mod hitches;
 mod hud;
 pub(crate) mod waterfall;
@@ -339,6 +340,7 @@ struct Frame {
     waterfall_dropped: u64,
     allocations: Option<allocations::Sample>,
     pipelines_waiting: usize,
+    geometry: geometry::Geometry,
     mesh_buffer_bytes: u64,
 }
 
@@ -500,6 +502,7 @@ fn finish(
     adapter: Option<Res<RenderAdapterInfo>>,
     cache: Option<Res<PipelineCache>>,
     meshes: Option<Res<MeshAllocator>>,
+    geometry: geometry::Phases,
 ) {
     let end = Instant::now();
     let phases = take(&RENDER_TIME);
@@ -528,6 +531,7 @@ fn finish(
         waterfall_dropped: waterfall::dropped(),
         allocations: allocations::sample(),
         pipelines_waiting: cache.map_or(0, |cache| cache.waiting_pipelines().count()),
+        geometry: geometry.sample(),
         mesh_buffer_bytes: meshes.map_or(0, |mesh| mesh.slabs_size() as u64),
     };
     waterfall::frame(&sample, previous, end);
@@ -615,6 +619,7 @@ impl Frame {
         row["allocations"] = json!(self.allocations);
         row["mesh_buffer_bytes"] = json!(self.mesh_buffer_bytes);
         row["pipelines_waiting"] = json!(self.pipelines_waiting);
+        row["draws_3d"] = json!(self.geometry);
         row["dropped_events"] = json!(self.lost_events);
         if self.waterfall_dropped > 0 {
             row["waterfall_dropped"] = json!(self.waterfall_dropped);
@@ -851,6 +856,7 @@ mod tests {
             waterfall_dropped: 0,
             allocations: None,
             pipelines_waiting: 0,
+            geometry: Default::default(),
             mesh_buffer_bytes: 0,
         }
     }

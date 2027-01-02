@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 
 #[path = "tilt_shift.rs"]
 mod tilt_shift;
-use tilt_shift::TiltShift;
+pub(super) use tilt_shift::TiltShift;
 
 #[derive(Component)]
 struct WorldOverlayHdr;

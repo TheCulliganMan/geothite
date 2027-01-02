@@ -98,6 +98,8 @@ impl BoundsList {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Batch {
     mesh: MeshWire,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    placement: Option<(crate::terrain_chunks::Key, [u32; 3])>,
     #[serde(default)]
     rooted_grass: Option<bool>,
     bounds: Option<Bounds>,
@@ -124,7 +126,7 @@ fn restore_domain(v: u8) -> Result<AuthenticDomain, String> {
     }
 }
 impl Batch {
-    #[cfg(test)]
+    #[cfg(any(test, not(target_arch = "wasm32")))]
     fn capture(b: &PreparedBatch) -> Result<Self, String> {
         fn coverage(v: &Option<Arc<[Aabb]>>) -> Option<BoundsList> {
             v.as_ref()
@@ -132,6 +134,7 @@ impl Batch {
         }
         Ok(Self {
             mesh: MeshWire::capture(&b.mesh)?,
+            placement: b.placement.as_ref().map(|p| (p.key, p.translation.to_array().map(f32::to_bits))),
             rooted_grass: Some(b.rooted_grass),
             bounds: b.bounds.map(Bounds::capture),
             domain: domain(b.authentic_domain),
@@ -147,6 +150,7 @@ impl Batch {
         }
         Ok(Self {
             mesh: MeshWire::capture_owned(b.mesh)?,
+            placement: b.placement.map(|p| (p.key, p.translation.to_array().map(f32::to_bits))),
             rooted_grass: Some(b.rooted_grass),
             bounds: b.bounds.map(Bounds::capture),
             domain: domain(b.authentic_domain),
@@ -173,7 +177,10 @@ impl Batch {
             .rooted_grass
             .unwrap_or_else(|| crate::terrain_batches::has_rooted_grass(&mesh));
         Ok(PreparedBatch {
-            placement: None,
+            placement: self.placement.map(|(key, xyz)| crate::terrain_chunks::Placement {
+                key,
+                translation: bevy::math::Vec3::from_array(xyz.map(f32::from_bits)),
+            }),
             mesh,
             rooted_grass,
             bounds: self.bounds.map(Bounds::restore),
@@ -213,25 +220,20 @@ pub(super) struct Response {
 }
 
 impl Response {
-    // Keep the prior borrowed encoder as an independent exact-output oracle
-    // for full production-region regression fixtures.
-    #[cfg(test)]
+    // Live builds retain their prepared meshes for upload. Only the single
+    // cache writer borrows them. Offline builds move buffers instead.
+    #[cfg(any(test, not(target_arch = "wasm32")))]
     pub(super) fn capture(
         job: u64,
         built: &BuiltTerrain,
         frame: &crystal_render_api::VisualWorldFrame,
         bindings: &mut TextureBindings,
     ) -> Result<Self, String> {
-        let mut groups = Vec::new();
-        let mut lengths = Vec::new();
-        for subset in [&built.fade_textured_groups, &built.fade_solid_groups]
+        let subsets = [&built.fade_textured_groups, &built.fade_solid_groups]
             .into_iter()
-            .chain(built.scenery_fades.iter().map(|(groups, _, _)| groups))
-        {
-            lengths.push(subset.len() as u64);
-            groups.extend(subset.iter().cloned());
-        }
-        let groups = crate::occluder_fade::worker_wire::GroupTable::capture(&groups)?;
+            .chain(built.scenery_fades.iter().map(|(groups, _, _)| groups));
+        let lengths = subsets.clone().map(|subset| subset.len() as u64).collect();
+        let groups = crate::occluder_fade::worker_wire::GroupTable::capture(subsets.flatten())?;
         let mut textures = Vec::new();
         let mut texture_slots = std::collections::HashMap::new();
         let mut texture_slot = |texture: &Arc<crate::scenery_surfaces::SceneryTexture>| {

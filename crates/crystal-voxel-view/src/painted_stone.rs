@@ -12,10 +12,39 @@ pub(super) fn image() -> Image {
     ))
 }
 
-pub(super) fn bedrock_image() -> Image {
+fn opaque_bedrock() -> Image {
     decode(include_bytes!(
         "../../../assets/terrain/painted-bedrock.png"
     ))
+}
+
+pub(super) fn bedrock_image() -> Image {
+    #[cfg(target_arch = "wasm32")]
+    return opaque_bedrock();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let mut image = opaque_bedrock();
+        // Sampled independently at level zero. Keep RGB, its whole mip chain,
+        // and the original moving-stone alpha untouched. sRGB leaves alpha linear.
+        let width = image.width() as usize;
+        let height = image.height() as usize;
+        let data = image.data.as_mut().expect("decoded bedrock has CPU pixels");
+        for (y, row) in data.chunks_exact_mut(width * 4).take(height).enumerate() {
+            for (x, pixel) in row.chunks_exact_mut(4).enumerate() {
+                // Match mineral_hash(vec3(cell, 17)) in voxel_surface.wesl.
+                let x = (x as u32).wrapping_sub((width / 2) as u32);
+                let y = (y as u32).wrapping_sub((height / 2) as u32);
+                let mut h = x.wrapping_mul(0x8da6_b343)
+                    .wrapping_add(y.wrapping_mul(0xd816_3841))
+                    .wrapping_add(17_u32.wrapping_mul(0xcb1a_b31f))
+                    .wrapping_mul(64);
+                h = (h ^ (h >> 16)).wrapping_mul(0x7feb_352d);
+                h = (h ^ (h >> 15)).wrapping_mul(0x846c_a68b);
+                pixel[3] = (((h ^ (h >> 16)) as u64 * 255 + (1 << 31)) >> 32) as u8;
+            }
+        }
+        image
+    }
 }
 
 /// Owned CPU results, moved into Assets exactly once. No global decoded copy.
@@ -120,7 +149,7 @@ impl NativePreparation {
 /// Relative mineral detail for vertex-painted moving cave stones. Ice keeps
 /// the same fractures with neutral pigment beneath its blue frost colors.
 pub(super) fn movable_bedrock_image(frozen: bool) -> Image {
-    let mut image = bedrock_image();
+    let mut image = opaque_bedrock();
     let linear = |v: u8| {
         let v = v as f32 / 255.;
         if v <= 0.04045 {
@@ -331,7 +360,7 @@ mod tests {
     }
     #[test]
     fn embedded_painted_material_is_opaque_srgb_with_repeat_sampling() {
-        for image in [image(), bedrock_image()] {
+        for image in [image(), opaque_bedrock()] {
             assert_eq!(
                 image.texture_descriptor.format,
                 TextureFormat::Rgba8UnormSrgb

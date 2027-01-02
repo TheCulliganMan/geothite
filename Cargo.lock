@@ -3164,6 +3164,7 @@ dependencies = [
  "gltf",
  "image",
  "js-sys",
+ "lz4_flex",
  "serde",
  "serde_json",
  "sha2",

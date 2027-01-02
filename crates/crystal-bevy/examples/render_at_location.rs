@@ -41,6 +41,8 @@ impl ViewMode {
 #[derive(Debug)]
 struct Args {
     pack: PathBuf,
+    compile_levels: Option<PathBuf>,
+    windows: Option<PathBuf>,
     save: Option<PathBuf>,
     map: Option<String>,
     maps: Vec<String>,
@@ -162,6 +164,35 @@ pub(crate) fn main() -> Result<()> {
         CrystalRuntime::from_loaded_compiled_pack(&asset_root, loaded)?
     };
 
+    if let Some(directory) = &args.compile_levels {
+        let windows: Vec<(String, i32, i32)> = match &args.windows {
+            Some(path) => serde_json::from_slice(&std::fs::read(path)?)?,
+            None => Vec::new(),
+        };
+        if args.save.is_some() || args.walk.is_some() || args.measure.is_some()
+            || args.record.is_some() || args.screenshot.is_some() || args.all_maps
+            || args.list_maps || args.output_dir.is_some() || args.guide_overview
+        {
+            bail!("--compile-levels requires fresh map sources without a capture or session");
+        }
+        let tile = match (&args.map, args.tile_x, args.tile_y) {
+            (Some(name), Some(x), Some(y)) => Some((name.clone(), TilePosition::new(x, y))),
+            (None, None, None) => None,
+            _ => bail!("use --map with both --x and --y"),
+        };
+        let start = |runtime: &CrystalRuntime, name: &str| -> Result<BevyShellStart> {
+            let (width, height) = runtime.data().saved_map_tile_bounds(name)
+                .with_context(|| format!("unknown or dimensionless map {name}"))?;
+            let (tile_x, tile_y) = disposable_map_anchor(runtime, name, width, height)?;
+            Ok(BevyShellStart::NewGameAtRuntimeTile {
+                spawn_identifier: runtime.title_new_game_spawn_identifier()?,
+                map_name: name.to_owned(), tile_x, tile_y,
+            })
+        };
+        return crystal_bevy::bevy_shell::compile_levels(
+            asset_root, runtime, start, directory, windows, &args.maps, tile, args.hour, args.date,
+        );
+    }
     if args.list_maps {
         if args.list_walkable {
             return list_walkable(&runtime);
@@ -271,9 +302,9 @@ fn render_single_map(
         .data()
         .saved_map_tile_bounds(&map)
         .with_context(|| format!("unknown or dimensionless map {map}"))?;
-    let guide_anchor = if args.guide_overview { Some(nearest_walkable_tile(&runtime,&map,width,height,width/2,height/2).or_else(|_| {
-        (0..height).flat_map(|y|(0..width).map(move|x|(x as i16,y as i16))).find(|&(x,y)|runtime.data().overworld_session(&map,crystal_core::world::map::TilePosition::new(x,y),0).is_ok()).context("No legal disposable Guide anchor")
-    })?) } else { None };
+    let guide_anchor = args.guide_overview
+        .then(|| disposable_map_anchor(&runtime, &map, width, height))
+        .transpose()?;
     let tile_x = args
         .tile_x
         .or_else(|| guide_anchor.map(|p|p.0))
@@ -414,6 +445,12 @@ fn render_single_map(
     // actual app runner returns, outside every measured frame or readback.
     crystal_voxel_view::loading_trace::flush_native();
     render_result?;
+    if env::var("CRYSTAL_REQUIRE_COMPILED_LEVELS").as_deref() == Ok("1") {
+        let (hits, requests) = crystal_voxel_view::terrain_worker::compiled::coverage();
+        anyhow::ensure!(requests > 0 && hits == requests,
+            "incomplete level coverage, {hits} of {requests} windows loaded ahead of time");
+        println!("Compiled level coverage {hits}/{requests}");
+    }
     if let (Some(first), Some(second)) = (first, second) {
         write_comparison(
             &first,
@@ -586,6 +623,23 @@ fn render_map_batch(
         }
     }
     Ok(())
+}
+
+// Open-water sheets can be valid render sources without a walking tile.
+// No input is sent from this anchor. Require a real, legal map session.
+fn disposable_map_anchor(
+    runtime: &CrystalRuntime,
+    map: &str,
+    width: u16,
+    height: u16,
+) -> Result<(i16, i16)> {
+    nearest_walkable_tile(runtime, map, width, height, width / 2, height / 2).or_else(|_| {
+        (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .filter_map(|(x, y)| Some((i16::try_from(x).ok()?, i16::try_from(y).ok()?)))
+            .find(|&(x, y)| runtime.data().overworld_session(map, TilePosition::new(x, y), 0).is_ok())
+            .with_context(|| format!("no legal disposable anchor on {map}"))
+    })
 }
 
 fn nearest_walkable_tile(
@@ -802,6 +856,8 @@ fn require_in_bounds(map: &str, x: i16, y: i16, width: u16, height: u16) -> Resu
 
 fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     let mut pack = None;
+    let mut compile_levels = None;
+    let mut windows = None;
     let mut save = None;
     let mut map = None;
     let mut maps = Vec::new();
@@ -831,6 +887,8 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     let mut values = values.into_iter();
     while let Some(flag) = values.next() {
         match flag.as_str() {
+            "--compile-levels" => compile_levels = Some(PathBuf::from(next_value(&mut values, &flag)?)),
+            "--windows" => windows = Some(PathBuf::from(next_value(&mut values, &flag)?)),
             "--pack" => pack = Some(PathBuf::from(next_value(&mut values, "--pack")?)),
             "--save" => save = Some(PathBuf::from(next_value(&mut values, "--save")?)),
             "--map" => map = Some(next_value(&mut values, "--map")?),
@@ -949,7 +1007,17 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
                 "timed captures require a single native --map --view 3d fixture without other capture options or saves"
             );
         }
-        if walk.as_ref().is_some_and(|route| {
+        if walk.as_deref() == Some("north-shore") {
+            // The shell owns this disposable route, including its progressive
+            // measurement and synthetic input checks. Never accept it on a save.
+            if measure.is_none()
+                || map.as_deref() != Some("MnDuluth")
+                || (tile_x, tile_y) != (Some(64), Some(8))
+                || preview_mount.is_some()
+            {
+                bail!("north-shore requires --measure at --map MnDuluth --x 64 --y 8");
+            }
+        } else if walk.as_ref().is_some_and(|route| {
             route.is_empty()
                 || route.len() > 16
                 || !route.chars().all(|c| matches!(c, 'R' | 'L' | 'U' | 'D'))
@@ -962,7 +1030,12 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     } else if seconds.is_some() {
         bail!("--seconds requires --record or --measure");
     }
+    if windows.is_some() && compile_levels.is_none() {
+        bail!("--windows requires --compile-levels");
+    }
     Ok(Args {
+        compile_levels,
+        windows,
         pack: pack.context("--pack <game.crystalpack> is required")?,
         save,
         map,
@@ -1011,12 +1084,14 @@ fn print_usage() {
          [--view 2d|3d|both] [--guide-overview] [--hour <0..23>] [--date YYYY-MM-DD] [--screenshot <output-or-prefix.png>] [--live] [--walk RDLU] \
          [--preview-flag <verified-flag,...>] [--preview-doll <decoration-id>] [(--preview-canoe | --preview-bike) left|right|up|down] | \
          --map <id> --view 3d [--x <tile>] [--y <tile>] [--hour <0..23>] [--date YYYY-MM-DD] \
-         (--record <empty-directory> | --measure <empty-directory>) [--seconds <duration>] | \
+         (--record <empty-directory> | --measure <empty-directory>) [--seconds <duration>] [--walk RDLU|north-shore] | \
          (--maps <id,id,...> | --all-maps | --outdoors | --kanto-interiors) --output-dir <directory> [--perimeter] \
          [--view 2d|3d|both] [--guide-overview] [--hour <0..23>] [--date YYYY-MM-DD]]
 Preview flags also support explicit --maps lists; each map gets a fresh disposable fixture.
 For a pull, turn and coast use --map MnLayeredFen --x 21 --y 19 --preview-canoe left --view 3d --walk LU.
 For a pedal stroke, turn and stop use --map MnLayeredFen --x 17 --y 14 --preview-bike left --view 3d --walk LD.
+--compile-levels DIR takes --map ID --x X --y Y, --maps ID,ID or --windows JSON with [map,origin_x,origin_y] rows.
+It builds summer and winter unless --date selects a single landscape. No GPU or saves required.
 Native Guide --maps accepts 2-8 explicit IDs only with headless image target; each independently registers its exact full map.
 --native-fishing uses the real registered rod on a fresh regional shoreline, with --date, --view both and --walk FAAAA (F = Select, A = confirm)."#
     );

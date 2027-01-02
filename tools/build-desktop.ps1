@@ -13,9 +13,13 @@ param(
     [string]$DistributionDirectory = '',
     [switch]$NoShortcut,
     [switch]$Launch,
+    [switch]$Only2D,
     [switch]$SkipBuild
 )
 $ErrorActionPreference = 'Stop'
+if ($Only2D -and ($Action -ne 'Package' -or $SkipBuild)) {
+    throw 'Use -Only2D with a fresh package build.'
+}
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $PSScriptRoot 'desktop-windows.ps1')
 
@@ -74,6 +78,7 @@ if (-not $ValidatorDirectory) { $ValidatorDirectory = $binaryDirectory }
 $ValidatorDirectory = [IO.Path]::GetFullPath($ValidatorDirectory)
 if (-not $DistributionDirectory) { $DistributionDirectory = Join-Path $repo '.local/desktop-dist' }
 $DistributionDirectory = [IO.Path]::GetFullPath($DistributionDirectory)
+if ($Only2D) { $DistributionDirectory = Join-Path $DistributionDirectory '2d' }
 $art = if ($env:CRYSTAL_OPEN_MODEL_ROOT) { [IO.Path]::GetFullPath($env:CRYSTAL_OPEN_MODEL_ROOT) } else { Join-Path $repo 'assets/open-models' }
 $oldTarget = $env:CARGO_TARGET_DIR
 $stage = $null
@@ -88,10 +93,15 @@ try {
         if ($CargoWorkspace) { Push-Location -LiteralPath $CargoWorkspace }
         try {
             $env:GEOTHITE_DESKTOP_RESOURCE = Join-Path $buildDirectory 'geothite.res'
+            $features = 'crystal-bevy/fullscreen-scaling,crystal-bevy/desktop-app'
+            $modelTargets = @()
+            if (-not $Only2D) {
+                $features += ',crystal-bevy/voxel-view'
+                $modelTargets = @('-p', 'crystal-voxel-view', '--bin', 'bundle_open_models', '--bin', 'bundle_open_people')
+            }
             & cargo build --locked --profile $Profile --jobs $Jobs `
-                -p crystal-bevy -p crystal-assets -p crystal-voxel-view --no-default-features `
-                --features 'crystal-bevy/fullscreen-scaling,crystal-bevy/voxel-view,crystal-bevy/desktop-app' `
-                --bin crystal-bevy --bin verify_crystalpack --bin bundle_open_models --bin bundle_open_people
+                -p crystal-bevy -p crystal-assets --no-default-features --features $features `
+                --bin crystal-bevy --bin verify_crystalpack @modelTargets
             if ($LASTEXITCODE -ne 0) { throw 'Desktop build failed. Installation was not changed.' }
         } finally {
             $env:GEOTHITE_DESKTOP_RESOURCE = $oldResource
@@ -102,7 +112,9 @@ try {
     $verify = Join-Path $ValidatorDirectory 'verify_crystalpack.exe'
     $scenery = Join-Path $ValidatorDirectory 'bundle_open_models.exe'
     $people = Join-Path $ValidatorDirectory 'bundle_open_people.exe'
-    foreach ($tool in @($binary, $verify, $scenery, $people)) {
+    $required = @($binary, $verify)
+    if (-not $Only2D) { $required += @($scenery, $people) }
+    foreach ($tool in $required) {
         if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) {
             throw "Missing $tool. Run just desktop-build with the same profile, or specify -ValidatorDirectory for prebuilt checks."
         }
@@ -126,18 +138,20 @@ try {
     }
     & $verify $validationPack --desktop
     if ($LASTEXITCODE -ne 0) { throw 'Content validation failed. The previous installation and package are unchanged.' }
-    $models = Join-Path $game 'assets/open-models'
-    Copy-DesktopArtwork $art $models -ProbeOnly:$probeOnly
-    if ($probeOnly) { $models = $art }
-    $oldValidation = $env:GEOTHITE_VALIDATE_ART_ONLY
-    try {
-        # Older prebuilt validators still need writable output paths.
-        $env:GEOTHITE_VALIDATE_ART_ONLY = '1'
-        & $scenery $models (Join-Path $stage 'scenery.json')
-        if ($LASTEXITCODE -ne 0) { throw 'Scenery validation failed.' }
-        & $people $models (Join-Path $stage 'people.json')
-        if ($LASTEXITCODE -ne 0) { throw 'Character artwork validation failed.' }
-    } finally { $env:GEOTHITE_VALIDATE_ART_ONLY = $oldValidation }
+    if (-not $Only2D) {
+        $models = Join-Path $game 'assets/open-models'
+        Copy-DesktopArtwork $art $models -ProbeOnly:$probeOnly
+        if ($probeOnly) { $models = $art }
+        $oldValidation = $env:GEOTHITE_VALIDATE_ART_ONLY
+        try {
+            # Older prebuilt validators still need writable output paths.
+            $env:GEOTHITE_VALIDATE_ART_ONLY = '1'
+            & $scenery $models (Join-Path $stage 'scenery.json')
+            if ($LASTEXITCODE -ne 0) { throw 'Scenery validation failed.' }
+            & $people $models (Join-Path $stage 'people.json')
+            if ($LASTEXITCODE -ne 0) { throw 'Character artwork validation failed.' }
+        } finally { $env:GEOTHITE_VALIDATE_ART_ONLY = $oldValidation }
+    }
 
     [IO.File]::Copy($binary, (Join-Path $game 'Geothite.exe'))
     if ($probeOnly) {
@@ -156,7 +170,7 @@ Geothite $version for Windows ($architecture)
 Content: $([IO.Path]::GetFileName($packPath))
 
 Extract the whole Geothite folder, then double-click Geothite.exe.
-Keep core-modular.crystalpack and the assets folder beside the program.
+Keep all extracted files beside the program.
 To create a shortcut, right-click Geothite.exe and choose Send to, then
 Desktop (create shortcut). You may need to open Show more options first.
 
@@ -173,6 +187,10 @@ Save from the game's Start menu before closing. Your saves live in
 To update, close the game and extract the new folder separately. Keep your
 old copy until you have confirmed that Continue works with your new version.
 "@
+    if ($Only2D) {
+        $instructions = $instructions.Replace('F3 switches between 3D and classic views when available.', 'This edition includes the classic 2D view only.')
+        $version += '-2d'
+    }
     [IO.File]::WriteAllText((Join-Path $game 'README.txt'), $instructions + [Environment]::NewLine)
     if ($Action -eq 'Package') {
         $filename = "Geothite-$version-windows-$architecture.zip"

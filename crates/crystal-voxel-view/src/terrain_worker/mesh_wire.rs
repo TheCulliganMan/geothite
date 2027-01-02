@@ -16,12 +16,31 @@ impl SamplesWire {
         bindings: &mut TextureBindings,
         frame: &VisualWorldFrame,
     ) -> Self {
+        Self::capture_textures(samples, bindings, frame.tiles.iter().map(|tile| &tile.texture))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn capture_level(
+        samples: &TerrainImageSamples,
+        bindings: &mut TextureBindings,
+        frame: &VisualWorldFrame,
+    ) -> Self {
+        Self::capture_textures(samples, bindings, frame.tiles.iter().map(|tile| {
+            tile.animation_frames.as_ref().and_then(|family| family.first()).unwrap_or(&tile.texture)
+        }))
+    }
+
+    fn capture_textures<'a>(
+        samples: &TerrainImageSamples,
+        bindings: &mut TextureBindings,
+        textures: impl Iterator<Item = &'a Handle<Image>>,
+    ) -> Self {
         let mut result = std::collections::BTreeMap::new();
-        for tile in &frame.tiles {
-            let slot = bindings.slot(&tile.texture);
+        for texture in textures {
+            let slot = bindings.slot(texture);
             result
                 .entry(slot)
-                .or_insert_with(|| match samples.pixels.get(&tile.texture.id()) {
+                .or_insert_with(|| match samples.pixels.get(&texture.id()) {
                     Some(TileImageSample::Rgba(pixels)) => Some(pixels.clone()),
                     Some(TileImageSample::Invalid) | None => None,
                 });

@@ -22,7 +22,8 @@ web-models = "build --locked -p crystal-voxel-view --bin bundle_open_models --bi
 web-audio = "rustc --locked -p crystal-audio --lib --crate-type cdylib --features browser-synth --target wasm32-unknown-unknown"
 web-server = "build --locked -p crystal-web-server --bin crystal-web-server"
 desktop = "build --locked -p crystal-bevy --bin crystal-bevy --no-default-features --features standalone,fullscreen-scaling,voxel-view"
-# Keep a small, single-view build for isolated 2D profiling.
+# The profiling binary uses standalone integration. For a portable download
+# use just desktop-package-2d, which also excludes the dual-view updater.
 desktop-2d = "build --locked -p crystal-bevy --bin crystal-bevy --no-default-features --features standalone,fullscreen-scaling"
 terminal = "build --locked -p geothite --bin geothite"
 

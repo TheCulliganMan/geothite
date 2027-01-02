@@ -2,6 +2,8 @@
 //! Git. Only compiled artifacts are compressed; hierarchy and clips stay intact.
 use flate2::{Compression, GzBuilder};
 use sha2::{Digest, Sha256};
+#[path = "src/model_storage/packing.rs"]
+mod packing;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     env, fs,
@@ -387,6 +389,15 @@ fn finish_kernel_identity(root: &Path, out: &Path, mut identity: Sha256) {
     );
 }
 
+fn gzip(bytes: &[u8]) -> Vec<u8> {
+    let mut encoder = GzBuilder::new()
+        .mtime(0)
+        .operating_system(255)
+        .write(Vec::new(), Compression::new(6));
+    encoder.write_all(bytes).expect("compress build artifact");
+    encoder.finish().expect("finish compression")
+}
+
 // Standalone scenery and character rigs use the same bounded decoder as
 // the built-in models. Keep each asset independently addressable.
 fn write_compressed_model(output: &Path, raw: &[u8]) -> [PathBuf; 2] {
@@ -394,26 +405,48 @@ fn write_compressed_model(output: &Path, raw: &[u8]) -> [PathBuf; 2] {
         !raw.is_empty() && raw.len() <= 16 * 1024 * 1024,
         "invalid model size"
     );
-    let mut encoder = GzBuilder::new()
-        .mtime(0)
-        .operating_system(255)
-        .write(Vec::new(), Compression::new(6));
-    encoder.write_all(raw).expect("compress build artifact");
-    let payload = encoder.finish().expect("finish compression");
-    let metadata = serde_json::to_vec(&serde_json::json!({
-        "storage": "geothite-model-gzip-file-v1",
-        "bytes": raw.len(), "sha256": format!("{:x}", Sha256::digest(raw)),
-        "gzip_bytes": payload.len(), "gzip_sha256": format!("{:x}", Sha256::digest(&payload))
-    }))
-    .expect("serialize generated identity");
     let gzip_path = PathBuf::from(format!("{}.gz", output.display()));
     let metadata_path = PathBuf::from(format!("{}.meta.json", output.display()));
+    let identity = format!("{:x}", Sha256::digest(raw));
+    let metadata_for = |payload: &[u8], reordered: bool| {
+        serde_json::to_vec(&serde_json::json!({
+            "storage": packing::FORMAT, "reordered": reordered,
+            "bytes": raw.len(), "sha256": identity,
+            "gzip_bytes": payload.len(), "gzip_sha256": format!("{:x}", Sha256::digest(payload))
+        }))
+        .expect("serialize generated identity")
+    };
+    // A terrain edit invalidates the kernel, not hundreds of untouched
+    // models. Validate both inputs and compressed bytes before reuse.
+    if let Ok(meta) = fs::read(&metadata_path)
+        && let Ok(existing) = serde_json::from_slice::<serde_json::Value>(&meta)
+        && let Some(reordered) = existing["reordered"].as_bool()
+        && existing["sha256"].as_str() == Some(identity.as_str())
+        && let Ok(payload) = fs::read(&gzip_path)
+        && meta == metadata_for(&payload, reordered)
+    {
+        return [gzip_path, metadata_path];
+    }
+    let mut payload = gzip(raw);
+    let mut reordered = false;
+    if raw.starts_with(b"glTF") && env::var("CARGO_CFG_TARGET_ARCH").as_deref() != Ok("wasm32") {
+        let mut planes = raw.to_vec();
+        if packing::reorder(&mut planes, false) {
+            let candidate = gzip(&planes);
+            if candidate.len() < payload.len() {
+                payload = candidate;
+                reordered = true;
+            }
+        }
+    }
+    let metadata = metadata_for(&payload, reordered);
     write_changed(&gzip_path, &payload);
     write_changed(&metadata_path, &metadata);
     [gzip_path, metadata_path]
 }
 
 fn main() {
+    println!("cargo:rerun-if-changed=src/model_storage/packing.rs");
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("crate root"));
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory"));
     #[cfg(feature = "standalone-artwork")]

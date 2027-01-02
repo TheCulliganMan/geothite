@@ -467,6 +467,11 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
     let time = prepass_globals.time;
 @else
     let time = mesh_view_bindings::globals.time;
+    // The palette's common nonpositive finish tags are rigid. Positive
+    // values on the same material are the authored bobbing hulls.
+    if abs(uv.x - 86400.0) < 0.5 && uv.y <= 0.0 {
+        return GrassVertex(world, tilt);
+    }
     if moving_prop(uv.x) {
         return GrassVertex(prop_position(world, uv, world_scale, time, frame_delta), tilt);
     }
@@ -659,7 +664,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     var vertex = uncompressed_vertex_no_morph;
 
 @if(VERTEX_POSITIONS && VERTEX_UVS_A && !VOXEL_MODEL) {
-    if resident_joint(vertex.uv) {
+    if vertex.uv.x >= 86712.0 && vertex.uv.x < 86755.5 && resident_joint(vertex.uv) {
 @if(PREPASS_PIPELINE)
         let seconds = prepass_globals.time;
 @else
@@ -706,6 +711,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
         let pitch = rillbow_pitch(rillbow_flight(vertex.uv.y, seconds));
         out.world_normal = vec3<f32>(axle_turn(out.world_normal.xy, pitch), out.world_normal.z);
     }
+    if vertex.uv.x >= 86499.5 && vertex.uv.x < 86766.5 {
     let instrument = workbench_axis(vertex.uv);
     if instrument || ((fair_rotor(vertex.uv) || mill_rotor(vertex.uv)) && grass.wind.w > 0.0) {
 @if(PREPASS_PIPELINE)
@@ -723,6 +729,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
         let motor_time = mesh_view_bindings::globals.time;
         let xz = axle_turn(out.world_normal.xz, drive_angle(vertex.uv, motor_time));
         out.world_normal = normalize(vec3<f32>(xz.x, out.world_normal.y, xz.y));
+    }
     }
 }
 @if(VERTEX_POSITIONS)

@@ -17,7 +17,7 @@ fn basis(x: usize, y: usize) -> [Vec3; 3] {
 }
 
 pub(super) fn atlas(source: &Source) -> Image {
-    let side = if source.building { 128 } else { 96 };
+    let side = source.side;
     let pitch = GRID * side;
     let layer = pitch * pitch * 4;
     let mut pixels = vec![0; layer * 2];

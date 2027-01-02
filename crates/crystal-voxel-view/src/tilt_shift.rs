@@ -28,7 +28,7 @@ const SHADER: Handle<Shader> = Handle::Uuid(
 
 #[derive(Component, Clone, Copy, PartialEq, ExtractComponent, ShaderType)]
 #[extract_app(RenderApp)]
-pub(super) struct TiltShift {
+pub(crate) struct TiltShift {
     // Trainer row, sharp reach above/below it, maximum aperture radius in pixels.
     pub band: Vec4,
     // Reciprocal trainer depth, row and reverse-Z coefficients, contour strength.

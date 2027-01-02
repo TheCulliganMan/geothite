@@ -172,6 +172,19 @@ pub(super) fn sync(
         return;
     }
     let clip = projection.get_clip_from_view() * camera_transform.to_matrix().inverse();
+    // At the field pixel budget a 230-pixel crown still has its full-size
+    // silhouette on the shared middle mesh. Keep the original sprite threshold
+    // and restore near, fading and obstructing trees unconditionally.
+    #[cfg(not(target_arch = "wasm32"))]
+    let detail_scale = if super::field_lod::enabled()
+        && camera.physical_viewport_size().is_some_and(|size| size.y >= 800)
+    {
+        0.875
+    } else {
+        1.
+    };
+    #[cfg(target_arch = "wasm32")]
+    let detail_scale = 1.;
     let player = cache
         .solid_material
         .as_ref()
@@ -208,7 +221,7 @@ pub(super) fn sync(
         } else {
             projected_height(bounds, transform, clip).unwrap_or(f32::INFINITY)
         };
-        let use_distant = distant(detail.simplified, height, protected || near_player);
+        let use_distant = distant(detail.simplified, height * detail_scale, protected || near_player);
         if use_distant || detail.simplified {
             detail.sprite_height = if use_distant { height } else { f32::INFINITY };
         }

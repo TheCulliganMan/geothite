@@ -112,6 +112,8 @@ impl Sources {
 }
 
 trait Destination: Any + Send + Sync {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn read_from(&mut self, reader: &mut dyn std::io::Read) -> std::io::Result<()>;
     fn append(&mut self, offset: usize, bytes: &[u8]) -> Result<(), String>;
     fn complete(&self) -> bool;
     fn into_any(self: Box<Self>) -> Box<dyn Any>;
@@ -121,6 +123,12 @@ struct TypedDestination<T: Pod + Send + Sync> {
     values: Vec<T>,
 }
 impl<T: Pod + Send + Sync> Destination for TypedDestination<T> {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn read_from(&mut self, reader: &mut dyn std::io::Read) -> std::io::Result<()> {
+        self.values.resize(self.count, T::zeroed());
+        reader.read_exact(bytemuck::cast_slice_mut(&mut self.values))
+    }
+
     fn append(&mut self, offset: usize, bytes: &[u8]) -> Result<(), String> {
         let size = std::mem::size_of::<T>();
         if bytes.is_empty()
@@ -158,6 +166,16 @@ pub(crate) struct BlobStore {
     total: usize,
 }
 impl BlobStore {
+    // The checked header already declares every buffer in wire order. Native
+    // streams need neither per-page headers nor a second staging allocation.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn read_from(&mut self, reader: &mut dyn std::io::Read) -> std::io::Result<()> {
+        for buffer in &mut self.buffers {
+            buffer.as_mut().expect("freshly declared buffer").read_from(reader)?;
+        }
+        Ok(())
+    }
+
     fn declare<T: Pod + Send + Sync>(&mut self, id: u32, count: usize) -> Result<(), String> {
         let size = std::mem::size_of::<T>();
         let bytes = count
@@ -349,6 +367,17 @@ pub(crate) struct PageSession {
     in_flight: VecDeque<(u32, u64)>,
 }
 impl PageSession {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn drain_native(
+        self,
+        mut visit: impl FnMut(&[u8]) -> std::io::Result<()>,
+    ) -> std::io::Result<()> {
+        for buffer in self.sources.buffers {
+            visit(buffer.expect("unpaged native source").bytes())?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn next_page(&mut self) -> Result<Option<Vec<u8>>, String> {
         if self.in_flight.len() >= 2 {
             return Ok(None);

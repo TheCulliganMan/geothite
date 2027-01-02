@@ -27,7 +27,7 @@ const SHADER: Handle<Shader> = Handle::Uuid(
 struct SkyDome;
 
 #[derive(Asset, TypePath, AsBindGroup, Clone, Debug, PartialEq)]
-struct SkyMaterial {
+pub(super) struct SkyMaterial {
     #[uniform(0)]
     center: Vec4,
     #[uniform(0)]

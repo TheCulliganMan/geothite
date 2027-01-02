@@ -160,6 +160,13 @@ fn run_client() -> Result<()> {
         None => default_save_path(&pack_directory, &runtime)?,
     };
     if args.check_installation {
+        if let Ok(expected) = env::var("GEOTHITE_PACKAGE_VIEWS") {
+            let actual = if cfg!(feature = "voxel-view") { "both" } else { "2d" };
+            anyhow::ensure!(
+                expected == actual,
+                "expected {expected} views but executable provides {actual}. Rebuild the desktop package."
+            );
+        }
         anyhow::ensure!(
             cfg!(feature = "desktop-app"),
             "installation checks require a client built with desktop-app"
@@ -206,6 +213,8 @@ fn run_client() -> Result<()> {
         }
         return Ok(());
     }
+    #[cfg(all(feature = "desktop-app", feature = "voxel-view", not(target_arch = "wasm32")))]
+    crystal_voxel_view::terrain_worker::compiled::enable_desktop_cache();
     let destination = args.load_save.as_deref().unwrap_or(&default_save_path);
     let save_available = native_save_selection::prepare_native_save(
         &runtime,

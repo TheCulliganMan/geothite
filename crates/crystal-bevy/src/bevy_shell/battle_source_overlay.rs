@@ -65,6 +65,8 @@ impl Material2d for SourceMaterial {
 pub(super) fn install(app: &mut App) {
     if app.world().contains_resource::<AssetServer>() {
         app.add_plugins(Material2dPlugin::<SourceMaterial>::default());
+        #[cfg(not(target_arch = "wasm32"))]
+        crystal_voxel_view::warm_battle_overlay::<SourceMaterial>(app);
         if let Some(render_app) = app.get_sub_app_mut(bevy::render::RenderApp) {
             render_app.add_systems(bevy::render::Render,
                 source_images_ready.in_set(bevy::render::RenderSystems::PrepareAssets)

@@ -79,7 +79,10 @@ impl Base {
         } else {
             self.quiet_frames = self.quiet_frames.saturating_add(1);
         }
-        self.quiet_frames < 6 && start.elapsed().as_secs() < 15
+        // Cold High pipelines can take over a minute on a synchronous driver.
+        // Keep rendering the underlay through that first compile, while still
+        // bounding the wait for broken or unrelated background pipelines.
+        self.quiet_frames < 6 && start.elapsed().as_secs() < 180
     }
 
     pub(super) fn clear(&mut self, commands: &mut Commands) {

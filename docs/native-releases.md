@@ -1,5 +1,31 @@
 # Build and sign Northstar desktop releases
 
+## Desktop terrain and classic downloads
+
+The signed client includes both views. The desktop 3D renderer builds
+terrain on the player's machine using the existing game process and pack.
+No Rust installation, network fetch or all-map preprocessing step is needed.
+The first visit still pays for uncached terrain. Preview windows may finish
+before the player reaches them. Only one background write is allowed, so
+some windows may be built again when streaming is busy.
+
+On Windows the cache lives in `%LOCALAPPDATA%\Geothite\terrain`. On Mac
+it lives in `~/Library/Caches/Geothite/terrain`. Linux uses
+`$XDG_CACHE_HOME/Geothite/terrain` or `~/.cache/Geothite/terrain`.
+The client budgets 512 MiB for compressed blocks and indexes across all
+packs and seasons. It keeps recent windows first. Missing, corrupt or
+unwritable data falls back to the normal build. This directory contains
+no saves. Leave generated terrain out of installers and update feeds.
+
+For a portable classic-only download, run
+`just desktop-package-2d path/to/game.crystalpack` on the target OS.
+Use Apple Silicon for Mac. The queue stages the named pack once with a
+2D-only executable and the platform's launch files under
+`.local/desktop-dist/2d/`. Distribute the archive and its SHA-256 file.
+This edition omits the voxel renderer, 3D artwork, terrain compiler and
+automatic updater. A later dual-view update cannot silently replace it.
+The signed app feed and public 2D browser are separate release paths.
+
 ## Apple Silicon to Pop
 
 Use `just publish-mac` from the main checkout on the Mac. It fetches GitHub

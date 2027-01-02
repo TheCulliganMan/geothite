@@ -29,6 +29,14 @@ crystalpack: (build "pack")
 
 alias desktop-content := crystalpack
 
+# Compile the two native landscapes in one CPU process, using the shared queue.
+levels sources pack="":
+    {{python}} -B tools/build_queue.py levels {{quote(sources)}} {{if pack == "" { "" } else { "--pack " + quote(pack) }}}
+
+# Evaluate existing real-time measurements. Does not launch a client or build.
+frame-budget profile:
+    {{python}} -B tools/native_frame_budget.py {{quote(profile)}}
+
 # Consume the completed renderer without compiling. The default output directory is unique.
 render map x y output="" pack="" view="both" hour="12":
     {{python}} -B tools/build_queue.py render {{quote(map)}} {{quote(x)}} {{quote(y)}} --view {{quote(view)}} --hour {{quote(hour)}} {{if output == "" { "" } else { "--output " + quote(output) }}} {{if pack == "" { "" } else { "--pack " + quote(pack) }}}
@@ -104,6 +112,10 @@ desktop-build pack="content-packs/core-modular.crystalpack":
 # Build a DMG (Mac), ZIP (Windows), or tar.gz (Linux) in .local/desktop-dist.
 desktop-package pack="content-packs/core-modular.crystalpack":
     {{python}} -B tools/build_queue.py desktop package {{quote(pack)}}
+
+# Portable classic-only client, with no 3D renderer, artwork or updater.
+desktop-package-2d pack="content-packs/core-modular.crystalpack":
+    {{python}} -B tools/build_queue.py desktop package {{quote(pack)}} --only-2d
 
 # Repackage the last successful desktop build; do not invoke Cargo.
 desktop-repack pack="content-packs/core-modular.crystalpack":

@@ -1,7 +1,7 @@
-//! Specialize destination and arena materials against their existing views.
-//! Uses Bevy's ordinary caches without proxy geometry or extra cameras.
+//! Specialize destination and arena materials in Bevy's ordinary caches.
 mod battle;
 mod field;
+pub(crate) mod overlay;
 pub(super) use battle::BattleWarmup;
 
 use crate::{
@@ -77,8 +77,11 @@ struct Queue {
     frame: u64,
     current_filter_only: bool,
     initial_field_frames: u8,
-    skin_layout: Option<MeshVertexBufferLayoutRef>,
+    field_layouts: Option<[MeshVertexBufferLayoutRef; 3]>,
+    field_material: Option<AssetId<VoxelMaterial>>,
+    warmed_field: Option<field::ViewKeys>,
     battle: Option<battle::Inputs>,
+    sky: Option<(AssetId<Mesh>, AssetId<crate::sky::SkyMaterial>)>,
     pending: VecDeque<(Pair, u64, Option<FadeVariant>)>,
     pairs: HashSet<Pair>,
     signatures: HashSet<Signature>,
@@ -95,15 +98,9 @@ pub(super) fn register(app: &mut App) {
     if app.get_sub_app(RenderApp).is_none() {
         return;
     }
-    // A synchronous compiler would just move a stall into field gameplay.
-    // Leave validated capture modes and synchronous platforms untouched.
-    if cfg!(any(target_os = "windows", target_os = "linux"))
-        && app.get_added_plugins::<bevy::render::RenderPlugin>()
-            .iter()
-            .any(|plugin| !plugin.synchronous_pipeline_compilation)
-    {
-        app.init_resource::<BattleWarmup>();
-    }
+    // Even synchronous backends may draw the private arena during loading.
+    app.init_resource::<BattleWarmup>();
+    overlay::register(app);
     app.add_plugins(ExtractComponentPlugin::<WarmupView>::default());
     app.sub_app_mut(RenderApp)
         .init_resource::<Queue>()
@@ -122,6 +119,7 @@ fn extract(
     status: Extract<Option<Res<VoxelViewStatus>>>,
     adapter: Extract<Option<Res<bevy::render::renderer::RenderAdapterInfo>>>,
     battle: Extract<Option<Res<BattleWarmup>>>,
+    domes: Extract<Query<(&Mesh3d, &MeshMaterial3d<crate::sky::SkyMaterial>)>>,
     materials: Extract<Res<Assets<VoxelMaterial>>>,
     groups: Extract<Query<&occluder_fade::OccluderGroup>>,
     roots: Extract<Query<(), With<HiddenDestination>>>,
@@ -148,10 +146,10 @@ fn extract(
     // Bevy blocks on pipeline creation on macOS, even with async compilation
     // requested. Only spend that time during the initial field handoff. A
     // streaming rebase can reset active_frames, so remember the first handoff.
-    if *field_presented {
+    if *field_presented && cfg!(target_os = "macos") {
         return;
     }
-    let warm_field = cfg!(target_os = "macos") && status.is_some();
+    let warm_field = !*field_presented && status.is_some();
     let field_active = warm_field
         && status.as_ref().is_some_and(|view| {
             view.active && !view.progressive && !view.scene_held && !view.terrain_pending
@@ -167,7 +165,13 @@ fn extract(
         *field_presented = true;
         // Release source handles, including any meshes that never reached the
         // device. Bevy keeps the compiled entries for the renderer's lifetime.
-        *queue = Queue::default();
+        if cfg!(target_os = "macos") {
+            *queue = Queue::default();
+        } else {
+            // Async drivers can still prepare staged destinations later.
+            queue.initial_field_frames = 0;
+            queue.battle = None;
+        }
         return;
     }
     let _trace = crate::loading_trace::span("render.pipeline_extract", || serde_json::json!({}));
@@ -181,6 +185,12 @@ fn extract(
     queue.current_filter_only = status.is_some()
         && render_quality::effective(adapter.as_deref()) == render_quality::Quality::High;
     queue.battle = battle.as_deref().and_then(BattleWarmup::request);
+    // The two domes share the same sphere and specialization. Their clock
+    // and horizon are uniforms and need no additional shader variants.
+    queue.sky = queue.battle.and_then(|_| {
+        let (mesh, material) = domes.iter().next()?;
+        Some((mesh.0.id(), material.0.id()))
+    });
     // This small source snapshot survives GPU asset preparation delays and
     // view-key changes without scanning resident terrain or stale mesh handles.
     queue.card_pairs.clear();
@@ -211,6 +221,7 @@ fn extract(
         return;
     }
     let expires = queue.frame + 600;
+    let mut opaque_sources = HashSet::new();
     for (entity, mesh, material, visibility, parent) in &meshes {
         if queue.pending.len() >= MAX_PENDING {
             break;
@@ -222,7 +233,12 @@ fn extract(
             .and_then(|parent| groups.get(parent.parent()).ok())
             .map(occluder_fade::OccluderGroup::fade_recipe);
         if visibility.get() {
-            if recipe.is_none() {
+            // A single real draw per opaque material supplies the mesh layout
+            // for its dry, wet and interior variants. Keep fade recipes too.
+            if recipe.is_none() && (!opaque_sources.insert(material.0.id())
+                || !materials.get(&material.0).is_some_and(|m|
+                    m.extension.light == crate::SurfaceLight::Terrain
+                    && m.base.alpha_mode == AlphaMode::Opaque)) {
                 continue;
             }
         } else if !has_destination
@@ -234,6 +250,11 @@ fn extract(
             continue;
         }
         let pair = (mesh.0.id(), material.0.id(), recipe);
+        if warm_field && visibility.get()
+            && materials.get(&material.0).is_some_and(|m| m.extension.light == crate::SurfaceLight::Terrain)
+        {
+            queue.field_material = Some(material.0.id());
+        }
         if queue.pairs.insert(pair) {
             let fade = recipe
                 .and_then(|(coverage, depth)| {
@@ -333,13 +354,15 @@ fn prepass_key(
     Some(key)
 }
 
-fn fade_properties(source: &MaterialProperties, fade: FadeVariant) -> Arc<MaterialProperties> {
+fn variant_properties(source: &MaterialProperties, variant: FadeVariant) -> Arc<MaterialProperties> {
     Arc::new(MaterialProperties {
-        alpha_mode: fade.alpha,
-        material_key: fade.key,
-        render_phase_type: if source.reads_view_transmission_texture {
+        alpha_mode: variant.alpha,
+        material_key: variant.key,
+        render_phase_type: if source.alpha_mode == variant.alpha {
+            source.render_phase_type
+        } else if source.reads_view_transmission_texture {
             RenderPhaseType::Transmissive
-        } else if matches!(fade.alpha, AlphaMode::Mask(_)) {
+        } else if matches!(variant.alpha, AlphaMode::Mask(_)) {
             RenderPhaseType::AlphaMask
         } else {
             RenderPhaseType::Transparent
@@ -411,7 +434,10 @@ fn prepare(world: &mut World) {
             .copied()
             .collect();
         if initial_field {
-            field::warm_skin(world, &mut queue, &current_views, &current_lights, &prepasses);
+            field::warm_layouts(world, &mut queue, &current_views, &current_lights, &prepasses);
+            if let Some(battle) = queue.battle {
+                battle.warm_stage(world, &mut queue, &current_lights);
+            }
         }
         let mut lights = HashSet::new();
         // The world's directional light can disable its shadow views indoors.
@@ -492,8 +518,11 @@ fn prepare(world: &mut World) {
                 continue;
             };
             queue.pairs.remove(&pair);
+            let reveal = fade.map(|fade| variant_properties(&properties, fade));
             let variants = std::iter::once(properties.clone())
-                .chain(fade.map(|fade| fade_properties(&properties, fade)));
+                .chain(reveal.iter().cloned())
+                .chain(reveal.iter().flat_map(|material| reveal_variants(initial_field, material)))
+                .chain(field_variants(initial_field, &properties));
             for properties in variants {
                 let keys = views
                     .iter()
@@ -528,7 +557,7 @@ fn prepare(world: &mut World) {
             }
         }
         let budget = if initial_field {
-            queue.work.len() + queue.card_work.len()
+            queue.work.len() + queue.card_work.len() + 5 * usize::from(queue.battle.is_some())
         } else {
             PIPELINES_PER_FRAME
         };
@@ -548,7 +577,7 @@ fn prepare(world: &mut World) {
                     "staged_destination"
                 };
                 (work, owner)
-            } else if let Some(work) = queue.battle.and_then(|inputs| inputs.next(world)) {
+            } else if let Some(work) = queue.battle.and_then(|inputs| inputs.next(world, queue.sky)) {
                 (work, "battle")
             } else {
                 break;
@@ -588,6 +617,54 @@ fn prepare(world: &mut World) {
                 .collect();
         }
     });
+}
+
+// Reuse the prepared base material (including its exact texture and alpha bits).
+// Only the extension specializes the field shader. No synthetic mesh or draw.
+// The coastal walk encounters both plain tree fades and depth-preserving
+// building fades on the same layout, with and without a water atlas.
+fn reveal_variants(
+    initial: bool,
+    source: &MaterialProperties,
+) -> impl Iterator<Item = Arc<MaterialProperties>> + '_ {
+    use crate::SurfaceFamily::{Atlas, Exterior};
+    let data = (initial && source.alpha_mode == AlphaMode::Blend)
+        .then(|| source.material_key.to_key::<<VoxelMaterial as AsBindGroup>::Data>())
+        .filter(|data| {
+            data.extension.light == crate::SurfaceLight::Terrain && !data.extension.coverage_fade
+        });
+    [(Exterior, false), (Exterior, true), (Atlas, true)]
+        .into_iter()
+        .filter_map(move |(family, smooth)| {
+            let mut key = data.clone()?;
+            if (key.extension.family, key.extension.smooth_depth_fade) == (family, smooth) {
+                return None;
+            }
+            key.extension.family = family;
+            key.extension.smooth_depth_fade = smooth;
+            Some(variant_properties(source, FadeVariant {
+                alpha: AlphaMode::Blend,
+                key: ErasedMaterialKey::new(key),
+            }))
+        })
+}
+
+fn field_variants(initial: bool, source: &MaterialProperties) -> impl Iterator<Item = Arc<MaterialProperties>> + '_ {
+    use crate::SurfaceFamily::{Atlas, Dry, Exterior};
+    let data = (initial && source.alpha_mode == AlphaMode::Opaque)
+        .then(|| source.material_key.to_key::<<VoxelMaterial as AsBindGroup>::Data>())
+        .filter(|data| data.extension.light == crate::SurfaceLight::Terrain);
+    [Atlas, Dry, Exterior].into_iter().filter_map(move |family| {
+        let mut data = data.clone()?;
+        if family == data.extension.family {
+            return None;
+        }
+        data.extension.family = family;
+        Some(variant_properties(source, FadeVariant {
+            alpha: source.alpha_mode,
+            key: ErasedMaterialKey::new(data),
+        }))
+    })
 }
 
 #[cfg(test)]

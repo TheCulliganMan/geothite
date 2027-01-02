@@ -237,11 +237,20 @@ fn mineral_hash(p: vec3<f32>) -> f32 {
     return f32(h ^ (h >> 16u)) * (1.0 / 4294967296.0);
 }
 
-// A bounded four-corner field for town pigment; no texture or extra pass.
+// The solid outdoor material owns a cached lattice in the unused alpha of
+// its stone texture. Outside the chart retain the original unbounded field.
 fn town_grain(p: vec2<f32>) -> f32 {
     let cell=floor(p);
     let t=fract(p);
     let f=t*t*(vec2<f32>(3.0)-2.0*t);
+@if(VOXEL_EXTERIOR) {
+    let size = vec2<f32>(textureDimensions(painted_bedrock));
+    let grid = cell + floor(size * 0.5);
+    if all(grid >= vec2<f32>(0.0)) && all(grid < size - 1.0) {
+        return textureSampleLevel(painted_bedrock, painted_bedrock_sampler,
+            (grid + f + 0.5) / size, 0.0).a;
+    }
+}
     return mix(mix(mineral_hash(vec3<f32>(cell,17.0)),
         mineral_hash(vec3<f32>(cell+vec2<f32>(1.0,0.0),17.0)),f.x),
         mix(mineral_hash(vec3<f32>(cell+vec2<f32>(0.0,1.0),17.0)),
@@ -3276,6 +3285,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
     let supported_crown = surface.world_normal.y > select(0.85, 0.55, tohjo_crown)
         && surface.world_position.y <= terrain.cutaway.bottom_radius.y
             + crown_clearance;
+@if(!VOXEL_EXTERIOR) {
     if enclosing_wall && !(below_support || supported_crown) {
         reveal_cave_player(surface.world_position, in.position.xy, false, 4.5);
     }
@@ -3291,6 +3301,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
     if cave_portal && !below_support {
         reveal_cave_player(surface.world_position, in.position.xy, true, 1.0);
     }
+}
 
 @if(VERTEX_UVS_A) {
     // Native outdoor canyon stone can cover the trainer in a narrow pass.
@@ -3544,6 +3555,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
         let shade=mix(vec3<f32>(1.),vec3<f32>(0.019,0.068,0.097),max(hour,minute));
         surface.material.base_color=vec4<f32>(surface.material.base_color.rgb*shade,surface.material.base_color.a);
     }
+@if(!VOXEL_EXTERIOR) {
     // High-resolution Northstar floor material charts are authored from
     // exact source glyph footprints, and never alter a height or a warp.
     let ns_floor = in.uv.x>=84050.0 && in.uv.x<84900.0
@@ -3566,6 +3578,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
         let pigment=training_court(p,k,aa);
         surface.material.base_color=vec4<f32>(surface.material.base_color.rgb*pigment,surface.material.base_color.a);
     }
+}
     // Reserved source-guarded room finishes and live entry cloth, separate from atlas UVs,
     // live water, fountain threads and the rock material coordinate ranges.
     let room_paint = in.uv.x >= 80000.0 && in.uv.x < 81000.0
@@ -4046,6 +4059,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
                 vec3<f32>(0.60, 0.82, 0.81), frost * select(1.0,0.48,lake_ice)), surface.material.base_color.a);
         }
     }
+@if(!VOXEL_DRY) {
     if terrain.water_enabled.x > 0.5 && !room_paint && !room_prop
         && !park_water && !fountain_bowl && !fountain_pool && !fountain_stone && !fountain_stream {
         let water = textureSampleLevel(water_mask, water_mask_sampler, in.uv, 0.0);
@@ -4319,6 +4333,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
         }
     }
 }
+}
     let view_position = mesh_view_bindings::view.view_from_world * surface.world_position;
     // The grid is shared by dry land and water, including scaled encounter
     // geometry. Actor paintings, overlays and surveys keep their own lighting.
@@ -4343,8 +4358,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Surface
             sun_direction = light.direction_to_light;
             sunlight_facing = max(dot(surface.world_normal, light.direction_to_light), 0.0);
         }
-        directional_energy = max(directional_energy,
-            dot(light.color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722)));
+        directional_energy = max(directional_energy, energy);
         if water_reflection.w > 0.5 {
             let half_sum = surface.V + light.direction_to_light;
             let half_vector = half_sum / max(length(half_sum), 0.0001);

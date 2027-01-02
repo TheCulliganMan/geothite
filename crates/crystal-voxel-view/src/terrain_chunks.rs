@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use bevy::camera::primitives::Aabb;
-use bevy::prelude::{Handle, IVec2, Mesh, Vec2, Vec3};
+use bevy::prelude::{Handle, Mesh, Vec2, Vec3};
 use crystal_render_api::VisualWorldFrame;
 use sha2::{Digest, Sha256};
 
@@ -13,11 +13,16 @@ use crate::terrain_batches::{AuthenticBounds, PreparedBatch, separate_authentic_
 const CELL_COUNT: f32 = 16.;
 const MAX_BYTES: usize = 192 * 1024 * 1024;
 
-#[derive(Clone, Hash, PartialEq, Eq)]
+// The draw's transform, source domain and material belong to the placement.
+// A mesh and its local bounds depend only on its normalized vertex/index streams.
+#[derive(Clone, Copy, Hash, PartialEq, Eq)]
+#[cfg_attr(feature = "terrain-worker", derive(Debug, serde::Serialize, serde::Deserialize))]
 pub(super) struct Key {
-    owner: Arc<str>,
-    origin: IVec2,
     content: [u8; 32],
+    // Original coverage can be shared even when the upload excludes
+    // undersides. Keep those two render handles distinct in the pool.
+    pub(super) trimmed: bool,
+    pub(super) packed_normals: bool,
 }
 
 pub(super) struct Placement {
@@ -67,7 +72,7 @@ impl Pool {
         entry.used = used;
         let mesh = entry.mesh.clone();
         cache.oldest.remove(&previous);
-        cache.oldest.insert(used, key.clone());
+        cache.oldest.insert(used, *key);
         Some(mesh)
     }
 
@@ -88,7 +93,7 @@ impl Pool {
         }
         cache.generation += 1;
         let used = cache.generation;
-        cache.oldest.insert(used, key.clone());
+        cache.oldest.insert(used, key);
         cache.items.insert(key, Entry { mesh, bytes, used });
         cache.bytes += bytes;
     }
@@ -161,8 +166,8 @@ fn prepare_chunk(key: &Key, mesh: Mesh) -> PreparedBatch {
             }
         }
         cache.bytes += bytes;
-        cache.order.push_back(key.clone());
-        cache.entries.insert(key.clone(), evidence);
+        cache.order.push_back(*key);
+        cache.entries.insert(*key, evidence);
     }
     batch
 }
@@ -197,12 +202,7 @@ pub(super) fn prepare(
         let cell = ((center / frame.tile_size + half) / CELL_COUNT)
             .floor()
             .clamp(Vec2::ZERO, Vec2::splat(4.));
-        let origin = cell * CELL_COUNT;
         let translation = (cell + 0.5) * step - half * frame.tile_size;
-        let sample = (origin + CELL_COUNT * 0.5).as_uvec2();
-        let region = frame.source_region_at(sample.x, sample.y);
-        let owner = region.map_or_else(|| frame.map_id.clone(), |r| r.map_id.clone());
-        let offset = region.map_or(IVec2::ZERO, |r| r.origin);
         for point in &mut part.positions {
             point[0] -= translation.x;
             point[2] -= translation.y;
@@ -220,9 +220,9 @@ pub(super) fn prepare(
         ))]);
         digest.update(mesh.get_index_buffer_bytes().unwrap_or_default());
         let key = Key {
-            owner,
-            origin: frame.grid_origin + origin.as_ivec2() - offset,
             content: digest.finalize().into(),
+            trimmed: false,
+            packed_normals: false,
         };
         let mut batch = prepare_chunk(&key, mesh);
         batch.authentic_domain = domain;
