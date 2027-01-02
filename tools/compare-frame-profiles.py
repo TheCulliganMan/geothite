@@ -89,6 +89,7 @@ def summarize(path, options):
                               "region.grade_evidence", "region.grade_connected", "region.grade_sources",
                               "region.resolve_legacy_terraces", "battle.prepare_stage",
                               "battle.species_prewarm", "battle.cold_sheet", "battle.preview_trainer",
+                              "battle.prepare_models", "battle.prepare_pictures", "battle.species_build",
                               "battle.prefetch_mesh", "battle.prepare_mesh", "battle.establish_camera"):
                 continue
             preparation[name].append(row["duration_ms"])
@@ -186,11 +187,12 @@ def report_entries(entries, old_entries):
             print(f"    worst interval {worst['max_ms']:.2f} at frame #{worst['worst_frame']}")
         dependencies = []
         for name in ("models_pending", "trainers", "terrain", "camera", "meshes", "stage",
+                     "ready_field_on", "ready_field_off",
                      "reveal", "reveal_field", "reveal_views", "peak_dispatch"):
             field = name + "_ms"
             values = [row[field] for row in rows if field in row]
             previous = [row[field] for row in old if field in row]
-            if values and (any(values) or any(previous)):
+            if values and (name.startswith("ready_field_") or any(values) or any(previous)):
                 dependencies.append((percentile(sorted(values), 95), name, values, previous))
         for _, name, values, previous in sorted(dependencies, reverse=True):
             print(f"    {name:<16} {timing_summary(values, previous, 95)}  max {max(values):.2f}")
@@ -216,12 +218,19 @@ def crossings(path, selected_map):
                 # Anchor the approach to the last outdoor interval. A long first
                 # frame should not push all of the approach out of the sample.
                 key = (previous["map"], row["map"], tuple(row.get("window_px") or ()))
+                # The controller can commit before the rendered map changes.
+                # Include the first destination frame in both phase searches.
+                phases = [frame["main_phases_ms"] for frame in recent]
+                phases.append(row["main_phases_ms"])
                 active = {
                     "id": row["id"], "start": now, "first": row["interval_ms"],
                     "before": max(frame["interval_ms"] for frame in recent),
                     "preload": max(frame["main_phases_ms"].get("world.prepare_sources", 0)
                                    for frame in recent),
                     "scan": row["main_phases_ms"].get("frame.visual_source_scan", 0),
+                    "depart": max(p.get("frame.departure_scene", 0) for p in phases),
+                    "arrival": max((p["world.arrival"] for p in phases if "world.arrival" in p),
+                                   default=None),
                     "after": None,
                 }
                 results[key].append(active)
@@ -231,6 +240,8 @@ def crossings(path, selected_map):
                 active = None
             else:
                 active["after"] = max(active["after"] or 0, row["interval_ms"])
+                if "world.arrival" in row["main_phases_ms"]:
+                    active["arrival"] = max(active["arrival"] or 0, row["main_phases_ms"]["world.arrival"])
         recent.append(row)
         while now - recent[0]["elapsed_ms"] > 750:
             recent.popleft()
@@ -243,14 +254,16 @@ def report_crossings(options):
         return
     previous = crossings(options.baseline, options.map) if options.baseline else {}
     print("\nMap changes in ms   approach and following columns show maximum intervals")
-    print("   frame   approach   first   following   preload   scan   Δfirst   route")
+    print("   frame   approach   first   following   preload   depart   arrival   scan   Δfirst   route")
     for key, events in current.items():
         old = previous.get(key, [])
         for index, event in enumerate(events):
             delta = f"{event['first'] - old[index]['first']:+.2f}" if index < len(old) else "—"
             after = f"{event['after']:.2f}" if event["after"] is not None else "—"
+            arrival = f"{event['arrival']:.2f}" if event["arrival"] is not None else "—"
             print(f"{event['id']:8} {event['before']:10.2f} {event['first']:7.2f} {after:>11}"
-                  f" {event['preload']:9.2f} {event['scan']:6.2f} {delta:>8}   {key[0]} → {key[1]}")
+                  f" {event['preload']:9.2f} {event['depart']:8.2f} {arrival:>9}"
+                  f" {event['scan']:6.2f} {delta:>8}   {key[0]} → {key[1]}")
 
 
 def report(options):

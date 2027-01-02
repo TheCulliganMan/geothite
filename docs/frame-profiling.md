@@ -192,6 +192,14 @@ can enter the shop while the camera still shows Duluth. Look for
 `world.source_atlas` with `kind=prefetched` on arrival. A terrain hit
 alone does not establish that the rendered image survived the change.
 
+In the crossing report, `depart` is the peak time spent retaining the
+source scene in the last 750 ms of approach or the first destination
+frame. Walking past the shop should skip this work. Stepping into it
+still needs the departing street. `arrival` includes the same window
+and the following 500 ms to catch setup across the fade. It shows the
+largest `world.arrival` sample, or a dash when none was recorded. Isolate
+one crossing so nearby transitions do not share a timing window.
+
 To start beyond the eight-tile prefetch radius, substitute `--x 70 --y 43`
 and `--seconds 10 --walk RRRRRRRUUURRUU`. This route passes another
 prefetch candidate and continues to (6, 6) inside the Mart. Compare the
@@ -238,6 +246,10 @@ update where the opaque wipe covers a prepared arena. The render trace's
 `field_camera_active` flag shows whether the field camera actually ran.
 The field can remain resident while the camera is off. If preparation
 runs late, expect fewer covered frames with the field camera off.
+`ready_field_on` and `ready_field_off` split the ready portion of the
+intro by camera activity. Both measure elapsed time, excluding the
+reveal frame. Neither measures GPU time saved. The unfiltered operation
+report also lists confirmed model and picture jobs and cold skin builds.
 
 ## Compare two builds
 

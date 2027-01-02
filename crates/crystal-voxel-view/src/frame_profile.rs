@@ -635,6 +635,8 @@ struct Entry {
     camera_ms: f64,
     meshes_ms: f64,
     stage_ms: f64,
+    ready_field_on_ms: f64,
+    ready_field_off_ms: f64,
     stalls: usize,
     worst: (f64, u32),
 }
@@ -655,6 +657,8 @@ fn observe_entry(entry: &mut Option<Entry>, frame: &Frame, threshold: f64) -> Op
             camera_ms: 0.,
             meshes_ms: 0.,
             stage_ms: 0.,
+            ready_field_on_ms: 0.,
+            ready_field_off_ms: 0.,
             stalls: 0,
             worst: (gap, update.id),
         });
@@ -667,6 +671,13 @@ fn observe_entry(entry: &mut Option<Entry>, frame: &Frame, threshold: f64) -> Op
         active.stalls += 1;
     }
     if preparing {
+        if update.scene == "battle_ready" {
+            if update.field_camera_active {
+                active.ready_field_on_ms += gap;
+            } else {
+                active.ready_field_off_ms += gap;
+            }
+        }
         let waits = update.battle_waits;
         if waits.trainers { active.trainers_ms += gap; }
         if waits.terrain { active.terrain_ms += gap; }
@@ -690,6 +701,8 @@ fn observe_entry(entry: &mut Option<Entry>, frame: &Frame, threshold: f64) -> Op
         "trainers_ms": active.trainers_ms, "terrain_ms": active.terrain_ms,
         "camera_ms": active.camera_ms, "meshes_ms": active.meshes_ms,
         "stage_ms": active.stage_ms,
+        "ready_field_on_ms": active.ready_field_on_ms,
+        "ready_field_off_ms": active.ready_field_off_ms,
         "stalls": active.stalls, "max_ms": active.worst.0, "worst_frame": active.worst.1,
     }))
 }
@@ -877,6 +890,24 @@ mod tests {
         assert_eq!(row["camera_ms"], 12.);
         assert_eq!(row["stage_ms"], 12.);
         assert_eq!(row["worst_frame"], 2);
+    }
+
+    #[test]
+    fn ready_camera_totals_exclude_preparation_and_reveal() {
+        let mut entry = None;
+        let mut sample = frame(1, 10.);
+        sample.update.scene = "battle_entry";
+        assert!(observe_entry(&mut entry, &sample, 25.).is_none());
+        sample.update.scene = "battle_ready";
+        sample.update.field_camera_active = true;
+        assert!(observe_entry(&mut entry, &sample, 25.).is_none());
+        sample.update.field_camera_active = false;
+        sample.interval_ms = Some(14.);
+        assert!(observe_entry(&mut entry, &sample, 25.).is_none());
+        sample.update.scene = "battle";
+        let row = observe_entry(&mut entry, &sample, 25.).expect("reveal");
+        assert_eq!(row["ready_field_on_ms"], 10.);
+        assert_eq!(row["ready_field_off_ms"], 14.);
     }
 
     #[test]
