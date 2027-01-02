@@ -151,6 +151,56 @@ scheduling. The last includes readback and presentation work. Avoid adding
 these intervals to their parent or attributing a long wait to GPU execution
 without a matching GPU sample.
 
+## Mac field shader stalls
+
+Bevy 0.20 waits for Metal pipeline creation on macOS even when the client
+requests asynchronous compilation. A limit of two new pipelines per frame
+can still block the render thread for hundreds of milliseconds. High uses
+Gaussian shadows on both sides of a doorway. Its warmup skips the alternate
+hardware filter. Lower presets can still prepare both filters.
+
+The Mac warmup uses staged destinations, actor cards and the first field's
+building and tree fade materials. It also prepares the shared skinned
+creature layout for color, shadows and the camera prepass. The first field
+drains available work during loading and allows the environment map to
+reach the view. Streaming another terrain window leaves the warmup closed.
+Bevy keeps the compiled pipelines for the session. A new material, mesh
+layout or lighting configuration can still require compilation on first use.
+
+To isolate this cost, use the Duluth setup below with
+`--seconds 12 --walk RRLLRRLLRRLLRRLL` to stay outside the Mart. Include
+`render.preload_material_pipeline,render.pipeline_inventory,render.voxel_specialize`
+in `CRYSTAL_LOADING_TRACE_PREFIX`. Compare the frame IDs for new pipelines
+with the measured interval in `gpu-completions.txt`. Separate the initial
+loading frames from movement. `CRYSTAL_DESTINATION_PIPELINES=off` disables
+the warmup for a control run. It leaves the visible draw path intact.
+
+### Duluth results on Apple M5
+
+The 12-second headless Metal walk used High at noon on July 15, 2026 in
+game time. The comparison held the terrain fragment shader at revision
+`1435d619e` while other art changes were in progress. These are render
+intervals in milliseconds during the measured window. The ranges show
+separate runs. Other build activity varied between runs.
+
+| Resolution | Warmup | Median | 95th percentile | Longest interval |
+| --- | --- | ---: | ---: | ---: |
+| 1280×800 | Previous | 25 | 60 | 472 |
+| 1280×800 | Initial field | 23–30 | 32–50 | 50–74 |
+| 2560×1600 | Previous | 57–61 | 136–178 | 549–557 |
+| 2560×1600 | Initial field | 60–73 | 67–115 | 179–338 |
+
+At 1280×800 the inventory originally recorded 10 speculative color
+pipelines and three skinned mesh pipelines during movement. Both runs
+with the new warmup recorded zero new pipelines. The separate `RRU`
+doorway capture with the embedded shader also reached Duluth Mart with
+zero new pipelines during measurement.
+
+At 2560×1600 the longest remaining interval included 270 ms in
+`render.prepare_assets` during terrain uploads. The repeat run spent a
+median 45 ms waiting for GPU submission room. These timings include
+CPU waits. Metal pass timestamps were unavailable on this device.
+
 ## Minnesota Mart doorways
 
 For an isolated native Windows capture, use the queued map renderer and

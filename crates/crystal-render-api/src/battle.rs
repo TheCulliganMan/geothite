@@ -369,6 +369,9 @@ pub struct VisualBattleField {
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct VisualBattleFrame {
     pub active: bool,
+    /// A command or move menu is accepting input. Only this phase admits
+    /// ambient camera motion independent of the presented animation tick.
+    pub selecting_command: bool,
     /// Render the upcoming encounter offscreen while the authored field entry owns presentation.
     pub preparing: bool,
     /// The retained field still owns the screen while the native worker prepares

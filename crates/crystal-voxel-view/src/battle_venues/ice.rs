@@ -24,7 +24,7 @@ const CURTAINS: [[f32; 7]; 3] = [
 
 pub(in crate::battle_view) fn append(mesh: &mut SurfaceMeshData, ice: Glacier) {
     let start = mesh.positions.len();
-    super::append(mesh, VisualBattleEnvironment::Cave);
+    super::append(mesh, VisualBattleEnvironment::Cave, super::GroundCover::Glacier(ice));
     for i in start..mesh.positions.len() {
         let base = Vec3::from_slice(&mesh.colors[i][..3]);
         let normal = Vec3::from_array(mesh.normals[i]);

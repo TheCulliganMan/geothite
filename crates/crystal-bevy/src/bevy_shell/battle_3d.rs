@@ -95,6 +95,12 @@ fn capture_presented_battle(
     );
     let mut frame = VisualBattleFrame {
         active: true,
+        selecting_command: canvas_active
+            && (shell.battle_action_cursor.is_some() || shell.battle_move_cursor.is_some())
+            && shell.battle_messages.is_empty()
+            && shell.battle_faint_prompt_cursor.is_none()
+            && shell.battle_shift_prompt_cursor.is_none()
+            && !visible_battle_command_animation_active(shell),
         preparing,
         use_source_scene: immersive_battle_requires_source_scene(shell),
         map_id: Arc::from(snapshot.overworld.map_name.as_str()),

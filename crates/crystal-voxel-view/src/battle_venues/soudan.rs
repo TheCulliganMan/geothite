@@ -255,7 +255,7 @@ impl Gallery<'_> {
 pub(in crate::battle_view) fn append(mesh: &mut SurfaceMeshData, venue: VisualSoudan) {
     let level = venue.level.clamp(1, 27);
     let start = mesh.positions.len();
-    super::append(mesh, VisualBattleEnvironment::Cave);
+    super::append(mesh, VisualBattleEnvironment::Cave, super::GroundCover::Soudan(venue));
     // Match the LCD strata, keeping the gallery's baked facets, shadows and
     // mineral highlights. None of this tint is applied to actors or signage.
     let strata = match level {

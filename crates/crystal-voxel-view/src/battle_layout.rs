@@ -964,6 +964,12 @@ pub struct BattleSceneLayout {
     pub(crate) body_poses: [Option<Transform>; 2],
     pub(crate) origins: [Vec3; 2],
     pub(crate) trainer_setback: [f32; 2],
+    /// Stagger the coaches once in the establishing view. A cut to the
+    /// reverse angle must never drag a coach or a ball across the ground.
+    pub(crate) trainer_right: Vec3,
+    /// An isolated close-up draws just this partner. Keep every other rig
+    /// posed on its mark so the following cut can reveal it immediately.
+    pub(crate) portrait_subject: Option<usize>,
     pub(crate) hit_anchors: [Vec3; 2],
     pub(crate) arena_scale: f32,
     viewport: Vec2,
@@ -985,6 +991,8 @@ impl Default for BattleSceneLayout {
             distance: camera.translation.distance(Vec3::new(0.0, 0.80, 0.0)),
             body_poses: [None, None],
             trainer_setback: [1.55 * WORLD_UNITS_PER_METER; 2],
+            trainer_right: *camera.right(),
+            portrait_subject: None,
             origins,
             hit_anchors: origins.map(|p| p + Vec3::Y),
             arena_scale: 1.0,
@@ -1924,7 +1932,7 @@ impl BattleSceneLayout {
         }
     }
 
-    fn fit_portrait(&mut self, points: &[Vec3], side_margin: f32) -> bool {
+    pub(crate) fn fit_portrait(&mut self, points: &[Vec3], side_margin: f32) -> bool {
         let rotation = self.camera.rotation;
         let view = rotation.inverse();
         let tangent = (CAMERA_FOV * 0.5).tan();
@@ -2019,6 +2027,15 @@ impl BattleSceneLayout {
     }
     pub(crate) fn visible_y_range(&self) -> Vec2 {
         self.safe_y
+    }
+    /// The empty stage can precede the first measured HUD by several frames.
+    /// Use the live panel edges for a new shot without moving any station or
+    /// refitting the established fallback camera.
+    pub(crate) fn with_shot_bounds(mut self, bounds: &BattleUiBounds) -> Self {
+        let safe = bounds.for_viewport(self.viewport);
+        let margin = (safe.y - safe.x) * 0.025;
+        self.safe_y = Vec2::new(safe.x + margin, safe.y - margin);
+        self
     }
     pub(crate) fn source_position(&self, center: Vec2) -> Vec3 {
         // The bridge publishes displayed LCD coordinates after OAM (8,16).

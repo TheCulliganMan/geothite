@@ -130,14 +130,22 @@ where available. Source-timed attacks and picture effects can use a wider
 view with the same contact points. A retained field shot still requires
 camera clearance for the selected view.
 
-The preferred composition is a lower three-quarter view with both Pokémon
-facing each other. Visible move, impact, send-out and faint cues direct a smooth
-camera sweep into a lower shot and back. Shots use source animation progress,
-so pausing a frame or switching to its matched 2D view does not advance the
-camera. HP/name panels follow the established screen order, keeping player and
-enemy identities fixed when the clearest map view is on the opposite side.
-Both bodies, complete animation envelopes, feet, physical sizes and HUD
-clearance remain fixed. Source rows retain their registration. Pokémon using
+In Minnesota singles, a four-shot sequence plays while the player chooses
+commands or moves. It opens behind the player, cuts to the opponent, pulls
+back to show the field and finishes on the player's partner. Opening
+Fight keeps the sequence running. In doubles, a higher arc keeps the four
+lanes in order. Reduced motion holds the established view.
+
+Throws follow the trainer and release mark. Attacks keep both ends of the
+lane visible. A reaction close-up requires a visible HP loss. Holding an
+action frame holds its camera. Close-ups show only the subject while the
+other rigs keep their poses and timing. Other regions retain their move-driven sweep.
+All views share the same feet, physical sizes and effect anchors. The
+trainer stagger comes from the opening direction and stays fixed through
+cuts. HP and name panels follow the established screen order even when
+the clearest map view is on the opposite side.
+
+Captures and isolated source rows keep the stable projection. Pokémon using
 source sprite art also share checked land: an upright billboard follows the
 camera inside a conservative ground envelope, without claiming a 3D model.
 Each map shot passes the same authentic-ground, omitted-geometry, occlusion
