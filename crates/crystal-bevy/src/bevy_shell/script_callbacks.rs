@@ -1005,30 +1005,28 @@ fn drain_visible_non_audio_script_events(runtime_shell: &mut BevyRuntimeShell) -
     Ok(())
 }
 
+// Freeze only the drain order before mutating the queues. Cloning all
+// script variables, memory and event payloads here grows with save size.
+fn pending_visible_non_audio_queues(
+    runtime_shell: &BevyRuntimeShell,
+) -> [Option<RuntimeScriptEventQueue>; 6] {
+    use crate::assets::RuntimeScriptEventQueue as Queue;
+
+    let events = &runtime_shell.shell.session().state().script_runtime;
+    [
+        (!events.graphics_events.is_empty()).then_some(Queue::Graphics),
+        (!events.money_events.is_empty()).then_some(Queue::Money),
+        (!events.map_events.is_empty()).then_some(Queue::Map),
+        (!events.control_events.is_empty()).then_some(Queue::Control),
+        (!events.shop_events.is_empty()).then_some(Queue::Shop),
+        (!events.item_use_events.is_empty()).then_some(Queue::ItemUse),
+    ]
+}
+
 fn drain_visible_non_audio_script_events_without_record(
     runtime_shell: &mut BevyRuntimeShell,
 ) -> Result<()> {
-    let script_events = runtime_shell.shell.script_events_snapshot();
-    let mut queues = Vec::new();
-    if !script_events.graphics_events.is_empty() {
-        queues.push(RuntimeScriptEventQueue::Graphics);
-    }
-    if !script_events.money_events.is_empty() {
-        queues.push(RuntimeScriptEventQueue::Money);
-    }
-    if !script_events.map_events.is_empty() {
-        queues.push(RuntimeScriptEventQueue::Map);
-    }
-    if !script_events.control_events.is_empty() {
-        queues.push(RuntimeScriptEventQueue::Control);
-    }
-    if !script_events.shop_events.is_empty() {
-        queues.push(RuntimeScriptEventQueue::Shop);
-    }
-    if !script_events.item_use_events.is_empty() {
-        queues.push(RuntimeScriptEventQueue::ItemUse);
-    }
-    for queue in queues {
+    for queue in pending_visible_non_audio_queues(runtime_shell).into_iter().flatten() {
         let drained = runtime_shell.shell.drain_script_event_queue(queue)?;
         runtime_shell
             .last_audio_events

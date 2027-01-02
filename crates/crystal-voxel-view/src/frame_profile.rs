@@ -47,6 +47,7 @@ const MAIN: &[&str] = &[
     "frame.direction_routing",
     "frame.free_movement",
     "frame.departure_scene",
+    "world.arrival",
     "frame.object_capture",
     "frame.world_tick",
     "frame.object_changes",

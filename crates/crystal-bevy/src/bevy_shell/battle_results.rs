@@ -5559,6 +5559,10 @@ fn settle_visible_overworld_arrival(
     runtime_shell: &mut BevyRuntimeShell,
     reason: &str,
 ) -> Result<()> {
+    #[cfg(feature = "voxel-view")]
+    let _arrival = crystal_voxel_view::loading_trace::span("world.arrival", || {
+        serde_json::json!({"map": runtime_shell.shell.current_map_name(), "reason": reason})
+    });
     if reason != "map_connection" {
         runtime_shell.party_crossing = None;
     }
@@ -5604,7 +5608,7 @@ fn settle_visible_overworld_arrival(
         runtime_shell.player_walk_mirror_stride = mirror_stride;
         runtime_shell.player_walk_direction_phases = direction_phases;
     }
-    let script_events = runtime_shell.shell.script_events_snapshot();
+    let script_events = &runtime_shell.shell.session().state().script_runtime;
     if script_events.pending_map_load.is_some() {
         return take_visible_pending_map_load(runtime_shell);
     }
@@ -5616,18 +5620,14 @@ fn settle_visible_overworld_arrival(
     // source lifetime before arming destination callbacks/scenes; otherwise
     // the stale global end marker makes the first destination command report
     // no continuation cursor and strands the arrival script after one opcode.
+    let pending_text = script_events.pending_text_label.is_some();
     if script_events.script_ended.is_some() {
         take_visible_script_end_state(runtime_shell)?;
     }
     let scripted_warp_retains_source = reason == "script_warp"
         && (runtime_shell.active_script_cursor.is_some()
-            || script_events.pending_text_label.is_some()
-            || runtime_shell
-                .shell
-                .snapshot()?
-                .ui
-                .pending_text_wait
-                .is_some());
+            || pending_text
+            || runtime_shell.shell.session().state().script_runtime.pending_text_wait.is_some());
     if scripted_warp_retains_source {
         // `warpfacing` changes maps without ending the running script. Keep
         // destination scenes behind that source lifetime: they
@@ -5644,9 +5644,10 @@ fn settle_visible_overworld_arrival(
     // overworld direction or A press after arrival.
     for _ in 0..64 {
         continue_visible_script_after_prompt(runtime_shell)?;
-        let snapshot = runtime_shell.shell.snapshot()?;
-        let has_audio = !snapshot.script_events.audio_events.is_empty();
-        let has_non_audio = has_visible_pending_non_audio_script_events(&snapshot);
+        let has_audio = runtime_shell.shell.has_pending_audio_events();
+        let has_non_audio = pending_visible_non_audio_queues(runtime_shell)
+            .iter()
+            .any(Option::is_some);
         if !has_audio && !has_non_audio {
             break;
         }

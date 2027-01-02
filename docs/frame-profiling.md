@@ -432,6 +432,7 @@ repeated spans of the same name. Avoid adding nested phases together.
 | --- | --- |
 | High `main_ms` | Expand `main_phases_ms` for controller, snapshot, field publication, terrain, lighting, visibility and battle work. |
 | Hitch during movement | Inside `frame.controller`, compare `frame.direction_routing` and `frame.free_movement` with `frame.world_tick`. The `frame.object_capture` and `frame.object_changes` spans cover actor bookkeeping. `frame.departure_scene` covers preserving a potential transition source. |
+| Hitch at the end of a door fade | `world.arrival` measures controller time for destination setup, scene scripts and event draining. Its loading trace includes the destination map and arrival reason. Compare it with `frame.world_tick` for the triggering step and `frame.playfield` for the first destination draw. |
 | High `render_ms` | Expand `render_phases_ms` for asset preparation, queueing, pipeline work and submission. Metal reports the time spent at its in-flight submission limit. |
 | High `outside_render_ms` | This is the remaining interval outside the render envelope. Inspect `extract_to_end_ms`, `render.pipeline_extract`, main pacing and frame limiting. Cleanup, extraction, synchronization and idle time can all contribute. |
 | Long field handoff | Look for `held`, `terrain_pending` or a change in the cumulative `terrain_builds`. |
