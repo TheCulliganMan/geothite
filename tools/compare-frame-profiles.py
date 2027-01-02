@@ -90,6 +90,7 @@ def summarize(path, options):
                               "region.resolve_legacy_terraces", "battle.prepare_stage",
                               "battle.species_prewarm", "battle.cold_sheet", "battle.preview_trainer",
                               "battle.prepare_models", "battle.prepare_pictures", "battle.species_build",
+                              "battle.paint_overlay",
                               "battle.prefetch_mesh", "battle.prepare_mesh", "battle.establish_camera"):
                 continue
             preparation[name].append(row["duration_ms"])

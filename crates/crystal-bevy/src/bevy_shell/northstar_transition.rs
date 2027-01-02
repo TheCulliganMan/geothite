@@ -463,9 +463,7 @@ pub(super) fn sync(
     let mut current = overlay.single_mut().ok();
     if current.is_none() && !uses_field(&shell) {
         #[cfg(all(feature = "voxel-view", not(target_arch = "wasm32")))]
-        if !lookahead.is_empty() {
-            lookahead.clear();
-        }
+        lookahead.clear();
         return;
     }
     if shell.visible_battle_transition.is_some()

@@ -251,6 +251,14 @@ intro by camera activity. Both measure elapsed time, excluding the
 reveal frame. Neither measures GPU time saved. The unfiltered operation
 report also lists confirmed model and picture jobs and cold skin builds.
 
+For native 3D wild encounters with at least four background workers,
+the last walking step can start painting the first two intro frames.
+`battle.paint_overlay` times the worker. The loading trace's
+`battle.overlay` event reports `prefetched` for the actual displayed
+frame. The renderer polls once and paints locally on a miss. At most
+two predictions are queued, keyed by encounter, size, motion and frame.
+Reduced motion and hold animations keep the live painter.
+
 ## Compare two builds
 
 The report tool uses Python's standard library. Use two fresh captures of the
