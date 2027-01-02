@@ -578,12 +578,14 @@ impl Palette {
         }
         let sides = blend.map_or([false; 4], |blend| blend.lawn_sides(bounds, g));
         let point = [(bounds[0]+bounds[1])*0.5/g.tile_width+origin[0] as f32-g.origin_x/g.tile_width, (bounds[2]+bounds[3])*0.5/g.tile_height+origin[1] as f32-g.origin_z/g.tile_height];
-        let clip = if sides.contains(&true) {
+        let has_verge = sides.contains(&true);
+        let clip = if has_verge {
             verge::append(
                 mesh,
                 positions[0][1],
                 bounds,
                 sides,
+                local,
                 if self.live_snow {self.pigment(GroundMaterial::Lawn,point,0.)}else{habitat.lawn},
                 if self.live_snow {self.pigment(GroundMaterial::Path,point,0.)}else{habitat.path},
             )
@@ -626,9 +628,16 @@ impl Palette {
             habitat.path
         };
         let frost = if self.live_snow {self.snow.cover(point)} else {0.};
-        for color in &mut mesh.colors[first..] {
+        let unit = g.tile_width.min(g.tile_height);
+        for (color, &p) in mesh.colors[first..].iter_mut().zip(&mesh.positions[first..]) {
+            let weather = if has_verge {
+                verge::patina(p, clip, sides, unit) * (1. - frost)
+            } else {
+                0.
+            };
             for i in 0..3 {
-                color[i] = (color[i] * tint[i] / base[i]) * (1. - frost * 0.78) + [0.79,0.86,0.92][i] * frost * 0.78;
+                let stone = color[i] * tint[i] / base[i] * (1. - weather * [0.22, 0.19, 0.29][i]);
+                color[i] = stone * (1. - frost * 0.78) + [0.79, 0.86, 0.92][i] * frost * 0.78;
             }
         }
         // The 2D grain yard carries the flat scale/handling markings on
