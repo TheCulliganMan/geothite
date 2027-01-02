@@ -241,6 +241,11 @@ def render(args):
         output.parent.mkdir(parents=True, exist_ok=True)
         env = {k: v for k, v in os.environ.items() if not k.startswith("CRYSTAL_RENDER_TEST_")}
         env.update(CRYSTAL_RENDER_TEST_HEADLESS="1", CRYSTAL_RENDER_TEST_CAPTURE_TARGET="image")
+        if os.getenv("GEOTHITE_AGENT") == "center-upstairs":
+            for option in ("CAMERA", "FOV_DEGREES", "WINDOW_SIZE", "CAPTURE_TIMEOUT_SECS"):
+                name = "CRYSTAL_RENDER_TEST_" + option
+                if name in os.environ:
+                    env[name] = os.environ[name]
         env.setdefault("CRYSTAL_OPEN_MODEL_ROOT", str(ROOT / "assets/open-models"))
         print(f"Using completed renderer {receipt['key'][:12]} with {pack} ({digest[:12]})", flush=True)
         run(binary, "--pack", pack, "--map", args.map, "--x", str(args.x),
